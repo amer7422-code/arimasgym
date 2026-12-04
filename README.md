@@ -4,7 +4,7 @@
 
 هذا المشروع منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين، ولا يشاركها كوداً ولا قاعدة بيانات.
 
-> **الحالة (2026-12-04):** هيكل أولي فقط. الموجود: مخطط قاعدة البيانات وأول migration ونقطتا `/health`. لا توجد مصادقة ولا أي endpoint أعمال بعد. النطاق في [`docs/SCOPE.md`](docs/SCOPE.md) ومصفوفة الميزات في [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) بانتظار اعتماد المالك قبل بناء الوحدات.
+> **الحالة (2026-12-04):** هيكل أولي فقط. الموجود: مخطط قاعدة البيانات وأول migration ونقطتا `/health`. لا توجد مصادقة ولا أي endpoint أعمال بعد. النطاق في [`docs/SCOPE.md`](docs/SCOPE.md) ومصفوفة الميزات في [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) ومسح المشاريع مفتوحة المصدر في [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) بانتظار اعتماد المالك قبل بناء الوحدات.
 
 ## المكدس
 

@@ -112,9 +112,41 @@
         form.reset();
         await start();
       } catch (e) {
-        $('#login-error').textContent = String(e.message).startsWith('401') ? 'بيانات الدخول غير صحيحة' : e.message;
+        const m = String(e.message);
+        $('#login-error').textContent = m.startsWith('401') ? 'بيانات الدخول غير صحيحة'
+          : m.startsWith('429') ? 'محاولات دخول كثيرة. انتظر دقيقة ثم حاول مجدداً.' : m;
       }
     });
+  });
+
+  // Change own password. The server revokes every session of the user, so sign in again afterwards.
+  $('#change-password').addEventListener('click', () => {
+    state.tab = null;
+    document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', 'false'));
+    const err = h('p', { class: 'error', role: 'alert' });
+    $('#view').replaceChildren(h('div', { class: 'card stack' }, h('h2', {}, 'تغيير كلمة المرور'),
+      h('form', { class: 'stack', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        err.textContent = '';
+        if (f.newPassword !== f.confirm) { err.textContent = 'كلمتا المرور الجديدتان غير متطابقتين'; return; }
+        busy(ev.submitter, async () => {
+          try {
+            await api('POST', '/auth/password', { currentPassword: f.currentPassword, newPassword: f.newPassword }, { noRetry: true });
+          } catch (e) {
+            err.textContent = String(e.message).startsWith('401') ? 'كلمة المرور الحالية غير صحيحة' : e.message;
+            return;
+          }
+          sessionStorage.removeItem(REFRESH_KEY);
+          showLogin();
+          $('#login-error').textContent = 'تم تغيير كلمة المرور. سجّل الدخول بالكلمة الجديدة.';
+        });
+      } },
+      h('label', {}, 'كلمة المرور الحالية', h('input', { name: 'currentPassword', type: 'password', required: true, autocomplete: 'current-password' })),
+      h('label', {}, 'كلمة المرور الجديدة (12 حرفاً على الأقل)', h('input', { name: 'newPassword', type: 'password', required: true, minlength: 12, autocomplete: 'new-password' })),
+      h('label', {}, 'تأكيد كلمة المرور الجديدة', h('input', { name: 'confirm', type: 'password', required: true, minlength: 12, autocomplete: 'new-password' })),
+      err,
+      h('button', { type: 'submit' }, 'حفظ'))));
   });
 
   $('#logout').addEventListener('click', async () => {

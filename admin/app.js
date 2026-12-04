@@ -575,16 +575,32 @@
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الموظفون'),
         h('table', {}, h('tbody', {}, staff.map((u) => h('tr', {},
           h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, u.phone),
-          h('td', {}, u.staffAssignments.map((a) => `${a.role}${a.branch ? ` (${a.branch.code})` : ''}`).join('، ')),
+          h('td', {}, u.staffAssignments.map((a) => `${a.role} (${a.branch ? a.branch.code : 'كل الفروع'})`).join('، ')),
           h('td', {}, u.status === 'ACTIVE' ? 'نشط' : 'معطّل'),
           h('td', {}, u.id === state.me.id ? '' : h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
             await api('POST', `/staff/${u.id}/${u.status === 'ACTIVE' ? 'disable' : 'enable'}`); go('admin');
           }) }, u.status === 'ACTIVE' ? 'تعطيل' : 'تفعيل')))))),
-        h('form', { class: 'row', onsubmit: (ev) => {
+        staffForm(roles)));
+    }
+    return h('div', { class: 'stack' }, parts);
+  }
+
+  // The branch is an explicit choice. "All branches" is offered to the owner only, and never preselected.
+  function staffForm(roles) {
+    const isOwner = state.me.roles.includes('OWNER');
+    const branchOptions = [
+      ...state.branches.map((b) => h('option', { value: b.id, selected: b.id === state.branchId }, `${b.code} — ${b.name}`)),
+      ...(isOwner ? [h('option', { value: 'ALL' }, 'كل الفروع')] : []),
+    ];
+    if (state.branches.length === 0) {
+      return h('p', { class: 'muted' }, 'أضف فرعاً أولاً، ثم أضف الموظفين وحدّد فرع كل موظف.');
+    }
+    return h('form', { class: 'row', onsubmit: (ev) => {
           ev.preventDefault();
           const f = formData(ev.target);
+          const branchId = f.branchId === 'ALL' ? null : f.branchId;
           busy(ev.submitter, async () => {
-            await api('POST', '/staff', { fullName: f.fullName, phone: f.phone, password: f.password, ...(f.email ? { email: f.email } : {}), assignments: [{ role: f.role, branchId: state.branchId }] });
+            await api('POST', '/staff', { fullName: f.fullName, phone: f.phone, password: f.password, ...(f.email ? { email: f.email } : {}), assignments: [{ role: f.role, branchId }] });
             toast('أُضيف الموظف'); go('admin');
           });
         } },
@@ -592,10 +608,9 @@
           h('label', {}, 'الهاتف', h('input', { name: 'phone', required: true, placeholder: '+249…' })),
           h('label', {}, 'البريد (اختياري)', h('input', { name: 'email', type: 'email' })),
           h('label', {}, 'كلمة مرور مؤقتة (12 حرفاً على الأقل)', h('input', { name: 'password', type: 'password', minlength: 12, required: true, autocomplete: 'new-password' })),
-          h('label', {}, `الدور في ${branch() ? branch().code : ''}`, h('select', { name: 'role' }, roles.map((r) => h('option', { value: r }, r)))),
-          h('button', { type: 'submit' }, 'إضافة موظف'))));
-    }
-    return h('div', { class: 'stack' }, parts);
+          h('label', {}, 'الدور', h('select', { name: 'role' }, roles.map((r) => h('option', { value: r }, r)))),
+          h('label', {}, 'الفرع', h('select', { name: 'branchId', required: true }, branchOptions)),
+          h('button', { type: 'submit' }, 'إضافة موظف'));
   }
 
   // ---------- Boot ----------

@@ -1,25 +1,26 @@
+import 'reflect-metadata';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { parseEnv } from './config/env';
 
-async function bootstrap() {
+async function bootstrap(): Promise<void> {
+  const logger = new Logger('Bootstrap');
+  const parsed = parseEnv(process.env);
+  if (!parsed.ok) {
+    for (const error of parsed.errors) logger.error(error);
+    process.exit(1);
+  }
+  const { env } = parsed;
+
   const app = await NestFactory.create(AppModule);
+  app.enableCors({ origin: env.corsOrigins, credentials: false });
+  app.enableShutdownHooks();
 
-  // ValidationPipe عام - يفعّل كل الـ @Is...() decorators في الـ DTOs تلقائياً
-  // whitelist: يحذف أي حقل غير معرّف في الـ DTO (حماية إضافية ضد Mass Assignment)
-  // forbidNonWhitelisted: يرفض الطلب إن احتوى حقولاً غير متوقعة بدل تجاهلها بصمت
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-    })
-  );
+  if (!env.databaseConfigured) logger.warn('DATABASE_URL is not set; /health/ready will report the database as down');
 
-  app.enableCors();
-
-  const port = process.env.PORT ?? 3000;
-  await app.listen(port);
+  await app.listen(env.port, '0.0.0.0');
+  logger.log(`Listening on port ${env.port} (${env.nodeEnv})`);
 }
 
-bootstrap();
+void bootstrap();

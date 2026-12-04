@@ -1,0 +1,20 @@
+# Optional Render Blueprint. An existing service created in the dashboard
+# keeps its own settings; compare them with the values below.
+services:
+  - type: web
+    name: arimas-gym-one-api
+    runtime: node
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    preDeployCommand: npx prisma migrate deploy
+    startCommand: npm run start:prod
+    healthCheckPath: /health/live
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 22.23.5
+      - key: CORS_ORIGINS
+        value: https://arimasgym.com,https://www.arimasgym.com
+      - key: DATABASE_URL
+        sync: false

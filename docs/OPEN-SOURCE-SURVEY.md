@@ -35,6 +35,24 @@
 | G9 | [anwarpatelnoori/Gym-Management-System](https://github.com/anwarpatelnoori/Gym-Management-System) | MIT | 8 | 2024-02-03 | ERPNext | **صيانة المعدات**، حصص، تتبع تقدّم العضو | فكرة صيانة المعدات |
 | G10 | [andrearcaina/vivid](https://github.com/andrearcaina/vivid) | MIT | 12 | 2026-02-28 | JS | رسائل داخلية وإعلانات، مصروفات وديون، رواتب المدربين، طلبات عضوية تُعتمد | فكرة الرسائل والإعلانات |
 
+### 2.1 مشاريع أضافها المالك (حزمة `docs/plan/`، 2026-12-04)
+
+استنسختُها في نفس اليوم وفحصتُ ملف الترخيص والـ README لكل منها.
+
+| رمز | المشروع | الترخيص كما وجدته | آخر commit | أبرز ما يقدّمه | ماذا نأخذ |
+|---|---|---|---|---|---|
+| G11 | [cordel-app/gymdesk](https://github.com/cordel-app/gymdesk) | MIT (ملف LICENSE) | 2026-12-04 | عضويات، أدوار لكل نادٍ، فوترة دورية ليلية، حجوزات متكررة، بوابة عضو، صفحة دفع، Swagger | مرجع قوي بترخيص MIT؛ معماريته multi-tenant (`gym_id`) وMySQL وClerk، فنأخذ الوظائف لا البنية |
+| G12 | [DojoUK/Dojo](https://github.com/DojoUK/Dojo) | AGPL-3.0 | 2026-11-24 | أعضاء بجهات طوارئ وأولياء أمور، حصص بسعة وانتظار، كشف الأعضاء المعرّضين للانقطاع، تسجيل عام يُعتمد، فواتير تلقائية وتذكير بالمتأخرات، روابط «ادفع الآن»، صلاحيات إضافية لكل مدرب، **مصادقة ثنائية** ورموز استرداد، خروج بعد خمول، تتبع رخص الموظفين، مفاتيح تشغيل الميزات، سجل تغييرات كامل | أفكار فقط (AGPL) |
+| G13 | [prakamy05/proline](https://github.com/prakamy05/proline) | لا يوجد ملف ترخيص | 2026-07-07 | تشغيل متعدد الفروع، Flutter | أفكار فقط |
+| G14 | [Parzi02/Sports-Academy-Management](https://github.com/Parzi02/Sports-Academy-Management) | لا يوجد ملف ترخيص | 2026-10-04 | Flutter + Node + Prisma، أعضاء وحضور وفعاليات | أفكار فقط |
+| G15 | [amir-hdri/Lumi-Wellness](https://github.com/amir-hdri/Lumi-Wellness) | لا يوجد ملف ترخيص | 2026-12-04 | بوابات عضو ومدرب وإدارة، QR، برامج، رسائل | أفكار فقط |
+| G16 | [achrefmaddouri/GYM-Management-Platform](https://github.com/achrefmaddouri/GYM-Management-Platform) | README: «proprietary and confidential» | 2026-02-12 | Next.js + NestJS + Flutter + Prisma | **لا شيء من الكود**؛ مغلق صراحةً |
+| G17 | [ravitej18/GymFlow](https://github.com/ravitej18/GymFlow) | لا يوجد ملف ترخيص | 2026-09-03 | PWA، تجديد، عمل دون اتصال | أفكار فقط |
+| G18 | [astr1cs/Fittrack-Gym-Management](https://github.com/astr1cs/Fittrack-Gym-Management) | README: «educational and portfolio purposes» | 2026-09-14 | NestJS + PostgreSQL + Next.js | أفكار فقط |
+| G19 | [DilaksanGunabala/Gym-management-system](https://github.com/DilaksanGunabala/Gym-management-system) | README: «Private and Confidential» | 2026-01-30 | مديرو فروع ولوحات أعضاء | **لا شيء من الكود** |
+
+مستودع عام بلا ترخيص لا يمنح أي حق في إعادة استخدام كوده. لذلك G13 إلى G19 مراجع وظيفية فقط.
+
 ## 3. التدريب والتغذية
 
 | رمز | المشروع | الترخيص | ★ | آخر تحديث | أبرز ما يقدّمه | ماذا نأخذ |

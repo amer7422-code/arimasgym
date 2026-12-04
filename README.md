@@ -4,7 +4,9 @@
 
 هذا المشروع منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين، ولا يشاركها كوداً ولا قاعدة بيانات.
 
-> **الحالة (2026-12-04):** النطاق في [`docs/SCOPE.md`](docs/SCOPE.md) معتمد. الوحدة 1 من 10 (مصادقة الموظفين والأدوار وتقييد الفروع) مبنية. لا توجد بعد endpoints للأعضاء أو الاشتراكات أو المدفوعات. انظر أيضاً [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) و[`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md).
+> **الحالة (2026-12-04):** النطاق في [`docs/SCOPE.md`](docs/SCOPE.md) معتمد. الوحدة 1 من 10 (مصادقة الموظفين والأدوار وتقييد الفروع) مبنية. لا توجد بعد endpoints للأعضاء أو الاشتراكات أو المدفوعات. انظر أيضاً:
+> - [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) و[`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md).
+> - خطة المالك في [`docs/plan/`](docs/plan/) ومطابقتها في [`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md).
 
 ## المكدس
 

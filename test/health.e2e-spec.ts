@@ -1,23 +1,20 @@
-import { INestApplication } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { AppModule } from '../src/app.module';
+import { createTestApp } from './helpers';
 
 // Runs against the real database in DATABASE_URL (CI provides PostgreSQL 16).
 describe('health (e2e)', () => {
   let app: INestApplication;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
+    ({ app } = await createTestApp());
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('GET /health/live -> 200', async () => {
+  it('GET /health/live -> 200 without a token', async () => {
     await request(app.getHttpServer()).get('/health/live').expect(200, { status: 'ok' });
   });
 

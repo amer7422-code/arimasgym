@@ -3,6 +3,9 @@ export interface AppEnv {
   port: number;
   corsOrigins: string[];
   databaseConfigured: boolean;
+  jwtAccessSecret: string;
+  accessTokenTtlSeconds: number;
+  refreshTokenTtlDays: number;
 }
 
 export type EnvResult =
@@ -10,6 +13,12 @@ export type EnvResult =
   | { ok: false; errors: string[] };
 
 const NODE_ENVS = ['development', 'test', 'production'] as const;
+const MIN_SECRET_LENGTH = 32;
+
+function intInRange(raw: string, min: number, max: number): number | null {
+  const value = Number(raw);
+  return Number.isInteger(value) && value >= min && value <= max ? value : null;
+}
 
 // Reads only what the app needs and never echoes values back,
 // so error messages are safe to log. DATABASE_URL is not required to boot:
@@ -21,21 +30,15 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   const nodeEnv = NODE_ENVS.find((value) => value === rawNodeEnv);
   if (!nodeEnv) errors.push('NODE_ENV must be development, test or production');
 
-  const rawPort = source.PORT ?? '3000';
-  const port = Number(rawPort);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    errors.push('PORT must be an integer between 1 and 65535');
-  }
+  const port = intInRange(source.PORT ?? '3000', 1, 65535);
+  if (port === null) errors.push('PORT must be an integer between 1 and 65535');
 
   const corsOrigins = (source.CORS_ORIGINS ?? '')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);
-  for (const origin of corsOrigins) {
-    if (!/^https?:\/\/[^/\s]+$/.test(origin)) {
-      errors.push('CORS_ORIGINS entries must look like https://host with no path or trailing slash');
-      break;
-    }
+  if (corsOrigins.some((origin) => !/^https?:\/\/[^/\s]+$/.test(origin))) {
+    errors.push('CORS_ORIGINS entries must look like https://host with no path or trailing slash');
   }
 
   const databaseUrl = source.DATABASE_URL ?? '';
@@ -44,6 +47,22 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
     errors.push('DATABASE_URL must be a postgresql:// connection string');
   }
 
-  if (errors.length > 0 || !nodeEnv) return { ok: false, errors };
-  return { ok: true, env: { nodeEnv, port, corsOrigins, databaseConfigured } };
+  const jwtAccessSecret = source.JWT_ACCESS_SECRET ?? '';
+  if (jwtAccessSecret.length < MIN_SECRET_LENGTH) {
+    errors.push(`JWT_ACCESS_SECRET is required and must be at least ${MIN_SECRET_LENGTH} characters`);
+  }
+
+  const accessTokenTtlSeconds = intInRange(source.ACCESS_TOKEN_TTL_SECONDS ?? '900', 60, 3600);
+  if (accessTokenTtlSeconds === null) errors.push('ACCESS_TOKEN_TTL_SECONDS must be an integer between 60 and 3600');
+
+  const refreshTokenTtlDays = intInRange(source.REFRESH_TOKEN_TTL_DAYS ?? '30', 1, 90);
+  if (refreshTokenTtlDays === null) errors.push('REFRESH_TOKEN_TTL_DAYS must be an integer between 1 and 90');
+
+  if (errors.length > 0 || !nodeEnv || port === null || accessTokenTtlSeconds === null || refreshTokenTtlDays === null) {
+    return { ok: false, errors };
+  }
+  return {
+    ok: true,
+    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays },
+  };
 }

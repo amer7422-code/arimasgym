@@ -1,11 +1,21 @@
 import { parseEnv } from './env';
 
+const SECRET = 'x'.repeat(32);
+
 describe('parseEnv', () => {
-  it('boots with defaults and no database configured', () => {
-    const result = parseEnv({});
+  it('boots with defaults when only the JWT secret is set', () => {
+    const result = parseEnv({ JWT_ACCESS_SECRET: SECRET });
     expect(result).toEqual({
       ok: true,
-      env: { nodeEnv: 'development', port: 3000, corsOrigins: [], databaseConfigured: false },
+      env: {
+        nodeEnv: 'development',
+        port: 3000,
+        corsOrigins: [],
+        databaseConfigured: false,
+        jwtAccessSecret: SECRET,
+        accessTokenTtlSeconds: 900,
+        refreshTokenTtlDays: 30,
+      },
     });
   });
 
@@ -15,21 +25,40 @@ describe('parseEnv', () => {
       PORT: '10000',
       CORS_ORIGINS: 'https://arimasgym.com, https://www.arimasgym.com',
       DATABASE_URL: 'postgresql://u:p@h:5432/db',
+      JWT_ACCESS_SECRET: SECRET,
+      ACCESS_TOKEN_TTL_SECONDS: '600',
+      REFRESH_TOKEN_TTL_DAYS: '14',
     });
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.env.corsOrigins).toEqual(['https://arimasgym.com', 'https://www.arimasgym.com']);
-      expect(result.env.databaseConfigured).toBe(true);
+      expect(result.env.accessTokenTtlSeconds).toBe(600);
+      expect(result.env.refreshTokenTtlDays).toBe(14);
     }
   });
 
+  it('rejects a missing or short JWT secret', () => {
+    expect(parseEnv({}).ok).toBe(false);
+    expect(parseEnv({ JWT_ACCESS_SECRET: 'short' }).ok).toBe(false);
+  });
+
   it('rejects bad values without echoing them', () => {
-    const secret = 'mysql://user:topsecret@h/db';
-    const result = parseEnv({ NODE_ENV: 'staging', PORT: 'abc', CORS_ORIGINS: 'https://a.com/', DATABASE_URL: secret });
+    const secretUrl = 'mysql://user:topsecret@h/db';
+    const result = parseEnv({
+      NODE_ENV: 'staging',
+      PORT: 'abc',
+      CORS_ORIGINS: 'https://a.com/',
+      DATABASE_URL: secretUrl,
+      JWT_ACCESS_SECRET: 'tiny-secret-value',
+      ACCESS_TOKEN_TTL_SECONDS: '5',
+      REFRESH_TOKEN_TTL_DAYS: '365',
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) {
-      expect(result.errors).toHaveLength(4);
-      expect(result.errors.join(' ')).not.toContain('topsecret');
+      expect(result.errors).toHaveLength(7);
+      const text = result.errors.join(' ');
+      expect(text).not.toContain('topsecret');
+      expect(text).not.toContain('tiny-secret-value');
     }
   });
 });

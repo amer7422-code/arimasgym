@@ -18,3 +18,5 @@ services:
         value: https://arimasgym.com,https://www.arimasgym.com
       - key: DATABASE_URL
         sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true

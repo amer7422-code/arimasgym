@@ -1,7 +1,9 @@
 import 'reflect-metadata';
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { parseEnv } from './config/env';
 
 async function bootstrap(): Promise<void> {
@@ -13,9 +15,8 @@ async function bootstrap(): Promise<void> {
   }
   const { env } = parsed;
 
-  const app = await NestFactory.create(AppModule);
-  app.enableCors({ origin: env.corsOrigins, credentials: false });
-  app.enableShutdownHooks();
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  configureApp(app, env);
 
   if (!env.databaseConfigured) logger.warn('DATABASE_URL is not set; /health/ready will report the database as down');
 

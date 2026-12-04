@@ -26,6 +26,8 @@ jobs:
     env:
       DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_ci
       NODE_ENV: test
+      # Test-only value; production secrets live in Render, never in this file.
+      JWT_ACCESS_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

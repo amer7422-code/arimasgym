@@ -168,6 +168,16 @@
     state.tab = tabId;
     document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tabId)));
     const view = $('#view');
+    // Every tab except administration works on the selected branch. With no branch yet,
+    // point to the administration tab instead of sending an empty branchId.
+    if (!state.branchId && tabId !== 'admin') {
+      view.replaceChildren(
+        h('div', { class: 'card' },
+          h('p', {}, 'لا توجد فروع بعد. أضف الفرع الأول من تبويب «الإدارة» لتبدأ.'),
+          can('branch.manage') ? h('button', { type: 'button', onclick: () => go('admin') }, 'اذهب إلى الإدارة') : null),
+      );
+      return;
+    }
     view.replaceChildren(h('p', { class: 'muted' }, 'جارٍ التحميل…'));
     try {
       view.replaceChildren(await tab.render());

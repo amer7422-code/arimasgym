@@ -60,6 +60,7 @@ flowchart LR
 | Plans + Subscriptions | `src/subscriptions` | `plans`، `plan_branches`، `subscriptions`، `subscription_freezes` | `/plans`، `/subscriptions` |
 | Finance | `src/finance` | `ledger_accounts`، `journal_entries`، `journal_lines`، `payments`، `cash_sessions`، `branch_counters` | `/payments`، `/cash-sessions` |
 | Attendance | `src/attendance` | `access_decisions`، `used_qr_nonces` | `/check-ins` |
+| Entitlements | `src/entitlements` | — (دالة نقية تقرأ شروط الاشتراك المنسوخة وقت البيع) | — |
 | Member app | `src/member-app` | `otp_challenges` | `/member/*` |
 | Reports + Audit | `src/reports`، `src/audit` | `audit_logs` (كتابة عبر AuditService فقط) | `/reports/*`، `/audit-logs` |
 | Imports | `src/imports` | — (تكتب عبر جداول الأعضاء والاشتراكات والدفتر) | `/imports/members` |
@@ -229,6 +230,9 @@ flowchart TD
 ```
 
 - **القواعد:** دالة نقية `decideAccess` ولها اختبارات وحدة.
+  - تحكم هي قواعد العضو: موجود ونشط، المسح المكرر، الدين.
+  - حكم الاشتراكات (من «اشتراك ساري اليوم؟» إلى «جلسات متبقية؟») في `evaluateEntitlement` (`src/entitlements/evaluate.ts`، منذ 2026-12-05). الحجز وPT والخدمات ستُضاف إليها إجراءاتٍ جديدة، حتى لا تختلف القرارات بين الشاشات والأجهزة.
+  - اختبار تكافؤ في `src/entitlements/evaluate.spec.ts` يقارن الباب بالقواعد قبل الاستخراج في أكثر من 22 ألف حالة.
 - **التسلسل:** المسح يقفل صف العضو (`FOR UPDATE`) حتى لا يُخصم مسحان متزامنان مرتين.
 - **التسجيل:** كل قرار يُحفظ في `access_decisions`، وهو جدول لا يُعدَّل.
 - **الكشك (F-42):** حساب موظف بدور KIOSK، لا يملك إلا تسجيل الدخول.

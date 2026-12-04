@@ -34,7 +34,8 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   const port = intInRange(source.PORT ?? '3000', 1, 65535);
   if (port === null) errors.push('PORT must be an integer between 1 and 65535');
 
-  const corsOrigins = (source.CORS_ORIGINS ?? '')
+  // FRONTEND_DOMAIN is the name the old v1 settings used; CORS_ORIGINS wins when both exist.
+  const corsOrigins = (source.CORS_ORIGINS ?? source.FRONTEND_DOMAIN ?? '')
     .split(',')
     .map((origin) => origin.trim())
     .filter((origin) => origin.length > 0);

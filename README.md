@@ -74,17 +74,21 @@ npm run start:dev
 9. اختبارات الوحدة.
 10. الاختبارات التكاملية.
 
-## النشر على Render
+## النشر
 
-- **Build:** `npm ci --include=dev && npm run build`
-- **Pre-deploy:** `npx prisma migrate deploy`
-- **Start:** `npm run start:prod`
-- **Health check:** `/health/live`
-- **Env:**
-  - `DATABASE_URL`.
-  - `JWT_ACCESS_SECRET`: إلزامي؛ التطبيق لا يقلع بدونه.
-  - `CORS_ORIGINS`.
-  - `NODE_ENV=production`.
-  - `OTP_SENDER` يبقى `disabled` حتى يُربط مزوّد رسائل.
-- **بعد أول نشر:** من Shell الخدمة شغّل `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create` مرة واحدة.
-- **لوحة الموظفين:** `https://<الخدمة>/admin/`.
+الكود الجديد يعمل بإعدادات خدمة v1 القديمة كما هي (المرجع: `git show 4dbdc77:DEPLOYMENT.md`)، دون تعديل أي قيمة:
+
+| الإعداد | القيمة القديمة | ماذا يحدث الآن |
+|---|---|---|
+| Build Command | `npm ci && npx prisma generate && npm run build` | ينجح حتى مع `NODE_ENV=production`، لأن أدوات البناء في `dependencies` |
+| Start Command | `npm run start:prod` | يطبّق الـ migrations ثم يشغّل الخادم |
+| Health check | `/health` | يرد `{"status":"ok"}`؛ و`/health/ready` يفحص قاعدة البيانات |
+| `DATABASE_URL`، `JWT_ACCESS_SECRET`، `PORT`، `NODE_ENV` | كما هي | مستخدمة كما هي؛ المفتاح يجب أن يكون 32 حرفاً على الأقل |
+| `FRONTEND_DOMAIN` | `https://arimasgym.com` | يُستخدم لـ CORS إن لم يوجد `CORS_ORIGINS` |
+| `JWT_REFRESH_SECRET`، `API_DOMAIN`، `TZ`، `JWT_*_EXPIRATION` | | لم تعد مستخدمة؛ لا ضرر من بقائها |
+
+- **قاعدة البيانات:** قاعدة v1 القديمة فيها جداول بأسماء يستخدمها النظام الجديد بشكل مختلف (`users`، `memberships`...). الـ migrations تحتاج قاعدة **فارغة**.
+- **بعد أول نشر:** شغّل مرة واحدة `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create`.
+- **لوحة الموظفين:** `https://<النطاق>/admin/`.
+- **`render.yaml`:** يحمل نفس القيم إن أردت Blueprint.
+- **`OTP_SENDER`:** يبقى `disabled` حتى يُربط مزوّد رسائل.

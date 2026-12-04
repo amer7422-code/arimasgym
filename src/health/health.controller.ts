@@ -13,7 +13,8 @@ export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
   // Process is up. Never touches the database.
-  @Get('live')
+  // GET /health is kept for hosts configured for the old v1 service.
+  @Get(['live', ''])
   @HttpCode(HttpStatus.OK)
   live(): { status: 'ok' } {
     return { status: 'ok' };

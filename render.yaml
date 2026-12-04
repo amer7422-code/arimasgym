@@ -1,21 +1,23 @@
-# Optional Render Blueprint. An existing service created in the dashboard
-# keeps its own settings; compare them with the values below.
+# Same settings as the old v1 service (docs in git history at 4dbdc77:DEPLOYMENT.md).
+# The build works with NODE_ENV=production at install time, and start:prod applies
+# migrations before starting, so the old dashboard values need no change.
 services:
   - type: web
-    name: arimas-gym-one-api
+    name: arimasgym-api
     runtime: node
     branch: main
-    buildCommand: npm ci --include=dev && npm run build
-    preDeployCommand: npx prisma migrate deploy
+    buildCommand: npm ci && npx prisma generate && npm run build
     startCommand: npm run start:prod
-    healthCheckPath: /health/live
+    healthCheckPath: /health
+    domains:
+      - api.arimasgym.com
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: 22.23.5
-      - key: CORS_ORIGINS
-        value: https://arimasgym.com,https://www.arimasgym.com
+      - key: FRONTEND_DOMAIN
+        value: https://arimasgym.com
       - key: DATABASE_URL
         sync: false
       - key: JWT_ACCESS_SECRET

@@ -38,6 +38,13 @@ describe('parseEnv', () => {
     }
   });
 
+  it('reads CORS from the old FRONTEND_DOMAIN name when CORS_ORIGINS is absent', () => {
+    expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, FRONTEND_DOMAIN: 'https://arimasgym.com' })).toMatchObject({
+      ok: true,
+      env: { corsOrigins: ['https://arimasgym.com'] },
+    });
+  });
+
   it('keeps member login codes out of production logs', () => {
     const prod = { NODE_ENV: 'production', JWT_ACCESS_SECRET: SECRET };
     expect(parseEnv(prod)).toMatchObject({ ok: true, env: { otpSender: 'disabled' } });

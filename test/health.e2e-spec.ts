@@ -18,6 +18,10 @@ describe('health (e2e)', () => {
     await request(app.getHttpServer()).get('/health/live').expect(200, { status: 'ok' });
   });
 
+  it('GET /health (old path) -> 200', async () => {
+    await request(app.getHttpServer()).get('/health').expect(200, { status: 'ok' });
+  });
+
   it('serves the staff console at /admin/ with safe headers', async () => {
     const res = await request(app.getHttpServer()).get('/admin/').expect(200);
     expect(res.text).toContain('<html lang="ar" dir="rtl">');

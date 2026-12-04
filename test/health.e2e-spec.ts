@@ -29,6 +29,15 @@ describe('health (e2e)', () => {
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 
+  it('GET / and /admin redirect to the staff console', async () => {
+    await request(app.getHttpServer()).get('/').expect(302).expect('Location', '/admin/');
+    await request(app.getHttpServer()).get('/admin').expect(301).expect('Location', '/admin/');
+  });
+
+  it('POST / is not redirected', async () => {
+    await request(app.getHttpServer()).post('/').expect(404);
+  });
+
   it('GET /health/ready -> 200 with database up', async () => {
     await request(app.getHttpServer()).get('/health/ready').expect(200, { status: 'ok', database: 'up' });
   });

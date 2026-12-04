@@ -21,6 +21,14 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   });
   // Staff web console: static files, same origin as the API.
   express.useStaticAssets(join(__dirname, '..', 'admin'), { prefix: '/admin/', index: 'index.html' });
+  // The site root has no page of its own: send visitors to the staff console.
+  express.use((req: { method: string; path: string }, res: { redirect(status: number, url: string): void }, next: () => void) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && req.path === '/') {
+      res.redirect(302, '/admin/');
+      return;
+    }
+    next();
+  });
   app.enableCors({ origin: env.corsOrigins, credentials: false });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
   app.enableShutdownHooks();

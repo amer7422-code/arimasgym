@@ -1,0 +1,345 @@
+import type { INestApplication } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import request from 'supertest';
+import { todayIn } from '../src/common/dates';
+import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
+
+// End-to-end flow of a working day across two branches. Tests run in order and share state.
+describe('gym operations (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const http = () => request(app.getHttpServer());
+  const as = (token: string) => ({
+    get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
+    post: (url: string, body: object = {}, key?: string) => {
+      const r = http().post(url).set('Authorization', `Bearer ${token}`);
+      return (key ? r.set('Idempotency-Key', key) : r).send(body);
+    },
+    patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+  });
+
+  const ids: Record<string, string> = {};
+  const tok: Record<string, string> = {};
+  let today = '';
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    today = todayIn('Africa/Khartoum');
+    const owner = await staffWithToken(app, prisma, '+249900000001', [{ role: 'OWNER' }]);
+    tok.owner = owner.token;
+    ids.owner = owner.userId;
+    const b1 = await as(tok.owner).post('/branches', { code: 'KRT1', name: 'الخرطوم 1' }).expect(201);
+    const b2 = await as(tok.owner).post('/branches', { code: 'OMD1', name: 'أم درمان 1' }).expect(201);
+    ids.b1 = b1.body.id;
+    ids.b2 = b2.body.id;
+    tok.manager = (await staffWithToken(app, prisma, '+249900000002', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
+    tok.rec1 = (await staffWithToken(app, prisma, '+249900000003', [{ role: 'RECEPTIONIST', branchId: ids.b1 }])).token;
+    tok.rec2 = (await staffWithToken(app, prisma, '+249900000004', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).token;
+    tok.accountant = (await staffWithToken(app, prisma, '+249900000005', [{ role: 'ACCOUNTANT', branchId: null }])).token;
+    tok.kiosk1 = (await staffWithToken(app, prisma, '+249900000006', [{ role: 'KIOSK', branchId: ids.b1 }])).token;
+    tok.trainer1 = (await staffWithToken(app, prisma, '+249900000007', [{ role: 'TRAINER', branchId: ids.b1 }])).token;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  describe('branches and staff', () => {
+    it('only the owner manages branches; currency and time zone are fixed', async () => {
+      await as(tok.manager).post('/branches', { code: 'BHR1', name: 'Bahri' }).expect(403);
+      await as(tok.owner).post('/branches', { code: 'KRT1', name: 'dup' }).expect(409);
+      await as(tok.owner).post('/branches', { code: 'BAD1', name: 'Bad tz', timezone: 'Mars/Olympus' }).expect(400);
+      await as(tok.owner).patch(`/branches/${ids.b2}`, { currency: 'USD' }).expect(400);
+      const res = await as(tok.manager).get('/branches').expect(200);
+      expect(res.body.map((b: { code: string }) => b.code)).toEqual(['KRT1']);
+    });
+
+    it('a manager hires reception staff for own branch only', async () => {
+      const ok = await as(tok.manager)
+        .post('/staff', { fullName: 'موظف استقبال', phone: '+249911000001', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
+        .expect(201);
+      ids.newRec = ok.body.id;
+      await as(tok.manager)
+        .post('/staff', { fullName: 'Test Name', phone: '+249911000002', password: PASSWORD, assignments: [{ role: 'ACCOUNTANT', branchId: ids.b1 }] })
+        .expect(403);
+      await as(tok.manager)
+        .post('/staff', { fullName: 'Test Name', phone: '+249911000003', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b2 }] })
+        .expect(403);
+      await as(tok.rec1).get('/staff').expect(403);
+      const list = await as(tok.manager).get('/staff').expect(200);
+      expect(list.body.every((u: { staffAssignments: { branchId: string | null }[] }) => u.staffAssignments.some((a) => a.branchId === ids.b1))).toBe(true);
+    });
+
+    it('disabling staff stops their login; the owner cannot be locked out', async () => {
+      await as(tok.manager).post(`/staff/${ids.newRec}/disable`).expect(200);
+      await http().post('/auth/staff/login').set('X-Forwarded-For', '10.9.9.9').send({ login: '+249911000001', password: PASSWORD }).expect(401);
+      await as(tok.manager).post(`/staff/${ids.owner}/disable`).expect(404); // outside a manager's reach
+      await as(tok.owner).post(`/staff/${ids.owner}/disable`).expect(403); // not yourself
+    });
+  });
+
+  describe('members and leads', () => {
+    it('reception creates members in its own branch only, with unique phones', async () => {
+      const m1 = await as(tok.rec1).post('/members', { fullName: 'أحمد علي', phone: '+249 912 000 001', homeBranchId: ids.b1 }).expect(201);
+      ids.m1 = m1.body.id;
+      ids.m1No = String(m1.body.memberNo);
+      const m2 = await as(tok.rec1).post('/members', { fullName: 'سارة محمد', phone: '+249912000002', homeBranchId: ids.b1, gender: 'FEMALE' }).expect(201);
+      ids.m2 = m2.body.id;
+      const m3 = await as(tok.rec2).post('/members', { fullName: 'Omar Hassan', phone: '+249912000003', homeBranchId: ids.b2 }).expect(201);
+      ids.m3 = m3.body.id;
+      await as(tok.rec1).post('/members', { fullName: 'dup', phone: '+249912000001', homeBranchId: ids.b1 }).expect(409);
+      await as(tok.rec1).post('/members', { fullName: 'Test Name', phone: '+249912000009', homeBranchId: ids.b2 }).expect(403);
+      await as(tok.rec1).post('/members', { fullName: 'Test Name', phone: '0912', homeBranchId: ids.b1 }).expect(400);
+    });
+
+    it('another branch cannot read or change the member (IDOR)', async () => {
+      await as(tok.rec2).get(`/members/${ids.m1}`).expect(404);
+      await as(tok.rec2).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(404);
+      const found = await as(tok.rec2).get('/members?q=أحمد').expect(200);
+      expect(found.body.total).toBe(0);
+      const mine = await as(tok.rec1).get('/members?q=أحمد').expect(200);
+      expect(mine.body.items.map((m: { id: string }) => m.id)).toEqual([ids.m1]);
+      await as(tok.trainer1).get(`/members/${ids.m1}`).expect(200);
+      await as(tok.trainer1).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(403);
+    });
+
+    it('leads are followed up and converted once', async () => {
+      const lead = await as(tok.rec1).post('/leads', { branchId: ids.b1, fullName: 'زائر', phone: '+249913000001', source: 'facebook' }).expect(201);
+      await as(tok.rec1).post(`/leads/${lead.body.id}/follow-ups`, { note: 'اتصلت، سيأتي غداً' }).expect(201);
+      const converted = await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(201);
+      expect(converted.body.phone).toBe('+249913000001');
+      await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(409);
+      const leads = await as(tok.rec2).get('/leads').expect(200);
+      expect(leads.body).toHaveLength(0);
+    });
+  });
+
+  describe('plans, sales and money', () => {
+    it('only the owner defines plans, including multi-branch access', async () => {
+      const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH' };
+      await as(tok.manager).post('/plans', monthly).expect(403);
+      ids.monthly = (await as(tok.owner).post('/plans', monthly).expect(201)).body.id;
+      ids.tenPack = (await as(tok.owner).post('/plans', { name: '10 جلسات', durationDays: 60, sessions: 10, price: '12000.00', access: 'ALL_BRANCHES' }).expect(201)).body.id;
+      const sel = await as(tok.owner)
+        .post('/plans', { name: 'فرعين', durationDays: 30, price: '20000.00', access: 'SELECTED_BRANCHES', allowedBranchIds: [ids.b1, ids.b2] })
+        .expect(201);
+      expect(sel.body.allowedBranchIds.sort()).toEqual([ids.b1, ids.b2].sort());
+      await as(tok.owner).post('/plans', { name: 'bad', durationDays: 30, price: '1.00', access: 'SELECTED_BRANCHES' }).expect(400);
+      const plans = await as(tok.rec1).get(`/plans?branchId=${ids.b1}`).expect(200);
+      expect(plans.body).toHaveLength(3);
+    });
+
+    it('a sale needs an Idempotency-Key and a repeat does not sell twice', async () => {
+      const body = { memberId: ids.m1, planId: ids.monthly, branchId: ids.b1 };
+      await as(tok.rec1).post('/subscriptions', body).expect(400);
+      const key = idem();
+      const first = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
+      expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
+      ids.sub1 = first.body.id;
+      const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
+      expect(again.headers['idempotent-replay']).toBe('true');
+      expect(again.body.id).toBe(ids.sub1);
+      await as(tok.rec1).post('/subscriptions', { ...body, branchId: ids.b2 }, key).expect(422); // same key, other body
+      expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
+    });
+
+    it('discounts need discount.apply', async () => {
+      const body = { memberId: ids.m2, planId: ids.tenPack, branchId: ids.b1, price: '10000.00' };
+      await as(tok.rec1).post('/subscriptions', body, idem()).expect(403);
+      const sold = await as(tok.manager).post('/subscriptions', body, idem()).expect(201);
+      expect(sold.body).toMatchObject({ listPrice: '12000.00', price: '10000.00', remainingSessions: 10, access: 'ALL_BRANCHES' });
+      ids.sub2 = sold.body.id;
+      await as(tok.manager).post('/subscriptions', { ...body, price: '13000.00' }, idem()).expect(400);
+    });
+
+    it('debt blocks the door (F-37), with the reason recorded', async () => {
+      const d = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1 }).expect(201);
+      expect(d.body).toMatchObject({ result: 'DENIED', reason: 'OUTSTANDING_BALANCE', balance: '15000.00' });
+    });
+
+    it('cash needs an open drawer; payments get branch receipt numbers', async () => {
+      const pay = { memberId: ids.m1, branchId: ids.b1, amount: '15000.00', method: 'CASH' };
+      await as(tok.rec1).post('/payments', pay, idem()).expect(409);
+      const session = await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '1000.00' }).expect(201);
+      ids.session1 = session.body.id;
+      await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '0.00' }).expect(409);
+      const key = idem();
+      const paid = await as(tok.rec1).post('/payments', pay, key).expect(201);
+      expect(paid.body).toMatchObject({ receiptNo: 'KRT1-000001', amount: '15000.00', memberBalance: '0.00' });
+      ids.pay1 = paid.body.id;
+      await as(tok.rec1).post('/payments', pay, key).expect(201);
+      expect(await prisma.payment.count({ where: { memberId: ids.m1 } })).toBe(1);
+      const card = await as(tok.manager).post('/payments', { memberId: ids.m2, branchId: ids.b1, amount: '10000.00', method: 'CARD' }, idem()).expect(201);
+      expect(card.body.receiptNo).toBe('KRT1-000002');
+      await as(tok.rec2).get(`/payments/${ids.pay1}`).expect(404);
+      await as(tok.trainer1).post('/payments', pay, idem()).expect(403);
+    });
+  });
+
+  describe('the door', () => {
+    it('allows a paid member at the home branch, then treats a quick repeat as a duplicate', async () => {
+      const ok = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberNo: Number(ids.m1No) }).expect(201);
+      expect(ok.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: { id: ids.m1 } });
+      const dup = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1 }).expect(201);
+      expect(dup.body.reason).toBe('DUPLICATE_RECENT');
+    });
+
+    it('a home-branch plan does not open another branch', async () => {
+      const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
+      expect(d.body).toMatchObject({ result: 'DENIED', reason: 'BRANCH_NOT_ALLOWED' });
+    });
+
+    it('an all-branches session pack works anywhere and counts down', async () => {
+      const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m2 }).expect(201);
+      expect(d.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', subscription: { remainingSessions: 9 } });
+    });
+
+    it('needs exactly one way to identify the member, and a branch in scope', async () => {
+      await as(tok.rec1).post('/check-ins', { branchId: ids.b1 }).expect(400);
+      await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1, memberNo: 1 }).expect(400);
+      await as(tok.rec1).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(403);
+    });
+
+    it('frozen subscriptions are refused and the end date moves on unfreeze', async () => {
+      const sold = await as(tok.rec2).post('/subscriptions', { memberId: ids.m3, planId: ids.monthly, branchId: ids.b2, price: '15000.00' }, idem()).expect(201);
+      await as(tok.rec2).post('/cash-sessions/open', { branchId: ids.b2, openingFloat: '0.00' }).expect(201);
+      await as(tok.rec2).post('/payments', { memberId: ids.m3, branchId: ids.b2, amount: '15000.00', method: 'CASH' }, idem()).expect(201);
+      const frozen = await as(tok.rec2).post(`/subscriptions/${sold.body.id}/freeze`, { reason: 'سفر' }).expect(200);
+      expect(frozen.body.state).toBe('FROZEN');
+      const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m3 }).expect(201);
+      expect(d.body.reason).toBe('SUBSCRIPTION_FROZEN');
+      const back = await as(tok.rec2).post(`/subscriptions/${sold.body.id}/unfreeze`).expect(200);
+      expect(back.body).toMatchObject({ state: 'ACTIVE', endDate: sold.body.endDate }); // frozen 0 days today
+    });
+  });
+
+  describe('member app and QR', () => {
+    let memberToken = '';
+    let memberRefresh = '';
+
+    it('logs a member in with a one-time code', async () => {
+      await http().post('/member/auth/otp/request').send({ phone: '+249912000002' }).expect(202);
+      await http().post('/member/auth/otp/request').send({ phone: '+249999999999' }).expect(202); // not a member: same answer
+      const sender = app.get<MemoryOtpSender>(OTP_SENDER);
+      const code = sender.sent.get('+249912000002');
+      expect(code).toMatch(/^\d{6}$/);
+      expect(sender.sent.has('+249999999999')).toBe(false);
+      await http().post('/member/auth/otp/verify').send({ phone: '+249912000002', code: code === '000000' ? '111111' : '000000' }).expect(401);
+      const ok = await http().post('/member/auth/otp/verify').send({ phone: '+249912000002', code }).expect(200);
+      memberToken = ok.body.accessToken;
+      memberRefresh = ok.body.refreshToken;
+      await http().post('/member/auth/otp/verify').send({ phone: '+249912000002', code }).expect(401); // single use
+    });
+
+    it('keeps member and staff tokens apart', async () => {
+      const me = await http().get('/member/me').set('Authorization', `Bearer ${memberToken}`).expect(200);
+      expect(me.body).toMatchObject({ fullName: 'سارة محمد', balance: '0.00' });
+      await http().get('/members').set('Authorization', `Bearer ${memberToken}`).expect(401);
+      await http().get('/member/me').set('Authorization', `Bearer ${tok.rec1}`).expect(401);
+      await http().post('/auth/refresh').send({ refreshToken: memberRefresh }).expect(401); // staff refresh rejects a member token
+      const rotated = await http().post('/member/auth/refresh').send({ refreshToken: memberRefresh }).expect(200);
+      memberToken = rotated.body.accessToken;
+    });
+
+    it('a kiosk admits a fresh QR once; a replay is refused', async () => {
+      const qr = await http().get('/member/me/qr').set('Authorization', `Bearer ${memberToken}`).expect(200);
+      const first = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, qrToken: qr.body.token }).expect(201);
+      expect(first.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: { id: ids.m2 } });
+      const replay = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, qrToken: qr.body.token }).expect(201);
+      expect(replay.body).toMatchObject({ result: 'DENIED', reason: 'QR_REUSED' });
+      const forged = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, qrToken: `${qr.body.token}x` }).expect(201);
+      expect(forged.body.reason).toBe('INVALID_QR');
+      await as(tok.kiosk1).get(`/members/${ids.m2}`).expect(403); // kiosk can only check in
+      const visits = await http().get('/member/me/visits').set('Authorization', `Bearer ${memberToken}`).expect(200);
+      expect(visits.body).toHaveLength(2);
+    });
+  });
+
+  describe('refunds, cancellation, cash close and the ledger', () => {
+    it('refunds need payment.refund and never exceed what was paid', async () => {
+      await as(tok.rec1).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'x' }, idem()).expect(403);
+      const r = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض' }, idem()).expect(201);
+      expect(r.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000003', memberBalance: '5000.00' });
+      await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '10000.01', reason: 'too much' }, idem()).expect(409);
+    });
+
+    it('cancelling a sale reverses its charge', async () => {
+      const c = await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'طلب العضو' }).expect(200);
+      expect(c.body).toMatchObject({ state: 'CANCELLED', balance: '-10000.00' });
+      await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'again' }).expect(409);
+      const statement = await as(tok.rec1).get(`/members/${ids.m1}/statement`).expect(200);
+      expect(statement.body.map((l: { sourceType: string }) => l.sourceType)).toEqual(['SUBSCRIPTION_SALE', 'PAYMENT', 'REFUND', 'SUBSCRIPTION_CANCEL']);
+    });
+
+    it('closing the drawer posts the shortage', async () => {
+      // float 1000 + cash 15000 - refund 5000 = 11000 expected; 10900 counted.
+      const closed = await as(tok.rec1).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '10900.00' }).expect(200);
+      expect(closed.body).toMatchObject({ isOpen: false, expectedCash: '11000.00', countedCash: '10900.00', difference: '-100.00' });
+      await as(tok.rec1).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '1.00' }).expect(409);
+    });
+
+    it('the database refuses edits, deletes and unbalanced entries in the journal', async () => {
+      await expect(prisma.$executeRawUnsafe(`UPDATE journal_lines SET debit = debit + 1 WHERE debit > 0`)).rejects.toThrow(/append-only/);
+      await expect(prisma.$executeRawUnsafe(`DELETE FROM journal_entries`)).rejects.toThrow(/append-only/);
+      await expect(prisma.$executeRawUnsafe(`DELETE FROM audit_logs`)).rejects.toThrow(/append-only/);
+      await expect(
+        prisma.$transaction(async (tx) => {
+          const e = await tx.journalEntry.create({ data: { branchId: ids.b1, currency: 'SDG', sourceType: 'TEST' } });
+          await tx.journalLine.create({ data: { entryId: e.id, accountCode: '1000', debit: new Prisma.Decimal(5) } });
+          await tx.journalLine.create({ data: { entryId: e.id, accountCode: '4000', credit: new Prisma.Decimal(4) } });
+        }),
+      ).rejects.toThrow(/not balanced/);
+    });
+
+    it('the trial balance balances per branch', async () => {
+      const tb = await as(tok.accountant).get('/reports/trial-balance').expect(200);
+      expect(tb.body.every((b: { balanced: boolean }) => b.balanced)).toBe(true);
+      await as(tok.rec1).get('/reports/trial-balance').expect(403);
+    });
+  });
+
+  describe('reports, import and audit', () => {
+    it('branch figures add up to the total', async () => {
+      const r = await as(tok.owner).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
+      const sum = (k: string) => r.body.branches.reduce((s: number, b: Record<string, string>) => s + Number(b[k]), 0);
+      expect(Number(r.body.total.revenue)).toBe(sum('revenue'));
+      expect(Number(r.body.total.collectionsNet)).toBe(sum('collectionsNet'));
+      const krt = r.body.branches.find((b: { branch: { code: string } }) => b.branch.code === 'KRT1');
+      // sales 15000 + 10000 - cancelled 15000 = 10000; collections 15000 cash + 10000 card - 5000 refund = 20000
+      expect(krt).toMatchObject({ revenue: '10000.00', collectionsNet: '20000.00', collectionsByMethod: { CASH: '10000.00', CARD: '10000.00' } });
+      const mgr = await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
+      expect(mgr.body.branches).toHaveLength(1);
+      await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);
+    });
+
+    it('import checks every row first and writes nothing on errors', async () => {
+      const bad = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nعلي,+249914000001,شهري,2026-12-01,2026-12-30,\nX,12345,,,,\n';
+      const res = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: false, csv: bad }).expect(200);
+      expect(res.body.ok).toBe(false);
+      expect(res.body.errors.map((e: { row: number; field: string }) => `${e.row}:${e.field}`)).toEqual(['2:full_name', '2:phone']);
+      expect(await prisma.member.count({ where: { phone: '+249914000001' } })).toBe(0);
+
+      const good = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nعلي,+249914000001,شهري,2026-12-01,2026-12-30,2500.00\nمنى,+249914000002,,,,\n';
+      const dry = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: true, csv: good }).expect(200);
+      expect(dry.body).toMatchObject({ ok: true, imported: 0, summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '2500.00' } });
+      const done = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: false, csv: good }).expect(200);
+      expect(done.body.imported).toBe(2);
+      const debtors = await as(tok.manager).get('/reports/debtors').expect(200);
+      expect(debtors.body).toEqual([expect.objectContaining({ balance: '2500.00' })]);
+      await as(tok.rec1).post('/imports/members', { branchId: ids.b1, dryRun: true, csv: good }).expect(403);
+    });
+
+    it('audit rows carry the actor roles and the request id', async () => {
+      const res = await as(tok.rec1).post('/members', { fullName: 'تدقيق', phone: '+249915000001', homeBranchId: ids.b1 }).set('X-Request-Id', 'trace-abc-123').expect(201);
+      expect(res.headers['x-request-id']).toBe('trace-abc-123');
+      const row = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_CREATED', entityId: res.body.id } });
+      expect(row).toMatchObject({ requestId: 'trace-abc-123', actorRoles: ['RECEPTIONIST'], branchId: ids.b1 });
+      const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
+      expect(logs.body).toHaveLength(1);
+    });
+  });
+});

@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { PrismaClient } from '@prisma/client';
 import { verifyPassword } from '../src/auth/password';
+import { resetDatabase } from './helpers';
 
 const run = promisify(execFile);
 // Runs the compiled script, as it would run on Render. CI builds before e2e.
@@ -23,9 +24,7 @@ describe('create-owner CLI (e2e)', () => {
   const PASSWORD = 'first-owner-password';
 
   beforeAll(async () => {
-    await prisma.$executeRawUnsafe(
-      'TRUNCATE refresh_tokens, audit_logs, check_ins, payments, subscriptions, plans, members, staff_assignments, users, branches RESTART IDENTITY CASCADE',
-    );
+    await resetDatabase(prisma);
   });
 
   afterAll(async () => {

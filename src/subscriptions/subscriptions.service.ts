@@ -1,0 +1,275 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type Subscription } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
+import { fmt, toMoney } from '../common/money';
+import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { subscriptionState } from './state';
+import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
+
+function planView(p: Prisma.PlanGetPayload<{ include: { allowedBranches: true } }>) {
+  return {
+    id: p.id,
+    branchId: p.branchId,
+    name: p.name,
+    durationDays: p.durationDays,
+    sessions: p.sessions,
+    price: fmt(p.price),
+    currency: p.currency,
+    access: p.access,
+    allowedBranchIds: p.allowedBranches.map((b) => b.branchId),
+    maxFreezeDays: p.maxFreezeDays,
+    isActive: p.isActive,
+  };
+}
+
+@Injectable()
+export class SubscriptionsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
+  ) {}
+
+  // ---------- Plans ----------
+
+  async listPlans(staff: StaffContext, branchId?: string, includeInactive = false) {
+    if (branchId) assertBranch(staff, branchId);
+    const plans = await this.prisma.plan.findMany({
+      where: {
+        ...(branchId ? { OR: [{ branchId: null }, { branchId }] } : {}),
+        ...(includeInactive ? {} : { isActive: true }),
+      },
+      include: { allowedBranches: true },
+      orderBy: [{ price: 'asc' }, { name: 'asc' }],
+    });
+    return plans.map(planView);
+  }
+
+  async createPlan(dto: CreatePlanDto) {
+    const allowed = [...new Set(dto.allowedBranchIds ?? [])];
+    if (dto.access === 'SELECTED_BRANCHES' && allowed.length === 0) throw new BadRequestException('SELECTED_BRANCHES needs allowedBranchIds');
+    if (dto.access !== 'SELECTED_BRANCHES' && allowed.length > 0) throw new BadRequestException('allowedBranchIds is only for SELECTED_BRANCHES');
+    const branchIds = [...allowed, ...(dto.branchId ? [dto.branchId] : [])];
+    if (branchIds.length > 0) {
+      const found = await this.prisma.branch.count({ where: { id: { in: [...new Set(branchIds)] } } });
+      if (found !== new Set(branchIds).size) throw new BadRequestException('Unknown branch');
+    }
+    try {
+      const plan = await this.prisma.plan.create({
+        data: {
+          branchId: dto.branchId ?? null,
+          name: dto.name.trim(),
+          durationDays: dto.durationDays,
+          sessions: dto.sessions ?? null,
+          price: toMoney(dto.price),
+          currency: dto.currency ?? 'SDG',
+          access: dto.access,
+          maxFreezeDays: dto.maxFreezeDays ?? 30,
+          allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
+        },
+        include: { allowedBranches: true },
+      });
+      await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, data: planView(plan) });
+      return planView(plan);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A plan with this name already exists');
+      throw error;
+    }
+  }
+
+  async updatePlan(id: string, dto: UpdatePlanDto) {
+    const before = await this.prisma.plan.findUnique({ where: { id }, include: { allowedBranches: true } });
+    if (!before) throw new NotFoundException();
+    const after = await this.prisma.plan.update({
+      where: { id },
+      data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
+      include: { allowedBranches: true },
+    });
+    await this.audit.record({ action: 'PLAN_UPDATED', entity: 'plan', entityId: id, data: { before: planView(before), after: planView(after) } });
+    return planView(after);
+  }
+
+  // ---------- Subscriptions ----------
+
+  // Sale posts the charge to the member's account: Dr receivables, Cr revenue.
+  // Payment is a separate step, so a sale can be paid now, later or in parts.
+  async sell(staff: StaffContext, dto: SellSubscriptionDto) {
+    assertBranch(staff, dto.branchId);
+    return this.prisma.$transaction(async (tx) => {
+      const [member, plan, branch] = await Promise.all([
+        tx.member.findUnique({ where: { id: dto.memberId } }),
+        tx.plan.findUnique({ where: { id: dto.planId }, include: { allowedBranches: true } }),
+        tx.branch.findUnique({ where: { id: dto.branchId } }),
+      ]);
+      if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+      if (member.status !== 'ACTIVE') throw new ConflictException('Member is not active');
+      if (!plan?.isActive || (plan.branchId && plan.branchId !== dto.branchId)) throw new BadRequestException('Plan is not sold at this branch');
+      if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      if (plan.currency !== branch.currency) throw new BadRequestException('Plan currency differs from the branch currency');
+
+      const price = dto.price ? toMoney(dto.price) : plan.price;
+      if (price.greaterThan(plan.price)) throw new BadRequestException('price cannot exceed the plan price');
+      if (price.lessThan(plan.price) && !hasPermission(staff, 'discount.apply')) throw new ForbiddenException('Discounts need discount.apply');
+
+      const today = todayIn(branch.timezone);
+      let startDate = dto.startDate ?? today;
+      if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
+      if (!dto.startDate) {
+        // Renewal: start the day after the latest current subscription ends.
+        const latest = await tx.subscription.findFirst({
+          where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
+          orderBy: { endDate: 'desc' },
+        });
+        if (latest) startDate = addDays(fromDbDate(latest.endDate), 1);
+      }
+      if (startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
+      const endDate = addDays(startDate, plan.durationDays - 1);
+      const allowedBranchIds =
+        plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
+
+      const sub = await tx.subscription.create({
+        data: {
+          memberId: member.id,
+          planId: plan.id,
+          soldAtBranchId: branch.id,
+          startDate: toDbDate(startDate),
+          endDate: toDbDate(endDate),
+          listPrice: plan.price,
+          price,
+          currency: plan.currency,
+          access: plan.access,
+          allowedBranchIds,
+          remainingSessions: plan.sessions,
+          maxFreezeDays: plan.maxFreezeDays,
+          createdById: staff.userId,
+        },
+      });
+      if (price.greaterThan(0)) {
+        await this.ledger.post(tx, {
+          branchId: branch.id,
+          currency: plan.currency,
+          sourceType: 'SUBSCRIPTION_SALE',
+          sourceId: sub.id,
+          memo: `${plan.name} for member ${member.memberNo}`,
+          createdById: staff.userId,
+          lines: [
+            { account: ACCOUNTS.RECEIVABLES, memberId: member.id, debit: price },
+            { account: ACCOUNTS.MEMBERSHIP_REVENUE, credit: price },
+          ],
+        });
+      }
+      await this.audit.record(
+        {
+          action: 'SUBSCRIPTION_SOLD',
+          entity: 'subscription',
+          entityId: sub.id,
+          branchId: branch.id,
+          data: { memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(plan.price), startDate, endDate },
+        },
+        tx,
+      );
+      return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, tx)) };
+    });
+  }
+
+  async get(staff: StaffContext, id: string) {
+    const { sub, tz } = await this.load(staff, id);
+    return this.view(sub, todayIn(tz));
+  }
+
+  async freeze(staff: StaffContext, id: string, reason?: string) {
+    const { sub, tz } = await this.load(staff, id);
+    const today = todayIn(tz);
+    const state = subscriptionState(sub, today);
+    if (state !== 'ACTIVE') throw new ConflictException(`Only an active subscription can be frozen (it is ${state})`);
+    if (sub.frozenDaysUsed >= sub.maxFreezeDays) throw new ConflictException('No freeze days left on this subscription');
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.subscription.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'FROZEN' } });
+      if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
+      await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(today), reason, createdById: staff.userId } });
+      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
+      return tx.subscription.findUniqueOrThrow({ where: { id } });
+    });
+    return this.view(updated, today);
+  }
+
+  // The end date moves by the frozen days, capped at the plan's freeze allowance.
+  async unfreeze(staff: StaffContext, id: string) {
+    const { sub, tz } = await this.load(staff, id);
+    if (sub.status !== 'FROZEN') throw new ConflictException('Subscription is not frozen');
+    const today = todayIn(tz);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const open = await tx.subscriptionFreeze.findFirst({ where: { subscriptionId: id, endDate: null }, orderBy: { createdAt: 'desc' } });
+      const frozenDays = open ? Math.max(0, daysBetween(fromDbDate(open.startDate), today)) : 0;
+      const credited = Math.min(frozenDays, Math.max(0, sub.maxFreezeDays - sub.frozenDaysUsed));
+      if (open) await tx.subscriptionFreeze.update({ where: { id: open.id }, data: { endDate: toDbDate(today) } });
+      const changed = await tx.subscription.updateMany({
+        where: { id, status: 'FROZEN' },
+        data: {
+          status: 'ACTIVE',
+          frozenDaysUsed: { increment: credited },
+          endDate: toDbDate(addDays(fromDbDate(sub.endDate), credited)),
+        },
+      });
+      if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
+      await this.audit.record(
+        { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { frozenDays, credited } },
+        tx,
+      );
+      return tx.subscription.findUniqueOrThrow({ where: { id } });
+    });
+    return this.view(updated, today);
+  }
+
+  // Cancelling reverses the sale charge. Money already paid stays as member credit
+  // and is returned through a refund, so cash and the ledger stay traceable.
+  async cancel(staff: StaffContext, id: string, reason: string) {
+    const { sub, tz } = await this.load(staff, id);
+    if (sub.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
+    const today = todayIn(tz);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const changed = await tx.subscription.updateMany({
+        where: { id, status: { not: 'CANCELLED' } },
+        data: { status: 'CANCELLED', cancelledAt: new Date() },
+      });
+      if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
+      const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
+      if (sale) await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
+      await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
+      return tx.subscription.findUniqueOrThrow({ where: { id } });
+    });
+    return { ...this.view(updated, today), balance: fmt(await this.ledger.memberBalance(sub.memberId)) };
+  }
+
+  private async load(staff: StaffContext, id: string) {
+    const sub = await this.prisma.subscription.findUnique({
+      where: { id },
+      include: { member: { select: { homeBranchId: true, homeBranch: { select: { timezone: true } } } } },
+    });
+    if (!sub || !canAccessBranch(staff, sub.member.homeBranchId)) throw new NotFoundException();
+    return { sub, tz: sub.member.homeBranch.timezone };
+  }
+
+  private view(sub: Subscription, today: string) {
+    return {
+      id: sub.id,
+      memberId: sub.memberId,
+      planId: sub.planId,
+      soldAtBranchId: sub.soldAtBranchId,
+      startDate: fromDbDate(sub.startDate),
+      endDate: fromDbDate(sub.endDate),
+      state: subscriptionState(sub, today),
+      listPrice: fmt(sub.listPrice),
+      price: fmt(sub.price),
+      currency: sub.currency,
+      access: sub.access,
+      allowedBranchIds: sub.allowedBranchIds,
+      remainingSessions: sub.remainingSessions,
+      frozenDaysUsed: sub.frozenDaysUsed,
+      maxFreezeDays: sub.maxFreezeDays,
+    };
+  }
+}

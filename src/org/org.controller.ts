@@ -1,0 +1,61 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { CurrentStaff, RequirePermission } from '../auth/decorators';
+import type { StaffContext } from '../auth/staff-scope';
+import { CreateBranchDto, CreateStaffDto, SetAssignmentsDto, UpdateBranchDto } from './org.dto';
+import { OrgService } from './org.service';
+
+@Controller('branches')
+export class BranchesController {
+  constructor(private readonly org: OrgService) {}
+
+  // Each staff member sees only the branches in their scope.
+  @Get()
+  list(@CurrentStaff() staff: StaffContext, @Query('includeInactive') includeInactive?: string) {
+    return this.org.listBranches(staff, includeInactive === 'true');
+  }
+
+  @Post()
+  @RequirePermission('branch.manage')
+  create(@Body() dto: CreateBranchDto) {
+    return this.org.createBranch(dto);
+  }
+
+  @Patch(':id')
+  @RequirePermission('branch.manage')
+  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto) {
+    return this.org.updateBranch(id, dto);
+  }
+}
+
+@Controller('staff')
+@RequirePermission('staff.manage')
+export class StaffController {
+  constructor(private readonly org: OrgService) {}
+
+  @Get()
+  list(@CurrentStaff() staff: StaffContext) {
+    return this.org.listStaff(staff);
+  }
+
+  @Post()
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateStaffDto) {
+    return this.org.createStaff(staff, dto);
+  }
+
+  @Put(':userId/assignments')
+  setAssignments(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: SetAssignmentsDto) {
+    return this.org.setAssignments(staff, userId, dto.assignments);
+  }
+
+  @Post(':userId/disable')
+  @HttpCode(HttpStatus.OK)
+  disable(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.org.setStatus(staff, userId, 'DISABLED');
+  }
+
+  @Post(':userId/enable')
+  @HttpCode(HttpStatus.OK)
+  enable(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string) {
+    return this.org.setStatus(staff, userId, 'ACTIVE');
+  }
+}

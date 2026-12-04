@@ -6,6 +6,7 @@ export interface AppEnv {
   jwtAccessSecret: string;
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
+  otpSender: 'disabled' | 'log' | 'memory';
 }
 
 export type EnvResult =
@@ -58,11 +59,18 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   const refreshTokenTtlDays = intInRange(source.REFRESH_TOKEN_TTL_DAYS ?? '30', 1, 90);
   if (refreshTokenTtlDays === null) errors.push('REFRESH_TOKEN_TTL_DAYS must be an integer between 1 and 90');
 
+  // Member login codes: disabled until an SMS/WhatsApp provider is wired in.
+  // 'log' prints codes to the server log and is refused in production.
+  const defaultSender = nodeEnv === 'test' ? 'memory' : nodeEnv === 'development' ? 'log' : 'disabled';
+  const otpSender = (source.OTP_SENDER ?? defaultSender) as AppEnv['otpSender'];
+  if (!['disabled', 'log', 'memory'].includes(otpSender)) errors.push('OTP_SENDER must be disabled, log or memory');
+  else if (nodeEnv === 'production' && otpSender !== 'disabled') errors.push('OTP_SENDER log/memory is not allowed in production');
+
   if (errors.length > 0 || !nodeEnv || port === null || accessTokenTtlSeconds === null || refreshTokenTtlDays === null) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays },
+    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays, otpSender },
   };
 }

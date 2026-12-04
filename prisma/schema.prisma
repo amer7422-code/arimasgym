@@ -1,6 +1,8 @@
 // arimas-gym-one: one gym, many branches, no tenants.
 // There is deliberately no tenant_id column and no row-level security.
 // Branch scoping is enforced in the application layer (staff_assignments).
+// Database-level guards that Prisma cannot express (immutability and balance
+// triggers on the ledger, append-only audit) live in the SQL migrations.
 
 generator client {
   provider = "prisma-client-js"
@@ -24,6 +26,12 @@ enum StaffRole {
   RECEPTIONIST
   ACCOUNTANT
   TRAINER
+  KIOSK
+}
+
+enum TokenAudience {
+  STAFF
+  MEMBER
 }
 
 enum MemberStatus {
@@ -39,6 +47,7 @@ enum Gender {
 
 enum BranchAccess {
   HOME_BRANCH
+  SELECTED_BRANCHES
   ALL_BRANCHES
 }
 
@@ -46,7 +55,6 @@ enum SubscriptionStatus {
   ACTIVE
   FROZEN
   CANCELLED
-  EXPIRED
 }
 
 enum PaymentMethod {
@@ -56,9 +64,50 @@ enum PaymentMethod {
   MOBILE_WALLET
 }
 
+enum PaymentKind {
+  PAYMENT
+  REFUND
+}
+
 enum CheckInMethod {
   QR
   MANUAL
+}
+
+enum AccessResult {
+  ALLOWED
+  DENIED
+}
+
+enum AccessReason {
+  OK
+  DUPLICATE_RECENT
+  MEMBER_NOT_FOUND
+  MEMBER_INACTIVE
+  NO_VALID_SUBSCRIPTION
+  SUBSCRIPTION_FROZEN
+  NO_SESSIONS_LEFT
+  BRANCH_NOT_ALLOWED
+  OUTSTANDING_BALANCE
+  INVALID_QR
+  QR_EXPIRED
+  QR_REUSED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  TRIAL
+  CONVERTED
+  LOST
+}
+
+enum AccountType {
+  ASSET
+  LIABILITY
+  EQUITY
+  REVENUE
+  EXPENSE
 }
 
 // ---------- Organisation ----------
@@ -78,20 +127,37 @@ model Branch {
   staffAssignments StaffAssignment[]
   homeMembers      Member[]
   plans            Plan[]
+  planBranches     PlanBranch[]
   subscriptions    Subscription[]
   payments         Payment[]
-  checkIns         CheckIn[]
+  accessDecisions  AccessDecision[]
+  leads            Lead[]
+  cashSessions     CashSession[]
+  journalEntries   JournalEntry[]
+  counters         BranchCounter[]
 
   @@map("branches")
 }
 
+// Per-branch sequences (receipt numbers). Incremented with UPDATE ... RETURNING.
+model BranchCounter {
+  branchId String @map("branch_id") @db.Uuid
+  kind     String
+  next     Int    @default(1)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([branchId, kind])
+  @@map("branch_counters")
+}
+
 // ---------- Identity ----------
 
-// One login account. Staff and members both log in through User.
 model User {
   id           String     @id @default(uuid()) @db.Uuid
   phone        String     @unique // E.164
   email        String?    @unique
+  fullName     String?    @map("full_name")
   passwordHash String?    @map("password_hash")
   status       UserStatus @default(ACTIVE)
   lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(6)
@@ -104,26 +170,6 @@ model User {
   refreshTokens    RefreshToken[]
 
   @@map("users")
-}
-
-// Opaque refresh tokens, stored only as SHA-256 hashes.
-// Each login starts a family; every refresh rotates within the family.
-// Presenting a token that was already rotated revokes the whole family.
-model RefreshToken {
-  id         String    @id @default(uuid()) @db.Uuid
-  userId     String    @map("user_id") @db.Uuid
-  familyId   String    @map("family_id") @db.Uuid
-  tokenHash  String    @unique @map("token_hash") @db.Char(64)
-  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
-  rotatedAt  DateTime? @map("rotated_at") @db.Timestamptz(6)
-  revokedAt  DateTime? @map("revoked_at") @db.Timestamptz(6)
-  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
-
-  @@index([familyId])
-  @@index([userId])
-  @@map("refresh_tokens")
 }
 
 // A staff role at one branch, or at every branch when branchId is null.
@@ -142,56 +188,162 @@ model StaffAssignment {
   @@map("staff_assignments")
 }
 
-// ---------- Members ----------
+// Opaque refresh tokens, stored only as SHA-256 hashes.
+// Each login starts a family; every refresh rotates within the family.
+// Presenting a token that was already rotated revokes the whole family.
+model RefreshToken {
+  id        String        @id @default(uuid()) @db.Uuid
+  userId    String        @map("user_id") @db.Uuid
+  audience  TokenAudience @default(STAFF)
+  familyId  String        @map("family_id") @db.Uuid
+  tokenHash String        @unique @map("token_hash") @db.Char(64)
+  expiresAt DateTime      @map("expires_at") @db.Timestamptz(6)
+  rotatedAt DateTime?     @map("rotated_at") @db.Timestamptz(6)
+  revokedAt DateTime?     @map("revoked_at") @db.Timestamptz(6)
+  createdAt DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([userId])
+  @@map("refresh_tokens")
+}
+
+// One-time codes for member login. Only a hash of the code is stored.
+model OtpChallenge {
+  id         String    @id @default(uuid()) @db.Uuid
+  phone      String
+  codeHash   String    @map("code_hash") @db.Char(64)
+  expiresAt  DateTime  @map("expires_at") @db.Timestamptz(6)
+  attempts   Int       @default(0)
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@index([phone, createdAt])
+  @@map("otp_challenges")
+}
+
+// Replays of a POST with the same Idempotency-Key return the stored response.
+model IdempotencyKey {
+  id             String   @id @default(uuid()) @db.Uuid
+  actorId        String   @map("actor_id") @db.Uuid
+  key            String
+  route          String
+  requestHash    String   @map("request_hash") @db.Char(64)
+  responseStatus Int?     @map("response_status")
+  responseBody   Json?    @map("response_body")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  @@unique([actorId, key])
+  @@map("idempotency_keys")
+}
+
+// ---------- Members and leads ----------
 
 model Member {
-  id           String       @id @default(uuid()) @db.Uuid
-  memberNo     Int          @unique @default(autoincrement()) @map("member_no")
-  userId       String?      @unique @map("user_id") @db.Uuid
-  homeBranchId String       @map("home_branch_id") @db.Uuid
-  fullName     String       @map("full_name")
-  phone        String       @unique // E.164
-  gender       Gender?
-  birthDate    DateTime?    @map("birth_date") @db.Date
-  status       MemberStatus @default(ACTIVE)
-  notes        String?
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                    String       @id @default(uuid()) @db.Uuid
+  memberNo              Int          @unique @default(autoincrement()) @map("member_no")
+  userId                String?      @unique @map("user_id") @db.Uuid
+  homeBranchId          String       @map("home_branch_id") @db.Uuid
+  fullName              String       @map("full_name")
+  phone                 String       @unique // E.164
+  gender                Gender?
+  birthDate             DateTime?    @map("birth_date") @db.Date
+  emergencyContactName  String?      @map("emergency_contact_name")
+  emergencyContactPhone String?      @map("emergency_contact_phone")
+  status                MemberStatus @default(ACTIVE)
+  notes                 String?
+  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user          User?          @relation(fields: [userId], references: [id], onDelete: SetNull)
-  homeBranch    Branch         @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
-  subscriptions Subscription[]
-  payments      Payment[]
-  checkIns      CheckIn[]
+  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  homeBranch      Branch           @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
+  subscriptions   Subscription[]
+  payments        Payment[]
+  accessDecisions AccessDecision[]
+  journalLines    JournalLine[]
+  convertedLead   Lead?
 
   @@index([homeBranchId])
+  @@index([fullName])
   @@map("members")
 }
 
-// ---------- Commercial ----------
+model Lead {
+  id                String     @id @default(uuid()) @db.Uuid
+  branchId          String     @map("branch_id") @db.Uuid
+  fullName          String     @map("full_name")
+  phone             String // E.164
+  source            String?
+  status            LeadStatus @default(NEW)
+  nextFollowUpAt    DateTime?  @map("next_follow_up_at") @db.Timestamptz(6)
+  notes             String?
+  convertedMemberId String?    @unique @map("converted_member_id") @db.Uuid
+  createdById       String?    @map("created_by_id") @db.Uuid
+  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch          Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  convertedMember Member?        @relation(fields: [convertedMemberId], references: [id], onDelete: Restrict)
+  followUps       LeadFollowUp[]
+
+  @@index([branchId, status])
+  @@index([nextFollowUpAt])
+  @@map("leads")
+}
+
+model LeadFollowUp {
+  id          String   @id @default(uuid()) @db.Uuid
+  leadId      String   @map("lead_id") @db.Uuid
+  note        String
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  lead Lead @relation(fields: [leadId], references: [id], onDelete: Cascade)
+
+  @@index([leadId])
+  @@map("lead_follow_ups")
+}
+
+// ---------- Plans and subscriptions ----------
 
 // branchId null = plan sold at every branch.
 model Plan {
-  id           String       @id @default(uuid()) @db.Uuid
-  branchId     String?      @map("branch_id") @db.Uuid
-  name         String
-  durationDays Int          @map("duration_days")
-  sessions     Int? // null = unlimited visits within the duration
-  price        Decimal      @db.Decimal(12, 2)
-  currency     String       @default("SDG") @db.Char(3)
-  access       BranchAccess @default(HOME_BRANCH)
-  isActive     Boolean      @default(true) @map("is_active")
-  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id            String       @id @default(uuid()) @db.Uuid
+  branchId      String?      @map("branch_id") @db.Uuid
+  name          String
+  durationDays  Int          @map("duration_days")
+  sessions      Int? // null = unlimited visits within the duration
+  price         Decimal      @db.Decimal(12, 2)
+  currency      String       @default("SDG") @db.Char(3)
+  access        BranchAccess @default(HOME_BRANCH)
+  maxFreezeDays Int          @default(30) @map("max_freeze_days")
+  isActive      Boolean      @default(true) @map("is_active")
+  createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch        Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  subscriptions Subscription[]
+  branch          Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  allowedBranches PlanBranch[]
+  subscriptions   Subscription[]
 
   @@unique([branchId, name])
   @@map("plans")
 }
 
+// Branches a SELECTED_BRANCHES plan gives access to.
+model PlanBranch {
+  planId   String @map("plan_id") @db.Uuid
+  branchId String @map("branch_id") @db.Uuid
+
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([planId, branchId])
+  @@map("plan_branches")
+}
+
 // Price, sessions and access are copied from the plan at sale time.
+// EXPIRED is not stored: a subscription is expired when end_date is before today.
 model Subscription {
   id                String             @id @default(uuid()) @db.Uuid
   memberId          String             @map("member_id") @db.Uuid
@@ -199,41 +351,146 @@ model Subscription {
   soldAtBranchId    String             @map("sold_at_branch_id") @db.Uuid
   startDate         DateTime           @map("start_date") @db.Date
   endDate           DateTime           @map("end_date") @db.Date
+  listPrice         Decimal            @map("list_price") @db.Decimal(12, 2)
   price             Decimal            @db.Decimal(12, 2)
   currency          String             @db.Char(3)
   access            BranchAccess
+  allowedBranchIds  String[]           @map("allowed_branch_ids") @db.Uuid
   remainingSessions Int?               @map("remaining_sessions")
+  frozenDaysUsed    Int                @default(0) @map("frozen_days_used")
+  maxFreezeDays     Int                @map("max_freeze_days")
   status            SubscriptionStatus @default(ACTIVE)
+  cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz(6)
   createdById       String?            @map("created_by_id") @db.Uuid
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  member       Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  plan         Plan      @relation(fields: [planId], references: [id], onDelete: Restrict)
-  soldAtBranch Branch    @relation(fields: [soldAtBranchId], references: [id], onDelete: Restrict)
-  payments     Payment[]
-  checkIns     CheckIn[]
+  member          Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  plan            Plan                 @relation(fields: [planId], references: [id], onDelete: Restrict)
+  soldAtBranch    Branch               @relation(fields: [soldAtBranchId], references: [id], onDelete: Restrict)
+  payments        Payment[]
+  accessDecisions AccessDecision[]
+  freezes         SubscriptionFreeze[]
 
   @@index([memberId, status, endDate])
   @@index([soldAtBranchId])
   @@map("subscriptions")
 }
 
+model SubscriptionFreeze {
+  id             String    @id @default(uuid()) @db.Uuid
+  subscriptionId String    @map("subscription_id") @db.Uuid
+  startDate      DateTime  @map("start_date") @db.Date
+  endDate        DateTime? @map("end_date") @db.Date
+  reason         String?
+  createdById    String?   @map("created_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId])
+  @@map("subscription_freezes")
+}
+
+// ---------- Finance ----------
+
+// Fixed chart of accounts, seeded by migration.
+model LedgerAccount {
+  code String      @id
+  name String
+  type AccountType
+
+  lines JournalLine[]
+
+  @@map("ledger_accounts")
+}
+
+// Immutable once inserted (database trigger). Corrections are reversing entries.
+// Every entry must balance (deferred database trigger).
+model JournalEntry {
+  id           String   @id @default(uuid()) @db.Uuid
+  branchId     String   @map("branch_id") @db.Uuid
+  currency     String   @db.Char(3)
+  sourceType   String   @map("source_type")
+  sourceId     String?  @map("source_id")
+  memo         String?
+  reversalOfId String?  @unique @map("reversal_of_id") @db.Uuid
+  createdById  String?  @map("created_by_id") @db.Uuid
+  postedAt     DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
+
+  branch     Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lines      JournalLine[]
+  reversalOf JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy JournalEntry? @relation("Reversal")
+
+  @@index([branchId, postedAt])
+  @@index([sourceType, sourceId])
+  @@map("journal_entries")
+}
+
+model JournalLine {
+  id          String  @id @default(uuid()) @db.Uuid
+  entryId     String  @map("entry_id") @db.Uuid
+  accountCode String  @map("account_code")
+  memberId    String? @map("member_id") @db.Uuid
+  debit       Decimal @default(0) @db.Decimal(14, 2)
+  credit      Decimal @default(0) @db.Decimal(14, 2)
+
+  entry   JournalEntry  @relation(fields: [entryId], references: [id], onDelete: Restrict)
+  account LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
+  member  Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@index([entryId])
+  @@index([accountCode, memberId])
+  @@map("journal_lines")
+}
+
+// One open session per branch: open_marker is 'OPEN' while open and NULL after closing.
+model CashSession {
+  id            String    @id @default(uuid()) @db.Uuid
+  branchId      String    @map("branch_id") @db.Uuid
+  openMarker    String?   @map("open_marker")
+  openingFloat  Decimal   @map("opening_float") @db.Decimal(12, 2)
+  openedById    String    @map("opened_by_id") @db.Uuid
+  openedAt      DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  expectedCash  Decimal?  @map("expected_cash") @db.Decimal(12, 2)
+  countedCash   Decimal?  @map("counted_cash") @db.Decimal(12, 2)
+  difference    Decimal?  @db.Decimal(12, 2)
+  closedById    String?   @map("closed_by_id") @db.Uuid
+  closedAt      DateTime? @map("closed_at") @db.Timestamptz(6)
+  closingNote   String?   @map("closing_note")
+
+  branch   Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  payments Payment[]
+
+  @@unique([branchId, openMarker])
+  @@map("cash_sessions")
+}
+
 model Payment {
   id             String        @id @default(uuid()) @db.Uuid
+  kind           PaymentKind   @default(PAYMENT)
+  receiptNo      String        @unique @map("receipt_no")
   memberId       String        @map("member_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
   branchId       String        @map("branch_id") @db.Uuid
+  cashSessionId  String?       @map("cash_session_id") @db.Uuid
+  refundOfId     String?       @map("refund_of_id") @db.Uuid
+  journalEntryId String        @unique @map("journal_entry_id") @db.Uuid
   amount         Decimal       @db.Decimal(12, 2)
   currency       String        @db.Char(3)
   method         PaymentMethod
   reference      String?
+  note           String?
   receivedById   String?       @map("received_by_id") @db.Uuid
   paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
 
   member       Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashSession  CashSession?  @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  refundOf     Payment?      @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds      Payment[]     @relation("Refund")
 
   @@index([branchId, paidAt])
   @@index([memberId])
@@ -242,29 +499,42 @@ model Payment {
 
 // ---------- Operations ----------
 
-model CheckIn {
+// Every entry attempt, allowed or denied, with the reason.
+model AccessDecision {
   id             String        @id @default(uuid()) @db.Uuid
-  memberId       String        @map("member_id") @db.Uuid
   branchId       String        @map("branch_id") @db.Uuid
+  memberId       String?       @map("member_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
   method         CheckInMethod
+  result         AccessResult
+  reason         AccessReason
   recordedById   String?       @map("recorded_by_id") @db.Uuid
-  checkedInAt    DateTime      @default(now()) @map("checked_in_at") @db.Timestamptz(6)
+  decidedAt      DateTime      @default(now()) @map("decided_at") @db.Timestamptz(6)
 
-  member       Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
   branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  member       Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
 
-  @@index([branchId, checkedInAt])
-  @@index([memberId, checkedInAt])
-  @@map("check_ins")
+  @@index([branchId, decidedAt])
+  @@index([memberId, decidedAt])
+  @@map("access_decisions")
 }
 
-// Append-only by convention; no update or delete path in the API.
+// QR nonces already used, so a scanned code cannot be replayed.
+model UsedQrNonce {
+  nonce     String   @id
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+
+  @@map("used_qr_nonces")
+}
+
+// Append-only (database trigger). Never holds passwords, tokens or full bodies.
 model AuditLog {
   id          String   @id @default(uuid()) @db.Uuid
   actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorRoles  String[] @map("actor_roles")
   branchId    String?  @map("branch_id") @db.Uuid
+  requestId   String?  @map("request_id")
   action      String
   entity      String
   entityId    String?  @map("entity_id")

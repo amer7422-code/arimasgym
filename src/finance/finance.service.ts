@@ -1,0 +1,280 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type Payment } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { toDbDate } from '../common/dates';
+import { fmt, toMoney, ZERO } from '../common/money';
+import { PrismaService } from '../prisma/prisma.service';
+import type { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
+import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
+
+const DAY_MS = 86_400_000;
+
+function paymentView(p: Payment & { member?: { fullName: string; memberNo: number } | null; branch?: { code: string; name: string } | null }) {
+  return {
+    id: p.id,
+    kind: p.kind,
+    receiptNo: p.receiptNo,
+    memberId: p.memberId,
+    member: p.member ? { fullName: p.member.fullName, memberNo: p.member.memberNo } : undefined,
+    subscriptionId: p.subscriptionId,
+    branchId: p.branchId,
+    branch: p.branch ? { code: p.branch.code, name: p.branch.name } : undefined,
+    cashSessionId: p.cashSessionId,
+    refundOfId: p.refundOfId,
+    amount: fmt(p.amount),
+    currency: p.currency,
+    method: p.method,
+    reference: p.reference,
+    note: p.note,
+    receivedById: p.receivedById,
+    paidAt: p.paidAt,
+  };
+}
+
+@Injectable()
+export class FinanceService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: LedgerService,
+    private readonly audit: AuditService,
+  ) {}
+
+  // ---------- Cash sessions (one open drawer per branch) ----------
+
+  async openSession(staff: StaffContext, dto: OpenCashSessionDto) {
+    assertBranch(staff, dto.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId } });
+    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+    try {
+      const session = await this.prisma.cashSession.create({
+        data: { branchId: dto.branchId, openMarker: 'OPEN', openingFloat: toMoney(dto.openingFloat), openedById: staff.userId },
+      });
+      await this.audit.record({ action: 'CASH_SESSION_OPENED', entity: 'cash_session', entityId: session.id, branchId: dto.branchId, data: { openingFloat: dto.openingFloat } });
+      return this.sessionView(session);
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('This branch already has an open cash session');
+      }
+      throw error;
+    }
+  }
+
+  // Expected cash = opening float + cash taken - cash refunded in this session.
+  // Any difference is posted to cash over/short, so the ledger matches the drawer.
+  async closeSession(staff: StaffContext, id: string, dto: CloseCashSessionDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "cash_sessions" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      const session = await tx.cashSession.findUnique({ where: { id }, include: { branch: true } });
+      if (!session || !canAccessBranch(staff, session.branchId)) throw new NotFoundException();
+      if (session.closedAt) throw new ConflictException('Cash session is already closed');
+
+      const sums = await tx.payment.groupBy({ by: ['kind'], where: { cashSessionId: id, method: 'CASH' }, _sum: { amount: true } });
+      const taken = sums.find((s) => s.kind === 'PAYMENT')?._sum.amount ?? ZERO;
+      const refunded = sums.find((s) => s.kind === 'REFUND')?._sum.amount ?? ZERO;
+      const expected = session.openingFloat.plus(taken).minus(refunded);
+      const counted = toMoney(dto.countedCash);
+      const difference = counted.minus(expected);
+
+      if (!difference.isZero()) {
+        const abs = difference.abs();
+        await this.ledger.post(tx, {
+          branchId: session.branchId,
+          currency: session.branch.currency,
+          sourceType: 'CASH_OVER_SHORT',
+          sourceId: id,
+          memo: difference.isNegative() ? 'cash short at close' : 'cash over at close',
+          createdById: staff.userId,
+          lines: difference.isNegative()
+            ? [{ account: ACCOUNTS.CASH_OVER_SHORT, debit: abs }, { account: ACCOUNTS.CASH, credit: abs }]
+            : [{ account: ACCOUNTS.CASH, debit: abs }, { account: ACCOUNTS.CASH_OVER_SHORT, credit: abs }],
+        });
+      }
+      const closed = await tx.cashSession.update({
+        where: { id },
+        data: { openMarker: null, expectedCash: expected, countedCash: counted, difference, closedById: staff.userId, closedAt: new Date(), closingNote: dto.note },
+      });
+      await this.audit.record(
+        { action: 'CASH_SESSION_CLOSED', entity: 'cash_session', entityId: id, branchId: session.branchId, data: { expected: fmt(expected), counted: fmt(counted), difference: fmt(difference) } },
+        tx,
+      );
+      return this.sessionView(closed);
+    });
+  }
+
+  async listSessions(staff: StaffContext, branchId?: string, onlyOpen = false) {
+    if (branchId) assertBranch(staff, branchId);
+    const sessions = await this.prisma.cashSession.findMany({
+      where: {
+        ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+        ...(onlyOpen ? { closedAt: null } : {}),
+      },
+      orderBy: { openedAt: 'desc' },
+      take: 100,
+    });
+    return sessions.map((s) => this.sessionView(s));
+  }
+
+  private sessionView(s: Prisma.CashSessionGetPayload<object>) {
+    return {
+      id: s.id,
+      branchId: s.branchId,
+      isOpen: s.closedAt === null,
+      openingFloat: fmt(s.openingFloat),
+      openedById: s.openedById,
+      openedAt: s.openedAt,
+      expectedCash: s.expectedCash ? fmt(s.expectedCash) : null,
+      countedCash: s.countedCash ? fmt(s.countedCash) : null,
+      difference: s.difference ? fmt(s.difference) : null,
+      closedById: s.closedById,
+      closedAt: s.closedAt,
+      closingNote: s.closingNote,
+    };
+  }
+
+  // ---------- Payments and refunds ----------
+
+  // Dr cash/card/bank/wallet, Cr member receivables. Cash needs an open drawer.
+  async collect(staff: StaffContext, dto: CollectPaymentDto) {
+    assertBranch(staff, dto.branchId);
+    const amount = toMoney(dto.amount);
+    if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
+    return this.prisma.$transaction(async (tx) => {
+      const [branch, member] = await Promise.all([
+        tx.branch.findUnique({ where: { id: dto.branchId } }),
+        tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, fullName: true, memberNo: true } }),
+      ]);
+      if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      if (!member) throw new NotFoundException('Member not found');
+      if (dto.subscriptionId) {
+        const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId }, select: { memberId: true } });
+        if (sub?.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');
+      }
+      const session =
+        dto.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: branch.id, closedAt: null } }) : null;
+      if (dto.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
+
+      const paymentId = randomUUID();
+      const entryId = await this.ledger.post(tx, {
+        branchId: branch.id,
+        currency: branch.currency,
+        sourceType: 'PAYMENT',
+        sourceId: paymentId,
+        memo: `payment ${dto.method} from member ${member.memberNo}`,
+        createdById: staff.userId,
+        lines: [
+          { account: METHOD_ACCOUNT[dto.method], debit: amount },
+          { account: ACCOUNTS.RECEIVABLES, memberId: member.id, credit: amount },
+        ],
+      });
+      const payment = await tx.payment.create({
+        data: {
+          id: paymentId,
+          kind: 'PAYMENT',
+          receiptNo: await this.ledger.nextReceiptNo(tx, branch.id, branch.code),
+          memberId: member.id,
+          subscriptionId: dto.subscriptionId ?? null,
+          branchId: branch.id,
+          cashSessionId: session?.id ?? null,
+          journalEntryId: entryId,
+          amount,
+          currency: branch.currency,
+          method: dto.method,
+          reference: dto.reference,
+          note: dto.note,
+          receivedById: staff.userId,
+        },
+        include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
+      });
+      await this.audit.record(
+        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo } },
+        tx,
+      );
+      return { ...paymentView(payment), memberBalance: fmt(await this.ledger.memberBalance(member.id, tx)) };
+    });
+  }
+
+  // Dr member receivables, Cr the original method. Never more than what is left to refund.
+  async refund(staff: StaffContext, paymentId: string, dto: RefundDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
+      const original = await tx.payment.findUnique({ where: { id: paymentId }, include: { branch: true } });
+      if (!original || !canAccessBranch(staff, original.branchId)) throw new NotFoundException();
+      if (original.kind !== 'PAYMENT') throw new BadRequestException('Only a payment can be refunded');
+
+      const already = await tx.payment.aggregate({ where: { refundOfId: paymentId }, _sum: { amount: true } });
+      const refundable = original.amount.minus(already._sum.amount ?? ZERO);
+      const amount = dto.amount ? toMoney(dto.amount) : refundable;
+      if (amount.isZero() || amount.greaterThan(refundable)) {
+        throw new ConflictException(`Refund must be between 0.01 and ${fmt(refundable)}`);
+      }
+      const session =
+        original.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: original.branchId, closedAt: null } }) : null;
+      if (original.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before refunding cash');
+
+      const refundId = randomUUID();
+      const entryId = await this.ledger.post(tx, {
+        branchId: original.branchId,
+        currency: original.currency,
+        sourceType: 'REFUND',
+        sourceId: refundId,
+        memo: `refund of ${original.receiptNo}: ${dto.reason}`,
+        createdById: staff.userId,
+        lines: [
+          { account: ACCOUNTS.RECEIVABLES, memberId: original.memberId, debit: amount },
+          { account: METHOD_ACCOUNT[original.method], credit: amount },
+        ],
+      });
+      const refund = await tx.payment.create({
+        data: {
+          id: refundId,
+          kind: 'REFUND',
+          receiptNo: await this.ledger.nextReceiptNo(tx, original.branchId, original.branch.code),
+          memberId: original.memberId,
+          subscriptionId: original.subscriptionId,
+          branchId: original.branchId,
+          cashSessionId: session?.id ?? null,
+          refundOfId: original.id,
+          journalEntryId: entryId,
+          amount,
+          currency: original.currency,
+          method: original.method,
+          note: dto.reason,
+          receivedById: staff.userId,
+        },
+      });
+      await this.audit.record(
+        { action: 'PAYMENT_REFUNDED', entity: 'payment', entityId: refund.id, branchId: original.branchId, data: { of: original.id, amount: fmt(amount), reason: dto.reason } },
+        tx,
+      );
+      return { ...paymentView(refund), memberBalance: fmt(await this.ledger.memberBalance(original.memberId, tx)) };
+    });
+  }
+
+  async listPayments(staff: StaffContext, dto: ListPaymentsDto) {
+    if (dto.branchId) assertBranch(staff, dto.branchId);
+    const payments = await this.prisma.payment.findMany({
+      where: {
+        ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+        ...(dto.memberId ? { memberId: dto.memberId } : {}),
+        ...(dto.from || dto.to
+          ? { paidAt: { ...(dto.from ? { gte: toDbDate(dto.from) } : {}), ...(dto.to ? { lt: new Date(toDbDate(dto.to).getTime() + DAY_MS) } : {}) } }
+          : {}),
+      },
+      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
+      orderBy: { paidAt: 'desc' },
+      take: 500,
+    });
+    return payments.map(paymentView);
+  }
+
+  async getPayment(staff: StaffContext, id: string) {
+    const p = await this.prisma.payment.findUnique({
+      where: { id },
+      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } }, refunds: true },
+    });
+    if (!p || !canAccessBranch(staff, p.branchId)) throw new NotFoundException();
+    return { ...paymentView(p), refunds: p.refunds.map((r) => paymentView(r)) };
+  }
+}

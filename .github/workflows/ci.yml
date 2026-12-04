@@ -45,6 +45,7 @@ jobs:
           if grep -rniE 'tenant' prisma/migrations || grep -vE '^\s*//' prisma/schema.prisma | grep -niE 'tenant'; then
             echo "tenant reference found"; exit 1
           fi
+      - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
       - run: npm test

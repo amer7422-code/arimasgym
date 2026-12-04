@@ -3,7 +3,7 @@ import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { AuthService, type MeResponse } from './auth.service';
 import { CurrentStaff, Public } from './decorators';
-import { RefreshTokenDto, StaffLoginDto } from './dto';
+import { ChangePasswordDto, RefreshTokenDto, StaffLoginDto } from './dto';
 import type { StaffContext } from './staff-scope';
 import type { TokenPair } from './tokens.service';
 
@@ -36,6 +36,13 @@ export class AuthController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async logout(@Body() body: RefreshTokenDto): Promise<void> {
     await this.auth.logout(body.refreshToken);
+  }
+
+  @Throttle({ default: { limit: 5, ttl: MINUTE_MS } })
+  @Post('password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async changePassword(@CurrentStaff() staff: StaffContext, @Body() body: ChangePasswordDto): Promise<void> {
+    await this.auth.changePassword(staff, body.currentPassword, body.newPassword);
   }
 
   @Get('me')

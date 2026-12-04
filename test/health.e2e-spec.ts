@@ -18,6 +18,13 @@ describe('health (e2e)', () => {
     await request(app.getHttpServer()).get('/health/live').expect(200, { status: 'ok' });
   });
 
+  it('serves the staff console at /admin/ with safe headers', async () => {
+    const res = await request(app.getHttpServer()).get('/admin/').expect(200);
+    expect(res.text).toContain('<html lang="ar" dir="rtl">');
+    expect(res.headers['x-frame-options']).toBe('DENY');
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+  });
+
   it('GET /health/ready -> 200 with database up', async () => {
     await request(app.getHttpServer()).get('/health/ready').expect(200, { status: 'ok', database: 'up' });
   });

@@ -1,21 +1,32 @@
 import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
-import type { StaffRole } from '@prisma/client';
 import type { Request } from 'express';
+import type { Permission } from '../common/permissions';
 import type { StaffContext } from './staff-scope';
 
 export const IS_PUBLIC = 'auth:isPublic';
-export const REQUIRED_ROLES = 'auth:requiredRoles';
+export const IS_MEMBER_ROUTE = 'auth:isMemberRoute';
+export const REQUIRED_PERMISSIONS = 'auth:requiredPermissions';
 
-// Every route needs a staff access token unless marked @Public().
+// Every route needs a staff access token unless marked @Public() or @MemberRoute().
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC, true);
 
-// OWNER always passes; otherwise the staff member needs one of these roles.
-export const Roles = (...roles: StaffRole[]): MethodDecorator & ClassDecorator => SetMetadata(REQUIRED_ROLES, roles);
+// Route for the member app: needs a member access token, not a staff one.
+export const MemberRoute = (): MethodDecorator & ClassDecorator => SetMetadata(IS_MEMBER_ROUTE, true);
 
-export type AuthedRequest = Request & { staff?: StaffContext };
+// The staff member needs every listed permission (OWNER has all).
+export const RequirePermission = (...permissions: Permission[]): MethodDecorator & ClassDecorator =>
+  SetMetadata(REQUIRED_PERMISSIONS, permissions);
+
+export type AuthedRequest = Request & { staff?: StaffContext; memberId?: string };
 
 export const CurrentStaff = createParamDecorator((_data: unknown, ctx: ExecutionContext): StaffContext => {
   const staff = ctx.switchToHttp().getRequest<AuthedRequest>().staff;
-  if (!staff) throw new Error('CurrentStaff used on a route without authentication');
+  if (!staff) throw new Error('CurrentStaff used on a route without staff authentication');
   return staff;
+});
+
+export const CurrentMemberId = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {
+  const memberId = ctx.switchToHttp().getRequest<AuthedRequest>().memberId;
+  if (!memberId) throw new Error('CurrentMemberId used on a route without member authentication');
+  return memberId;
 });

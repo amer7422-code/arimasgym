@@ -1,0 +1,185 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type StaffRole } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { normalizePhone } from '../auth/identity';
+import { hashPassword } from '../auth/password';
+import { canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { TokensService } from '../auth/tokens.service';
+import { isValidTimeZone } from '../common/dates';
+import { OWNER_ONLY_ROLES } from '../common/permissions';
+import { PrismaService } from '../prisma/prisma.service';
+import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto } from './org.dto';
+
+const BRANCH_SELECT = { id: true, code: true, name: true, timezone: true, currency: true, address: true, phone: true, isActive: true } as const;
+const STAFF_SELECT = {
+  id: true,
+  fullName: true,
+  phone: true,
+  email: true,
+  status: true,
+  lastLoginAt: true,
+  staffAssignments: { select: { role: true, branchId: true, branch: { select: { code: true, name: true } } } },
+} as const;
+
+@Injectable()
+export class OrgService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly tokens: TokensService,
+  ) {}
+
+  // ---------- Branches ----------
+
+  listBranches(staff: StaffContext, includeInactive: boolean) {
+    return this.prisma.branch.findMany({
+      where: {
+        ...(staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } }),
+        ...(includeInactive ? {} : { isActive: true }),
+      },
+      select: BRANCH_SELECT,
+      orderBy: { code: 'asc' },
+    });
+  }
+
+  async createBranch(dto: CreateBranchDto) {
+    const timezone = dto.timezone ?? 'Africa/Khartoum';
+    if (!isValidTimeZone(timezone)) throw new BadRequestException('timezone is not a valid IANA time zone');
+    try {
+      const branch = await this.prisma.branch.create({
+        data: { code: dto.code, name: dto.name, timezone, currency: dto.currency ?? 'SDG', address: dto.address, phone: dto.phone },
+        select: BRANCH_SELECT,
+      });
+      await this.audit.record({ action: 'BRANCH_CREATED', entity: 'branch', entityId: branch.id, branchId: branch.id, data: { code: branch.code } });
+      return branch;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Branch code already exists');
+      throw error;
+    }
+  }
+
+  async updateBranch(id: string, dto: UpdateBranchDto) {
+    const before = await this.prisma.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
+    if (!before) throw new NotFoundException();
+    const after = await this.prisma.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
+    await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } });
+    return after;
+  }
+
+  // ---------- Staff ----------
+
+  async listStaff(staff: StaffContext) {
+    const users = await this.prisma.user.findMany({
+      where: {
+        staffAssignments: {
+          some: staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } },
+        },
+      },
+      select: STAFF_SELECT,
+      orderBy: { createdAt: 'asc' },
+    });
+    return users;
+  }
+
+  async createStaff(actor: StaffContext, dto: CreateStaffDto) {
+    const phone = normalizePhone(dto.phone);
+    if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
+    const assignments = await this.checkGrantable(actor, dto.assignments);
+    const email = dto.email?.toLowerCase() ?? null;
+    try {
+      const user = await this.prisma.user.create({
+        data: {
+          fullName: dto.fullName,
+          phone,
+          email,
+          passwordHash: await hashPassword(dto.password),
+          staffAssignments: { create: assignments },
+        },
+        select: STAFF_SELECT,
+      });
+      await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, data: { assignments } });
+      return user;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A user with this phone or email already exists');
+      }
+      throw error;
+    }
+  }
+
+  async setAssignments(actor: StaffContext, userId: string, requested: AssignmentDto[]) {
+    const target = await this.loadManageable(actor, userId);
+    const assignments = await this.checkGrantable(actor, requested);
+    if (target.id === actor.userId) throw new ForbiddenException('You cannot change your own roles');
+    await this.ensureOwnerRemains(userId, assignments.some((a) => a.role === 'OWNER'));
+
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await tx.staffAssignment.deleteMany({ where: { userId } });
+      await tx.staffAssignment.createMany({ data: assignments.map((a) => ({ ...a, userId })) });
+      return tx.user.findUniqueOrThrow({ where: { id: userId }, select: STAFF_SELECT });
+    });
+    await this.audit.record({
+      action: 'STAFF_ASSIGNMENTS_CHANGED',
+      entity: 'user',
+      entityId: userId,
+      data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
+    });
+    return updated;
+  }
+
+  async setStatus(actor: StaffContext, userId: string, status: 'ACTIVE' | 'DISABLED') {
+    const target = await this.loadManageable(actor, userId);
+    if (target.id === actor.userId) throw new ForbiddenException('You cannot disable yourself');
+    if (status === 'DISABLED') await this.ensureOwnerRemains(userId, false);
+    const updated = await this.prisma.user.update({ where: { id: userId }, data: { status }, select: STAFF_SELECT });
+    if (status === 'DISABLED') await this.tokens.revokeAllForUser(userId);
+    await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId });
+    return updated;
+  }
+
+  // A manager may only manage staff whose every assignment is inside the manager's
+  // branches and is not an owner-only role. Anyone else is reported as not found.
+  private async loadManageable(actor: StaffContext, userId: string) {
+    const target = await this.prisma.user.findUnique({ where: { id: userId }, select: STAFF_SELECT });
+    if (!target || target.staffAssignments.length === 0) throw new NotFoundException();
+    if (actor.roles.includes('OWNER')) return target;
+    const manageable = target.staffAssignments.every(
+      (a) => a.branchId !== null && canAccessBranch(actor, a.branchId) && !OWNER_ONLY_ROLES.includes(a.role),
+    );
+    if (!manageable) throw new NotFoundException();
+    return target;
+  }
+
+  private async checkGrantable(actor: StaffContext, requested: AssignmentDto[]): Promise<{ role: StaffRole; branchId: string | null }[]> {
+    const isOwner = actor.roles.includes('OWNER');
+    const result: { role: StaffRole; branchId: string | null }[] = [];
+    const seen = new Set<string>();
+    for (const a of requested) {
+      const branchId = a.role === 'OWNER' ? null : (a.branchId ?? null);
+      if (!isOwner && (OWNER_ONLY_ROLES.includes(a.role) || branchId === null)) {
+        throw new ForbiddenException(`Only the owner can grant ${a.role}${branchId === null ? ' for all branches' : ''}`);
+      }
+      if (branchId !== null && !canAccessBranch(actor, branchId)) throw new ForbiddenException('Branch is outside your scope');
+      const key = `${a.role}:${branchId}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        result.push({ role: a.role, branchId });
+      }
+    }
+    const branchIds = result.map((a) => a.branchId).filter((id): id is string => id !== null);
+    if (branchIds.length > 0) {
+      const found = await this.prisma.branch.count({ where: { id: { in: [...new Set(branchIds)] }, isActive: true } });
+      if (found !== new Set(branchIds).size) throw new BadRequestException('Unknown or inactive branch in assignments');
+    }
+    return result;
+  }
+
+  private async ensureOwnerRemains(userId: string, userStaysOwner: boolean): Promise<void> {
+    if (userStaysOwner) return;
+    const otherOwners = await this.prisma.staffAssignment.count({
+      where: { role: 'OWNER', userId: { not: userId }, user: { status: 'ACTIVE' } },
+    });
+    const isOwner = await this.prisma.staffAssignment.count({ where: { role: 'OWNER', userId } });
+    if (isOwner > 0 && otherOwners === 0) throw new ConflictException('The last active owner cannot be removed or disabled');
+  }
+}

@@ -1,0 +1,38 @@
+import { Body, Controller, Get, Query } from '@nestjs/common';
+import { Post } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
+import { CurrentStaff, RequirePermission } from '../auth/decorators';
+import type { StaffContext } from '../auth/staff-scope';
+import { AttendanceService } from './attendance.service';
+
+export class CheckInDto {
+  @IsUUID() branchId!: string;
+  @IsOptional() @IsUUID() memberId?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) memberNo?: number;
+  @IsOptional() @IsString() @MaxLength(400) qrToken?: string;
+}
+
+export class ListCheckInsDto {
+  @IsUUID() branchId!: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
+}
+
+@Controller('check-ins')
+export class AttendanceController {
+  constructor(private readonly attendance: AttendanceService) {}
+
+  // Used by reception (manual or scanner) and by kiosk accounts (KIOSK role).
+  // Returns 201 with result ALLOWED or DENIED; a denial is a normal outcome, not an error.
+  @Post()
+  @RequirePermission('checkin.record')
+  checkIn(@CurrentStaff() staff: StaffContext, @Body() dto: CheckInDto) {
+    return this.attendance.checkIn(staff, dto);
+  }
+
+  @Get()
+  @RequirePermission('checkin.record')
+  list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto) {
+    return this.attendance.list(staff, query.branchId, query.date);
+  }
+}

@@ -1,0 +1,210 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { normalizePhone } from '../auth/identity';
+import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { fromDbDate, todayIn, toDbDate } from '../common/dates';
+import { fmt } from '../common/money';
+import { LedgerService } from '../finance/ledger.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { subscriptionState } from '../subscriptions/state';
+import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
+
+export const MEMBER_LIST_SELECT = {
+  id: true,
+  memberNo: true,
+  fullName: true,
+  phone: true,
+  status: true,
+  homeBranchId: true,
+  homeBranch: { select: { code: true, name: true } },
+} as const;
+
+function phoneOrThrow(raw: string, field = 'phone'): string {
+  const phone = normalizePhone(raw);
+  if (!phone) throw new BadRequestException(`${field} must be in international format, e.g. +249912345678`);
+  return phone;
+}
+
+function uniqueViolation(error: unknown): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
+}
+
+// A member is managed by staff of the member's home branch. Cross-branch use is
+// governed by the subscription's branch access, checked at the door.
+@Injectable()
+export class MembersService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
+  ) {}
+
+  async create(staff: StaffContext, dto: CreateMemberDto, db: Prisma.TransactionClient | PrismaService = this.prisma) {
+    assertBranch(staff, dto.homeBranchId);
+    const phone = phoneOrThrow(dto.phone);
+    const branch = await db.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
+    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+    try {
+      const member = await db.member.create({
+        data: {
+          fullName: dto.fullName.trim(),
+          phone,
+          homeBranchId: dto.homeBranchId,
+          gender: dto.gender,
+          birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
+          emergencyContactName: dto.emergencyContactName,
+          emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
+          notes: dto.notes,
+        },
+        select: MEMBER_LIST_SELECT,
+      });
+      await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, db);
+      return member;
+    } catch (error) {
+      if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
+      throw error;
+    }
+  }
+
+  async search(staff: StaffContext, dto: SearchMembersDto) {
+    if (dto.branchId) assertBranch(staff, dto.branchId);
+    const page = dto.page ?? 1;
+    const pageSize = dto.pageSize ?? 20;
+    const q = dto.q?.trim();
+    const where: Prisma.MemberWhereInput = {
+      ...(dto.branchId
+        ? { homeBranchId: dto.branchId }
+        : staff.branchScope.kind === 'all'
+          ? {}
+          : { homeBranchId: { in: staff.branchScope.branchIds } }),
+      ...(q
+        ? {
+            OR: [
+              { fullName: { contains: q, mode: 'insensitive' } },
+              { phone: { contains: q.replace(/[\s\-()]/g, '') } },
+              ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+            ],
+          }
+        : {}),
+    };
+    const [total, items] = await Promise.all([
+      this.prisma.member.count({ where }),
+      this.prisma.member.findMany({ where, select: MEMBER_LIST_SELECT, orderBy: { memberNo: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+    ]);
+    return { total, page, pageSize, items };
+  }
+
+  // Outside scope looks the same as not found, so ids cannot be probed.
+  async get(staff: StaffContext, id: string) {
+    const member = await this.prisma.member.findUnique({
+      where: { id },
+      include: {
+        homeBranch: { select: { code: true, name: true, timezone: true } },
+        subscriptions: { include: { plan: { select: { name: true } } }, orderBy: { startDate: 'desc' } },
+      },
+    });
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
+    const today = todayIn(member.homeBranch.timezone);
+    const balance = await this.ledger.memberBalance(member.id);
+    return {
+      id: member.id,
+      memberNo: member.memberNo,
+      fullName: member.fullName,
+      phone: member.phone,
+      gender: member.gender,
+      birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
+      emergencyContactName: member.emergencyContactName,
+      emergencyContactPhone: member.emergencyContactPhone,
+      status: member.status,
+      notes: member.notes,
+      homeBranchId: member.homeBranchId,
+      homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
+      balance: fmt(balance),
+      subscriptions: member.subscriptions.map((s) => ({
+        id: s.id,
+        planName: s.plan.name,
+        startDate: fromDbDate(s.startDate),
+        endDate: fromDbDate(s.endDate),
+        state: subscriptionState(s, today),
+        price: fmt(s.price),
+        access: s.access,
+        remainingSessions: s.remainingSessions,
+      })),
+      createdAt: member.createdAt,
+    };
+  }
+
+  async update(staff: StaffContext, id: string, dto: UpdateMemberDto) {
+    const before = await this.prisma.member.findUnique({ where: { id } });
+    if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
+    try {
+      await this.prisma.member.update({
+        where: { id },
+        data: {
+          fullName: dto.fullName?.trim(),
+          phone: dto.phone ? phoneOrThrow(dto.phone) : undefined,
+          gender: dto.gender,
+          birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
+          emergencyContactName: dto.emergencyContactName,
+          emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
+          notes: dto.notes,
+          status: dto.status,
+        },
+      });
+    } catch (error) {
+      if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
+      throw error;
+    }
+    await this.audit.record({
+      action: 'MEMBER_UPDATED',
+      entity: 'member',
+      entityId: id,
+      branchId: before.homeBranchId,
+      data: { changed: Object.keys(dto) },
+    });
+    return this.get(staff, id);
+  }
+
+  // Moving the home branch keeps the same member, number, history and balance.
+  async transfer(staff: StaffContext, id: string, homeBranchId: string) {
+    const member = await this.prisma.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
+    assertBranch(staff, homeBranchId);
+    const target = await this.prisma.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true } });
+    if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');
+    await this.prisma.member.update({ where: { id }, data: { homeBranchId } });
+    await this.audit.record({
+      action: 'MEMBER_TRANSFERRED',
+      entity: 'member',
+      entityId: id,
+      branchId: homeBranchId,
+      data: { from: member.homeBranchId, to: homeBranchId },
+    });
+    return this.get(staff, id);
+  }
+
+  async statement(staff: StaffContext, id: string) {
+    const member = await this.prisma.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
+    const lines = await this.prisma.journalLine.findMany({
+      where: { memberId: id, accountCode: '1100' },
+      include: { entry: { select: { postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
+      orderBy: { entry: { postedAt: 'asc' } },
+    });
+    let running = new Prisma.Decimal(0);
+    return lines.map((l) => {
+      running = running.plus(l.debit).minus(l.credit);
+      return {
+        postedAt: l.entry.postedAt,
+        sourceType: l.entry.sourceType,
+        sourceId: l.entry.sourceId,
+        memo: l.entry.memo,
+        charge: fmt(l.debit),
+        credit: fmt(l.credit),
+        balance: fmt(running),
+        currency: l.entry.currency,
+      };
+    });
+  }
+}

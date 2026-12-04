@@ -13,6 +13,18 @@ export class StaffLoginDto {
   password!: string;
 }
 
+export class ChangePasswordDto {
+  @IsString()
+  @MinLength(1)
+  @MaxLength(200)
+  currentPassword!: string;
+
+  @IsString()
+  @MinLength(12)
+  @MaxLength(200)
+  newPassword!: string;
+}
+
 export class RefreshTokenDto {
   @IsString()
   @MinLength(20)

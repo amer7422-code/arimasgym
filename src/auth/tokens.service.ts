@@ -1,5 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import type { TokenAudience } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { APP_ENV } from '../config/env.module';
@@ -7,6 +8,7 @@ import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 
 export const STAFF_AUDIENCE = 'staff';
+export const MEMBER_AUDIENCE = 'member';
 
 export interface AccessTokenPayload {
   sub: string;
@@ -34,15 +36,15 @@ export class TokensService {
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
-  async issueForNewLogin(userId: string): Promise<TokenPair> {
-    return this.issue(userId, randomUUID());
+  issueForNewLogin(userId: string, audience: TokenAudience): Promise<TokenPair> {
+    return this.issue(userId, audience, randomUUID());
   }
 
   // Rotation: the presented token is spent and a new one is issued in the same family.
   // A spent token presented again means it leaked, so the whole family is revoked.
-  async rotate(presented: string): Promise<TokenPair> {
+  async rotate(presented: string, audience: TokenAudience): Promise<TokenPair> {
     const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(presented) } });
-    if (!record || record.revokedAt) throw new UnauthorizedException();
+    if (!record || record.revokedAt || record.audience !== audience) throw new UnauthorizedException();
 
     if (record.rotatedAt) {
       await this.revokeFamily(record.familyId);
@@ -51,11 +53,7 @@ export class TokensService {
     }
     if (record.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException();
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: record.userId },
-      select: { status: true, _count: { select: { staffAssignments: true } } },
-    });
-    if (!user || user.status !== 'ACTIVE' || user._count.staffAssignments === 0) {
+    if (!(await this.stillAllowed(record.userId, audience))) {
       await this.revokeFamily(record.familyId);
       throw new UnauthorizedException();
     }
@@ -69,7 +67,7 @@ export class TokensService {
       await this.revokeFamily(record.familyId);
       throw new UnauthorizedException();
     }
-    return this.issue(record.userId, record.familyId);
+    return this.issue(record.userId, audience, record.familyId);
   }
 
   async revokeByToken(presented: string): Promise<void> {
@@ -77,25 +75,37 @@ export class TokensService {
     if (record) await this.revokeFamily(record.familyId);
   }
 
-  async revokeAllForUser(userId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+  async revokeAllForUser(userId: string, audience?: TokenAudience): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null, ...(audience ? { audience } : {}) },
+      data: { revokedAt: new Date() },
+    });
+  }
+
+  private async stillAllowed(userId: string, audience: TokenAudience): Promise<boolean> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { status: true, _count: { select: { staffAssignments: true } }, member: { select: { status: true } } },
+    });
+    if (!user || user.status !== 'ACTIVE') return false;
+    return audience === 'STAFF' ? user._count.staffAssignments > 0 : user.member?.status === 'ACTIVE';
   }
 
   private async revokeFamily(familyId: string): Promise<void> {
     await this.prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  private async issue(userId: string, familyId: string): Promise<TokenPair> {
+  private async issue(userId: string, audience: TokenAudience, familyId: string): Promise<TokenPair> {
     const payload: AccessTokenPayload = { sub: userId };
     const accessToken = await this.jwt.signAsync(payload, {
-      audience: STAFF_AUDIENCE,
+      audience: audience === 'STAFF' ? STAFF_AUDIENCE : MEMBER_AUDIENCE,
       expiresIn: this.env.accessTokenTtlSeconds,
       algorithm: 'HS256',
     });
     const refreshToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + this.env.refreshTokenTtlDays * DAY_MS);
     await this.prisma.refreshToken.create({
-      data: { userId, familyId, tokenHash: hashRefreshToken(refreshToken), expiresAt },
+      data: { userId, audience, familyId, tokenHash: hashRefreshToken(refreshToken), expiresAt },
     });
     return {
       accessToken,

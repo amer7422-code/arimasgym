@@ -1,77 +1,78 @@
 # arimas-gym-one
 
-نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق.
+نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
 
-هذا المشروع منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين، ولا يشاركها كوداً ولا قاعدة بيانات.
+> **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
+> **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
 
-> **الحالة (2026-12-04):** النطاق في [`docs/SCOPE.md`](docs/SCOPE.md) معتمد. الوحدة 1 من 10 (مصادقة الموظفين والأدوار وتقييد الفروع) مبنية. لا توجد بعد endpoints للأعضاء أو الاشتراكات أو المدفوعات. انظر أيضاً:
-> - [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) و[`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md).
-> - خطة المالك في [`docs/plan/`](docs/plan/) ومطابقتها في [`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md).
+## الوثائق
+
+| الملف | المحتوى |
+|---|---|
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
+| [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
+| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
+| [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
+| [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
 
 ## المكدس
 
-| العنصر | الإصدار |
-|---|---|
-| Node.js | 22 (CI: 22.23.5) |
-| NestJS | 11.2.12 |
-| TypeScript | 5.9.3 |
-| Prisma / @prisma/client | 6.19.3 |
-| PostgreSQL | 16 |
-
-كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.
+Node 22 · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 16. كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.
 
 ## التشغيل محلياً
 
 ```bash
 npm ci
-cp .env.example .env          # ضع DATABASE_URL وJWT_ACCESS_SECRET (32 حرفاً على الأقل)
-npx prisma migrate deploy     # ينشئ الجداول
+cp .env.example .env              # DATABASE_URL و JWT_ACCESS_SECRET (32 حرفاً على الأقل)
+npx prisma migrate deploy
 npm run build
-OWNER_PHONE=+249912345678 OWNER_PASSWORD='كلمة-مرور-طويلة' npm run owner:create   # مرة واحدة فقط
+OWNER_PHONE=+249912345678 OWNER_PASSWORD='كلمة-مرور-طويلة' npm run owner:create   # مرة واحدة
 npm run start:dev
-curl localhost:3000/health/live    # {"status":"ok"}
-curl localhost:3000/health/ready   # {"status":"ok","database":"up"} أو 503
 ```
+
+ثم افتح `http://localhost:3000/admin/` وادخل بحساب المالك. ابدأ من تبويب **الإدارة**: أضف فرعاً ثم خطط الاشتراك ثم الموظفين.
 
 ## الأوامر
 
 | الأمر | ماذا يفعل |
 |---|---|
-| `npm run build` | يبني إلى `dist/` |
-| `npm run start:prod` | يشغّل `dist/main.js` |
-| `npm test` | اختبارات الوحدة (بدون قاعدة بيانات) |
-| `npm run test:e2e` | اختبارات تكاملية على `DATABASE_URL` حقيقي (**تمسح الجداول**؛ لا تشغّلها على قاعدة الإنتاج) |
-| `npm run owner:create` | ينشئ المالك الأول من `OWNER_PHONE` و`OWNER_PASSWORD` (12 حرفاً على الأقل) و`OWNER_EMAIL` الاختياري؛ يرفض إن وُجد مالك |
-| `npm run typecheck` | فحص الأنواع |
-| `npx prisma migrate deploy` | يطبّق الـ migrations |
+| `npm run build` / `npm run start:prod` | بناء وتشغيل الإنتاج |
+| `npm run lint` / `npm run typecheck` | ESLint وفحص الأنواع |
+| `npm test` | اختبارات الوحدة |
+| `npm run test:e2e` | اختبارات تكاملية على `DATABASE_URL` حقيقي. **تمسح الجداول**، فلا تشغّلها على قاعدة الإنتاج |
+| `npm run owner:create` | ينشئ المالك الأول؛ يرفض إن وُجد مالك |
 
-## النقاط المتاحة
+## واجهة الـ API (مختصر)
 
-| Method | Path | الوصف |
-|---|---|---|
-| GET | `/health/live` | العملية تعمل. لا يلمس قاعدة البيانات |
-| GET | `/health/ready` | قاعدة البيانات ترد خلال ثانيتين، وإلا 503 |
-| POST | `/auth/staff/login` | `{login, password}`؛ `login` هاتف بصيغة دولية أو بريد. 5 محاولات في الدقيقة لكل IP |
-| POST | `/auth/refresh` | `{refreshToken}` ← زوج توكنات جديد؛ التوكن القديم يُستهلك |
-| POST | `/auth/logout` | `{refreshToken}` ← ينهي الجلسة، 204 دائماً |
-| GET | `/auth/me` | الموظف الحالي وأدواره وفروعه |
-| GET | `/branches` | الفروع التي يحق للموظف رؤيتها |
+كل المسارات تحتاج `Authorization: Bearer <accessToken>` ما عدا `/health/*`، و`/admin/*`، ومسارات الدخول والتجديد والخروج. مسارات البيع والدفع والاسترداد تحتاج أيضاً ترويسة `Idempotency-Key`.
 
-كل المسارات غير `/health` و`/auth/staff/login` و`/auth/refresh` و`/auth/logout` تحتاج `Authorization: Bearer <accessToken>`.
-
-**قواعد المصادقة:**
-- **التوكنات:** Access token مدته 15 دقيقة. Refresh token مدته 30 يوماً، يُخزَّن مُجزَّأً ويُدوَّر في كل تجديد. إعادة استخدام توكن مستهلك تُنهي الجلسة كلها.
-- **الصلاحيات:** الحالة والأدوار والفروع تُقرأ من قاعدة البيانات في كل طلب، فتعطيل الموظف يسري فوراً. المالك وأي تعيين بلا فرع يرى كل الفروع، وغيرهما يرى فروعه فقط.
-
-## نموذج البيانات (مختصر)
-
-`branches` · `users` · `staff_assignments` (دور الموظف في فرع، أو كل الفروع عند `branch_id = null`) · `members` · `plans` · `subscriptions` (السعر والوصول منسوخان من الخطة وقت البيع) · `payments` · `check_ins` · `audit_logs` · `refresh_tokens`.
-
-العملة الافتراضية SDG والمنطقة الزمنية Africa/Khartoum لكل فرع.
+| المجال | المسارات |
+|---|---|
+| الصحة | `GET /health/live`، `GET /health/ready` |
+| دخول الموظفين | `POST /auth/staff/login`، `/auth/refresh`، `/auth/logout`، `/auth/password`، `GET /auth/me` |
+| الفروع والموظفون | `GET/POST /branches`، `PATCH /branches/:id`، `GET/POST /staff`، `PUT /staff/:id/assignments`، `POST /staff/:id/disable` و`/enable` |
+| الأعضاء | `GET/POST /members`، `GET/PATCH /members/:id`، `POST /members/:id/transfer`، `GET /members/:id/statement` |
+| العملاء المحتملون | `GET/POST /leads`، `PATCH /leads/:id`، `POST /leads/:id/follow-ups`، `POST /leads/:id/convert` |
+| الخطط والاشتراكات | `GET/POST /plans`، `PATCH /plans/:id`، `POST /subscriptions`، `GET /subscriptions/:id`، `POST /subscriptions/:id/freeze`، `/unfreeze`، `/cancel` |
+| المالية | `GET /cash-sessions`، `POST /cash-sessions/open`، `POST /cash-sessions/:id/close`، `GET/POST /payments`، `GET /payments/:id`، `POST /payments/:id/refund` |
+| الحضور | `POST /check-ins`، `GET /check-ins?branchId=` |
+| التقارير والتدقيق | `GET /reports/summary`، `/reports/expiring`، `/reports/debtors`، `/reports/trial-balance`، `GET /audit-logs` |
+| الاستيراد | `POST /imports/members` |
+| تطبيق العضو | `POST /member/auth/otp/request`، `/verify`، `/refresh`، `/logout`، `GET /member/me`، `/member/me/qr`، `/member/me/visits` |
 
 ## CI
 
-`.github/workflows/ci.yml` على كل push إلى `main` وكل PR: PostgreSQL 16 فارغ، ثم `prisma validate`، وتطبيق الـ migrations، والتحقق أن المخطط يطابق الـ migrations، وفحص عدم وجود أي عمود tenant، ثم typecheck وbuild واختبارات الوحدة والاختبار التكاملي.
+يعمل `.github/workflows/ci.yml` على كل push إلى `main` وكل PR، بالخطوات التالية:
+1. تشغيل PostgreSQL 16 فارغ.
+2. `prisma validate`.
+3. تطبيق الـ migrations.
+4. التحقق أن المخطط يطابق الـ migrations.
+5. فحص عدم وجود tenant.
+6. ESLint.
+7. typecheck.
+8. build.
+9. اختبارات الوحدة.
+10. الاختبارات التكاملية.
 
 ## النشر على Render
 
@@ -79,7 +80,11 @@ curl localhost:3000/health/ready   # {"status":"ok","database":"up"} أو 503
 - **Pre-deploy:** `npx prisma migrate deploy`
 - **Start:** `npm run start:prod`
 - **Health check:** `/health/live`
-- **Env:** `DATABASE_URL` و`JWT_ACCESS_SECRET` (إلزامي؛ التطبيق لا يقلع بدونه) و`CORS_ORIGINS` و`NODE_ENV=production`
-- **بعد أول نشر:** من Shell الخدمة شغّل `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create` مرة واحدة
-
-`render.yaml` يحمل نفس القيم إن أردت Blueprint. الخدمة الحالية المنشأة من لوحة Render تحتفظ بإعداداتها، فطابقها يدوياً.
+- **Env:**
+  - `DATABASE_URL`.
+  - `JWT_ACCESS_SECRET`: إلزامي؛ التطبيق لا يقلع بدونه.
+  - `CORS_ORIGINS`.
+  - `NODE_ENV=production`.
+  - `OTP_SENDER` يبقى `disabled` حتى يُربط مزوّد رسائل.
+- **بعد أول نشر:** من Shell الخدمة شغّل `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create` مرة واحدة.
+- **لوحة الموظفين:** `https://<الخدمة>/admin/`.

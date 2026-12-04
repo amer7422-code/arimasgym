@@ -1,0 +1,566 @@
+'use strict';
+// Arimas Gym staff console. Plain browser JS, no build step, same origin as the API.
+// All text from the server is inserted with textContent (via h()), never as HTML.
+
+(function () {
+  const state = { access: null, me: null, branchId: null, branches: [], tab: null };
+  const REFRESH_KEY = 'arimas.refresh';
+  const BRANCH_KEY = 'arimas.branch';
+
+  // ---------- DOM helpers ----------
+  function h(tag, attrs, ...children) {
+    const el = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v === undefined || v === null || v === false) continue;
+      if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+      else if (k === 'class') el.className = v;
+      else el.setAttribute(k, v === true ? '' : String(v));
+    }
+    for (const c of children.flat()) {
+      if (c === null || c === undefined || c === false) continue;
+      el.append(c instanceof Node ? c : document.createTextNode(String(c)));
+    }
+    return el;
+  }
+  const $ = (sel) => document.querySelector(sel);
+  const money = (v) => h('span', { class: 'num' }, Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const fmtTime = (iso) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
+  const today = () => new Date().toLocaleDateString('en-CA');
+  const can = (p) => !!state.me && state.me.permissions.includes(p);
+
+  function toast(msg, bad) {
+    const el = h('div', { class: bad ? 'bad' : '' }, msg);
+    $('#toast').append(el);
+    setTimeout(() => el.remove(), bad ? 6000 : 3500);
+  }
+
+  function formData(form) {
+    const out = {};
+    for (const [k, v] of new FormData(form).entries()) if (String(v).trim() !== '') out[k] = String(v).trim();
+    return out;
+  }
+
+  // Runs an async action with the button disabled, so double clicks cannot double-charge.
+  async function busy(button, fn) {
+    if (button) button.disabled = true;
+    try {
+      return await fn();
+    } catch (e) {
+      toast(e.message || 'خطأ', true);
+      return undefined;
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  // ---------- API ----------
+  class ApiError extends Error {}
+
+  async function api(method, path, body, opts) {
+    const headers = { 'Content-Type': 'application/json' };
+    if (state.access) headers.Authorization = `Bearer ${state.access}`;
+    if (opts && opts.idempotent) headers['Idempotency-Key'] = opts.idempotent;
+    let res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    if (res.status === 401 && !(opts && opts.noRetry) && (await refresh())) {
+      headers.Authorization = `Bearer ${state.access}`;
+      res = await fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    }
+    if (res.status === 401 && !(opts && opts.noRetry)) {
+      showLogin();
+      throw new ApiError('انتهت الجلسة، سجّل الدخول من جديد');
+    }
+    const text = await res.text();
+    const data = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const msg = data && data.message ? (Array.isArray(data.message) ? data.message.join('، ') : data.message) : res.statusText;
+      throw new ApiError(`${res.status}: ${msg}`);
+    }
+    return data;
+  }
+  const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`);
+
+  async function refresh() {
+    const token = sessionStorage.getItem(REFRESH_KEY);
+    if (!token) return false;
+    const res = await fetch('/auth/refresh', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: token }) });
+    if (!res.ok) {
+      sessionStorage.removeItem(REFRESH_KEY);
+      return false;
+    }
+    const pair = await res.json();
+    state.access = pair.accessToken;
+    sessionStorage.setItem(REFRESH_KEY, pair.refreshToken);
+    return true;
+  }
+
+  // ---------- Session ----------
+  function showLogin() {
+    state.access = null;
+    $('#app-view').hidden = true;
+    $('#login-view').hidden = false;
+  }
+
+  $('#login-form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const form = ev.target;
+    $('#login-error').textContent = '';
+    await busy(form.querySelector('button'), async () => {
+      try {
+        const pair = await api('POST', '/auth/staff/login', formData(form), { noRetry: true });
+        state.access = pair.accessToken;
+        sessionStorage.setItem(REFRESH_KEY, pair.refreshToken);
+        form.reset();
+        await start();
+      } catch (e) {
+        $('#login-error').textContent = String(e.message).startsWith('401') ? 'بيانات الدخول غير صحيحة' : e.message;
+      }
+    });
+  });
+
+  $('#logout').addEventListener('click', async () => {
+    const token = sessionStorage.getItem(REFRESH_KEY);
+    sessionStorage.removeItem(REFRESH_KEY);
+    if (token) await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: token }) });
+    showLogin();
+  });
+
+  const TABS = [
+    { id: 'reception', label: 'الاستقبال', perm: 'checkin.record', render: renderReception },
+    { id: 'members', label: 'الأعضاء', perm: 'member.read', render: renderMembers },
+    { id: 'leads', label: 'العملاء المحتملون', perm: 'lead.manage', render: renderLeads },
+    { id: 'cash', label: 'الصندوق والمدفوعات', perm: 'payment.collect', render: renderCash },
+    { id: 'reports', label: 'التقارير', perm: 'report.view', render: renderReports },
+    { id: 'import', label: 'استيراد', perm: 'import.run', render: renderImport },
+    { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
+  ];
+
+  async function start() {
+    state.me = await api('GET', '/auth/me');
+    state.branches = await api('GET', '/branches');
+    $('#who').textContent = `${state.me.fullName || state.me.phone} · ${state.me.roles.join('، ')}`;
+    const sel = $('#branch-select');
+    sel.replaceChildren(...state.branches.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)));
+    const saved = localStorage.getItem(BRANCH_KEY);
+    state.branchId = state.branches.some((b) => b.id === saved) ? saved : state.branches[0] && state.branches[0].id;
+    if (state.branchId) sel.value = state.branchId;
+    const tabs = TABS.filter((t) => can(t.perm) || (t.id === 'admin' && (can('branch.manage') || can('plan.manage'))));
+    $('#tabs').replaceChildren(
+      ...tabs.map((t) => h('button', { type: 'button', role: 'tab', 'data-tab': t.id, onclick: () => go(t.id) }, t.label)),
+    );
+    $('#login-view').hidden = true;
+    $('#app-view').hidden = false;
+    if (!state.branchId && !can('branch.manage')) {
+      $('#view').replaceChildren(h('div', { class: 'card' }, 'لا يوجد فرع مفعّل لحسابك.'));
+      return;
+    }
+    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
+  }
+
+  $('#branch-select').addEventListener('change', (ev) => {
+    state.branchId = ev.target.value;
+    localStorage.setItem(BRANCH_KEY, state.branchId);
+    go(state.tab);
+  });
+
+  async function go(tabId) {
+    const tab = TABS.find((t) => t.id === tabId);
+    if (!tab) return;
+    state.tab = tabId;
+    document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tabId)));
+    const view = $('#view');
+    view.replaceChildren(h('p', { class: 'muted' }, 'جارٍ التحميل…'));
+    try {
+      view.replaceChildren(await tab.render());
+    } catch (e) {
+      view.replaceChildren(h('div', { class: 'card error' }, e.message));
+    }
+  }
+
+  const branch = () => state.branches.find((b) => b.id === state.branchId);
+  const stateBadge = (s) => {
+    const map = { ACTIVE: ['ساري', 'ok'], UPCOMING: ['لم يبدأ', 'warn'], FROZEN: ['مجمّد', 'warn'], EXPIRED: ['منتهي', 'bad'], CANCELLED: ['ملغى', 'bad'] };
+    const [t, c] = map[s] || [s, ''];
+    return h('span', { class: `badge ${c}` }, t);
+  };
+
+  // ---------- Reception ----------
+  async function renderReception() {
+    const result = h('div', { 'aria-live': 'assertive' });
+    const list = h('div');
+    async function loadToday() {
+      const rows = await api('GET', `/check-ins?branchId=${state.branchId}`);
+      list.replaceChildren(
+        h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النتيجة'))),
+          h('tbody', {}, rows.map((r) => h('tr', {},
+            h('td', {}, fmtTime(r.decidedAt)),
+            h('td', {}, r.member ? `${r.member.memberNo} — ${r.member.fullName}` : '—'),
+            h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText)))))));
+    }
+    async function checkIn(body, button) {
+      await busy(button, async () => {
+        const d = await api('POST', '/check-ins', { branchId: state.branchId, ...body });
+        result.replaceChildren(
+          h('div', { class: `door ${d.result === 'ALLOWED' ? 'ok' : 'bad'}` },
+            d.result === 'ALLOWED' ? 'مسموح بالدخول' : 'الدخول مرفوض',
+            h('small', {}, d.reasonText, d.member ? ` — ${d.member.memberNo} ${d.member.fullName}` : '',
+              d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
+              d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
+              d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance}` : '')));
+        await loadToday();
+      });
+    }
+    const form = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      const v = ev.target.elements.q.value.trim();
+      if (!v) return;
+      if (v.includes('.')) checkIn({ qrToken: v }, ev.submitter);
+      else if (/^\d{1,9}$/.test(v)) checkIn({ memberNo: Number(v) }, ev.submitter);
+      else toast('أدخل رقم العضوية أو امسح رمز QR', true);
+      ev.target.reset();
+    } },
+      h('label', {}, 'رقم العضوية أو رمز QR', h('input', { name: 'q', autofocus: true, autocomplete: 'off', inputmode: 'text' })),
+      h('button', { type: 'submit' }, 'تسجيل دخول'));
+    await loadToday();
+    return h('div', { class: 'grid' },
+      h('div', { class: 'card stack' }, h('h2', {}, `تسجيل الحضور — ${branch().name}`), form, result),
+      h('div', { class: 'card' }, h('h2', {}, 'حضور اليوم'), list));
+  }
+
+  // ---------- Members ----------
+  async function renderMembers() {
+    const results = h('div');
+    const detail = h('div');
+    async function search(q) {
+      const data = await api('GET', `/members?pageSize=50&q=${encodeURIComponent(q || '')}`);
+      results.replaceChildren(
+        h('p', { class: 'muted' }, `${data.total} عضو`),
+        h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
+          h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
+            h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code))))));
+    }
+
+    async function showMember(id) {
+      const m = await api('GET', `/members/${id}`);
+      const plans = can('subscription.sell') ? await api('GET', `/plans?branchId=${state.branchId}`) : [];
+      const subRows = m.subscriptions.map((s) => h('tr', {},
+        h('td', {}, s.planName), h('td', { class: 'num' }, `${s.startDate} ← ${s.endDate}`), h('td', {}, stateBadge(s.state)),
+        h('td', {}, s.remainingSessions ?? '—'), h('td', {}, money(s.price)),
+        h('td', {}, subActions(s, id))));
+      const sell = can('subscription.sell') && plans.length ? h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          await api('POST', '/subscriptions', { memberId: id, branchId: state.branchId, planId: f.planId, ...(f.price ? { price: f.price } : {}), ...(f.startDate ? { startDate: f.startDate } : {}) }, { idempotent: newKey() });
+          toast('تم بيع الاشتراك');
+          await showMember(id);
+        });
+      } },
+        h('label', {}, 'الخطة', h('select', { name: 'planId', required: true }, plans.map((p) => h('option', { value: p.id }, `${p.name} — ${p.price} ${p.currency}`)))),
+        can('discount.apply') ? h('label', {}, 'سعر بعد الخصم (اختياري)', h('input', { name: 'price', inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?' })) : null,
+        h('label', {}, 'تاريخ البدء (اختياري)', h('input', { name: 'startDate', type: 'date' })),
+        h('button', { type: 'submit' }, 'بيع اشتراك')) : null;
+      const pay = can('payment.collect') ? h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          const p = await api('POST', '/payments', { memberId: id, branchId: state.branchId, amount: f.amount, method: f.method, ...(f.reference ? { reference: f.reference } : {}) }, { idempotent: newKey() });
+          toast(`تم الاستلام — إيصال ${p.receiptNo}`);
+          await showMember(id);
+        });
+      } },
+        h('label', {}, 'المبلغ', h('input', { name: 'amount', required: true, inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?' })),
+        h('label', {}, 'الطريقة', h('select', { name: 'method' },
+          h('option', { value: 'CASH' }, 'نقداً'), h('option', { value: 'CARD' }, 'بطاقة'), h('option', { value: 'BANK_TRANSFER' }, 'تحويل بنكي'), h('option', { value: 'MOBILE_WALLET' }, 'محفظة'))),
+        h('label', {}, 'مرجع (اختياري)', h('input', { name: 'reference' })),
+        h('button', { type: 'submit' }, 'استلام دفعة')) : null;
+      const statement = h('div');
+      detail.replaceChildren(h('div', { class: 'card stack' },
+        h('h2', {}, `${m.memberNo} — ${m.fullName}`),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance)),
+        h('h3', {}, 'الاشتراكات'),
+        h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),
+        sell, pay,
+        h('button', { class: 'ghost', type: 'button', onclick: async (ev) => busy(ev.target, async () => {
+          const lines = await api('GET', `/members/${id}/statement`);
+          statement.replaceChildren(h('table', {},
+            h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'))),
+            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)))))));
+        }) }, 'كشف الحساب'),
+        statement));
+      detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function subActions(s, memberId) {
+      const out = [];
+      const act = (label, path, body, cls) => h('button', { type: 'button', class: cls || 'ghost', onclick: (ev) => busy(ev.target, async () => {
+        await api('POST', path, body);
+        await showMember(memberId);
+      }) }, label);
+      if (can('subscription.freeze') && s.state === 'ACTIVE') out.push(act('تجميد', `/subscriptions/${s.id}/freeze`, {}));
+      if (can('subscription.freeze') && s.state === 'FROZEN') out.push(act('إلغاء التجميد', `/subscriptions/${s.id}/unfreeze`, {}));
+      if (can('subscription.cancel') && s.state !== 'CANCELLED') {
+        out.push(h('button', { type: 'button', class: 'danger', onclick: (ev) => {
+          const reason = prompt('سبب الإلغاء');
+          if (!reason || reason.trim().length < 2) return;
+          busy(ev.target, async () => {
+            await api('POST', `/subscriptions/${s.id}/cancel`, { reason: reason.trim() });
+            await showMember(memberId);
+          });
+        } }, 'إلغاء'));
+      }
+      return out;
+    }
+
+    const create = can('member.write') ? h('form', { class: 'stack card', onsubmit: (ev) => {
+      ev.preventDefault();
+      const f = formData(ev.target);
+      busy(ev.submitter, async () => {
+        const m = await api('POST', '/members', { ...f, homeBranchId: state.branchId });
+        ev.target.reset();
+        toast(`أُضيف العضو رقم ${m.memberNo}`);
+        await search('');
+        await showMember(m.id);
+      });
+    } },
+      h('h2', {}, 'عضو جديد'),
+      h('label', {}, 'الاسم الكامل', h('input', { name: 'fullName', required: true, minlength: 2 })),
+      h('label', {}, 'الهاتف (بالصيغة الدولية)', h('input', { name: 'phone', required: true, placeholder: '+249912345678', inputmode: 'tel', dir: 'ltr' })),
+      h('label', {}, 'الجنس', h('select', { name: 'gender' }, h('option', { value: '' }, '—'), h('option', { value: 'MALE' }, 'ذكر'), h('option', { value: 'FEMALE' }, 'أنثى'))),
+      h('label', {}, 'جهة اتصال الطوارئ', h('input', { name: 'emergencyContactName' })),
+      h('label', {}, 'هاتف الطوارئ', h('input', { name: 'emergencyContactPhone', inputmode: 'tel', dir: 'ltr' })),
+      h('button', { type: 'submit' }, 'إضافة')) : null;
+
+    const searchForm = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      busy(ev.submitter, () => search(ev.target.elements.q.value));
+    } }, h('label', {}, 'بحث بالاسم أو الهاتف أو الرقم', h('input', { name: 'q' })), h('button', { type: 'submit' }, 'بحث'));
+    await search('');
+    return h('div', { class: 'stack' },
+      h('div', { class: 'grid' }, h('div', { class: 'card stack' }, h('h2', {}, 'الأعضاء'), searchForm, results), create),
+      detail);
+  }
+
+  // ---------- Leads ----------
+  async function renderLeads() {
+    const list = h('div');
+    async function load(due) {
+      const leads = await api('GET', `/leads?branchId=${state.branchId}${due ? '&due=true' : ''}`);
+      const statusText = { NEW: 'جديد', CONTACTED: 'تم التواصل', TRIAL: 'تجربة', CONVERTED: 'أصبح عضواً', LOST: 'مفقود' };
+      list.replaceChildren(h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'المصدر'), h('th', {}, 'الحالة'), h('th', {}, 'المتابعة القادمة'), h('th', {}, ''))),
+        h('tbody', {}, leads.map((l) => h('tr', {},
+          h('td', {}, l.fullName), h('td', { class: 'num' }, l.phone), h('td', {}, l.source || '—'), h('td', {}, statusText[l.status] || l.status),
+          h('td', {}, l.nextFollowUpAt ? fmtTime(l.nextFollowUpAt) : '—'),
+          h('td', {}, l.status === 'CONVERTED' || l.status === 'LOST' ? '' : [
+            h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
+              const note = prompt('ملاحظة المتابعة');
+              if (!note) return;
+              busy(ev.target, async () => { await api('POST', `/leads/${l.id}/follow-ups`, { note }); await load(due); });
+            } }, 'متابعة'),
+            can('member.write') ? h('button', { type: 'button', onclick: (ev) => busy(ev.target, async () => {
+              const m = await api('POST', `/leads/${l.id}/convert`, {});
+              toast(`أصبح عضواً برقم ${m.memberNo}`);
+              await load(due);
+            }) }, 'تحويل لعضو') : null,
+            h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/leads/${l.id}`, { status: 'LOST' }); await load(due); }) }, 'مفقود'),
+          ]))))));
+    }
+    await load(false);
+    return h('div', { class: 'grid' },
+      h('div', { class: 'card stack' }, h('h2', {}, 'العملاء المحتملون'),
+        h('div', { class: 'row' }, h('button', { class: 'ghost', type: 'button', onclick: () => load(false) }, 'الكل'), h('button', { class: 'ghost', type: 'button', onclick: () => load(true) }, 'مستحقة المتابعة')),
+        list),
+      h('form', { class: 'card stack', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          await api('POST', '/leads', { ...f, branchId: state.branchId, ...(f.nextFollowUpAt ? { nextFollowUpAt: new Date(f.nextFollowUpAt).toISOString() } : {}) });
+          ev.target.reset();
+          await load(false);
+        });
+      } },
+        h('h2', {}, 'استفسار جديد'),
+        h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true, minlength: 2 })),
+        h('label', {}, 'الهاتف', h('input', { name: 'phone', required: true, placeholder: '+249912345678' })),
+        h('label', {}, 'المصدر', h('input', { name: 'source', placeholder: 'فيسبوك، صديق، لافتة…' })),
+        h('label', {}, 'موعد المتابعة', h('input', { name: 'nextFollowUpAt', type: 'datetime-local' })),
+        h('button', { type: 'submit' }, 'حفظ')));
+  }
+
+  // ---------- Cash and payments ----------
+  async function renderCash() {
+    const box = h('div', { class: 'card stack' });
+    const payList = h('div');
+    async function loadSession() {
+      if (!can('cash.session')) { box.replaceChildren(h('p', { class: 'muted' }, 'لا تملك صلاحية الصندوق')); return; }
+      const open = (await api('GET', `/cash-sessions?branchId=${state.branchId}&open=true`))[0];
+      if (!open) {
+        box.replaceChildren(h('h2', {}, 'الصندوق مغلق'), h('form', { class: 'row', onsubmit: (ev) => {
+          ev.preventDefault();
+          busy(ev.submitter, async () => { await api('POST', '/cash-sessions/open', { branchId: state.branchId, openingFloat: formData(ev.target).openingFloat }); await loadSession(); });
+        } }, h('label', {}, 'رصيد البداية', h('input', { name: 'openingFloat', required: true, value: '0.00', inputmode: 'decimal' })), h('button', { type: 'submit' }, 'فتح الصندوق')));
+        return;
+      }
+      box.replaceChildren(h('h2', {}, 'الصندوق مفتوح'), h('p', {}, 'منذ ', fmtTime(open.openedAt), ' · رصيد البداية ', money(open.openingFloat)),
+        h('form', { class: 'row', onsubmit: (ev) => {
+          ev.preventDefault();
+          const f = formData(ev.target);
+          busy(ev.submitter, async () => {
+            const c = await api('POST', `/cash-sessions/${open.id}/close`, f);
+            toast(`أُغلق الصندوق. المتوقع ${c.expectedCash}، المعدود ${c.countedCash}، الفرق ${c.difference}`);
+            await loadSession();
+          });
+        } }, h('label', {}, 'النقد المعدود', h('input', { name: 'countedCash', required: true, inputmode: 'decimal' })), h('label', {}, 'ملاحظة', h('input', { name: 'note' })), h('button', { type: 'submit' }, 'إغلاق وجرد')));
+    }
+    async function loadPayments() {
+      const rows = await api('GET', `/payments?branchId=${state.branchId}&from=${today()}&to=${today()}`);
+      payList.replaceChildren(h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'الإيصال'), h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النوع'), h('th', {}, 'الطريقة'), h('th', {}, 'المبلغ'), h('th', {}, ''))),
+        h('tbody', {}, rows.map((p) => h('tr', {},
+          h('td', { class: 'num' }, p.receiptNo), h('td', {}, fmtTime(p.paidAt)), h('td', {}, p.member ? `${p.member.memberNo} ${p.member.fullName}` : ''),
+          h('td', {}, p.kind === 'REFUND' ? h('span', { class: 'badge bad' }, 'استرداد') : 'دفعة'), h('td', {}, p.method), h('td', {}, money(p.amount)),
+          h('td', {}, p.kind === 'PAYMENT' && can('payment.refund') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
+            const amount = prompt('مبلغ الاسترداد', p.amount);
+            if (!amount) return;
+            const reason = prompt('السبب');
+            if (!reason || reason.trim().length < 2) return;
+            busy(ev.target, async () => {
+              await api('POST', `/payments/${p.id}/refund`, { amount, reason: reason.trim() }, { idempotent: newKey() });
+              toast('تم الاسترداد');
+              await loadPayments(); await loadSession();
+            });
+          } }, 'استرداد') : ''))))));
+    }
+    await Promise.all([loadSession(), loadPayments()]);
+    return h('div', { class: 'stack' }, box, h('div', { class: 'card' }, h('h2', {}, 'مدفوعات اليوم'), payList));
+  }
+
+  // ---------- Reports ----------
+  async function renderReports() {
+    const out = h('div', { class: 'stack' });
+    async function load(from, to) {
+      const [s, expiring, debtors] = await Promise.all([
+        api('GET', `/reports/summary?from=${from}&to=${to}`),
+        api('GET', '/reports/expiring?days=7'),
+        api('GET', '/reports/debtors'),
+      ]);
+      const kpi = (label, value) => h('div', { class: 'kpi' }, label, h('b', {}, value));
+      out.replaceChildren(
+        s.total ? h('div', { class: 'kpis' },
+          kpi('الإيراد', money(s.total.revenue)), kpi('صافي التحصيل', money(s.total.collectionsNet)),
+          kpi('دخول مسموح', s.total.checkInsAllowed), kpi('دخول مرفوض', s.total.checkInsDenied),
+          kpi('أعضاء جدد', s.total.newMembers), kpi('اشتراكات جديدة', s.total.newSubscriptions)) : null,
+        h('div', { class: 'card' }, h('h2', {}, 'حسب الفرع'), h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'الفرع'), h('th', {}, 'الإيراد'), h('th', {}, 'التحصيل'), h('th', {}, 'حضور'), h('th', {}, 'مرفوض'), h('th', {}, 'أعضاء جدد'))),
+          h('tbody', {}, s.branches.map((b) => h('tr', {}, h('td', {}, b.branch.name), h('td', {}, money(b.revenue)), h('td', {}, money(b.collectionsNet)), h('td', {}, b.checkInsAllowed), h('td', {}, b.checkInsDenied), h('td', {}, b.newMembers)))))),
+        h('div', { class: 'grid' },
+          h('div', { class: 'card' }, h('h2', {}, 'تنتهي خلال 7 أيام'), h('table', {}, h('tbody', {}, expiring.map((e) => h('tr', {}, h('td', {}, `${e.member.memberNo} ${e.member.fullName}`), h('td', { class: 'num' }, e.member.phone), h('td', {}, e.plan), h('td', { class: 'num' }, e.endDate)))))),
+          h('div', { class: 'card' }, h('h2', {}, 'مبالغ مستحقة'), h('table', {}, h('tbody', {}, debtors.map((d) => h('tr', {}, h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''), h('td', { class: 'num' }, d.member ? d.member.phone : ''), h('td', {}, money(d.balance)))))))));
+    }
+    const t = today();
+    await load(t, t);
+    return h('div', { class: 'stack' },
+      h('form', { class: 'card row', onsubmit: (ev) => { ev.preventDefault(); const f = formData(ev.target); busy(ev.submitter, () => load(f.from, f.to)); } },
+        h('label', {}, 'من', h('input', { name: 'from', type: 'date', value: t, required: true })),
+        h('label', {}, 'إلى', h('input', { name: 'to', type: 'date', value: t, required: true })),
+        h('button', { type: 'submit' }, 'عرض')),
+      out);
+  }
+
+  // ---------- Import ----------
+  async function renderImport() {
+    const out = h('div');
+    const ta = h('textarea', { name: 'csv', rows: 10, dir: 'ltr', placeholder: 'full_name,phone,gender,plan_name,start_date,end_date,remaining_sessions,opening_balance' });
+    const file = h('input', { type: 'file', accept: '.csv,text/csv', onchange: async (ev) => { const f = ev.target.files[0]; if (f) ta.value = await f.text(); } });
+    async function run(dryRun, button) {
+      await busy(button, async () => {
+        const r = await api('POST', '/imports/members', { branchId: state.branchId, dryRun, csv: ta.value });
+        out.replaceChildren(h('div', { class: 'card stack' },
+          h('p', {}, r.ok ? (dryRun ? `جاهز: ${r.summary.rows} صف، منها ${r.summary.withSubscription} باشتراك، أرصدة افتتاحية ${r.summary.openingBalanceTotal}` : `تم استيراد ${r.imported} عضو`) : `${r.errors.length} خطأ — لم يُحفظ شيء`),
+          r.errors.length ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الصف'), h('th', {}, 'الحقل'), h('th', {}, 'المشكلة'))), h('tbody', {}, r.errors.map((e) => h('tr', {}, h('td', {}, e.row), h('td', {}, e.field), h('td', {}, e.message))))) : null));
+      });
+    }
+    return h('div', { class: 'card stack' },
+      h('h2', {}, `استيراد أعضاء إلى ${branch().name}`),
+      h('p', { class: 'muted' }, 'ملف CSV بترميز UTF-8. الأعمدة المطلوبة: full_name و phone. يُفحص كل صف أولاً، ولا يُحفظ شيء إذا وُجد خطأ.'),
+      file, ta,
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'ghost', onclick: (ev) => run(true, ev.target) }, 'فحص تجريبي'), h('button', { type: 'button', onclick: (ev) => run(false, ev.target) }, 'استيراد')),
+      out);
+  }
+
+  // ---------- Admin ----------
+  async function renderAdmin() {
+    const parts = [];
+    if (can('branch.manage')) {
+      const branches = await api('GET', '/branches?includeInactive=true');
+      parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الفروع'),
+        h('table', {}, h('tbody', {}, branches.map((b) => h('tr', {}, h('td', { class: 'num' }, b.code), h('td', {}, b.name), h('td', {}, b.currency), h('td', {}, b.timezone), h('td', {}, b.isActive ? 'مفعّل' : 'معطّل'))))),
+        h('form', { class: 'row', onsubmit: (ev) => {
+          ev.preventDefault();
+          const f = formData(ev.target);
+          busy(ev.submitter, async () => { await api('POST', '/branches', { ...f, code: f.code.toUpperCase() }); toast('أُضيف الفرع'); await start(); go('admin'); });
+        } }, h('label', {}, 'الرمز', h('input', { name: 'code', required: true, pattern: '[A-Za-z0-9]{2,10}' })), h('label', {}, 'الاسم', h('input', { name: 'name', required: true })),
+          h('label', {}, 'العملة', h('input', { name: 'currency', value: 'SDG', pattern: '[A-Z]{3}' })), h('button', { type: 'submit' }, 'إضافة فرع'))));
+    }
+    if (can('plan.manage')) {
+      const plans = await api('GET', '/plans?includeInactive=true');
+      const accessText = { HOME_BRANCH: 'الفرع الأساسي', SELECTED_BRANCHES: 'فروع محددة', ALL_BRANCHES: 'كل الفروع' };
+      parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'خطط الاشتراك'),
+        h('table', {}, h('tbody', {}, plans.map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, `${p.durationDays} يوم`), h('td', {}, p.sessions ? `${p.sessions} جلسة` : 'غير محدود'), h('td', {}, money(p.price)), h('td', {}, accessText[p.access]),
+          h('td', {}, h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/plans/${p.id}`, { isActive: !p.isActive }); go('admin'); }) }, p.isActive ? 'إيقاف' : 'تفعيل')))))),
+        h('form', { class: 'stack', onsubmit: (ev) => {
+          ev.preventDefault();
+          const f = formData(ev.target);
+          const body = { name: f.name, durationDays: Number(f.durationDays), price: f.price, access: f.access };
+          if (f.sessions) body.sessions = Number(f.sessions);
+          if (f.access === 'SELECTED_BRANCHES') body.allowedBranchIds = [...ev.target.querySelectorAll('input[name=allowed]:checked')].map((i) => i.value);
+          busy(ev.submitter, async () => { await api('POST', '/plans', body); toast('أُضيفت الخطة'); go('admin'); });
+        } },
+          h('div', { class: 'row' },
+            h('label', {}, 'الاسم', h('input', { name: 'name', required: true })),
+            h('label', {}, 'المدة بالأيام', h('input', { name: 'durationDays', type: 'number', min: 1, value: 30, required: true })),
+            h('label', {}, 'عدد الجلسات (اختياري)', h('input', { name: 'sessions', type: 'number', min: 1 })),
+            h('label', {}, 'السعر', h('input', { name: 'price', required: true, inputmode: 'decimal' })),
+            h('label', {}, 'الوصول', h('select', { name: 'access' }, Object.entries(accessText).map(([k, v]) => h('option', { value: k }, v))))),
+          h('fieldset', {}, h('legend', {}, 'الفروع (لخيار فروع محددة)'), state.branches.map((b) => h('label', { class: 'row' }, h('input', { type: 'checkbox', name: 'allowed', value: b.id }), b.name))),
+          h('button', { type: 'submit' }, 'إضافة خطة'))));
+    }
+    if (can('staff.manage')) {
+      const staff = await api('GET', '/staff');
+      const roles = ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'];
+      parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الموظفون'),
+        h('table', {}, h('tbody', {}, staff.map((u) => h('tr', {},
+          h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, u.phone),
+          h('td', {}, u.staffAssignments.map((a) => `${a.role}${a.branch ? ` (${a.branch.code})` : ''}`).join('، ')),
+          h('td', {}, u.status === 'ACTIVE' ? 'نشط' : 'معطّل'),
+          h('td', {}, u.id === state.me.id ? '' : h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+            await api('POST', `/staff/${u.id}/${u.status === 'ACTIVE' ? 'disable' : 'enable'}`); go('admin');
+          }) }, u.status === 'ACTIVE' ? 'تعطيل' : 'تفعيل')))))),
+        h('form', { class: 'row', onsubmit: (ev) => {
+          ev.preventDefault();
+          const f = formData(ev.target);
+          busy(ev.submitter, async () => {
+            await api('POST', '/staff', { fullName: f.fullName, phone: f.phone, password: f.password, ...(f.email ? { email: f.email } : {}), assignments: [{ role: f.role, branchId: state.branchId }] });
+            toast('أُضيف الموظف'); go('admin');
+          });
+        } },
+          h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true })),
+          h('label', {}, 'الهاتف', h('input', { name: 'phone', required: true, placeholder: '+249…' })),
+          h('label', {}, 'البريد (اختياري)', h('input', { name: 'email', type: 'email' })),
+          h('label', {}, 'كلمة مرور مؤقتة (12 حرفاً على الأقل)', h('input', { name: 'password', type: 'password', minlength: 12, required: true, autocomplete: 'new-password' })),
+          h('label', {}, `الدور في ${branch() ? branch().code : ''}`, h('select', { name: 'role' }, roles.map((r) => h('option', { value: r }, r)))),
+          h('button', { type: 'submit' }, 'إضافة موظف'))));
+    }
+    return h('div', { class: 'stack' }, parts);
+  }
+
+  // ---------- Boot ----------
+  (async () => {
+    if (await refresh()) {
+      try { await start(); return; } catch { /* fall through to login */ }
+    }
+    showLogin();
+  })();
+})();

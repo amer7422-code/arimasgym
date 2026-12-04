@@ -1,15 +1,16 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
-import type { StaffRole } from '@prisma/client';
+import type { Permission } from '../common/permissions';
+import { currentStore } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { IS_PUBLIC, REQUIRED_ROLES, type AuthedRequest } from './decorators';
-import { hasAnyRole, resolveStaffContext } from './staff-scope';
-import { STAFF_AUDIENCE, type AccessTokenPayload } from './tokens.service';
+import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, type AuthedRequest } from './decorators';
+import { hasPermission, resolveStaffContext } from './staff-scope';
+import { MEMBER_AUDIENCE, STAFF_AUDIENCE, type AccessTokenPayload } from './tokens.service';
 
-// Global guard. The token proves identity; status, roles and branches are
-// read from the database on every request, so disabling a user or removing
-// an assignment takes effect immediately rather than when the token expires.
+// Global guard. The token proves identity; status, roles, branches (staff) and
+// member status are read from the database on every request, so disabling an
+// account or removing an assignment takes effect immediately.
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
@@ -21,6 +22,7 @@ export class AuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const targets = [context.getHandler(), context.getClass()];
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC, targets)) return true;
+    const memberRoute = this.reflector.getAllAndOverride<boolean>(IS_MEMBER_ROUTE, targets) === true;
 
     const request = context.switchToHttp().getRequest<AuthedRequest>();
     const [scheme, token] = (request.headers.authorization ?? '').split(' ');
@@ -28,9 +30,24 @@ export class AuthGuard implements CanActivate {
 
     let payload: AccessTokenPayload;
     try {
-      payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, { audience: STAFF_AUDIENCE, algorithms: ['HS256'] });
+      payload = await this.jwt.verifyAsync<AccessTokenPayload>(token, {
+        audience: memberRoute ? MEMBER_AUDIENCE : STAFF_AUDIENCE,
+        algorithms: ['HS256'],
+      });
     } catch {
       throw new UnauthorizedException();
+    }
+
+    if (memberRoute) {
+      const member = await this.prisma.member.findUnique({
+        where: { userId: payload.sub },
+        select: { id: true, status: true, user: { select: { status: true } } },
+      });
+      if (!member || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE') throw new UnauthorizedException();
+      request.memberId = member.id;
+      const store = currentStore();
+      if (store) store.memberId = member.id;
+      return true;
     }
 
     const user = await this.prisma.user.findUnique({
@@ -40,10 +57,12 @@ export class AuthGuard implements CanActivate {
     if (!user || user.status !== 'ACTIVE' || user.staffAssignments.length === 0) throw new UnauthorizedException();
 
     const staff = resolveStaffContext(user.id, user.staffAssignments);
-    const required = this.reflector.getAllAndOverride<StaffRole[] | undefined>(REQUIRED_ROLES, targets);
-    if (required && required.length > 0 && !hasAnyRole(staff, required)) throw new ForbiddenException();
+    const required = this.reflector.getAllAndOverride<Permission[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
+    if (!required.every((permission) => hasPermission(staff, permission))) throw new ForbiddenException();
 
     request.staff = staff;
+    const store = currentStore();
+    if (store) store.staff = staff;
     return true;
   }
 }

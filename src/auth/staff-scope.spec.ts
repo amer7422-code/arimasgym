@@ -1,4 +1,4 @@
-import { branchFilter, canAccessBranch, hasAnyRole, resolveStaffContext } from './staff-scope';
+import { branchFilter, canAccessBranch, hasPermission, resolveStaffContext, scopedBranchIds } from './staff-scope';
 
 describe('resolveStaffContext', () => {
   it('gives an OWNER every branch even when the assignment names one', () => {
@@ -6,6 +6,7 @@ describe('resolveStaffContext', () => {
     expect(ctx.branchScope).toEqual({ kind: 'all' });
     expect(canAccessBranch(ctx, 'b9')).toBe(true);
     expect(branchFilter(ctx)).toEqual({});
+    expect(scopedBranchIds(ctx)).toBe('all');
   });
 
   it('gives a null-branch assignment every branch', () => {
@@ -23,12 +24,15 @@ describe('resolveStaffContext', () => {
     expect(ctx.roles).toEqual(['BRANCH_MANAGER', 'RECEPTIONIST']);
     expect(canAccessBranch(ctx, 'b3')).toBe(false);
     expect(branchFilter(ctx, 'homeBranchId')).toEqual({ homeBranchId: { in: ['b1', 'b2'] } });
+    expect(() => scopedBranchIds(ctx, 'b3')).toThrow();
+    expect(scopedBranchIds(ctx, 'b2')).toEqual(['b2']);
   });
 
-  it('lets OWNER pass any role check and others only their own roles', () => {
-    expect(hasAnyRole(resolveStaffContext('o', [{ role: 'OWNER', branchId: null }]), ['ACCOUNTANT'])).toBe(true);
+  it('derives permissions from roles', () => {
     const trainer = resolveStaffContext('t', [{ role: 'TRAINER', branchId: 'b1' }]);
-    expect(hasAnyRole(trainer, ['TRAINER'])).toBe(true);
-    expect(hasAnyRole(trainer, ['BRANCH_MANAGER'])).toBe(false);
+    expect(hasPermission(trainer, 'member.read')).toBe(true);
+    expect(hasPermission(trainer, 'member.write')).toBe(false);
+    const owner = resolveStaffContext('o', [{ role: 'OWNER', branchId: null }]);
+    expect(hasPermission(owner, 'branch.manage')).toBe(true);
   });
 });

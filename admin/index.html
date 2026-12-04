@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Arimas Gym — لوحة الموظفين</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="login-view" class="login" hidden>
+    <form id="login-form" class="card login-card">
+      <h1>Arimas Gym</h1>
+      <p class="muted">دخول الموظفين</p>
+      <label>الهاتف أو البريد <input name="login" required autocomplete="username" placeholder="+249912345678"></label>
+      <label>كلمة المرور <input name="password" type="password" required autocomplete="current-password"></label>
+      <button type="submit">دخول</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </section>
+
+  <section id="app-view" hidden>
+    <header class="topbar">
+      <strong>Arimas Gym</strong>
+      <label class="branch-pick">الفرع <select id="branch-select" aria-label="الفرع"></select></label>
+      <nav id="tabs" role="tablist"></nav>
+      <span id="who" class="muted"></span>
+      <button id="logout" class="ghost" type="button">خروج</button>
+    </header>
+    <main id="view" tabindex="-1"></main>
+  </section>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

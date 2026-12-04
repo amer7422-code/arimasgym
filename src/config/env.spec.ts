@@ -15,6 +15,7 @@ describe('parseEnv', () => {
         jwtAccessSecret: SECRET,
         accessTokenTtlSeconds: 900,
         refreshTokenTtlDays: 30,
+        otpSender: 'log',
       },
     });
   });
@@ -35,6 +36,12 @@ describe('parseEnv', () => {
       expect(result.env.accessTokenTtlSeconds).toBe(600);
       expect(result.env.refreshTokenTtlDays).toBe(14);
     }
+  });
+
+  it('keeps member login codes out of production logs', () => {
+    const prod = { NODE_ENV: 'production', JWT_ACCESS_SECRET: SECRET };
+    expect(parseEnv(prod)).toMatchObject({ ok: true, env: { otpSender: 'disabled' } });
+    expect(parseEnv({ ...prod, OTP_SENDER: 'log' }).ok).toBe(false);
   });
 
   it('rejects a missing or short JWT secret', () => {

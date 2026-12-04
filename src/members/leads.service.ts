@@ -1,0 +1,106 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { normalizePhone } from '../auth/identity';
+import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
+import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
+import { MembersService } from './members.service';
+
+@Injectable()
+export class LeadsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly members: MembersService,
+  ) {}
+
+  async create(staff: StaffContext, dto: CreateLeadDto) {
+    assertBranch(staff, dto.branchId);
+    const phone = normalizePhone(dto.phone);
+    if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
+    const lead = await this.prisma.lead.create({
+      data: {
+        branchId: dto.branchId,
+        fullName: dto.fullName.trim(),
+        phone,
+        source: dto.source,
+        nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null,
+        notes: dto.notes,
+        createdById: staff.userId,
+      },
+    });
+    await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId });
+    return lead;
+  }
+
+  async list(staff: StaffContext, dto: ListLeadsDto) {
+    if (dto.branchId) assertBranch(staff, dto.branchId);
+    return this.prisma.lead.findMany({
+      where: {
+        ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+        ...(dto.status ? { status: dto.status } : {}),
+        ...(dto.due === 'true' ? { nextFollowUpAt: { lte: new Date() }, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] } } : {}),
+      },
+      orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+      take: 200,
+      include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 } },
+    });
+  }
+
+  private async load(staff: StaffContext, id: string) {
+    const lead = await this.prisma.lead.findUnique({ where: { id } });
+    if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
+    return lead;
+  }
+
+  async update(staff: StaffContext, id: string, dto: UpdateLeadDto) {
+    const lead = await this.load(staff, id);
+    if (lead.status === 'CONVERTED') throw new ConflictException('Lead is already converted');
+    const updated = await this.prisma.lead.update({
+      where: { id },
+      data: { status: dto.status, notes: dto.notes, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : undefined },
+    });
+    await this.audit.record({ action: 'LEAD_UPDATED', entity: 'lead', entityId: id, branchId: lead.branchId, data: { changed: Object.keys(dto) } });
+    return updated;
+  }
+
+  async followUp(staff: StaffContext, id: string, dto: FollowUpDto) {
+    const lead = await this.load(staff, id);
+    if (lead.status === 'CONVERTED' || lead.status === 'LOST') throw new ConflictException('Lead is closed');
+    await this.prisma.$transaction([
+      this.prisma.leadFollowUp.create({ data: { leadId: id, note: dto.note, createdById: staff.userId } }),
+      this.prisma.lead.update({
+        where: { id },
+        data: { status: lead.status === 'NEW' ? 'CONTACTED' : lead.status, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null },
+      }),
+    ]);
+    return this.prisma.lead.findUniqueOrThrow({ where: { id }, include: { followUps: { orderBy: { createdAt: 'desc' } } } });
+  }
+
+  // Creates the member and closes the lead in one transaction.
+  async convert(staff: StaffContext, id: string, dto: ConvertLeadDto) {
+    const lead = await this.load(staff, id);
+    if (lead.status === 'CONVERTED') throw new ConflictException('Lead is already converted');
+    const member = await this.prisma.$transaction(async (tx) => {
+      const created = await this.members.create(
+        staff,
+        { fullName: lead.fullName, phone: lead.phone, homeBranchId: dto.homeBranchId ?? lead.branchId, gender: dto.gender },
+        tx,
+      );
+      const closed = await tx.lead.updateMany({
+        where: { id, status: { not: 'CONVERTED' } },
+        data: { status: 'CONVERTED', convertedMemberId: created.id, nextFollowUpAt: null },
+      });
+      if (closed.count !== 1) throw new ConflictException('Lead is already converted');
+      await this.audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: id, branchId: lead.branchId, data: { memberId: created.id } }, tx);
+      return created;
+    }).catch((error: unknown) => {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A member with this phone already exists');
+      }
+      throw error;
+    });
+    return member;
+  }
+}

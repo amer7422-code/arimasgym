@@ -1,0 +1,134 @@
+import { Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { AttendanceService } from '../attendance/attendance.service';
+import { AuditService } from '../audit/audit.service';
+import { normalizePhone } from '../auth/identity';
+import { TokensService, type TokenPair } from '../auth/tokens.service';
+import { APP_ENV } from '../config/env.module';
+import type { AppEnv } from '../config/env';
+import { fromDbDate, todayIn } from '../common/dates';
+import { fmt } from '../common/money';
+import { LedgerService } from '../finance/ledger.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { subscriptionState } from '../subscriptions/state';
+import { OTP_SENDER, type OtpSender } from './otp-sender';
+
+const OTP_TTL_MS = 5 * 60_000;
+const OTP_MAX_ATTEMPTS = 5;
+const OTP_PER_PHONE_PER_HOUR = 5;
+
+@Injectable()
+export class MemberAppService {
+  private readonly pepper: Buffer;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tokens: TokensService,
+    private readonly audit: AuditService,
+    private readonly ledger: LedgerService,
+    private readonly attendance: AttendanceService,
+    @Inject(OTP_SENDER) private readonly sender: OtpSender,
+    @Inject(APP_ENV) env: AppEnv,
+  ) {
+    this.pepper = createHmac('sha256', env.jwtAccessSecret).update('arimas-otp-v1').digest();
+  }
+
+  private hash(phone: string, code: string): string {
+    return createHmac('sha256', this.pepper).update(`${phone}:${code}`).digest('hex');
+  }
+
+  // Always answers the same way, so the endpoint does not reveal who is a member.
+  async requestCode(rawPhone: string): Promise<void> {
+    if (!this.sender.enabled) throw new ServiceUnavailableException('Member login is not enabled yet');
+    const phone = normalizePhone(rawPhone);
+    if (!phone) return;
+    const member = await this.prisma.member.findUnique({ where: { phone }, select: { status: true } });
+    if (member?.status !== 'ACTIVE') return;
+    const recent = await this.prisma.otpChallenge.count({ where: { phone, createdAt: { gte: new Date(Date.now() - 3600_000) } } });
+    if (recent >= OTP_PER_PHONE_PER_HOUR) return;
+    const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+    await this.prisma.otpChallenge.create({ data: { phone, codeHash: this.hash(phone, code), expiresAt: new Date(Date.now() + OTP_TTL_MS) } });
+    await this.sender.send(phone, code);
+  }
+
+  async verifyCode(rawPhone: string, code: string): Promise<TokenPair> {
+    const phone = normalizePhone(rawPhone);
+    if (!phone || !/^\d{6}$/.test(code)) throw new UnauthorizedException();
+    const challenge = await this.prisma.otpChallenge.findFirst({
+      where: { phone, consumedAt: null, expiresAt: { gt: new Date() } },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (!challenge || challenge.attempts >= OTP_MAX_ATTEMPTS) throw new UnauthorizedException();
+    const expected = Buffer.from(challenge.codeHash, 'hex');
+    const actual = Buffer.from(this.hash(phone, code), 'hex');
+    if (!timingSafeEqual(expected, actual)) {
+      await this.prisma.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
+      throw new UnauthorizedException();
+    }
+    const consumed = await this.prisma.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: new Date() } });
+    if (consumed.count !== 1) throw new UnauthorizedException();
+
+    const member = await this.prisma.member.findUnique({ where: { phone } });
+    if (member?.status !== 'ACTIVE') throw new UnauthorizedException();
+    // One login account per person: reuse the user with this phone (a staff member can also be a member).
+    const userId =
+      member.userId ??
+      (await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.upsert({ where: { phone }, update: {}, create: { phone, fullName: member.fullName }, select: { id: true } });
+        await tx.member.update({ where: { id: member.id }, data: { userId: user.id } });
+        return user.id;
+      }));
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { status: true } });
+    if (user.status !== 'ACTIVE') throw new UnauthorizedException();
+    await this.audit.record({ action: 'MEMBER_LOGIN_SUCCEEDED', entity: 'member', entityId: member.id, actorUserId: userId });
+    return this.tokens.issueForNewLogin(userId, 'MEMBER');
+  }
+
+  refresh(token: string): Promise<TokenPair> {
+    return this.tokens.rotate(token, 'MEMBER');
+  }
+
+  logout(token: string): Promise<void> {
+    return this.tokens.revokeByToken(token);
+  }
+
+  async profile(memberId: string) {
+    const member = await this.prisma.member.findUniqueOrThrow({
+      where: { id: memberId },
+      include: {
+        homeBranch: { select: { name: true, timezone: true } },
+        subscriptions: { where: { status: { not: 'CANCELLED' } }, include: { plan: { select: { name: true } } }, orderBy: { endDate: 'desc' }, take: 10 },
+      },
+    });
+    const today = todayIn(member.homeBranch.timezone);
+    return {
+      memberNo: member.memberNo,
+      fullName: member.fullName,
+      phone: member.phone,
+      homeBranch: member.homeBranch.name,
+      balance: fmt(await this.ledger.memberBalance(memberId)),
+      subscriptions: member.subscriptions.map((s) => ({
+        planName: s.plan.name,
+        startDate: fromDbDate(s.startDate),
+        endDate: fromDbDate(s.endDate),
+        state: subscriptionState(s, today),
+        remainingSessions: s.remainingSessions,
+        access: s.access,
+      })),
+    };
+  }
+
+  qr(memberId: string) {
+    return this.attendance.issueMemberQr(memberId);
+  }
+
+  async visits(memberId: string) {
+    const visits = await this.prisma.accessDecision.findMany({
+      where: { memberId, result: 'ALLOWED', reason: 'OK' },
+      include: { branch: { select: { name: true } } },
+      orderBy: { decidedAt: 'desc' },
+      take: 50,
+    });
+    return visits.map((v) => ({ at: v.decidedAt, branch: v.branch.name }));
+  }
+}

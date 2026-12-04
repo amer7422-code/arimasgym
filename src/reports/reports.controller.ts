@@ -1,0 +1,75 @@
+import { Controller, Get, Query } from '@nestjs/common';
+import { Type } from 'class-transformer';
+import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
+import { CurrentStaff, RequirePermission } from '../auth/decorators';
+import { branchFilter, type StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
+import { ReportsService } from './reports.service';
+
+class SummaryQuery {
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+class ExpiringQuery {
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) days?: number;
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+class BranchQuery {
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+class AuditQuery {
+  @IsOptional() @IsString() @MaxLength(60) entity?: string;
+  @IsOptional() @IsString() @MaxLength(100) entityId?: string;
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+@Controller('reports')
+@RequirePermission('report.view')
+export class ReportsController {
+  constructor(private readonly reports: ReportsService) {}
+
+  @Get('summary')
+  summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery) {
+    return this.reports.summary(staff, q.from, q.to, q.branchId);
+  }
+
+  @Get('expiring')
+  expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery) {
+    return this.reports.expiring(staff, q.days ?? 7, q.branchId);
+  }
+
+  @Get('debtors')
+  debtors(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery) {
+    return this.reports.debtors(staff, q.branchId);
+  }
+
+  @Get('trial-balance')
+  trialBalance(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery) {
+    return this.reports.trialBalance(staff, q.branchId);
+  }
+}
+
+@Controller('audit-logs')
+@RequirePermission('audit.read')
+export class AuditLogsController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Staff limited to some branches see only rows tied to those branches.
+  @Get()
+  list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery) {
+    return this.prisma.auditLog.findMany({
+      where: {
+        ...branchFilter(staff),
+        ...(q.branchId ? { branchId: q.branchId } : {}),
+        ...(q.entity ? { entity: q.entity } : {}),
+        ...(q.entityId ? { entityId: q.entityId } : {}),
+      },
+      orderBy: { createdAt: 'desc' },
+      take: 200,
+    });
+  }
+}

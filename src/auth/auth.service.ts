@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseLoginIdentifier } from './identity';
-import { DUMMY_PASSWORD_HASH, verifyPassword } from './password';
+import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
 import type { StaffContext } from './staff-scope';
 import { TokensService, type TokenPair } from './tokens.service';
 
@@ -10,7 +10,9 @@ export interface MeResponse {
   id: string;
   phone: string;
   email: string | null;
+  fullName: string | null;
   roles: StaffContext['roles'];
+  permissions: string[];
   branchScope: StaffContext['branchScope'];
   assignments: { role: string; branch: { id: string; code: string; name: string } | null }[];
 }
@@ -52,11 +54,20 @@ export class AuthService {
 
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, data: { ip: ip ?? null } });
-    return this.tokens.issueForNewLogin(user.id);
+    return this.tokens.issueForNewLogin(user.id, 'STAFF');
   }
 
   refresh(refreshToken: string): Promise<TokenPair> {
-    return this.tokens.rotate(refreshToken);
+    return this.tokens.rotate(refreshToken, 'STAFF');
+  }
+
+  // Changing the password ends every staff session of this user, including the current one.
+  async changePassword(staff: StaffContext, currentPassword: string, newPassword: string): Promise<void> {
+    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: staff.userId }, select: { passwordHash: true } });
+    if (!(await verifyPassword(currentPassword, user.passwordHash ?? DUMMY_PASSWORD_HASH))) throw new UnauthorizedException();
+    await this.prisma.user.update({ where: { id: staff.userId }, data: { passwordHash: await hashPassword(newPassword) } });
+    await this.tokens.revokeAllForUser(staff.userId, 'STAFF');
+    await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId });
   }
 
   logout(refreshToken: string): Promise<void> {
@@ -70,6 +81,7 @@ export class AuthService {
         id: true,
         phone: true,
         email: true,
+        fullName: true,
         staffAssignments: {
           select: { role: true, branch: { select: { id: true, code: true, name: true } } },
           orderBy: { createdAt: 'asc' },
@@ -80,7 +92,9 @@ export class AuthService {
       id: user.id,
       phone: user.phone,
       email: user.email,
+      fullName: user.fullName,
       roles: staff.roles,
+      permissions: [...staff.permissions],
       branchScope: staff.branchScope,
       assignments: user.staffAssignments,
     };

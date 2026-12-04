@@ -8,7 +8,7 @@ import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
 import { OWNER_ONLY_ROLES } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
-import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto } from './org.dto';
+import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 
 const BRANCH_SELECT = { id: true, code: true, name: true, timezone: true, currency: true, address: true, phone: true, isActive: true } as const;
 const STAFF_SELECT = {
@@ -125,6 +125,43 @@ export class OrgService {
       data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
     });
     return updated;
+  }
+
+  // Name, phone and email. The owner may also edit their own; nobody edits a user they cannot manage.
+  async updateStaff(actor: StaffContext, userId: string, dto: UpdateStaffDto) {
+    const target = await this.loadManageable(actor, userId);
+    const data: { fullName?: string; phone?: string; email?: string | null } = {};
+    if (dto.fullName !== undefined) data.fullName = dto.fullName;
+    if (dto.phone !== undefined) {
+      const phone = normalizePhone(dto.phone);
+      if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
+      data.phone = phone;
+    }
+    if (dto.email !== undefined) data.email = dto.email === null ? null : dto.email.toLowerCase();
+    const changed = Object.keys(data).filter((k) => data[k as keyof typeof data] !== target[k as keyof typeof target]);
+    if (changed.length === 0) return target;
+    try {
+      const updated = await this.prisma.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
+      const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
+      await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, data: { before: pick(target), after: pick(updated) } });
+      return updated;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A user with this phone or email already exists');
+      }
+      throw error;
+    }
+  }
+
+  // Sets a temporary password for another staff member and ends all their sessions.
+  // Your own password goes through POST /auth/password, which asks for the current one.
+  async resetPassword(actor: StaffContext, userId: string, password: string) {
+    const target = await this.loadManageable(actor, userId);
+    if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
+    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(password) } });
+    await this.tokens.revokeAllForUser(userId);
+    await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId });
+    return { ok: true };
   }
 
   async setStatus(actor: StaffContext, userId: string, status: 'ACTIVE' | 'DISABLED') {

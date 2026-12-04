@@ -58,6 +58,17 @@ export class CreateStaffDto {
   assignments!: AssignmentDto[];
 }
 
+// Only the fields sent are changed. email: null removes the email.
+export class UpdateStaffDto {
+  @IsOptional() @IsString() @Length(2, 100) fullName?: string;
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsEmail() @MaxLength(254) email?: string | null;
+}
+
+export class ResetStaffPasswordDto {
+  @IsString() @MinLength(12) @MaxLength(200) password!: string;
+}
+
 export class SetAssignmentsDto {
   @IsArray()
   @ArrayMinSize(1)

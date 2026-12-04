@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateBranchDto, CreateStaffDto, SetAssignmentsDto, UpdateBranchDto } from './org.dto';
+import { CreateBranchDto, CreateStaffDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import { OrgService } from './org.service';
 
 @Controller('branches')
@@ -40,6 +40,17 @@ export class StaffController {
   @Post()
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateStaffDto) {
     return this.org.createStaff(staff, dto);
+  }
+
+  @Patch(':userId')
+  update(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: UpdateStaffDto) {
+    return this.org.updateStaff(staff, userId, dto);
+  }
+
+  @Post(':userId/password')
+  @HttpCode(HttpStatus.OK)
+  resetPassword(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ResetStaffPasswordDto) {
+    return this.org.resetPassword(staff, userId, dto.password);
   }
 
   @Put(':userId/assignments')

@@ -577,21 +577,91 @@
           h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, u.phone),
           h('td', {}, u.staffAssignments.map((a) => `${a.role} (${a.branch ? a.branch.code : 'كل الفروع'})`).join('، ')),
           h('td', {}, u.status === 'ACTIVE' ? 'نشط' : 'معطّل'),
-          h('td', {}, u.id === state.me.id ? '' : h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
-            await api('POST', `/staff/${u.id}/${u.status === 'ACTIVE' ? 'disable' : 'enable'}`); go('admin');
-          }) }, u.status === 'ACTIVE' ? 'تعطيل' : 'تفعيل')))))),
+          h('td', {},
+            h('button', { type: 'button', class: 'ghost', onclick: () => staffEditor(u, roles) }, 'تعديل'),
+            u.id === state.me.id ? null : h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+              await api('POST', `/staff/${u.id}/${u.status === 'ACTIVE' ? 'disable' : 'enable'}`); go('admin');
+            }) }, u.status === 'ACTIVE' ? 'تعطيل' : 'تفعيل')))))),
         staffForm(roles)));
     }
     return h('div', { class: 'stack' }, parts);
   }
 
+  // Branch choices for a staff assignment. "All branches" is offered to the owner only, last, and is
+  // preselected only when the assignment already has it.
+  function branchOptionsFor(selectedId) {
+    const isOwner = state.me.roles.includes('OWNER');
+    return [
+      ...state.branches.map((b) => h('option', { value: b.id, selected: b.id === selectedId }, `${b.code} — ${b.name}`)),
+      ...(isOwner ? [h('option', { value: 'ALL', selected: selectedId === 'ALL' }, 'كل الفروع')] : []),
+    ];
+  }
+
+  // Edit one staff member: profile, their single role and branch, and a temporary password.
+  // The server decides who may edit whom; a refusal shows as an error here.
+  function staffEditor(u, roles) {
+    const view = $('#view');
+    const self = u.id === state.me.id;
+    const single = u.staffAssignments.length === 1 ? u.staffAssignments[0] : null;
+    const back = h('button', { type: 'button', class: 'ghost', onclick: () => go('admin') }, 'رجوع');
+    const section = (title, form, note) => h('div', { class: 'card stack' }, h('h2', {}, title), note ? h('p', { class: 'muted' }, note) : null, form);
+
+    const profile = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      const f = formData(ev.target);
+      busy(ev.submitter, async () => {
+        await api('PATCH', `/staff/${u.id}`, { fullName: f.fullName, phone: f.phone, email: f.email ? f.email : null });
+        toast('حُفظت البيانات'); go('admin');
+      });
+    } },
+      h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true, value: u.fullName || '' })),
+      h('label', {}, 'الهاتف (بالصيغة الدولية)', h('input', { name: 'phone', required: true, value: u.phone, placeholder: '+249…' })),
+      h('label', {}, 'البريد (اختياري)', h('input', { name: 'email', type: 'email', value: u.email || '' })),
+      h('button', { type: 'submit' }, 'حفظ البيانات'));
+
+    let roleSection = null;
+    if (!self && single && single.role !== 'OWNER') {
+      const roleForm = h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          await api('PUT', `/staff/${u.id}/assignments`, { assignments: [{ role: f.role, branchId: f.branchId === 'ALL' ? null : f.branchId }] });
+          toast('حُفظ الدور والفرع'); go('admin');
+        });
+      } },
+        h('label', {}, 'الدور', h('select', { name: 'role' }, roles.map((r) => h('option', { value: r, selected: r === single.role }, r)))),
+        h('label', {}, 'الفرع', h('select', { name: 'branchId', required: true }, branchOptionsFor(single.branchId === null ? 'ALL' : single.branchId))),
+        h('button', { type: 'submit' }, 'حفظ الدور والفرع'));
+      roleSection = section('الدور والفرع', roleForm);
+    } else if (!self && !single) {
+      roleSection = section('الدور والفرع', null, 'لهذا الموظف أكثر من دور؛ تعديل الأدوار المتعددة غير متاح من اللوحة بعد.');
+    }
+
+    let passwordSection = null;
+    if (!self) {
+      const pwForm = h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          await api('POST', `/staff/${u.id}/password`, { password: f.password });
+          ev.target.reset();
+          toast('عُيّنت كلمة المرور المؤقتة، وأُنهيت جلسات الموظف');
+        });
+      } },
+        h('label', {}, 'كلمة مرور مؤقتة (12 حرفاً على الأقل)', h('input', { name: 'password', type: 'password', minlength: 12, required: true, autocomplete: 'new-password' })),
+        h('button', { type: 'submit' }, 'تعيين كلمة المرور'));
+      passwordSection = section('إعادة تعيين كلمة المرور', pwForm, 'أبلغ الموظف بالكلمة المؤقتة، وليغيّرها من زر «كلمة المرور» بعد الدخول.');
+    }
+
+    view.replaceChildren(h('div', { class: 'stack' },
+      h('div', { class: 'row' }, h('h2', {}, `تعديل: ${u.fullName || u.phone}`), back),
+      section('البيانات', profile, self ? 'لتغيير كلمة مرورك استخدم زر «كلمة المرور» في الأعلى.' : null),
+      roleSection, passwordSection));
+  }
+
   // The branch is an explicit choice. "All branches" is offered to the owner only, and never preselected.
   function staffForm(roles) {
-    const isOwner = state.me.roles.includes('OWNER');
-    const branchOptions = [
-      ...state.branches.map((b) => h('option', { value: b.id, selected: b.id === state.branchId }, `${b.code} — ${b.name}`)),
-      ...(isOwner ? [h('option', { value: 'ALL' }, 'كل الفروع')] : []),
-    ];
+    const branchOptions = branchOptionsFor(state.branchId);
     if (state.branches.length === 0) {
       return h('p', { class: 'muted' }, 'أضف فرعاً أولاً، ثم أضف الموظفين وحدّد فرع كل موظف.');
     }

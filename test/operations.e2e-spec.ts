@@ -80,6 +80,40 @@ describe('gym operations (e2e)', () => {
       await as(tok.manager).post(`/staff/${ids.owner}/disable`).expect(404); // outside a manager's reach
       await as(tok.owner).post(`/staff/${ids.owner}/disable`).expect(403); // not yourself
     });
+
+    it('staff profiles are edited within reach; phones and emails stay unique', async () => {
+      const res = await as(tok.manager).patch(`/staff/${ids.newRec}`, { fullName: 'اسم جديد', phone: '+249911000010', email: 'Rec@Example.com' }).expect(200);
+      expect(res.body).toMatchObject({ fullName: 'اسم جديد', phone: '+249911000010', email: 'rec@example.com' });
+      await as(tok.manager).patch(`/staff/${ids.newRec}`, { phone: '+249900000003' }).expect(409); // another user's phone
+      await as(tok.manager).patch(`/staff/${ids.newRec}`, { phone: '0911000010' }).expect(400); // not international
+      const cleared = await as(tok.manager).patch(`/staff/${ids.newRec}`, { email: null }).expect(200);
+      expect(cleared.body.email).toBeNull();
+      await as(tok.manager).patch(`/staff/${ids.owner}`, { fullName: 'Taken Over' }).expect(404); // outside a manager's reach
+      await as(tok.rec1).patch(`/staff/${ids.newRec}`, { fullName: 'Test Name' }).expect(403); // no staff.manage
+      const own = await as(tok.owner).patch(`/staff/${ids.owner}`, { fullName: 'المالك' }).expect(200); // the owner may edit their own profile
+      expect(own.body.fullName).toBe('المالك');
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_UPDATED', entityId: ids.newRec }, orderBy: { createdAt: 'desc' } });
+      expect(audit?.data).toEqual({ before: { email: 'rec@example.com' }, after: { email: null } });
+    });
+
+    it('a manager resets a staff password: old password and sessions stop working', async () => {
+      const created = await as(tok.manager)
+        .post('/staff', { fullName: 'Reset Me', phone: '+249911000020', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
+        .expect(201);
+      const login = (password: string, ip: string) => http().post('/auth/staff/login').set('X-Forwarded-For', ip).send({ login: '+249911000020', password });
+      const first = await login(PASSWORD, '10.8.0.1').expect(200);
+      const temp = 'temporary-password-42';
+      await as(tok.manager).post(`/staff/${created.body.id}/password`, { password: 'short' }).expect(400);
+      await as(tok.manager).post(`/staff/${created.body.id}/password`, { password: temp }).expect(200);
+      await login(PASSWORD, '10.8.0.2').expect(401);
+      await login(temp, '10.8.0.3').expect(200);
+      await http().post('/auth/refresh').send({ refreshToken: first.body.refreshToken }).expect(401); // earlier session ended
+      await as(tok.manager).post(`/staff/${ids.owner}/password`, { password: temp }).expect(404); // outside a manager's reach
+      await as(tok.owner).post(`/staff/${ids.owner}/password`, { password: temp }).expect(403); // own password: POST /auth/password
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_PASSWORD_RESET', entityId: created.body.id } });
+      expect(audit).not.toBeNull();
+      expect(JSON.stringify(audit)).not.toContain(temp);
+    });
   });
 
   describe('members and leads', () => {

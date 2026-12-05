@@ -497,7 +497,8 @@ describe('gym operations (e2e)', () => {
       }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '0.00', memberBalance: '0.00', memberBalanceCurrency: 'SDG' });
-      const details = await Promise.all(invoices.body.items.map((invoice: { id: string }) =>
+      const allInvoiceItems = [...invoices.body.items, ...invoicesPage2.body.items];
+      const details = await Promise.all(allInvoiceItems.map((invoice: { id: string }) =>
         as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
       ));
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);

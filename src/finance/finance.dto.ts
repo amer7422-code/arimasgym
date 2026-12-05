@@ -1,6 +1,7 @@
 import { IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { PaymentMethod } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
+import { PaginationDto } from '../common/pagination';
 
 const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
 
@@ -31,9 +32,14 @@ export class RefundDto {
   @IsString() @Length(2, 500) reason!: string;
 }
 
-export class ListPaymentsDto {
+export class ListPaymentsDto extends PaginationDto {
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsUUID() memberId?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
+}
+
+export class ListCashSessionsDto extends PaginationDto {
+  @IsOptional() @IsUUID() branchId?: string;
+  @IsOptional() @IsIn(['true', 'false']) open?: string;
 }

@@ -45,6 +45,13 @@ function fixtures() {
         return json(branchRows.find((b) => b.id === id));
       }
       if (path === '/check-ins' && method === 'GET') return json([]);
+      if (path === '/check-ins' && method === 'POST') return json({
+        result: 'DENIED', reason: 'OUTSTANDING_BALANCE', reasonText: 'على العضو مبلغ مستحق',
+        balance: '-25.00', balanceCurrency: 'USD',
+        balances: [{ currency: 'SDG', balance: '15000.00' }, { currency: 'USD', balance: '-25.00' }],
+        member: { id: member.id, memberNo: member.memberNo, fullName: member.fullName },
+        subscription: null,
+      }, 201);
       if (path === '/members' && method === 'GET') return json({
         total: 1, page: 1, pageSize: 50,
         items: [{
@@ -155,4 +162,14 @@ test('reports screen renders trial balance and audit log sections', async ({ pag
   await expect(page.getByRole('cell', { name: 'MEMBER_UPDATED' })).toBeVisible();
   await expect(page.getByRole('cell', { name: '100.00 USD' })).toBeVisible();
   await expect(page.getByText('متوازن', { exact: true })).toBeVisible();
+});
+
+
+test('reception shows positive debt in another currency even when the branch currency has credit', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.locator('input[name="q"]').fill('17');
+  await page.getByRole('button', { name: 'تسجيل دخول' }).click();
+  await expect(page.getByText('الدخول مرفوض')).toBeVisible();
+  await expect(page.getByText(/مستحق 15000\.00 SDG/)).toBeVisible();
 });

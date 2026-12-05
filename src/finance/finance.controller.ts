@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
+import { CloseCashSessionDto, CollectPaymentDto, ListCashSessionsDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { AllocatePaymentDto } from './invoices.dto';
 import { FinanceService } from './finance.service';
 
@@ -12,8 +12,8 @@ export class CashSessionsController {
   constructor(private readonly finance: FinanceService) {}
 
   @Get()
-  list(@CurrentStaff() staff: StaffContext, @Query('branchId') branchId?: string, @Query('open') open?: string) {
-    return this.finance.listSessions(staff, branchId, open === 'true');
+  list(@CurrentStaff() staff: StaffContext, @Query() query: ListCashSessionsDto) {
+    return this.finance.listSessions(staff, query);
   }
 
   @Post('open')

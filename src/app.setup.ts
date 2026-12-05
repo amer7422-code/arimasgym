@@ -1,6 +1,8 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
+import { HttpAdapterHost } from '@nestjs/core';
+import { requestLogMiddleware, StructuredExceptionsFilter } from './common/observability';
 import { requestContextMiddleware } from './common/request-context';
 import type { AppEnv } from './config/env';
 
@@ -13,6 +15,7 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   // CSV imports arrive as JSON text; allow up to 6 MB.
   express.useBodyParser('json', { limit: '6mb' });
   express.use(requestContextMiddleware);
+  express.use(requestLogMiddleware);
   express.use((_req: unknown, res: { setHeader(name: string, value: string): void }, next: () => void) => {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'no-referrer');
@@ -31,5 +34,6 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   });
   app.enableCors({ origin: env.corsOrigins, credentials: false });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalFilters(new StructuredExceptionsFilter(app.get(HttpAdapterHost)));
   app.enableShutdownHooks();
 }

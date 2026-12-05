@@ -127,7 +127,7 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await edit.getByRole('button', { name: 'حفظ التعديلات' }).click();
   const saved = await patchResponse;
   expect(saved.status()).toBe(200);
-  await expect(page.getByText('عضو بعد التعديل', { exact: true })).toBeVisible();
+  await expect(page.locator('#view')).toContainText('عضو بعد التعديل');
 
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();

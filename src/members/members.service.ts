@@ -100,13 +100,14 @@ export class MembersService {
     const member = await this.prisma.member.findUnique({
       where: { id },
       include: {
-        homeBranch: { select: { code: true, name: true, timezone: true } },
+        homeBranch: { select: { code: true, name: true, timezone: true, currency: true } },
         subscriptions: { include: { plan: { select: { name: true } } }, orderBy: { startDate: 'desc' } },
       },
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
-    const balance = await this.ledger.memberBalance(member.id);
+    const balances = await this.ledger.memberBalances(member.id);
+    const homeBalance = balances.find((item) => item.currency === member.homeBranch.currency)?.balance ?? new Prisma.Decimal(0);
     return {
       id: member.id,
       memberNo: member.memberNo,
@@ -119,8 +120,10 @@ export class MembersService {
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,
-      homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
-      balance: fmt(balance),
+      homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name, currency: member.homeBranch.currency },
+      balance: fmt(homeBalance),
+      balanceCurrency: member.homeBranch.currency,
+      balances: balances.map((item) => ({ currency: item.currency, balance: fmt(item.balance) })),
       subscriptions: member.subscriptions.map((s) => ({
         id: s.id,
         planName: s.plan.name,
@@ -196,9 +199,10 @@ export class MembersService {
       include: { entry: { select: { postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
       orderBy: { entry: { postedAt: 'asc' } },
     });
-    let running = new Prisma.Decimal(0);
+    const runningByCurrency = new Map<string, Prisma.Decimal>();
     return lines.map((l) => {
-      running = running.plus(l.debit).minus(l.credit);
+      const running = (runningByCurrency.get(l.entry.currency) ?? new Prisma.Decimal(0)).plus(l.debit).minus(l.credit);
+      runningByCurrency.set(l.entry.currency, running);
       return {
         postedAt: l.entry.postedAt,
         sourceType: l.entry.sourceType,

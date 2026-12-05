@@ -57,11 +57,11 @@ function fixtures() {
       });
       if (path === '/members/member-1' && method === 'GET') return json(member);
       if (path === '/members/member-1' && method === 'PATCH') {
-        member = { ...member, ...request.postDataJSON() };
+        member = { ...member, ...JSON.parse(request.postData() || '{}') };
         return json(member);
       }
       if (path === '/members/member-1/transfer' && method === 'POST') {
-        const targetId = request.postDataJSON().homeBranchId;
+        const targetId = JSON.parse(request.postData() || '{}').homeBranchId;
         const target = branches.find((branch) => branch.id === targetId);
         member = { ...member, homeBranchId: targetId, homeBranch: { code: target.code, name: target.name, currency: target.currency } };
         return json(member);
@@ -123,7 +123,10 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await page.getByRole('button', { name: 'تعديل بيانات العضو' }).click();
   const edit = page.locator('form').filter({ has: page.getByRole('heading', { name: 'تعديل بيانات العضو' }) });
   await edit.locator('input[name="fullName"]').fill('عضو بعد التعديل');
+  const patchResponse = page.waitForResponse((response) => response.url().endsWith('/members/member-1') && response.request().method() === 'PATCH');
   await edit.getByRole('button', { name: 'حفظ التعديلات' }).click();
+  const saved = await patchResponse;
+  expect(saved.status()).toBe(200);
   await expect(page.getByText('عضو بعد التعديل', { exact: true })).toBeVisible();
 
   page.on('dialog', (dialog) => dialog.accept());

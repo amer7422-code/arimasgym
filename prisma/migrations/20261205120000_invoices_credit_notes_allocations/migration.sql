@@ -4,7 +4,7 @@ CREATE TYPE "InvoiceStatus" AS ENUM ('ISSUED');
 CREATE TYPE "InvoiceLineKind" AS ENUM ('SUBSCRIPTION', 'FEE', 'OPENING_BALANCE', 'PRODUCT', 'SERVICE');
 
 CREATE TABLE "invoices" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "id" UUID NOT NULL,
   "invoice_no" TEXT NOT NULL,
   "branch_id" UUID NOT NULL,
   "member_id" UUID NOT NULL,
@@ -32,7 +32,7 @@ CREATE TABLE "invoices" (
 );
 
 CREATE TABLE "invoice_lines" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "id" UUID NOT NULL,
   "invoice_id" UUID NOT NULL,
   "line_no" INTEGER NOT NULL,
   "kind" "InvoiceLineKind" NOT NULL,
@@ -63,7 +63,7 @@ CREATE TABLE "invoice_lines" (
 );
 
 CREATE TABLE "credit_notes" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "id" UUID NOT NULL,
   "credit_note_no" TEXT NOT NULL,
   "invoice_id" UUID NOT NULL,
   "reason" TEXT NOT NULL,
@@ -78,7 +78,7 @@ CREATE TABLE "credit_notes" (
 );
 
 CREATE TABLE "credit_note_lines" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "id" UUID NOT NULL,
   "credit_note_id" UUID NOT NULL,
   "invoice_line_id" UUID NOT NULL,
   "amount" NUMERIC(12,2) NOT NULL,
@@ -88,7 +88,7 @@ CREATE TABLE "credit_note_lines" (
 );
 
 CREATE TABLE "payment_allocations" (
-  "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+  "id" UUID NOT NULL,
   "payment_id" UUID NOT NULL,
   "invoice_id" UUID NOT NULL,
   "amount" NUMERIC(12,2) NOT NULL,

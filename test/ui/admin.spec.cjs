@@ -1,0 +1,149 @@
+const { test, expect } = require('@playwright/test');
+
+const permissions = [
+  'branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage',
+  'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel',
+  'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read',
+  'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session',
+  'checkin.record', 'report.view', 'import.run', 'audit.read',
+];
+
+function fixtures() {
+  const branches = [
+    { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', timezone: 'Africa/Khartoum', currency: 'SDG', address: '', phone: '', isActive: true },
+    { id: 'branch-2', code: 'OMD1', name: 'أم درمان', timezone: 'Africa/Khartoum', currency: 'SDG', address: '', phone: '', isActive: true },
+  ];
+  let member = {
+    id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678',
+    gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+    status: 'ACTIVE', notes: '', homeBranchId: 'branch-1',
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+    balance: '15000.00', balanceCurrency: 'SDG', subscriptions: [],
+  };
+  const invoice = {
+    id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', branchId: 'branch-1',
+    branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم' },
+    memberId: 'member-1', member: { id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678' },
+    source: 'SUBSCRIPTION_SALE', status: 'ISSUED', issueDate: '2026-12-05', dueDate: '2026-12-05',
+    currency: 'SDG', subtotal: '15000.00', discountTotal: '0.00', taxTotal: '0.00',
+    total: '15000.00', allocated: '15000.00', credited: '0.00', outstanding: '0.00', isSettled: true,
+  };
+  return {
+    get member() { return member; },
+    async route(route) {
+      const request = route.request();
+      const method = request.method();
+      const url = new URL(request.url());
+      const path = url.pathname;
+      const json = (body, status = 200) => route.fulfill({
+        status, contentType: 'application/json', body: JSON.stringify(body),
+      });
+
+      if (path === '/auth/refresh') return route.fulfill({ status: 401, body: '' });
+      if (path === '/auth/staff/login') return json({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' });
+      if (path === '/auth/me') return json({
+        id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+        roles: ['OWNER'], permissions,
+      });
+      if (path === '/branches' && method === 'GET') return json(branches);
+      if (path === '/check-ins' && method === 'GET') return json([]);
+      if (path === '/members' && method === 'GET') return json({
+        total: 1, page: 1, pageSize: 50,
+        items: [{
+          id: member.id, memberNo: member.memberNo, fullName: member.fullName,
+          phone: member.phone, status: member.status, homeBranchId: member.homeBranchId,
+          homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
+        }],
+      });
+      if (path === '/members/member-1' && method === 'GET') return json(member);
+      if (path === '/members/member-1' && method === 'PATCH') {
+        member = { ...member, ...JSON.parse(request.postData() || '{}') };
+        return json(member);
+      }
+      if (path === '/members/member-1/transfer' && method === 'POST') {
+        const targetId = JSON.parse(request.postData() || '{}').homeBranchId;
+        const target = branches.find((branch) => branch.id === targetId);
+        member = { ...member, homeBranchId: targetId, homeBranch: { code: target.code, name: target.name, currency: target.currency } };
+        return json(member);
+      }
+      if (path === '/plans') return json([]);
+      if (path === '/invoices' && method === 'GET') return json([invoice]);
+      if (path === '/invoices/invoice-1' && method === 'GET') return json({
+        ...invoice,
+        lines: [{ id: 'line-1', lineNo: 1, kind: 'SUBSCRIPTION', description: 'اشتراك شهري', quantity: '1.000', unitPrice: '15000.00', discount: '0.00', netAmount: '15000.00', taxCode: null, taxRate: '0.00', taxAmount: '0.00', lineTotal: '15000.00', revenueAccount: '4100', subscriptionId: 'sub-1' }],
+        creditNotes: [],
+        allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '15000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
+      });
+      if (path === '/reports/summary') return json({ total: null, branches: [] });
+      if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
+      if (path === '/cash-sessions') return json([]);
+      if (path === '/payments') return json([]);
+      if (path === '/leads') return json([]);
+      if (path === '/staff') return json([]);
+      return json({ message: `Unexpected mock request: ${method} ${path}` }, 404);
+    },
+  };
+}
+
+async function signIn(page, data) {
+  await page.addInitScript(() => {
+    globalThis.sessionStorage?.clear();
+    globalThis.localStorage?.clear();
+  });
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') pageErrors.push(message.text());
+  });
+  for (const pattern of [
+    '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
+    '**/plans**', '**/invoices**', '**/staff**', '**/reports/**',
+    '**/cash-sessions**', '**/payments**', '**/leads**',
+  ]) {
+    await page.route(pattern, (route) => data.route(route));
+  }
+  await page.goto('/admin/');
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('#login-view')).toBeVisible();
+  await page.locator('#login-form input[name="login"]').fill('+249900000000');
+  await page.locator('#login-form input[name="password"]').fill('test-password');
+  await page.getByRole('button', { name: 'دخول' }).click();
+  await expect(page.locator('#app-view')).toBeVisible();
+  expect(pageErrors).toEqual([]);
+}
+
+test('owner can edit and transfer a member within visible branches', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await page.locator('input[name="q"]').fill('17');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await page.getByText('عضو تجريبي', { exact: true }).click();
+
+  await page.getByRole('button', { name: 'تعديل بيانات العضو' }).click();
+  const edit = page.locator('form').filter({ has: page.getByRole('heading', { name: 'تعديل بيانات العضو' }) });
+  await edit.locator('input[name="fullName"]').fill('عضو بعد التعديل');
+  const patchResponse = page.waitForResponse((response) => response.url().endsWith('/members/member-1') && response.request().method() === 'PATCH');
+  await edit.getByRole('button', { name: 'حفظ التعديلات' }).click();
+  const saved = await patchResponse;
+  expect(saved.status()).toBe(200);
+  await expect(page.locator('#view')).toContainText('عضو بعد التعديل');
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();
+  const transfer = page.locator('form').filter({ has: page.getByRole('heading', { name: 'نقل العضو إلى فرع آخر' }) });
+  await transfer.locator('select[name="homeBranchId"]').selectOption('branch-2');
+  await transfer.getByRole('button', { name: 'تأكيد النقل' }).click();
+  expect(data.member.homeBranch.name).toBe('أم درمان');
+  await expect(page.locator('#view')).toContainText('أم درمان');
+});
+
+test('invoice tab lists invoices and displays allocation details', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الفواتير' }).click();
+  await page.getByText('INV-KRT1-000001', { exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'INV-KRT1-000001' })).toBeVisible();
+  await expect(page.getByText('اشتراك شهري', { exact: true })).toBeVisible();
+  await expect(page.getByText('KRT1-000001', { exact: true })).toBeVisible();
+});

@@ -242,13 +242,17 @@
     async function checkIn(body, button) {
       await busy(button, async () => {
         const d = await api('POST', '/check-ins', { branchId: state.branchId, ...body });
+        const dueBalances = (d.balances || []).filter((item) => Number(item.balance) > 0).map((item) => `${item.balance} ${item.currency}`);
+        const dueText = dueBalances.length
+          ? ` · مستحق ${dueBalances.join('، ')}`
+          : d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance} ${d.balanceCurrency || ''}` : '';
         result.replaceChildren(
           h('div', { class: `door ${d.result === 'ALLOWED' ? 'ok' : 'bad'}` },
             d.result === 'ALLOWED' ? 'مسموح بالدخول' : 'الدخول مرفوض',
             h('small', {}, d.reasonText, d.member ? ` — ${d.member.memberNo} ${d.member.fullName}` : '',
               d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
               d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
-              d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance} ${d.balanceCurrency || ''}` : '')));
+              dueText)));
         await loadToday();
       });
     }

@@ -150,8 +150,29 @@ export class FinanceService {
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
       if (dto.subscriptionId) {
-        const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId }, select: { memberId: true } });
-        if (sub?.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');
+        const sub = await tx.subscription.findUnique({
+          where: { id: dto.subscriptionId },
+          select: { memberId: true, currency: true, soldAtBranchId: true },
+        });
+        if (!sub || sub.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');
+        if (!canAccessBranch(staff, sub.soldAtBranchId)) throw new NotFoundException('Subscription not found');
+        if (sub.currency !== branch.currency) {
+          throw new BadRequestException('Subscription currency must match the collecting branch currency');
+        }
+        if (dto.invoiceId) {
+          const invoice = await tx.invoice.findUnique({
+            where: { id: dto.invoiceId },
+            select: { memberId: true, currency: true, branchId: true, lines: { select: { subscriptionId: true } } },
+          });
+          if (!invoice || !canAccessBranch(staff, invoice.branchId)) throw new NotFoundException('Invoice not found');
+          if (
+            invoice.memberId !== member.id ||
+            invoice.currency !== branch.currency ||
+            !invoice.lines.some((line) => line.subscriptionId === dto.subscriptionId)
+          ) {
+            throw new BadRequestException('Invoice must belong to the selected subscription, member and collecting currency');
+          }
+        }
       }
       const session =
         dto.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: branch.id, closedAt: null } }) : null;

@@ -6,6 +6,7 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
+import { InvoicesService } from './invoices.service';
 import type { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 
@@ -38,6 +39,7 @@ export class FinanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly invoices: InvoicesService,
     private readonly audit: AuditService,
   ) {}
 

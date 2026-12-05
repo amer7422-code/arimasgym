@@ -498,6 +498,44 @@ describe('gym operations (e2e)', () => {
       await as(tok.accountant).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
     });
 
+    it('subscription-linked payment allocates only to the matching subscription invoice', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو ربط الدفعة بالاشتراك',
+        phone: '+249916000079',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const first = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id, planId: ids.monthly, branchId: ids.b1,
+      }, idem()).expect(201);
+      const second = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id, planId: ids.monthly, branchId: ids.b1,
+      }, idem()).expect(201);
+      const firstInvoice = await prisma.invoice.findFirstOrThrow({
+        where: { lines: { some: { subscriptionId: first.body.id } } },
+        select: { id: true },
+      });
+      const secondInvoice = await prisma.invoice.findFirstOrThrow({
+        where: { lines: { some: { subscriptionId: second.body.id } } },
+        select: { id: true },
+      });
+
+      const paid = await as(tok.rec1).post('/payments', {
+        memberId: member.body.id,
+        branchId: ids.b1,
+        amount: '15000.00',
+        method: 'CARD',
+        subscriptionId: second.body.id,
+      }, idem()).expect(201);
+
+      expect(paid.body.allocations).toEqual([
+        expect.objectContaining({ invoiceId: secondInvoice.id, amount: '15000.00' }),
+      ]);
+      const firstDetail = await as(tok.rec1).get(`/invoices/${firstInvoice.id}`).expect(200);
+      const secondDetail = await as(tok.rec1).get(`/invoices/${secondInvoice.id}`).expect(200);
+      expect(firstDetail.body.outstanding).toBe('15000.00');
+      expect(secondDetail.body.outstanding).toBe('0.00');
+    });
+
     it('keeps excess payment as member credit without mixing currencies', async () => {
       const member = await as(tok.rec1).post('/members', {
         fullName: 'عضو رصيد زائد',

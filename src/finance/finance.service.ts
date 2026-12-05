@@ -191,7 +191,7 @@ export class FinanceService {
         { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo } },
         tx,
       );
-      return { ...paymentView(payment), memberBalance: fmt(await this.ledger.memberBalance(member.id, tx)) };
+      return { ...paymentView(payment), memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
     });
   }
 
@@ -248,7 +248,7 @@ export class FinanceService {
         { action: 'PAYMENT_REFUNDED', entity: 'payment', entityId: refund.id, branchId: original.branchId, data: { of: original.id, amount: fmt(amount), reason: dto.reason } },
         tx,
       );
-      return { ...paymentView(refund), memberBalance: fmt(await this.ledger.memberBalance(original.memberId, tx)) };
+      return { ...paymentView(refund), memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx)), memberBalanceCurrency: original.currency };
     });
   }
 

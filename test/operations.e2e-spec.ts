@@ -164,7 +164,7 @@ describe('gym operations (e2e)', () => {
       expect(converted.body.phone).toBe('+249913000001');
       await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(409);
       const leads = await as(tok.rec2).get('/leads').expect(200);
-      expect(leads.body).toHaveLength(0);
+      expect(leads.body.items).toHaveLength(0);
     });
   });
 
@@ -198,7 +198,7 @@ describe('gym operations (e2e)', () => {
       expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
       ids.sub1 = first.body.id;
       const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}`).expect(200);
-      expect(issued.body).toHaveLength(1);
+      expect(issued.body.items).toHaveLength(1);
       expect(issued.body[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
       ids.invoice1 = issued.body[0].id;
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
@@ -414,7 +414,7 @@ describe('gym operations (e2e)', () => {
       const row = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_CREATED', entityId: res.body.id } });
       expect(row).toMatchObject({ requestId: 'trace-abc-123', actorRoles: ['RECEPTIONIST'], branchId: ids.b1 });
       const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
-      expect(logs.body).toHaveLength(1);
+      expect(logs.body.items).toHaveLength(1);
       await as(tok.manager).get(`/audit-logs?branchId=${ids.b2}`).expect(403);
     });
     it('keeps member balances, statements and debtor reports separate by currency', async () => {
@@ -443,8 +443,8 @@ describe('gym operations (e2e)', () => {
       expect(managerStatement.body.every((row: { branchId: string; currency: string }) =>
         row.branchId === ids.b1 && row.currency === 'SDG')).toBe(true);
 
-      const invoices = await as(tok.owner).get(`/invoices?memberId=${member.body.id}`).expect(200);
-      const usdInvoice = invoices.body.find((invoice: { currency: string }) => invoice.currency === 'USD');
+      const invoices = await as(tok.owner).get(`/invoices?memberId=${member.body.id}&page=1&pageSize=50`).expect(200);
+      const usdInvoice = invoices.body.items.find((invoice: { currency: string }) => invoice.currency === 'USD');
       expect(usdInvoice).toBeDefined();
       const paymentCountBeforeInvalidLinks = await prisma.payment.count({ where: { memberId: member.body.id } });
 
@@ -484,13 +484,13 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
       await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
       const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
-      expect(invoices.body).toHaveLength(2);
+      expect(invoices.body.items).toHaveLength(2);
       const paid = await as(tok.rec1).post('/payments', {
         memberId: member.body.id, branchId: ids.b1, amount: '30000.00', method: 'CARD',
       }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '0.00', memberBalance: '0.00', memberBalanceCurrency: 'SDG' });
-      const details = await Promise.all(invoices.body.map((invoice: { id: string }) =>
+      const details = await Promise.all(invoices.body.items.map((invoice: { id: string }) =>
         as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
       ));
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
@@ -550,7 +550,7 @@ describe('gym operations (e2e)', () => {
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
       const details = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
-      expect(details.body.every((invoice: { outstanding: string }) => invoice.outstanding === '0.00')).toBe(true);
+      expect(details.body.items.every((invoice: { outstanding: string }) => invoice.outstanding === '0.00')).toBe(true);
     });
   });
 

@@ -567,6 +567,62 @@ flowchart TD
 
 ---
 
+
+---
+
+# EPIC O — REQUIRED LIVING DOCUMENTATION CATALOG
+
+These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.
+
+## DOC-002 — Master Feature Catalog
+**Priority:** P1 · **Status:** PARTIAL (current `docs/FEATURE-MATRIX.md` is a useful seed, not the final feature catalog)  
+**Dependencies:** AUD-001  
+**Files:** `docs/FEATURE-MATRIX.md`, new `docs/MASTER-FEATURE-CATALOG.md`  
+**APIs/UI:** each Feature ID links to its actual routes and current screens; planned screens/routes are labeled planned  
+**Tests:** cross-check feature IDs against controllers, modules, Prisma models and test names  
+**Acceptance:** every feature has ID, business owner, state, dependencies, permissions, API, screen, database and acceptance status; no feature is marked implemented solely because it appears in a roadmap.
+
+## DOC-003 — Domain Relationship Map
+**Priority:** P1 · **Status:** PARTIAL (`docs/ARCHITECTURE.md` describes current modules; full target map is incomplete)  
+**Dependencies:** DOC-002  
+**Files:** new `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
+**APIs/UI:** show which domain services and screens consume each domain contract  
+**Tests:** architecture dependency review; ensure no circular domain ownership  
+**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit.
+
+## DOC-004 — System Integration Matrix
+**Priority:** P1 · **Status:** TODO  
+**Dependencies:** DOC-002, DOC-003  
+**Files:** new `docs/SYSTEM-INTEGRATION-MATRIX.md`  
+**APIs/UI:** map Backend service/API ↔ Dashboard ↔ Member App ↔ Staff App ↔ Finance ↔ Access ↔ Events ↔ Reports  
+**Tests:** every implemented feature has a source-code/API/screen reference; planned integrations are labeled TODO  
+**Acceptance:** no feature is represented as end-to-end when one of its required integration links is absent.
+
+## DOC-005 — Database Relationship Map
+**Priority:** P1 · **Status:** PARTIAL (Prisma schema and architecture ERD exist; dedicated exhaustive map missing)  
+**Dependencies:** DOC-003, FIN-INV-001 before invoice schema is finalized  
+**Files:** new `docs/DATABASE-RELATIONSHIP-MAP.md`, `prisma/schema.prisma`, migration SQL references  
+**APIs/UI:** map entity fields used by API DTOs and screens  
+**Tests:** compare every table/model and FK to Prisma schema/migrations; include SQL-only triggers/constraints  
+**Acceptance:** current schema is complete and distinguishable from proposed schema; cardinality, ownership, indexes, constraints and lifecycle are documented.
+
+## DOC-006 — End-to-End Workflow Catalog
+**Priority:** P1 · **Status:** PARTIAL candidate content in PR #6, not in main  
+**Dependencies:** DOC-002, DOC-004  
+**Files:** `docs/END-TO-END-WORKFLOWS.md`  
+**APIs/UI:** new-member, sale, renewal, payment, refund, access, booking, POS, stock receiving, employee payroll workflows as each is implemented  
+**Tests:** each implemented workflow links to E2E test names; failure paths are included  
+**Acceptance:** every critical workflow shows actor, preconditions, steps, APIs, DB effects, ledger effects, events, permissions and expected outcome.
+
+## DOC-007 — Requirements Traceability Matrix
+**Priority:** P1 · **Status:** PARTIAL candidate content in PR #6, not in main  
+**Dependencies:** DOC-002 through DOC-006  
+**Files:** `docs/REQUIREMENTS-TRACEABILITY.md`  
+**APIs/UI:** trace every requirement to API, screen/action and permission  
+**Tests:** automated or reviewable link checks; orphan requirement and orphan endpoint review  
+**Acceptance:** no critical requirement is orphaned; missing tests or UI/API links remain visibly OPEN rather than being marked complete.
+
+
 # 2. Initial execution sequence
 
 1. DOC-001 — canonical spec and docs reference. **DONE**

@@ -30,7 +30,7 @@ function stringValues(arg) {
   return [];
 }
 function normalize(prefix, suffix) {
-  return '/' + [prefix, suffix].filter(Boolean).join('/').split('/').filter(Boolean).join('/');
+  return '/' + [prefix, suffix].filter(Boolean).join('/').split('/').filter(Boolean).join('/').replace(/:([A-Za-z0-9_]+)/g, '{$1}');
 }
 function httpCode(decs, method) {
   const explicit = decs.find((d) => d.name === 'HttpCode');

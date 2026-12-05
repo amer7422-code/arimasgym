@@ -435,6 +435,7 @@ describe('gym operations (e2e)', () => {
       expect(row).toMatchObject({ requestId: 'trace-abc-123', actorRoles: ['RECEPTIONIST'], branchId: ids.b1 });
       const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
       expect(logs.body).toHaveLength(1);
+      await as(tok.manager).get(`/audit-logs?branchId=${ids.b2}`).expect(403);
     });
 
     it('renews a current membership starting the day after its existing end date', async () => {

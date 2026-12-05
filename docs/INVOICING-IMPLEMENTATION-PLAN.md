@@ -9,7 +9,7 @@
 - `invoices` and `invoice_lines`: issued sales documents linked to one member, branch, currency, and immutable journal entry.
 - `credit_notes` and `credit_note_lines`: correcting documents linked to source invoice lines and their own immutable journal entries.
 - `payment_allocations`: explicit allocation of collected payments to invoices. Reversal is represented by reversal metadata; rows are never deleted.
-- `payments.invoice_id`: optional target invoice hint for direct collection. The allocation table remains the authoritative many-to-many allocation record.
+- No direct `payments.invoice_id` column: an optional `invoiceId` in the collection request is only a target hint for the allocation operation. `payment_allocations` is the sole authoritative payment-to-invoice relation.
 
 ## Database invariants
 

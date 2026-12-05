@@ -104,8 +104,6 @@ CREATE TABLE "payment_allocations" (
   )
 );
 
-ALTER TABLE "payments" ADD COLUMN "invoice_id" UUID;
-
 ALTER TABLE "invoices" ADD CONSTRAINT "invoices_branch_id_fkey"
   FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "invoices" ADD CONSTRAINT "invoices_member_id_fkey"
@@ -130,8 +128,6 @@ ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_payment_id
   FOREIGN KEY ("payment_id") REFERENCES "payments"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "payment_allocations" ADD CONSTRAINT "payment_allocations_invoice_id_fkey"
   FOREIGN KEY ("invoice_id") REFERENCES "invoices"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-ALTER TABLE "payments" ADD CONSTRAINT "payments_invoice_id_fkey"
-  FOREIGN KEY ("invoice_id") REFERENCES "invoices"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 CREATE INDEX "invoices_branch_id_issue_date_idx" ON "invoices"("branch_id", "issue_date");
 CREATE INDEX "invoices_member_id_issue_date_idx" ON "invoices"("member_id", "issue_date");
@@ -140,7 +136,6 @@ CREATE INDEX "credit_notes_invoice_id_created_at_idx" ON "credit_notes"("invoice
 CREATE INDEX "credit_note_lines_invoice_line_id_idx" ON "credit_note_lines"("invoice_line_id");
 CREATE INDEX "payment_allocations_payment_id_reversed_at_idx" ON "payment_allocations"("payment_id", "reversed_at");
 CREATE INDEX "payment_allocations_invoice_id_reversed_at_idx" ON "payment_allocations"("invoice_id", "reversed_at");
-CREATE INDEX "payments_invoice_id_idx" ON "payments"("invoice_id");
 
 -- Issued documents and their lines are append-only. Correct them with a credit note.
 CREATE OR REPLACE FUNCTION reject_issued_document_mutation() RETURNS trigger AS $$

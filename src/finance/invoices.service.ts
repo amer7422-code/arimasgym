@@ -104,7 +104,7 @@ export class InvoicesService {
   ) {
     const payment = await tx.payment.findUnique({ where: { id: paymentId } });
     if (!payment || payment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
-    const target = targetInvoiceId ?? payment.invoiceId;
+    const target = targetInvoiceId;
     let invoiceIds: string[];
     if (target) {
       const invoice = await tx.invoice.findUnique({ where: { id: target }, select: { id: true, memberId: true, currency: true, branchId: true } });

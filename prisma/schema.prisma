@@ -516,7 +516,6 @@ model Invoice {
   journalEntry JournalEntry         @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
   lines        InvoiceLine[]
   creditNotes  CreditNote[]
-  payments     Payment[]
   allocations  PaymentAllocation[]
 
   @@index([branchId, issueDate])
@@ -607,7 +606,6 @@ model Payment {
   receiptNo      String        @unique @map("receipt_no")
   memberId       String        @map("member_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
-  invoiceId      String?       @map("invoice_id") @db.Uuid
   branchId       String        @map("branch_id") @db.Uuid
   cashSessionId  String?       @map("cash_session_id") @db.Uuid
   refundOfId     String?       @map("refund_of_id") @db.Uuid
@@ -626,12 +624,10 @@ model Payment {
   cashSession  CashSession?  @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
   refundOf     Payment?      @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
   refunds      Payment[]     @relation("Refund")
-  invoice       Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
   allocations   PaymentAllocation[]
 
   @@index([branchId, paidAt])
   @@index([memberId])
-  @@index([invoiceId])
   @@map("payments")
 }
 

@@ -163,12 +163,14 @@ DECLARE
   invoice_allocated NUMERIC(12,2);
   invoice_credited NUMERIC(12,2);
 BEGIN
+  -- Lock order is invoice then payment. Application allocation and credit-note
+  -- release both lock the invoice first; keeping one order avoids a lock cycle.
+  SELECT * INTO i FROM "invoices" WHERE "id" = NEW."invoice_id" FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'invoice not found' USING ERRCODE = '23503'; END IF;
   SELECT * INTO p FROM "payments" WHERE "id" = NEW."payment_id" FOR UPDATE;
   IF NOT FOUND OR p."kind" <> 'PAYMENT' THEN
     RAISE EXCEPTION 'only a payment can be allocated' USING ERRCODE = '23514';
   END IF;
-  SELECT * INTO i FROM "invoices" WHERE "id" = NEW."invoice_id" FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'invoice not found' USING ERRCODE = '23503'; END IF;
   IF p."member_id" <> i."member_id" OR p."currency" <> i."currency" THEN
     RAISE EXCEPTION 'payment and invoice must belong to the same member and currency' USING ERRCODE = '23514';
   END IF;

@@ -197,10 +197,11 @@ describe('gym operations (e2e)', () => {
       const first = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
       ids.sub1 = first.body.id;
-      const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}`).expect(200);
-      expect(issued.body.items).toHaveLength(1);
+      const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}&page=1&pageSize=1`).expect(200);
+      expect(issued.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
+       expect(issued.body.items).toHaveLength(1);
       expect(issued.body[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
-      ids.invoice1 = issued.body[0].id;
+      ids.invoice1 = issued.body.items[0].id;
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
       await expect(prisma.$executeRawUnsafe(`UPDATE invoices SET total = total WHERE id = '${ids.invoice1}'`)).rejects.toThrow(/immutable/);
       const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
@@ -413,7 +414,8 @@ describe('gym operations (e2e)', () => {
       expect(res.headers['x-request-id']).toBe('trace-abc-123');
       const row = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_CREATED', entityId: res.body.id } });
       expect(row).toMatchObject({ requestId: 'trace-abc-123', actorRoles: ['RECEPTIONIST'], branchId: ids.b1 });
-      const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
+      const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}&page=1&pageSize=1`).expect(200);
+      expect(logs.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
       expect(logs.body.items).toHaveLength(1);
       await as(tok.manager).get(`/audit-logs?branchId=${ids.b2}`).expect(403);
     });
@@ -483,8 +485,13 @@ describe('gym operations (e2e)', () => {
       }).expect(201);
       await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
       await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
-      const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
-      expect(invoices.body.items).toHaveLength(2);
+      const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id + '&page=1&pageSize=1').expect(200);
+      const invoicesPage2 = await as(tok.rec1).get('/invoices?memberId=' + member.body.id + '&page=2&pageSize=1').expect(200);
+      expect(invoices.body).toMatchObject({ total: 2, page: 1, pageSize: 1 });
+      expect(invoicesPage2.body).toMatchObject({ total: 2, page: 2, pageSize: 1 });
+      expect(invoices.body.items).toHaveLength(1);
+      expect(invoicesPage2.body.items).toHaveLength(1);
+      expect(invoices.body.items[0].id).not.toBe(invoicesPage2.body.items[0].id);
       const paid = await as(tok.rec1).post('/payments', {
         memberId: member.body.id, branchId: ids.b1, amount: '30000.00', method: 'CARD',
       }, idem()).expect(201);

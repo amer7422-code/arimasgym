@@ -16,7 +16,7 @@ function fixtures() {
     id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678',
     gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
     status: 'ACTIVE', notes: '', homeBranchId: 'branch-1',
-    homeBranch: { code: 'KRT1', name: 'الخرطوم' }, balance: '0.00', subscriptions: [],
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' }, balance: '15000.00', balanceCurrency: 'SDG', balances: [{ currency: 'SDG', balance: '15000.00' }], subscriptions: [],
     createdAt: '2026-12-05T00:00:00.000Z',
   };
   return {
@@ -74,7 +74,11 @@ function fixtures() {
           revenue: '0.00', collectionsNet: '0.00', checkInsAllowed: 0, checkInsDenied: 0, newMembers: 0,
         })),
       });
-      if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
+      if (path === '/reports/expiring') return json([]);
+      if (path === '/reports/debtors') return json([{
+        member: { id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678' },
+        currency: 'USD', balance: '100.00',
+      }]);
       if (path === '/audit-logs') return json([{
         id: 'audit-1', action: 'MEMBER_UPDATED', entity: 'member', entityId: 'member-1',
         actorRoles: ['OWNER'], branchId: 'branch-1', requestId: 'req-1',
@@ -139,6 +143,7 @@ test('owner can edit a member and transfer them to another branch', async ({ pag
   await transferForm.getByRole('button', { name: 'نقل العضو' }).click();
   expect(data.member.homeBranch.name).toBe('أم درمان');
   await expect(page.locator('#view p').filter({ hasText: 'أم درمان' })).toBeVisible();
+  await expect(page.locator('#view p').filter({ hasText: 'SDG' })).toBeVisible();
 });
 
 test('reports screen renders trial balance and audit log sections', async ({ page }) => {
@@ -148,5 +153,6 @@ test('reports screen renders trial balance and audit log sections', async ({ pag
   await expect(page.getByRole('heading', { name: 'ميزان المراجعة' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'سجل التدقيق — آخر 200 حدث' })).toBeVisible();
   await expect(page.getByRole('cell', { name: 'MEMBER_UPDATED' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: '100.00 USD' })).toBeVisible();
   await expect(page.getByText('متوازن', { exact: true })).toBeVisible();
 });

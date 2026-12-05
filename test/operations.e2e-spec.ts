@@ -74,6 +74,22 @@ describe('gym operations (e2e)', () => {
       expect(list.body.every((u: { staffAssignments: { branchId: string | null }[] }) => u.staffAssignments.some((a) => a.branchId === ids.b1))).toBe(true);
     });
 
+    it('does not reveal staff assignments outside the manager branch scope', async () => {
+      const crossBranch = await as(tok.owner).post('/staff', {
+        fullName: 'موظف متعدد الفروع',
+        phone: '+249911000004',
+        password: PASSWORD,
+        assignments: [
+          { role: 'RECEPTIONIST', branchId: ids.b1 },
+          { role: 'RECEPTIONIST', branchId: ids.b2 },
+        ],
+      }).expect(201);
+      const list = await as(tok.manager).get('/staff').expect(200);
+      const visible = list.body.find((user: { id: string }) => user.id === crossBranch.body.id);
+      expect(visible).toBeDefined();
+      expect(visible.staffAssignments.map((assignment: { branchId: string }) => assignment.branchId)).toEqual([ids.b1]);
+    });
+
     it('disabling staff stops their login; the owner cannot be locked out', async () => {
       await as(tok.manager).post(`/staff/${ids.newRec}/disable`).expect(200);
       await http().post('/auth/staff/login').set('X-Forwarded-For', '10.9.9.9').send({ login: '+249911000001', password: PASSWORD }).expect(401);
@@ -165,6 +181,13 @@ describe('gym operations (e2e)', () => {
       await as(tok.owner).post('/plans', { name: 'bad', durationDays: 30, price: '1.00', access: 'SELECTED_BRANCHES' }).expect(400);
       const plans = await as(tok.rec1).get(`/plans?branchId=${ids.b1}`).expect(200);
       expect(plans.body).toHaveLength(3);
+      const b2Only = await as(tok.owner).post('/plans', {
+        branchId: ids.b2, name: 'خطة فرع بحري', durationDays: 30, price: '8000.00', access: 'HOME_BRANCH',
+      }).expect(201);
+      const managerPlans = await as(tok.manager).get('/plans').expect(200);
+      expect(managerPlans.body.some((plan: { id: string }) => plan.id === b2Only.body.id)).toBe(false);
+      const ownerPlans = await as(tok.owner).get('/plans').expect(200);
+      expect(ownerPlans.body.some((plan: { id: string }) => plan.id === b2Only.body.id)).toBe(true);
     });
 
     it('a sale needs an Idempotency-Key and a repeat does not sell twice', async () => {

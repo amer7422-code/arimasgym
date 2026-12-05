@@ -143,6 +143,7 @@ export class FinanceService {
     const amount = toMoney(dto.amount);
     if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
     return this.prisma.$transaction(async (tx) => {
+      let targetInvoiceId = dto.invoiceId;
       const [branch, member] = await Promise.all([
         tx.branch.findUnique({ where: { id: dto.branchId } }),
         tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, fullName: true, memberNo: true, homeBranchId: true } }),
@@ -172,6 +173,20 @@ export class FinanceService {
           ) {
             throw new BadRequestException('Invoice must belong to the selected subscription, member and collecting currency');
           }
+        } else {
+          // A subscription-linked payment targets that subscription's invoice only.
+          // It must not silently FIFO-allocate to another subscription's invoice.
+          const subscriptionInvoice = await tx.invoice.findFirst({
+            where: {
+              memberId: member.id,
+              currency: branch.currency,
+              status: 'ISSUED',
+              lines: { some: { subscriptionId: dto.subscriptionId } },
+            },
+            orderBy: [{ issueDate: 'asc' }, { invoiceNo: 'asc' }],
+            select: { id: true },
+          });
+          targetInvoiceId = subscriptionInvoice?.id;
         }
       }
       const session =
@@ -210,7 +225,11 @@ export class FinanceService {
         },
         include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
       });
-      const allocation = await this.invoices.allocatePayment(tx, staff, payment.id, dto.invoiceId);
+      const allocation = targetInvoiceId
+        ? await this.invoices.allocatePayment(tx, staff, payment.id, targetInvoiceId)
+        : dto.subscriptionId
+          ? { allocations: [], unallocatedAmount: fmt(amount), currency: branch.currency }
+          : await this.invoices.allocatePayment(tx, staff, payment.id);
       await this.audit.record(
         { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: dto.invoiceId ?? null } },
         tx,

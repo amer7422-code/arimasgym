@@ -179,6 +179,7 @@ describe('gym operations (e2e)', () => {
       expect(issued.body[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
       ids.invoice1 = issued.body[0].id;
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
+      await expect(prisma.$executeRawUnsafe(`UPDATE invoices SET total = total WHERE id = '${ids.invoice1}'`)).rejects.toThrow(/immutable/);
       const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(again.headers['idempotent-replay']).toBe('true');
       expect(again.body.id).toBe(ids.sub1);
@@ -314,6 +315,7 @@ describe('gym operations (e2e)', () => {
       const invoice = await as(tok.manager).get(`/invoices/${ids.invoice1}`).expect(200);
       expect(invoice.body.creditNotes).toHaveLength(1);
       expect(invoice.body.creditNotes[0]).toMatchObject({ total: '15000.00' });
+      await expect(prisma.$executeRawUnsafe(`UPDATE credit_notes SET reason = reason WHERE id = '${invoice.body.creditNotes[0].id}'`)).rejects.toThrow(/immutable/);
       expect(invoice.body.allocations).toHaveLength(0);
       const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
       expect(payment.body.allocations).toHaveLength(0);

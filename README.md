@@ -2,8 +2,8 @@
 
 نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
 
-> **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
-> **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
+> **الحالة (2026-12-05):** النواة التشغيلية ولوحة الموظفين موجودتان. فرع التنفيذ الحالي يضيف إغلاق P0-7 (اختبارات API وواجهة لوحة الويب)، سجلات JSON منظمة، وفحوص Playwright. التغييرات في PR #6 ولم تُدمج أو تُنشر بعد.
+> **ما لم يُبنَ/يُفعّل بعد:** تطبيقا Flutter، مزود OTP الإنتاجي، الفوترة وتخصيص الدفعات، والنسخ الاحتياطي والاستعادة. المراقبة الخارجية لم تُربط بعد.
 
 ## الوثائق
 
@@ -16,6 +16,12 @@
 | [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
+| [`docs/EXECUTION-LOG.md`](docs/EXECUTION-LOG.md) | سجل التغييرات ونتائج CI وحدود النشر |
+| [`docs/REQUIREMENTS-TRACEABILITY.md`](docs/REQUIREMENTS-TRACEABILITY.md) | ربط المتطلبات بالواجهة وAPI والبيانات والصلاحيات والاختبارات |
+| [`docs/DASHBOARD-SCREEN-MAP.md`](docs/DASHBOARD-SCREEN-MAP.md) | خريطة شاشات لوحة الموظفين |
+| [`docs/MEMBER-APP-SCREEN-MAP.md`](docs/MEMBER-APP-SCREEN-MAP.md) و[`docs/STAFF-APP-SCREEN-MAP.md`](docs/STAFF-APP-SCREEN-MAP.md) | خرائط التطبيقات المستقبلية وحالتها |
+| [`docs/END-TO-END-WORKFLOWS.md`](docs/END-TO-END-WORKFLOWS.md) | تدفقات العمل من الدخول إلى المالية والحضور والتقارير |
+| [`docs/OPERATIONS-AND-OBSERVABILITY.md`](docs/OPERATIONS-AND-OBSERVABILITY.md) | المراقبة والسجلات والنسخ الاحتياطي والاستعادة |
 
 ## المكدس
 
@@ -42,6 +48,7 @@ npm run start:dev
 | `npm run lint` / `npm run typecheck` | ESLint وفحص الأنواع |
 | `npm test` | اختبارات الوحدة |
 | `npm run test:e2e` | اختبارات تكاملية على `DATABASE_URL` حقيقي. **تمسح الجداول**، فلا تشغّلها على قاعدة الإنتاج |
+| `npm install --no-save --package-lock=false @playwright/test@1.65.0` ثم `npx playwright install chromium` و`npx playwright test` | فحوص لوحة الويب؛ API mocked في المتصفح، بينما اختبارات E2E أعلاه تختبر Backend/DB |
 | `npm run owner:create` | ينشئ المالك الأول؛ يرفض إن وُجد مالك |
 
 ## واجهة الـ API (مختصر)
@@ -75,6 +82,8 @@ npm run start:dev
 8. build.
 9. اختبارات الوحدة.
 10. الاختبارات التكاملية.
+11. فحص JavaScript للوحة الموظفين.
+12. تثبيت Playwright وChromium وتشغيل اختبارات المتصفح الثلاثة.
 
 ## النشر
 

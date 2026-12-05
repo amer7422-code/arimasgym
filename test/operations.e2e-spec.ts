@@ -463,7 +463,7 @@ describe('gym operations (e2e)', () => {
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
       const details = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
-      expect(details.every((invoice: { outstanding: string }) => invoice.outstanding === '0.00')).toBe(true);
+      expect(details.every((response) => response.body.outstanding === '0.00')).toBe(true);
     });
   });
 

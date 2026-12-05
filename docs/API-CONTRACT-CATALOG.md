@@ -185,12 +185,31 @@ All API exceptions are returned as a request-correlated JSON envelope while pres
 - Internal 5xx messages are normalized to `Internal server error`; stack traces and internal exception details are not returned.
 - Existing `message` compatibility is preserved for the current Admin console.
 
-## 8. Known contract gaps — deliberately not invented
+## 8. Pagination contract
+
+High-volume list endpoints now share the response shape:
+
+```json
+{
+  "items": [],
+  "total": 0,
+  "page": 1,
+  "pageSize": 50
+}
+```
+
+- Query parameters: `page` (1-based, default 1, maximum 1,000,000) and `pageSize` (default 50, maximum 100).
+- Stable default ordering is defined by each service; arbitrary client-supplied sort fields are intentionally not accepted.
+- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`.
+- Every paginated query applies branch filters before counting and slicing. A page outside the result range returns an empty `items` array and the correct `total`.
+- Smaller reference lists (branches, plans, staff assignments) and bounded report endpoints remain unpaginated for now; they have separate limits/consumers.
+
+## 9. Known contract gaps — deliberately not invented
 
 1. Dedicated response DTOs and exact response schemas are missing for most controllers. Current OpenAPI uses a broad `SuccessPayload` and marks this limitation in the spec.
 2. There is no Swagger UI or runtime OpenAPI generation wired into NestJS yet. The checked-in JSON is verified against controller route/auth metadata in CI.
 3. Error envelopes are now standardized and request-correlated. Endpoint-specific domain error codes remain a future refinement.
-4. List endpoints have different limits and pagination behavior; a common pagination/filter/sort contract is not implemented.
+4. High-volume operational lists now share page/pageSize/total/items; small reference lists and bounded reports remain unpaginated. Client-controlled sort fields are intentionally unsupported.
 5. API versioning policy is not established; current routes are not renamed without a compatibility decision.
 6. `invoice.issue` and `credit_note.issue` permissions exist in the permission catalogue, but there is no standalone manual invoice-issue or credit-note-issue controller route. Subscription sale/cancellation create the current invoice/credit-note records through domain services.
 7. Payment collection with `subscriptionId` requires the subscription currency to match the collecting branch and the sold-at branch to be within caller scope. If `invoiceId` is also supplied, it must belong to the same member/currency/subscription. If no invoiceId is supplied, the service targets only the linked subscription's invoice; it does not FIFO-allocate to another subscription. Cross-branch same-currency collection is permitted only when all involved branches are in caller scope; no FX conversion exists.
@@ -198,7 +217,7 @@ All API exceptions are returned as a request-correlated JSON envelope while pres
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
 
-## 9. Source-of-truth files
+## 10. Source-of-truth files
 
 - `src/main.ts`, `src/app.setup.ts`, `src/app.module.ts`
 - `src/auth/auth.guard.ts`, `src/auth/decorators.ts`, `src/auth/staff-scope.ts`
@@ -207,10 +226,10 @@ All API exceptions are returned as a request-correlated JSON envelope while pres
 - `src/domain.modules.ts`
 - `prisma/schema.prisma`
 
-## 10. Next API contract work
+## 11. Next API contract work
 
 - Add response DTOs for high-value paths first: auth token pair, member search/profile/statement, subscription sale, payment collect/refund/allocation, invoice list/detail, check-in decision and reports.
 - Add API contract tests for status codes, auth audience, permission and branch-scope failures, idempotency replay/conflict and validation errors.
-- Standard pagination envelopes and consistent page/limit semantics are still being implemented per high-volume list endpoint.
+- Add browser and E2E coverage for pagination boundaries and ensure every UI consumer uses the page envelope.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.

@@ -257,12 +257,12 @@ flowchart TD
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and browser test harness are merged. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog
-**Priority:** P1 · **Status:** PARTIAL — current screen map merged; full action/traceability catalog remains  
+**Priority:** P1 · **Status:** PARTIAL — screen map and current Admin action/API catalog authored; full traceability and E2E matrix remain  
 **Dependencies:** UI-001  
-**Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
+**Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
 **APIs/UI:** all current screens and actions  
 **Tests:** doc-to-code route check/manual review  
-**Acceptance:** screen/action IDs match actual DOM/action handlers and Backend contracts; missing screens are marked planned, not implemented.
+**Acceptance:** current screen/action IDs and API links are recorded in `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md`; missing screens are marked planned, not implemented. Requirement-level traceability and exhaustive role/state browser coverage remain.
 
 ## UI-003 — Decide React + Tailwind migration architecture
 **Priority:** P1 · **Status:** DECISION RECORDED — React + TypeScript + Vite + Tailwind target merged in PR #11; runtime migration not started  

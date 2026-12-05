@@ -103,18 +103,21 @@ export class ReportsService {
   async debtors(staff: StaffContext, branchId?: string) {
     const branches = await this.branches(staff, branchId);
     if (branches.length === 0) return [];
-    const rows = await this.prisma.$queryRaw<{ member_id: string; balance: Prisma.Decimal }[]>`
-      SELECT l."member_id", SUM(l."debit" - l."credit") AS balance
-      FROM "journal_lines" l JOIN "members" m ON m."id" = l."member_id"
+    const rows = await this.prisma.$queryRaw<{ member_id: string; currency: string; balance: Prisma.Decimal }[]>`
+      SELECT l."member_id", e."currency", SUM(l."debit" - l."credit") AS balance
+      FROM "journal_lines" l
+      JOIN "journal_entries" e ON e."id" = l."entry_id"
+      JOIN "members" m ON m."id" = l."member_id"
       WHERE l."account_code" = ${ACCOUNTS.RECEIVABLES} AND m."home_branch_id" IN (${Prisma.join(branches.map((b) => Prisma.sql`${b.id}::uuid`))})
-      GROUP BY l."member_id" HAVING SUM(l."debit" - l."credit") > 0
+      GROUP BY l."member_id", e."currency"
+      HAVING SUM(l."debit" - l."credit") > 0
       ORDER BY balance DESC LIMIT 500`;
     const members = await this.prisma.member.findMany({
       where: { id: { in: rows.map((r) => r.member_id) } },
       select: { id: true, memberNo: true, fullName: true, phone: true, homeBranch: { select: { code: true } } },
     });
     const byId = new Map(members.map((m) => [m.id, m]));
-    return rows.map((r) => ({ member: byId.get(r.member_id), balance: fmt(new Prisma.Decimal(r.balance)) }));
+    return rows.map((r) => ({ member: byId.get(r.member_id), currency: r.currency, balance: fmt(new Prisma.Decimal(r.balance)) }));
   }
 
   // Trial balance per branch: total debits and credits per account. Must net to zero.

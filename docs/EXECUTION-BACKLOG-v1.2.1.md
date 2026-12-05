@@ -80,13 +80,13 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** PARTIAL / candidate fixes in PR #6  
+**Priority:** P0 · **Status:** PARTIAL — PR #16 and #17 merged; member-statement and cross-branch finance policies remain  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
 **Screens:** all existing Admin tabs and administration forms  
 **Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role  
-**Acceptance:** every scoped endpoint validates permission and branch in Backend; out-of-scope IDs do not disclose records; every negative case is covered by E2E tests; no reliance on UI hiding.
+**Acceptance:** current endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. Both passed full CI. Remaining cross-branch member-statement and subscription-payment currency policies require explicit decisions; no RLS is claimed.
 
 ## SEC-002 — Formalize permission matrix and permission tests
 **Priority:** P1 · **Status:** PARTIAL  
@@ -176,6 +176,14 @@ flowchart TD
 **Screens:** invoice list/detail, member financial statement, payment allocation and credit note dialogs (not yet in main)  
 **Tests:** schema migration from empty DB, invoice issuance, existing sale migration/backfill, totals, credit note, allocation, over-allocation, over-credit, same-member/currency, concurrency, idempotency, branch IDOR, ledger reconciliation  
 **Acceptance:** subscription invoices, FIFO/direct allocations, allocation-aware refunds, credit-note cancellation, immutable documents, branch-scoped reads and permission/idempotency checks are implemented on main. CI passed Prisma migration, lint, typecheck, build, unit and E2E. No production migration or historical backfill. Manual invoice/opening-balance issuance, non-subscription credit notes, tax policy, pagination and printable invoice UI remain separate follow-up scope.
+
+## FIN-INV-003 — Validate linked-subscription payment branch and currency
+**Priority:** P1 · **Status:** TODO — policy/contract decision required
+**Dependencies:** FIN-INV-001, SEC-001
+**Files:** `src/finance/finance.service.ts`, `src/finance/invoices.service.ts`, `test/operations.e2e-spec.ts`
+**APIs:** `POST /payments`, `POST /payments/:id/allocations`, invoice detail
+**Tests:** subscription belongs to member; collecting branch currency equals subscription/invoice currency; cross-branch same-currency policy; mismatched currency rejected without journal/payment/receipt side effects; allocation stays branch-scoped and idempotent
+**Acceptance:** no payment can be linked to a subscription in a different currency without an explicit conversion workflow; cross-branch collection behavior is documented and tested; ledger and invoice outstanding reconcile.
 
 ## FIN-INV-002 — Resolve invoice E2E failures and contract disagreements
 **Priority:** P1 · **Status:** PARTIAL — original PR #7 failure root cause documented; clean PR #14 E2E passes; remaining feature contracts listed under FIN-INV-001  

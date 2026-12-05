@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 13442d8b64561d96824f899b1bf7ce6963a0cc7c` (SEC-001 follow-up branch starts from this main commit)  
+**Baseline:** `main @ ff161152c77fd8b063be15a6efd2d25cae5ae0af` (API-002B pagination branch starts from this main commit)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -226,13 +226,13 @@ flowchart TD
 **Acceptance:** no invented endpoints; every actual controller route appears once; auth and permissions match decorators; request DTO constraints are represented; broad response schemas are explicitly labeled incomplete. Full typed response models, stable error envelope, runtime Swagger UI and versioning remain open follow-ups.
 
 ## API-002 — Standardize error envelopes and pagination/filtering
-**Priority:** P1 · **Status:** IN PROGRESS — request-correlated error envelope implemented; pagination standardization remains
+**Priority:** P1 · **Status:** IN PROGRESS — error envelope merged in PR #23; common pagination implemented for high-volume lists and Admin consumers updated; CI pending
 **Dependencies:** API-001
-**Files:** `src/common/api-exception.filter.ts`, `src/app.setup.ts`, request context, list DTOs/services/controllers, Admin API client, OpenAPI error schema
+**Files:** `src/common/api-exception.filter.ts` (merged PR #23), `src/app.setup.ts` (merged), `src/common/pagination.ts`, list DTOs/services/controllers, `admin/app.js`, OpenAPI error/page schemas
 **APIs:** all exception responses; high-volume list/search/report endpoints
 **Screens:** all Admin screens and future mobile clients
-**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; 401/403/404/409/429/500; page boundaries, sorting allowlist and branch filters remain to be added
-**Acceptance:** every API exception returns statusCode/code/message/error/timestamp/path/method/requestId; validation details are structured; 5xx details are redacted; legacy Admin parsing remains compatible. Pagination remains a separate incomplete subtask until high-volume lists share page/pageSize/total/items semantics.
+**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; CI pending
+**Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-003 — Define versioning and compatibility policy
 **Priority:** P2 · **Status:** TODO  

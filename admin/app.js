@@ -609,7 +609,7 @@
           h('td', {}, invoice.issueDate),
           h('td', {}, money(invoice.total)),
           h('td', {}, money(invoice.outstanding)),
-          h('td', {}, invoice.currency)))) : h('p', { class: 'muted' }, 'لا توجد فواتير لهذا الفرع');
+          h('td', {}, invoice.currency))))) : h('p', { class: 'muted' }, 'لا توجد فواتير لهذا الفرع');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} فاتورة`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(data.page - 1)) }, 'السابق') : null,

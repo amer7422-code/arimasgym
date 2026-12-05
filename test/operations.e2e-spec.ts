@@ -70,7 +70,6 @@ describe('gym operations (e2e)', () => {
         .post('/staff', { fullName: 'موظف استقبال', phone: '+249911000001', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
         .expect(201);
       ids.newRec = ok.body.id;
-      ids.newRec = ok.body.id;
       const reassigned = await as(tok.manager).put(`/staff/${ids.newRec}/assignments`, {
         assignments: [{ role: 'TRAINER', branchId: ids.b1 }],
       }).expect(200);

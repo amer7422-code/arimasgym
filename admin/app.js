@@ -525,48 +525,22 @@
   // ---------- Reports ----------
   async function renderReports() {
     const out = h('div', { class: 'stack' });
+    const header = (labels) => h('thead', {}, h('tr', {}, labels.map((label) => h('th', {}, label))));
     async function load(from, to) {
-      const [s, expiring, debtors, trial, audit] = await Promise.all([
-        api('GET', `/reports/summary?from=${from}&to=${to}`),
+      const results = await Promise.all([
+        api('GET', '/reports/summary?from=' + from + '&to=' + to),
         api('GET', '/reports/expiring?days=7'),
         api('GET', '/reports/debtors'),
         api('GET', '/reports/trial-balance'),
         can('audit.read') ? api('GET', '/audit-logs') : Promise.resolve([]),
       ]);
+      const s = results[0];
+      const expiring = results[1];
+      const debtors = results[2];
+      const trial = results[3];
+      const audit = results[4];
       const kpi = (label, value) => h('div', { class: 'kpi' }, label, h('b', {}, value));
-      const trialSections = trial.map((b) => {
-        const lineRows = b.lines.map((line) => h('tr', {},
-          h('td', { class: 'num' }, line.account),
-          h('td', { class: 'num' }, line.debit),
-          h('td', { class: 'num' }, line.credit)));
-        return h('div', { class: 'stack' },
-          h('div', { class: 'row' },
-            h('strong', {}, b.branch),
-            h('span', { class: `badge ${b.balanced ? 'ok' : 'bad'}` }, b.balanced ? 'متوازن' : 'غير متوازن'),
-            h('span', { class: 'muted' }, `مدين ${b.totalDebit} · دائن ${b.totalCredit}`)),
-          h('table', {},
-            h('thead', {}, h('tr', {},
-              h('th', {}, 'الحساب'), h('th', {}, 'مدين'), h('th', {}, 'دائن'))),
-            h('tbody', {}, lineRows)));
-      });
-      const trialCard = h('div', { class: 'card stack' },
-        h('h2', {}, 'ميزان المراجعة'),
-        trialSections);
-      const auditRows = audit.map((row) => h('tr', {},
-        h('td', {}, fmtTime(row.createdAt)),
-        h('td', {}, row.action),
-        h('td', {}, row.entity),
-        h('td', { class: 'num' }, row.entityId || '—'),
-        h('td', {}, (row.actorRoles || []).join('، ') || '—'),
-        h('td', { class: 'num' }, row.branchId || '—'),
-        h('td', { class: 'num' }, row.requestId || '—')));
-      const auditCard = can('audit.read') ? h('div', { class: 'card stack' },
-        h('h2', {}, 'سجل التدقيق — آخر 200 حدث'),
-        h('table', {},
-          h('thead', {}, h('tr', {},
-            h('th', {}, 'الوقت'), h('th', {}, 'العملية'), h('th', {}, 'الكيان'),
-            h('th', {}, 'المعرّف'), h('th', {}, 'الأدوار'), h('th', {}, 'الفرع'), h('th', {}, 'معرّف الطلب'))),
-          h('tbody', {}, auditRows))) : null;
+
       const summaryCard = s.total ? h('div', { class: 'kpis' },
         kpi('الإيراد', money(s.total.revenue)),
         kpi('صافي التحصيل', money(s.total.collectionsNet)),
@@ -574,51 +548,88 @@
         kpi('دخول مرفوض', s.total.checkInsDenied),
         kpi('أعضاء جدد', s.total.newMembers),
         kpi('اشتراكات جديدة', s.total.newSubscriptions)) : null;
-      const branchRows = s.branches.map((b) => h('tr', {},
-        h('td', {}, b.branch.name),
-        h('td', {}, money(b.revenue)),
-        h('td', {}, money(b.collectionsNet)),
-        h('td', {}, b.checkInsAllowed),
-        h('td', {}, b.checkInsDenied),
-        h('td', {}, b.newMembers)));
-      const branchesCard = h('div', { class: 'card' },
-        h('h2', {}, 'حسب الفرع'),
-        h('table', {},
-          h('thead', {}, h('tr', {},
-            h('th', {}, 'الفرع'), h('th', {}, 'الإيراد'), h('th', {}, 'التحصيل'),
-            h('th', {}, 'حضور'), h('th', {}, 'مرفوض'), h('th', {}, 'أعضاء جدد'))),
-          h('tbody', {}, branchRows)));
-      const expiringRows = expiring.map((e) => h('tr', {},
-        h('td', {}, `${e.member.memberNo} ${e.member.fullName}`),
-        h('td', { class: 'num' }, e.member.phone),
-        h('td', {}, e.plan),
-        h('td', { class: 'num' }, e.endDate)));
-      const expiringCard = h('div', { class: 'card' },
-        h('h2', {}, 'تنتهي خلال 7 أيام'),
-        h('table', {}, h('tbody', {}, expiringRows)));
-      const debtorRows = debtors.map((d) => h('tr', {},
-        h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''),
-        h('td', { class: 'num' }, d.member ? d.member.phone : ''),
-        h('td', {}, money(d.balance))));
-      const debtorsCard = h('div', { class: 'card' },
-        h('h2', {}, 'مبالغ مستحقة'),
-        h('table', {}, h('tbody', {}, debtorRows)));
-      out.replaceChildren(
-        summaryCard,
-        branchesCard,
-        h('div', { class: 'grid' }, expiringCard, debtorsCard),
-        trialCard,
-        auditCard,
-      );
+
+      const branchRows = s.branches.map((b) => {
+        const cells = [
+          h('td', {}, b.branch.name),
+          h('td', {}, money(b.revenue)),
+          h('td', {}, money(b.collectionsNet)),
+          h('td', {}, b.checkInsAllowed),
+          h('td', {}, b.checkInsDenied),
+          h('td', {}, b.newMembers),
+        ];
+        return h('tr', {}, cells);
+      });
+      const branchTable = h('table', {}, header(['الفرع', 'الإيراد', 'التحصيل', 'حضور', 'مرفوض', 'أعضاء جدد']), h('tbody', {}, branchRows));
+      const branchesCard = h('div', { class: 'card' }, h('h2', {}, 'حسب الفرع'), branchTable);
+
+      const expiringRows = expiring.map((e) => {
+        const cells = [
+          h('td', {}, String(e.member.memberNo) + ' ' + e.member.fullName),
+          h('td', { class: 'num' }, e.member.phone),
+          h('td', {}, e.plan),
+          h('td', { class: 'num' }, e.endDate),
+        ];
+        return h('tr', {}, cells);
+      });
+      const expiringCard = h('div', { class: 'card' }, h('h2', {}, 'تنتهي خلال 7 أيام'), h('table', {}, h('tbody', {}, expiringRows)));
+
+      const debtorRows = debtors.map((d) => {
+        const cells = [
+          h('td', {}, d.member ? String(d.member.memberNo) + ' ' + d.member.fullName : ''),
+          h('td', { class: 'num' }, d.member ? d.member.phone : ''),
+          h('td', {}, money(d.balance)),
+        ];
+        return h('tr', {}, cells);
+      });
+      const debtorsCard = h('div', { class: 'card' }, h('h2', {}, 'مبالغ مستحقة'), h('table', {}, h('tbody', {}, debtorRows)));
+      const receivablesGrid = h('div', { class: 'grid' }, expiringCard, debtorsCard);
+
+      const trialSections = trial.map((b) => {
+        const lineRows = b.lines.map((line) => {
+          const cells = [
+            h('td', { class: 'num' }, line.account),
+            h('td', { class: 'num' }, line.debit),
+            h('td', { class: 'num' }, line.credit),
+          ];
+          return h('tr', {}, cells);
+        });
+        const status = h('span', { class: 'badge ' + (b.balanced ? 'ok' : 'bad') }, b.balanced ? 'متوازن' : 'غير متوازن');
+        const totals = h('span', { class: 'muted' }, 'مدين ' + b.totalDebit + ' · دائن ' + b.totalCredit);
+        const branchHeading = h('div', { class: 'row' }, h('strong', {}, b.branch), status, totals);
+        const lineTable = h('table', {}, header(['الحساب', 'مدين', 'دائن']), h('tbody', {}, lineRows));
+        return h('div', { class: 'stack' }, branchHeading, lineTable);
+      });
+      const trialCard = h('div', { class: 'card stack' }, h('h2', {}, 'ميزان المراجعة'), trialSections);
+
+      const auditRows = audit.map((row) => {
+        const cells = [
+          h('td', {}, fmtTime(row.createdAt)),
+          h('td', {}, row.action),
+          h('td', {}, row.entity),
+          h('td', { class: 'num' }, row.entityId || '—'),
+          h('td', {}, (row.actorRoles || []).join('، ') || '—'),
+          h('td', { class: 'num' }, row.branchId || '—'),
+          h('td', { class: 'num' }, row.requestId || '—'),
+        ];
+        return h('tr', {}, cells);
+      });
+      const auditTable = h('table', {}, header(['الوقت', 'العملية', 'الكيان', 'المعرّف', 'الأدوار', 'الفرع', 'معرّف الطلب']), h('tbody', {}, auditRows));
+      const auditCard = can('audit.read') ? h('div', { class: 'card stack' }, h('h2', {}, 'سجل التدقيق — آخر 200 حدث'), auditTable) : null;
+
+      out.replaceChildren(summaryCard, branchesCard, receivablesGrid, trialCard, auditCard);
     }
     const t = today();
     await load(t, t);
-    return h('div', { class: 'stack' },
-      h('form', { class: 'card row', onsubmit: (ev) => { ev.preventDefault(); const f = formData(ev.target); busy(ev.submitter, () => load(f.from, f.to)); } },
-        h('label', {}, 'من', h('input', { name: 'from', type: 'date', value: t, required: true })),
-        h('label', {}, 'إلى', h('input', { name: 'to', type: 'date', value: t, required: true })),
-        h('button', { type: 'submit' }, 'عرض')),
-      out);
+    const filterForm = h('form', { class: 'card row', onsubmit: (ev) => {
+      ev.preventDefault();
+      const f = formData(ev.target);
+      busy(ev.submitter, () => load(f.from, f.to));
+    } },
+      h('label', {}, 'من', h('input', { name: 'from', type: 'date', value: t, required: true })),
+      h('label', {}, 'إلى', h('input', { name: 'to', type: 'date', value: t, required: true })),
+      h('button', { type: 'submit' }, 'عرض'));
+    return h('div', { class: 'stack' }, filterForm, out);
   }
 
   // ---------- Import ----------

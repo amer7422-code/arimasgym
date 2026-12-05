@@ -560,18 +560,49 @@
             h('th', {}, 'الوقت'), h('th', {}, 'العملية'), h('th', {}, 'الكيان'),
             h('th', {}, 'المعرّف'), h('th', {}, 'الأدوار'), h('th', {}, 'الفرع'), h('th', {}, 'معرّف الطلب'))),
           h('tbody', {}, auditRows))) : null;
+      const summaryCard = s.total ? h('div', { class: 'kpis' },
+        kpi('الإيراد', money(s.total.revenue)),
+        kpi('صافي التحصيل', money(s.total.collectionsNet)),
+        kpi('دخول مسموح', s.total.checkInsAllowed),
+        kpi('دخول مرفوض', s.total.checkInsDenied),
+        kpi('أعضاء جدد', s.total.newMembers),
+        kpi('اشتراكات جديدة', s.total.newSubscriptions)) : null;
+      const branchRows = s.branches.map((b) => h('tr', {},
+        h('td', {}, b.branch.name),
+        h('td', {}, money(b.revenue)),
+        h('td', {}, money(b.collectionsNet)),
+        h('td', {}, b.checkInsAllowed),
+        h('td', {}, b.checkInsDenied),
+        h('td', {}, b.newMembers)));
+      const branchesCard = h('div', { class: 'card' },
+        h('h2', {}, 'حسب الفرع'),
+        h('table', {},
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'الفرع'), h('th', {}, 'الإيراد'), h('th', {}, 'التحصيل'),
+            h('th', {}, 'حضور'), h('th', {}, 'مرفوض'), h('th', {}, 'أعضاء جدد'))),
+          h('tbody', {}, branchRows)));
+      const expiringRows = expiring.map((e) => h('tr', {},
+        h('td', {}, `${e.member.memberNo} ${e.member.fullName}`),
+        h('td', { class: 'num' }, e.member.phone),
+        h('td', {}, e.plan),
+        h('td', { class: 'num' }, e.endDate)));
+      const expiringCard = h('div', { class: 'card' },
+        h('h2', {}, 'تنتهي خلال 7 أيام'),
+        h('table', {}, h('tbody', {}, expiringRows)));
+      const debtorRows = debtors.map((d) => h('tr', {},
+        h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''),
+        h('td', { class: 'num' }, d.member ? d.member.phone : ''),
+        h('td', {}, money(d.balance)));
+      const debtorsCard = h('div', { class: 'card' },
+        h('h2', {}, 'مبالغ مستحقة'),
+        h('table', {}, h('tbody', {}, debtorRows)));
       out.replaceChildren(
-        s.total ? h('div', { class: 'kpis' },
-          kpi('الإيراد', money(s.total.revenue)), kpi('صافي التحصيل', money(s.total.collectionsNet)),
-          kpi('دخول مسموح', s.total.checkInsAllowed), kpi('دخول مرفوض', s.total.checkInsDenied),
-          kpi('أعضاء جدد', s.total.newMembers), kpi('اشتراكات جديدة', s.total.newSubscriptions)) : null,
-        h('div', { class: 'card' }, h('h2', {}, 'حسب الفرع'), h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'الفرع'), h('th', {}, 'الإيراد'), h('th', {}, 'التحصيل'), h('th', {}, 'حضور'), h('th', {}, 'مرفوض'), h('th', {}, 'أعضاء جدد'))),
-          h('tbody', {}, s.branches.map((b) => h('tr', {}, h('td', {}, b.branch.name), h('td', {}, money(b.revenue)), h('td', {}, money(b.collectionsNet)), h('td', {}, b.checkInsAllowed), h('td', {}, b.checkInsDenied), h('td', {}, b.newMembers)))))),
-        h('div', { class: 'grid' },
-          h('div', { class: 'card' }, h('h2', {}, 'تنتهي خلال 7 أيام'), h('table', {}, h('tbody', {}, expiring.map((e) => h('tr', {}, h('td', {}, `${e.member.memberNo} ${e.member.fullName}`), h('td', { class: 'num' }, e.member.phone), h('td', {}, e.plan), h('td', { class: 'num' }, e.endDate)))))),
-          h('div', { class: 'card' }, h('h2', {}, 'مبالغ مستحقة'), h('table', {}, h('tbody', {}, debtors.map((d) => h('tr', {}, h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''), h('td', { class: 'num' }, d.member ? d.member.phone : ''), h('td', {}, money(d.balance))))))),
-        trialCard, auditCard);
+        summaryCard,
+        branchesCard,
+        h('div', { class: 'grid' }, expiringCard, debtorsCard),
+        trialCard,
+        auditCard,
+      );
     }
     const t = today();
     await load(t, t);

@@ -200,7 +200,7 @@ describe('gym operations (e2e)', () => {
       const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}&page=1&pageSize=1`).expect(200);
       expect(issued.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
        expect(issued.body.items).toHaveLength(1);
-      expect(issued.body[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
+      expect(issued.body.items[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
       ids.invoice1 = issued.body.items[0].id;
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
       await expect(prisma.$executeRawUnsafe(`UPDATE invoices SET total = total WHERE id = '${ids.invoice1}'`)).rejects.toThrow(/immutable/);

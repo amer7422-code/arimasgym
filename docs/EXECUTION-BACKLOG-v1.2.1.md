@@ -226,13 +226,13 @@ flowchart TD
 **Acceptance:** no invented endpoints; every actual controller route appears once; auth and permissions match decorators; request DTO constraints are represented; broad response schemas are explicitly labeled incomplete. Full typed response models, stable error envelope, runtime Swagger UI and versioning remain open follow-ups.
 
 ## API-002 — Standardize error envelopes and pagination/filtering
-**Priority:** P1 · **Status:** PARTIAL  
-**Dependencies:** API-001  
-**Files:** `src/app.setup.ts`, common filters/interceptors, DTOs and controllers  
-**APIs:** list/search/report endpoints  
-**Screens:** all searchable tables  
-**Tests:** validation, 401/403/404/409/429/500, page boundaries, sorting allowlist, filter scope  
-**Acceptance:** consistent machine-readable errors; server-side pagination and safe filters; clients do not parse arbitrary exception strings.
+**Priority:** P1 · **Status:** IN PROGRESS — request-correlated error envelope implemented; pagination standardization remains
+**Dependencies:** API-001
+**Files:** `src/common/api-exception.filter.ts`, `src/app.setup.ts`, request context, list DTOs/services/controllers, Admin API client, OpenAPI error schema
+**APIs:** all exception responses; high-volume list/search/report endpoints
+**Screens:** all Admin screens and future mobile clients
+**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; 401/403/404/409/429/500; page boundaries, sorting allowlist and branch filters remain to be added
+**Acceptance:** every API exception returns statusCode/code/message/error/timestamp/path/method/requestId; validation details are structured; 5xx details are redacted; legacy Admin parsing remains compatible. Pagination remains a separate incomplete subtask until high-volume lists share page/pageSize/total/items semantics.
 
 ## API-003 — Define versioning and compatibility policy
 **Priority:** P2 · **Status:** TODO  

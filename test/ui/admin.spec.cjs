@@ -85,6 +85,13 @@ function fixtures() {
 }
 
 async function signIn(page, data) {
+  page.on('pageerror', (error) => process.stderr.write(`PAGEERROR: ${error.stack || error.message}\\n`));
+  page.on('requestfailed', (request) => process.stderr.write(`REQUESTFAILED: ${request.url()} ${request.failure()?.errorText}\\n`));
+  page.on('response', (response) => {
+    if (/app\\.js|styles\\.css/.test(response.url())) {
+      process.stderr.write(`ASSET: ${response.status()} ${response.url()}\\n`);
+    }
+  });
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {

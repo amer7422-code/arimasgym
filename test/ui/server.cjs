@@ -19,7 +19,7 @@ http.createServer((req, res) => {
     res.writeHead(400).end();
     return;
   }
-  const relative = pathname.replace(/^\/admin\/?/, '') || 'index.html';
+  const relative = pathname.replace(/^\/admin\/?/, '').replace(/^\/+/, '') || 'index.html';
   const target = path.resolve(root, relative);
   if (target !== root && !target.startsWith(root + path.sep)) {
     res.writeHead(403).end();

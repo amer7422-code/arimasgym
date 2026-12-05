@@ -167,6 +167,7 @@ export class AttendanceService {
     extra: {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;
+      balanceCurrency: string;
       subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
     } | null,
   ) {
@@ -178,6 +179,7 @@ export class AttendanceService {
       decidedAt: d.decidedAt,
       member: extra ? { id: extra.member.id, memberNo: extra.member.memberNo, fullName: extra.member.fullName } : null,
       balance: extra?.balance ?? null,
+      balanceCurrency: extra?.balanceCurrency ?? null,
       subscription: extra?.subscription ?? null,
     };
   }

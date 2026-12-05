@@ -260,6 +260,13 @@ export class FinanceService {
     });
   }
 
+  async allocate(staff: StaffContext, paymentId: string, invoiceId?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, branchId: true } });
+      if (!payment || !canAccessBranch(staff, payment.branchId)) throw new NotFoundException('Payment not found');
+      return this.invoices.allocatePayment(tx, staff, paymentId, invoiceId);
+    });
+  }
   async listPayments(staff: StaffContext, dto: ListPaymentsDto) {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const payments = await this.prisma.payment.findMany({

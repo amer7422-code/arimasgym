@@ -245,7 +245,7 @@
         h('tbody', {}, data.items.map((r) => h('tr', {},
           h('td', {}, fmtTime(r.decidedAt)),
           h('td', {}, r.member ? `${r.member.memberNo} — ${r.member.fullName}` : '—'),
-          h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText)))));
+          h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText))))));
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} سجل`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadToday(data.page - 1)) }, 'السابق') : null,

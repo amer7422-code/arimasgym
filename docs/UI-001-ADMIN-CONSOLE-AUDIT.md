@@ -27,7 +27,7 @@ PR #19 CI run `47511868997` passed:
 
 ## Deferred work
 
-See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, invoice write workflows, branch edit controls, trial balance/audit screens, staff multi-branch assignment editing, comprehensive state handling and broader browser coverage remain.
+See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, invoice write workflows, branch edit controls, trial balance/audit screens, staff multi-branch assignment editing, comprehensive state handling and broader browser coverage remain.
 
 ## Architecture boundary
 

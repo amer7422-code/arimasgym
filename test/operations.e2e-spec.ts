@@ -53,6 +53,13 @@ describe('gym operations (e2e)', () => {
       await as(tok.manager).post('/branches', { code: 'BHR1', name: 'Bahri' }).expect(403);
       await as(tok.owner).post('/branches', { code: 'KRT1', name: 'dup' }).expect(409);
       await as(tok.owner).post('/branches', { code: 'BAD1', name: 'Bad tz', timezone: 'Mars/Olympus' }).expect(400);
+      const changed = await as(tok.owner).patch(`/branches/${ids.b2}`, {
+        name: 'أم درمان 1 - محدث',
+        address: 'عنوان اختباري',
+      }).expect(200);
+      expect(changed.body).toMatchObject({ name: 'أم درمان 1 - محدث', address: 'عنوان اختباري' });
+      const branchAudit = await prisma.auditLog.findFirst({ where: { action: 'BRANCH_UPDATED', entityId: ids.b2 } });
+      expect(branchAudit).not.toBeNull();
       await as(tok.owner).patch(`/branches/${ids.b2}`, { currency: 'USD' }).expect(400);
       const res = await as(tok.manager).get('/branches').expect(200);
       expect(res.body.map((b: { code: string }) => b.code)).toEqual(['KRT1']);
@@ -63,6 +70,13 @@ describe('gym operations (e2e)', () => {
         .post('/staff', { fullName: 'موظف استقبال', phone: '+249911000001', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
         .expect(201);
       ids.newRec = ok.body.id;
+      ids.newRec = ok.body.id;
+      const reassigned = await as(tok.manager).put(`/staff/${ids.newRec}/assignments`, {
+        assignments: [{ role: 'TRAINER', branchId: ids.b1 }],
+      }).expect(200);
+      expect(reassigned.body.staffAssignments).toEqual([
+        expect.objectContaining({ role: 'TRAINER', branchId: ids.b1 }),
+      ]);
       await as(tok.manager)
         .post('/staff', { fullName: 'Test Name', phone: '+249911000002', password: PASSWORD, assignments: [{ role: 'ACCOUNTANT', branchId: ids.b1 }] })
         .expect(403);
@@ -154,6 +168,10 @@ describe('gym operations (e2e)', () => {
       const found = await as(tok.rec2).get('/members?q=أحمد').expect(200);
       expect(found.body.total).toBe(0);
       const mine = await as(tok.rec1).get('/members?q=أحمد').expect(200);
+      const edited = await as(tok.rec1).patch(`/members/${ids.m1}`, { notes: 'ملاحظة تم تحديثها' }).expect(200);
+      expect(edited.body.notes).toBe('ملاحظة تم تحديثها');
+      const memberAudit = await prisma.auditLog.findFirst({ where: { action: 'MEMBER_UPDATED', entityId: ids.m1 } });
+      expect(memberAudit).not.toBeNull();
       expect(mine.body.items.map((m: { id: string }) => m.id)).toEqual([ids.m1]);
       await as(tok.trainer1).get(`/members/${ids.m1}`).expect(200);
       await as(tok.trainer1).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(403);

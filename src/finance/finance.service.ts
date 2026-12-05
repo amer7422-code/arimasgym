@@ -287,9 +287,9 @@ export class FinanceService {
   async getPayment(staff: StaffContext, id: string) {
     const p = await this.prisma.payment.findUnique({
       where: { id },
-      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } }, refunds: true },
+      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } }, refunds: true, allocations: { where: { reversedAt: null }, include: { invoice: { select: { id: true, invoiceNo: true, total: true, currency: true } } } } },
     });
     if (!p || !canAccessBranch(staff, p.branchId)) throw new NotFoundException();
-    return { ...paymentView(p), refunds: p.refunds.map((r) => paymentView(r)) };
+    return { ...paymentView(p), refunds: p.refunds.map((r) => paymentView(r)), allocations: p.allocations.map((a) => ({ id: a.id, invoiceId: a.invoiceId, invoiceNo: a.invoice.invoiceNo, amount: fmt(a.amount), currency: a.invoice.currency })) };
   }
 }

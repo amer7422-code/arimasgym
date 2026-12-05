@@ -15,6 +15,10 @@
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create branch, create/toggle plan, create/update/manage staff; branch-specific plan creation; role options respect owner/manager authority | Partial |
 
+## Pagination contract
+
+Members, leads, payments, invoices, check-ins, cash sessions and audit logs use server-side `page`/`pageSize` and return `items`, `total`, `page`, `pageSize`. Dashboard list screens now expose previous/next controls for reception, leads, payments and invoices; cash-session open lookup requests a single paginated row.
+
 ## Shared interaction contract
 
 - API calls use the same-origin backend and the current authenticated access token.

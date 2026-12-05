@@ -71,16 +71,23 @@ export class OrgService {
   // ---------- Staff ----------
 
   async listStaff(staff: StaffContext) {
-    const users = await this.prisma.user.findMany({
-      where: {
+    const assignmentScope = staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } };
+    return this.prisma.user.findMany({
+      where: { staffAssignments: { some: assignmentScope } },
+      select: {
+        id: true,
+        fullName: true,
+        phone: true,
+        email: true,
+        status: true,
+        lastLoginAt: true,
         staffAssignments: {
-          some: staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } },
+          where: assignmentScope,
+          select: { role: true, branchId: true, branch: { select: { code: true, name: true } } },
         },
       },
-      select: STAFF_SELECT,
       orderBy: { createdAt: 'asc' },
     });
-    return users;
   }
 
   async createStaff(actor: StaffContext, dto: CreateStaffDto) {

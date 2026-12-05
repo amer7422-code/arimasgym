@@ -41,7 +41,11 @@ export class SubscriptionsService {
     if (branchId) assertBranch(staff, branchId);
     const plans = await this.prisma.plan.findMany({
       where: {
-        ...(branchId ? { OR: [{ branchId: null }, { branchId }] } : {}),
+        ...(branchId
+          ? { OR: [{ branchId: null }, { branchId }] }
+          : staff.branchScope.kind === 'all'
+            ? {}
+            : { OR: [{ branchId: null }, { branchId: { in: staff.branchScope.branchIds } }] }),
         ...(includeInactive ? {} : { isActive: true }),
       },
       include: { allowedBranches: true },

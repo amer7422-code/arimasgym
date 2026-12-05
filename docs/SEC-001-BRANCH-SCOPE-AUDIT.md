@@ -37,7 +37,7 @@ Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 mig
 |---|---|---|
 | `POST/GET /check-ins` | `assertBranch` on branch; kiosk/reception permission | Scoped. Cross-branch member evaluation is an intentional access-control workflow; data returned to kiosk should remain minimal. |
 | `GET/POST /cash-sessions`, close | permission + branch assertion or resource `canAccessBranch` | Scoped. |
-| `GET/POST /payments`, detail, allocation, refund | permission + payment branch checks; collection now also checks member home branch | Scoped after PR #17. |
+| `GET/POST /payments`, detail, allocation, refund | permission + payment/member/subscription/invoice branch checks; linked subscription currency and invoice relationship are validated before writes | Scoped after PR #17 and this follow-up. |
 | `GET /invoices`, detail, allocation reversal | invoice/payment branch checks and query-scope filtering | Scoped. |
 | `GET /members`, detail, statement; create/update/transfer | home-branch scope; explicit target-branch assertion on create/transfer; statement ledger lines additionally filtered by journal-entry branch | Scoped. Owner sees consolidated entries; branch staff see only their branch-scope entries. |
 | `GET/POST/PATCH /leads`, follow-up, conversion | lead branch checked; conversion delegates to member creation, which asserts target home branch | Scoped. |
@@ -61,5 +61,5 @@ Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 mig
 
 - Review every new endpoint against this table before merge.
 - Add an API-level branch-scope matrix test as routes expand; the payment/subscription currency and member-statement negative cases are added in this follow-up.
-- Resolve the consolidated statement and cross-branch payment/subscription policy before implementing cross-branch finance workflows.
+- Add a complete endpoint × role × branch-scope matrix test as the remaining route inventory is expanded.
 - Keep UI branch selectors informational only; backend scope remains authoritative.

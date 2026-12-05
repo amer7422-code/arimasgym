@@ -1,0 +1,59 @@
+# Admin Action Catalog — Current Dashboard
+
+**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
+**Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
+
+| Action ID | Screen / control | Permission | API operation | Input / validation | Confirmation / result | Status |
+|---|---|---|---|---|---|---|
+| AUTH-001 | Staff login | Public login endpoint | `POST /auth/staff/login` | login + password | Session token; errors displayed | Implemented |
+| AUTH-002 | Change own password | Authenticated staff | `POST /auth/password` | current + new password | Success returns to authenticated session | Implemented |
+| AUTH-003 | Logout | Authenticated staff | `POST /auth/logout` | refresh token | Local session clears even if network fails | Implemented |
+| REC-001 | Load today's check-ins | `checkin.record` | `GET /check-ins?branchId=...` | selected branch | Refresh list | Implemented |
+| REC-002 | Check in by member number / QR | `checkin.record` | `POST /check-ins` | branchId + memberNo or QR token | Show ALLOWED/DENIED response | Implemented |
+| MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; empty state | Implemented |
+| MEM-002 | Create member | `member.write` | `POST /members` | name, phone, selected home branch | Server-generated member number | Implemented |
+| MEM-003 | Open member profile | `member.read` | `GET /members/:id` | member ID from result | Profile, subscriptions, balance | Implemented |
+| MEM-004 | Edit member | `member.write` | `PATCH /members/:id` | editable profile fields; server validates | Refresh profile from API | Implemented |
+| MEM-005 | Transfer member | `member.write` | `POST /members/:id/transfer` | target branch in caller's visible branch list | Explicit confirmation; refresh profile | Implemented |
+| MEM-006 | View member statement | `member.read` | `GET /members/:id/statement` | member ID | Currency-separated statement | Implemented; consolidated cross-branch statement policy is recorded in SEC-001 |
+| MEM-007 | Sell subscription | `subscription.sell` | `POST /subscriptions` | member, branch, plan, optional approved price/start date | Idempotency key; refresh profile | Implemented |
+| MEM-008 | Freeze / unfreeze subscription | `subscription.freeze` | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | subscription ID | Server state refresh | Implemented |
+| MEM-009 | Cancel subscription | `subscription.cancel` | `POST /subscriptions/:id/cancel` | reason prompted and length-checked | Credit note / ledger handled by backend; refresh profile | Implemented |
+| MEM-010 | Collect payment from profile | `payment.collect` | `POST /payments` | member, branch, amount, method, optional reference | Idempotency key; show receipt number | Implemented |
+| LEAD-001 | List leads / due follow-ups | `lead.manage` | `GET /leads?branchId=&due=` | selected branch + due filter | List refresh | Implemented |
+| LEAD-002 | Create lead | `lead.manage` | `POST /leads` | name, phone, source, next follow-up | Refresh list | Implemented |
+| LEAD-003 | Record follow-up | `lead.manage` | `POST /leads/:id/follow-ups` | note prompt | Refresh list | Implemented |
+| LEAD-004 | Convert lead to member | `lead.manage` + `member.write` | `POST /leads/:id/convert` | lead ID | Show generated member number | Implemented |
+| LEAD-005 | Mark lead lost | `lead.manage` | `PATCH /leads/:id` | status=LOST | Refresh list | Implemented |
+| CASH-001 | Open cash session | `cash.session` | `POST /cash-sessions/open` | branch + opening float | Refresh session state | Implemented |
+| CASH-002 | Close cash session | `cash.session` | `POST /cash-sessions/:id/close` | counted cash + note | Display server-calculated expected cash/difference | Implemented |
+| CASH-003 | List today's payments | `payment.collect` | `GET /payments?branchId=&from=&to=` | selected branch + date range | List refresh | Implemented |
+| CASH-004 | Refund payment | `payment.refund` | `POST /payments/:id/refund` | amount + reason prompt | Idempotency key; server enforces refundable amount | Implemented |
+| INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=` | selected branch | Empty state; 500-row cap notice | Implemented |
+| INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | Implemented read-only |
+| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
+| REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
+| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
+| IMP-001 | Dry-run member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=true | Display preview/errors | Implemented |
+| IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
+| ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
+| ADM-002 | Create branch | `branch.manage` (owner only) | `POST /branches` | code, name, timezone, currency | Refresh administration | Implemented |
+| ADM-003 | List plans | Authenticated staff; branch scoped | `GET /plans?includeInactive=true` | branch scope | Global + visible-branch plans | Implemented |
+| ADM-004 | Create plan | `plan.manage` (owner only) | `POST /plans` | name, duration, price, access, optional branch | Refresh administration | Implemented |
+| ADM-005 | Toggle plan active state | `plan.manage` | `PATCH /plans/:id` | isActive | Refresh administration | Implemented |
+| ADM-006 | List staff | `staff.manage` | `GET /staff` | branch scope | Nested assignments limited to caller's branches | Implemented |
+| ADM-007 | Create staff | `staff.manage` | `POST /staff` | name, phone, password, role, branch | Server validates grantable role/scope | Implemented |
+| ADM-008 | Edit staff profile | `staff.manage` | `PATCH /staff/:id` | name, phone, email | Refresh admin list | Implemented |
+| ADM-009 | Change staff assignment | `staff.manage` | `PUT /staff/:id/assignments` | one role + branch in current UI | Backend enforces grantability | Partial; multi-assignment editor is not supported |
+| ADM-010 | Enable / disable staff | `staff.manage` | `POST /staff/:id/enable`, `POST /staff/:id/disable` | staff ID | Refresh admin list | Implemented |
+| ADM-011 | Reset staff password | `staff.manage` | `POST /staff/:id/password` | new password | Server response | Implemented |
+
+## Global interaction rules
+
+1. A control is implemented only if it triggers the listed API operation and renders the server response.
+2. Mutating operations use a busy state; payment/subscription/import operations use idempotency where supported.
+3. Sensitive operations require explicit confirmation or reason capture (member transfer, subscription cancellation, refund).
+4. A denied permission or out-of-scope resource must display the server error; hiding a button is not authorization.
+5. Empty, loading, validation, network, unauthorized and server-error states must be added to the browser suite as each screen is completed.
+6. Invoice issue, credit-note issue, manual allocation/reversal UI, invoice printing and branch edit/deactivation controls are not implemented in the current UI.

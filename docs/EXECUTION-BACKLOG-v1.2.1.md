@@ -195,7 +195,7 @@ flowchart TD
 **Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
 ## FIN-INV-003 — Invoice and payment allocation UI
-**Priority:** P1 · **Status:** TODO (depends on FIN-INV merge)  
+**Priority:** P1 · **Status:** PARTIAL — invoice read-only list/detail merged in PR #19; allocation/issue/print UI remains  
 **Dependencies:** FIN-INV-001, UI-001  
 **Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
 **APIs:** invoice list/detail/issue, allocation, credit note, member statement  
@@ -248,24 +248,24 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL; PR #6 contains UI fixes and Playwright tests  
+**Priority:** P0 · **Status:** PARTIAL — PR #19 merged; core member and invoice flows now browser-tested  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
-**APIs:** all existing routes used by the seven tabs  
-**Screens:** Reception, Members, Leads, Cash/Payments, Reports, Import, Administration  
-**Tests:** click-through workflows, invalid form, duplicate submit, expired session, permission denial, empty list, network/server failure  
-**Acceptance:** every visible action is mapped to an API and permission; no dead controls; no fake success; all data refreshed from server; UI test suite runs in CI.
+**APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
+**Screens:** current screen inventory is recorded in `docs/DASHBOARD-SCREEN-MAP.md`; audit in `docs/UI-001-ADMIN-CONSOLE-AUDIT.md`  
+**Tests:** PR #19 adds Chromium coverage for member edit/transfer and invoice list/detail; backend CI and browser tests pass. Expired session, permission denial, empty/error states and every action still need broader coverage.  
+**Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and browser test harness are merged. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog
-**Priority:** P1 · **Status:** IN PR #6 (not main)  
+**Priority:** P1 · **Status:** PARTIAL — screen map and current Admin action/API catalog authored; full traceability and E2E matrix remain  
 **Dependencies:** UI-001  
-**Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
+**Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
 **APIs/UI:** all current screens and actions  
 **Tests:** doc-to-code route check/manual review  
-**Acceptance:** screen/action IDs match actual DOM/action handlers and Backend contracts; missing screens are marked planned, not implemented.
+**Acceptance:** current screen/action IDs and API links are recorded in `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md`; missing screens are marked planned, not implemented. Requirement-level traceability and exhaustive role/state browser coverage remain.
 
 ## UI-003 — Decide React + Tailwind migration architecture
-**Priority:** P1 · **Status:** DECISION REQUIRED; PR #8 has design-system docs only  
+**Priority:** P1 · **Status:** DECISION RECORDED — React + TypeScript + Vite + Tailwind target merged in PR #11; runtime migration not started  
 **Dependencies:** UI-001, API-001  
 **Files:** ADR, `docs/FRONTEND-DESIGN-SYSTEM.md` candidate in PR #8, frontend workspace config  
 **APIs:** current API contracts; no API redesign required solely for UI migration  
@@ -636,7 +636,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 1. DOC-001 — canonical spec and docs reference. **DONE**
 2. AUD-001 — reconcile PR #6/#7/#8 and current main.
 3. SEC-001 — close branch-scope gaps.
-4. UI-001 — close real Dashboard action gaps using PR #6 work.
+4. UI-001 — close remaining Dashboard action gaps using current-main APIs; PR #19 delivered member and invoice workflows.
 5. CORE-002/003/004/005 — complete current core lifecycle and controls.
 6. FIN-INV-001/002 — subscription invoice/allocation core merged; continue remaining invoice coverage and contract gaps.
 7. API-001/002 — publish real API contracts and consistent errors.

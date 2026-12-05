@@ -1,0 +1,49 @@
+# Dashboard Screen Map — Current Admin Console
+
+**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
+**Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
+
+| Screen ID | Screen | Permission | API contracts | Real actions | Status |
+|---|---|---|---|---|---|
+| ADM-LOGIN | Staff login | Public login route; authenticated staff audience | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout` | Sign in, refresh session, logout (local logout completes even if network is down) | Implemented |
+| ADM-RECEPTION | Reception / check-in | `checkin.record` | `GET /check-ins?branchId=...`, `POST /check-ins` | Scan/type member number or QR, record access decision, refresh today's list | Implemented |
+| ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, statement, sell subscription, collect payment | Implemented for current API surface |
+| ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
+| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund` | Open/close cash session, collect payment, list payments, refund with reason | Implemented; allocation detail/action is not yet surfaced in UI |
+| ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=`, `GET /invoices/:id` | List branch invoices, view lines, totals, outstanding amount, allocations and credit notes | Implemented read-only |
+| ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
+| ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create branch, create/toggle plan, create/update/manage staff; branch-specific plan creation; role options respect owner/manager authority | Partial |
+
+## Shared interaction contract
+
+- API calls use the same-origin backend and the current authenticated access token.
+- Server responses, not optimistic client assumptions, determine success.
+- Mutating buttons use a busy/disabled state to prevent double submission.
+- Branch selector drives branch-scoped screens; backend branch scope remains authoritative.
+- Member search and report queries explicitly carry the selected branch.
+- Member transfer requires confirmation.
+- Logout clears the local session even if the logout request cannot reach the server.
+- Invoice documents are read-only and immutable; corrections are represented by credit notes in the backend.
+
+## UI verification
+
+The CI workflow runs:
+1. `node --check admin/app.js`
+2. Playwright Chromium tests for member edit/transfer and invoice list/detail.
+3. Existing backend unit and E2E tests.
+
+Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport.
+
+## Known gaps
+
+- React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
+- Invoice UI is read-only: no manual invoice issue, credit-note issue, allocation/reversal workflow, print/PDF, or date pagination.
+- Cash UI does not display allocation breakdown from payment detail.
+- Branch edit/deactivate controls are not present in the current admin UI.
+- Staff editor does not support editing a multi-branch assignment set in one operation.
+- Trial balance and audit-log screens are not present.
+- Member app and staff app are not implemented as Flutter applications.
+- Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
+- Full empty/loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification.
+

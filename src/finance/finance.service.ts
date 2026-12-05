@@ -208,8 +208,11 @@ export class FinanceService {
       if (!original || !canAccessBranch(staff, original.branchId)) throw new NotFoundException();
       if (original.kind !== 'PAYMENT') throw new BadRequestException('Only a payment can be refunded');
 
-      const already = await tx.payment.aggregate({ where: { refundOfId: paymentId }, _sum: { amount: true } });
-      const refundable = original.amount.minus(already._sum.amount ?? ZERO);
+      const [already, allocated] = await Promise.all([
+        tx.payment.aggregate({ where: { refundOfId: paymentId }, _sum: { amount: true } }),
+        tx.paymentAllocation.aggregate({ where: { paymentId, reversedAt: null }, _sum: { amount: true } }),
+      ]);
+      const refundable = original.amount.minus(already._sum.amount ?? ZERO).minus(allocated._sum.amount ?? ZERO);
       const amount = dto.amount ? toMoney(dto.amount) : refundable;
       if (amount.isZero() || amount.greaterThan(refundable)) {
         throw new ConflictException(`Refund must be between 0.01 and ${fmt(refundable)}`);

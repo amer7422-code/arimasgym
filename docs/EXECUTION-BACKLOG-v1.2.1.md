@@ -65,7 +65,7 @@ flowchart TD
 **Files:** PR #6/#7/#8 diffs; `.github/workflows/ci.yml`; impacted source/test/docs files  
 **APIs/UI:** no new API; PR #6 contains Admin actions and UI tests  
 **Tests:** rerun full CI on rebased candidate; compare changed files and behavior against main  
-**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 contains the selective audit/transaction changes; CI has not yet returned a completed run, so AUD-001 remains open.
+**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 was merged as `7ed843d`. PR #11 was merged as `8dea506`. PR #7 is classified in `docs/AUD-001-PR7-RECONCILIATION.md`; it remains unmerged pending clean port, allocation fixes, lock-order review and green CI. AUD-001 remains open for PR #7 and final PR status reconciliation.
 
 ## AUD-002 — Verify working tree and deployment identity
 **Priority:** P1 · **Status:** TODO (not visible through GitHub API)  

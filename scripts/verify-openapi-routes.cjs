@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 
+/* eslint-disable @typescript-eslint/no-require-imports, no-undef -- CommonJS Node CLI script. */
+
 // Verifies the checked-in OpenAPI inventory against NestJS controller metadata.
 // Uses TypeScript already present in the project's devDependencies.
 const fs = require('node:fs');

@@ -226,6 +226,7 @@ describe('gym operations (e2e)', () => {
 
     it('cash needs an open drawer; payments get branch receipt numbers', async () => {
       const pay = { memberId: ids.m1, branchId: ids.b1, amount: '15000.00', method: 'CASH' };
+      await as(tok.rec2).post('/payments', { memberId: ids.m1, branchId: ids.b2, amount: '100.00', method: 'CARD' }, idem()).expect(404);
       await as(tok.rec1).post('/payments', pay, idem()).expect(409);
       const session = await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '1000.00' }).expect(201);
       ids.session1 = session.body.id;

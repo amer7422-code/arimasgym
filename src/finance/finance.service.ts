@@ -145,10 +145,10 @@ export class FinanceService {
     return this.prisma.$transaction(async (tx) => {
       const [branch, member] = await Promise.all([
         tx.branch.findUnique({ where: { id: dto.branchId } }),
-        tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, fullName: true, memberNo: true } }),
+        tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, fullName: true, memberNo: true, homeBranchId: true } }),
       ]);
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-      if (!member) throw new NotFoundException('Member not found');
+      if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
       if (dto.subscriptionId) {
         const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId }, select: { memberId: true } });
         if (sub?.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');

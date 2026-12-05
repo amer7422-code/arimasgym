@@ -6,6 +6,8 @@ import { APP_ENV } from './config/env.module';
 import type { AppEnv } from './config/env';
 import { CashSessionsController, PaymentsController } from './finance/finance.controller';
 import { FinanceService } from './finance/finance.service';
+import { InvoicesController, PaymentAllocationsController } from './finance/invoices.controller';
+import { InvoicesService } from './finance/invoices.service';
 import { LedgerService } from './finance/ledger.service';
 import { ImportsController } from './imports/imports.controller';
 import { ImportsService } from './imports/imports.service';
@@ -26,9 +28,9 @@ import { SubscriptionsService } from './subscriptions/subscriptions.service';
 // The journal is written only through LedgerService (FinanceModule).
 
 @Module({
-  controllers: [CashSessionsController, PaymentsController],
-  providers: [LedgerService, FinanceService],
-  exports: [LedgerService],
+  controllers: [CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController],
+  providers: [LedgerService, InvoicesService, FinanceService],
+  exports: [LedgerService, InvoicesService],
 })
 export class FinanceModule {}
 

@@ -139,7 +139,8 @@ test('owner can edit a member and transfer them to another branch', async ({ pag
   const transferForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'نقل العضو' }) });
   await transferForm.locator('select[name="homeBranchId"]').selectOption('branch-2');
   await transferForm.getByRole('button', { name: 'نقل العضو' }).click();
-  await expect(page.getByText(/أم درمان/)).toBeVisible();
+  expect(data.member.homeBranch.name).toBe('أم درمان');
+  await expect(page.locator('#view p').filter({ hasText: 'أم درمان' })).toBeVisible();
 });
 
 test('reports screen renders trial balance and audit log sections', async ({ page }) => {

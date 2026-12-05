@@ -136,50 +136,54 @@ export class MembersService {
   }
 
   async update(staff: StaffContext, id: string, dto: UpdateMemberDto) {
-    const before = await this.prisma.member.findUnique({ where: { id } });
-    if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
     try {
-      await this.prisma.member.update({
-        where: { id },
-        data: {
-          fullName: dto.fullName?.trim(),
-          phone: dto.phone ? phoneOrThrow(dto.phone) : undefined,
-          gender: dto.gender,
-          birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
-          emergencyContactName: dto.emergencyContactName,
-          emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
-          notes: dto.notes,
-          status: dto.status,
-        },
+      await this.prisma.$transaction(async (tx) => {
+        const before = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+        if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
+        await tx.member.update({
+          where: { id },
+          data: {
+            fullName: dto.fullName?.trim(),
+            phone: dto.phone ? phoneOrThrow(dto.phone) : undefined,
+            gender: dto.gender,
+            birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
+            emergencyContactName: dto.emergencyContactName,
+            emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
+            notes: dto.notes,
+            status: dto.status,
+          },
+        });
+        await this.audit.record({
+          action: 'MEMBER_UPDATED',
+          entity: 'member',
+          entityId: id,
+          branchId: before.homeBranchId,
+          data: { changed: Object.keys(dto) },
+        }, tx);
       });
     } catch (error) {
       if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
       throw error;
     }
-    await this.audit.record({
-      action: 'MEMBER_UPDATED',
-      entity: 'member',
-      entityId: id,
-      branchId: before.homeBranchId,
-      data: { changed: Object.keys(dto) },
-    });
     return this.get(staff, id);
   }
 
   // Moving the home branch keeps the same member, number, history and balance.
   async transfer(staff: StaffContext, id: string, homeBranchId: string) {
-    const member = await this.prisma.member.findUnique({ where: { id }, select: { homeBranchId: true } });
-    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
-    assertBranch(staff, homeBranchId);
-    const target = await this.prisma.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true } });
-    if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');
-    await this.prisma.member.update({ where: { id }, data: { homeBranchId } });
-    await this.audit.record({
-      action: 'MEMBER_TRANSFERRED',
-      entity: 'member',
-      entityId: id,
-      branchId: homeBranchId,
-      data: { from: member.homeBranchId, to: homeBranchId },
+    await this.prisma.$transaction(async (tx) => {
+      const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+      if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
+      assertBranch(staff, homeBranchId);
+      const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true } });
+      if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      await tx.member.update({ where: { id }, data: { homeBranchId } });
+      await this.audit.record({
+        action: 'MEMBER_TRANSFERRED',
+        entity: 'member',
+        entityId: id,
+        branchId: homeBranchId,
+        data: { from: member.homeBranchId, to: homeBranchId },
+      }, tx);
     });
     return this.get(staff, id);
   }

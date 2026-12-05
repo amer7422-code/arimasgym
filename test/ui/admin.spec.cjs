@@ -74,7 +74,12 @@ function fixtures() {
           revenue: '0.00', collectionsNet: '0.00', checkInsAllowed: 0, checkInsDenied: 0, newMembers: 0,
         })),
       });
-      if (path === '/reports/expiring' || path === '/reports/debtors' || path === '/audit-logs') return json([]);
+      if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
+      if (path === '/audit-logs') return json([{
+        id: 'audit-1', action: 'MEMBER_UPDATED', entity: 'member', entityId: 'member-1',
+        actorRoles: ['OWNER'], branchId: 'branch-1', requestId: 'req-1',
+        createdAt: '2026-12-05T07:00:00.000Z',
+      }]);
       if (path === '/reports/trial-balance') return json([{
         branch: 'KRT1', lines: [{ account: '1000', debit: '0.00', credit: '0.00' }],
         totalDebit: '0.00', totalCredit: '0.00', balanced: true,
@@ -86,13 +91,6 @@ function fixtures() {
 
 async function signIn(page, data) {
   await page.addInitScript(() => { globalThis.sessionStorage?.clear(); globalThis.localStorage?.clear(); });
-  page.on('pageerror', (error) => process.stderr.write(`PAGEERROR: ${error.stack || error.message}\\n`));
-  page.on('requestfailed', (request) => process.stderr.write(`REQUESTFAILED: ${request.url()} ${request.failure()?.errorText}\\n`));
-  page.on('response', (response) => {
-    if (/app\\.js|styles\\.css/.test(response.url())) {
-      process.stderr.write(`ASSET: ${response.status()} ${response.url()}\\n`);
-    }
-  });
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
@@ -149,5 +147,6 @@ test('reports screen renders trial balance and audit log sections', async ({ pag
   await page.getByRole('tab', { name: 'التقارير' }).click();
   await expect(page.getByRole('heading', { name: 'ميزان المراجعة' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'سجل التدقيق — آخر 200 حدث' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'MEMBER_UPDATED' })).toBeVisible();
   await expect(page.getByText('متوازن', { exact: true })).toBeVisible();
 });

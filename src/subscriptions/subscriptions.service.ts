@@ -5,6 +5,7 @@ import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from 
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
+import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from './state';
 import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
@@ -31,6 +32,7 @@ export class SubscriptionsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    private readonly invoices: InvoicesService,
   ) {}
 
   // ---------- Plans ----------
@@ -148,7 +150,7 @@ export class SubscriptionsService {
         },
       });
       if (price.greaterThan(0)) {
-        await this.ledger.post(tx, {
+        const saleEntryId = await this.ledger.post(tx, {
           branchId: branch.id,
           currency: plan.currency,
           sourceType: 'SUBSCRIPTION_SALE',
@@ -159,6 +161,20 @@ export class SubscriptionsService {
             { account: ACCOUNTS.RECEIVABLES, memberId: member.id, debit: price },
             { account: ACCOUNTS.MEMBERSHIP_REVENUE, credit: price },
           ],
+        });
+        await this.invoices.issueSubscriptionInvoice(tx, {
+          branchId: branch.id,
+          branchCode: branch.code,
+          memberId: member.id,
+          memberNo: member.memberNo,
+          subscriptionId: sub.id,
+          planName: plan.name,
+          currency: plan.currency,
+          issueDate: today,
+          listPrice: plan.price,
+          price,
+          journalEntryId: saleEntryId,
+          createdById: staff.userId,
         });
       }
       await this.audit.record(
@@ -236,8 +252,11 @@ export class SubscriptionsService {
         data: { status: 'CANCELLED', cancelledAt: new Date() },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
-      const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
-      if (sale) await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
+      const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId });
+      if (!creditNote) {
+        const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
+        if (sale) await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
+      }
       await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });

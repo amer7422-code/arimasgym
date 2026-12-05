@@ -6,6 +6,7 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
+import { InvoicesService } from './invoices.service';
 import type { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 
@@ -38,6 +39,7 @@ export class FinanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly invoices: InvoicesService,
     private readonly audit: AuditService,
   ) {}
 
@@ -187,11 +189,12 @@ export class FinanceService {
         },
         include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
       });
+      const allocation = await this.invoices.allocatePayment(tx, staff, payment.id, dto.invoiceId);
       await this.audit.record(
-        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo } },
+        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: dto.invoiceId ?? null } },
         tx,
       );
-      return { ...paymentView(payment), memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
+      return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
     });
   }
 
@@ -203,8 +206,13 @@ export class FinanceService {
       if (!original || !canAccessBranch(staff, original.branchId)) throw new NotFoundException();
       if (original.kind !== 'PAYMENT') throw new BadRequestException('Only a payment can be refunded');
 
-      const already = await tx.payment.aggregate({ where: { refundOfId: paymentId }, _sum: { amount: true } });
-      const refundable = original.amount.minus(already._sum.amount ?? ZERO);
+      const [already, allocated] = await Promise.all([
+        tx.payment.aggregate({ where: { refundOfId: paymentId, kind: 'REFUND' }, _sum: { amount: true } }),
+        tx.paymentAllocation.aggregate({ where: { paymentId, reversedAt: null }, _sum: { amount: true } }),
+      ]);
+      const refundable = original.amount
+        .minus(already._sum.amount ?? ZERO)
+        .minus(allocated._sum.amount ?? ZERO);
       const amount = dto.amount ? toMoney(dto.amount) : refundable;
       if (amount.isZero() || amount.greaterThan(refundable)) {
         throw new ConflictException(`Refund must be between 0.01 and ${fmt(refundable)}`);
@@ -252,6 +260,14 @@ export class FinanceService {
     });
   }
 
+  async allocate(staff: StaffContext, paymentId: string, invoiceId?: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, branchId: true } });
+      if (!payment || !canAccessBranch(staff, payment.branchId)) throw new NotFoundException('Payment not found');
+      return this.invoices.allocatePayment(tx, staff, paymentId, invoiceId);
+    });
+  }
+
   async listPayments(staff: StaffContext, dto: ListPaymentsDto) {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const payments = await this.prisma.payment.findMany({
@@ -272,9 +288,27 @@ export class FinanceService {
   async getPayment(staff: StaffContext, id: string) {
     const p = await this.prisma.payment.findUnique({
       where: { id },
-      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } }, refunds: true },
+      include: {
+        member: { select: { fullName: true, memberNo: true } },
+        branch: { select: { code: true, name: true } },
+        refunds: true,
+        allocations: {
+          where: { reversedAt: null },
+          include: { invoice: { select: { id: true, invoiceNo: true, currency: true } } },
+        },
+      },
     });
     if (!p || !canAccessBranch(staff, p.branchId)) throw new NotFoundException();
-    return { ...paymentView(p), refunds: p.refunds.map((r) => paymentView(r)) };
+    return {
+      ...paymentView(p),
+      refunds: p.refunds.map((r) => paymentView(r)),
+      allocations: p.allocations.map((a) => ({
+        id: a.id,
+        invoiceId: a.invoiceId,
+        invoiceNo: a.invoice.invoiceNo,
+        amount: fmt(a.amount),
+        currency: a.invoice.currency,
+      })),
+    };
   }
 }

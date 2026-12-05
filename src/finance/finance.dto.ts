@@ -20,6 +20,7 @@ export class CollectPaymentDto {
   @Matches(MONEY_PATTERN) amount!: string;
   @IsIn(METHODS) method!: PaymentMethod;
   @IsOptional() @IsUUID() subscriptionId?: string;
+  @IsOptional() @IsUUID() invoiceId?: string;
   @IsOptional() @IsString() @MaxLength(100) reference?: string;
   @IsOptional() @IsString() @MaxLength(500) note?: string;
 }

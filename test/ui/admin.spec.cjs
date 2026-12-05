@@ -85,7 +85,11 @@ function fixtures() {
 }
 
 async function signIn(page, data) {
-  await page.route('**/*', (route) => data.route(route));
+  await page.route('**/*', (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname.startsWith('/admin/')) return route.continue();
+    return data.route(route);
+  });
   await page.goto('/admin/');
   await expect(page.locator('#login-view')).toBeVisible();
   await page.locator('#login-form input[name="login"]').fill('+249900000000');

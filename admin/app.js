@@ -325,6 +325,7 @@
           await api('PATCH', `/members/${id}`, f);
           toast('تم تحديث بيانات العضو');
           await showMember(id);
+          await search('');
         });
       } },
         h('h3', {}, 'تعديل بيانات العضو'),

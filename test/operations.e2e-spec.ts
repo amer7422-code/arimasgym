@@ -438,15 +438,32 @@ describe('gym operations (e2e)', () => {
       const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
       expect(invoices.body).toHaveLength(2);
       const paid = await as(tok.rec1).post('/payments', {
-        memberId: member.body.id, branchId: ids.b1, amount: '35000.00', method: 'CARD',
+        memberId: member.body.id, branchId: ids.b1, amount: '30000.00', method: 'CARD',
       }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
-      expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
+      expect(paid.body).toMatchObject({ unallocatedAmount: '0.00', memberBalance: '0.00', memberBalanceCurrency: 'SDG' });
       const details = await Promise.all(invoices.body.map((invoice: { id: string }) =>
         as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
       ));
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
       await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
+    });
+
+    it('keeps excess payment as member credit without mixing currencies', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو رصيد زائد',
+        phone: '+249916000078',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      const paid = await as(tok.rec1).post('/payments', {
+        memberId: member.body.id, branchId: ids.b1, amount: '35000.00', method: 'CARD',
+      }, idem()).expect(201);
+      expect(paid.body.allocations).toHaveLength(2);
+      expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
+      const details = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
+      expect(details.every((invoice: { outstanding: string }) => invoice.outstanding === '0.00')).toBe(true);
     });
   });
 

@@ -193,8 +193,12 @@ export class MembersService {
     const member = await this.prisma.member.findUnique({ where: { id }, select: { homeBranchId: true } });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const lines = await this.prisma.journalLine.findMany({
-      where: { memberId: id, accountCode: '1100' },
-      include: { entry: { select: { postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
+      where: {
+        memberId: id,
+        accountCode: '1100',
+        ...(staff.branchScope.kind === 'all' ? {} : { entry: { is: { branchId: { in: staff.branchScope.branchIds } } } }),
+      },
+      include: { entry: { select: { branchId: true, postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
       orderBy: { entry: { postedAt: 'asc' } },
     });
     const runningByCurrency = new Map<string, Prisma.Decimal>();
@@ -202,6 +206,7 @@ export class MembersService {
       const running = (runningByCurrency.get(l.entry.currency) ?? new Prisma.Decimal(0)).plus(l.debit).minus(l.credit);
       runningByCurrency.set(l.entry.currency, running);
       return {
+        branchId: l.entry.branchId,
         postedAt: l.entry.postedAt,
         sourceType: l.entry.sourceType,
         sourceId: l.entry.sourceId,

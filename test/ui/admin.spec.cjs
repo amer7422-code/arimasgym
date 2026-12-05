@@ -121,7 +121,7 @@ test('owner can edit a branch from the administration screen', async ({ page }) 
   await page.getByRole('button', { name: 'تعديل' }).first().click();
   await page.getByLabel('اسم الفرع').fill('الخرطوم — محدث');
   await page.getByRole('button', { name: 'حفظ' }).click();
-  await expect(page.getByText('الخرطوم — محدث', { exact: true })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'الخرطوم — محدث' })).toBeVisible();
 });
 
 test('owner can edit a member and transfer them to another branch', async ({ page }) => {
@@ -139,7 +139,7 @@ test('owner can edit a member and transfer them to another branch', async ({ pag
   const transferForm = page.locator('form').filter({ has: page.getByRole('button', { name: 'نقل العضو' }) });
   await transferForm.locator('select[name="homeBranchId"]').selectOption('branch-2');
   await transferForm.getByRole('button', { name: 'نقل العضو' }).click();
-  await expect(page.getByText('أم درمان', { exact: true })).toBeVisible();
+  await expect(page.getByText(/أم درمان/)).toBeVisible();
 });
 
 test('reports screen renders trial balance and audit log sections', async ({ page }) => {

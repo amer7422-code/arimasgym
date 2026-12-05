@@ -85,6 +85,7 @@ function fixtures() {
 }
 
 async function signIn(page, data) {
+  await page.addInitScript(() => { globalThis.sessionStorage?.clear(); globalThis.localStorage?.clear(); });
   page.on('pageerror', (error) => process.stderr.write(`PAGEERROR: ${error.stack || error.message}\\n`));
   page.on('requestfailed', (request) => process.stderr.write(`REQUESTFAILED: ${request.url()} ${request.failure()?.errorText}\\n`));
   page.on('response', (response) => {

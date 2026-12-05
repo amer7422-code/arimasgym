@@ -1,0 +1,359 @@
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
+import { canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { fromDbDate, toDbDate } from '../common/dates';
+import { fmt, ZERO } from '../common/money';
+import { PrismaService } from '../prisma/prisma.service';
+import { ACCOUNTS, LedgerService } from './ledger.service';
+
+type Tx = Prisma.TransactionClient;
+
+type InvoiceWithTotals = Prisma.InvoiceGetPayload<{
+  include: {
+    member: { select: { id: true; memberNo: true; fullName: true; phone: true } };
+    branch: { select: { id: true; code: true; name: true } };
+    allocations: { where: { reversedAt: null }; select: { id: true; paymentId: true; amount: true; createdAt: true } };
+    creditNotes: { select: { id: true; creditNoteNo: true; total: true; createdAt: true } };
+  };
+}>;
+
+@Injectable()
+export class InvoicesService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly ledger: LedgerService,
+    private readonly audit: AuditService,
+  ) {}
+
+  async issueSubscriptionInvoice(
+    tx: Tx,
+    input: {
+      branchId: string;
+      branchCode: string;
+      memberId: string;
+      memberNo: number;
+      subscriptionId: string;
+      planName: string;
+      currency: string;
+      issueDate: string;
+      listPrice: Prisma.Decimal;
+      price: Prisma.Decimal;
+      journalEntryId: string;
+      createdById: string;
+    },
+  ) {
+    if (input.price.isZero()) return null;
+    const discount = input.listPrice.minus(input.price);
+    if (discount.isNegative()) throw new BadRequestException('Invoice discount cannot be negative');
+    const invoiceId = randomUUID();
+    const invoiceNo = await this.nextNumber(tx, input.branchId, input.branchCode, 'invoice', 'INV');
+    const date = toDbDate(input.issueDate);
+    const invoice = await tx.invoice.create({
+      data: {
+        id: invoiceId,
+        invoiceNo,
+        branchId: input.branchId,
+        memberId: input.memberId,
+        source: 'SUBSCRIPTION_SALE',
+        status: 'ISSUED',
+        issueDate: date,
+        dueDate: date,
+        currency: input.currency,
+        subtotal: input.listPrice,
+        discountTotal: discount,
+        taxTotal: ZERO,
+        total: input.price,
+        journalEntryId: input.journalEntryId,
+        createdById: input.createdById,
+        lines: {
+          create: [{
+            id: randomUUID(),
+            lineNo: 1,
+            kind: 'SUBSCRIPTION',
+            description: input.planName,
+            subscriptionId: input.subscriptionId,
+            quantity: new Prisma.Decimal('1.000'),
+            unitPrice: input.listPrice,
+            discount,
+            netAmount: input.price,
+            taxRate: ZERO,
+            taxAmount: ZERO,
+            lineTotal: input.price,
+            revenueAccount: ACCOUNTS.MEMBERSHIP_REVENUE,
+          }],
+        },
+      },
+    });
+    await this.audit.record({
+      action: 'INVOICE_ISSUED',
+      entity: 'invoice',
+      entityId: invoice.id,
+      branchId: input.branchId,
+      data: { invoiceNo, memberId: input.memberId, subscriptionId: input.subscriptionId, total: fmt(input.price), currency: input.currency },
+    }, tx);
+    return invoice;
+  }
+
+  async allocatePayment(
+    tx: Tx,
+    staff: StaffContext,
+    paymentId: string,
+    targetInvoiceId?: string | null,
+  ) {
+    const payment = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
+    const target = targetInvoiceId;
+    let invoiceIds: string[];
+    if (target) {
+      const invoice = await tx.invoice.findUnique({ where: { id: target }, select: { id: true, memberId: true, currency: true, branchId: true } });
+      if (!invoice || !canAccessBranch(staff, invoice.branchId)) throw new NotFoundException('Invoice not found');
+      if (invoice.memberId !== payment.memberId || invoice.currency !== payment.currency) {
+        throw new BadRequestException('Payment and invoice must belong to the same member and currency');
+      }
+      invoiceIds = [invoice.id];
+    } else {
+      const candidates = await tx.invoice.findMany({
+        where: {
+          memberId: payment.memberId,
+          currency: payment.currency,
+          status: 'ISSUED',
+          ...(staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+        },
+        orderBy: [{ dueDate: 'asc' }, { issueDate: 'asc' }, { invoiceNo: 'asc' }],
+        select: { id: true },
+        take: 500,
+      });
+      invoiceIds = candidates.map((row) => row.id);
+    }
+
+    let remaining = payment.amount;
+    const created: { id: string; invoiceId: string; amount: Prisma.Decimal }[] = [];
+    for (const invoiceId of invoiceIds) {
+      if (remaining.isZero()) break;
+      await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${invoiceId}::uuid FOR UPDATE`;
+      const invoice = await tx.invoice.findUnique({
+        where: { id: invoiceId },
+        include: {
+          allocations: { where: { reversedAt: null }, select: { amount: true } },
+          creditNotes: { select: { total: true } },
+        },
+      });
+      if (!invoice || !canAccessBranch(staff, invoice.branchId)) continue;
+      if (invoice.memberId !== payment.memberId || invoice.currency !== payment.currency) continue;
+      const allocated = invoice.allocations.reduce((sum, row) => sum.plus(row.amount), ZERO);
+      const credited = invoice.creditNotes.reduce((sum, row) => sum.plus(row.total), ZERO);
+      const outstanding = invoice.total.minus(credited).minus(allocated);
+      if (!outstanding.greaterThan(0)) continue;
+      const amount = remaining.lessThan(outstanding) ? remaining : outstanding;
+      const allocation = await tx.paymentAllocation.create({
+        data: { id: randomUUID(), paymentId, invoiceId, amount, createdById: staff.userId },
+        select: { id: true, invoiceId: true, amount: true },
+      });
+      created.push(allocation);
+      remaining = remaining.minus(amount);
+    }
+
+    if (target && created.length === 0) throw new ConflictException('The selected invoice has no remaining balance');
+    if (created.length) {
+      await this.audit.record({
+        action: 'PAYMENT_ALLOCATED',
+        entity: 'payment',
+        entityId: paymentId,
+        branchId: payment.branchId,
+        data: { allocations: created.map((row) => ({ invoiceId: row.invoiceId, amount: fmt(row.amount) })), unallocated: fmt(remaining), currency: payment.currency },
+      }, tx);
+    }
+    return { allocations: created.map((row) => ({ id: row.id, invoiceId: row.invoiceId, amount: fmt(row.amount) })), unallocatedAmount: fmt(remaining), currency: payment.currency };
+  }
+
+  async reverseAllocation(staff: StaffContext, allocationId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "payment_allocations" WHERE "id" = ${allocationId}::uuid FOR UPDATE`;
+      const allocation = await tx.paymentAllocation.findUnique({
+        where: { id: allocationId },
+        include: { invoice: true, payment: true },
+      });
+      if (!allocation || !canAccessBranch(staff, allocation.invoice.branchId) || !canAccessBranch(staff, allocation.payment.branchId)) {
+        throw new NotFoundException('Allocation not found');
+      }
+      if (allocation.reversedAt) throw new ConflictException('Allocation is already reversed');
+      const reversed = await tx.paymentAllocation.update({
+        where: { id: allocationId },
+        data: { reversedAt: new Date(), reversedById: staff.userId },
+      });
+      await this.audit.record({
+        action: 'PAYMENT_ALLOCATION_REVERSED',
+        entity: 'payment_allocation',
+        entityId: allocationId,
+        branchId: allocation.payment.branchId,
+        data: { paymentId: allocation.paymentId, invoiceId: allocation.invoiceId, amount: fmt(allocation.amount) },
+      }, tx);
+      return { id: reversed.id, paymentId: reversed.paymentId, invoiceId: reversed.invoiceId, amount: fmt(reversed.amount), reversedAt: reversed.reversedAt };
+    });
+  }
+
+  async creditSubscription(
+    tx: Tx,
+    input: { subscriptionId: string; reason: string; createdById: string },
+  ) {
+    const line = await tx.invoiceLine.findFirst({
+      where: { subscriptionId: input.subscriptionId },
+      include: { invoice: { include: { branch: true } }, creditLines: true },
+    });
+    if (!line) return null; // Legacy subscription: caller keeps the historical journal-reversal path.
+    await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${line.invoiceId}::uuid FOR UPDATE`;
+    const fresh = await tx.invoiceLine.findUnique({
+      where: { id: line.id },
+      include: { invoice: { include: { branch: true } }, creditLines: true },
+    });
+    if (!fresh) throw new NotFoundException('Invoice line not found');
+    if (!fresh.taxAmount.isZero()) throw new ConflictException('Tax-bearing credit notes require a configured tax-account policy');
+    const alreadyCredited = fresh.creditLines.reduce((sum, row) => sum.plus(row.amount), ZERO);
+    const amount = fresh.lineTotal.minus(alreadyCredited);
+    if (!amount.greaterThan(0)) throw new ConflictException('Invoice line is already fully credited');
+
+    const creditNoteId = randomUUID();
+    const creditNoteNo = await this.nextNumber(tx, fresh.invoice.branchId, fresh.invoice.branch.code, 'credit_note', 'CN');
+    const journalEntryId = await this.ledger.post(tx, {
+      branchId: fresh.invoice.branchId,
+      currency: fresh.invoice.currency,
+      sourceType: 'CREDIT_NOTE',
+      sourceId: creditNoteId,
+      memo: `credit note for subscription ${input.subscriptionId}: ${input.reason}`,
+      createdById: input.createdById,
+      lines: [
+        { account: fresh.revenueAccount, debit: amount },
+        { account: ACCOUNTS.RECEIVABLES, memberId: fresh.invoice.memberId, credit: amount },
+      ],
+    });
+    const note = await tx.creditNote.create({
+      data: {
+        id: creditNoteId,
+        creditNoteNo,
+        invoiceId: fresh.invoiceId,
+        reason: input.reason,
+        total: amount,
+        journalEntryId,
+        createdById: input.createdById,
+        lines: { create: [{ id: randomUUID(), invoiceLineId: fresh.id, amount }] },
+      },
+    });
+
+    const allCredits = await tx.creditNote.aggregate({ where: { invoiceId: fresh.invoiceId }, _sum: { total: true } });
+    const available = fresh.invoice.total.minus(allCredits._sum.total ?? ZERO);
+    await this.releaseExcessAllocations(tx, fresh.invoiceId, available, input.createdById);
+    await this.audit.record({
+      action: 'CREDIT_NOTE_ISSUED',
+      entity: 'credit_note',
+      entityId: note.id,
+      branchId: fresh.invoice.branchId,
+      data: { creditNoteNo, invoiceId: fresh.invoiceId, subscriptionId: input.subscriptionId, amount: fmt(amount), reason: input.reason },
+    }, tx);
+    return { id: note.id, creditNoteNo, invoiceId: fresh.invoiceId, amount: fmt(amount), currency: fresh.invoice.currency };
+  }
+
+  private async releaseExcessAllocations(tx: Tx, invoiceId: string, available: Prisma.Decimal, actorId: string) {
+    const rows = await tx.paymentAllocation.findMany({
+      where: { invoiceId, reversedAt: null },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+    });
+    let allocated = rows.reduce((sum, row) => sum.plus(row.amount), ZERO);
+    let excess = allocated.minus(available);
+    if (!excess.greaterThan(0)) return;
+    for (const row of rows) {
+      if (!excess.greaterThan(0)) break;
+      await tx.paymentAllocation.update({
+        where: { id: row.id },
+        data: { reversedAt: new Date(), reversedById: actorId },
+      });
+      const released = row.amount.lessThan(excess) ? row.amount : excess;
+      const retained = row.amount.minus(released);
+      if (retained.greaterThan(0)) {
+        await tx.paymentAllocation.create({
+          data: { id: randomUUID(), paymentId: row.paymentId, invoiceId: row.invoiceId, amount: retained, createdById: actorId },
+        });
+      }
+      excess = excess.minus(released);
+      allocated = allocated.minus(released);
+    }
+    if (excess.greaterThan(0)) throw new ConflictException('Could not release excess invoice allocations');
+  }
+
+  async list(staff: StaffContext, input: { branchId?: string; memberId?: string; from?: string; to?: string }) {
+    if (input.branchId && !canAccessBranch(staff, input.branchId)) throw new NotFoundException();
+    const rows = await this.prisma.invoice.findMany({
+      where: {
+        ...(input.branchId ? { branchId: input.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+        ...(input.memberId ? { memberId: input.memberId } : {}),
+        ...(input.from || input.to ? { issueDate: { ...(input.from ? { gte: toDbDate(input.from) } : {}), ...(input.to ? { lte: toDbDate(input.to) } : {}) } } : {}),
+      },
+      include: {
+        member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
+        branch: { select: { id: true, code: true, name: true } },
+        allocations: { where: { reversedAt: null }, select: { id: true, paymentId: true, amount: true, createdAt: true } },
+        creditNotes: { select: { id: true, creditNoteNo: true, total: true, createdAt: true } },
+      },
+      orderBy: [{ issueDate: 'desc' }, { invoiceNo: 'desc' }],
+      take: 500,
+    });
+    return rows.map((row) => this.view(row));
+  }
+
+  async get(staff: StaffContext, id: string) {
+    const row = await this.prisma.invoice.findUnique({
+      where: { id },
+      include: {
+        member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
+        branch: { select: { id: true, code: true, name: true } },
+        lines: { orderBy: { lineNo: 'asc' } },
+        allocations: { where: { reversedAt: null }, include: { payment: { select: { id: true, receiptNo: true, amount: true, method: true, paidAt: true } } } },
+        creditNotes: { include: { lines: true } },
+      },
+    });
+    if (!row || !canAccessBranch(staff, row.branchId)) throw new NotFoundException();
+    return {
+      ...this.view(row as unknown as InvoiceWithTotals),
+      lines: row.lines.map((line) => ({ id: line.id, lineNo: line.lineNo, kind: line.kind, description: line.description, quantity: fmt(line.quantity), unitPrice: fmt(line.unitPrice), discount: fmt(line.discount), netAmount: fmt(line.netAmount), taxCode: line.taxCode, taxRate: fmt(line.taxRate), taxAmount: fmt(line.taxAmount), lineTotal: fmt(line.lineTotal), revenueAccount: line.revenueAccount, subscriptionId: line.subscriptionId })),
+      creditNotes: row.creditNotes.map((note) => ({ id: note.id, creditNoteNo: note.creditNoteNo, reason: note.reason, total: fmt(note.total), createdAt: note.createdAt, lines: note.lines.map((line) => ({ invoiceLineId: line.invoiceLineId, amount: fmt(line.amount) })) })),
+      allocations: row.allocations.map((allocation) => ({ id: allocation.id, paymentId: allocation.paymentId, receiptNo: allocation.payment.receiptNo, amount: fmt(allocation.amount), method: allocation.payment.method, paidAt: allocation.payment.paidAt })),
+    };
+  }
+
+  private view(row: InvoiceWithTotals) {
+    const allocated = row.allocations.reduce((sum, allocation) => sum.plus(allocation.amount), ZERO);
+    const credited = row.creditNotes.reduce((sum, note) => sum.plus(note.total), ZERO);
+    const outstanding = row.total.minus(allocated).minus(credited);
+    return {
+      id: row.id,
+      invoiceNo: row.invoiceNo,
+      branchId: row.branchId,
+      branch: row.branch,
+      memberId: row.memberId,
+      member: row.member,
+      source: row.source,
+      status: row.status,
+      issueDate: fromDbDate(row.issueDate),
+      dueDate: fromDbDate(row.dueDate),
+      currency: row.currency,
+      subtotal: fmt(row.subtotal),
+      discountTotal: fmt(row.discountTotal),
+      taxTotal: fmt(row.taxTotal),
+      total: fmt(row.total),
+      allocated: fmt(allocated),
+      credited: fmt(credited),
+      outstanding: fmt(outstanding),
+      isSettled: outstanding.lessThanOrEqualTo(0),
+    };
+  }
+
+  private async nextNumber(tx: Tx, branchId: string, branchCode: string, kind: string, prefix: string) {
+    const rows = await tx.$queryRaw<{ n: number }[]>`
+      INSERT INTO "branch_counters" ("branch_id", "kind", "next")
+      VALUES (${branchId}::uuid, ${kind}, 2)
+      ON CONFLICT ("branch_id", "kind") DO UPDATE SET "next" = "branch_counters"."next" + 1
+      RETURNING "next" - 1 AS n`;
+    return `${prefix}-${branchCode}-${String(rows[0].n).padStart(6, '0')}`;
+  }
+}

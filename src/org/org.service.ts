@@ -59,11 +59,13 @@ export class OrgService {
   }
 
   async updateBranch(id: string, dto: UpdateBranchDto) {
-    const before = await this.prisma.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
-    if (!before) throw new NotFoundException();
-    const after = await this.prisma.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
-    await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } });
-    return after;
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
+      if (!before) throw new NotFoundException();
+      const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
+      await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } }, tx);
+      return after;
+    });
   }
 
   // ---------- Staff ----------

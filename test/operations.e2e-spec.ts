@@ -114,6 +114,24 @@ describe('gym operations (e2e)', () => {
       expect(audit).not.toBeNull();
       expect(JSON.stringify(audit)).not.toContain(temp);
     });
+    it('a staff member can change their own password and all old sessions are revoked', async () => {
+      const phone = '+249900000088';
+      const created = await staffWithToken(app, prisma, phone, [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+      const login = (password: string, ip: string) =>
+        http().post('/auth/staff/login').set('X-Forwarded-For', ip).send({ login: phone, password });
+      const first = await login(PASSWORD, '10.7.0.1').expect(200);
+      const nextPassword = 'new-secure-password-88';
+      await as(created.token).post('/auth/password', {
+        currentPassword: PASSWORD,
+        newPassword: nextPassword,
+      }).expect(204);
+      await http().post('/auth/refresh').send({ refreshToken: first.body.refreshToken }).expect(401);
+      await login(PASSWORD, '10.7.0.2').expect(401);
+      await login(nextPassword, '10.7.0.3').expect(200);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'PASSWORD_CHANGED', entityId: created.userId } });
+      expect(audit).not.toBeNull();
+    });
+
   });
 
   describe('members and leads', () => {
@@ -150,6 +168,21 @@ describe('gym operations (e2e)', () => {
       const leads = await as(tok.rec2).get('/leads').expect(200);
       expect(leads.body).toHaveLength(0);
     });
+    it('transfers a member without changing their identity or membership number', async () => {
+      const created = await as(tok.owner).post('/members', {
+        fullName: 'عضو للنقل',
+        phone: '+249916000001',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const before = created.body;
+      const moved = await as(tok.owner).post(`/members/${before.id}/transfer`, { homeBranchId: ids.b2 }).expect(201);
+      expect(moved.body).toMatchObject({ id: before.id, memberNo: before.memberNo, homeBranchId: ids.b2 });
+      await as(tok.rec1).get(`/members/${before.id}`).expect(404);
+      await as(tok.rec2).get(`/members/${before.id}`).expect(200);
+      const audit = await prisma.auditLog.findFirst({ where: { action: 'MEMBER_TRANSFERRED', entityId: before.id } });
+      expect(audit?.data).toEqual({ from: ids.b1, to: ids.b2 });
+    });
+
   });
 
   describe('plans, sales and money', () => {
@@ -179,6 +212,21 @@ describe('gym operations (e2e)', () => {
       expect(again.body.id).toBe(ids.sub1);
       await as(tok.rec1).post('/subscriptions', { ...body, branchId: ids.b2 }, key).expect(422); // same key, other body
       expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
+    });
+
+    it('renews a current membership starting the day after its existing end date', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو تجديد',
+        phone: '+249916000002',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const body = { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 };
+      const first = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
+      const second = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
+      const expectedStart = new Date(`${first.body.endDate}T00:00:00.000Z`);
+      expectedStart.setUTCDate(expectedStart.getUTCDate() + 1);
+      expect(second.body.startDate).toBe(expectedStart.toISOString().slice(0, 10));
+      expect(second.body.endDate).toBeDefined();
     });
 
     it('discounts need discount.apply', async () => {
@@ -348,6 +396,17 @@ describe('gym operations (e2e)', () => {
       const mgr = await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
       expect(mgr.body.branches).toHaveLength(1);
       await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);
+    });
+
+    it('lists expiring subscriptions within the requested window and branch scope', async () => {
+      const all = await as(tok.owner).get('/reports/expiring?days=90').expect(200);
+      expect(all.body.length).toBeGreaterThan(0);
+      expect(all.body.every((row: { endDate: string; branch: string; member: { id: string } }) =>
+        typeof row.endDate === 'string' && typeof row.branch === 'string' && typeof row.member.id === 'string',
+      )).toBe(true);
+      const ownBranch = await as(tok.manager).get('/reports/expiring?days=90').expect(200);
+      expect(ownBranch.body.every((row: { branch: string }) => row.branch === 'KRT1')).toBe(true);
+      await as(tok.manager).get(`/reports/expiring?days=90&branchId=${ids.b2}`).expect(403);
     });
 
     it('import checks every row first and writes nothing on errors', async () => {

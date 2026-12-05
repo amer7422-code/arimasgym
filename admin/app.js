@@ -262,7 +262,7 @@
               d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
               d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
               d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance}` : '')));
-        await loadToday();
+        await loadToday(1);
       });
     }
     const form = h('form', { class: 'row', onsubmit: (ev) => {

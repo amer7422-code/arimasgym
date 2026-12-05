@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-05  
 **Canonical specification:** `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
-**Baseline:** `main @ 24af68ad65157db5ca4bf7f544300bd7c6d229b8`  
+**Baseline at audit start:** `main @ 24af68ad65157db5ca4bf7f544300bd7c6d229b8`  
+**Final status:** PR #6 closed as superseded after selective extraction.  
 **Source PR:** [#6](https://github.com/amer7422-code/arimasgym/pull/6)  
 **Selective candidate:** [#10](https://github.com/amer7422-code/arimasgym/pull/10)  
 **Original PR head:** `28e3d00e5f9171bbf817a10b6b5ba56700cceb7a`
@@ -48,7 +49,7 @@ A selective candidate was created directly from current main. PR #10 contains on
 
 ## 3. Changes selectively extracted
 
-PR #10 is based directly on current main and contains four files:
+PR #10 was based directly on current main and contained four files. It passed full CI and was merged into main as `7ed843d9957d1002ac9af485b94188a5d65a9c73`:
 
 1. `src/reports/reports.controller.ts` — explicit `assertBranch(staff, q.branchId)` for audit-log branch filtering.
 2. `src/org/org.service.ts` — branch update and audit record execute in one Prisma transaction.
@@ -72,7 +73,7 @@ These changes preserve the current ledger implementation and do not introduce sc
 - Selective branch: created from `24af68a`, with four changed files and no schema/migration changes.
 - PR #10: open as draft; GitHub currently reports it mergeable.
 - CI for PR #10: no workflow run has been returned yet. Therefore this candidate is **not verified**.
-- No merge, deployment, production database operation, or changes to the legacy SaaS repository were performed.
+- PR #6 was closed as superseded; selected changes are in main through PR #10. No deployment, production database operation, or changes to the legacy SaaS repository were performed.
 
 ## 6. Next acceptance steps
 

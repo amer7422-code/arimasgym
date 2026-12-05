@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-05  
 **Canonical specification:** `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
-**Current baseline:** `main @ 8dea506a77702a4ddd3972d5b627d9b8a7becb8c`  
+**Current baseline:** `main @ 4f00f6494ec78e1ab45abe5eb4371b9948777769`  
 **Source PR:** [#7](https://github.com/amer7422-code/arimasgym/pull/7)  
 **Original PR head:** `023e9dd4760b0d2370ded0c93b473500901aed8e`  
 **Original base:** `execution/permission-check-2026-12-05 @ 28e3d00e5f9171bbf817a10b6b5ba56700cceb7a`
@@ -13,7 +13,7 @@ Do not merge PR #7 as-is. It is stacked on the old PR #6 branch rather than curr
 
 The original CI run `47498496969` failed in E2E: 49 tests passed and 9 failed. The failures are not nine independent product defects. The first payment test now runs after the newly added FIFO test has already created a card payment, so the expected receipt number is off by one. That assertion aborts before `ids.pay1` is assigned; subsequent refund, cancellation, cash-close and report assertions then cascade with invalid/missing payment state. Separate access/member-app expectations also need to be reconciled against current main and isolated fixtures.
 
-No schema or service change from PR #7 is merged by this report.
+The safe invoice schema/migration was merged through [PR #13](https://github.com/amer7422-code/arimasgym/pull/13) at `9ba761ef724c5a418fc89ca9feeea838113d0fd1`. The runtime service/API integration was selectively ported, corrected and merged through [PR #14](https://github.com/amer7422-code/arimasgym/pull/14) at `4f00f6494ec78e1ab45abe5eb4371b9948777769`. PR #7 itself remains an obsolete stacked branch and must not be merged.
 
 ## 2. File-by-file disposition
 
@@ -60,20 +60,22 @@ No schema or service change from PR #7 is merged by this report.
 
 Run `47498496969` reported 49 passed / 9 failed in E2E. The first observed failure is a stale receipt-number expectation: the added FIFO test creates a card payment before the pre-existing cash-payment test, consuming the first receipt sequence. That aborts the cash test before `ids.pay1` is assigned, explaining later invalid-payment/refund/cancel/cash-close/report failures. The all-branches access and member-app expectations also require fixture isolation and comparison with current main; they must not be “fixed” by copying the old PR #6 cross-currency behavior.
 
-## 4. Porting plan
+## 4. Porting outcome
 
-1. Create a clean branch directly from current main.
-2. Port only schema + migration, then run Prisma validation, empty-DB migration, schema/migration diff and full CI.
-3. Port invoice service and subscription integration in a separate reviewable step; fix repeat allocation and lock ordering.
-4. Port finance collection/refund integration and controller/DTO/permissions.
-5. Rebuild E2E tests from current main plus only PR #7-specific scenarios.
-6. Add concurrency, idempotency, branch-scope, ledger and multi-currency acceptance coverage.
-7. Merge only after CI is green and all financial invariants are reviewed.
+1. Schema + migration were ported through PR #13, including deterministic invoice→payment lock order; CI passed Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, lint, typecheck, build, unit and E2E checks.
+2. Runtime integration was ported through PR #14 from current main, without copying PR #6 inherited attendance/member-app/currency behavior.
+3. Subscription sales now issue immutable invoices in the same transaction as the existing LedgerService journal posting.
+4. Payment collection allocates FIFO or to a requested invoice; manual allocation and reversal endpoints are permission-protected and idempotent.
+5. Refundable amount excludes active allocations; subscription cancellation issues a credit note and releases excess allocations before refund.
+6. Repeat allocation now calculates the remaining amount after active allocations and refunds. Candidate invoices are locked deterministically before the payment; credit-note release follows the same invoice→payment order.
+7. E2E coverage was rebuilt on current main for invoice issuance, allocation, credit-note cancellation, immutability, branch scope, permission denial and excess member credit.
+8. PR #14 CI run `47509578615` passed all jobs. No production migration or legacy backfill was run.
 
-## 5. Verification and boundaries
+## 5. Remaining scope and boundaries
 
-- Original PR #7 CI: failed (49 passed, 9 failed).
-- Current main baseline: `8dea506a77702a4ddd3972d5b627d9b8a7becb8c`.
-- No PR #7 code/schema has been merged.
-- No production migration, backfill, deployment or production database operation was performed.
-- Cross-currency access policy remains unchanged and unresolved.
+- Original PR #7 CI: failed (49 passed, 9 failed); the stacked branch is superseded by PR #13 and PR #14.
+- PR #13 schema-only CI and PR #14 runtime CI both passed on clean branches based on current main.
+- No production migration, legacy backfill, deployment or production database operation was performed.
+- Cross-currency access policy remains unchanged; PR #6's cross-currency denial change was deliberately excluded.
+- Manual invoice/opening-balance issuance, non-subscription credit notes, configured tax-account policy, invoice pagination/print output and frontend invoice screens remain future work.
+- General `invoice.issue` / `credit_note.issue` operations are not implemented by this increment; permission keys must remain documented as planned until real endpoints exist.

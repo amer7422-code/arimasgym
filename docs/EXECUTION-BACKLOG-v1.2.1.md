@@ -60,12 +60,12 @@ flowchart TD
 **Acceptance:** README identifies v1.2.1 as canonical; v1.0 is preserved as archive and explicitly superseded; no competing current master reference.
 
 ## AUD-001 — Reconcile open execution PRs with current main
-**Priority:** P0 · **Status:** IN PROGRESS — PR #6 classified; selective candidate PR #10 open as draft  
+**Priority:** P0 · **Status:** DONE — PR #6/#7/#8 reconciled; accepted work selectively merged; stale source PRs superseded  
 **Dependencies:** DOC-001  
 **Files:** PR #6/#7/#8 diffs; `.github/workflows/ci.yml`; impacted source/test/docs files  
 **APIs/UI:** no new API; PR #6 contains Admin actions and UI tests  
 **Tests:** rerun full CI on rebased candidate; compare changed files and behavior against main  
-**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 was merged as `7ed843d`. PR #11 was merged as `8dea506`. PR #7 is classified in `docs/AUD-001-PR7-RECONCILIATION.md`; it remains unmerged pending clean port, allocation fixes, lock-order review and green CI. AUD-001 remains open for PR #7 and final PR status reconciliation.
+**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 was merged as `7ed843d`; PR #11 as `8dea506`; PR #12 audit report as `5bd838b`; PR #13 invoice schema as `9ba761e`; and PR #14 invoice runtime as `4f00f64`. PR #7's safe schema/runtime work was ported without its stale stacked history. PR #6 residual UI/observability items remain deferred to UI-001 and OPS-OBS-001. Original PR #6/#7/#8 are closed as superseded; their branch history is retained.
 
 ## AUD-002 — Verify working tree and deployment identity
 **Priority:** P1 · **Status:** TODO (not visible through GitHub API)  
@@ -169,22 +169,22 @@ flowchart TD
 # EPIC D — FINANCE: INVOICES, CREDIT NOTES AND ALLOCATIONS
 
 ## FIN-INV-001 — Reconcile and complete invoice implementation candidate
-**Priority:** P1 · **Status:** IN PR #7; not in main  
+**Priority:** P1 · **Status:** CORE IMPLEMENTATION MERGED (PR #13 schema + PR #14 runtime)  
 **Dependencies:** AUD-001, SEC-001, CORE-001  
 **Files:** candidate `prisma/schema.prisma`, new invoice migration, `src/finance/invoices.controller.ts`, `invoices.dto.ts`, `invoices.service.ts`, `finance.service.ts`, `ledger.service.ts`, `subscriptions.service.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** candidate invoice list/detail/issue, payment allocation, credit note; reconcile exact routes before approval  
 **Screens:** invoice list/detail, member financial statement, payment allocation and credit note dialogs (not yet in main)  
 **Tests:** schema migration from empty DB, invoice issuance, existing sale migration/backfill, totals, credit note, allocation, over-allocation, over-credit, same-member/currency, concurrency, idempotency, branch IDOR, ledger reconciliation  
-**Acceptance:** reuse PR #7 rather than recreate; diagnose the nine recorded E2E failures; no duplicate posting; old and new balances reconcile per member/currency; migration is safe and tested; all tests pass on a branch based on current main.
+**Acceptance:** subscription invoices, FIFO/direct allocations, allocation-aware refunds, credit-note cancellation, immutable documents, branch-scoped reads and permission/idempotency checks are implemented on main. CI passed Prisma migration, lint, typecheck, build, unit and E2E. No production migration or historical backfill. Manual invoice/opening-balance issuance, non-subscription credit notes, tax policy, pagination and printable invoice UI remain separate follow-up scope.
 
 ## FIN-INV-002 — Resolve invoice E2E failures and contract disagreements
-**Priority:** P0 for merge readiness · **Status:** TODO / PR #7 has recorded failure  
+**Priority:** P1 · **Status:** PARTIAL — original PR #7 failure root cause documented; clean PR #14 E2E passes; remaining feature contracts listed under FIN-INV-001  
 **Dependencies:** FIN-INV-001  
 **Files:** invoice service, payment service, subscription service, test expectations and fixtures  
 **APIs:** invoice, payment, refund, cash session, report endpoints  
 **Screens:** finance, invoice, member statement  
 **Tests:** reproduce the nine failing E2E cases; classify each as regression, obsolete expectation or implementation defect; add assertions for receipt numbering, access denial, cancellation/refund, cash drawer and report totals  
-**Acceptance:** each failure has a written root cause; behavior matches the approved financial contract; no test is weakened solely to make CI green; full E2E passes.
+**Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
 ## FIN-INV-003 — Invoice and payment allocation UI
 **Priority:** P1 · **Status:** TODO (depends on FIN-INV merge)  
@@ -630,7 +630,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 3. SEC-001 — close branch-scope gaps.
 4. UI-001 — close real Dashboard action gaps using PR #6 work.
 5. CORE-002/003/004/005 — complete current core lifecycle and controls.
-6. FIN-INV-001/002 — complete invoice candidate and resolve E2E failures.
+6. FIN-INV-001/002 — subscription invoice/allocation core merged; continue remaining invoice coverage and contract gaps.
 7. API-001/002 — publish real API contracts and consistent errors.
 8. UI-002/003 — screen map and frontend ADR.
 9. EVT-001/002 and NOT-001 — event and notification foundations.

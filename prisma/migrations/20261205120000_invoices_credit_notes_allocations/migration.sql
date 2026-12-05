@@ -172,9 +172,6 @@ BEGIN
   IF p."member_id" <> i."member_id" OR p."currency" <> i."currency" THEN
     RAISE EXCEPTION 'payment and invoice must belong to the same member and currency' USING ERRCODE = '23514';
   END IF;
-  IF p."invoice_id" IS NOT NULL AND p."invoice_id" <> i."id" THEN
-    RAISE EXCEPTION 'payment target invoice does not match allocation' USING ERRCODE = '23514';
-  END IF;
   SELECT COALESCE(SUM("amount"), 0) INTO payment_allocated FROM "payment_allocations"
     WHERE "payment_id" = p."id" AND "reversed_at" IS NULL;
   SELECT COALESCE(SUM("amount"), 0) INTO payment_refunded FROM "payments"

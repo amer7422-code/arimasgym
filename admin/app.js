@@ -152,8 +152,13 @@
   $('#logout').addEventListener('click', async () => {
     const token = sessionStorage.getItem(REFRESH_KEY);
     sessionStorage.removeItem(REFRESH_KEY);
-    if (token) await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: token }) });
-    showLogin();
+    try {
+      if (token) await fetch('/auth/logout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refreshToken: token }) });
+    } catch {
+      // Local logout must still complete when the network is unavailable.
+    } finally {
+      showLogin();
+    }
   });
 
   const TABS = [
@@ -161,6 +166,7 @@
     { id: 'members', label: 'الأعضاء', perm: 'member.read', render: renderMembers },
     { id: 'leads', label: 'العملاء المحتملون', perm: 'lead.manage', render: renderLeads },
     { id: 'cash', label: 'الصندوق والمدفوعات', perm: 'payment.collect', render: renderCash },
+    { id: 'invoices', label: 'الفواتير', perm: 'invoice.read', render: renderInvoices },
     { id: 'reports', label: 'التقارير', perm: 'report.view', render: renderReports },
     { id: 'import', label: 'استيراد', perm: 'import.run', render: renderImport },
     { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
@@ -273,14 +279,20 @@
   async function renderMembers() {
     const results = h('div');
     const detail = h('div');
-    async function search(q) {
-      const data = await api('GET', `/members?pageSize=50&q=${encodeURIComponent(q || '')}`);
-      results.replaceChildren(
-        h('p', { class: 'muted' }, `${data.total} عضو`),
-        h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
-          h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
-            h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code))))));
+    let currentQuery = '';
+    async function search(q, page = 1) {
+      currentQuery = q || '';
+      const data = await api('GET', `/members?branchId=${state.branchId}&page=${page}&pageSize=50&q=${encodeURIComponent(currentQuery)}`);
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+      const table = h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
+        h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
+          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code)))));
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages}`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page + 1)) }, 'التالي') : null);
+      results.replaceChildren(h('p', { class: 'muted' }, `${data.total} عضو في هذا الفرع`), table, pager);
     }
 
     async function showMember(id) {
@@ -484,9 +496,9 @@
     const out = h('div', { class: 'stack' });
     async function load(from, to) {
       const [s, expiring, debtors] = await Promise.all([
-        api('GET', `/reports/summary?from=${from}&to=${to}`),
-        api('GET', '/reports/expiring?days=7'),
-        api('GET', '/reports/debtors'),
+        api('GET', `/reports/summary?from=${from}&to=${to}&branchId=${state.branchId}`),
+        api('GET', `/reports/expiring?days=7&branchId=${state.branchId}`),
+        api('GET', `/reports/debtors?branchId=${state.branchId}`),
       ]);
       const kpi = (label, value) => h('div', { class: 'kpi' }, label, h('b', {}, value));
       out.replaceChildren(
@@ -555,7 +567,7 @@
         h('form', { class: 'stack', onsubmit: (ev) => {
           ev.preventDefault();
           const f = formData(ev.target);
-          const body = { name: f.name, durationDays: Number(f.durationDays), price: f.price, access: f.access };
+          const body = { name: f.name, durationDays: Number(f.durationDays), price: f.price, access: f.access, ...(f.branchId ? { branchId: f.branchId } : {}) };
           if (f.sessions) body.sessions = Number(f.sessions);
           if (f.access === 'SELECTED_BRANCHES') body.allowedBranchIds = [...ev.target.querySelectorAll('input[name=allowed]:checked')].map((i) => i.value);
           busy(ev.submitter, async () => { await api('POST', '/plans', body); toast('أُضيفت الخطة'); go('admin'); });
@@ -565,13 +577,14 @@
             h('label', {}, 'المدة بالأيام', h('input', { name: 'durationDays', type: 'number', min: 1, value: 30, required: true })),
             h('label', {}, 'عدد الجلسات (اختياري)', h('input', { name: 'sessions', type: 'number', min: 1 })),
             h('label', {}, 'السعر', h('input', { name: 'price', required: true, inputmode: 'decimal' })),
+            h('label', {}, 'الفرع (اتركه عاماً لكل الفروع)', h('select', { name: 'branchId' }, h('option', { value: '' }, 'عام'), state.branches.map((b) => h('option', { value: b.id }, b.name)))),
             h('label', {}, 'الوصول', h('select', { name: 'access' }, Object.entries(accessText).map(([k, v]) => h('option', { value: k }, v))))),
           h('fieldset', {}, h('legend', {}, 'الفروع (لخيار فروع محددة)'), state.branches.map((b) => h('label', { class: 'row' }, h('input', { type: 'checkbox', name: 'allowed', value: b.id }), b.name))),
           h('button', { type: 'submit' }, 'إضافة خطة'))));
     }
     if (can('staff.manage')) {
       const staff = await api('GET', '/staff');
-      const roles = ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'];
+      const roles = state.me.roles.includes('OWNER') ? ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'] : ['RECEPTIONIST', 'TRAINER', 'KIOSK'];
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الموظفون'),
         h('table', {}, h('tbody', {}, staff.map((u) => h('tr', {},
           h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, u.phone),

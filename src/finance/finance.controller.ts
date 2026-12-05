@@ -3,6 +3,7 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
+import { AllocatePaymentDto } from './invoices.dto';
 import { FinanceService } from './finance.service';
 
 @Controller('cash-sessions')
@@ -48,6 +49,14 @@ export class PaymentsController {
   @RequirePermission('payment.collect')
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.finance.getPayment(staff, id);
+  }
+
+  @Post(':id/allocations')
+  @HttpCode(HttpStatus.OK)
+  @Idempotent()
+  @RequirePermission('payment.allocate')
+  allocate(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AllocatePaymentDto) {
+    return this.finance.allocate(staff, id, dto.invoiceId);
   }
 
   @Post(':id/refund')

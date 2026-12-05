@@ -143,6 +143,7 @@ export class FinanceService {
     const amount = toMoney(dto.amount);
     if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
     return this.prisma.$transaction(async (tx) => {
+      let targetInvoiceId = dto.invoiceId;
       const [branch, member] = await Promise.all([
         tx.branch.findUnique({ where: { id: dto.branchId } }),
         tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, fullName: true, memberNo: true, homeBranchId: true } }),
@@ -150,8 +151,43 @@ export class FinanceService {
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
       if (dto.subscriptionId) {
-        const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId }, select: { memberId: true } });
-        if (sub?.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');
+        const sub = await tx.subscription.findUnique({
+          where: { id: dto.subscriptionId },
+          select: { memberId: true, currency: true, soldAtBranchId: true },
+        });
+        if (!sub || sub.memberId !== member.id) throw new BadRequestException('Subscription does not belong to this member');
+        if (!canAccessBranch(staff, sub.soldAtBranchId)) throw new NotFoundException('Subscription not found');
+        if (sub.currency !== branch.currency) {
+          throw new BadRequestException('Subscription currency must match the collecting branch currency');
+        }
+        if (dto.invoiceId) {
+          const invoice = await tx.invoice.findUnique({
+            where: { id: dto.invoiceId },
+            select: { memberId: true, currency: true, branchId: true, lines: { select: { subscriptionId: true } } },
+          });
+          if (!invoice || !canAccessBranch(staff, invoice.branchId)) throw new NotFoundException('Invoice not found');
+          if (
+            invoice.memberId !== member.id ||
+            invoice.currency !== branch.currency ||
+            !invoice.lines.some((line) => line.subscriptionId === dto.subscriptionId)
+          ) {
+            throw new BadRequestException('Invoice must belong to the selected subscription, member and collecting currency');
+          }
+        } else {
+          // A subscription-linked payment targets that subscription's invoice only.
+          // It must not silently FIFO-allocate to another subscription's invoice.
+          const subscriptionInvoice = await tx.invoice.findFirst({
+            where: {
+              memberId: member.id,
+              currency: branch.currency,
+              status: 'ISSUED',
+              lines: { some: { subscriptionId: dto.subscriptionId } },
+            },
+            orderBy: [{ issueDate: 'asc' }, { invoiceNo: 'asc' }],
+            select: { id: true },
+          });
+          targetInvoiceId = subscriptionInvoice?.id;
+        }
       }
       const session =
         dto.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: branch.id, closedAt: null } }) : null;
@@ -189,9 +225,13 @@ export class FinanceService {
         },
         include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
       });
-      const allocation = await this.invoices.allocatePayment(tx, staff, payment.id, dto.invoiceId);
+      const allocation = targetInvoiceId
+        ? await this.invoices.allocatePayment(tx, staff, payment.id, targetInvoiceId)
+        : dto.subscriptionId
+          ? { allocations: [], unallocatedAmount: fmt(amount), currency: branch.currency }
+          : await this.invoices.allocatePayment(tx, staff, payment.id);
       await this.audit.record(
-        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: dto.invoiceId ?? null } },
+        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: targetInvoiceId ?? null } },
         tx,
       );
       return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };

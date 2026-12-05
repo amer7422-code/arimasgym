@@ -1,18 +1,19 @@
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  
-**Baseline after fixes:** `main @ 1fa85bbaec4fa7958de1e3fbd179348d8414ffa0`  
+**Baseline before this follow-up:** `main @ 13442d8b64561d96824f899b1bf7ce6963a0cc7c`  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result
 
 The controller/service audit covered the current operational endpoints for attendance, authentication, cash sessions, payments, invoices, payment allocations, health, imports, member app, members, leads, branches, staff, reports, audit logs, plans and subscriptions.
 
-Three concrete branch-scope disclosure/write gaps were fixed and merged:
+Four concrete branch-scope disclosure/write gaps were fixed across the prior work and this follow-up:
 
 1. **Plan listing:** when `GET /plans` omitted `branchId`, branch-scoped staff previously received branch-specific plans from every branch. It now returns global plans plus plans for branches in the caller's scope. Explicit `branchId` is still checked.
 2. **Staff listing:** `GET /staff` previously filtered users by an in-scope assignment but returned every assignment for those users, exposing other-branch role/assignment details. Nested assignments are now filtered to the caller's branch scope.
 3. **Payment collection:** `POST /payments` previously checked the payment branch but did not check the member's home branch. A branch-scoped cashier could post a payment for a member outside their scope if they knew the member UUID. The service now returns 404 unless the member's home branch is in scope.
+4. **Member statement:** `GET /members/:id/statement` previously checked only the member's home branch, then returned all receivable journal lines from every branch. It now returns only journal lines whose journal-entry branch is in the caller's scope; OWNER retains consolidated all-branch visibility. Each row includes `branchId` so the scope is explicit.
 
 ## 2. Merged changes and verification
 
@@ -20,6 +21,7 @@ Three concrete branch-scope disclosure/write gaps were fixed and merged:
 |---|---|---|
 | [#16](https://github.com/amer7422-code/arimasgym/pull/16) | Default plan listing scope + staff assignment field scope | Merged as `dd64d2080fd9ccafe958cc5027fb2ab4604634c6` |
 | [#17](https://github.com/amer7422-code/arimasgym/pull/17) | Payment collection member-home-branch scope | Merged as `1fa85bbaec4fa7958de1e3fbd179348d8414ffa0` |
+| Follow-up PR (this branch) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Pending CI/merge |
 
 Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
@@ -35,9 +37,9 @@ Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 mig
 |---|---|---|
 | `POST/GET /check-ins` | `assertBranch` on branch; kiosk/reception permission | Scoped. Cross-branch member evaluation is an intentional access-control workflow; data returned to kiosk should remain minimal. |
 | `GET/POST /cash-sessions`, close | permission + branch assertion or resource `canAccessBranch` | Scoped. |
-| `GET/POST /payments`, detail, allocation, refund | permission + payment branch checks; collection now also checks member home branch | Scoped after PR #17. |
+| `GET/POST /payments`, detail, allocation, refund | permission + payment/member/subscription/invoice branch checks; linked subscription currency and invoice relationship are validated before writes | Scoped after PR #17 and this follow-up. |
 | `GET /invoices`, detail, allocation reversal | invoice/payment branch checks and query-scope filtering | Scoped. |
-| `GET /members`, detail, statement; create/update/transfer | home-branch scope; explicit target-branch assertion on create/transfer | Scoped under the home-branch member-ownership model. |
+| `GET /members`, detail, statement; create/update/transfer | home-branch scope; explicit target-branch assertion on create/transfer; statement ledger lines additionally filtered by journal-entry branch | Scoped. Owner sees consolidated entries; branch staff see only their branch-scope entries. |
 | `GET/POST/PATCH /leads`, follow-up, conversion | lead branch checked; conversion delegates to member creation, which asserts target home branch | Scoped. |
 | `GET /branches`; branch create/update | list filtered to scope; branch mutation permission is owner-only | Scoped. |
 | `GET/POST/PATCH /staff`, assignments, password reset, enable/disable | list and nested assignments filtered; mutations use `loadManageable` and `checkGrantable` | Scoped after PR #16. |
@@ -48,18 +50,16 @@ Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 mig
 | `/member/*` | member token audience; memberId comes from authenticated member token, not request body | Own-member scope. |
 | `/auth/*`, `/health/*` | staff/member auth separation; health routes intentionally public | Not branch-scoped by design. |
 
-## 4. Explicit policy decisions still required
+## 4. Policy decisions resolved by this follow-up
 
-These are not silently changed by SEC-001:
-
-1. **Consolidated member statement:** `MembersService.statement` checks that the caller can access the member's home branch, then returns that member's receivable ledger lines across branches, grouped by currency. This matches the current centralized member-account model, but the product owner must explicitly confirm that a home-branch manager may see the member's consolidated cross-branch financial history.
-2. **Cross-branch attendance:** kiosks/reception in an authorized branch can evaluate a member from another home branch to decide whether their subscription permits entry. Keep the response limited to the information needed for access decisions; do not turn this into unrestricted member search.
-3. **Payment linked to subscription:** collection now validates member home-branch scope and payment branch scope. The optional `subscriptionId` currently verifies that the subscription belongs to the member, but does not explicitly require the subscription's sold branch/currency to match the collecting branch. Add a separate FIN-INV decision/test so cross-branch collection cannot silently create credit in one currency while leaving an invoice outstanding in another.
+1. **Consolidated member statement:** OWNER may view the full member receivable ledger across all branches. Staff with limited branch scope see only journal lines whose journal-entry branch is within their scope. The member's home branch must also be within scope. Running balances are recalculated over the visible rows, separately per currency. This avoids disclosing another branch's financial activity to a branch manager.
+2. **Payment linked to subscription:** the linked subscription must belong to the selected member, its sold-at branch must be within the caller's branch scope, and its currency must match the collecting branch currency. If both `subscriptionId` and `invoiceId` are supplied, the invoice must belong to the same member, have the collecting currency, and contain a line for that subscription. A mismatch is rejected before journal/payment creation. Cross-branch collection in the same currency is allowed only when the caller is authorized for the member home branch, collecting branch and subscription sold-at branch; no foreign-exchange conversion is implied.
+3. **Cross-branch attendance:** kiosks/reception in an authorized branch can evaluate a member from another home branch to decide whether their subscription permits entry. Keep the response limited to the information needed for access decisions; do not turn this into unrestricted member search.
 4. **No RLS:** database row-level security is not present. Every new controller/service must continue to use the central scope helpers and negative E2E tests; do not add tenant_id or imply database-enforced branch isolation.
 
 ## 5. Remaining acceptance work
 
 - Review every new endpoint against this table before merge.
-- Add an API-level branch-scope matrix test as routes expand.
-- Resolve the consolidated statement and cross-branch payment/subscription policy before implementing cross-branch finance workflows.
+- Add an API-level branch-scope matrix test as routes expand; the payment/subscription currency and member-statement negative cases are added in this follow-up.
+- Add a complete endpoint × role × branch-scope matrix test as the remaining route inventory is expanded.
 - Keep UI branch selectors informational only; backend scope remains authoritative.

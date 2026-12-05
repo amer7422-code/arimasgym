@@ -436,6 +436,30 @@ describe('gym operations (e2e)', () => {
       for (const row of statement.body) statementByCurrency.set(row.currency, row.balance);
       expect(statementByCurrency.get('SDG')).toBe('15000.00');
       expect(statementByCurrency.get('USD')).toBe('100.00');
+
+      // Branch-scoped staff can see only ledger lines posted in their own branch scope.
+      const managerStatement = await as(tok.manager).get(`/members/${member.body.id}/statement`).expect(200);
+      expect(managerStatement.body.length).toBeGreaterThan(0);
+      expect(managerStatement.body.every((row: { branchId: string; currency: string }) =>
+        row.branchId === ids.b1 && row.currency === 'SDG')).toBe(true);
+
+      const invoices = await as(tok.owner).get(`/invoices?memberId=${member.body.id}`).expect(200);
+      const usdInvoice = invoices.body.find((invoice: { currency: string }) => invoice.currency === 'USD');
+      expect(usdInvoice).toBeDefined();
+      const paymentCountBeforeInvalidLinks = await prisma.payment.count({ where: { memberId: member.body.id } });
+
+      // A subscription in USD cannot be attached to a payment posted in an SDG branch.
+      await as(tok.owner).post('/payments', {
+        memberId: member.body.id, branchId: ids.b1, amount: '10.00', method: 'CARD', subscriptionId: usdSale.body.id,
+      }, idem()).expect(400);
+
+      // An SDG subscription cannot be paired with an invoice from the member's USD subscription.
+      await as(tok.owner).post('/payments', {
+        memberId: member.body.id, branchId: ids.b1, amount: '10.00', method: 'CARD',
+        subscriptionId: sdgSale.body.id, invoiceId: usdInvoice.id,
+      }, idem()).expect(400);
+      expect(await prisma.payment.count({ where: { memberId: member.body.id } })).toBe(paymentCountBeforeInvalidLinks);
+
       const debtors = await as(tok.owner).get('/reports/debtors').expect(200);
       const debts = debtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
       expect(debts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]).sort())
@@ -472,6 +496,44 @@ describe('gym operations (e2e)', () => {
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
       await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(403);
       await as(tok.accountant).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
+    });
+
+    it('subscription-linked payment allocates only to the matching subscription invoice', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو ربط الدفعة بالاشتراك',
+        phone: '+249916000079',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const first = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id, planId: ids.monthly, branchId: ids.b1,
+      }, idem()).expect(201);
+      const second = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id, planId: ids.monthly, branchId: ids.b1,
+      }, idem()).expect(201);
+      const firstInvoice = await prisma.invoice.findFirstOrThrow({
+        where: { lines: { some: { subscriptionId: first.body.id } } },
+        select: { id: true },
+      });
+      const secondInvoice = await prisma.invoice.findFirstOrThrow({
+        where: { lines: { some: { subscriptionId: second.body.id } } },
+        select: { id: true },
+      });
+
+      const paid = await as(tok.rec1).post('/payments', {
+        memberId: member.body.id,
+        branchId: ids.b1,
+        amount: '15000.00',
+        method: 'CARD',
+        subscriptionId: second.body.id,
+      }, idem()).expect(201);
+
+      expect(paid.body.allocations).toEqual([
+        expect.objectContaining({ invoiceId: secondInvoice.id, amount: '15000.00' }),
+      ]);
+      const firstDetail = await as(tok.rec1).get(`/invoices/${firstInvoice.id}`).expect(200);
+      const secondDetail = await as(tok.rec1).get(`/invoices/${secondInvoice.id}`).expect(200);
+      expect(firstDetail.body.outstanding).toBe('15000.00');
+      expect(secondDetail.body.outstanding).toBe('0.00');
     });
 
     it('keeps excess payment as member credit without mixing currencies', async () => {

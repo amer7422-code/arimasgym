@@ -3,8 +3,8 @@ import { IsOptional, IsUUID, Length, Matches, IsString } from 'class-validator';
 export class ListInvoicesDto {
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsUUID() memberId?: string;
-  @IsOptional() @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) from?: string;
-  @IsOptional() @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) to?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) to?: string;
 }
 
 export class AllocatePaymentDto {

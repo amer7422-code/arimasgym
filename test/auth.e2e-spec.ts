@@ -113,6 +113,35 @@ describe('staff auth and branch scope (e2e)', () => {
     await http().post('/auth/refresh').send({ refreshToken: ownerTokens.refreshToken, role: 'OWNER' }).expect(400);
   });
 
+  it('returns a stable error envelope with the request correlation id', async () => {
+    const requestId = 'api-error-test-123';
+    const unauthorized = await http()
+      .get('/auth/me')
+      .set('X-Request-Id', requestId)
+      .expect(401);
+    expect(unauthorized.headers['x-request-id']).toBe(requestId);
+    expect(unauthorized.body).toMatchObject({
+      statusCode: 401,
+      code: 'UNAUTHORIZED',
+      message: 'Unauthorized',
+      error: 'Unauthorized',
+      path: '/auth/me',
+      method: 'GET',
+      requestId,
+    });
+    expect(Number.isNaN(Date.parse(unauthorized.body.timestamp))).toBe(false);
+
+    const validation = await http()
+      .post('/auth/refresh')
+      .set('X-Request-Id', 'api-validation-123')
+      .send({ refreshToken: ownerTokens.refreshToken, role: 'OWNER' })
+      .expect(400);
+    expect(validation.body.code).toBe('VALIDATION_ERROR');
+    expect(Array.isArray(validation.body.message)).toBe(true);
+    expect(validation.body.details).toEqual(validation.body.message);
+    expect(validation.body.requestId).toBe('api-validation-123');
+  });
+
   it('refresh rotates; reusing a spent token revokes the whole session', async () => {
     const first = await http().post('/auth/refresh').send({ refreshToken: ownerTokens.refreshToken }).expect(200);
     expect(first.body.refreshToken).not.toBe(ownerTokens.refreshToken);

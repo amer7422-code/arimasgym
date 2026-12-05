@@ -5955,7 +5955,7 @@
         },
         "x-idempotency": "required",
         "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services",
-        "description": "If subscriptionId is supplied, the subscription must belong to the member, its sold-at branch must be in caller scope, and its currency must match the collecting branch. If invoiceId is also supplied, that invoice must be for the same member, currency and subscription."
+        "description": "If subscriptionId is supplied, the subscription must belong to the member, its sold-at branch must be in caller scope, and its currency must match the collecting branch. If invoiceId is also supplied, that invoice must be for the same member, currency and subscription. Without invoiceId, allocation targets only the linked subscription invoice (never FIFO to another subscription); if no invoice exists, the payment remains unallocated."
       },
       "get": {
         "operationId": "get_payments",

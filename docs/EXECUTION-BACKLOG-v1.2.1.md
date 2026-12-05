@@ -182,8 +182,8 @@ flowchart TD
 **Dependencies:** FIN-INV-001, SEC-001
 **Files:** `src/finance/finance.service.ts`, `src/finance/invoices.service.ts`, `test/operations.e2e-spec.ts`
 **APIs:** `POST /payments`, `POST /payments/:id/allocations`, invoice detail
-**Tests:** subscription belongs to member; sold-at branch is in caller scope; collecting branch currency equals subscription/invoice currency; when invoiceId is supplied it must reference the selected subscription; mismatches rejected without journal/payment/receipt side effects; allocation stays branch-scoped and idempotent
-**Acceptance:** linked subscription currency equals collecting branch currency; caller is authorized for subscription sold-at branch; optional invoice belongs to same member/currency/subscription; cross-branch same-currency collection is allowed only when all involved branches are in caller scope; no FX conversion is implied.
+**Tests:** subscription belongs to member; sold-at branch is in caller scope; collecting branch currency equals subscription/invoice currency; when invoiceId is supplied it must reference the selected subscription; without invoiceId allocation targets only that subscription invoice; mismatches rejected without journal/payment/receipt side effects; allocation stays branch-scoped and idempotent
+**Acceptance:** linked subscription currency equals collecting branch currency; caller is authorized for subscription sold-at branch; optional invoice belongs to same member/currency/subscription; no-invoiceId subscription-linked payment cannot FIFO-allocate to another subscription; cross-branch same-currency collection is allowed only when all involved branches are in caller scope; no FX conversion is implied.
 
 ## FIN-INV-002 — Resolve invoice E2E failures and contract disagreements
 **Priority:** P1 · **Status:** PARTIAL — original PR #7 failure root cause documented; clean PR #14 E2E passes; remaining feature contracts listed under FIN-INV-001  

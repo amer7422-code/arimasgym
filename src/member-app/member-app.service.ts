@@ -96,17 +96,19 @@ export class MemberAppService {
     const member = await this.prisma.member.findUniqueOrThrow({
       where: { id: memberId },
       include: {
-        homeBranch: { select: { name: true, timezone: true } },
+        homeBranch: { select: { name: true, timezone: true, currency: true } },
         subscriptions: { where: { status: { not: 'CANCELLED' } }, include: { plan: { select: { name: true } } }, orderBy: { endDate: 'desc' }, take: 10 },
       },
     });
     const today = todayIn(member.homeBranch.timezone);
+    const balance = await this.ledger.memberBalance(memberId, member.homeBranch.currency);
     return {
       memberNo: member.memberNo,
       fullName: member.fullName,
       phone: member.phone,
       homeBranch: member.homeBranch.name,
-      balance: fmt(await this.ledger.memberBalance(memberId)),
+      balance: fmt(balance),
+      balanceCurrency: member.homeBranch.currency,
       subscriptions: member.subscriptions.map((s) => ({
         planName: s.plan.name,
         startDate: fromDbDate(s.startDate),

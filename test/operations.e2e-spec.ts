@@ -375,5 +375,36 @@ describe('gym operations (e2e)', () => {
       const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
       expect(logs.body).toHaveLength(1);
     });
+    it('keeps member balances, statements and debtor reports separate by currency', async () => {
+      const usdBranch = await as(tok.owner).post('/branches', { code: 'USD1', name: 'USD branch', currency: 'USD' }).expect(201);
+      const usdPlan = await as(tok.owner).post('/plans', {
+        branchId: usdBranch.body.id, name: 'USD monthly', durationDays: 30, price: '100.00', currency: 'USD', access: 'HOME_BRANCH',
+      }).expect(201);
+      const member = await as(tok.owner).post('/members', {
+        fullName: 'Multi-currency member', phone: '+249917000001', homeBranchId: ids.b1,
+      }).expect(201);
+      const sdgSale = await as(tok.owner).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      const usdSale = await as(tok.owner).post('/subscriptions', { memberId: member.body.id, planId: usdPlan.body.id, branchId: usdBranch.body.id }, idem()).expect(201);
+      expect(sdgSale.body).toMatchObject({ balance: '15000.00', balanceCurrency: 'SDG' });
+      expect(usdSale.body).toMatchObject({ balance: '100.00', balanceCurrency: 'USD' });
+      const details = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
+      expect(details.body).toMatchObject({ balance: '15000.00', balanceCurrency: 'SDG' });
+      const statement = await as(tok.owner).get(`/members/${member.body.id}/statement`).expect(200);
+      const statementByCurrency = new Map<string, string>();
+      for (const row of statement.body) statementByCurrency.set(row.currency, row.balance);
+      expect(statementByCurrency.get('SDG')).toBe('15000.00');
+      expect(statementByCurrency.get('USD')).toBe('100.00');
+      const debtors = await as(tok.owner).get('/reports/debtors').expect(200);
+      const debts = debtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
+      expect(debts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]).sort())
+        .toEqual([['SDG', '15000.00'], ['USD', '100.00']]);
+      const paid = await as(tok.owner).post('/payments', {
+        memberId: member.body.id, branchId: usdBranch.body.id, amount: '125.00', method: 'CARD',
+      }, idem()).expect(201);
+      expect(paid.body).toMatchObject({ memberBalance: '-25.00', memberBalanceCurrency: 'USD' });
+      const after = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
+      expect(after.body.balance).toBe('15000.00');
+    });
+
   });
 });

@@ -100,7 +100,7 @@ export class AttendanceService {
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
           select: { id: true },
         }),
-        this.ledger.memberBalance(member.id, tx),
+        this.ledger.memberBalance(member.id, branch.currency, tx),
         tx.subscription.findMany({
           where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
         }),
@@ -132,6 +132,7 @@ export class AttendanceService {
       return this.view(d, {
         member,
         balance: fmt(balance),
+        balanceCurrency: branch.currency,
         subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
       });
     });

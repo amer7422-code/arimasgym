@@ -1,6 +1,7 @@
 import { Type } from 'class-transformer';
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Max, MaxLength, Min } from 'class-validator';
 import type { Gender, LeadStatus, MemberStatus } from '@prisma/client';
+import { PaginationDto } from '../common/pagination';
 
 export class CreateMemberDto {
   @IsString() @Length(2, 120) fullName!: string;
@@ -62,7 +63,7 @@ export class ConvertLeadDto {
   @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
 }
 
-export class ListLeadsDto {
+export class ListLeadsDto extends PaginationDto {
   @IsOptional() @IsIn(LEAD_STATUSES) status?: LeadStatus;
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsIn(['true', 'false']) due?: string;

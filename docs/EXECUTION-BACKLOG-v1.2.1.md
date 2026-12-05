@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ da7cf616aeee2ff4694a45afa93b3b5d80769d8e` (API-001 branch starts from this main commit)  
+**Baseline:** `main @ 13442d8b64561d96824f899b1bf7ce6963a0cc7c` (SEC-001 follow-up branch starts from this main commit)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -80,13 +80,13 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** PARTIAL — PR #16 and #17 merged; member-statement and cross-branch finance policies remain  
+**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17 merged; this follow-up scopes member statements and validates linked-subscription payment currency/linkage; CI pending  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
 **Screens:** all existing Admin tabs and administration forms  
 **Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role  
-**Acceptance:** current endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. Both passed full CI. Remaining cross-branch member-statement and subscription-payment currency policies require explicit decisions; no RLS is claimed.
+**Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. This follow-up limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes. CI and route-wide matrix coverage remain pending; no RLS is claimed.
 
 ## SEC-002 — Formalize permission matrix and permission tests
 **Priority:** P1 · **Status:** PARTIAL  
@@ -178,12 +178,12 @@ flowchart TD
 **Acceptance:** subscription invoices, FIFO/direct allocations, allocation-aware refunds, credit-note cancellation, immutable documents, branch-scoped reads and permission/idempotency checks are implemented on main. CI passed Prisma migration, lint, typecheck, build, unit and E2E. No production migration or historical backfill. Manual invoice/opening-balance issuance, non-subscription credit notes, tax policy, pagination and printable invoice UI remain separate follow-up scope.
 
 ## FIN-INV-003 — Validate linked-subscription payment branch and currency
-**Priority:** P1 · **Status:** TODO — policy/contract decision required
+**Priority:** P1 · **Status:** IN PROGRESS — implementation and negative E2E cases added in SEC-001 follow-up; CI pending
 **Dependencies:** FIN-INV-001, SEC-001
 **Files:** `src/finance/finance.service.ts`, `src/finance/invoices.service.ts`, `test/operations.e2e-spec.ts`
 **APIs:** `POST /payments`, `POST /payments/:id/allocations`, invoice detail
-**Tests:** subscription belongs to member; collecting branch currency equals subscription/invoice currency; cross-branch same-currency policy; mismatched currency rejected without journal/payment/receipt side effects; allocation stays branch-scoped and idempotent
-**Acceptance:** no payment can be linked to a subscription in a different currency without an explicit conversion workflow; cross-branch collection behavior is documented and tested; ledger and invoice outstanding reconcile.
+**Tests:** subscription belongs to member; sold-at branch is in caller scope; collecting branch currency equals subscription/invoice currency; when invoiceId is supplied it must reference the selected subscription; mismatches rejected without journal/payment/receipt side effects; allocation stays branch-scoped and idempotent
+**Acceptance:** linked subscription currency equals collecting branch currency; caller is authorized for subscription sold-at branch; optional invoice belongs to same member/currency/subscription; cross-branch same-currency collection is allowed only when all involved branches are in caller scope; no FX conversion is implied.
 
 ## FIN-INV-002 — Resolve invoice E2E failures and contract disagreements
 **Priority:** P1 · **Status:** PARTIAL — original PR #7 failure root cause documented; clean PR #14 E2E passes; remaining feature contracts listed under FIN-INV-001  
@@ -217,7 +217,7 @@ flowchart TD
 # EPIC E — API CONTRACTS AND DEVELOPER EXPERIENCE
 
 ## API-001 — Publish OpenAPI from actual controllers
-**Priority:** P1 · **Status:** IN PROGRESS — implementation-derived OpenAPI 3.1 route/request contract and controller drift checker authored; CI verification pending
+**Priority:** P1 · **Status:** DONE — PR #21 merged as `13442d8`; OpenAPI 3.1 for 63 routes and CI drift checker pass
 **Dependencies:** SEC-001, FIN-INV-001
 **Files:** `docs/openapi.json`, `docs/API-CONTRACT-CATALOG.md`, `scripts/verify-openapi-routes.cjs`, `package.json`, `.github/workflows/ci.yml`, actual DTOs/controllers
 **APIs:** all 63 routes discovered from current NestJS controller decorators on baseline `da7cf616`
@@ -639,7 +639,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 4. UI-001 — close remaining Dashboard action gaps using current-main APIs; PR #19 delivered member and invoice workflows.
 5. CORE-002/003/004/005 — complete current core lifecycle and controls.
 6. FIN-INV-001/002 — subscription invoice/allocation core merged; continue remaining invoice coverage and contract gaps.
-7. API-001 — implementation-derived OpenAPI and route/auth drift guard (in progress); then API-002 error/pagination contracts.
+7. API-001 — implementation-derived OpenAPI and route/auth drift guard. **DONE**; proceed to API-002 error/pagination contracts after SEC-001.
 8. UI-002/003 — screen map and frontend ADR.
 9. EVT-001/002 and NOT-001 — event and notification foundations.
 10. MOB-M-001/002 then MOB-S-001/002 — mobile clients.

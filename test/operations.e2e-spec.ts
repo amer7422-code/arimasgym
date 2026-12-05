@@ -446,7 +446,8 @@ describe('gym operations (e2e)', () => {
         as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
       ));
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
-      await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
+      await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(403);
+      await as(tok.accountant).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
     });
 
     it('keeps excess payment as member credit without mixing currencies', async () => {

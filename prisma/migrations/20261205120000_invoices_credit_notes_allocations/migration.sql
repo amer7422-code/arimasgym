@@ -249,10 +249,10 @@ CREATE OR REPLACE FUNCTION validate_credit_note_line_limit() RETURNS trigger AS 
 DECLARE
   line_invoice_id UUID;
   note_invoice_id UUID;
-  line_total NUMERIC(12,2);
+  sum_sum_credit_line_sum NUMERIC(12,2);
   credited NUMERIC(12,2);
 BEGIN
-  SELECT "invoice_id", "line_total" INTO line_invoice_id, line_total
+  SELECT "invoice_id", "line_total" INTO line_invoice_id, source_line_total
     FROM "invoice_lines" WHERE "id" = NEW."invoice_line_id" FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'invoice line not found' USING ERRCODE = '23503'; END IF;
   SELECT "invoice_id" INTO note_invoice_id FROM "credit_notes" WHERE "id" = NEW."credit_note_id";
@@ -263,7 +263,7 @@ BEGIN
     FROM "credit_note_lines" cnl
     JOIN "credit_notes" cn ON cn."id" = cnl."credit_note_id"
     WHERE cnl."invoice_line_id" = NEW."invoice_line_id";
-  IF credited + NEW."amount" > line_total THEN
+  IF credited + NEW."amount" > source_line_total THEN
     RAISE EXCEPTION 'credit note exceeds source invoice line total' USING ERRCODE = '23514';
   END IF;
   RETURN NEW;
@@ -280,7 +280,7 @@ DECLARE
   line_subtotal NUMERIC(12,2);
   line_discount NUMERIC(12,2);
   line_tax NUMERIC(12,2);
-  line_total NUMERIC(12,2);
+  sum_sum_credit_line_sum NUMERIC(12,2);
   line_count BIGINT;
 BEGIN
   IF TG_TABLE_NAME = 'invoices' THEN target_id := NEW."id"; ELSE target_id := NEW."invoice_id"; END IF;
@@ -288,10 +288,10 @@ BEGIN
   IF NOT FOUND THEN RETURN NULL; END IF;
   SELECT COUNT(*), COALESCE(SUM(ROUND("quantity" * "unit_price", 2)), 0),
          COALESCE(SUM("discount"), 0), COALESCE(SUM("tax_amount"), 0), COALESCE(SUM("line_total"), 0)
-    INTO line_count, line_subtotal, line_discount, line_tax, line_total
+    INTO line_count, line_subtotal, line_discount, line_tax, sum_line_total
     FROM "invoice_lines" WHERE "invoice_id" = target_id;
   IF line_count = 0 OR header."subtotal" <> line_subtotal OR header."discount_total" <> line_discount
-     OR header."tax_total" <> line_tax OR header."total" <> line_total THEN
+     OR header."tax_total" <> line_tax OR header."total" <> sum_line_total THEN
     RAISE EXCEPTION 'invoice header totals do not match invoice lines' USING ERRCODE = '23514';
   END IF;
   RETURN NULL;
@@ -306,15 +306,15 @@ CREATE OR REPLACE FUNCTION validate_credit_note_header_total() RETURNS trigger A
 DECLARE
   target_id UUID;
   header credit_notes%ROWTYPE;
-  line_total NUMERIC(12,2);
+  sum_sum_credit_line_sum NUMERIC(12,2);
   line_count BIGINT;
 BEGIN
   IF TG_TABLE_NAME = 'credit_notes' THEN target_id := NEW."id"; ELSE target_id := NEW."credit_note_id"; END IF;
   SELECT * INTO header FROM "credit_notes" WHERE "id" = target_id;
   IF NOT FOUND THEN RETURN NULL; END IF;
-  SELECT COUNT(*), COALESCE(SUM("amount"), 0) INTO line_count, line_total
+  SELECT COUNT(*), COALESCE(SUM("amount"), 0) INTO line_count, credit_line_sum
     FROM "credit_note_lines" WHERE "credit_note_id" = target_id;
-  IF line_count = 0 OR header."total" <> line_total THEN
+  IF line_count = 0 OR header."total" <> sum_line_total THEN
     RAISE EXCEPTION 'credit note total does not match its lines' USING ERRCODE = '23514';
   END IF;
   RETURN NULL;

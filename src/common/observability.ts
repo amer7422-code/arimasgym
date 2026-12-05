@@ -30,7 +30,7 @@ export function requestLogMiddleware(req: Request, res: Response, next: NextFunc
       status,
       durationMs: Number(process.hrtime.bigint() - startedAt) / 1_000_000,
     };
-    process.stdout.write(`${JSON.stringify(record)}\\n`);
+    process.stdout.write(`${JSON.stringify(record)}\n`);
   });
   next();
 }
@@ -58,7 +58,7 @@ export class StructuredExceptionsFilter extends BaseExceptionFilter {
         status,
         error: { name: errorName, ...(code ? { code } : {}) },
       };
-      process.stderr.write(`${JSON.stringify(record)}\\n`);
+      process.stderr.write(`${JSON.stringify(record)}\n`);
     }
     super.catch(exception, host);
   }

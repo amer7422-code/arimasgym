@@ -231,7 +231,7 @@ export class FinanceService {
           ? { allocations: [], unallocatedAmount: fmt(amount), currency: branch.currency }
           : await this.invoices.allocatePayment(tx, staff, payment.id);
       await this.audit.record(
-        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: dto.invoiceId ?? null } },
+        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: targetInvoiceId ?? null } },
         tx,
       );
       return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };

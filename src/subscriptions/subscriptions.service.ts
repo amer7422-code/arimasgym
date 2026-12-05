@@ -171,7 +171,7 @@ export class SubscriptionsService {
         },
         tx,
       );
-      return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, tx)) };
+      return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, plan.currency, tx)), balanceCurrency: plan.currency };
     });
   }
 
@@ -241,7 +241,7 @@ export class SubscriptionsService {
       await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
-    return { ...this.view(updated, today), balance: fmt(await this.ledger.memberBalance(sub.memberId)) };
+    return { ...this.view(updated, today), balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };
   }
 
   private async load(staff: StaffContext, id: string) {

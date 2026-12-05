@@ -6,13 +6,13 @@
 |---|---|---|---|---|---|---|---|
 | AUTH-07 | تغيير كلمة المرور الذاتية | زر كلمة المرور في لوحة الويب | `POST /auth/password` | Auth / `users`, `refresh_tokens`, `audit_logs` | جلسة الموظف نفسه | `operations.e2e-spec.ts` | CI verified على فرع التنفيذ |
 | IAM-10 | تغيير دور وفرع الموظف | الإدارة > الموظفون > تعديل | `PUT /staff/:id/assignments` | Org / `staff_assignments` | `staff.manage` مع قواعد المنح | `operations.e2e-spec.ts` | CI verified على فرع التنفيذ |
-| ORG-15 | تعديل/إيقاف فرع | الإدارة > الفروع > تعديل | `PATCH /branches/:id` | Org / `branches`, `audit_logs` | `branch.manage` | `operations.e2e-spec.ts` | واجهة واختبار على فرع التنفيذ؛ غير منشور |
-| MEM-17 | تعديل ملف العضو | الأعضاء > تفاصيل العضو > تعديل | `PATCH /members/:id` | Members / `members`, `audit_logs` | `member.write` + نطاق الفرع | `operations.e2e-spec.ts` | واجهة واختبار على فرع التنفيذ؛ غير منشور |
-| MEM-18 | نقل العضو بين الفروع | الأعضاء > تفاصيل العضو > نقل | `POST /members/:id/transfer` | Members / `members`, `audit_logs`, ledger read | `member.write` + فرعا المصدر والهدف ضمن النطاق | `operations.e2e-spec.ts` | واجهة واختبار على فرع التنفيذ؛ غير منشور |
+| ORG-15 | تعديل/إيقاف فرع | الإدارة > الفروع > تعديل | `PATCH /branches/:id` | Org / `branches`, `audit_logs` | `branch.manage` | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | CI + Browser E2E verified على فرع التنفيذ؛ غير منشور |
+| MEM-17 | تعديل ملف العضو | الأعضاء > تفاصيل العضو > تعديل | `PATCH /members/:id` | Members / `members`, `audit_logs` | `member.write` + نطاق الفرع | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | CI + Browser E2E verified على فرع التنفيذ؛ غير منشور |
+| MEM-18 | نقل العضو بين الفروع | الأعضاء > تفاصيل العضو > نقل | `POST /members/:id/transfer` | Members / `members`, `audit_logs`, ledger read | `member.write` + فرعا المصدر والهدف ضمن النطاق | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | CI + Browser E2E verified على فرع التنفيذ؛ غير منشور |
 | SUB-23 | تجديد الاشتراك بعد الحالي | الأعضاء > الاشتراكات | `POST /subscriptions` | Subscriptions / `subscriptions`, `journal_entries`, `journal_lines` | `subscription.sell` + Idempotency-Key | `operations.e2e-spec.ts` | CI verified على فرع التنفيذ |
 | RPT-39 | تقرير الاشتراكات المنتهية | التقارير > تنتهي خلال 7 أيام | `GET /reports/expiring` | Reports / `subscriptions`, `members`, `branches` | `report.view` + نطاق الفرع | `operations.e2e-spec.ts` | CI verified على فرع التنفيذ |
-| RPT-41 | ميزان المراجعة | التقارير > ميزان المراجعة | `GET /reports/trial-balance` | Reports / `journal_entries`, `journal_lines` | `report.view` | `operations.e2e-spec.ts` | واجهة موجودة على فرع التنفيذ؛ غير منشور |
-| AUD-43 | عرض سجل التدقيق | التقارير > سجل التدقيق | `GET /audit-logs` | Audit / `audit_logs` | `audit.read` + نطاق الفرع | `operations.e2e-spec.ts` | واجهة موجودة على فرع التنفيذ؛ اختبار نطاق الفرع مضاف |
+| RPT-41 | ميزان المراجعة | التقارير > ميزان المراجعة | `GET /reports/trial-balance` | Reports / `journal_entries`, `journal_lines` | `report.view` | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | واجهة وBrowser E2E verified على فرع التنفيذ؛ غير منشور |
+| AUD-43 | عرض سجل التدقيق | التقارير > سجل التدقيق | `GET /audit-logs` | Audit / `audit_logs` | `audit.read` + نطاق الفرع | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | واجهة وBrowser E2E verified على فرع التنفيذ؛ غير منشور |
 
 ## قواعد الربط
 

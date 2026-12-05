@@ -332,7 +332,10 @@
       const statement = h('div');
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance)),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ` ${m.balanceCurrency}`),
+        h('div', { class: 'row' },
+          can('member.write') ? h('button', { type: 'button', class: 'ghost', onclick: () => editMember(m) }, 'تعديل بيانات العضو') : null,
+          can('member.write') && state.branches.length > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => transferMember(m) }, 'نقل إلى فرع آخر') : null),
         h('h3', {}, 'الاشتراكات'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),
         sell, pay,
@@ -344,6 +347,56 @@
         }) }, 'كشف الحساب'),
         statement));
       detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function editMember(m) {
+      const form = h('form', { class: 'stack card', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        busy(ev.submitter, async () => {
+          await api('PATCH', `/members/${m.id}`, f);
+          toast('تم تحديث بيانات العضو');
+          await showMember(m.id);
+        });
+      } },
+        h('h3', {}, 'تعديل بيانات العضو'),
+        h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true, minlength: 2, value: m.fullName })),
+        h('label', {}, 'الهاتف', h('input', { name: 'phone', required: true, value: m.phone, dir: 'ltr' })),
+        h('label', {}, 'الجنس', h('select', { name: 'gender' },
+          h('option', { value: '', selected: !m.gender }, '—'),
+          h('option', { value: 'MALE', selected: m.gender === 'MALE' }, 'ذكر'),
+          h('option', { value: 'FEMALE', selected: m.gender === 'FEMALE' }, 'أنثى'))),
+        h('label', {}, 'تاريخ الميلاد', h('input', { name: 'birthDate', type: 'date', value: m.birthDate || '' })),
+        h('label', {}, 'جهة اتصال الطوارئ', h('input', { name: 'emergencyContactName', value: m.emergencyContactName || '' })),
+        h('label', {}, 'هاتف الطوارئ', h('input', { name: 'emergencyContactPhone', value: m.emergencyContactPhone || '', dir: 'ltr' })),
+        h('label', {}, 'ملاحظات', h('textarea', { name: 'notes', rows: 3 }, m.notes || '')),
+        h('label', {}, 'الحالة', h('select', { name: 'status' },
+          h('option', { value: 'ACTIVE', selected: m.status === 'ACTIVE' }, 'نشط'),
+          h('option', { value: 'INACTIVE', selected: m.status === 'INACTIVE' }, 'غير نشط'),
+          h('option', { value: 'BLOCKED', selected: m.status === 'BLOCKED' }, 'محظور'))),
+        h('div', { class: 'row' }, h('button', { type: 'submit' }, 'حفظ التعديلات'), h('button', { type: 'button', class: 'ghost', onclick: () => showMember(m.id) }, 'إلغاء')));
+      detail.replaceChildren(form);
+    }
+
+    function transferMember(m) {
+      const targets = state.branches.filter((b) => b.id !== m.homeBranchId);
+      if (!targets.length) { toast('لا يوجد فرع آخر ضمن صلاحياتك', true); return; }
+      const form = h('form', { class: 'stack card', onsubmit: (ev) => {
+        ev.preventDefault();
+        const f = formData(ev.target);
+        const target = targets.find((b) => b.id === f.homeBranchId);
+        if (!target || !confirm(`تأكيد نقل العضو إلى ${target.name}؟`)) return;
+        busy(ev.submitter, async () => {
+          await api('POST', `/members/${m.id}/transfer`, { homeBranchId: target.id });
+          toast('تم نقل العضو إلى الفرع الجديد');
+          await showMember(m.id);
+        });
+      } },
+        h('h3', {}, 'نقل العضو إلى فرع آخر'),
+        h('p', { class: 'muted' }, `الفرع الحالي: ${m.homeBranch.name}`),
+        h('label', {}, 'الفرع الجديد', h('select', { name: 'homeBranchId', required: true }, targets.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)))),
+        h('div', { class: 'row' }, h('button', { type: 'submit' }, 'تأكيد النقل'), h('button', { type: 'button', class: 'ghost', onclick: () => showMember(m.id) }, 'إلغاء')));
+      detail.replaceChildren(form);
     }
 
     function subActions(s, memberId) {

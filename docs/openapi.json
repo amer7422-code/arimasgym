@@ -3,7 +3,7 @@
   "info": {
     "title": "ARIMAS GYM Operational API",
     "version": "main-da7cf616",
-    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs and auth metadata are modeled. Response DTOs remain explicitly broad until dedicated response contracts are introduced. The route/auth drift check runs in CI."
+    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs and auth metadata are modeled. Response DTOs remain explicitly broad until dedicated response contracts are introduced. The route/auth drift check runs in CI. Global runtime: ValidationPipe transforms inputs, strips no unknown fields (unknown fields are rejected), and applies whitelist validation. Default throttling is 300 requests/minute/IP; selected auth and OTP routes have stricter limits. All monetary values are decimal strings. No tenant_id model exists."
   },
   "servers": [
     {
@@ -152,7 +152,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "x-branch-scope": "Not branch-scoped at controller boundary; service behavior must be reviewed separately"
       }
     },
     "/health/live": {
@@ -257,7 +258,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "x-branch-scope": "Not branch-scoped at controller boundary; service behavior must be reviewed separately"
       }
     },
     "/health/ready": {
@@ -372,7 +374,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "x-branch-scope": "Not branch-scoped at controller boundary; service behavior must be reviewed separately"
       }
     },
     "/auth/staff/login": {
@@ -383,9 +386,7 @@
           "Authentication"
         ],
         "x-auth-mode": "public",
-        "x-required-permissions": [
-          ""
-        ],
+        "x-required-permissions": [],
         "parameters": [],
         "responses": {
           "200": {
@@ -490,7 +491,8 @@
             }
           }
         },
-        "x-rate-limit": "5 requests per minute per IP"
+        "x-rate-limit": "5 requests per minute per IP",
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
       }
     },
     "/auth/refresh": {
@@ -606,7 +608,8 @@
             }
           }
         },
-        "x-rate-limit": "30 requests per minute per IP"
+        "x-rate-limit": "30 requests per minute per IP",
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
       }
     },
     "/auth/logout": {
@@ -714,7 +717,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
       }
     },
     "/auth/password": {
@@ -827,7 +831,8 @@
             }
           }
         },
-        "x-rate-limit": "5 requests per minute per IP"
+        "x-rate-limit": "5 requests per minute per IP",
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
       }
     },
     "/auth/me": {
@@ -936,7 +941,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
       }
     },
     "/member/auth/otp/request": {
@@ -1052,7 +1058,8 @@
             }
           }
         },
-        "x-rate-limit": "5 requests per minute per IP"
+        "x-rate-limit": "5 requests per minute per IP",
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/auth/otp/verify": {
@@ -1168,7 +1175,8 @@
             }
           }
         },
-        "x-rate-limit": "10 requests per minute per IP"
+        "x-rate-limit": "10 requests per minute per IP",
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/auth/refresh": {
@@ -1284,7 +1292,8 @@
             }
           }
         },
-        "x-rate-limit": "30 requests per minute per IP"
+        "x-rate-limit": "30 requests per minute per IP",
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/auth/logout": {
@@ -1392,7 +1401,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/me": {
@@ -1501,7 +1511,8 @@
           {
             "MemberBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/me/qr": {
@@ -1610,7 +1621,8 @@
           {
             "MemberBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/member/me/visits": {
@@ -1719,7 +1731,8 @@
           {
             "MemberBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Member identity scope: token resolves the authenticated member; no caller-supplied branch selector"
       }
     },
     "/branches": {
@@ -1838,7 +1851,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Returns only branches visible to the authenticated staff member"
       },
       "post": {
         "operationId": "post_branches",
@@ -1957,7 +1971,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Owner-only organization operation; branch visibility is enforced by backend authorization"
       }
     },
     "/branches/{id}": {
@@ -2088,7 +2103,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Owner-only organization operation; branch visibility is enforced by backend authorization"
       }
     },
     "/staff": {
@@ -2199,7 +2215,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       },
       "post": {
         "operationId": "post_staff",
@@ -2318,7 +2335,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/staff/{userId}": {
@@ -2449,7 +2467,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/staff/{userId}/password": {
@@ -2580,7 +2599,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/staff/{userId}/assignments": {
@@ -2711,7 +2731,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/staff/{userId}/disable": {
@@ -2832,7 +2853,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/staff/{userId}/enable": {
@@ -2953,7 +2975,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
       }
     },
     "/plans": {
@@ -3081,7 +3104,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Global plans plus plans for visible/requested branches"
       },
       "post": {
         "operationId": "post_plans",
@@ -3200,7 +3224,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Owner-only plan management; branch links validated by service"
       }
     },
     "/plans/{id}": {
@@ -3331,7 +3356,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Owner-only plan management; branch links validated by service"
       }
     },
     "/subscriptions": {
@@ -3466,7 +3492,8 @@
             }
           }
         },
-        "x-idempotency": "required"
+        "x-idempotency": "required",
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
       }
     },
     "/subscriptions/{id}": {
@@ -3587,7 +3614,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
       }
     },
     "/subscriptions/{id}/freeze": {
@@ -3718,7 +3746,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
       }
     },
     "/subscriptions/{id}/unfreeze": {
@@ -3839,7 +3868,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
       }
     },
     "/subscriptions/{id}/cancel": {
@@ -3970,7 +4000,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
       }
     },
     "/members": {
@@ -4118,7 +4149,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       },
       "post": {
         "operationId": "post_members",
@@ -4237,7 +4269,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/members/{id}": {
@@ -4358,7 +4391,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       },
       "patch": {
         "operationId": "patch_members_id",
@@ -4487,7 +4521,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/members/{id}/transfer": {
@@ -4618,7 +4653,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/members/{id}/statement": {
@@ -4739,7 +4775,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/leads": {
@@ -4878,7 +4915,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       },
       "post": {
         "operationId": "post_leads",
@@ -4997,7 +5035,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/leads/{id}": {
@@ -5128,7 +5167,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/leads/{id}/follow-ups": {
@@ -5259,7 +5299,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/leads/{id}/convert": {
@@ -5391,7 +5432,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
       }
     },
     "/cash-sessions": {
@@ -5521,7 +5563,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/cash-sessions/open": {
@@ -5642,7 +5685,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/cash-sessions/{id}/close": {
@@ -5773,7 +5817,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/payments": {
@@ -5908,7 +5953,8 @@
             }
           }
         },
-        "x-idempotency": "required"
+        "x-idempotency": "required",
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       },
       "get": {
         "operationId": "get_payments",
@@ -6054,7 +6100,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/payments/{id}": {
@@ -6175,7 +6222,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/payments/{id}/allocations": {
@@ -6319,7 +6367,8 @@
             }
           }
         },
-        "x-idempotency": "required"
+        "x-idempotency": "required",
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/payments/{id}/refund": {
@@ -6463,7 +6512,8 @@
             }
           }
         },
-        "x-idempotency": "required"
+        "x-idempotency": "required",
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/payment-allocations/{id}/reverse": {
@@ -6597,7 +6647,8 @@
             "StaffBearer": []
           }
         ],
-        "x-idempotency": "required"
+        "x-idempotency": "required",
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/invoices": {
@@ -6745,7 +6796,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/invoices/{id}": {
@@ -6866,7 +6918,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
       }
     },
     "/check-ins": {
@@ -6987,7 +7040,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Required branchId is checked against staff branch scope; access decisions are recorded for that branch"
       },
       "get": {
         "operationId": "get_check_ins",
@@ -7116,7 +7170,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope; access decisions are recorded for that branch"
       }
     },
     "/reports/summary": {
@@ -7255,7 +7310,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
       }
     },
     "/reports/expiring": {
@@ -7385,7 +7441,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
       }
     },
     "/reports/debtors": {
@@ -7506,7 +7563,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
       }
     },
     "/reports/trial-balance": {
@@ -7627,7 +7685,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Report branchId is checked against staff branch scope; omitted branch means all branches visible to caller"
       }
     },
     "/audit-logs": {
@@ -7766,7 +7825,8 @@
           {
             "StaffBearer": []
           }
-        ]
+        ],
+        "x-branch-scope": "Audit rows are filtered by staff branch scope; explicit branchId outside scope is forbidden"
       }
     },
     "/imports/members": {
@@ -7887,7 +7947,8 @@
               }
             }
           }
-        }
+        },
+        "x-branch-scope": "Import branchId must be within staff branch scope"
       }
     }
   },

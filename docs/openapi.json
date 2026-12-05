@@ -3,7 +3,7 @@
   "info": {
     "title": "ARIMAS GYM Operational API",
     "version": "main-da7cf616",
-    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs and auth metadata are modeled. Response DTOs remain explicitly broad until dedicated response contracts are introduced. The route/auth drift check runs in CI. Global runtime: ValidationPipe transforms inputs, strips no unknown fields (unknown fields are rejected), and applies whitelist validation. Default throttling is 300 requests/minute/IP; selected auth and OTP routes have stricter limits. All monetary values are decimal strings. No tenant_id model exists."
+    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs and auth metadata are modeled. Response DTOs remain explicitly broad until dedicated response contracts are introduced. The route/auth drift check runs in CI. Global runtime: ValidationPipe transforms inputs, strips no unknown fields (unknown fields are rejected), and applies whitelist validation. Default throttling is 300 requests/minute/IP; selected auth and OTP routes have stricter limits. All monetary values are decimal strings. No tenant_id model exists. Errors use a stable request-correlated envelope with machine-readable code and preserve the legacy statusCode/message/error keys."
   },
   "servers": [
     {
@@ -7971,9 +7971,24 @@
     "schemas": {
       "Error": {
         "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "statusCode",
+          "code",
+          "message",
+          "error",
+          "timestamp",
+          "path",
+          "method",
+          "requestId"
+        ],
         "properties": {
           "statusCode": {
             "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable category such as VALIDATION_ERROR, UNAUTHORIZED, FORBIDDEN, NOT_FOUND, CONFLICT, RATE_LIMITED or INTERNAL_SERVER_ERROR"
           },
           "message": {
             "oneOf": [
@@ -7990,6 +8005,29 @@
           },
           "error": {
             "type": "string"
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "path": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "details": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Present for DTO validation failures; mirrors the message array"
           }
         }
       },

@@ -1,6 +1,7 @@
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { join } from 'node:path';
+import { ApiExceptionFilter } from './common/api-exception.filter';
 import { requestContextMiddleware } from './common/request-context';
 import type { AppEnv } from './config/env';
 
@@ -31,5 +32,6 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   });
   app.enableCors({ origin: env.corsOrigins, credentials: false });
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalFilters(new ApiExceptionFilter());
   app.enableShutdownHooks();
 }

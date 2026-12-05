@@ -544,6 +544,52 @@
     return h('div', { class: 'stack' }, box, h('div', { class: 'card' }, h('h2', {}, 'مدفوعات اليوم'), payList));
   }
 
+  // ---------- Invoices ----------
+  async function renderInvoices() {
+    const list = h('div');
+    const detail = h('div');
+    async function showInvoice(id) {
+      const invoice = await api('GET', `/invoices/${id}`);
+      detail.replaceChildren(h('div', { class: 'card stack' },
+        h('div', { class: 'row' },
+          h('h2', {}, invoice.invoiceNo),
+          h('button', { type: 'button', class: 'ghost', onclick: () => { detail.replaceChildren(); load(); } }, 'رجوع للفواتير')),
+        h('p', {}, `العضو: ${invoice.member.memberNo} — ${invoice.member.fullName} · ${invoice.branch.name}`),
+        h('p', {}, `التاريخ: ${invoice.issueDate} · الحالة: ${invoice.status}`),
+        h('div', { class: 'kpis' },
+          h('div', { class: 'kpi' }, 'الإجمالي', h('b', {}, money(invoice.total), ` ${invoice.currency}`)),
+          h('div', { class: 'kpi' }, 'المخصص', h('b', {}, money(invoice.allocated))),
+          h('div', { class: 'kpi' }, 'الإشعارات الدائنة', h('b', {}, money(invoice.credited))),
+          h('div', { class: 'kpi' }, 'المتبقي', h('b', {}, money(invoice.outstanding)))),
+        h('h3', {}, 'بنود الفاتورة'),
+        h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الوصف'), h('th', {}, 'الكمية'), h('th', {}, 'السعر'), h('th', {}, 'الإجمالي'))),
+          h('tbody', {}, invoice.lines.map((line) => h('tr', {}, h('td', {}, line.description), h('td', {}, line.quantity), h('td', {}, money(line.unitPrice)), h('td', {}, money(line.lineTotal)))))),
+        h('h3', {}, 'الدفعات المخصصة'),
+        invoice.allocations.length ? h('table', {}, h('tbody', {}, invoice.allocations.map((allocation) => h('tr', {},
+          h('td', {}, allocation.receiptNo), h('td', {}, allocation.method), h('td', {}, fmtTime(allocation.paidAt)), h('td', {}, money(allocation.amount), ` ${invoice.currency}`))))) : h('p', { class: 'muted' }, 'لا توجد دفعات مخصصة'),
+        h('h3', {}, 'الإشعارات الدائنة'),
+        invoice.creditNotes.length ? h('table', {}, h('tbody', {}, invoice.creditNotes.map((note) => h('tr', {},
+          h('td', {}, note.creditNoteNo), h('td', {}, note.reason), h('td', {}, money(note.total), ` ${invoice.currency}`))))) : h('p', { class: 'muted' }, 'لا توجد إشعارات دائنة')));
+      detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    async function load() {
+      const rows = await api('GET', `/invoices?branchId=${state.branchId}`);
+      list.replaceChildren(
+        rows.length ? h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'رقم الفاتورة'), h('th', {}, 'العضو'), h('th', {}, 'التاريخ'), h('th', {}, 'الإجمالي'), h('th', {}, 'المتبقي'), h('th', {}, 'العملة'))),
+          h('tbody', {}, rows.map((invoice) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showInvoice(invoice.id), onkeydown: (ev) => ev.key === 'Enter' && showInvoice(invoice.id) },
+            h('td', { class: 'num' }, invoice.invoiceNo),
+            h('td', {}, `${invoice.member.memberNo} — ${invoice.member.fullName}`),
+            h('td', {}, invoice.issueDate),
+            h('td', {}, money(invoice.total)),
+            h('td', {}, money(invoice.outstanding)),
+            h('td', {}, invoice.currency))))) : h('p', { class: 'muted' }, 'لا توجد فواتير لهذا الفرع'));
+      if (rows.length === 500) list.append(h('p', { class: 'muted' }, 'يعرض النظام أول 500 فاتورة؛ يلزم نطاق تاريخ أضيق عند تجاوز هذا العدد.'));
+    }
+    await load();
+    return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, h('h2', {}, `فواتير ${branch().name}`), list), detail);
+  }
+
   // ---------- Reports ----------
   async function renderReports() {
     const out = h('div', { class: 'stack' });

@@ -21,7 +21,8 @@
     "prisma:validate": "prisma validate",
     "prisma:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate",
-    "start:server": "node dist/main"
+    "start:server": "node dist/main",
+    "api:verify": "node scripts/verify-openapi-routes.cjs"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

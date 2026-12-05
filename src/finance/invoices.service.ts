@@ -102,22 +102,22 @@ export class InvoicesService {
     paymentId: string,
     targetInvoiceId?: string | null,
   ) {
-    const payment = await tx.payment.findUnique({ where: { id: paymentId } });
-    if (!payment || payment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
+    const initialPayment = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!initialPayment || initialPayment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
     const target = targetInvoiceId;
     let invoiceIds: string[];
     if (target) {
       const invoice = await tx.invoice.findUnique({ where: { id: target }, select: { id: true, memberId: true, currency: true, branchId: true } });
       if (!invoice || !canAccessBranch(staff, invoice.branchId)) throw new NotFoundException('Invoice not found');
-      if (invoice.memberId !== payment.memberId || invoice.currency !== payment.currency) {
+      if (invoice.memberId !== initialPayment.memberId || invoice.currency !== initialPayment.currency) {
         throw new BadRequestException('Payment and invoice must belong to the same member and currency');
       }
       invoiceIds = [invoice.id];
     } else {
       const candidates = await tx.invoice.findMany({
         where: {
-          memberId: payment.memberId,
-          currency: payment.currency,
+          memberId: initialPayment.memberId,
+          currency: initialPayment.currency,
           status: 'ISSUED',
           ...(staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
         },
@@ -128,11 +128,29 @@ export class InvoicesService {
       invoiceIds = candidates.map((row) => row.id);
     }
 
-    let remaining = payment.amount;
+    // Lock every candidate invoice in deterministic order before the payment row.
+    // Credit-note release follows the same invoice -> payment lock order.
+    for (const invoiceId of [...new Set(invoiceIds)].sort()) {
+      await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${invoiceId}::uuid FOR UPDATE`;
+    }
+    await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
+    const payment = await tx.payment.findUnique({ where: { id: paymentId } });
+    if (!payment || payment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
+
+    const [alreadyAllocated, alreadyRefunded] = await Promise.all([
+      tx.paymentAllocation.aggregate({ where: { paymentId, reversedAt: null }, _sum: { amount: true } }),
+      tx.payment.aggregate({ where: { refundOfId: paymentId, kind: 'REFUND' }, _sum: { amount: true } }),
+    ]);
+    let remaining = payment.amount
+      .minus(alreadyAllocated._sum.amount ?? ZERO)
+      .minus(alreadyRefunded._sum.amount ?? ZERO);
+    if (!remaining.greaterThan(0)) {
+      throw new ConflictException('Payment has no remaining amount available for allocation');
+    }
+
     const created: { id: string; invoiceId: string; amount: Prisma.Decimal }[] = [];
     for (const invoiceId of invoiceIds) {
-      if (remaining.isZero()) break;
-      await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${invoiceId}::uuid FOR UPDATE`;
+      if (!remaining.greaterThan(0)) break;
       const invoice = await tx.invoice.findUnique({
         where: { id: invoiceId },
         include: {
@@ -204,6 +222,14 @@ export class InvoicesService {
     });
     if (!line) return null; // Legacy subscription: caller keeps the historical journal-reversal path.
     await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${line.invoiceId}::uuid FOR UPDATE`;
+    const activeAllocationPayments = await tx.paymentAllocation.findMany({
+      where: { invoiceId: line.invoiceId, reversedAt: null },
+      select: { paymentId: true },
+      distinct: ['paymentId'],
+    });
+    for (const paymentId of activeAllocationPayments.map((row) => row.paymentId).sort()) {
+      await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
+    }
     const fresh = await tx.invoiceLine.findUnique({
       where: { id: line.id },
       include: { invoice: { include: { branch: true } }, creditLines: true },

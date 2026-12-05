@@ -3,8 +3,9 @@ import type { AccessReason, CheckInMethod } from '@prisma/client';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
-import { fromDbDate, todayIn, toDbDate } from '../common/dates';
+import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
+import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
@@ -138,28 +139,35 @@ export class AttendanceService {
     });
   }
 
-  async list(staff: StaffContext, branchId: string, date?: string) {
+  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}) {
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
     const day = date ?? todayIn(branch.timezone);
-    const decisions = await this.prisma.accessDecision.findMany({
-      where: { branchId, decidedAt: { gte: new Date(toDbDate(day).getTime() - 12 * 3600_000), lt: new Date(toDbDate(day).getTime() + 36 * 3600_000) } },
-      include: { member: { select: { fullName: true, memberNo: true } } },
-      orderBy: { decidedAt: 'desc' },
-      take: 1000,
-    });
-    // Filter to the branch-local calendar day.
-    return decisions
-      .filter((d) => todayIn(branch.timezone, d.decidedAt) === day)
-      .map((d) => ({
-        id: d.id,
-        decidedAt: d.decidedAt,
-        result: d.result,
-        reason: d.reason,
-        reasonText: REASON_TEXT[d.reason],
-        method: d.method,
-        member: d.member,
-      }));
+    const { page, pageSize, skip, take } = pageWindow(pageInput);
+    const where = {
+      branchId,
+      decidedAt: { gte: localMidnightUtc(day, branch.timezone), lt: localMidnightUtc(addDays(day, 1), branch.timezone) },
+    };
+    const [total, decisions] = await Promise.all([
+      this.prisma.accessDecision.count({ where }),
+      this.prisma.accessDecision.findMany({
+        where,
+        include: { member: { select: { fullName: true, memberNo: true } } },
+        orderBy: { decidedAt: 'desc' },
+        skip,
+        take,
+      }),
+    ]);
+    const items = decisions.map((d) => ({
+      id: d.id,
+      decidedAt: d.decidedAt,
+      result: d.result,
+      reason: d.reason,
+      reasonText: REASON_TEXT[d.reason],
+      method: d.method,
+      member: d.member,
+    }));
+    return pageResult(items, total, page, pageSize);
   }
 
   private view(

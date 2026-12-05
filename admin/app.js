@@ -235,15 +235,22 @@
   async function renderReception() {
     const result = h('div', { 'aria-live': 'assertive' });
     const list = h('div');
-    async function loadToday() {
-      const rows = await api('GET', `/check-ins?branchId=${state.branchId}`);
-      list.replaceChildren(
-        h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النتيجة'))),
-          h('tbody', {}, rows.map((r) => h('tr', {},
-            h('td', {}, fmtTime(r.decidedAt)),
-            h('td', {}, r.member ? `${r.member.memberNo} — ${r.member.fullName}` : '—'),
-            h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText)))))));
+    let currentPage = 1;
+    async function loadToday(page = currentPage) {
+      const data = await api('GET', `/check-ins?branchId=${state.branchId}&page=${page}&pageSize=50`);
+      currentPage = data.page;
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+      const table = h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النتيجة'))),
+        h('tbody', {}, data.items.map((r) => h('tr', {},
+          h('td', {}, fmtTime(r.decidedAt)),
+          h('td', {}, r.member ? `${r.member.memberNo} — ${r.member.fullName}` : '—'),
+          h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText))))));
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} سجل`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadToday(data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadToday(data.page + 1)) }, 'التالي') : null);
+      list.replaceChildren(table, pager);
     }
     async function checkIn(body, button) {
       await busy(button, async () => {
@@ -255,7 +262,7 @@
               d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
               d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
               d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance}` : '')));
-        await loadToday();
+        await loadToday(1);
       });
     }
     const form = h('form', { class: 'row', onsubmit: (ev) => {
@@ -452,27 +459,35 @@
   // ---------- Leads ----------
   async function renderLeads() {
     const list = h('div');
-    async function load(due) {
-      const leads = await api('GET', `/leads?branchId=${state.branchId}${due ? '&due=true' : ''}`);
+    let currentPage = 1;
+    async function load(due, page = 1) {
+      const data = await api('GET', `/leads?branchId=${state.branchId}${due ? '&due=true' : ''}&page=${page}&pageSize=50`);
+      currentPage = data.page;
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
       const statusText = { NEW: 'جديد', CONTACTED: 'تم التواصل', TRIAL: 'تجربة', CONVERTED: 'أصبح عضواً', LOST: 'مفقود' };
-      list.replaceChildren(h('table', {},
+      const table = h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'المصدر'), h('th', {}, 'الحالة'), h('th', {}, 'المتابعة القادمة'), h('th', {}, ''))),
-        h('tbody', {}, leads.map((l) => h('tr', {},
+        h('tbody', {}, data.items.map((l) => h('tr', {},
           h('td', {}, l.fullName), h('td', { class: 'num' }, l.phone), h('td', {}, l.source || '—'), h('td', {}, statusText[l.status] || l.status),
           h('td', {}, l.nextFollowUpAt ? fmtTime(l.nextFollowUpAt) : '—'),
           h('td', {}, l.status === 'CONVERTED' || l.status === 'LOST' ? '' : [
             h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
               const note = prompt('ملاحظة المتابعة');
               if (!note) return;
-              busy(ev.target, async () => { await api('POST', `/leads/${l.id}/follow-ups`, { note }); await load(due); });
+              busy(ev.target, async () => { await api('POST', `/leads/${l.id}/follow-ups`, { note }); await load(due, currentPage); });
             } }, 'متابعة'),
             can('member.write') ? h('button', { type: 'button', onclick: (ev) => busy(ev.target, async () => {
               const m = await api('POST', `/leads/${l.id}/convert`, {});
               toast(`أصبح عضواً برقم ${m.memberNo}`);
-              await load(due);
+              await load(due, currentPage);
             }) }, 'تحويل لعضو') : null,
-            h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/leads/${l.id}`, { status: 'LOST' }); await load(due); }) }, 'مفقود'),
-          ]))))));
+            h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/leads/${l.id}`, { status: 'LOST' }); await load(due, currentPage); }) }, 'مفقود'),
+          ])))));
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} عميل محتمل`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(due, data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(due, data.page + 1)) }, 'التالي') : null);
+      list.replaceChildren(table, pager);
     }
     await load(false);
     return h('div', { class: 'grid' },
@@ -502,7 +517,8 @@
     const payList = h('div');
     async function loadSession() {
       if (!can('cash.session')) { box.replaceChildren(h('p', { class: 'muted' }, 'لا تملك صلاحية الصندوق')); return; }
-      const open = (await api('GET', `/cash-sessions?branchId=${state.branchId}&open=true`))[0];
+      const openPage = await api('GET', `/cash-sessions?branchId=${state.branchId}&open=true&page=1&pageSize=1`);
+      const open = openPage.items[0];
       if (!open) {
         box.replaceChildren(h('h2', {}, 'الصندوق مغلق'), h('form', { class: 'row', onsubmit: (ev) => {
           ev.preventDefault();
@@ -521,11 +537,14 @@
           });
         } }, h('label', {}, 'النقد المعدود', h('input', { name: 'countedCash', required: true, inputmode: 'decimal' })), h('label', {}, 'ملاحظة', h('input', { name: 'note' })), h('button', { type: 'submit' }, 'إغلاق وجرد')));
     }
-    async function loadPayments() {
-      const rows = await api('GET', `/payments?branchId=${state.branchId}&from=${today()}&to=${today()}`);
-      payList.replaceChildren(h('table', {},
+    let paymentPage = 1;
+    async function loadPayments(page = paymentPage) {
+      const data = await api('GET', `/payments?branchId=${state.branchId}&from=${today()}&to=${today()}&page=${page}&pageSize=20`);
+      paymentPage = data.page;
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+      const table = h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الإيصال'), h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النوع'), h('th', {}, 'الطريقة'), h('th', {}, 'المبلغ'), h('th', {}, ''))),
-        h('tbody', {}, rows.map((p) => h('tr', {},
+        h('tbody', {}, data.items.map((p) => h('tr', {},
           h('td', { class: 'num' }, p.receiptNo), h('td', {}, fmtTime(p.paidAt)), h('td', {}, p.member ? `${p.member.memberNo} ${p.member.fullName}` : ''),
           h('td', {}, p.kind === 'REFUND' ? h('span', { class: 'badge bad' }, 'استرداد') : 'دفعة'), h('td', {}, p.method), h('td', {}, money(p.amount)),
           h('td', {}, p.kind === 'PAYMENT' && can('payment.refund') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
@@ -536,9 +555,14 @@
             busy(ev.target, async () => {
               await api('POST', `/payments/${p.id}/refund`, { amount, reason: reason.trim() }, { idempotent: newKey() });
               toast('تم الاسترداد');
-              await loadPayments(); await loadSession();
+              await loadPayments(paymentPage); await loadSession();
             });
-          } }, 'استرداد') : ''))))));
+          } }, 'استرداد') : '')))));
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} حركة`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadPayments(data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadPayments(data.page + 1)) }, 'التالي') : null);
+      payList.replaceChildren(table, pager);
     }
     await Promise.all([loadSession(), loadPayments()]);
     return h('div', { class: 'stack' }, box, h('div', { class: 'card' }, h('h2', {}, 'مدفوعات اليوم'), payList));
@@ -572,19 +596,25 @@
           h('td', {}, note.creditNoteNo), h('td', {}, note.reason), h('td', {}, money(note.total), ` ${invoice.currency}`))))) : h('p', { class: 'muted' }, 'لا توجد إشعارات دائنة')));
       detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    async function load() {
-      const rows = await api('GET', `/invoices?branchId=${state.branchId}`);
-      list.replaceChildren(
-        rows.length ? h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'رقم الفاتورة'), h('th', {}, 'العضو'), h('th', {}, 'التاريخ'), h('th', {}, 'الإجمالي'), h('th', {}, 'المتبقي'), h('th', {}, 'العملة'))),
-          h('tbody', {}, rows.map((invoice) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showInvoice(invoice.id), onkeydown: (ev) => ev.key === 'Enter' && showInvoice(invoice.id) },
-            h('td', { class: 'num' }, invoice.invoiceNo),
-            h('td', {}, `${invoice.member.memberNo} — ${invoice.member.fullName}`),
-            h('td', {}, invoice.issueDate),
-            h('td', {}, money(invoice.total)),
-            h('td', {}, money(invoice.outstanding)),
-            h('td', {}, invoice.currency))))) : h('p', { class: 'muted' }, 'لا توجد فواتير لهذا الفرع'));
-      if (rows.length === 500) list.append(h('p', { class: 'muted' }, 'يعرض النظام أول 500 فاتورة؛ يلزم نطاق تاريخ أضيق عند تجاوز هذا العدد.'));
+    let invoicePage = 1;
+    async function load(page = invoicePage) {
+      const data = await api('GET', `/invoices?branchId=${state.branchId}&page=${page}&pageSize=50`);
+      invoicePage = data.page;
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+      const table = data.items.length ? h('table', {},
+        h('thead', {}, h('tr', {}, h('th', {}, 'رقم الفاتورة'), h('th', {}, 'العضو'), h('th', {}, 'التاريخ'), h('th', {}, 'الإجمالي'), h('th', {}, 'المتبقي'), h('th', {}, 'العملة'))),
+        h('tbody', {}, data.items.map((invoice) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showInvoice(invoice.id), onkeydown: (ev) => ev.key === 'Enter' && showInvoice(invoice.id) },
+          h('td', { class: 'num' }, invoice.invoiceNo),
+          h('td', {}, `${invoice.member.memberNo} — ${invoice.member.fullName}`),
+          h('td', {}, invoice.issueDate),
+          h('td', {}, money(invoice.total)),
+          h('td', {}, money(invoice.outstanding)),
+          h('td', {}, invoice.currency))))) : h('p', { class: 'muted' }, 'لا توجد فواتير لهذا الفرع');
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} فاتورة`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(data.page + 1)) }, 'التالي') : null);
+      list.replaceChildren(table, pager);
     }
     await load();
     return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, h('h2', {}, `فواتير ${branch().name}`), list), detail);

@@ -117,6 +117,29 @@ for (const [key, route] of actual) {
 for (const key of documented.keys()) {
   if (!actual.has(key)) errors.push('OpenAPI operation has no controller route: ' + key);
 }
+
+const paginatedRoutes = [
+  'get /members',
+  'get /leads',
+  'get /payments',
+  'get /invoices',
+  'get /cash-sessions',
+  'get /check-ins',
+  'get /audit-logs',
+];
+for (const key of paginatedRoutes) {
+  const operation = documented.get(key);
+  if (!operation) { errors.push('Missing paginated OpenAPI route: ' + key); continue; }
+  for (const name of ['page', 'pageSize']) {
+    if (!(operation.parameters || []).some((parameter) => parameter.in === 'query' && parameter.name === name)) {
+      errors.push(key + ': missing pagination query parameter ' + name);
+    }
+  }
+  const success = Object.keys(operation.responses || {}).find((status) => ['200', '201', '202', '204'].includes(status));
+  if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/PageResult') {
+    errors.push(key + ': success response must reference PageResult');
+  }
+}
 if (errors.length) {
   process.stderr.write(errors.join('\n') + '\n');
   process.exit(1);

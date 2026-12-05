@@ -5,9 +5,10 @@ import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
+import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { InvoicesService } from './invoices.service';
-import type { CloseCashSessionDto, CollectPaymentDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
+import type { CloseCashSessionDto, CollectPaymentDto, ListCashSessionsDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 
 const DAY_MS = 86_400_000;
@@ -105,17 +106,18 @@ export class FinanceService {
     });
   }
 
-  async listSessions(staff: StaffContext, branchId?: string, onlyOpen = false) {
-    if (branchId) assertBranch(staff, branchId);
-    const sessions = await this.prisma.cashSession.findMany({
-      where: {
-        ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
-        ...(onlyOpen ? { closedAt: null } : {}),
-      },
-      orderBy: { openedAt: 'desc' },
-      take: 100,
-    });
-    return sessions.map((s) => this.sessionView(s));
+  async listSessions(staff: StaffContext, dto: ListCashSessionsDto) {
+    if (dto.branchId) assertBranch(staff, dto.branchId);
+    const { page, pageSize, skip, take } = pageWindow(dto);
+    const where: Prisma.CashSessionWhereInput = {
+      ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+      ...(dto.open === 'true' ? { closedAt: null } : {}),
+    };
+    const [total, sessions] = await Promise.all([
+      this.prisma.cashSession.count({ where }),
+      this.prisma.cashSession.findMany({ where, orderBy: { openedAt: 'desc' }, skip, take }),
+    ]);
+    return pageResult(sessions.map((s) => this.sessionView(s)), total, page, pageSize);
   }
 
   private sessionView(s: Prisma.CashSessionGetPayload<object>) {
@@ -310,19 +312,25 @@ export class FinanceService {
 
   async listPayments(staff: StaffContext, dto: ListPaymentsDto) {
     if (dto.branchId) assertBranch(staff, dto.branchId);
-    const payments = await this.prisma.payment.findMany({
-      where: {
-        ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
-        ...(dto.memberId ? { memberId: dto.memberId } : {}),
-        ...(dto.from || dto.to
-          ? { paidAt: { ...(dto.from ? { gte: toDbDate(dto.from) } : {}), ...(dto.to ? { lt: new Date(toDbDate(dto.to).getTime() + DAY_MS) } : {}) } }
-          : {}),
-      },
-      include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
-      orderBy: { paidAt: 'desc' },
-      take: 500,
-    });
-    return payments.map(paymentView);
+    const { page, pageSize, skip, take } = pageWindow(dto);
+    const where: Prisma.PaymentWhereInput = {
+      ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+      ...(dto.memberId ? { memberId: dto.memberId } : {}),
+      ...(dto.from || dto.to
+        ? { paidAt: { ...(dto.from ? { gte: toDbDate(dto.from) } : {}), ...(dto.to ? { lt: new Date(toDbDate(dto.to).getTime() + DAY_MS) } : {}) } }
+        : {}),
+    };
+    const [total, payments] = await Promise.all([
+      this.prisma.payment.count({ where }),
+      this.prisma.payment.findMany({
+        where,
+        include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
+        orderBy: { paidAt: 'desc' },
+        skip,
+        take,
+      }),
+    ]);
+    return pageResult(payments.map(paymentView), total, page, pageSize);
   }
 
   async getPayment(staff: StaffContext, id: string) {

@@ -7,6 +7,7 @@ import { fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
 import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 
@@ -69,8 +70,7 @@ export class MembersService {
 
   async search(staff: StaffContext, dto: SearchMembersDto) {
     if (dto.branchId) assertBranch(staff, dto.branchId);
-    const page = dto.page ?? 1;
-    const pageSize = dto.pageSize ?? 20;
+    const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
     const where: Prisma.MemberWhereInput = {
       ...(dto.branchId
@@ -90,7 +90,7 @@ export class MembersService {
     };
     const [total, items] = await Promise.all([
       this.prisma.member.count({ where }),
-      this.prisma.member.findMany({ where, select: MEMBER_LIST_SELECT, orderBy: { memberNo: 'desc' }, skip: (page - 1) * pageSize, take: pageSize }),
+      this.prisma.member.findMany({ where, select: MEMBER_LIST_SELECT, orderBy: { memberNo: 'desc' }, skip, take }),
     ]);
     return { total, page, pageSize, items };
   }

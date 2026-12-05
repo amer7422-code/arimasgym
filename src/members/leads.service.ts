@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { pageResult, pageWindow } from '../common/pagination';
 import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { MembersService } from './members.service';
 
@@ -36,16 +37,23 @@ export class LeadsService {
 
   async list(staff: StaffContext, dto: ListLeadsDto) {
     if (dto.branchId) assertBranch(staff, dto.branchId);
-    return this.prisma.lead.findMany({
-      where: {
-        ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
-        ...(dto.status ? { status: dto.status } : {}),
-        ...(dto.due === 'true' ? { nextFollowUpAt: { lte: new Date() }, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] } } : {}),
-      },
-      orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
-      take: 200,
-      include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 } },
-    });
+    const { page, pageSize, skip, take } = pageWindow(dto);
+    const where: Prisma.LeadWhereInput = {
+      ...(dto.branchId ? { branchId: dto.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+      ...(dto.status ? { status: dto.status } : {}),
+      ...(dto.due === 'true' ? { nextFollowUpAt: { lte: new Date() }, status: { in: ['NEW', 'CONTACTED', 'TRIAL'] } } : {}),
+    };
+    const [total, items] = await Promise.all([
+      this.prisma.lead.count({ where }),
+      this.prisma.lead.findMany({
+        where,
+        orderBy: [{ nextFollowUpAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+        skip,
+        take,
+        include: { followUps: { orderBy: { createdAt: 'desc' }, take: 5 } },
+      }),
+    ]);
+    return pageResult(items, total, page, pageSize);
   }
 
   private async load(staff: StaffContext, id: string) {

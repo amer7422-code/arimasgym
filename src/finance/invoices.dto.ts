@@ -1,6 +1,7 @@
 import { IsOptional, IsUUID, Length, Matches, IsString } from 'class-validator';
+import { PaginationDto } from '../common/pagination';
 
-export class ListInvoicesDto {
+export class ListInvoicesDto extends PaginationDto {
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsUUID() memberId?: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) from?: string;

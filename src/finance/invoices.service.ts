@@ -5,8 +5,10 @@ import { AuditService } from '../audit/audit.service';
 import { canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, toDbDate } from '../common/dates';
 import { fmt, ZERO } from '../common/money';
+import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { ACCOUNTS, LedgerService } from './ledger.service';
+import type { ListInvoicesDto } from './invoices.dto';
 
 type Tx = Prisma.TransactionClient;
 
@@ -307,24 +309,30 @@ export class InvoicesService {
     if (excess.greaterThan(0)) throw new ConflictException('Could not release excess invoice allocations');
   }
 
-  async list(staff: StaffContext, input: { branchId?: string; memberId?: string; from?: string; to?: string }) {
+  async list(staff: StaffContext, input: ListInvoicesDto) {
     if (input.branchId && !canAccessBranch(staff, input.branchId)) throw new NotFoundException();
-    const rows = await this.prisma.invoice.findMany({
-      where: {
-        ...(input.branchId ? { branchId: input.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
-        ...(input.memberId ? { memberId: input.memberId } : {}),
-        ...(input.from || input.to ? { issueDate: { ...(input.from ? { gte: toDbDate(input.from) } : {}), ...(input.to ? { lte: toDbDate(input.to) } : {}) } } : {}),
-      },
-      include: {
-        member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
-        branch: { select: { id: true, code: true, name: true } },
-        allocations: { where: { reversedAt: null }, select: { id: true, paymentId: true, amount: true, createdAt: true } },
-        creditNotes: { select: { id: true, creditNoteNo: true, total: true, createdAt: true } },
-      },
-      orderBy: [{ issueDate: 'desc' }, { invoiceNo: 'desc' }],
-      take: 500,
-    });
-    return rows.map((row) => this.view(row));
+    const { page, pageSize, skip, take } = pageWindow(input);
+    const where: Prisma.InvoiceWhereInput = {
+      ...(input.branchId ? { branchId: input.branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
+      ...(input.memberId ? { memberId: input.memberId } : {}),
+      ...(input.from || input.to ? { issueDate: { ...(input.from ? { gte: toDbDate(input.from) } : {}), ...(input.to ? { lte: toDbDate(input.to) } : {}) } } : {}),
+    };
+    const [total, rows] = await Promise.all([
+      this.prisma.invoice.count({ where }),
+      this.prisma.invoice.findMany({
+        where,
+        include: {
+          member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
+          branch: { select: { id: true, code: true, name: true } },
+          allocations: { where: { reversedAt: null }, select: { id: true, paymentId: true, amount: true, createdAt: true } },
+          creditNotes: { select: { id: true, creditNoteNo: true, total: true, createdAt: true } },
+        },
+        orderBy: [{ issueDate: 'desc' }, { invoiceNo: 'desc' }],
+        skip,
+        take,
+      }),
+    ]);
+    return pageResult(rows.map((row) => this.view(row)), total, page, pageSize);
   }
 
   async get(staff: StaffContext, id: string) {

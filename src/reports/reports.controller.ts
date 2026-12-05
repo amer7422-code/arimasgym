@@ -4,6 +4,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } fro
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
 
 class SummaryQuery {
@@ -21,7 +22,7 @@ class BranchQuery {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
-class AuditQuery {
+class AuditQuery extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(60) entity?: string;
   @IsOptional() @IsString() @MaxLength(100) entityId?: string;
   @IsOptional() @IsUUID() branchId?: string;
@@ -60,17 +61,19 @@ export class AuditLogsController {
 
   // Staff limited to some branches see only rows tied to those branches.
   @Get()
-  list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery) {
+  async list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery) {
     if (q.branchId) assertBranch(staff, q.branchId);
-    return this.prisma.auditLog.findMany({
-      where: {
-        ...branchFilter(staff),
-        ...(q.branchId ? { branchId: q.branchId } : {}),
-        ...(q.entity ? { entity: q.entity } : {}),
-        ...(q.entityId ? { entityId: q.entityId } : {}),
-      },
-      orderBy: { createdAt: 'desc' },
-      take: 200,
-    });
+    const { page, pageSize, skip, take } = pageWindow(q);
+    const where = {
+      ...branchFilter(staff),
+      ...(q.branchId ? { branchId: q.branchId } : {}),
+      ...(q.entity ? { entity: q.entity } : {}),
+      ...(q.entityId ? { entityId: q.entityId } : {}),
+    };
+    const [total, items] = await Promise.all([
+      this.prisma.auditLog.count({ where }),
+      this.prisma.auditLog.findMany({ where, orderBy: { createdAt: 'desc' }, skip, take }),
+    ]);
+    return pageResult(items, total, page, pageSize);
   }
 }

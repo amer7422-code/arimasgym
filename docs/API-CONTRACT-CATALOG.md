@@ -14,7 +14,7 @@ This is an implementation-derived first contract publication, not a claim that e
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** most response payload schemas are deliberately broad because controllers currently return service objects without dedicated response DTO classes. Do not generate production typed clients from these broad response schemas yet.
+- **Responses:** success payloads are still broad because controllers currently return service objects without dedicated response DTO classes. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 2. Route inventory
@@ -160,11 +160,36 @@ Do not assume idempotency on other write routes unless the controller explicitly
 - `GET /health/live` (and legacy `GET /health`) checks process liveness only.
 - `GET /health/ready` checks PostgreSQL with a 2-second timeout and returns 503 when unavailable.
 
-## 7. Known contract gaps — deliberately not invented
+## 7. Error response contract
+
+All API exceptions are returned as a request-correlated JSON envelope while preserving the legacy `statusCode`, `message` and `error` keys consumed by the current Admin UI.
+
+```json
+{
+  "statusCode": 400,
+  "code": "VALIDATION_ERROR",
+  "message": ["field must be a UUID"],
+  "error": "Bad Request",
+  "timestamp": "2026-12-05T12:00:00.000Z",
+  "path": "/members",
+  "method": "POST",
+  "requestId": "request-correlation-id",
+  "details": ["field must be a UUID"]
+}
+```
+
+- `code` is stable and machine-readable; clients should branch on it, not parse message text.
+- `message` remains a string for domain/auth errors and an array for DTO validation errors.
+- `details` is present for validation arrays.
+- `requestId` matches the `X-Request-Id` response header and is safe to include in support reports.
+- Internal 5xx messages are normalized to `Internal server error`; stack traces and internal exception details are not returned.
+- Existing `message` compatibility is preserved for the current Admin console.
+
+## 8. Known contract gaps — deliberately not invented
 
 1. Dedicated response DTOs and exact response schemas are missing for most controllers. Current OpenAPI uses a broad `SuccessPayload` and marks this limitation in the spec.
 2. There is no Swagger UI or runtime OpenAPI generation wired into NestJS yet. The checked-in JSON is verified against controller route/auth metadata in CI.
-3. Error envelopes are NestJS defaults; no single stable application error-code envelope exists yet.
+3. Error envelopes are now standardized and request-correlated. Endpoint-specific domain error codes remain a future refinement.
 4. List endpoints have different limits and pagination behavior; a common pagination/filter/sort contract is not implemented.
 5. API versioning policy is not established; current routes are not renamed without a compatibility decision.
 6. `invoice.issue` and `credit_note.issue` permissions exist in the permission catalogue, but there is no standalone manual invoice-issue or credit-note-issue controller route. Subscription sale/cancellation create the current invoice/credit-note records through domain services.
@@ -173,7 +198,7 @@ Do not assume idempotency on other write routes unless the controller explicitly
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
 
-## 8. Source-of-truth files
+## 9. Source-of-truth files
 
 - `src/main.ts`, `src/app.setup.ts`, `src/app.module.ts`
 - `src/auth/auth.guard.ts`, `src/auth/decorators.ts`, `src/auth/staff-scope.ts`
@@ -182,9 +207,10 @@ Do not assume idempotency on other write routes unless the controller explicitly
 - `src/domain.modules.ts`
 - `prisma/schema.prisma`
 
-## 9. Next API contract work
+## 10. Next API contract work
 
 - Add response DTOs for high-value paths first: auth token pair, member search/profile/statement, subscription sale, payment collect/refund/allocation, invoice list/detail, check-in decision and reports.
 - Add API contract tests for status codes, auth audience, permission and branch-scope failures, idempotency replay/conflict and validation errors.
+- Standard pagination envelopes and consistent page/limit semantics are still being implemented per high-volume list endpoint.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.

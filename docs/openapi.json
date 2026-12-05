@@ -4776,7 +4776,7 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
+        "x-branch-scope": "Member home branch must be in caller scope; returned receivable ledger rows are additionally filtered to journal-entry branches visible to caller. OWNER sees all branches."
       }
     },
     "/leads": {
@@ -5954,7 +5954,8 @@
           }
         },
         "x-idempotency": "required",
-        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services"
+        "x-branch-scope": "Financial records are filtered/checked against the staff branch scope; currency and member linkage are enforced by finance services",
+        "description": "If subscriptionId is supplied, the subscription must belong to the member, its sold-at branch must be in caller scope, and its currency must match the collecting branch. If invoiceId is also supplied, that invoice must be for the same member, currency and subscription."
       },
       "get": {
         "operationId": "get_payments",

@@ -34,6 +34,6 @@ export class AttendanceController {
   @Get()
   @RequirePermission('checkin.record')
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto) {
-    return this.attendance.list(staff, query.branchId, query.date);
+    return this.attendance.list(staff, query.branchId, query.date, query);
   }
 }

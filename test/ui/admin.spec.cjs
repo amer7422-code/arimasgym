@@ -46,7 +46,7 @@ function fixtures() {
         roles: ['OWNER'], permissions,
       });
       if (path === '/branches' && method === 'GET') return json(branches);
-      if (path === '/check-ins' && method === 'GET') return json([]);
+      if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') return json({
         total: 1, page: 1, pageSize: 50,
         items: [{
@@ -67,7 +67,7 @@ function fixtures() {
         return json(member);
       }
       if (path === '/plans') return json([]);
-      if (path === '/invoices' && method === 'GET') return json([invoice]);
+      if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 50 });
       if (path === '/invoices/invoice-1' && method === 'GET') return json({
         ...invoice,
         lines: [{ id: 'line-1', lineNo: 1, kind: 'SUBSCRIPTION', description: 'اشتراك شهري', quantity: '1.000', unitPrice: '15000.00', discount: '0.00', netAmount: '15000.00', taxCode: null, taxRate: '0.00', taxAmount: '0.00', lineTotal: '15000.00', revenueAccount: '4100', subscriptionId: 'sub-1' }],
@@ -76,9 +76,9 @@ function fixtures() {
       });
       if (path === '/reports/summary') return json({ total: null, branches: [] });
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
-      if (path === '/cash-sessions') return json([]);
-      if (path === '/payments') return json([]);
-      if (path === '/leads') return json([]);
+      if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
+      if (path === '/payments') return json({ items: [], total: 0, page: 1, pageSize: 20 });
+      if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/staff') return json([]);
       return json({ message: `Unexpected mock request: ${method} ${path}` }, 404);
     },

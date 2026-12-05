@@ -236,6 +236,19 @@ describe('gym operations (e2e)', () => {
       expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
     });
 
+    it('allocates a payment FIFO across invoices and keeps excess as member credit', async () => {
+      const member = await as(tok.rec1).post('/members', { fullName: 'عضو FIFO', phone: '+249916000077', homeBranchId: ids.b1 }).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
+      expect(invoices.body).toHaveLength(2);
+      const paid = await as(tok.rec1).post('/payments', { memberId: member.body.id, branchId: ids.b1, amount: '35000.00', method: 'CARD' }, idem()).expect(201);
+      expect(paid.body.allocations).toHaveLength(2);
+      expect(paid.body.allocations.map((a: { invoiceId: string }) => a.invoiceId)).toEqual(invoices.body.map((i: { id: string }) => i.id));
+      expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
+      const details = await Promise.all(invoices.body.map((i: { id: string }) => as(tok.rec1).get('/invoices/' + i.id).expect(200)));
+      expect(details.map((d) => d.body.outstanding)).toEqual(['0.00', '0.00']);
+    });
     it('discounts need discount.apply', async () => {
       const body = { memberId: ids.m2, planId: ids.tenPack, branchId: ids.b1, price: '10000.00' };
       await as(tok.rec1).post('/subscriptions', body, idem()).expect(403);
@@ -357,7 +370,7 @@ describe('gym operations (e2e)', () => {
       expect(payment.body.allocations).toHaveLength(1);
       await as(tok.accountant).post(`/payment-allocations/${payment.body.allocations[0].id}/reverse`, {}, idem()).expect(200);
       const r = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض' }, idem()).expect(201);
-      expect(r.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000003', memberBalance: '5000.00' });
+      expect(r.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000004', memberBalance: '5000.00' });
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '10000.01', reason: 'too much' }, idem()).expect(409);
     });
 

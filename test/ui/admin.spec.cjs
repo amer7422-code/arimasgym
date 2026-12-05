@@ -85,6 +85,11 @@ function fixtures() {
 }
 
 async function signIn(page, data) {
+  const pageErrors = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error') pageErrors.push(message.text());
+  });
   for (const pattern of [
     '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
     '**/plans**', '**/staff**', '**/reports/**', '**/audit-logs',
@@ -92,6 +97,8 @@ async function signIn(page, data) {
     await page.route(pattern, (route) => data.route(route));
   }
   await page.goto('/admin/');
+  await page.waitForLoadState('networkidle');
+  if (pageErrors.length) throw new Error(`Dashboard JavaScript errors: ${pageErrors.join(' | ')}`);
   await expect(page.locator('#login-view')).toBeVisible();
   await page.locator('#login-form input[name="login"]').fill('+249900000000');
   await page.locator('#login-form input[name="password"]').fill('test-password');

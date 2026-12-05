@@ -242,13 +242,17 @@
     async function checkIn(body, button) {
       await busy(button, async () => {
         const d = await api('POST', '/check-ins', { branchId: state.branchId, ...body });
+        const dueBalances = (d.balances || []).filter((item) => Number(item.balance) > 0).map((item) => `${item.balance} ${item.currency}`);
+        const dueText = dueBalances.length
+          ? ` · مستحق ${dueBalances.join('، ')}`
+          : d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance} ${d.balanceCurrency || ''}` : '';
         result.replaceChildren(
           h('div', { class: `door ${d.result === 'ALLOWED' ? 'ok' : 'bad'}` },
             d.result === 'ALLOWED' ? 'مسموح بالدخول' : 'الدخول مرفوض',
             h('small', {}, d.reasonText, d.member ? ` — ${d.member.memberNo} ${d.member.fullName}` : '',
               d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
               d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
-              d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance} ${d.balanceCurrency || ''}` : '')));
+              dueText)));
         await loadToday();
       });
     }
@@ -346,6 +350,7 @@
         h('label', {}, 'ملاحظات', h('textarea', { name: 'notes', rows: 3 }, m.notes || '')),
         h('button', { type: 'submit' }, 'حفظ بيانات العضو')) : null;
       const transferTargets = state.branches.filter((b) => b.id !== m.homeBranchId);
+      const memberBalances = m.balances && m.balances.length ? m.balances : [{ currency: m.balanceCurrency || m.homeBranch.currency, balance: m.balance }];
       const transfer = can('member.write') && transferTargets.length ? h('form', { class: 'card row', onsubmit: (ev) => {
         ev.preventDefault();
         const f = formData(ev.target);
@@ -362,7 +367,7 @@
         h('button', { type: 'submit' }, 'نقل العضو')) : null;
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ' ', m.balanceCurrency),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الأرصدة: ', ...memberBalances.map((b) => h('span', { class: 'num' }, money(b.balance), ' ', b.currency))),
         editMember, transfer,
         h('h3', {}, 'الاشتراكات'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),

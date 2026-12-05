@@ -168,7 +168,7 @@ Do not assume idempotency on other write routes unless the controller explicitly
 4. List endpoints have different limits and pagination behavior; a common pagination/filter/sort contract is not implemented.
 5. API versioning policy is not established; current routes are not renamed without a compatibility decision.
 6. `invoice.issue` and `credit_note.issue` permissions exist in the permission catalogue, but there is no standalone manual invoice-issue or credit-note-issue controller route. Subscription sale/cancellation create the current invoice/credit-note records through domain services.
-7. Payment collection can link a subscription and/or invoice; currency and cross-branch subscription/payment policy is tracked under FIN-INV-003 and must be resolved before broad mobile/POS use.
+7. Payment collection with `subscriptionId` requires the subscription currency to match the collecting branch and the sold-at branch to be within caller scope. If `invoiceId` is also supplied, it must belong to the same member/currency/subscription. If no invoiceId is supplied, the service targets only the linked subscription's invoice; it does not FIFO-allocate to another subscription. Cross-branch same-currency collection is permitted only when all involved branches are in caller scope; no FX conversion exists.
 8. Member statement cross-branch visibility policy remains open.
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.

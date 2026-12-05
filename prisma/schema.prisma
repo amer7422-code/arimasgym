@@ -631,6 +631,7 @@ model Payment {
 
   @@index([branchId, paidAt])
   @@index([memberId])
+  @@index([invoiceId])
   @@map("payments")
 }
 

@@ -1,0 +1,201 @@
+# ARIMAS GYM — Frontend Design System and React Migration
+
+**Status:** approved architectural direction; implementation is staged behind the existing staff console.  
+**Target repository:** `amer7422-code/arimasgym`  
+**Current branch for this work:** `execution/frontend-react-foundation-2026-12-05`  
+**Baseline:** P0 verification branch at `28e3d00e5f9171bbf817a10b6b5ba56700cceb7a`.
+
+## 1. Decision
+
+The target frontend stack is:
+
+- **React + TypeScript (TSX)** for the component tree, screen composition, typed props, and local UI state.
+- **Vite** as the frontend development server and production bundler.
+- **Tailwind CSS** for design tokens, responsive layouts, component states, and RTL/LTR styling.
+- **Framer Motion** for restrained transitions and interaction feedback.
+- **Lucide React** as the single icon set.
+
+Do not replace NestJS, Prisma, PostgreSQL, or the existing API contract as part of this UI migration. The backend remains the source of truth for business rules, authorization, money, membership state, and branch scope.
+
+## 2. Current-state constraint
+
+The current staff console is a plain browser-JavaScript application in `admin/`, served by NestJS from the same origin at `/admin/`. The root route redirects to that console. The root package is currently a NestJS/API package and has no React, Vite, Tailwind, Framer Motion, or Lucide React dependencies.
+
+Therefore this is an incremental migration, not a blind replacement:
+
+1. Keep `/admin/` operational as the fallback while the React app is built and verified.
+2. Build the React app in a separate `frontend/` source directory.
+3. Emit production assets to a separate `admin-v2/` output directory; never let a Vite clean build delete `admin/`.
+4. Serve the preview at `/admin-v2/` on the same API origin to avoid unnecessary CORS and cookie/token transport changes.
+5. Complete feature parity, accessibility, API-contract, browser, and mobile viewport checks before switching the default `/admin/` route.
+6. Retain a documented rollback path to the legacy console until the React console has passed production acceptance.
+
+## 3. Directory target
+
+```text
+frontend/
+  index.html
+  src/
+    app/
+      App.tsx
+      router.tsx
+      providers/
+    api/
+      client.ts
+      errors.ts
+      contracts/
+    auth/
+      AuthProvider.tsx
+      permissions.ts
+      session.ts
+    components/
+      ui/
+        Button.tsx
+        Card.tsx
+        Badge.tsx
+        Input.tsx
+        Select.tsx
+        Dialog.tsx
+        DataTable.tsx
+        EmptyState.tsx
+        LoadingState.tsx
+      layout/
+        AppShell.tsx
+        Sidebar.tsx
+        Topbar.tsx
+        BranchSwitcher.tsx
+    features/
+      dashboard/
+      members/
+      subscriptions/
+      attendance/
+      finance/
+      reports/
+      staff/
+      audit/
+    hooks/
+    i18n/
+    styles/
+      index.css
+      tokens.css
+    test/
+  vite.config.ts
+  tsconfig.json
+  tailwind.config.ts
+  postcss.config.js
+admin/                 # current fallback until parity is accepted
+admin-v2/              # generated production output; not hand-edited
+```
+
+The actual module and route names must follow existing backend endpoints and permissions; do not invent endpoints to make a screen easier to build.
+
+## 4. Design language
+
+Use a modern premium operations dashboard: calm, high-contrast, readable, and fast. Claymorphism and glass effects are accents, not the base surface for every control.
+
+### Visual tokens
+
+- Page background: muted neutral surface.
+- Main surfaces: white/light cards with clear borders and restrained shadows.
+- Brand: use the approved ARIMAS brand palette from the existing product assets; do not introduce arbitrary colors.
+- Status colors: semantic success, warning, danger, and informational tokens with text/icon labels, not color alone.
+- Radius: large cards may use `rounded-2xl`; controls use a consistent smaller radius.
+- Spacing: use a consistent 4px-based scale; dashboard cards should have comfortable padding comparable to `p-5` / `p-6`.
+- Typography: Arabic-capable font stack, clear numeric typography, tabular numbers for money and counts.
+- Gradients: limited to hero/summary emphasis; never reduce text contrast.
+- Glass: only for overlays or selected navigation surfaces; keep content contrast and borders accessible.
+- Clay: use soft elevation selectively for a small number of key stat cards; avoid low-contrast inset text and excessive neumorphic controls.
+
+### Responsive layout
+
+- Desktop: collapsible navigation, top bar, branch context, content grid.
+- Tablet: compact navigation and adaptive 2-column metric layouts.
+- Mobile: single-column content, horizontal-safe tables or deliberate card alternatives, reachable controls, and no hover-only actions.
+- Keep branch context visible and unambiguous on every branch-scoped screen.
+
+## 5. RTL and localization
+
+- Arabic is the default locale and root direction is `rtl`; English uses `ltr`.
+- Set direction at the application shell from the active locale, not by sprinkling one-off direction overrides.
+- Prefer CSS logical properties and Tailwind logical utilities where available (`ms`, `me`, `ps`, `pe`, `start`, `end`) over left/right assumptions.
+- Mirror directional icons only when their meaning is directional; do not mirror logos, charts, or non-directional symbols.
+- Keep identifiers, phone numbers, email addresses, timestamps, and currency amounts readable with explicit LTR spans where needed.
+- Date, number, and currency formatting must come from shared locale-aware formatters; never concatenate currency strings in each screen.
+- Every visible string must be translatable; no hard-coded English in a component.
+
+## 6. Component contracts
+
+Create shared components before duplicating patterns:
+
+- `StatsCard`: label, formatted value, optional trend/context, semantic icon, loading and empty states. Never infer financial totals in the browser.
+- `DataTable`: typed columns, server pagination/filter/sort, row actions guarded by UI permissions, responsive fallback, accessible headers.
+- `MemberCard`: member identity and safe summary only; sensitive member data is shown only where API permissions allow it.
+- `BranchSwitcher`: displays only branches returned by the authenticated user's API context; changing branch refreshes branch-scoped data.
+- `StatusBadge`: semantic state plus text; color is supplementary.
+- `MoneyValue`: currency-aware formatting, explicit currency code, no cross-currency aggregation.
+- `ConfirmDialog`: destructive actions require explicit confirmation and clear impact text.
+- `FormField`: labels, descriptions, validation messages, and accessible input associations.
+- `PageHeader`, `EmptyState`, `ErrorState`, `LoadingState`, and `PermissionGate`.
+
+Component permissions improve usability only. Every API operation must continue to enforce authorization and branch scope on the server.
+
+## 7. Motion rules
+
+Use Framer Motion for short, purposeful feedback:
+
+- Page/section entrance: subtle opacity and small vertical movement.
+- Cards: optional restrained `whileHover` elevation on pointer-capable devices only.
+- Dialogs/drawers: clear enter/exit transitions.
+- Loading: prefer skeletons and progress indicators over decorative animation.
+- Respect `prefers-reduced-motion`; reduced-motion mode removes non-essential movement.
+- Avoid spring bounce on dense business screens, tables, financial forms, or attendance operations.
+- Never delay a consequential action or imply success before the API confirms it.
+
+## 8. Icon rules
+
+Use `lucide-react` consistently. Typical mappings include `Users`, `ShoppingBag`, `DollarSign`, `CreditCard`, `CalendarDays`, `ChartNoAxesCombined`, `ClipboardList`, and `Settings`. Keep icon size/stroke consistent, add accessible labels for icon-only buttons, and avoid emoji as interface icons.
+
+## 9. API, auth, and security
+
+- The API remains same-origin under the existing NestJS host for the first migration stage.
+- Centralize fetch behavior, error parsing, request IDs, and idempotency headers in `frontend/src/api/client.ts`.
+- Keep access/session handling encapsulated; do not place access or refresh tokens in URLs, logs, analytics, or persistent browser storage.
+- Before changing the current session mechanism, inspect the existing refresh/session lifecycle and preserve logout, rotation, revocation, and 401 behavior.
+- Do not treat hidden buttons or client-side route guards as authorization.
+- Branch IDs must come from authorized API context and be sent only where the API contract requires them.
+- Financial actions must use existing idempotency contracts and backend transaction services; never calculate/post ledger entries in the browser.
+- No secrets, database credentials, or privileged API keys in Vite environment variables exposed to the browser.
+- Avoid rendering untrusted server strings as HTML.
+
+## 10. Quality gates
+
+The React frontend is not ready to replace the current console until all gates pass:
+
+1. Reproducible dependency installation with committed lockfile and pinned direct dependencies.
+2. TypeScript strict typecheck and production Vite build.
+3. Lint and component/unit tests.
+4. Playwright tests for login/logout, session expiry, branch switching, permissions, core member/subscription/attendance/finance workflows, and error states.
+5. API contract tests confirming no new frontend-only endpoints or bypassed server rules.
+6. RTL Arabic and LTR English screenshots at desktop, tablet, and mobile viewports.
+7. Keyboard-only navigation, visible focus, accessible labels, contrast checks, and reduced-motion verification.
+8. Bundle-size and loading performance budget.
+9. Security review of session handling, XSS surfaces, and branch-scoped requests.
+10. A rollback test confirming the legacy `/admin/` console remains deployable until cutover.
+
+## 11. Implementation phases
+
+- **F0 — Foundation:** establish frontend package, lockfile, Vite/React/TypeScript/Tailwind configuration, test tooling, and preview static path.
+- **F1 — Design system:** tokens, shell, navigation, locale/direction, shared UI components, auth/API adapters.
+- **F2 — Dashboard parity:** migrate dashboard, branch switcher, cards, tables, loading/error/empty states.
+- **F3 — Core workflows:** members, subscriptions, attendance, finance, reports, staff, and audit screens, in that order based on verified backend capability.
+- **F4 — Hardening:** permissions, RTL/LTR, accessibility, browser tests, responsive checks, and performance.
+- **F5 — Cutover:** switch default route only after acceptance, preserve legacy rollback for an agreed observation window.
+
+## 12. Explicit exclusions
+
+- No backend rewrite or API contract changes solely to accommodate frontend preferences.
+- No multi-tenant assumptions in the operational core.
+- No financial business rules or totals implemented only in React.
+- No production route switch before feature parity and passing CI.
+- No dependency changes without a generated and committed lockfile.
+- No removal of the legacy console until the replacement has passed acceptance and rollback has been verified.

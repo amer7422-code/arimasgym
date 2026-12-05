@@ -534,17 +534,24 @@
         can('audit.read') ? api('GET', '/audit-logs') : Promise.resolve([]),
       ]);
       const kpi = (label, value) => h('div', { class: 'kpi' }, label, h('b', {}, value));
-      const trialCard = h('div', { class: 'card stack' },
-        h('h2', {}, 'ميزان المراجعة'),
-        trial.map((b) => h('div', { class: 'stack' },
+      const trialSections = trial.map((b) => {
+        const lineRows = b.lines.map((line) => h('tr', {},
+          h('td', { class: 'num' }, line.account),
+          h('td', { class: 'num' }, line.debit),
+          h('td', { class: 'num' }, line.credit)));
+        return h('div', { class: 'stack' },
           h('div', { class: 'row' },
             h('strong', {}, b.branch),
             h('span', { class: `badge ${b.balanced ? 'ok' : 'bad'}` }, b.balanced ? 'متوازن' : 'غير متوازن'),
             h('span', { class: 'muted' }, `مدين ${b.totalDebit} · دائن ${b.totalCredit}`)),
           h('table', {},
-            h('thead', {}, h('tr', {}, h('th', {}, 'الحساب'), h('th', {}, 'مدين'), h('th', {}, 'دائن'))),
-            h('tbody', {}, b.lines.map((line) => h('tr', {},
-              h('td', { class: 'num' }, line.account), h('td', { class: 'num' }, line.debit), h('td', { class: 'num' }, line.credit))))))));
+            h('thead', {}, h('tr', {},
+              h('th', {}, 'الحساب'), h('th', {}, 'مدين'), h('th', {}, 'دائن'))),
+            h('tbody', {}, lineRows)));
+      });
+      const trialCard = h('div', { class: 'card stack' },
+        h('h2', {}, 'ميزان المراجعة'),
+        trialSections);
       const auditRows = audit.map((row) => h('tr', {},
         h('td', {}, fmtTime(row.createdAt)),
         h('td', {}, row.action),
@@ -592,7 +599,7 @@
       const debtorRows = debtors.map((d) => h('tr', {},
         h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''),
         h('td', { class: 'num' }, d.member ? d.member.phone : ''),
-        h('td', {}, money(d.balance)));
+        h('td', {}, money(d.balance))));
       const debtorsCard = h('div', { class: 'card' },
         h('h2', {}, 'مبالغ مستحقة'),
         h('table', {}, h('tbody', {}, debtorRows)));

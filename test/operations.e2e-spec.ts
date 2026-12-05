@@ -499,13 +499,25 @@ describe('gym operations (e2e)', () => {
         .toEqual([{ currency: 'SDG', balance: '15000.00' }, { currency: 'USD', balance: '100.00' }]);
 
       const paid = await as(tok.owner).post('/payments', {
-        memberId: member.body.id, branchId: usdBranch.body.id, amount: '25.00', method: 'CARD',
+        memberId: member.body.id, branchId: usdBranch.body.id, amount: '125.00', method: 'CARD',
       }, idem()).expect(201);
-      expect(paid.body).toMatchObject({ memberBalance: '75.00', memberBalanceCurrency: 'USD' });
+      expect(paid.body).toMatchObject({ memberBalance: '-25.00', memberBalanceCurrency: 'USD' });
       const after = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
+      expect(after.body.balance).toBe('15000.00'); // the home-branch currency remains SDG
       expect(after.body.balances).toEqual([
         { currency: 'SDG', balance: '15000.00' },
-        { currency: 'USD', balance: '75.00' },
+        { currency: 'USD', balance: '-25.00' },
+      ]);
+      const door = await as(tok.owner).post('/check-ins', { branchId: usdBranch.body.id, memberId: member.body.id }).expect(201);
+      expect(door.body).toMatchObject({
+        result: 'DENIED',
+        reason: 'OUTSTANDING_BALANCE',
+        balance: '-25.00',
+        balanceCurrency: 'USD',
+      });
+      expect(door.body.balances).toEqual([
+        { currency: 'SDG', balance: '15000.00' },
+        { currency: 'USD', balance: '-25.00' },
       ]);
     });
   });

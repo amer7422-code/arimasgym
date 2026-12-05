@@ -5,6 +5,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'cl
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { AttendanceService } from './attendance.service';
+import { PaginationDto } from '../common/pagination';
 
 export class CheckInDto {
   @IsUUID() branchId!: string;
@@ -13,7 +14,7 @@ export class CheckInDto {
   @IsOptional() @IsString() @MaxLength(400) qrToken?: string;
 }
 
-export class ListCheckInsDto {
+export class ListCheckInsDto extends PaginationDto {
   @IsUUID() branchId!: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
 }

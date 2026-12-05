@@ -252,6 +252,12 @@ describe('gym operations (e2e)', () => {
       expect(ok.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: { id: ids.m1 } });
       const dup = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1 }).expect(201);
       expect(dup.body.reason).toBe('DUPLICATE_RECENT');
+      const firstPage = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=1`).expect(200);
+      const secondPage = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=2&pageSize=1`).expect(200);
+      expect(firstPage.body).toMatchObject({ total: 2, page: 1, pageSize: 1 });
+      expect(secondPage.body).toMatchObject({ total: 2, page: 2, pageSize: 1 });
+      expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
+      await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&pageSize=101`).expect(400);
     });
 
     it('a home-branch plan does not open another branch', async () => {

@@ -4,6 +4,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } fro
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
 
 class SummaryQuery {
@@ -21,7 +22,7 @@ class BranchQuery {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
-class AuditQuery {
+class AuditQuery extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(60) entity?: string;
   @IsOptional() @IsString() @MaxLength(100) entityId?: string;
   @IsOptional() @IsUUID() branchId?: string;

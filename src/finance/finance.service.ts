@@ -20,6 +20,7 @@ function paymentView(p: Payment & { member?: { fullName: string; memberNo: numbe
     memberId: p.memberId,
     member: p.member ? { fullName: p.member.fullName, memberNo: p.member.memberNo } : undefined,
     subscriptionId: p.subscriptionId,
+    invoiceId: p.invoiceId,
     branchId: p.branchId,
     branch: p.branch ? { code: p.branch.code, name: p.branch.name } : undefined,
     cashSessionId: p.cashSessionId,
@@ -177,6 +178,7 @@ export class FinanceService {
           receiptNo: await this.ledger.nextReceiptNo(tx, branch.id, branch.code),
           memberId: member.id,
           subscriptionId: dto.subscriptionId ?? null,
+          invoiceId: dto.invoiceId ?? null,
           branchId: branch.id,
           cashSessionId: session?.id ?? null,
           journalEntryId: entryId,
@@ -189,11 +191,12 @@ export class FinanceService {
         },
         include: { member: { select: { fullName: true, memberNo: true } }, branch: { select: { code: true, name: true } } },
       });
+      const allocation = await this.invoices.allocatePayment(tx, staff, payment.id, dto.invoiceId);
       await this.audit.record(
-        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo } },
+        { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: dto.invoiceId ?? null } },
         tx,
       );
-      return { ...paymentView(payment), memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
+      return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
     });
   }
 

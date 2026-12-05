@@ -54,5 +54,7 @@ jobs:
         run: npm install --no-save --package-lock=false @playwright/test@1.65.0
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Check dashboard JavaScript syntax
+        run: node --check admin/app.js
       - name: Run dashboard browser tests
         run: npx playwright test

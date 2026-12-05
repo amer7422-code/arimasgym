@@ -4,7 +4,7 @@ import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { fromDbDate, todayIn, toDbDate } from '../common/dates';
-import { fmt } from '../common/money';
+import { fmt, ZERO } from '../common/money';
 import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
@@ -95,21 +95,23 @@ export class AttendanceService {
       await tx.$queryRaw`SELECT 1 FROM "members" WHERE "id" = ${member.id}::uuid FOR UPDATE`;
 
       const today = todayIn(branch.timezone);
-      const [recent, balance, subscriptions] = await Promise.all([
+      const [recent, balances, subscriptions] = await Promise.all([
         tx.accessDecision.findFirst({
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
           select: { id: true },
         }),
-        this.ledger.memberBalance(member.id, tx),
+        this.ledger.memberBalances(member.id, tx),
         tx.subscription.findMany({
           where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
         }),
       ]);
+      // A credit in one currency must never offset debt in another currency.
+      const branchBalance = balances.find((item) => item.currency === branch.currency)?.balance ?? ZERO;
       const decision = decideAccess({
         branchId: branch.id,
         today,
         member,
-        balanceOwed: balance.greaterThan(0),
+        balanceOwed: balances.some((item) => item.balance.greaterThan(0)),
         allowedRecently: recent !== null,
         subscriptions,
       });
@@ -131,7 +133,9 @@ export class AttendanceService {
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
       return this.view(d, {
         member,
-        balance: fmt(balance),
+        balance: fmt(branchBalance),
+        balanceCurrency: branch.currency,
+        balances: balances.map((item) => ({ currency: item.currency, balance: fmt(item.balance) })),
         subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
       });
     });
@@ -166,6 +170,8 @@ export class AttendanceService {
     extra: {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;
+      balanceCurrency: string;
+      balances: { currency: string; balance: string }[];
       subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
     } | null,
   ) {
@@ -177,6 +183,8 @@ export class AttendanceService {
       decidedAt: d.decidedAt,
       member: extra ? { id: extra.member.id, memberNo: extra.member.memberNo, fullName: extra.member.fullName } : null,
       balance: extra?.balance ?? null,
+      balanceCurrency: extra?.balanceCurrency ?? null,
+      balances: extra?.balances ?? [],
       subscription: extra?.subscription ?? null,
     };
   }

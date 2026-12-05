@@ -113,7 +113,7 @@ Important implementation facts:
 
 ### Branch scope
 
-The `x-branch-scope` extension on each OpenAPI operation records the expected current scope. The core rule is that a requested branch must be within the authenticated staff member's assigned branch scope. OWNER or a global assignment has all-branch scope. Cross-branch member statement and subscription/payment currency policies remain open security/product decisions; see `docs/SEC-001-BRANCH-SCOPE-AUDIT.md` and the backlog.
+The `x-branch-scope` extension on each OpenAPI operation records the expected current scope. The core rule is that a requested branch must be within the authenticated staff member's assigned branch scope. OWNER or a global assignment has all-branch scope. Member statements are filtered to journal-entry branches visible to the caller (OWNER sees all). Subscription-linked payments must match the collecting branch currency and the subscription's sold branch must be within caller scope; if an invoice is also specified, it must be linked to that subscription. See `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`.
 
 ## 4. Request and validation rules
 

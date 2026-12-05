@@ -368,21 +368,23 @@ describe('gym operations (e2e)', () => {
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'allocated payment' }, idem()).expect(409);
       const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
       expect(payment.body.allocations).toHaveLength(1);
-      await as(tok.accountant).post(`/payment-allocations/${payment.body.allocations[0].id}/reverse`, {}, idem()).expect(200);
-      const r = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض' }, idem()).expect(201);
-      expect(r.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000004', memberBalance: '5000.00' });
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '10000.01', reason: 'too much' }, idem()).expect(409);
     });
 
     it('cancelling a sale reverses its charge', async () => {
       const c = await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'طلب العضو' }).expect(200);
-      expect(c.body).toMatchObject({ state: 'CANCELLED', balance: '-10000.00' });
+      expect(c.body).toMatchObject({ state: 'CANCELLED', balance: '-15000.00' });
       const invoice = await as(tok.manager).get(`/invoices/${ids.invoice1}`).expect(200);
       expect(invoice.body.creditNotes).toHaveLength(1);
       expect(invoice.body.creditNotes[0]).toMatchObject({ total: '15000.00' });
+      expect(invoice.body.allocations).toHaveLength(0);
+      const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
+      expect(payment.body.allocations).toHaveLength(0);
+      const refund = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض بعد الإلغاء' }, idem()).expect(201);
+      expect(refund.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000004', memberBalance: '-10000.00' });
       await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'again' }).expect(409);
       const statement = await as(tok.rec1).get(`/members/${ids.m1}/statement`).expect(200);
-      expect(statement.body.map((l: { sourceType: string }) => l.sourceType)).toEqual(['SUBSCRIPTION_SALE', 'PAYMENT', 'REFUND', 'CREDIT_NOTE']);
+      expect(statement.body.map((l: { sourceType: string }) => l.sourceType)).toEqual(['SUBSCRIPTION_SALE', 'PAYMENT', 'CREDIT_NOTE', 'REFUND']);
     });
 
     it('closing the drawer posts the shortage', async () => {

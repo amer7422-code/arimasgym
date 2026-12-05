@@ -556,7 +556,7 @@
             h('td', { class: 'num' }, row.entityId || '—'),
             h('td', {}, (row.actorRoles || []).join('، ') || '—'),
             h('td', { class: 'num' }, row.branchId || '—'),
-            h('td', { class: 'num' }, row.requestId || '—'))))) : null;
+            h('td', { class: 'num' }, row.requestId || '—')))))) : null;
       out.replaceChildren(
         s.total ? h('div', { class: 'kpis' },
           kpi('الإيراد', money(s.total.revenue)), kpi('صافي التحصيل', money(s.total.collectionsNet)),

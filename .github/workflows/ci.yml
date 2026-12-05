@@ -47,6 +47,8 @@ jobs:
           fi
       - run: npm run lint
       - run: npm run typecheck
+      - name: Verify OpenAPI routes and authorization metadata
+        run: npm run api:verify
       - run: npm run build
       - run: npm test
       - run: npm run test:e2e

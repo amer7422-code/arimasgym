@@ -14,7 +14,7 @@
 | RPT-41 | ميزان المراجعة | التقارير > ميزان المراجعة | `GET /reports/trial-balance` | Reports / `journal_entries`, `journal_lines` | `report.view` | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | واجهة وBrowser E2E verified على فرع التنفيذ؛ غير منشور |
 | AUD-43 | عرض سجل التدقيق | التقارير > سجل التدقيق | `GET /audit-logs` | Audit / `audit_logs` | `audit.read` + نطاق الفرع | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | واجهة وBrowser E2E verified على فرع التنفيذ؛ غير منشور |
 
-## قواعد الربط
+| FIN-CURRENCY | فصل ذمم العضو حسب العملة | ملف العضو، كشف الحساب، المدينون، الاستقبال | `GET /members/:id`, `GET /members/:id/statement`, `GET /reports/debtors`, `POST /check-ins`, `POST /payments`, `POST /subscriptions` | Finance / `journal_entries`, `journal_lines`, `payments` | صلاحية المجال + نطاق الفرع | `operations.e2e-spec.ts` + `test/ui/admin.spec.cjs` | CI + API E2E + Browser E2E verified على فرع التنفيذ؛ غير منشور |\n\n## قواعد الربط
 
 - كل عملية كتابة تمر عبر خدمة المجال المالكة للبيانات، ولا تكتب الواجهة مباشرة إلى قاعدة البيانات.
 - `LedgerService` هو الكاتب الوحيد للقيود المالية؛ لا تنشأ جداول أو خدمات دفتر أستاذ موازية.
@@ -25,7 +25,7 @@
 
 ## حالات غير مثبتة
 
-- أضيفت ثلاثة اختبارات Playwright للوحة: تعديل الفرع، تعديل/نقل العضو، وعرض التقارير. اجتازت CI على commit `4e5cd37`. تستخدم API mocks؛ اختبارات Backend/DB منفصلة في `operations.e2e-spec.ts`.
+- أضيفت أربعة اختبارات Playwright للوحة: تعديل الفرع، تعديل/نقل العضو، عرض التقارير، وإظهار الدين متعدد العملات في الاستقبال. تستخدم API mocks؛ اختبارات Backend/DB منفصلة في `operations.e2e-spec.ts`. اجتازت المجموعة مع بقية CI على commit `ada32242`.
 - واجهات Flutter للعضو والموظف غير مبنية.
 - واجهة OTP العضو موجودة كـ API فقط، ومزود الإرسال الإنتاجي معطل وفق D-4.
 - التحقق التشغيلي من هذه التغييرات يتطلب نشرًا لاحقاً وخطوات قبول مقصودة؛ لم يحدث هنا.

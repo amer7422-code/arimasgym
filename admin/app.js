@@ -346,6 +346,7 @@
         h('label', {}, 'ملاحظات', h('textarea', { name: 'notes', rows: 3 }, m.notes || '')),
         h('button', { type: 'submit' }, 'حفظ بيانات العضو')) : null;
       const transferTargets = state.branches.filter((b) => b.id !== m.homeBranchId);
+      const memberBalances = m.balances && m.balances.length ? m.balances : [{ currency: m.balanceCurrency || m.homeBranch.currency, balance: m.balance }];
       const transfer = can('member.write') && transferTargets.length ? h('form', { class: 'card row', onsubmit: (ev) => {
         ev.preventDefault();
         const f = formData(ev.target);
@@ -362,7 +363,7 @@
         h('button', { type: 'submit' }, 'نقل العضو')) : null;
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ' ', m.balanceCurrency),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الأرصدة: ', ...memberBalances.map((b) => h('span', { class: 'num' }, money(b.balance), ' ', b.currency))),
         editMember, transfer,
         h('h3', {}, 'الاشتراكات'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),

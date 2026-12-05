@@ -244,7 +244,7 @@ describe('gym operations (e2e)', () => {
       expect(invoices.body).toHaveLength(2);
       const paid = await as(tok.rec1).post('/payments', { memberId: member.body.id, branchId: ids.b1, amount: '35000.00', method: 'CARD' }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
-      expect(paid.body.allocations.map((a: { invoiceId: string }) => a.invoiceId)).toEqual(invoices.body.map((i: { id: string }) => i.id));
+      expect(paid.body.allocations.map((a: { invoiceId: string }) => a.invoiceId)).toEqual([...invoices.body].sort((a: { invoiceNo: string }, b: { invoiceNo: string }) => a.invoiceNo.localeCompare(b.invoiceNo)).map((i: { id: string }) => i.id));
       expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
       const details = await Promise.all(invoices.body.map((i: { id: string }) => as(tok.rec1).get('/invoices/' + i.id).expect(200)));
       expect(details.map((d) => d.body.outstanding)).toEqual(['0.00', '0.00']);

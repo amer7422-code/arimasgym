@@ -174,6 +174,11 @@ describe('gym operations (e2e)', () => {
       const first = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
       ids.sub1 = first.body.id;
+      const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}`).expect(200);
+      expect(issued.body).toHaveLength(1);
+      expect(issued.body[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
+      ids.invoice1 = issued.body[0].id;
+      await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
       const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(again.headers['idempotent-replay']).toBe('true');
       expect(again.body.id).toBe(ids.sub1);
@@ -203,7 +208,8 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '0.00' }).expect(409);
       const key = idem();
       const paid = await as(tok.rec1).post('/payments', pay, key).expect(201);
-      expect(paid.body).toMatchObject({ receiptNo: 'KRT1-000001', amount: '15000.00', memberBalance: '0.00' });
+      expect(paid.body).toMatchObject({ receiptNo: 'KRT1-000001', amount: '15000.00', memberBalance: '0.00', unallocatedAmount: '0.00' });
+      expect(paid.body.allocations).toEqual([expect.objectContaining({ invoiceId: ids.invoice1, amount: '15000.00' })]);
       ids.pay1 = paid.body.id;
       await as(tok.rec1).post('/payments', pay, key).expect(201);
       expect(await prisma.payment.count({ where: { memberId: ids.m1 } })).toBe(1);
@@ -296,17 +302,26 @@ describe('gym operations (e2e)', () => {
   describe('refunds, cancellation, cash close and the ledger', () => {
     it('refunds need payment.refund and never exceed what was paid', async () => {
       await as(tok.rec1).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'x' }, idem()).expect(403);
-      const r = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض' }, idem()).expect(201);
-      expect(r.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000003', memberBalance: '5000.00' });
+      await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '1000.00', reason: 'allocated payment' }, idem()).expect(409);
+      const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
+      expect(payment.body.allocations).toHaveLength(1);
       await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '10000.01', reason: 'too much' }, idem()).expect(409);
     });
 
     it('cancelling a sale reverses its charge', async () => {
       const c = await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'طلب العضو' }).expect(200);
-      expect(c.body).toMatchObject({ state: 'CANCELLED', balance: '-10000.00' });
+      expect(c.body).toMatchObject({ state: 'CANCELLED', balance: '-15000.00' });
+      const invoice = await as(tok.manager).get(`/invoices/${ids.invoice1}`).expect(200);
+      expect(invoice.body.creditNotes).toHaveLength(1);
+      expect(invoice.body.creditNotes[0]).toMatchObject({ total: '15000.00' });
+      expect(invoice.body.allocations).toHaveLength(0);
+      const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
+      expect(payment.body.allocations).toHaveLength(0);
+      const refund = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض بعد الإلغاء' }, idem()).expect(201);
+      expect(refund.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000003', memberBalance: '-10000.00' });
       await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'again' }).expect(409);
       const statement = await as(tok.rec1).get(`/members/${ids.m1}/statement`).expect(200);
-      expect(statement.body.map((l: { sourceType: string }) => l.sourceType)).toEqual(['SUBSCRIPTION_SALE', 'PAYMENT', 'REFUND', 'SUBSCRIPTION_CANCEL']);
+      expect(statement.body.map((l: { sourceType: string }) => l.sourceType)).toEqual(['SUBSCRIPTION_SALE', 'PAYMENT', 'CREDIT_NOTE', 'REFUND']);
     });
 
     it('closing the drawer posts the shortage', async () => {
@@ -408,4 +423,30 @@ describe('gym operations (e2e)', () => {
     });
 
   });
+
+  describe('invoice allocation', () => {
+    it('allocates FIFO, preserves excess credit and rejects repeat over-allocation', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو تخصيص الفواتير',
+        phone: '+249916000077',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      await as(tok.rec1).post('/subscriptions', { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 }, idem()).expect(201);
+      const invoices = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
+      expect(invoices.body).toHaveLength(2);
+      const paid = await as(tok.rec1).post('/payments', {
+        memberId: member.body.id, branchId: ids.b1, amount: '35000.00', method: 'CARD',
+      }, idem()).expect(201);
+      expect(paid.body.allocations).toHaveLength(2);
+      expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
+      const details = await Promise.all(invoices.body.map((invoice: { id: string }) =>
+        as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
+      ));
+      expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
+      await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
+    });
+  });
+
+
 });

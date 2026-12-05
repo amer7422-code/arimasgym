@@ -91,10 +91,22 @@ export class LedgerService {
     });
   }
 
-  // Positive = the member owes the gym; negative = the member has credit.
-  async memberBalance(memberId: string, db: Tx | PrismaService = this.prisma): Promise<Prisma.Decimal> {
+  // A member may transact in more than one branch currency. Never net currencies together.
+  async memberBalances(memberId: string, db: Tx | PrismaService = this.prisma): Promise<{ currency: string; balance: Prisma.Decimal }[]> {
+    const rows = await db.$queryRaw<{ currency: string; balance: Prisma.Decimal }[]>`
+      SELECT e."currency", COALESCE(SUM(l."debit" - l."credit"), 0)::numeric AS balance
+      FROM "journal_lines" l
+      JOIN "journal_entries" e ON e."id" = l."entry_id"
+      WHERE l."member_id" = ${memberId}::uuid AND l."account_code" = ${ACCOUNTS.RECEIVABLES}
+      GROUP BY e."currency"
+      ORDER BY e."currency"`;
+    return rows.map((row) => ({ currency: row.currency, balance: new Prisma.Decimal(row.balance) }));
+  }
+
+  // Positive = the member owes the gym; negative = the member has credit, in one currency only.
+  async memberBalance(memberId: string, currency: string, db: Tx | PrismaService = this.prisma): Promise<Prisma.Decimal> {
     const sums = await db.journalLine.aggregate({
-      where: { memberId, accountCode: ACCOUNTS.RECEIVABLES },
+      where: { memberId, accountCode: ACCOUNTS.RECEIVABLES, entry: { is: { currency } } },
       _sum: { debit: true, credit: true },
     });
     return (sums._sum.debit ?? ZERO).minus(sums._sum.credit ?? ZERO);

@@ -248,7 +248,7 @@
             h('small', {}, d.reasonText, d.member ? ` — ${d.member.memberNo} ${d.member.fullName}` : '',
               d.subscription ? ` · ينتهي ${d.subscription.endDate}` : '',
               d.subscription && d.subscription.remainingSessions !== null ? ` · جلسات متبقية ${d.subscription.remainingSessions}` : '',
-              d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance}` : '')));
+              d.balance && Number(d.balance) > 0 ? ` · مستحق ${d.balance} ${d.balanceCurrency || ''}` : '')));
         await loadToday();
       });
     }
@@ -362,7 +362,7 @@
         h('button', { type: 'submit' }, 'نقل العضو')) : null;
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance)),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ' ', m.balanceCurrency),
         editMember, transfer,
         h('h3', {}, 'الاشتراكات'),
         h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),
@@ -371,7 +371,7 @@
           const lines = await api('GET', `/members/${id}/statement`);
           statement.replaceChildren(h('table', {},
             h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'))),
-            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)))))));
+            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge), ' ', l.currency), h('td', {}, money(l.credit), ' ', l.currency), h('td', {}, money(l.balance), ' ', l.currency))))));
         }) }, 'كشف الحساب'),
         statement));
       detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -578,7 +578,7 @@
         const cells = [
           h('td', {}, d.member ? String(d.member.memberNo) + ' ' + d.member.fullName : ''),
           h('td', { class: 'num' }, d.member ? d.member.phone : ''),
-          h('td', {}, money(d.balance)),
+          h('td', {}, money(d.balance), ' ', d.currency),
         ];
         return h('tr', {}, cells);
       });

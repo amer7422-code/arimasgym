@@ -1,0 +1,604 @@
+# ARIMAS GYM — EXECUTION BACKLOG
+## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
+
+**Baseline:** `main @ 5cca3c943af7d770472ed7eae0b0bb9ef1228703`  
+**Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
+**Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
+
+> Task paths are the current likely ownership paths based on the main tree. Confirm exact files before editing. “Files affected” is a scope map, not permission to rewrite them wholesale. Existing working functionality must be preserved.
+
+## 0. Delivery rules
+
+- One task should produce one coherent, reviewable outcome.
+- Reconcile PR work before starting an overlapping task.
+- A task closes only when code/docs/tests and acceptance evidence are attached.
+- Never reimplement a DONE capability merely to match new naming.
+- No production migration/deployment/backup policy change as an implicit task action.
+- Financial, permission and data migrations require explicit review and rollback/recovery plan.
+- Prefer extending current NestJS modules; add new modules only when the domain boundary is justified.
+
+## 1. Dependency overview
+
+```mermaid
+flowchart TD
+  GOV01[DOC-001 Canonical spec and backlog] --> AUD01[AUD-001 PR and code baseline]
+  AUD01 --> P001[SEC-001 Branch scope verification]
+  AUD01 --> P002[UI-001 Dashboard control reconciliation]
+  P001 --> FIN01[FIN-001 Multi-currency regression]
+  P002 --> FIN02[FIN-INV-001 Invoice implementation]
+  FIN01 --> FIN02
+  FIN02 --> API01[API-001 OpenAPI and contracts]
+  API01 --> EVT01[EVT-001 Outbox and event contracts]
+  API01 --> MOB01[MOB-M-001 Member app]
+  API01 --> MOB02[MOB-S-001 Staff app]
+  EVT01 --> NOT01[NOT-001 Notifications]
+  API01 --> SCH01[SCH-001 Scheduling engine]
+  SCH01 --> PT01[PT-001 Personal training]
+  FIN02 --> POS01[POS-001 Point of sale]
+  POS01 --> INV01[INV-001 Inventory]
+  INV01 --> PROC01[PROC-001 Procurement]
+  API01 --> HR01[HR-001 HR operations]
+  MOB01 --> DEV01[DEV-001 Device/offline integration]
+  MOB02 --> DEV01
+  FIN02 --> REL01[REL-001 Production readiness]
+  DEV01 --> REL01
+  NOT01 --> REL01
+  HR01 --> REL01
+  PROC01 --> REL01
+```
+
+---
+
+# EPIC A — GOVERNANCE, BASELINE AND REPOSITORY CONTROL
+
+## DOC-001 — Establish v1.2.1 as the canonical specification
+**Priority:** P0 · **Status:** DONE (this documentation commit)  
+**Dependencies:** none  
+**Files:** `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`, `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.0-ARCHIVE.md`, `README.md`  
+**APIs/UI:** none  
+**Tests:** documentation/link review  
+**Acceptance:** README identifies v1.2.1 as canonical; v1.0 is preserved as archive and explicitly superseded; no competing current master reference.
+
+## AUD-001 — Reconcile open execution PRs with current main
+**Priority:** P0 · **Status:** TODO  
+**Dependencies:** DOC-001  
+**Files:** PR #6/#7/#8 diffs; `.github/workflows/ci.yml`; impacted source/test/docs files  
+**APIs/UI:** no new API; PR #6 contains Admin actions and UI tests  
+**Tests:** rerun full CI on rebased candidate; compare changed files and behavior against main  
+**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass.
+
+## AUD-002 — Verify working tree and deployment identity
+**Priority:** P1 · **Status:** TODO (not visible through GitHub API)  
+**Dependencies:** AUD-001  
+**Files:** local Codespace/worktree metadata; deployment configuration only if separately authorized  
+**APIs/UI:** none  
+**Tests:** `git status`, `git rev-parse HEAD`, deployed commit identity check  
+**Acceptance:** local worktree state and deployed revision are recorded independently; no claim about either without direct evidence.
+
+---
+
+# EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
+
+## SEC-001 — Complete branch-scope audit across every endpoint
+**Priority:** P0 · **Status:** PARTIAL / candidate fixes in PR #6  
+**Dependencies:** AUD-001  
+**Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
+**APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
+**Screens:** all existing Admin tabs and administration forms  
+**Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role  
+**Acceptance:** every scoped endpoint validates permission and branch in Backend; out-of-scope IDs do not disclose records; every negative case is covered by E2E tests; no reliance on UI hiding.
+
+## SEC-002 — Formalize permission matrix and permission tests
+**Priority:** P1 · **Status:** PARTIAL  
+**Dependencies:** SEC-001  
+**Files:** `src/common/permissions.ts`, `src/auth/staff-scope.ts`, new `docs/RBAC-PERMISSION-MATRIX.md`, tests  
+**APIs:** all protected operations  
+**Screens:** reception, members, leads, finance, reports, imports, administration  
+**Tests:** role × action × branch matrix including Owner, Branch Manager, Receptionist, Accountant, Trainer and Kiosk  
+**Acceptance:** every endpoint has an explicit permission; permission matrix matches code; role changes take effect server-side; no accidental privilege escalation.
+
+## SEC-003 — Audit sensitive actions and verify append-only behavior
+**Priority:** P1 · **Status:** PARTIAL (audit core exists)  
+**Dependencies:** SEC-001  
+**Files:** `src/audit/audit.service.ts`, `src/reports/reports.controller.ts`, sensitive domain services, migration SQL, E2E tests  
+**APIs:** staff changes, plan/price changes, subscription state, payments/refunds, cash close, manual check-in, imports, exports  
+**Screens:** all sensitive confirmation dialogs and audit viewer  
+**Tests:** audit actor/role/branch/request ID; no secrets in payload; DB UPDATE/DELETE rejection  
+**Acceptance:** every sensitive mutation records actor, action, entity, branch, correlation/request ID and safe before/after metadata; append-only DB guarantee remains effective.
+
+## SEC-004 — Authentication/session hardening and recovery decisions
+**Priority:** P1 · **Status:** PARTIAL  
+**Dependencies:** SEC-002  
+**Files:** `src/auth/*`, `prisma/schema.prisma`, `src/config/*`, auth tests  
+**APIs:** existing `/auth/*`; future password recovery/MFA only after ADR  
+**Screens:** login, password change, session-expired states  
+**Tests:** throttling, refresh rotation, token reuse, disabled user, audience confusion, expiry, logout  
+**Acceptance:** existing security guarantees remain tested; MFA/password recovery scope is decided explicitly; no untested authentication changes.
+
+---
+
+# EPIC C — CURRENT CORE AND REGRESSION PROTECTION
+
+## CORE-001 — Preserve multi-currency ledger isolation
+**Priority:** P0 · **Status:** DONE IN MAIN; regression protection required  
+**Dependencies:** none  
+**Files:** `src/finance/ledger.service.ts`, `src/finance/finance.service.ts`, `src/members/members.service.ts`, `src/member-app/member-app.service.ts`, `src/attendance/attendance.service.ts`, `src/subscriptions/subscriptions.service.ts`, `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`  
+**APIs:** member statement, payment/refund, subscription/access, debtor reports  
+**Screens:** member statement, payment balance, attendance decision, reports  
+**Tests:** SDG/USD isolation, statement running balances, branch currency, debtor grouping, payment/refund effects  
+**Acceptance:** already implemented by commits `a1c250f` and `5cca3c9`; CI run `47503250447` succeeded on current HEAD. Do not rebuild; keep tests and add regression tests only if a new uncovered path is found.
+
+## CORE-002 — Complete subscription lifecycle contract
+**Priority:** P1 · **Status:** PARTIAL  
+**Dependencies:** SEC-001, CORE-001  
+**Files:** `src/subscriptions/subscriptions.controller.ts`, `subscriptions.dto.ts`, `subscriptions.service.ts`, `state.ts`, `prisma/schema.prisma`, `admin/app.js`  
+**APIs:** existing `POST /subscriptions`, `GET /subscriptions/:id`, freeze/unfreeze/cancel; decide explicit renew endpoint vs sale semantics  
+**Screens:** member detail, subscription history and actions  
+**Tests:** new sale, renewal after current end, overlapping subscription, freeze limits, unfreeze, cancel, repeated request, payment failure, currency  
+**Acceptance:** lifecycle transitions and dates are deterministic; one domain operation handles renewal; no duplicate API/business rule; audit and financial effects correct.
+
+## CORE-003 — Complete member management UI/API gaps
+**Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  
+**Dependencies:** SEC-001  
+**Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
+**APIs:** existing member routes; any new route only after gap confirmation  
+**Screens:** members list, member detail, edit, transfer, statement  
+**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency  
+**Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; no duplicate profile module.
+
+## CORE-004 — Complete branch/staff administration controls
+**Priority:** P1 · **Status:** PARTIAL; candidate fixes in PR #6  
+**Dependencies:** SEC-001, SEC-002  
+**Files:** `src/org/org.controller.ts`, `org.dto.ts`, `org.service.ts`, `admin/app.js`, tests  
+**APIs:** existing branches/staff routes  
+**Screens:** administration → branches/staff/assignments  
+**Tests:** edit branch, deactivate/reactivate policy, multi-assignment, role change, branch access, owner protection  
+**Acceptance:** UI and API support only approved operations; all branch assignments validated; protected owner/system invariants preserved.
+
+## CORE-005 — Verify current reception and attendance workflows
+**Priority:** P1 · **Status:** PARTIAL; candidate UI/E2E fixes in PR #6  
+**Dependencies:** SEC-001  
+**Files:** `src/attendance/*`, `src/entitlements/*`, `admin/app.js`, `test/operations.e2e-spec.ts`  
+**APIs:** `POST/GET /check-ins`, member QR endpoint  
+**Screens:** reception, scanner/manual entry, daily check-in list  
+**Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch  
+**Acceptance:** each attempt is recorded; the response reason is accurate; repeated scan cannot grant extra access; kiosk remains least-privileged.
+
+---
+
+# EPIC D — FINANCE: INVOICES, CREDIT NOTES AND ALLOCATIONS
+
+## FIN-INV-001 — Reconcile and complete invoice implementation candidate
+**Priority:** P1 · **Status:** IN PR #7; not in main  
+**Dependencies:** AUD-001, SEC-001, CORE-001  
+**Files:** candidate `prisma/schema.prisma`, new invoice migration, `src/finance/invoices.controller.ts`, `invoices.dto.ts`, `invoices.service.ts`, `finance.service.ts`, `ledger.service.ts`, `subscriptions.service.ts`, `test/operations.e2e-spec.ts`  
+**APIs:** candidate invoice list/detail/issue, payment allocation, credit note; reconcile exact routes before approval  
+**Screens:** invoice list/detail, member financial statement, payment allocation and credit note dialogs (not yet in main)  
+**Tests:** schema migration from empty DB, invoice issuance, existing sale migration/backfill, totals, credit note, allocation, over-allocation, over-credit, same-member/currency, concurrency, idempotency, branch IDOR, ledger reconciliation  
+**Acceptance:** reuse PR #7 rather than recreate; diagnose the nine recorded E2E failures; no duplicate posting; old and new balances reconcile per member/currency; migration is safe and tested; all tests pass on a branch based on current main.
+
+## FIN-INV-002 — Resolve invoice E2E failures and contract disagreements
+**Priority:** P0 for merge readiness · **Status:** TODO / PR #7 has recorded failure  
+**Dependencies:** FIN-INV-001  
+**Files:** invoice service, payment service, subscription service, test expectations and fixtures  
+**APIs:** invoice, payment, refund, cash session, report endpoints  
+**Screens:** finance, invoice, member statement  
+**Tests:** reproduce the nine failing E2E cases; classify each as regression, obsolete expectation or implementation defect; add assertions for receipt numbering, access denial, cancellation/refund, cash drawer and report totals  
+**Acceptance:** each failure has a written root cause; behavior matches the approved financial contract; no test is weakened solely to make CI green; full E2E passes.
+
+## FIN-INV-003 — Invoice and payment allocation UI
+**Priority:** P1 · **Status:** TODO (depends on FIN-INV merge)  
+**Dependencies:** FIN-INV-001, UI-001  
+**Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
+**APIs:** invoice list/detail/issue, allocation, credit note, member statement  
+**Screens:** finance invoices, member account, payment allocation  
+**Tests:** UI component and Playwright flow; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action  
+**Acceptance:** issued invoices immutable; UI refreshes server truth; all financial mutations are permissioned, idempotent and audited.
+
+## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
+**Priority:** P1 · **Status:** PARTIAL design in `docs/FINANCIAL-ARCHITECTURE.md`  
+**Dependencies:** FIN-INV-001  
+**Files:** finance docs, invoice/ledger services, SQL constraints, report tests  
+**APIs:** statements and trial balance  
+**Screens:** member statement and financial reports  
+**Tests:** per-member/per-currency reconciliation; tax zero today; effective-date tax activation test fixture  
+**Acceptance:** ledger = invoice balances - credits - payments + refunds under documented accounting conventions; tax remains zero until separately approved.
+
+---
+
+# EPIC E — API CONTRACTS AND DEVELOPER EXPERIENCE
+
+## API-001 — Publish OpenAPI from actual controllers
+**Priority:** P1 · **Status:** TODO  
+**Dependencies:** SEC-001, FIN-INV-001  
+**Files:** `src/main.ts`, `src/app.setup.ts`, DTOs/controllers, `package.json`, new `docs/API-CONTRACT-CATALOG.md`  
+**APIs:** all current and approved future routes  
+**Screens:** Swagger is developer-facing; UI clients consume generated types if adopted  
+**Tests:** OpenAPI generation in CI; schema validation; auth/permission metadata coverage  
+**Acceptance:** spec generated from implementation; no invented endpoints; request/response/errors documented; breaking changes detected.
+
+## API-002 — Standardize error envelopes and pagination/filtering
+**Priority:** P1 · **Status:** PARTIAL  
+**Dependencies:** API-001  
+**Files:** `src/app.setup.ts`, common filters/interceptors, DTOs and controllers  
+**APIs:** list/search/report endpoints  
+**Screens:** all searchable tables  
+**Tests:** validation, 401/403/404/409/429/500, page boundaries, sorting allowlist, filter scope  
+**Acceptance:** consistent machine-readable errors; server-side pagination and safe filters; clients do not parse arbitrary exception strings.
+
+## API-003 — Define versioning and compatibility policy
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** API-001  
+**Files:** ADR, API docs, routing setup  
+**APIs:** future public/mobile API  
+**Screens:** mobile release compatibility  
+**Tests:** compatibility contract tests  
+**Acceptance:** versioning is introduced only with a documented client compatibility need; current routes are not renamed gratuitously.
+
+---
+
+# EPIC F — ADMIN UI REAL FUNCTIONALITY
+
+## UI-001 — Reconcile all existing Dashboard controls against Backend
+**Priority:** P0 · **Status:** PARTIAL; PR #6 contains UI fixes and Playwright tests  
+**Dependencies:** AUD-001, SEC-001  
+**Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
+**APIs:** all existing routes used by the seven tabs  
+**Screens:** Reception, Members, Leads, Cash/Payments, Reports, Import, Administration  
+**Tests:** click-through workflows, invalid form, duplicate submit, expired session, permission denial, empty list, network/server failure  
+**Acceptance:** every visible action is mapped to an API and permission; no dead controls; no fake success; all data refreshed from server; UI test suite runs in CI.
+
+## UI-002 — Complete screen map and action catalog
+**Priority:** P1 · **Status:** IN PR #6 (not main)  
+**Dependencies:** UI-001  
+**Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
+**APIs/UI:** all current screens and actions  
+**Tests:** doc-to-code route check/manual review  
+**Acceptance:** screen/action IDs match actual DOM/action handlers and Backend contracts; missing screens are marked planned, not implemented.
+
+## UI-003 — Decide React + Tailwind migration architecture
+**Priority:** P1 · **Status:** DECISION REQUIRED; PR #8 has design-system docs only  
+**Dependencies:** UI-001, API-001  
+**Files:** ADR, `docs/FRONTEND-DESIGN-SYSTEM.md` candidate in PR #8, frontend workspace config  
+**APIs:** current API contracts; no API redesign required solely for UI migration  
+**Screens:** existing seven tabs, phased replacement  
+**Tests:** build, component, visual regression and Playwright E2E  
+**Acceptance:** choose incremental React migration or maintain vanilla JS with explicit rationale; define routing, state, forms, API client, RTL/LTR, design tokens and coexistence; do not claim React exists until shipped.
+
+## UI-004 — Implement complete report filters and exports
+**Priority:** P2 · **Status:** PARTIAL  
+**Dependencies:** REP-001, SEC-001  
+**Files:** `src/reports/*`, UI, export service  
+**APIs:** report filters and export endpoints after contracts defined  
+**Screens:** reports  
+**Tests:** date/timezone, branch, currency, permission, export consistency  
+**Acceptance:** on-screen and exported totals match; currency is grouped; scope enforced.
+
+---
+
+# EPIC G — MEMBER AND STAFF APPLICATIONS
+
+## MOB-M-001 — Define Member App contract and screen flows
+**Priority:** P2 · **Status:** TODO; member APIs exist  
+**Dependencies:** API-001, SEC-001, CORE-002  
+**Files:** `src/member-app/*`, `docs/MEMBER-APP-SCREEN-MAP.md`, future Flutter workspace  
+**APIs:** existing `/member/*`; add only approved gaps  
+**Screens:** login/OTP, home, membership, QR, visits, booking, payments, notifications, profile  
+**Tests:** API contract, auth audience, member ownership, expiry, OTP sender disabled behavior  
+**Acceptance:** screen map covers real API and unavailable-provider states; no claim of app delivery until Flutter app exists.
+
+## MOB-M-002 — Build Flutter Member App
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** MOB-M-001, API-001, AUTH provider decision  
+**Files:** new `apps/member/` or approved mobile workspace, shared client contracts  
+**APIs:** member auth/profile/QR/visits and later booking/payment APIs  
+**Screens:** all member screens  
+**Tests:** Flutter unit/widget/integration tests; backend E2E; QR replay/expiry  
+**Acceptance:** authenticated member can complete supported journeys; no business rule duplicated client-side; Arabic/English and session recovery work.
+
+## MOB-M-003 — Configure OTP delivery provider
+**Priority:** P2 · **Status:** BLOCKED on provider decision/credentials  
+**Dependencies:** MOB-M-001  
+**Files:** `src/member-app/otp-sender.ts`, config/env, provider adapter tests  
+**APIs:** OTP request/verify  
+**Screens:** OTP login  
+**Tests:** provider success/failure/timeout/rate-limit/duplicate request; no code logging  
+**Acceptance:** delivery provider is explicitly selected and tested in non-production; disabled state is honest; secrets managed outside repository. WhatsApp is a later owner preference, not assumed available.
+
+## MOB-S-001 — Define Staff App role workflows
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** API-001, SEC-002, UI-001  
+**Files:** `docs/STAFF-APP-SCREEN-MAP.md`, future Flutter workspace  
+**APIs:** member lookup, attendance, subscriptions, bookings, class sessions, tasks  
+**Screens:** login, branch selection, member lookup, check-in, schedule, tasks  
+**Tests:** role/branch matrix, workflow contracts  
+**Acceptance:** every role sees only authorized workflows; APIs are shared with Admin.
+
+## MOB-S-002 — Build Flutter Staff App
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** MOB-S-001  
+**Files:** new `apps/staff/`  
+**APIs:** approved Staff APIs  
+**Screens:** defined in MOB-S-001  
+**Tests:** Flutter and backend E2E  
+**Acceptance:** real staff workflows complete with branch-safe permissions and recoverable offline/network states.
+
+---
+
+# EPIC H — EVENTS, NOTIFICATIONS AND AUTOMATION
+
+## EVT-001 — Define domain event catalog
+**Priority:** P1 · **Status:** TODO  
+**Dependencies:** API-001, FIN-INV-001  
+**Files:** new `src/events/` only after ADR, `docs/EVENT-CATALOG.md`  
+**APIs:** internal contracts; no public endpoint required  
+**Screens:** event status admin only if needed  
+**Tests:** schema/version tests  
+**Acceptance:** each event has producer, consumer, payload, version, trigger, retry and idempotency contract.
+
+## EVT-002 — Implement transactional outbox/inbox
+**Priority:** P1 · **Status:** TODO  
+**Dependencies:** EVT-001  
+**Files:** Prisma schema/migration, event module, worker/dispatcher  
+**APIs:** internal  
+**Screens:** operational monitoring only if justified  
+**Tests:** transaction rollback, retry, duplicate delivery, poison message, ordering where required  
+**Acceptance:** committed domain transaction cannot lose its required event; consumers are idempotent; no queue introduced without operational plan.
+
+## NOT-001 — Notification preferences, templates and delivery
+**Priority:** P2 · **Status:** TODO / OTP adapter only  
+**Dependencies:** EVT-001, EVT-002, provider decisions  
+**Files:** notification module, schema, templates, provider adapters  
+**APIs:** member/staff notification preferences and delivery status  
+**Screens:** notification center/preferences  
+**Tests:** opt-in/out, retry, provider errors, dedupe, locale, no sensitive leakage  
+**Acceptance:** notifications are traceable and never treated as transaction confirmation.
+
+## AUTO-001 — Background reminders and scheduled tasks
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** EVT-002, NOT-001  
+**Files:** scheduler/worker module, config, tests  
+**APIs:** internal job contracts  
+**Screens:** automation configuration later  
+**Tests:** timezone, duplicate execution, retries, missed run recovery  
+**Acceptance:** expiring-subscription reminders and cleanup jobs run idempotently; job scheduler choice justified.
+
+---
+
+# EPIC I — SCHEDULING, CLASSES AND TRAINING
+
+## SCH-001 — Shared scheduling domain and schema
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** SEC-001, API-001  
+**Files:** new `src/scheduling/`, Prisma schema/migration, `docs/DOMAIN-RELATIONSHIP-MAP.md`  
+**APIs:** availability, schedules, resources, reservations  
+**Screens:** admin calendar and staff schedule  
+**Tests:** overlap, timezone, capacity, concurrent reservation, branch scope  
+**Acceptance:** scheduling invariants enforced server/database side; no double booking.
+
+## SCH-002 — Group classes, capacity and waitlist
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** SCH-001, EVT-001  
+**Files:** scheduling/classes services/controllers/DTOs  
+**APIs:** class CRUD, schedule, reserve, cancel, waitlist  
+**Screens:** dashboard classes, member booking, staff attendance  
+**Tests:** full capacity, cancellation window, waitlist promotion, no-show, duplicate booking  
+**Acceptance:** a member can reserve/cancel and staff can record attendance through shared rules.
+
+## PT-001 — Trainer profiles and personal training
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** SCH-001, SCH-002, CORE-002  
+**Files:** trainer/services/controllers/schema, member/staff contracts  
+**APIs:** trainer profile, availability, PT booking, session completion  
+**Screens:** trainer admin, staff schedule, member PT  
+**Tests:** trainer availability, entitlement/payment, cancellation, attendance  
+**Acceptance:** each session links member, trainer, branch, entitlement/payment and audit.
+
+---
+
+# EPIC J — POS, INVENTORY AND PROCUREMENT
+
+## POS-001 — Product catalog and point of sale
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** FIN-INV-001, SEC-001  
+**Files:** new `src/pos/`, product schema, ledger integration, invoice integration  
+**APIs:** catalog, cart validation, sale, return  
+**Screens:** POS terminal, receipt, sale history  
+**Tests:** price tampering, stock race, discount permission, payment failure, duplicate sale, ledger  
+**Acceptance:** a completed sale atomically coordinates sale record, payment/invoice, ledger and stock movement.
+
+## INV-001 — Inventory movement engine
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** POS-001  
+**Files:** new `src/inventory/`, Prisma schema/migrations  
+**APIs:** products, stock, movements, counts, adjustments, transfers  
+**Screens:** inventory list, stock movement, count/adjustment  
+**Tests:** negative stock policy, concurrent sale, transfer, adjustment approval, branch scope  
+**Acceptance:** stock changes are traceable movements; no silent quantity overwrite.
+
+## PROC-001 — Suppliers and procurement
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** INV-001, FIN-INV-001  
+**Files:** new `src/procurement/`, supplier and purchase schema  
+**APIs:** suppliers, purchase requests/orders, receive, supplier invoice/payment  
+**Screens:** procurement, receiving, supplier account  
+**Tests:** partial receiving, return, invoice matching, payment and ledger  
+**Acceptance:** received goods update inventory; supplier obligations reconcile with finance.
+
+---
+
+# EPIC K — HR AND OPERATIONS
+
+## HR-001 — Staff profile and operational records
+**Priority:** P2 · **Status:** PARTIAL foundation (User/StaffAssignment only)  
+**Dependencies:** SEC-002  
+**Files:** org domain and new HR module/schema after design  
+**APIs:** employee profile, employment status, shift, leave  
+**Screens:** HR/staff profile  
+**Tests:** branch assignment, role change, leave approval, privacy  
+**Acceptance:** employee business profile is not conflated with login identity.
+
+## HR-002 — Employee attendance and shifts
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** HR-001  
+**Files:** HR module, schedule integration  
+**APIs:** clock-in/out, shifts, timesheets  
+**Screens:** staff attendance and manager review  
+**Tests:** timezone, shift overlap, duplicate punches, corrections/audit  
+**Acceptance:** employee attendance is distinct from member attendance.
+
+## HR-003 — Payroll and payout integration
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** HR-001, FIN-INV-001  
+**Files:** payroll module and LedgerService integration  
+**APIs:** payroll periods, calculation, approval, payment  
+**Screens:** payroll approval and history  
+**Tests:** decimal calculation, approval roles, duplicate payout, ledger  
+**Acceptance:** no payroll disbursement bypasses LedgerService.
+
+## OPS-001 — Maintenance, incidents and daily operations
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** HR-001  
+**Files:** operations module, schema, audit  
+**APIs:** task/maintenance/incident lifecycle  
+**Screens:** tasks, equipment maintenance, shift handover  
+**Tests:** assignment, status, due date, branch scope, audit  
+**Acceptance:** operational work orders are assignable, trackable and auditable.
+
+---
+
+# EPIC L — REPORTING, FILES AND CUSTOMER DATA
+
+## REP-001 — Reporting catalog and calculation contracts
+**Priority:** P1 · **Status:** PARTIAL  
+**Dependencies:** FIN-INV-001, SEC-001  
+**Files:** `src/reports/*`, `docs/REPORTING-CATALOG.md` if approved  
+**APIs:** current reports plus invoices/POS/inventory reports as delivered  
+**Screens:** reports and dashboard KPI cards  
+**Tests:** date/timezone, branch, currency, reconciliation and permission  
+**Acceptance:** every KPI has a named query/calculation and reconciles with source records.
+
+## REP-002 — Export pipeline
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** REP-001, SEC-002  
+**Files:** report export service, storage adapter if large files  
+**APIs:** CSV/XLSX/PDF exports  
+**Screens:** report export controls  
+**Tests:** filters, permission, large result, encoding/RTL, currency  
+**Acceptance:** exported values equal filtered report results and export actions are audited.
+
+## DATA-001 — Files and media management
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** SEC-001, privacy/retention ADR  
+**Files:** storage adapter, file metadata schema, upload validation  
+**APIs:** upload, download, delete/archive access  
+**Screens:** member documents/profile image  
+**Tests:** MIME/size, malware policy, signed URL expiry, IDOR, retention  
+**Acceptance:** files are private, authorized, size/type restricted and never stored as public unguarded assets.
+
+## DATA-002 — Person registry, duplicate resolution and consent decision
+**Priority:** P2 · **Status:** DECISION REQUIRED  
+**Dependencies:** DATA-001, MOB-M-001  
+**Files:** ADR, possible `src/people/`, schema only after approved migration plan  
+**APIs:** merge/identity mapping only if approved  
+**Screens:** duplicate review/consent  
+**Tests:** identity collision, audit, referential integrity  
+**Acceptance:** do not import a second operational core from SaaS; choose incremental identity mapping or retain current User/Member model with explicit rationale.
+
+---
+
+# EPIC M — DEVICES, OFFLINE AND SaaS INTEGRATION
+
+## DEV-001 — Device compatibility and adapter specification
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** ACC workflows, API-001  
+**Files:** device docs, adapter interface  
+**APIs:** internal device gateway contract  
+**Screens:** device management/health  
+**Tests:** protocol simulation, auth, disconnect, invalid command  
+**Acceptance:** each exact device model/protocol is verified before implementation.
+
+## DEV-002 — GymBridge-Agent and offline synchronization
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** DEV-001, EVT-002, MOB-S-001  
+**Files:** new agent workspace, SQLite schema, sync contract  
+**APIs:** authenticated sync endpoints  
+**Screens:** device/connection status  
+**Tests:** offline queue, duplicate replay, retry, conflict, clock skew, data expiry  
+**Acceptance:** bounded offline policy, auditable reconciliation and no unlimited local access authorization.
+
+## INT-001 — Future SaaS Control Plane integration boundary
+**Priority:** P3 · **Status:** FUTURE ONLY  
+**Dependencies:** API-001, EVT-001, identity ADR  
+**Files:** integration adapters/contracts; no tenant schema in operational core  
+**APIs:** registration/provisioning/health/billing callbacks as future external contracts  
+**Screens:** none in operational dashboard until approved  
+**Tests:** contract compatibility, auth, retry, duplicate event  
+**Acceptance:** `arimasgym-platform` remains separate; no operational `tenant_id`; either system can run independently.
+
+---
+
+# EPIC N — OBSERVABILITY, BACKUP AND RELEASE
+
+## OPS-OBS-001 — Structured logging, metrics and error tracking
+**Priority:** P1 · **Status:** PARTIAL; PR #6 has candidate observability additions  
+**Dependencies:** AUD-001  
+**Files:** `src/app.setup.ts`, `src/common/`, config, CI, deployment configuration  
+**APIs:** health/readiness and internal metrics endpoint if approved  
+**Screens:** operations/health view only if needed  
+**Tests:** request correlation, redaction, health dependencies, alert simulation  
+**Acceptance:** structured safe logs, request IDs, error tracking and actionable alerts; secrets and sensitive PII redacted.
+
+## OPS-BACKUP-001 — Backup and restore proof
+**Priority:** P0 RELEASE GATE · **Status:** NOT VERIFIED  
+**Dependencies:** deployment/provider access and explicit operational plan  
+**Files:** backup runbook/configuration outside repository secrets; docs/operations  
+**APIs/UI:** none  
+**Tests:** scheduled backup evidence, restore into isolated database, row/schema verification, RPO/RTO measurement  
+**Acceptance:** a real backup exists and a restore has been successfully rehearsed before production use with valuable member/financial data. Owner's temporary deferral does not remove this release gate.
+
+## REL-001 — Production readiness and release gate
+**Priority:** P0 RELEASE GATE · **Status:** TODO  
+**Dependencies:** all P0/P1 critical tasks, OPS-BACKUP-001  
+**Files:** release checklist, CI, deployment runbook  
+**APIs/UI:** all production flows  
+**Tests:** full CI, smoke tests, restore drill, security review, load/performance, E2E  
+**Acceptance:** no unresolved P0 security/financial defect; backup/restore proven; monitoring active; migration/release rollback documented; no unsupported feature advertised as available.
+
+---
+
+# 2. Initial execution sequence
+
+1. DOC-001 — canonical spec and docs reference. **DONE**
+2. AUD-001 — reconcile PR #6/#7/#8 and current main.
+3. SEC-001 — close branch-scope gaps.
+4. UI-001 — close real Dashboard action gaps using PR #6 work.
+5. CORE-002/003/004/005 — complete current core lifecycle and controls.
+6. FIN-INV-001/002 — complete invoice candidate and resolve E2E failures.
+7. API-001/002 — publish real API contracts and consistent errors.
+8. UI-002/003 — screen map and frontend ADR.
+9. EVT-001/002 and NOT-001 — event and notification foundations.
+10. MOB-M-001/002 then MOB-S-001/002 — mobile clients.
+11. SCH-001/002 and PT-001 — booking/training.
+12. POS-001 → INV-001 → PROC-001 — commerce and stock.
+13. HR-001/002/003 and OPS-001 — people operations.
+14. REP-001/002, DATA-001/002 — reporting and data services.
+15. DEV-001/002 and INT-001 — devices, offline and future SaaS.
+16. OPS-BACKUP-001 and REL-001 — release readiness gates.
+
+## 3. Task closure template
+
+For each task, append:
+- Status and date.
+- Commit/PR.
+- Files changed.
+- APIs and screens changed.
+- Database/migration impact.
+- Permissions/branch scope impact.
+- Tests run and exact result.
+- CI run link.
+- Acceptance checklist.
+- Known limitations.
+- Rollback/recovery note.
+
+A task cannot be marked DONE if any required acceptance item is unverified.

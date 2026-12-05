@@ -5,6 +5,13 @@
 > **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
 > **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
 
+## المرجع الهندسي المعتمد
+
+> **المرجع الحالي الملزم:** [ARIMAS GYM Master Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md). النسخة v1.0 محفوظة للأرشيف فقط ولا تُستخدم كمرجع تنفيذ حالي.
+>
+> - [مطابقة المواصفة مع main](docs/MAIN-RECONCILIATION-v1.2.1.md)
+> - [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md)
+
 ## الوثائق
 
 | الملف | المحتوى |

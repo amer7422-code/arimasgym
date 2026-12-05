@@ -1,3 +1,5 @@
+> **ARCHIVED — SUPERSEDED.** This v1.0 document is retained unchanged as historical context. The current canonical specification is [v1.2.1](MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md). Do not use this file to plan new implementation work.
+
 # ARIMAS GYM
 
 # ULTIMATE INTEGRATED MASTER SYSTEM & EXECUTION SPECIFICATION

@@ -4038,18 +4038,24 @@
             "name": "page",
             "in": "query",
             "required": false,
-            "description": "Page number; minimum 1",
+            "description": "1-based page number; default 1; maximum 1,000,000",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
             }
           },
           {
             "name": "pageSize",
             "in": "query",
             "required": false,
-            "description": "Page size; 1-100",
+            "description": "Number of rows per page; default 50; maximum 100",
             "schema": {
-              "type": "integer"
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
             }
           }
         ],
@@ -4059,7 +4065,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PageResult"
                 }
               }
             }

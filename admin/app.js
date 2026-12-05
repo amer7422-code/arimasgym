@@ -545,18 +545,21 @@
             h('thead', {}, h('tr', {}, h('th', {}, 'الحساب'), h('th', {}, 'مدين'), h('th', {}, 'دائن'))),
             h('tbody', {}, b.lines.map((line) => h('tr', {},
               h('td', { class: 'num' }, line.account), h('td', { class: 'num' }, line.debit), h('td', { class: 'num' }, line.credit))))))));
+      const auditRows = audit.map((row) => h('tr', {},
+        h('td', {}, fmtTime(row.createdAt)),
+        h('td', {}, row.action),
+        h('td', {}, row.entity),
+        h('td', { class: 'num' }, row.entityId || '—'),
+        h('td', {}, (row.actorRoles || []).join('، ') || '—'),
+        h('td', { class: 'num' }, row.branchId || '—'),
+        h('td', { class: 'num' }, row.requestId || '—')));
       const auditCard = can('audit.read') ? h('div', { class: 'card stack' },
         h('h2', {}, 'سجل التدقيق — آخر 200 حدث'),
         h('table', {},
-          h('thead', {}, h('tr', {}, h('th', {}, 'الوقت'), h('th', {}, 'العملية'), h('th', {}, 'الكيان'), h('th', {}, 'المعرّف'), h('th', {}, 'الأدوار'), h('th', {}, 'الفرع'), h('th', {}, 'معرّف الطلب'))),
-          h('tbody', {}, audit.map((row) => h('tr', {},
-            h('td', {}, fmtTime(row.createdAt)),
-            h('td', {}, row.action),
-            h('td', {}, row.entity),
-            h('td', { class: 'num' }, row.entityId || '—'),
-            h('td', {}, (row.actorRoles || []).join('، ') || '—'),
-            h('td', { class: 'num' }, row.branchId || '—'),
-            h('td', { class: 'num' }, row.requestId || '—')))))) : null;
+          h('thead', {}, h('tr', {},
+            h('th', {}, 'الوقت'), h('th', {}, 'العملية'), h('th', {}, 'الكيان'),
+            h('th', {}, 'المعرّف'), h('th', {}, 'الأدوار'), h('th', {}, 'الفرع'), h('th', {}, 'معرّف الطلب'))),
+          h('tbody', {}, auditRows))) : null;
       out.replaceChildren(
         s.total ? h('div', { class: 'kpis' },
           kpi('الإيراد', money(s.total.revenue)), kpi('صافي التحصيل', money(s.total.collectionsNet)),

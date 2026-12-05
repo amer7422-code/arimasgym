@@ -231,21 +231,6 @@ describe('gym operations (e2e)', () => {
       expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
     });
 
-    it('renews a current membership starting the day after its existing end date', async () => {
-      const member = await as(tok.rec1).post('/members', {
-        fullName: 'عضو تجديد',
-        phone: '+249916000002',
-        homeBranchId: ids.b1,
-      }).expect(201);
-      const body = { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 };
-      const first = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
-      const second = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
-      const expectedStart = new Date(`${first.body.endDate}T00:00:00.000Z`);
-      expectedStart.setUTCDate(expectedStart.getUTCDate() + 1);
-      expect(second.body.startDate).toBe(expectedStart.toISOString().slice(0, 10));
-      expect(second.body.endDate).toBeDefined();
-    });
-
     it('discounts need discount.apply', async () => {
       const body = { memberId: ids.m2, planId: ids.tenPack, branchId: ids.b1, price: '10000.00' };
       await as(tok.rec1).post('/subscriptions', body, idem()).expect(403);
@@ -450,6 +435,21 @@ describe('gym operations (e2e)', () => {
       expect(row).toMatchObject({ requestId: 'trace-abc-123', actorRoles: ['RECEPTIONIST'], branchId: ids.b1 });
       const logs = await as(tok.manager).get(`/audit-logs?entity=member&entityId=${res.body.id}`).expect(200);
       expect(logs.body).toHaveLength(1);
+    });
+
+    it('renews a current membership starting the day after its existing end date', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'عضو تجديد',
+        phone: '+249916000002',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const body = { memberId: member.body.id, planId: ids.monthly, branchId: ids.b1 };
+      const first = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
+      const second = await as(tok.rec1).post('/subscriptions', body, idem()).expect(201);
+      const expectedStart = new Date(`${first.body.endDate}T00:00:00.000Z`);
+      expectedStart.setUTCDate(expectedStart.getUTCDate() + 1);
+      expect(second.body.startDate).toBe(expectedStart.toISOString().slice(0, 10));
+      expect(second.body.endDate).toBeDefined();
     });
   });
 });

@@ -15,6 +15,19 @@ export default tseslint.config(
     },
   },
   {
+    files: ['playwright.config.cjs', 'test/ui/**/*.cjs'],
+    languageOptions: {
+      globals: {
+        require: 'readonly',
+        module: 'readonly',
+        process: 'readonly',
+        __dirname: 'readonly',
+        URL: 'readonly',
+      },
+    },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
+  {
     // The one-off owner CLI prints its result.
     files: ['src/cli/**/*.ts'],
     rules: { 'no-console': 'off' },

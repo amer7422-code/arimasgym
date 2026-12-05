@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
-import { branchFilter, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { ReportsService } from './reports.service';
 
@@ -61,6 +61,7 @@ export class AuditLogsController {
   // Staff limited to some branches see only rows tied to those branches.
   @Get()
   list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery) {
+    if (q.branchId) assertBranch(staff, q.branchId);
     return this.prisma.auditLog.findMany({
       where: {
         ...branchFilter(staff),

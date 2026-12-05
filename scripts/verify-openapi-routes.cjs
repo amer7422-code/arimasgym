@@ -1,0 +1,124 @@
+#!/usr/bin/env node
+'use strict';
+
+/* eslint-disable @typescript-eslint/no-require-imports, no-undef -- CommonJS Node CLI script. */
+
+// Verifies the checked-in OpenAPI inventory against NestJS controller metadata.
+// Uses TypeScript already present in the project's devDependencies.
+const fs = require('node:fs');
+const path = require('node:path');
+const ts = require('typescript');
+
+const root = path.resolve(__dirname, '..');
+const spec = JSON.parse(fs.readFileSync(path.join(root, 'docs', 'openapi.json'), 'utf8'));
+const actual = new Map();
+
+function decoratorsOf(node) {
+  return ts.canHaveDecorators(node) ? (ts.getDecorators(node) || []) : [];
+}
+function callDecorator(node) {
+  if (!ts.isCallExpression(node.expression)) return null;
+  const expression = node.expression.expression;
+  const name = ts.isIdentifier(expression) ? expression.text :
+    ts.isPropertyAccessExpression(expression) ? expression.name.text : null;
+  return name ? { name, args: node.expression.arguments } : null;
+}
+function stringValues(arg) {
+  if (!arg) return [''];
+  if (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg)) return [arg.text];
+  if (ts.isArrayLiteralExpression(arg)) return arg.elements.filter(ts.isStringLiteralLike).map((item) => item.text);
+  return [];
+}
+function normalize(prefix, suffix) {
+  return '/' + [prefix, suffix].filter(Boolean).join('/').split('/').filter(Boolean).join('/').replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+}
+function httpCode(decs, method) {
+  const explicit = decs.find((d) => d.name === 'HttpCode');
+  if (!explicit) return method === 'post' ? 201 : 200;
+  const arg = explicit.args[0];
+  if (arg && ts.isNumericLiteral(arg)) return Number(arg.text);
+  if (arg && ts.isPropertyAccessExpression(arg)) {
+    return ({ OK: 200, CREATED: 201, ACCEPTED: 202, NO_CONTENT: 204 })[arg.name.text] ?? null;
+  }
+  return null;
+}
+function walk(dir) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walk(full);
+    else if (entry.isFile() && entry.name.endsWith('.controller.ts')) inspect(full);
+  }
+}
+function inspect(file) {
+  const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.Latest, true);
+  for (const statement of source.statements) {
+    if (!ts.isClassDeclaration(statement)) continue;
+    const classDecs = decoratorsOf(statement).map(callDecorator).filter(Boolean);
+    const controller = classDecs.find((d) => d.name === 'Controller');
+    if (!controller) continue;
+    const prefix = stringValues(controller.args[0])[0] || '';
+    const classPublic = classDecs.some((d) => d.name === 'Public');
+    const classMember = classDecs.some((d) => d.name === 'MemberRoute');
+    const classPermission = classDecs.find((d) => d.name === 'RequirePermission');
+    for (const member of statement.members) {
+      if (!ts.isMethodDeclaration(member)) continue;
+      const decs = decoratorsOf(member).map(callDecorator).filter(Boolean);
+      const route = decs.find((d) => ['Get', 'Post', 'Put', 'Patch', 'Delete', 'Options', 'Head'].includes(d.name));
+      if (!route) continue;
+      const method = route.name.toLowerCase();
+      const publicRoute = classPublic || decs.some((d) => d.name === 'Public');
+      const memberRoute = !publicRoute && (classMember || decs.some((d) => d.name === 'MemberRoute'));
+      const mode = publicRoute ? 'public' : memberRoute ? 'member' : 'staff';
+      const permission = decs.find((d) => d.name === 'RequirePermission') || classPermission;
+      const permissions = permission ? permission.args.filter(ts.isStringLiteralLike).map((x) => x.text) : [];
+      const bodyParam = member.parameters.find((parameter) =>
+        decoratorsOf(parameter).some((decorator) => {
+          const d = callDecorator(decorator);
+          return d?.name === 'Body';
+        }),
+      );
+      const bodyDto = bodyParam && bodyParam.type && ts.isTypeReferenceNode(bodyParam.type) && ts.isIdentifier(bodyParam.type.typeName)
+        ? bodyParam.type.typeName.text : null;
+      const idempotent = decs.some((d) => d.name === 'Idempotent');
+      const successStatus = httpCode(decs, method);
+      for (const suffix of stringValues(route.args[0])) {
+        const routePath = normalize(prefix, suffix);
+        const key = method + ' ' + routePath;
+        if (actual.has(key)) throw new Error('Duplicate controller route: ' + key);
+        actual.set(key, { mode, permissions, bodyDto, idempotent, successStatus, file: path.relative(root, file) });
+      }
+    }
+  }
+}
+walk(path.join(root, 'src'));
+
+const documented = new Map();
+for (const [routePath, pathItem] of Object.entries(spec.paths || {})) {
+  for (const [method, operation] of Object.entries(pathItem)) {
+    if (!['get', 'post', 'put', 'patch', 'delete', 'options', 'head'].includes(method)) continue;
+    documented.set(method + ' ' + routePath, operation);
+  }
+}
+const errors = [];
+for (const [key, route] of actual) {
+  const operation = documented.get(key);
+  if (!operation) { errors.push('Missing OpenAPI operation: ' + key + ' (' + route.file + ')'); continue; }
+  if (operation['x-auth-mode'] !== route.mode) errors.push(key + ': x-auth-mode expected ' + route.mode);
+  const expected = [...route.permissions].sort();
+  const got = [...(operation['x-required-permissions'] || [])].sort();
+  if (JSON.stringify(expected) !== JSON.stringify(got)) errors.push(key + ': required permissions expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(got));
+  const documentedDto = operation.requestBody?.content?.['application/json']?.schema?.$ref?.split('/').pop() || null;
+  if (route.bodyDto !== documentedDto) errors.push(key + ': request DTO expected ' + (route.bodyDto || 'none') + ', got ' + (documentedDto || 'none'));
+  if (route.idempotent !== (operation['x-idempotency'] === 'required')) errors.push(key + ': Idempotent decorator metadata does not match OpenAPI');
+  if (route.successStatus === null || !operation.responses[String(route.successStatus)]) {
+    errors.push(key + ': expected success status ' + route.successStatus + ' is missing from OpenAPI');
+  }
+}
+for (const key of documented.keys()) {
+  if (!actual.has(key)) errors.push('OpenAPI operation has no controller route: ' + key);
+}
+if (errors.length) {
+  process.stderr.write(errors.join('\n') + '\n');
+  process.exit(1);
+}
+process.stdout.write('OpenAPI contract drift check passed: ' + actual.size + ' controller operations matched (paths, auth, permissions, request DTOs, idempotency and success status).\n');

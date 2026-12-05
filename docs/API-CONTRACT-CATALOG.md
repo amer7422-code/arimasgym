@@ -1,0 +1,190 @@
+# API Contract Catalog — Current Main
+
+**Baseline used for source inspection:** `main @ da7cf616aeee2ff4694a45afa93b3b5d80769d8e`  
+**OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
+**Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
+**Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
+
+## 1. Contract status
+
+This is an implementation-derived first contract publication, not a claim that every response is already a stable public/mobile contract.
+
+- **Request contracts:** modeled from current DTO classes and validation decorators.
+- **Route inventory:** all routes currently declared by NestJS controllers are included.
+- **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
+- **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
+- **Branch scope:** documented per operation; enforcement remains in backend guard/services.
+- **Responses:** most response payload schemas are deliberately broad because controllers currently return service objects without dedicated response DTO classes. Do not generate production typed clients from these broad response schemas yet.
+- **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
+
+## 2. Route inventory
+
+| Method | Path | Authentication | Required permission(s) | Request DTO | Success |
+|---|---|---|---|---|---|
+| `GET` | `/health` | public | — | — | 200 |
+| `GET` | `/health/live` | public | — | — | 200 |
+| `GET` | `/health/ready` | public | — | — | 200 |
+| `POST` | `/auth/staff/login` | public | — | StaffLoginDto | 200 |
+| `POST` | `/auth/refresh` | public | — | RefreshTokenDto | 200 |
+| `POST` | `/auth/logout` | public | — | RefreshTokenDto | 204 |
+| `POST` | `/auth/password` | staff | — | ChangePasswordDto | 204 |
+| `GET` | `/auth/me` | staff | — | — | 200 |
+| `POST` | `/member/auth/otp/request` | public | — | OtpRequestDto | 202 |
+| `POST` | `/member/auth/otp/verify` | public | — | OtpVerifyDto | 200 |
+| `POST` | `/member/auth/refresh` | public | — | RefreshTokenDto | 200 |
+| `POST` | `/member/auth/logout` | public | — | RefreshTokenDto | 204 |
+| `GET` | `/member/me` | member | — | — | 200 |
+| `GET` | `/member/me/qr` | member | — | — | 200 |
+| `GET` | `/member/me/visits` | member | — | — | 200 |
+| `GET` | `/branches` | staff | — | — | 200 |
+| `POST` | `/branches` | staff | branch.manage | CreateBranchDto | 201 |
+| `PATCH` | `/branches/{id}` | staff | branch.manage | UpdateBranchDto | 200 |
+| `GET` | `/staff` | staff | staff.manage | — | 200 |
+| `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
+| `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |
+| `POST` | `/staff/{userId}/password` | staff | staff.manage | ResetStaffPasswordDto | 200 |
+| `PUT` | `/staff/{userId}/assignments` | staff | staff.manage | SetAssignmentsDto | 200 |
+| `POST` | `/staff/{userId}/disable` | staff | staff.manage | — | 200 |
+| `POST` | `/staff/{userId}/enable` | staff | staff.manage | — | 200 |
+| `GET` | `/plans` | staff | — | — | 200 |
+| `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
+| `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
+| `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
+| `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
+| `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
+| `POST` | `/subscriptions/{id}/unfreeze` | staff | subscription.freeze | — | 200 |
+| `POST` | `/subscriptions/{id}/cancel` | staff | subscription.cancel | CancelDto | 200 |
+| `GET` | `/members` | staff | member.read | — | 200 |
+| `POST` | `/members` | staff | member.write | CreateMemberDto | 201 |
+| `GET` | `/members/{id}` | staff | member.read | — | 200 |
+| `PATCH` | `/members/{id}` | staff | member.write | UpdateMemberDto | 200 |
+| `POST` | `/members/{id}/transfer` | staff | member.write | TransferMemberDto | 201 |
+| `GET` | `/members/{id}/statement` | staff | member.read | — | 200 |
+| `GET` | `/leads` | staff | lead.manage | — | 200 |
+| `POST` | `/leads` | staff | lead.manage | CreateLeadDto | 201 |
+| `PATCH` | `/leads/{id}` | staff | lead.manage | UpdateLeadDto | 200 |
+| `POST` | `/leads/{id}/follow-ups` | staff | lead.manage | FollowUpDto | 201 |
+| `POST` | `/leads/{id}/convert` | staff | lead.manage, member.write | ConvertLeadDto | 201 |
+| `GET` | `/cash-sessions` | staff | cash.session | — | 200 |
+| `POST` | `/cash-sessions/open` | staff | cash.session | OpenCashSessionDto | 201 |
+| `POST` | `/cash-sessions/{id}/close` | staff | cash.session | CloseCashSessionDto | 200 |
+| `POST` | `/payments` | staff | payment.collect | CollectPaymentDto | 201 |
+| `GET` | `/payments` | staff | payment.collect | — | 200 |
+| `GET` | `/payments/{id}` | staff | payment.collect | — | 200 |
+| `POST` | `/payments/{id}/allocations` | staff | payment.allocate | AllocatePaymentDto | 200 |
+| `POST` | `/payments/{id}/refund` | staff | payment.refund | RefundDto | 201 |
+| `POST` | `/payment-allocations/{id}/reverse` | staff | payment.allocate | — | 200 |
+| `GET` | `/invoices` | staff | invoice.read | — | 200 |
+| `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
+| `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
+| `GET` | `/check-ins` | staff | checkin.record | — | 200 |
+| `GET` | `/reports/summary` | staff | report.view | — | 200 |
+| `GET` | `/reports/expiring` | staff | report.view | — | 200 |
+| `GET` | `/reports/debtors` | staff | report.view | — | 200 |
+| `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |
+| `GET` | `/audit-logs` | staff | audit.read | — | 200 |
+| `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
+
+## 3. Authentication and authorization
+
+### Authentication modes
+
+- `public`: no bearer token required; includes login, refresh/logout, OTP request/verify and health probes.
+- `staff`: `Authorization: Bearer <staff-access-token>`; the token must have the STAFF audience.
+- `member`: `Authorization: Bearer <member-access-token>`; accepted only on `@MemberRoute()` endpoints and must have the MEMBER audience.
+
+The global AuthGuard reloads user/member active state and staff assignments from PostgreSQL on every authenticated request. Disabling an account or removing an assignment therefore takes effect without waiting for token expiry. Permission checks use the fixed role-to-permission map in `src/common/permissions.ts`; branch scope is a separate authorization dimension.
+
+### Current permissions
+
+`branch.manage`, `staff.manage`, `member.read`, `member.write`, `lead.manage`, `plan.manage`, `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `discount.apply`, `payment.collect`, `payment.refund`, `invoice.read`, `invoice.issue`, `credit_note.issue`, `payment.allocate`, `cash.session`, `checkin.record`, `report.view`, `import.run`, `audit.read`.
+
+Important implementation facts:
+
+- Permissions are fixed in code; there are no user-defined/custom roles in this release.
+- OWNER has all permissions.
+- BRANCH_MANAGER does not have `branch.manage` or `plan.manage`.
+- RECEPTIONIST has the limited front-desk permissions defined in `ROLE_PERMISSIONS`.
+- ACCOUNTANT has financial/report/audit permissions.
+- TRAINER currently has `member.read` only.
+- KIOSK currently has `checkin.record` only.
+- `@RequirePermission` metadata is enforced by the global AuthGuard, not by the UI.
+- An endpoint with no explicit permission decorator still requires staff authentication; it is not public.
+
+### Branch scope
+
+The `x-branch-scope` extension on each OpenAPI operation records the expected current scope. The core rule is that a requested branch must be within the authenticated staff member's assigned branch scope. OWNER or a global assignment has all-branch scope. Cross-branch member statement and subscription/payment currency policies remain open security/product decisions; see `docs/SEC-001-BRANCH-SCOPE-AUDIT.md` and the backlog.
+
+## 4. Request and validation rules
+
+The runtime uses the shared NestJS `ValidationPipe`:
+
+- `transform: true`: DTO conversion such as numeric query parameters.
+- `whitelist: true`: only DTO-declared fields are accepted.
+- `forbidNonWhitelisted: true`: unknown fields cause HTTP 400 rather than being silently ignored.
+- UUID, date, enum, length and decimal-string constraints are modeled in OpenAPI request schemas.
+- Monetary amounts are sent as decimal strings matching `^\\d{1,10}(\\.\\d{1,2})?$`; never use JSON floating-point amounts.
+- Date-only filters use `YYYY-MM-DD`; timestamps use ISO date-time strings.
+- Check-in must provide exactly one of `memberId`, `memberNo` or `qrToken`; the service enforces this.
+- CSV import accepts UTF-8 CSV text in JSON, with a DTO maximum of 5,000,000 characters; the Express JSON parser limit is 6 MB.
+
+## 5. Idempotency
+
+The following operations have `@Idempotent()` and require the `Idempotency-Key` header:
+
+- `POST /subscriptions`
+- `POST /payments`
+- `POST /payments/{id}/allocations`
+- `POST /payments/{id}/refund`
+- `POST /payment-allocations/{id}/reverse`
+
+Key format: 8–100 characters from `A-Z a-z 0-9 _ -`.
+
+- Same actor + key + route + request body: stored response is replayed; response header `Idempotent-Replay: true`.
+- Same key with a different request: HTTP 422.
+- Same key while the first request is still running: HTTP 409.
+- Missing or malformed key: HTTP 400.
+- A failed operation releases its idempotency claim so the caller can retry.
+
+Do not assume idempotency on other write routes unless the controller explicitly uses `@Idempotent()`.
+
+## 6. Rate limits and infrastructure behavior
+
+- Default throttler: 300 requests per minute per client IP.
+- Staff login: 5/minute/IP.
+- Member OTP request: 5/minute/IP.
+- Member OTP verify: 10/minute/IP.
+- Staff/member refresh: 30/minute/IP.
+- Health probes skip throttling.
+- CORS credentials are disabled; allowed origins come from `CORS_ORIGINS` / legacy `FRONTEND_DOMAIN`.
+- `GET /health/live` (and legacy `GET /health`) checks process liveness only.
+- `GET /health/ready` checks PostgreSQL with a 2-second timeout and returns 503 when unavailable.
+
+## 7. Known contract gaps — deliberately not invented
+
+1. Dedicated response DTOs and exact response schemas are missing for most controllers. Current OpenAPI uses a broad `SuccessPayload` and marks this limitation in the spec.
+2. There is no Swagger UI or runtime OpenAPI generation wired into NestJS yet. The checked-in JSON is verified against controller route/auth metadata in CI.
+3. Error envelopes are NestJS defaults; no single stable application error-code envelope exists yet.
+4. List endpoints have different limits and pagination behavior; a common pagination/filter/sort contract is not implemented.
+5. API versioning policy is not established; current routes are not renamed without a compatibility decision.
+6. `invoice.issue` and `credit_note.issue` permissions exist in the permission catalogue, but there is no standalone manual invoice-issue or credit-note-issue controller route. Subscription sale/cancellation create the current invoice/credit-note records through domain services.
+7. Payment collection can link a subscription and/or invoice; currency and cross-branch subscription/payment policy is tracked under FIN-INV-003 and must be resolved before broad mobile/POS use.
+8. Member statement cross-branch visibility policy remains open.
+9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
+10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
+
+## 8. Source-of-truth files
+
+- `src/main.ts`, `src/app.setup.ts`, `src/app.module.ts`
+- `src/auth/auth.guard.ts`, `src/auth/decorators.ts`, `src/auth/staff-scope.ts`
+- `src/common/permissions.ts`, `src/common/idempotency.ts`
+- Controllers and DTOs under `src/**`
+- `src/domain.modules.ts`
+- `prisma/schema.prisma`
+
+## 9. Next API contract work
+
+- Add response DTOs for high-value paths first: auth token pair, member search/profile/statement, subscription sale, payment collect/refund/allocation, invoice list/detail, check-in decision and reports.
+- Add API contract tests for status codes, auth audience, permission and branch-scope failures, idempotency replay/conflict and validation errors.
+- Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
+- Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.

@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 24af68ad65157db5ca4bf7f544300bd7c6d229b8`  
+**Baseline:** `main @ da7cf616aeee2ff4694a45afa93b3b5d80769d8e` (API-001 branch starts from this main commit)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -194,7 +194,7 @@ flowchart TD
 **Tests:** reproduce the nine failing E2E cases; classify each as regression, obsolete expectation or implementation defect; add assertions for receipt numbering, access denial, cancellation/refund, cash drawer and report totals  
 **Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
-## FIN-INV-003 — Invoice and payment allocation UI
+## FIN-INV-005 — Invoice and payment allocation UI
 **Priority:** P1 · **Status:** PARTIAL — invoice read-only list/detail merged in PR #19; allocation/issue/print UI remains  
 **Dependencies:** FIN-INV-001, UI-001  
 **Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
@@ -217,13 +217,13 @@ flowchart TD
 # EPIC E — API CONTRACTS AND DEVELOPER EXPERIENCE
 
 ## API-001 — Publish OpenAPI from actual controllers
-**Priority:** P1 · **Status:** TODO  
-**Dependencies:** SEC-001, FIN-INV-001  
-**Files:** `src/main.ts`, `src/app.setup.ts`, DTOs/controllers, `package.json`, new `docs/API-CONTRACT-CATALOG.md`  
-**APIs:** all current and approved future routes  
-**Screens:** Swagger is developer-facing; UI clients consume generated types if adopted  
-**Tests:** OpenAPI generation in CI; schema validation; auth/permission metadata coverage  
-**Acceptance:** spec generated from implementation; no invented endpoints; request/response/errors documented; breaking changes detected.
+**Priority:** P1 · **Status:** IN PROGRESS — implementation-derived OpenAPI 3.1 route/request contract and controller drift checker authored; CI verification pending
+**Dependencies:** SEC-001, FIN-INV-001
+**Files:** `docs/openapi.json`, `docs/API-CONTRACT-CATALOG.md`, `scripts/verify-openapi-routes.cjs`, `package.json`, `.github/workflows/ci.yml`, actual DTOs/controllers
+**APIs:** all 63 routes discovered from current NestJS controller decorators on baseline `da7cf616`
+**Screens:** developer-facing contract; Admin/member/staff clients consume the same routes
+**Tests:** `npm run api:verify` parses controller decorators using the already-installed TypeScript compiler API and compares route methods/paths, auth audience and permission metadata with OpenAPI; CI runs it
+**Acceptance:** no invented endpoints; every actual controller route appears once; auth and permissions match decorators; request DTO constraints are represented; broad response schemas are explicitly labeled incomplete. Full typed response models, stable error envelope, runtime Swagger UI and versioning remain open follow-ups.
 
 ## API-002 — Standardize error envelopes and pagination/filtering
 **Priority:** P1 · **Status:** PARTIAL  
@@ -257,7 +257,7 @@ flowchart TD
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and browser test harness are merged. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog
-**Priority:** P1 · **Status:** PARTIAL — screen map and current Admin action/API catalog authored; full traceability and E2E matrix remain  
+**Priority:** P1 · **Status:** PARTIAL — screen map and Admin action/API catalog merged; full requirement traceability and E2E matrix remain  
 **Dependencies:** UI-001  
 **Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
 **APIs/UI:** all current screens and actions  
@@ -287,7 +287,7 @@ flowchart TD
 # EPIC G — MEMBER AND STAFF APPLICATIONS
 
 ## MOB-M-001 — Define Member App contract and screen flows
-**Priority:** P2 · **Status:** TODO; member APIs exist  
+**Priority:** P2 · **Status:** PARTIAL — member endpoints are included in OpenAPI; dedicated app screen map and provider readiness remain  
 **Dependencies:** API-001, SEC-001, CORE-002  
 **Files:** `src/member-app/*`, `docs/MEMBER-APP-SCREEN-MAP.md`, future Flutter workspace  
 **APIs:** existing `/member/*`; add only approved gaps  
@@ -314,7 +314,7 @@ flowchart TD
 **Acceptance:** delivery provider is explicitly selected and tested in non-production; disabled state is honest; secrets managed outside repository. WhatsApp is a later owner preference, not assumed available.
 
 ## MOB-S-001 — Define Staff App role workflows
-**Priority:** P2 · **Status:** TODO  
+**Priority:** P2 · **Status:** PARTIAL — shared staff endpoints and permission metadata are catalogued; role workflow map remains  
 **Dependencies:** API-001, SEC-002, UI-001  
 **Files:** `docs/STAFF-APP-SCREEN-MAP.md`, future Flutter workspace  
 **APIs:** member lookup, attendance, subscriptions, bookings, class sessions, tasks  
@@ -639,7 +639,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 4. UI-001 — close remaining Dashboard action gaps using current-main APIs; PR #19 delivered member and invoice workflows.
 5. CORE-002/003/004/005 — complete current core lifecycle and controls.
 6. FIN-INV-001/002 — subscription invoice/allocation core merged; continue remaining invoice coverage and contract gaps.
-7. API-001/002 — publish real API contracts and consistent errors.
+7. API-001 — implementation-derived OpenAPI and route/auth drift guard (in progress); then API-002 error/pagination contracts.
 8. UI-002/003 — screen map and frontend ADR.
 9. EVT-001/002 and NOT-001 — event and notification foundations.
 10. MOB-M-001/002 then MOB-S-001/002 — mobile clients.

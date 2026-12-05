@@ -85,11 +85,12 @@ function fixtures() {
 }
 
 async function signIn(page, data) {
-  await page.route('**/*', (route) => {
-    const pathname = new URL(route.request().url()).pathname;
-    if (pathname.startsWith('/admin/')) return route.continue();
-    return data.route(route);
-  });
+  for (const pattern of [
+    '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
+    '**/plans**', '**/staff**', '**/reports/**', '**/audit-logs',
+  ]) {
+    await page.route(pattern, (route) => data.route(route));
+  }
   await page.goto('/admin/');
   await expect(page.locator('#login-view')).toBeVisible();
   await page.locator('#login-form input[name="login"]').fill('+249900000000');
@@ -108,7 +109,7 @@ test('owner can edit a branch from the administration screen', async ({ page }) 
   await expect(page.getByText('الخرطوم — محدث', { exact: true })).toBeVisible();
 });
 
-test('staff can edit a member and transfer them to an in-scope branch', async ({ page }) => {
+test('owner can edit a member and transfer them to another branch', async ({ page }) => {
   const data = fixtures();
   await signIn(page, data);
   await page.getByRole('tab', { name: 'الأعضاء' }).click();

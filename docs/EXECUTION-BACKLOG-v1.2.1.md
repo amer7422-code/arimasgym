@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 5cca3c943af7d770472ed7eae0b0bb9ef1228703`  
+**Baseline:** `main @ 24af68ad65157db5ca4bf7f544300bd7c6d229b8`  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -60,12 +60,12 @@ flowchart TD
 **Acceptance:** README identifies v1.2.1 as canonical; v1.0 is preserved as archive and explicitly superseded; no competing current master reference.
 
 ## AUD-001 — Reconcile open execution PRs with current main
-**Priority:** P0 · **Status:** TODO  
+**Priority:** P0 · **Status:** IN PROGRESS — PR #6 classified; selective candidate PR #10 open as draft  
 **Dependencies:** DOC-001  
 **Files:** PR #6/#7/#8 diffs; `.github/workflows/ci.yml`; impacted source/test/docs files  
 **APIs/UI:** no new API; PR #6 contains Admin actions and UI tests  
 **Tests:** rerun full CI on rebased candidate; compare changed files and behavior against main  
-**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass.
+**Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 contains the selective audit/transaction changes; CI has not yet returned a completed run, so AUD-001 remains open.
 
 ## AUD-002 — Verify working tree and deployment identity
 **Priority:** P1 · **Status:** TODO (not visible through GitHub API)  

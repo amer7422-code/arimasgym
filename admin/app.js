@@ -367,7 +367,7 @@
         sell, pay,
         h('button', { class: 'ghost', type: 'button', onclick: async (ev) => busy(ev.target, async () => {
           const lines = await api('GET', `/members/${id}/statement`);
-          statement.replaceChildren(h('table', {},
+          statement.replaceChildren(h('table', { class: 'member-statement' },
             h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'), h('th', {}, 'العملة'))),
             h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)), h('td', { class: 'num' }, l.currency))))));
         }) }, 'كشف الحساب'),

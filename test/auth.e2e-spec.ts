@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase } from './helpers';
@@ -93,6 +95,11 @@ describe('staff auth and branch scope (e2e)', () => {
       { audience: 'staff', expiresIn: 600 },
     );
     await http().get('/auth/me').set('Authorization', `Bearer ${forged}`).expect(401);
+    const expired = await app.get(JwtService).signAsync(
+      { sub: ids.owner, staffAuthVersion: 0 },
+      { audience: 'staff', expiresIn: -1, algorithm: 'HS256' },
+    );
+    await http().get('/auth/me').set('Authorization', `Bearer ${expired}`).expect(401);
   });
 
   it('GET /auth/me returns roles and scope', async () => {
@@ -156,6 +163,59 @@ describe('staff auth and branch scope (e2e)', () => {
     await http().post('/auth/refresh').send({ refreshToken: managerRefresh }).expect(401);
     expect(await prisma.refreshToken.count({ where: { userId: ids.manager, revokedAt: null } })).toBe(0);
     await http().post('/auth/logout').send({ refreshToken: 'unknown-token-value-xxxxxxxx' }).expect(204);
+  });
+
+  it('rejects expired refresh tokens and refresh-token audience confusion without mutation', async () => {
+    const wrongAudienceToken = 'staff-refresh-token-for-member-audience-check-0001';
+    const wrongAudience = await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(wrongAudienceToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await http().post('/member/auth/refresh').send({ refreshToken: wrongAudienceToken }).expect(401);
+    const unchangedAudience = await prisma.refreshToken.findUniqueOrThrow({ where: { id: wrongAudience.id } });
+    expect(unchangedAudience.rotatedAt).toBeNull();
+    expect(unchangedAudience.revokedAt).toBeNull();
+
+    const expiredToken = 'expired-staff-refresh-token-for-expiry-check-0001';
+    const expired = await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(expiredToken),
+        expiresAt: new Date(Date.now() - 1_000),
+      },
+    });
+    await http().post('/auth/refresh').send({ refreshToken: expiredToken }).expect(401);
+    const unchangedExpired = await prisma.refreshToken.findUniqueOrThrow({ where: { id: expired.id } });
+    expect(unchangedExpired.rotatedAt).toBeNull();
+    expect(unchangedExpired.revokedAt).toBeNull();
+  });
+
+  it('changing staff assignments invalidates existing access and refresh sessions', async () => {
+    await http()
+      .put(`/staff/${ids.manager}/assignments`)
+      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .send({ assignments: [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }] })
+      .expect(200);
+    await http().get('/auth/me').set('Authorization', `Bearer ${managerAccess}`).expect(401);
+    await http().post('/auth/refresh').send({ refreshToken: managerRefresh }).expect(401);
+    expect(await prisma.refreshToken.count({ where: { userId: ids.manager, audience: 'STAFF', revokedAt: null } })).toBe(0);
+  });
+
+  it('changing the password invalidates already-issued access and refresh tokens immediately', async () => {
+    await http()
+      .post('/auth/password')
+      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .send({ currentPassword: PASSWORD, newPassword: 'new-correct-horse-battery' })
+      .expect(204);
+    await http().get('/auth/me').set('Authorization', `Bearer ${ownerTokens.accessToken}`).expect(401);
+    expect(await prisma.refreshToken.count({ where: { userId: ids.owner, audience: 'STAFF', revokedAt: null } })).toBe(0);
   });
 
   it('disabling a user blocks their existing access token at once', async () => {

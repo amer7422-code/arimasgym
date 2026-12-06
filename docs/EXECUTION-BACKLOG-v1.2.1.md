@@ -478,7 +478,7 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** PARTIAL  
+**Priority:** P1 · **Status:** PARTIAL — follow-up audit required for multi-currency KPI/report aggregation. A mixed-currency revenue test fixture exposed that summary revenue is currently a scalar per branch; do not interpret it as a single currency total when multiple journal-entry currencies exist.  
 **Dependencies:** FIN-INV-001, SEC-001  
 **Files:** `src/reports/*`, `docs/REPORTING-CATALOG.md` if approved  
 **APIs:** current reports plus invoices/POS/inventory reports as delivered  

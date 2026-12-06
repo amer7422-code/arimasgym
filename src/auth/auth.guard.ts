@@ -41,9 +41,9 @@ export class AuthGuard implements CanActivate {
     if (memberRoute) {
       const member = await this.prisma.member.findUnique({
         where: { userId: payload.sub },
-        select: { id: true, status: true, user: { select: { status: true } } },
+        select: { id: true, status: true, user: { select: { status: true, authVersion: true } } },
       });
-      if (!member || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE') throw new UnauthorizedException();
+      if (!member || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE' || payload.authVersion !== member.user.authVersion) throw new UnauthorizedException();
       request.memberId = member.id;
       const store = currentStore();
       if (store) store.memberId = member.id;
@@ -52,9 +52,9 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, status: true, staffAuthVersion: true, staffAssignments: { select: { role: true, branchId: true } } },
+      select: { id: true, status: true, authVersion: true, staffAssignments: { select: { role: true, branchId: true } } },
     });
-    if (!user || user.status !== 'ACTIVE' || user.staffAssignments.length === 0 || payload.staffAuthVersion !== user.staffAuthVersion) throw new UnauthorizedException();
+    if (!user || user.status !== 'ACTIVE' || user.staffAssignments.length === 0 || payload.authVersion !== user.authVersion) throw new UnauthorizedException();
 
     const staff = resolveStaffContext(user.id, user.staffAssignments);
     const required = this.reflector.getAllAndOverride<Permission[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];

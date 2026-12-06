@@ -37,8 +37,8 @@ export class TokensService {
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
-  issueForNewLogin(userId: string, audience: TokenAudience): Promise<TokenPair> {
-    return this.issue(userId, audience, randomUUID());
+  issueForNewLogin(userId: string, audience: TokenAudience, db: TokenDb = this.prisma): Promise<TokenPair> {
+    return this.issue(userId, audience, randomUUID(), db);
   }
 
   // Rotation: the presented token is spent and a new one is issued in the same family.
@@ -61,19 +61,22 @@ export class TokensService {
       throw new UnauthorizedException();
     }
 
-    // Conditional update: of two concurrent refreshes with the same token, only one wins.
-    const spent = await this.prisma.refreshToken.updateMany({
-      where: { id: record.id, rotatedAt: null, revokedAt: null },
-      data: { rotatedAt: new Date() },
-    });
-    if (spent.count !== 1) {
-      await this.prisma.$transaction(async (tx) => {
+    // Consume the old token and persist its replacement atomically. If a concurrent
+    // refresh already won, revoke the family and audit the reuse in this transaction.
+    const pair = await this.prisma.$transaction(async (tx) => {
+      const spent = await tx.refreshToken.updateMany({
+        where: { id: record.id, rotatedAt: null, revokedAt: null },
+        data: { rotatedAt: new Date() },
+      });
+      if (spent.count !== 1) {
         await this.revokeFamily(record.familyId, tx);
         await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId }, tx);
-      });
-      throw new UnauthorizedException();
-    }
-    return this.issue(record.userId, audience, record.familyId);
+        return null;
+      }
+      return this.issue(record.userId, audience, record.familyId, tx);
+    });
+    if (!pair) throw new UnauthorizedException();
+    return pair;
   }
 
   async revokeByToken(presented: string): Promise<void> {
@@ -110,7 +113,7 @@ export class TokensService {
     await db.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
-  private async issue(userId: string, audience: TokenAudience, familyId: string): Promise<TokenPair> {
+  private async issue(userId: string, audience: TokenAudience, familyId: string, db: TokenDb = this.prisma): Promise<TokenPair> {
     const payload: AccessTokenPayload = { sub: userId };
     const accessToken = await this.jwt.signAsync(payload, {
       audience: audience === 'STAFF' ? STAFF_AUDIENCE : MEMBER_AUDIENCE,
@@ -119,7 +122,7 @@ export class TokensService {
     });
     const refreshToken = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + this.env.refreshTokenTtlDays * DAY_MS);
-    await this.prisma.refreshToken.create({
+    await db.refreshToken.create({
       data: { userId, audience, familyId, tokenHash: hashRefreshToken(refreshToken), expiresAt },
     });
     return {

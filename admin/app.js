@@ -535,6 +535,32 @@
   async function renderCash() {
     const box = h('div', { class: 'card stack' });
     const payList = h('div');
+    const sessionHistory = h('div');
+    let sessionHistoryPage = 1;
+
+    async function loadSessionHistory(page = sessionHistoryPage) {
+      const data = await api('GET', `/cash-sessions?branchId=${state.branchId}&page=${page}&pageSize=20`);
+      sessionHistoryPage = data.page;
+      const rows = data.items.map((session) => h('tr', {},
+        h('td', {}, fmtTime(session.openedAt)),
+        h('td', {}, session.isOpen ? h('span', { class: 'badge warn' }, 'مفتوح') : h('span', { class: 'badge' }, 'مغلق')),
+        h('td', { class: 'num' }, money(session.openingFloat), ` ${branch().currency}`),
+        h('td', { class: 'num' }, session.expectedCash === null ? '—' : money(session.expectedCash)),
+        h('td', { class: 'num' }, session.countedCash === null ? '—' : money(session.countedCash)),
+        h('td', { class: 'num' }, session.difference === null ? '—' : money(session.difference)),
+        h('td', {}, session.closedAt ? fmtTime(session.closedAt) : '—')));
+      const table = data.items.length ? h('table', {},
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'وقت الفتح'), h('th', {}, 'الحالة'), h('th', {}, `رصيد البداية (${branch().currency})`),
+          h('th', {}, 'النقد المتوقع'), h('th', {}, 'النقد المعدود'), h('th', {}, 'الفرق'), h('th', {}, 'وقت الإغلاق'))),
+        h('tbody', {}, rows)) : h('p', { class: 'muted' }, 'لا توجد جلسات صندوق لهذا الفرع بعد');
+      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} جلسة`),
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadSessionHistory(data.page - 1)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadSessionHistory(data.page + 1)) }, 'التالي') : null);
+      sessionHistory.replaceChildren(table, pager);
+    }
     async function loadSession() {
       if (!can('cash.session')) { box.replaceChildren(h('p', { class: 'muted' }, 'لا تملك صلاحية الصندوق')); return; }
       const openPage = await api('GET', `/cash-sessions?branchId=${state.branchId}&open=true&page=1&pageSize=1`);
@@ -542,7 +568,7 @@
       if (!open) {
         box.replaceChildren(h('h2', {}, 'الصندوق مغلق'), h('form', { class: 'row', onsubmit: (ev) => {
           ev.preventDefault();
-          busy(ev.submitter, async () => { await api('POST', '/cash-sessions/open', { branchId: state.branchId, openingFloat: formData(ev.target).openingFloat }); await loadSession(); });
+          busy(ev.submitter, async () => { await api('POST', '/cash-sessions/open', { branchId: state.branchId, openingFloat: formData(ev.target).openingFloat }); await loadSession(); await loadSessionHistory(); });
         } }, h('label', {}, 'رصيد البداية', h('input', { name: 'openingFloat', required: true, value: '0.00', inputmode: 'decimal' })), h('button', { type: 'submit' }, 'فتح الصندوق')));
         return;
       }
@@ -554,6 +580,7 @@
             const c = await api('POST', `/cash-sessions/${open.id}/close`, f);
             toast(`أُغلق الصندوق. المتوقع ${c.expectedCash}، المعدود ${c.countedCash}، الفرق ${c.difference}`);
             await loadSession();
+            await loadSessionHistory();
           });
         } }, h('label', {}, 'النقد المعدود', h('input', { name: 'countedCash', required: true, inputmode: 'decimal' })), h('label', {}, 'ملاحظة', h('input', { name: 'note' })), h('button', { type: 'submit' }, 'إغلاق وجرد')));
     }
@@ -638,8 +665,11 @@
         data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadPayments(data.page + 1)) }, 'التالي') : null);
       payList.replaceChildren(table, pager);
     }
-    await Promise.all([loadSession(), loadPayments()]);
-    return h('div', { class: 'stack' }, box, h('div', { class: 'card stack' }, h('h2', {}, 'مدفوعات اليوم'), payList, paymentDetail));
+    await Promise.all([loadSession(), loadPayments(), loadSessionHistory()]);
+    return h('div', { class: 'stack' },
+      box,
+      h('div', { class: 'card stack' }, h('h2', {}, 'سجل جلسات الصندوق'), h('p', { class: 'muted' }, `الفرع ${branch().name} · جميع القيم بعملة ${branch().currency}`), sessionHistory),
+      h('div', { class: 'card stack' }, h('h2', {}, 'مدفوعات اليوم'), payList, paymentDetail));
   }
 
   // ---------- Invoices ----------

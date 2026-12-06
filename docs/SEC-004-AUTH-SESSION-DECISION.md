@@ -22,11 +22,12 @@
 **Decision: enforce a mandatory password change after every administrator reset and on first login for newly created staff accounts.**
 
 - New staff accounts and `POST /staff/:userId/password` set `mustChangePassword=true`, increments `sessionVersion`, revokes all refresh tokens and writes the audit event in one database transaction.
-- `sessionVersion` is embedded in access tokens and compared against the current user row on every staff and member request. Incrementing it invalidates all previously issued access tokens immediately, not merely after the 15-minute expiry.
+- `sessionVersion` is a required claim in access tokens and is compared strictly against the current user row on every staff and member request. Tokens missing the claim are rejected; there is no legacy default-to-zero fallback. Incrementing it invalidates all previously issued access tokens immediately, not merely after the 15-minute expiry.
 - While `mustChangePassword=true`, only `GET /auth/me` and `POST /auth/password` are allowed for the staff audience.
-- The password-change operation clears the flag, increments `sessionVersion` again, revokes refresh tokens and writes its audit event atomically.
+- The password-change operation clears the flag, increments `sessionVersion` again, revokes all staff and member refresh sessions for the shared User identity, and writes its audit event atomically.
+- Staff role/branch assignment changes and both disable/enable status transitions also increment `sessionVersion` and revoke all refresh sessions in the same transaction as their audit event. Re-enabling an account cannot revive an old access token.
 - The Admin Dashboard must render the forced-change screen before loading branch data or tabs.
-- Existing accounts default to `mustChangePassword=false` and `sessionVersion=0` in the migration.
+- Existing accounts default to `mustChangePassword=false` and `sessionVersion=0` in the migration. A follow-up migration revokes all pre-version refresh-token rows; existing access tokens without `sv` are rejected, so users must sign in again after rollout.
 
 ### SEC-004-D2 — Staff MFA
 
@@ -65,10 +66,11 @@
 - Added `users.must_change_password` and `users.session_version`.
 - Admin reset requires a password change before any other staff API or dashboard screen can be used.
 - Access-token session version is checked for both staff and member audiences.
-- Password change/reset increments session version and revokes refresh tokens in the same transaction as the audit record.
+- Password change/reset, role/branch assignment changes, and disable/enable increment session version and revoke all identity refresh sessions in the same transaction as the audit record.
+- Legacy JWTs without the `sv` claim are rejected; the follow-up migration revokes legacy refresh-token rows.
 - `GET /auth/me` exposes `mustChangePassword`; only it and `POST /auth/password` are permitted during forced change.
 - Admin UI renders a blocking temporary-password change screen.
-- E2E and browser tests cover reset, immediate old-token invalidation, restricted access, password change and re-login.
+- E2E and browser tests cover reset, immediate old-token invalidation, restricted access, password change and re-login. Additional regression coverage verifies missing-version tokens, refresh expiry/audience/concurrency, role changes, status re-enable, and cross-audience refresh revocation.
 
 ## 4. Remaining release gates
 

@@ -103,7 +103,7 @@ describe('gym operations (e2e)', () => {
           { role: 'RECEPTIONIST', branchId: ids.b1 },
           { role: 'RECEPTIONIST', branchId: ids.b2 },
         ],
-      }).expect(403);
+      }).expect(404);
     });
 
     it('disabling staff stops their login; the owner cannot be locked out', async () => {

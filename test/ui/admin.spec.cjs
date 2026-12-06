@@ -272,7 +272,7 @@ test('invoice tab lists invoices and displays allocation details', async ({ page
   await page.getByRole('tab', { name: 'الفواتير' }).click();
   await page.getByText('INV-KRT1-000001', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'INV-KRT1-000001' })).toBeVisible();
-  await expect(page.getByText('اشتراك شهري', { exact: true })).toBeVisible();
+  await expect(page.locator('#view .no-print table').first()).toContainText('اشتراك شهري');
   await expect(page.getByText('KRT1-000001', { exact: true })).toBeVisible();
 });
 

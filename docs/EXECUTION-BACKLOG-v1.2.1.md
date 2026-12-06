@@ -95,7 +95,7 @@ flowchart TD
 **APIs:** all protected operations  
 **Screens:** reception, members, leads, finance, reports, imports, administration  
 **Tests:** role × action × branch matrix including Owner, Branch Manager, Receptionist, Accountant, Trainer and Kiosk  
-**Acceptance:** every endpoint has an explicit permission; permission matrix matches code; role changes take effect server-side; no accidental privilege escalation.
+**Acceptance:** every endpoint has an explicit access classification (public, member audience, staff-authenticated self/read-only, or permission-protected); all permission-protected routes declare the exact permission set; the role matrix matches code; role changes take effect server-side; no accidental privilege escalation.
 
 ## SEC-003 — Audit sensitive actions and verify append-only behavior
 **Priority:** P1 · **Status:** PARTIAL (audit core exists)  
@@ -231,7 +231,7 @@ flowchart TD
 **Files:** `src/common/api-exception.filter.ts` (merged PR #23), `src/app.setup.ts` (merged), `src/common/pagination.ts`, list DTOs/services/controllers, `admin/app.js`, OpenAPI error/page schemas
 **APIs:** all exception responses; high-volume list/search/report endpoints
 **Screens:** all Admin screens and future mobile clients
-**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; CI pending
+**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; PR #24 full CI passed (run `47520364821`)
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-003 — Define versioning and compatibility policy

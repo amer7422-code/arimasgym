@@ -42,8 +42,8 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 ## Known gaps
 
 - React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
-- Invoice UI remains read-only for invoice issue and credit-note issue; payment allocation/reversal is available from payment details. Invoice printing/PDF and date filters remain missing.
-- Cash UI does not display allocation breakdown from payment detail.
+- Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. The current branch adds browser printing from the immutable invoice detail API; server-generated PDF and date filters remain missing.
+- Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation.
 - Staff editor does not support editing a multi-branch assignment set in one operation.
 - Trial balance and audit-log screens are not present.

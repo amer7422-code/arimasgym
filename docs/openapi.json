@@ -3700,7 +3700,7 @@
             }
           },
           "409": {
-            "description": "State conflict or idempotency request still in progress",
+            "description": "Subscription is not active, has no freeze allowance remaining, a later renewal is already scheduled, or the subscription changed concurrently.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3755,7 +3755,9 @@
             }
           }
         },
-        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "description": "Freeze only an active subscription with remaining freeze allowance. The member's lifecycle operations are serialized. Freezing is rejected if a later non-cancelled subscription has already been sold, because unfreezing may extend the current end date into that renewal.",
+        "x-concurrency-control": "Member row lock serializes freeze with sale, unfreeze and cancellation."
       }
     },
     "/subscriptions/{id}/unfreeze": {
@@ -3877,7 +3879,9 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch"
+        "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
+        "description": "Unfreeze the current frozen subscription; close the open freeze record and extend endDate by eligible days up to the remaining freeze allowance. The member row lock serializes this transition with sale/freeze/cancel.",
+        "x-concurrency-control": "Member row lock serializes unfreeze with sale, freeze and cancellation."
       }
     },
     "/subscriptions/{id}/cancel": {

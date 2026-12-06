@@ -488,6 +488,10 @@ describe('gym operations (e2e)', () => {
       const debts = debtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
       expect(debts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]).sort())
         .toEqual([['SDG', '15000.00'], ['USD', '100.00']]);
+      const managerDebtors = await as(tok.manager).get('/reports/debtors').expect(200);
+      const managerDebts = managerDebtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
+      expect(managerDebts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]))
+        .toEqual([['SDG', '15000.00']]); // USD ledger activity was posted in a branch outside the manager's scope.
       const paid = await as(tok.owner).post('/payments', {
         memberId: member.body.id, branchId: usdBranch.body.id, amount: '125.00', method: 'CARD',
       }, idem()).expect(201);

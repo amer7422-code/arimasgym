@@ -13,7 +13,8 @@
 - If startDate is supplied, it is an explicit scheduled start date and must not overlap another non-cancelled subscription for the same member.
 - Cancelled subscriptions do not block a new sale.
 - Any subscription whose stored status is FROZEN blocks a new sale until it is unfrozen or cancelled, even if its stored end date has passed; unfreezing may still extend that date.
-- A subscription cannot be frozen if another non-cancelled subscription ends after it; resolve/cancel the later-ending sale first. This prevents a future unfreeze from extending the current period into the already-sold renewal. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
+- A subscription cannot be frozen if another non-cancelled subscription ends after it; resolve/cancel the later-ending sale first. This prevents a future unfreeze from extending the current period into the already-sold renewal.
+- On unfreeze, the proposed extended end date is checked against every other non-cancelled subscription. If the extension would overlap, unfreeze returns 409 without closing the freeze record; the conflicting later sale must be cancelled/rescheduled first. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
 - A new sale is charged and invoiced once; renewal does not create a separate billing path.
 
 ## 2. Concurrency and overlap
@@ -45,7 +46,7 @@ E2E tests verify:
 - First sale and automatic sequential renewal date.
 - Explicit overlapping start date returns 409.
 - New sale is rejected while any subscription is FROZEN; freezing is rejected if a later renewal has already been sold.
-- Renewal after unfreeze starts after the final end date.
+- Renewal after unfreeze starts after the final end date; unfreeze refuses a legacy scheduled overlap and remains frozen until the conflict is resolved.
 - Two concurrent sales with distinct idempotency keys and the same period produce exactly one subscription and one 409.
 - Existing idempotency replay, discount permission, freeze/unfreeze, cancellation, invoice and ledger tests remain.
 

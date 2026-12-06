@@ -138,7 +138,7 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** IN PROGRESS — member statement now displays per-row currency with Playwright regression in `fix/core-003-member-statement-currency-ui-2026-12-06`; broader member-flow acceptance remains  
+**Priority:** P1 · **Status:** PARTIAL — PR #36 merged (`c2feb5d`); statement UI now displays each row's currency. Remaining member-flow browser/error-state coverage is still open  
 **Dependencies:** SEC-001  
 **Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
 **APIs:** existing member routes; any new route only after gap confirmation  
@@ -156,12 +156,12 @@ flowchart TD
 **Acceptance:** owner can edit branch profile and activation state through real API controls; inactive branches are omitted from normal branch selection and remain visible to authorized administration; currency/timezone stay immutable; all branch assignments validated; protected owner/system invariants preserved.
 
 ## CORE-005 — Verify current reception and attendance workflows
-**Priority:** P1 · **Status:** IN PROGRESS — expanded E2E coverage for no subscription, inactive member, exhausted session pack and expired QR added in `test/core-005-attendance-decision-coverage-2026-12-06`; CI pending  
+**Priority:** P1 · **Status:** DONE IN MAIN — PR #35 merged as `782d8b3636a87af896ed9759c7c86186a685621b`; full CI run `47630797379` passed, and main CI run `47631013985` passed  
 **Dependencies:** SEC-001  
 **Files:** `src/attendance/*`, `src/entitlements/*`, `admin/app.js`, `test/operations.e2e-spec.ts`  
 **APIs:** `POST/GET /check-ins`, member QR endpoint  
 **Screens:** reception, scanner/manual entry, daily check-in list  
-**Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch; E2E assertions now verify that expired/no-subscription/inactive/exhausted attempts are persisted in check-in history with the exact reason.  
+**Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch; E2E assertions verify that expired/no-subscription/inactive/exhausted attempts are persisted in check-in history with the exact reason. PR #35 full CI passed.  
 **Acceptance:** each attempt is recorded; the response reason is accurate; repeated scan cannot grant extra access; kiosk remains least-privileged.
 
 ---

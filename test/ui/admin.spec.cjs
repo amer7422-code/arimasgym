@@ -147,3 +147,50 @@ test('invoice tab lists invoices and displays allocation details', async ({ page
   await expect(page.getByText('اشتراك شهري', { exact: true })).toBeVisible();
   await expect(page.getByText('KRT1-000001', { exact: true })).toBeVisible();
 });
+
+
+test('staff with an administrator-issued temporary password must change it before dashboard access', async ({ page }) => {
+  let branchesRequested = false;
+  let passwordChanged = false;
+  await page.route('**/auth/staff/login', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ accessToken: 'temporary-access', refreshToken: 'temporary-refresh' }),
+  }));
+  await page.route('**/auth/me', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      id: 'staff-1', phone: '+249900000001', fullName: 'موظف تجريبي',
+      mustChangePassword: true, roles: ['BRANCH_MANAGER'], permissions: ['member.read'],
+      branchScope: { kind: 'some', branchIds: ['branch-1'] }, assignments: [],
+    }),
+  }));
+  await page.route('**/auth/password', async (route) => {
+    passwordChanged = true;
+    await route.fulfill({ status: 204, body: '' });
+  });
+  await page.route('**/branches', async (route) => {
+    branchesRequested = true;
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+
+  await page.goto('/');
+  await page.getByLabel('الهاتف أو البريد').fill('+249900000001');
+  await page.getByLabel('كلمة المرور').fill('temporary-password-123');
+  await page.getByRole('button', { name: 'دخول' }).click();
+
+  await expect(page.getByRole('heading', { name: 'يجب تغيير كلمة المرور المؤقتة' })).toBeVisible();
+  await expect(page.locator('#branch-select').locator('..')).toBeHidden();
+  expect(branchesRequested).toBe(false);
+
+  await page.getByLabel('كلمة المرور الحالية').fill('temporary-password-123');
+  await page.getByLabel('كلمة المرور الجديدة (12 حرفاً على الأقل)').fill('permanent-password-123');
+  await page.getByLabel('تأكيد كلمة المرور الجديدة').fill('permanent-password-123');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+
+  await expect(page.locator('#login-view')).toBeVisible();
+  await expect(page.locator('#login-error')).toContainText('تم تغيير كلمة المرور');
+  expect(passwordChanged).toBe(true);
+  expect(branchesRequested).toBe(false);
+});

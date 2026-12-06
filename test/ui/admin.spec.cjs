@@ -32,8 +32,8 @@ function fixtures() {
   const paymentDetail = {
     id: 'payment-1', kind: 'PAYMENT', receiptNo: 'KRT1-000002', memberId: 'member-1',
     member: { fullName: 'عضو تجريبي', memberNo: 17 }, branchId: 'branch-1',
-    branch: { code: 'KRT1', name: 'الخرطوم' }, amount: '15000.00', currency: 'SDG',
-    method: 'CARD', amount: '5000.00', paidAt: '2026-12-05T08:00:00.000Z',
+    branch: { code: 'KRT1', name: 'الخرطوم' }, amount: '5000.00', currency: 'SDG',
+    method: 'CARD', paidAt: '2026-12-05T08:00:00.000Z',
     unallocatedAmount: '5000.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
   };
   const invoice = {
@@ -99,7 +99,26 @@ function fixtures() {
         return json(member);
       }
       if (path === '/plans') return json([]);
-      if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 50 });
+      if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 100 });
+      if (path === '/payments' && method === 'GET') {
+        const { unallocatedAmount, unallocatedCurrency, refunds, allocations, ...row } = paymentDetail;
+        return json({ items: [row], total: 1, page: 1, pageSize: 20 });
+      }
+      if (path === '/payments/payment-1' && method === 'GET') return json(paymentDetail);
+      if (path === '/payments/payment-1/allocations' && method === 'POST') {
+        paymentAllocationCreated = true;
+        paymentDetail.unallocatedAmount = '0.00';
+        paymentDetail.allocations = [{
+          id: 'allocation-1', invoiceId: 'invoice-1', invoiceNo: 'INV-KRT1-000001', amount: '5000.00', currency: 'SDG',
+        }];
+        return json({ allocations: paymentDetail.allocations, unallocatedAmount: '0.00', currency: 'SDG' });
+      }
+      if (path === '/payment-allocations/allocation-1/reverse' && method === 'POST') {
+        paymentAllocationCreated = false;
+        paymentDetail.unallocatedAmount = '5000.00';
+        paymentDetail.allocations = [];
+        return json({ id: 'allocation-1', paymentId: 'payment-1', invoiceId: 'invoice-1', amount: '5000.00', reversedAt: '2026-12-05T10:00:00.000Z' });
+      }
       if (path === '/invoices/invoice-1' && method === 'GET') return json({
         ...invoice,
         lines: [{ id: 'line-1', lineNo: 1, kind: 'SUBSCRIPTION', description: 'اشتراك شهري', quantity: '1.000', unitPrice: '15000.00', discount: '0.00', netAmount: '15000.00', taxCode: null, taxRate: '0.00', taxAmount: '0.00', lineTotal: '15000.00', revenueAccount: '4100', subscriptionId: 'sub-1' }],
@@ -142,7 +161,7 @@ async function signIn(page, data) {
   for (const pattern of [
     '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
     '**/plans**', '**/invoices**', '**/staff**', '**/reports/**',
-    '**/cash-sessions**', '**/payments**', '**/leads**',
+    '**/cash-sessions**', '**/payments**', '**/payment-allocations/**', '**/leads**',
   ]) {
     await page.route(pattern, (route) => data.route(route));
   }
@@ -225,7 +244,7 @@ test('owner can inspect a payment, allocate its unallocated credit and reverse t
   await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
 
   await page.getByRole('button', { name: 'تفاصيل' }).click();
-  const details = page.locator('#view .card').filter({ has: page.getByRole('heading', { name: 'تفاصيل الإيصال KRT1-000002' }) });
+  const details = page.locator('#view .payment-detail');
   await expect(details).toContainText('5000.00');
   await expect(details).toContainText('SDG');
   await details.locator('select[name="invoiceId"]').selectOption('invoice-1');

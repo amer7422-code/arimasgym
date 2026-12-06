@@ -355,9 +355,7 @@ test('owner can add, remove and save multiple staff role/branch assignments', as
 
 
 test('owner can print an issued invoice with immutable document totals and currency', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.print = () => { document.documentElement.dataset.printInvoked = 'true'; };
-  });
+  await page.addInitScript("window.print = () => { document.documentElement.dataset.printInvoked = 'true'; };");
   const data = fixtures();
   await signIn(page, data);
   await page.getByRole('tab', { name: 'الفواتير' }).click();

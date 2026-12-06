@@ -98,13 +98,13 @@ flowchart TD
 **Acceptance:** every endpoint has an explicit access classification (public, member audience, staff-authenticated self/read-only, or permission-protected); all permission-protected routes declare the exact permission set; the role matrix matches code; role changes take effect server-side; no accidental privilege escalation.
 
 ## SEC-003 — Audit sensitive actions and verify append-only behavior
-**Priority:** P1 · **Status:** IN PROGRESS — atomic audit remediation and failure-injection E2E tests added in this branch; CI pending  
+**Priority:** P1 · **Status:** IN PROGRESS — mutation/audit atomicity and auth-session transactions implemented; failure-injection E2E coverage added; CI pending  
 **Dependencies:** SEC-001  
 **Files:** `src/audit/audit.service.ts`, `src/auth/auth.service.ts`, `src/auth/tokens.service.ts`, `src/member-app/member-app.service.ts`, `src/org/org.service.ts`, `src/members/members.service.ts`, `src/members/leads.service.ts`, `src/subscriptions/subscriptions.service.ts`, `src/finance/finance.service.ts`, `test/audit.e2e-spec.ts`, `docs/SEC-003-AUDIT-INTEGRITY-REVIEW.md`  
 **APIs:** staff changes, plan/price changes, subscription state, payments/refunds, cash close, manual check-in, imports, exports  
 **Screens:** all sensitive confirmation dialogs and audit viewer  
 **Tests:** audit actor/role/branch/request ID; injected audit failure rolls back business writes, token revocation and OTP consumption; no secrets in payload; DB UPDATE/DELETE rejection  
-**Acceptance:** sensitive business mutations and their audit rows commit/rollback together; every event records actor, action, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective.
+**Acceptance:** sensitive business mutations and their audit rows commit/rollback together; authentication/session state, OTP consumption and token issuance are atomic; every event records actor, role, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective.
 
 ## SEC-004 — Authentication/session hardening and recovery decisions
 **Priority:** P1 · **Status:** PARTIAL  

@@ -195,13 +195,13 @@ flowchart TD
 **Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
 ## FIN-INV-005 — Invoice and payment allocation UI
-**Priority:** P1 · **Status:** PARTIAL — invoice read-only list/detail merged in PR #19; allocation/issue/print UI remains  
+**Priority:** P1 · **Status:** IN PROGRESS — payment detail, server-calculated unallocated amount, manual allocation and allocation reversal UI added in `feat/fin-inv-005-payment-allocation-ui-2026-12-06`; CI pending. Manual invoice/credit-note issue and print remain  
 **Dependencies:** FIN-INV-001, UI-001  
 **Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
-**APIs:** invoice list/detail/issue, allocation, credit note, member statement  
-**Screens:** finance invoices, member account, payment allocation  
-**Tests:** UI component and Playwright flow; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action  
-**Acceptance:** issued invoices immutable; UI refreshes server truth; all financial mutations are permissioned, idempotent and audited.
+**APIs:** invoice list/detail/issue, payment detail/allocation/reversal, credit note, member statement  
+**Screens:** finance invoices, member account, payment detail/allocation  
+**Tests:** UI component and Playwright flow; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action; server-calculated unallocated amount  
+**Acceptance:** issued invoices immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; all financial mutations are permissioned, idempotent and audited.
 
 ## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
 **Priority:** P1 · **Status:** PARTIAL design in `docs/FINANCIAL-ARCHITECTURE.md`  

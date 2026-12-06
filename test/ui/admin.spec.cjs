@@ -587,7 +587,7 @@ test('member duplicate-phone conflict is shown without a false success', async (
   await form.locator('input[name="fullName"]').fill('اسم مكرر');
   await form.locator('input[name="phone"]').fill('+249912345678');
   await form.getByRole('button', { name: 'إضافة' }).click();
-  await expect(page.locator('#toast')).toContainText('409: هذا الهاتف مسجل بالفعل');
+  await expect(page.locator('#toast')).toContainText('409: A member with this phone already exists');
   await expect(page.locator('#view')).not.toContainText('أُضيف العضو رقم');
   expect(data.createdMember).toBeNull();
 });

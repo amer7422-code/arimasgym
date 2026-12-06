@@ -75,7 +75,7 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     const temporaryPassword = 'temporary-password-123';
     const permanentPassword = 'permanent-password-123';
 
-    await http().post(`/staff/${managerId}/password`).set(bearer(ownerToken)).send({ password: temporaryPassword }).expect(201);
+    await http().post(`/staff/${managerId}/password`).set(bearer(ownerToken)).send({ password: temporaryPassword }).expect(200);
     const resetUser = await prisma.user.findUniqueOrThrow({ where: { id: managerId } });
     expect(resetUser.mustChangePassword).toBe(true);
     expect(resetUser.sessionVersion).toBe(1);

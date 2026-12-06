@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 3103fca517be0ab88ad8dca77f4c5070b5b15a90`  
+**Baseline:** `main @ 2b31395ee432102c6f808184befb38a3d9893802`  
 **Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
 **Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 
@@ -13,7 +13,7 @@
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, collect/refund payment, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation | Implemented for current API surface; allocation UI merged in PR #37 |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | Read/detail/print implemented in main by PR #38; issue and credit-note issue remain unavailable |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | Implemented in this branch; browser verification pending CI |
-| ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
+| ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | View selected-branch KPIs, expiring subscriptions, debtors and per-account trial balance with debit/credit totals and balance status | Trial balance UI in this PR; other reports implemented |
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
 
 ## Pagination contract
@@ -45,9 +45,9 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. The current branch adds browser printing from the immutable invoice detail API; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
-- Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation.
-- Staff editor does not support editing a multi-branch assignment set in one operation.
-- Trial-balance screen is not present; the audit-log screen is implemented in this branch and remains read-only with backend-enforced branch scope.
+- Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.
+- 
+- The trial-balance screen is added in this PR and reads the existing branch-scoped report API; the audit-log screen is implemented in main and remains read-only with backend-enforced branch scope.
 - Member app and staff app are not implemented as Flutter applications.
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
 - Full empty/loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification.

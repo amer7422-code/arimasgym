@@ -4069,11 +4069,25 @@
               "maximum": 100,
               "default": 50
             }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Filter members by ACTIVE, INACTIVE or BLOCKED status; branch scope is still enforced.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "INACTIVE",
+                "BLOCKED"
+              ]
+            }
           }
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Paginated member records filtered by query, status and visible home branch.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4315,7 +4329,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Member profile. balance is the home-branch currency balance calculated only from journal entries in the caller's visible branch scope. balancesByCurrency lists the visible balance for each currency; OWNER sees consolidated balances across all branches.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4410,7 +4424,8 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service",
+        "x-balance-scope": "Profile balances are derived from the same branch-scoped receivable statement rows; they must not include journal entries outside the caller's branch scope."
       },
       "patch": {
         "operationId": "patch_members_id",
@@ -4672,7 +4687,9 @@
             }
           }
         },
-        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service"
+        "x-branch-scope": "Branch-scoped records; requested branch must be within staff scope; direct IDs are checked by service",
+        "description": "Transfer the member's home branch. The operation is serialized with subscription lifecycle writes and updates allowedBranchIds for all non-cancelled HOME_BRANCH subscriptions that are current, upcoming or frozen; SELECTED_BRANCHES and ALL_BRANCHES subscriptions are unchanged.",
+        "x-transaction-effects": "Member homeBranchId, eligible HOME_BRANCH subscription allowedBranchIds and MEMBER_TRANSFERRED audit record commit atomically."
       }
     },
     "/members/{id}/statement": {
@@ -4699,7 +4716,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Ordered receivable statement rows include branchId, branchCode, currency, charge, credit and a running balance maintained independently per currency.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4794,7 +4811,8 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Member home branch must be in caller scope; returned receivable ledger rows are additionally filtered to journal-entry branches visible to caller. OWNER sees all branches."
+        "x-branch-scope": "Member home branch must be in caller scope; returned receivable ledger rows are additionally filtered to journal-entry branches visible to caller. OWNER sees all branches.",
+        "x-stable-order": "Rows are ordered by posting timestamp, journal entry ID and journal line ID."
       }
     },
     "/leads": {

@@ -78,7 +78,7 @@ export class LeadsService {
         entity: 'lead',
         entityId: id,
         branchId: lead.branchId,
-        data: { before: { status: lead.status, nextFollowUpAt: lead.nextFollowUpAt }, after: { status: updated.status, nextFollowUpAt: updated.nextFollowUpAt }, changed: Object.keys(dto) },
+        data: { before: { status: lead.status, nextFollowUpAt: lead.nextFollowUpAt?.toISOString() ?? null }, after: { status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null }, changed: Object.keys(dto) },
       }, tx);
       return updated;
     });
@@ -99,7 +99,7 @@ export class LeadsService {
         entity: 'lead_follow_up',
         entityId: followUp.id,
         branchId: lead.branchId,
-        data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt },
+        data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null },
       }, tx);
       return tx.lead.findUniqueOrThrow({ where: { id }, include: { followUps: { orderBy: { createdAt: 'desc' } } } });
     });

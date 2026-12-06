@@ -651,6 +651,17 @@ describe('gym operations (e2e)', () => {
       }, idem()).expect(400);
       expect(await prisma.payment.count({ where: { memberId: member.body.id } })).toBe(paymentCountBeforeInvalidLinks);
 
+      const ownerDetail = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
+      expect(ownerDetail.body.balancesByCurrency).toEqual([
+        { currency: 'SDG', balance: '15000.00' },
+        { currency: 'USD', balance: '100.00' },
+      ]);
+      const managerDetail = await as(tok.manager).get(`/members/${member.body.id}`).expect(200);
+      expect(managerDetail.body.balancesByCurrency).toEqual([{ currency: 'SDG', balance: '15000.00' }]);
+      expect(managerDetail.body.balanceCurrency).toBe('SDG');
+      const managerStatement = await as(tok.manager).get(`/members/${member.body.id}/statement`).expect(200);
+      expect(managerStatement.body.every((line: { currency: string; branchCode: string }) => line.currency === 'SDG' && line.branchCode === 'B1')).toBe(true);
+
       const debtors = await as(tok.owner).get('/reports/debtors').expect(200);
       const debts = debtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
       expect(debts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]).sort())
@@ -665,6 +676,12 @@ describe('gym operations (e2e)', () => {
       expect(paid.body).toMatchObject({ memberBalance: '-25.00', memberBalanceCurrency: 'USD' });
       const after = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
       expect(after.body.balance).toBe('15000.00');
+      expect(after.body.balancesByCurrency).toEqual([
+        { currency: 'SDG', balance: '15000.00' },
+        { currency: 'USD', balance: '-25.00' },
+      ]);
+      const managerAfter = await as(tok.manager).get(`/members/${member.body.id}`).expect(200);
+      expect(managerAfter.body.balancesByCurrency).toEqual([{ currency: 'SDG', balance: '15000.00' }]);
     });
 
   });

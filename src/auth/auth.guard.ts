@@ -43,7 +43,7 @@ export class AuthGuard implements CanActivate {
         where: { userId: payload.sub },
         select: { id: true, status: true, user: { select: { status: true, sessionVersion: true } } },
       });
-      if (!member || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE') throw new UnauthorizedException();
+      if (!member || member.status !== 'ACTIVE' || !member.user || member.user.status !== 'ACTIVE') throw new UnauthorizedException();
       if ((payload.sv ?? 0) !== member.user.sessionVersion) throw new UnauthorizedException();
       request.memberId = member.id;
       const store = currentStore();

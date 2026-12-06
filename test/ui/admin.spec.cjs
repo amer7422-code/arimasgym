@@ -32,6 +32,8 @@ function fixtures() {
   let auditRequest = null;
   let trialBalanceRequest = null;
   let cashSessionRequest = null;
+  let emptyMembers = false;
+  let emptyPayments = false;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -68,6 +70,8 @@ function fixtures() {
     get auditRequest() { return auditRequest; },
     get trialBalanceRequest() { return trialBalanceRequest; },
     get cashSessionRequest() { return cashSessionRequest; },
+    set emptyMembers(value) { emptyMembers = value; },
+    set emptyPayments(value) { emptyPayments = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -107,8 +111,8 @@ function fixtures() {
       }
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') return json({
-        total: 1, page: 1, pageSize: 50,
-        items: [{
+        total: emptyMembers ? 0 : 1, page: 1, pageSize: 50,
+        items: emptyMembers ? [] : [{
           id: member.id, memberNo: member.memberNo, fullName: member.fullName,
           phone: member.phone, status: member.status, homeBranchId: member.homeBranchId,
           homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
@@ -132,6 +136,7 @@ function fixtures() {
       if (path === '/plans') return json([]);
       if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 100 });
       if (path === '/payments' && method === 'GET') {
+        if (emptyPayments) return json({ items: [], total: 0, page: 1, pageSize: 20 });
         const row = { ...paymentDetail };
         delete row.unallocatedAmount;
         delete row.unallocatedCurrency;
@@ -493,4 +498,24 @@ test('owner can review branch cash-session history and closing reconciliation va
   await expect(history).toContainText('5,900.00');
   await expect(history).toContainText('-100.00');
   expect(data.cashSessionRequest).toEqual({ branchId: 'branch-1', page: '1', pageSize: '20' });
+});
+
+
+test('core lists show explicit empty states instead of blank tables', async ({ page }) => {
+  const data = fixtures();
+  data.emptyMembers = true;
+  data.emptyPayments = true;
+  await signIn(page, data);
+
+  await page.getByRole('tab', { name: 'الاستقبال' }).click();
+  await expect(page.locator('#view')).toContainText('لا توجد حركات حضور لهذا الفرع اليوم');
+
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await expect(page.locator('#view')).toContainText('لا يوجد أعضاء مسجلون في هذا الفرع بعد');
+
+  await page.getByRole('tab', { name: 'العملاء المحتملون' }).click();
+  await expect(page.locator('#view')).toContainText('لا يوجد عملاء محتملون مسجلون بعد');
+
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+  await expect(page.locator('#view')).toContainText('لا توجد مدفوعات مسجلة لهذا الفرع اليوم');
 });

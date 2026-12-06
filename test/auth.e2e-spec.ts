@@ -197,6 +197,30 @@ describe('staff auth and branch scope (e2e)', () => {
     expect(unchangedExpired.revokedAt).toBeNull();
   });
 
+  it('allows only one concurrent refresh rotation and revokes the family on replay', async () => {
+    const rawToken = 'concurrent-staff-refresh-token-for-race-test-0001';
+    const familyId = randomUUID();
+    await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId,
+        tokenHash: hashRefreshToken(rawToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const responses = await Promise.all([
+      http().post('/auth/refresh').send({ refreshToken: rawToken }),
+      http().post('/auth/refresh').send({ refreshToken: rawToken }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+    const winner = responses.find((response) => response.status === 200);
+    expect(winner?.body.refreshToken).toEqual(expect.any(String));
+    await http().post('/auth/refresh').send({ refreshToken: winner?.body.refreshToken }).expect(401);
+    expect(await prisma.refreshToken.count({ where: { familyId, revokedAt: null } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'REFRESH_TOKEN_REUSED', entityId: ids.owner } })).toBeGreaterThanOrEqual(2);
+  });
+
   it('changing staff assignments invalidates existing access and refresh sessions', async () => {
     const staff = await staffWithToken(app, prisma, '+249900000010', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
     const rawRefresh = 'active-staff-refresh-for-role-change-test-0001';

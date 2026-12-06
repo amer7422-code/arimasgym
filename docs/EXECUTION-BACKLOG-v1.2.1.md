@@ -80,16 +80,16 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 merged with successful CI; route-metadata policy coverage and remaining branch-negative E2E matrix are being closed  
+**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 security fixes and PR #25 exact RBAC route-policy matrix merged; additional cross-branch resource IDOR E2E coverage in PR #26  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
 **Screens:** all existing Admin tabs and administration forms  
 **Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role  
-**Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. PR #22 limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes; its full CI passed (run `47518077880`). This branch adds the executable RBAC route-classification test and publishes the role/permission matrix; complete route × role × branch E2E coverage remains incremental. No RLS is claimed.
+**Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. PR #22 limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes; its full CI passed (run `47518077880`). PR #25 adds executable exact route-policy/role-matrix tests and publishes `docs/RBAC-PERMISSION-MATRIX.md` (CI run `47604369589` passed). PR #26 adds cross-branch subscription and cash-session resource IDOR regressions. Complete route × role × branch E2E coverage remains incremental. No RLS is claimed.
 
 ## SEC-002 — Formalize permission matrix and permission tests
-**Priority:** P1 · **Status:** IN PROGRESS — role matrix documented and executable route-policy coverage added; CI pending  
+**Priority:** P1 · **Status:** DONE IN MAIN — exact role matrix, route permission metadata and branch-scope helper tests merged in PR #25; CI passed  
 **Dependencies:** SEC-001  
 **Files:** `src/common/permissions.ts`, `src/auth/staff-scope.ts`, `src/auth/permissions.spec.ts`, `docs/RBAC-PERMISSION-MATRIX.md`, tests  
 **APIs:** all protected operations  

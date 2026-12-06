@@ -197,6 +197,7 @@ describe('gym operations (e2e)', () => {
       const first = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
       ids.sub1 = first.body.id;
+      await as(tok.rec2).get(`/subscriptions/${ids.sub1}`).expect(404); // subscription belongs to another branch's member
       const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}&page=1&pageSize=1`).expect(200);
       expect(issued.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
        expect(issued.body.items).toHaveLength(1);
@@ -231,6 +232,9 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/payments', pay, idem()).expect(409);
       const session = await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '1000.00' }).expect(201);
       ids.session1 = session.body.id;
+      const otherBranchSessions = await as(tok.rec2).get('/cash-sessions').expect(200);
+      expect(otherBranchSessions.body.items.some((row: { id: string }) => row.id === ids.session1)).toBe(false);
+      await as(tok.rec2).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '0.00' }).expect(404);
       await as(tok.rec1).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '0.00' }).expect(409);
       const key = idem();
       const paid = await as(tok.rec1).post('/payments', pay, key).expect(201);

@@ -44,8 +44,6 @@ export class MembersService {
   async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient) {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
-    const branch = await db.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
-    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
       const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');

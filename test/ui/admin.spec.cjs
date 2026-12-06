@@ -33,7 +33,7 @@ function fixtures() {
     id: 'payment-1', kind: 'PAYMENT', receiptNo: 'KRT1-000002', memberId: 'member-1',
     member: { fullName: 'عضو تجريبي', memberNo: 17 }, branchId: 'branch-1',
     branch: { code: 'KRT1', name: 'الخرطوم' }, amount: '15000.00', currency: 'SDG',
-    method: 'CARD', paidAt: '2026-12-05T08:00:00.000Z',
+    method: 'CARD', amount: '5000.00', paidAt: '2026-12-05T08:00:00.000Z',
     unallocatedAmount: '5000.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
   };
   const invoice = {
@@ -47,6 +47,7 @@ function fixtures() {
   return {
     get member() { return member; },
     get savedAssignments() { return savedAssignments; },
+    get paymentAllocationCreated() { return paymentAllocationCreated; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -103,7 +104,7 @@ function fixtures() {
         ...invoice,
         lines: [{ id: 'line-1', lineNo: 1, kind: 'SUBSCRIPTION', description: 'اشتراك شهري', quantity: '1.000', unitPrice: '15000.00', discount: '0.00', netAmount: '15000.00', taxCode: null, taxRate: '0.00', taxAmount: '0.00', lineTotal: '15000.00', revenueAccount: '4100', subscriptionId: 'sub-1' }],
         creditNotes: [],
-        allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '15000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
+        allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '10000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
       });
       if (path === '/reports/summary') return json({ total: null, branches: [] });
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
@@ -233,12 +234,13 @@ test('owner can inspect a payment, allocate its unallocated credit and reverse t
   await details.getByRole('button', { name: 'تخصيص الدفعة' }).click();
   expect((await allocate).status()).toBe(200);
   await expect(details).toContainText('0.00');
-  expect(data.savedAssignments).toBeNull();
+  expect(data.paymentAllocationCreated).toBe(true);
 
   const reverse = page.waitForResponse((response) => response.url().endsWith('/payment-allocations/allocation-1/reverse') && response.request().method() === 'POST');
   await details.getByRole('button', { name: 'فك التخصيص' }).click();
   expect((await reverse).status()).toBe(200);
   await expect(details).toContainText('5000.00');
+  expect(data.paymentAllocationCreated).toBe(false);
 });
 
 test('invoice tab lists invoices and displays allocation details', async ({ page }) => {

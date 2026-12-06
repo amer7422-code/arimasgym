@@ -3,6 +3,7 @@ import request from 'supertest';
 import { AuditService } from '../src/audit/audit.service';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
+import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
@@ -124,6 +125,24 @@ describe('audit and mutation atomicity (e2e)', () => {
       expect(response.status).toBe(500);
     });
     expect(await prisma.cashSession.count({ where: { branchId, closedAt: null } })).toBe(0);
+  });
+
+  it('rolls back OTP consumption, member identity linking and token issuance when login audit fails', async () => {
+    const phone = '+249914000020';
+    const member = await prisma.member.create({ data: { fullName: 'OTP Atomicity', phone, homeBranchId: branchId } });
+    const sender = app.get(OTP_SENDER) as MemoryOtpSender;
+    await http().post('/member/auth/otp/request').send({ phone }).expect(200);
+    const code = sender.sent.get(phone);
+    expect(code).toMatch(/^\d{6}$/);
+    await expectAuditFailureRollback(async () => {
+      const response = await http().post('/member/auth/otp/verify').send({ phone, code });
+      expect(response.status).toBe(500);
+    });
+    const unchangedMember = await prisma.member.findUniqueOrThrow({ where: { id: member.id } });
+    expect(unchangedMember.userId).toBeNull();
+    const challenge = await prisma.otpChallenge.findFirstOrThrow({ where: { phone }, orderBy: { createdAt: 'desc' } });
+    expect(challenge.consumedAt).toBeNull();
+    expect(await prisma.user.count({ where: { phone } })).toBe(0);
   });
 
   it('rolls back a successful staff login when its audit write fails', async () => {

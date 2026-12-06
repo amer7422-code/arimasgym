@@ -28,11 +28,14 @@ const STAFF_AUTH_ONLY = new Set([
   'PlansController.list',
 ]);
 
-function routesFor(controller: Function) {
+type ControllerClass = { name: string; prototype: object };
+type RouteHandler = (...args: never[]) => unknown;
+
+function routesFor(controller: ControllerClass) {
   const prototype = controller.prototype as Record<string, unknown>;
   return Object.getOwnPropertyNames(prototype)
     .filter((name) => name !== 'constructor' && typeof prototype[name] === 'function')
-    .map((name) => ({ name, handler: prototype[name] as Function }))
+    .map((name) => ({ name, handler: prototype[name] as RouteHandler }))
     .filter(({ handler }) => Reflect.getMetadata(PATH_METADATA, handler) !== undefined);
 }
 

@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Baseline:** `main @ c911c62eaaed1078fa3519bd761592cf68cc7130`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 
@@ -32,7 +32,7 @@
 | CASH-004 | Refund payment | `payment.refund` | `POST /payments/:id/refund` | amount + reason prompt | Idempotency key; server enforces refundable amount | Implemented |
 | CASH-005 | View payment details and active allocations | `payment.collect` | `GET /payments/:id` | payment ID | Show receipt, refunds, active allocations and server-calculated unallocated balance with currency | Implemented in main by PR #37 |
 | CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | Implemented in main by PR #37 |
-| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in FIN-INV-005 candidate |
+| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in main by PR #37 |
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | Implemented |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | Implemented read-only |\n| INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | Implemented in this branch; browser test pending CI |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |

@@ -65,23 +65,29 @@ export class MemberAppService {
       await this.prisma.otpChallenge.update({ where: { id: challenge.id }, data: { attempts: { increment: 1 } } });
       throw new UnauthorizedException();
     }
-    const consumed = await this.prisma.otpChallenge.updateMany({ where: { id: challenge.id, consumedAt: null }, data: { consumedAt: new Date() } });
-    if (consumed.count !== 1) throw new UnauthorizedException();
+    return this.prisma.$transaction(async (tx) => {
+      const consumed = await tx.otpChallenge.updateMany({
+        where: { id: challenge.id, consumedAt: null, expiresAt: { gt: new Date() }, attempts: { lt: OTP_MAX_ATTEMPTS } },
+        data: { consumedAt: new Date() },
+      });
+      if (consumed.count !== 1) throw new UnauthorizedException();
 
-    const member = await this.prisma.member.findUnique({ where: { phone } });
-    if (member?.status !== 'ACTIVE') throw new UnauthorizedException();
-    // One login account per person: reuse the user with this phone (a staff member can also be a member).
-    const userId =
-      member.userId ??
-      (await this.prisma.$transaction(async (tx) => {
-        const user = await tx.user.upsert({ where: { phone }, update: {}, create: { phone, fullName: member.fullName }, select: { id: true } });
-        await tx.member.update({ where: { id: member.id }, data: { userId: user.id } });
-        return user.id;
-      }));
-    const user = await this.prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { status: true } });
-    if (user.status !== 'ACTIVE') throw new UnauthorizedException();
-    await this.audit.record({ action: 'MEMBER_LOGIN_SUCCEEDED', entity: 'member', entityId: member.id, actorUserId: userId });
-    return this.tokens.issueForNewLogin(userId, 'MEMBER');
+      const member = await tx.member.findUnique({ where: { phone } });
+      if (!member || member.status !== 'ACTIVE') throw new UnauthorizedException();
+      // One login account per person: reuse the user with this phone (a staff member can also be a member).
+      const user = member.userId
+        ? await tx.user.findUniqueOrThrow({ where: { id: member.userId }, select: { id: true, status: true } })
+        : await tx.user.upsert({
+            where: { phone },
+            update: {},
+            create: { phone, fullName: member.fullName },
+            select: { id: true, status: true },
+          });
+      if (user.status !== 'ACTIVE') throw new UnauthorizedException();
+      if (!member.userId) await tx.member.update({ where: { id: member.id }, data: { userId: user.id } });
+      await this.audit.record({ action: 'MEMBER_LOGIN_SUCCEEDED', entity: 'member', entityId: member.id, actorUserId: user.id, actorRoles: ['MEMBER'], branchId: member.homeBranchId }, tx);
+      return this.tokens.issueForNewLogin(user.id, 'MEMBER', tx);
+    });
   }
 
   refresh(token: string): Promise<TokenPair> {

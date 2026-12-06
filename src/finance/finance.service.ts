@@ -48,14 +48,16 @@ export class FinanceService {
 
   async openSession(staff: StaffContext, dto: OpenCashSessionDto) {
     assertBranch(staff, dto.branchId);
-    const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId } });
-    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
     try {
-      const session = await this.prisma.cashSession.create({
-        data: { branchId: dto.branchId, openMarker: 'OPEN', openingFloat: toMoney(dto.openingFloat), openedById: staff.userId },
+      return await this.prisma.$transaction(async (tx) => {
+        const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
+        if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+        const session = await tx.cashSession.create({
+          data: { branchId: dto.branchId, openMarker: 'OPEN', openingFloat: toMoney(dto.openingFloat), openedById: staff.userId },
+        });
+        await this.audit.record({ action: 'CASH_SESSION_OPENED', entity: 'cash_session', entityId: session.id, branchId: dto.branchId, data: { openingFloat: dto.openingFloat } }, tx);
+        return this.sessionView(session);
       });
-      await this.audit.record({ action: 'CASH_SESSION_OPENED', entity: 'cash_session', entityId: session.id, branchId: dto.branchId, data: { openingFloat: dto.openingFloat } });
-      return this.sessionView(session);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('This branch already has an open cash session');

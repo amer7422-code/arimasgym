@@ -64,22 +64,24 @@ export class SubscriptionsService {
       if (found !== new Set(branchIds).size) throw new BadRequestException('Unknown branch');
     }
     try {
-      const plan = await this.prisma.plan.create({
-        data: {
-          branchId: dto.branchId ?? null,
-          name: dto.name.trim(),
-          durationDays: dto.durationDays,
-          sessions: dto.sessions ?? null,
-          price: toMoney(dto.price),
-          currency: dto.currency ?? 'SDG',
-          access: dto.access,
-          maxFreezeDays: dto.maxFreezeDays ?? 30,
-          allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
-        },
-        include: { allowedBranches: true },
+      return await this.prisma.$transaction(async (tx) => {
+        const plan = await tx.plan.create({
+          data: {
+            branchId: dto.branchId ?? null,
+            name: dto.name.trim(),
+            durationDays: dto.durationDays,
+            sessions: dto.sessions ?? null,
+            price: toMoney(dto.price),
+            currency: dto.currency ?? 'SDG',
+            access: dto.access,
+            maxFreezeDays: dto.maxFreezeDays ?? 30,
+            allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
+          },
+          include: { allowedBranches: true },
+        });
+        await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) }, tx);
+        return planView(plan);
       });
-      await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, data: planView(plan) });
-      return planView(plan);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A plan with this name already exists');
       throw error;
@@ -87,15 +89,23 @@ export class SubscriptionsService {
   }
 
   async updatePlan(id: string, dto: UpdatePlanDto) {
-    const before = await this.prisma.plan.findUnique({ where: { id }, include: { allowedBranches: true } });
-    if (!before) throw new NotFoundException();
-    const after = await this.prisma.plan.update({
-      where: { id },
-      data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
-      include: { allowedBranches: true },
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.plan.findUnique({ where: { id }, include: { allowedBranches: true } });
+      if (!before) throw new NotFoundException();
+      const after = await tx.plan.update({
+        where: { id },
+        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
+        include: { allowedBranches: true },
+      });
+      await this.audit.record({
+        action: 'PLAN_UPDATED',
+        entity: 'plan',
+        entityId: id,
+        branchId: after.branchId ?? before.branchId,
+        data: { before: planView(before), after: planView(after) },
+      }, tx);
+      return planView(after);
     });
-    await this.audit.record({ action: 'PLAN_UPDATED', entity: 'plan', entityId: id, data: { before: planView(before), after: planView(after) } });
-    return planView(after);
   }
 
   // ---------- Subscriptions ----------

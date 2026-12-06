@@ -6198,7 +6198,7 @@
     "/payments/{id}": {
       "get": {
         "operationId": "get_payments_id",
-        "summary": "Get payment with refunds and active allocations",
+        "summary": "Get payment with refunds, active allocations and server-calculated unallocated amount/currency",
         "tags": [
           "Finance"
         ],

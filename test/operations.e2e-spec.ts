@@ -707,6 +707,9 @@ describe('gym operations (e2e)', () => {
       }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '0.00', memberBalance: '0.00', memberBalanceCurrency: 'SDG' });
+      const paymentDetail = await as(tok.rec1).get(`/payments/${paid.body.id}`).expect(200);
+      expect(paymentDetail.body).toMatchObject({ unallocatedAmount: '0.00', unallocatedCurrency: 'SDG' });
+      expect(paymentDetail.body.allocations).toHaveLength(2);
       const allInvoiceItems = [...invoices.body.items, ...invoicesPage2.body.items];
       const details = await Promise.all(allInvoiceItems.map((invoice: { id: string }) =>
         as(tok.rec1).get('/invoices/' + invoice.id).expect(200),
@@ -767,6 +770,8 @@ describe('gym operations (e2e)', () => {
       }, idem()).expect(201);
       expect(paid.body.allocations).toHaveLength(2);
       expect(paid.body).toMatchObject({ unallocatedAmount: '5000.00', memberBalance: '-5000.00', memberBalanceCurrency: 'SDG' });
+      const paymentDetail = await as(tok.rec1).get(`/payments/${paid.body.id}`).expect(200);
+      expect(paymentDetail.body).toMatchObject({ unallocatedAmount: '5000.00', unallocatedCurrency: 'SDG' });
       const details = await as(tok.rec1).get('/invoices?memberId=' + member.body.id).expect(200);
       expect(details.body.items.every((invoice: { outstanding: string }) => invoice.outstanding === '0.00')).toBe(true);
     });

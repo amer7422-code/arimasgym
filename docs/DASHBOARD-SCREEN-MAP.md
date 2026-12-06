@@ -10,7 +10,7 @@
 | ADM-RECEPTION | Reception / check-in | `checkin.record` | `GET /check-ins?branchId=...`, `POST /check-ins` | Scan/type member number or QR, record access decision, refresh today's list | Implemented |
 | ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | Implemented for current API surface |
 | ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
-| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund` | Open/close cash session, collect payment, list payments, refund with reason | Implemented; allocation detail/action is not yet surfaced in UI |
+| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund` | Open/close cash session, collect payment, list payments, inspect payment details, allocate unallocated credit to a same-member/same-currency invoice, reverse an allocation, refund with reason | Implemented; allocation detail/action is not yet surfaced in UI |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=`, `GET /invoices/:id` | List branch invoices, view lines, totals, outstanding amount, allocations and credit notes | Implemented read-only |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
@@ -42,7 +42,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 ## Known gaps
 
 - React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
-- Invoice UI is read-only: no manual invoice issue, credit-note issue, allocation/reversal workflow, print/PDF, or date pagination.
+- Invoice UI remains read-only for invoice issue and credit-note issue; payment allocation/reversal is available from payment details. Invoice printing/PDF and date filters remain missing.
 - Cash UI does not display allocation breakdown from payment detail.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation.
 - Staff editor does not support editing a multi-branch assignment set in one operation.

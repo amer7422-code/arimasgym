@@ -28,17 +28,26 @@ function fixtures() {
     ],
   }];
   let savedAssignments = null;
+  let paymentAllocationCreated = false;
+  const paymentDetail = {
+    id: 'payment-1', kind: 'PAYMENT', receiptNo: 'KRT1-000002', memberId: 'member-1',
+    member: { fullName: 'عضو تجريبي', memberNo: 17 }, branchId: 'branch-1',
+    branch: { code: 'KRT1', name: 'الخرطوم' }, amount: '5000.00', currency: 'SDG',
+    method: 'CARD', paidAt: '2026-12-05T08:00:00.000Z',
+    unallocatedAmount: '5000.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
+  };
   const invoice = {
     id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', branchId: 'branch-1',
     branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم' },
     memberId: 'member-1', member: { id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678' },
     source: 'SUBSCRIPTION_SALE', status: 'ISSUED', issueDate: '2026-12-05', dueDate: '2026-12-05',
     currency: 'SDG', subtotal: '15000.00', discountTotal: '0.00', taxTotal: '0.00',
-    total: '15000.00', allocated: '15000.00', credited: '0.00', outstanding: '0.00', isSettled: true,
+    total: '15000.00', allocated: '10000.00', credited: '0.00', outstanding: '5000.00', isSettled: false,
   };
   return {
     get member() { return member; },
     get savedAssignments() { return savedAssignments; },
+    get paymentAllocationCreated() { return paymentAllocationCreated; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -90,17 +99,40 @@ function fixtures() {
         return json(member);
       }
       if (path === '/plans') return json([]);
-      if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 50 });
+      if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 100 });
+      if (path === '/payments' && method === 'GET') {
+        const row = { ...paymentDetail };
+        delete row.unallocatedAmount;
+        delete row.unallocatedCurrency;
+        delete row.refunds;
+        delete row.allocations;
+        return json({ items: [row], total: 1, page: 1, pageSize: 20 });
+      }
+      if (path === '/payments/payment-1' && method === 'GET') return json(paymentDetail);
+      if (path === '/payments/payment-1/allocations' && method === 'POST') {
+        paymentAllocationCreated = true;
+        paymentDetail.unallocatedAmount = '0.00';
+        paymentDetail.allocations = [{
+          id: 'allocation-1', invoiceId: 'invoice-1', invoiceNo: 'INV-KRT1-000001', amount: '5000.00', currency: 'SDG',
+        }];
+        return json({ allocations: paymentDetail.allocations, unallocatedAmount: '0.00', currency: 'SDG' });
+      }
+      if (path === '/payment-allocations/allocation-1/reverse' && method === 'POST') {
+        paymentAllocationCreated = false;
+        paymentDetail.unallocatedAmount = '5000.00';
+        paymentDetail.allocations = [];
+        return json({ id: 'allocation-1', paymentId: 'payment-1', invoiceId: 'invoice-1', amount: '5000.00', reversedAt: '2026-12-05T10:00:00.000Z' });
+      }
       if (path === '/invoices/invoice-1' && method === 'GET') return json({
         ...invoice,
         lines: [{ id: 'line-1', lineNo: 1, kind: 'SUBSCRIPTION', description: 'اشتراك شهري', quantity: '1.000', unitPrice: '15000.00', discount: '0.00', netAmount: '15000.00', taxCode: null, taxRate: '0.00', taxAmount: '0.00', lineTotal: '15000.00', revenueAccount: '4100', subscriptionId: 'sub-1' }],
         creditNotes: [],
-        allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '15000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
+        allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '10000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
       });
       if (path === '/reports/summary') return json({ total: null, branches: [] });
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
       if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
-      if (path === '/payments') return json({ items: [], total: 0, page: 1, pageSize: 20 });
+
       if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/staff' && method === 'GET') return json(staffRows);
       if (path === '/staff/staff-1/assignments' && method === 'PUT') {
@@ -133,7 +165,7 @@ async function signIn(page, data) {
   for (const pattern of [
     '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
     '**/plans**', '**/invoices**', '**/staff**', '**/reports/**',
-    '**/cash-sessions**', '**/payments**', '**/leads**',
+    '**/cash-sessions**', '**/payments**', '**/payment-allocations/**', '**/leads**',
   ]) {
     await page.route(pattern, (route) => data.route(route));
   }
@@ -207,6 +239,31 @@ test('owner can edit branch details and deactivate/reactivate a branch', async (
   await reactivateEditor.getByRole('button', { name: 'حفظ' }).click();
   expect((await reactivate).status()).toBe(200);
   await expect(page.locator('#branch-select option[value="branch-2"]')).toHaveCount(1);
+});
+
+test('owner can inspect a payment, allocate its unallocated credit and reverse that allocation', async ({ page }) => {
+  const data = fixtures();
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+
+  await page.getByRole('button', { name: 'تفاصيل' }).click();
+  const details = page.locator('#view .payment-detail');
+  await expect(details).toContainText('5000.00');
+  await expect(details).toContainText('SDG');
+  await details.locator('select[name="invoiceId"]').selectOption('invoice-1');
+
+  const allocate = page.waitForResponse((response) => response.url().endsWith('/payments/payment-1/allocations') && response.request().method() === 'POST');
+  await details.getByRole('button', { name: 'تخصيص الدفعة' }).click();
+  expect((await allocate).status()).toBe(200);
+  await expect(details).toContainText('0.00');
+  expect(data.paymentAllocationCreated).toBe(true);
+
+  const reverse = page.waitForResponse((response) => response.url().endsWith('/payment-allocations/allocation-1/reverse') && response.request().method() === 'POST');
+  await details.getByRole('button', { name: 'فك التخصيص' }).click();
+  expect((await reverse).status()).toBe(200);
+  await expect(details).toContainText('5000.00');
+  expect(data.paymentAllocationCreated).toBe(false);
 });
 
 test('invoice tab lists invoices and displays allocation details', async ({ page }) => {

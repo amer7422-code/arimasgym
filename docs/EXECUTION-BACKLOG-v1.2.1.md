@@ -248,12 +248,12 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer and trial-balance screen are merged in main (PR #41; branch CI `47644564454` and post-merge main CI `47644789262` passed). PR #42 adds paginated cash-session history and close reconciliation display. Manual invoice/credit-note issue, comprehensive state handling and broad role/error/offline/viewport coverage stay open  
+**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer, trial-balance screen and paginated cash-session history are merged in main (PR #41/#42; full CI passed). This PR adds explicit empty states across reception, members, leads and payments with Playwright coverage. Manual invoice/credit-note issue, comprehensive loading/error/forbidden/offline states and broad role/viewport coverage stay open  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
 **Screens:** current screen inventory is recorded in `docs/DASHBOARD-SCREEN-MAP.md`; audit in `docs/UI-001-ADMIN-CONSOLE-AUDIT.md`  
-**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 covers multi-branch staff assignments; PR #37 covers payment allocation/reversal; PR #38 covers invoice print; main CI covers audit-log filters/pagination/safe payload detail and PR #41 covers trial-balance account rows and debit/credit status. This PR covers branch-scoped cash-session history and expected/counted/difference display. Expired session, permission denial, empty/error states and every action still need broader coverage.  
+**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 covers multi-branch staff assignments; PR #37 covers payment allocation/reversal; PR #38 covers invoice print; main CI covers audit-log filters/pagination/safe payload detail and PR #41 covers trial-balance account rows and debit/credit status. PR #42 covers branch-scoped cash-session history and expected/counted/difference display. This PR verifies explicit empty states for reception, member search, leads and payments. Expired session, permission denial, empty/error states and every action still need broader coverage.  
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and multi-assignment editing are implemented. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog

@@ -34,7 +34,6 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     const jwt = app.get(JwtService);
     ownerToken = await jwt.signAsync({ sub: owner.id }, { audience: 'staff', expiresIn: 900 });
     await prisma.member.create({ data: { fullName: 'Staff Member Identity', phone: '+249900004002', homeBranchId: branchId, userId: manager.id } });
-    const jwt = app.get(JwtService);
     oldMemberAccessToken = await jwt.signAsync({ sub: manager.id, sv: 0 }, { audience: 'member', expiresIn: 900 });
     const initialLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: initialPassword }).expect(200);
     oldAccessToken = initialLogin.body.accessToken;

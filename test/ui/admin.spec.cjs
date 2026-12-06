@@ -18,7 +18,7 @@ function fixtures() {
     gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
     status: 'ACTIVE', notes: '', homeBranchId: 'branch-1',
     homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
-    balance: '15000.00', balanceCurrency: 'SDG', subscriptions: [],
+    balance: '15000.00', balanceCurrency: 'SDG', balancesByCurrency: [{ currency: 'SDG', balance: '15000.00' }, { currency: 'USD', balance: '-25.00' }], subscriptions: [],
   };
   let staffRows = [{
     id: 'staff-1', fullName: 'موظف متعدد الفروع', phone: '+249911111111', email: null, status: 'ACTIVE',
@@ -28,6 +28,7 @@ function fixtures() {
     ],
   }];
   let savedAssignments = null;
+  let lastMemberStatusQuery = null;
   const invoice = {
     id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', branchId: 'branch-1',
     branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم' },
@@ -39,6 +40,7 @@ function fixtures() {
   return {
     get member() { return member; },
     get savedAssignments() { return savedAssignments; },
+    get lastMemberStatusQuery() { return lastMemberStatusQuery; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -56,14 +58,22 @@ function fixtures() {
       });
       if (path === '/branches' && method === 'GET') return json(branches);
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
-      if (path === '/members' && method === 'GET') return json({
-        total: 1, page: 1, pageSize: 50,
-        items: [{
-          id: member.id, memberNo: member.memberNo, fullName: member.fullName,
-          phone: member.phone, status: member.status, homeBranchId: member.homeBranchId,
-          homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
-        }],
-      });
+      if (path === '/members' && method === 'GET') {
+        lastMemberStatusQuery = url.searchParams.get('status');
+        const matches = !lastMemberStatusQuery || member.status === lastMemberStatusQuery;
+        return json({
+          total: matches ? 1 : 0, page: 1, pageSize: 50,
+          items: matches ? [{
+            id: member.id, memberNo: member.memberNo, fullName: member.fullName,
+            phone: member.phone, status: member.status, homeBranchId: member.homeBranchId,
+            homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
+          }] : [],
+        });
+      }
+      if (path === '/members/member-1/statement' && method === 'GET') return json([
+        { branchId: 'branch-1', branchCode: 'KRT1', postedAt: '2026-12-05T08:00:00.000Z', sourceType: 'SUBSCRIPTION_SALE', memo: 'اشتراك شهري', charge: '15000.00', credit: '0.00', balance: '15000.00', currency: 'SDG' },
+        { branchId: 'branch-2', branchCode: 'OMD1', postedAt: '2026-12-05T09:00:00.000Z', sourceType: 'PAYMENT', memo: 'سداد', charge: '0.00', credit: '25.00', balance: '-25.00', currency: 'USD' },
+      ]);
       if (path === '/members/member-1' && method === 'GET') return json(member);
       if (path === '/members/member-1' && method === 'PATCH') {
         member = { ...member, ...JSON.parse(request.postData() || '{}') };
@@ -157,6 +167,23 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await transfer.getByRole('button', { name: 'تأكيد النقل' }).click();
   expect(data.member.homeBranch.name).toBe('أم درمان');
   await expect(page.locator('#view')).toContainText('أم درمان');
+});
+
+test('member status filter and statement expose currency and branch context', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await page.getByLabel('حالة العضوية').selectOption('INACTIVE');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  expect(data.lastMemberStatusQuery).toBe('INACTIVE');
+
+  await page.getByLabel('حالة العضوية').selectOption('');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await page.getByText('عضو تجريبي', { exact: true }).click();
+  await expect(page.locator('#view')).toContainText('SDG');
+  await expect(page.locator('#view')).toContainText('USD');
+  await expect(page.locator('#view')).toContainText('KRT1');
+  await expect(page.locator('#view')).toContainText('OMD1');
 });
 
 test('invoice tab lists invoices and displays allocation details', async ({ page }) => {

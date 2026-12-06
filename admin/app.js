@@ -306,18 +306,21 @@
     const results = h('div');
     const detail = h('div');
     let currentQuery = '';
-    async function search(q, page = 1) {
+    let currentStatus = '';
+    async function search(q, page = 1, status = currentStatus) {
       currentQuery = q || '';
-      const data = await api('GET', `/members?branchId=${state.branchId}&page=${page}&pageSize=50&q=${encodeURIComponent(currentQuery)}`);
+      currentStatus = status || '';
+      const statusQuery = currentStatus ? `&status=${encodeURIComponent(currentStatus)}` : '';
+      const data = await api('GET', `/members?branchId=${state.branchId}&page=${page}&pageSize=50&q=${encodeURIComponent(currentQuery)}${statusQuery}`);
       const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
       const table = h('table', {},
-        h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
+        h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'), h('th', {}, 'الحالة'))),
         h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
-          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code)))));
+          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code), h('td', {}, stateBadge(m.status))))));
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages}`),
-        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page - 1)) }, 'السابق') : null,
-        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page + 1)) }, 'التالي') : null);
+        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page - 1, currentStatus)) }, 'السابق') : null,
+        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page + 1, currentStatus)) }, 'التالي') : null);
       results.replaceChildren(h('p', { class: 'muted' }, `${data.total} عضو في هذا الفرع`), table, pager);
     }
 
@@ -358,7 +361,7 @@
       const statement = h('div');
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ` ${m.balanceCurrency}`),
+        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد بعملة الفرع الرئيسي: ', money(m.balance), ` ${m.balanceCurrency}`, ' · الأرصدة حسب العملات: ', (m.balancesByCurrency || []).map((b) => `${money(b.balance)} ${b.currency}`).join(' | ')),
         h('div', { class: 'row' },
           can('member.write') ? h('button', { type: 'button', class: 'ghost', onclick: () => editMember(m) }, 'تعديل بيانات العضو') : null,
           can('member.write') && state.branches.length > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => transferMember(m) }, 'نقل إلى فرع آخر') : null),
@@ -368,8 +371,8 @@
         h('button', { class: 'ghost', type: 'button', onclick: async (ev) => busy(ev.target, async () => {
           const lines = await api('GET', `/members/${id}/statement`);
           statement.replaceChildren(h('table', {},
-            h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'))),
-            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)))))));
+            h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'الفرع'), h('th', {}, 'العملة'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'))),
+            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.branchCode || l.branchId), h('td', {}, l.currency), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)))))));
         }) }, 'كشف الحساب'),
         statement));
       detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -467,8 +470,15 @@
 
     const searchForm = h('form', { class: 'row', onsubmit: (ev) => {
       ev.preventDefault();
-      busy(ev.submitter, () => search(ev.target.elements.q.value));
-    } }, h('label', {}, 'بحث بالاسم أو الهاتف أو الرقم', h('input', { name: 'q' })), h('button', { type: 'submit' }, 'بحث'));
+      busy(ev.submitter, () => search(ev.target.elements.q.value, 1, ev.target.elements.status.value));
+    } },
+      h('label', {}, 'بحث بالاسم أو الهاتف أو الرقم', h('input', { name: 'q' })),
+      h('label', {}, 'حالة العضوية', h('select', { name: 'status' },
+        h('option', { value: '' }, 'كل الحالات'),
+        h('option', { value: 'ACTIVE' }, 'نشط'),
+        h('option', { value: 'INACTIVE' }, 'غير نشط'),
+        h('option', { value: 'BLOCKED' }, 'محظور'))),
+      h('button', { type: 'submit' }, 'بحث'));
     await search('');
     return h('div', { class: 'stack' },
       h('div', { class: 'grid' }, h('div', { class: 'card stack' }, h('h2', {}, 'الأعضاء'), searchForm, results), create),

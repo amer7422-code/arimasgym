@@ -272,7 +272,7 @@ test('invoice tab lists invoices and displays allocation details', async ({ page
   await page.getByRole('tab', { name: 'الفواتير' }).click();
   await page.getByText('INV-KRT1-000001', { exact: true }).click();
   await expect(page.getByRole('heading', { name: 'INV-KRT1-000001' })).toBeVisible();
-  await expect(page.getByText('اشتراك شهري', { exact: true })).toBeVisible();
+  await expect(page.locator('#view .no-print table').first()).toContainText('اشتراك شهري');
   await expect(page.getByText('KRT1-000001', { exact: true })).toBeVisible();
 });
 
@@ -351,4 +351,25 @@ test('owner can add, remove and save multiple staff role/branch assignments', as
     { role: 'TRAINER', branchId: 'branch-2' },
     { role: 'ACCOUNTANT', branchId: 'branch-1' },
   ]);
+});
+
+
+test('owner can print an issued invoice with immutable document totals and currency', async ({ page }) => {
+  await page.addInitScript("window.print = () => { document.documentElement.dataset.printInvoked = 'true'; };");
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الفواتير' }).click();
+  await page.locator('#view tr.clickable').filter({ hasText: 'INV-KRT1-000001' }).click();
+
+  const printView = page.locator('#invoice-print');
+  await expect(printView).toContainText('ARIMAS GYM');
+  await expect(printView).toContainText('INV-KRT1-000001');
+  await expect(printView).toContainText('عضو تجريبي');
+  await expect(printView).toContainText('اشتراك شهري');
+  await expect(printView).toContainText('SDG');
+  await expect(printView).toContainText('15,000.00');
+  await expect(printView).toContainText('هذه نسخة مطبوعة من الفاتورة');
+
+  await page.getByRole('button', { name: 'طباعة الفاتورة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-print-invoked', 'true');
 });

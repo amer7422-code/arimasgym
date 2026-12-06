@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Baseline:** `main @ c911c62eaaed1078fa3519bd761592cf68cc7130`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 
@@ -30,11 +30,12 @@
 | CASH-002 | Close cash session | `cash.session` | `POST /cash-sessions/:id/close` | counted cash + note | Display server-calculated expected cash/difference | Implemented |
 | CASH-003 | List today's payments | `payment.collect` | `GET /payments?branchId=&from=&to=` | selected branch + date range | List refresh | Implemented |
 | CASH-004 | Refund payment | `payment.refund` | `POST /payments/:id/refund` | amount + reason prompt | Idempotency key; server enforces refundable amount | Implemented |
-| CASH-005 | View payment details and active allocations | `payment.collect` | `GET /payments/:id` | payment ID | Show receipt, refunds, active allocations and server-calculated unallocated balance with currency | Implemented in FIN-INV-005 candidate |
-| CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | Implemented in FIN-INV-005 candidate |
-| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in FIN-INV-005 candidate |
+| CASH-005 | View payment details and active allocations | `payment.collect` | `GET /payments/:id` | payment ID | Show receipt, refunds, active allocations and server-calculated unallocated balance with currency | Implemented in main by PR #37 |
+| CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | Implemented in main by PR #37 |
+| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in main by PR #37 |
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | Implemented |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | Implemented read-only |
+| INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | Implemented in this branch; browser test pending CI |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
@@ -64,4 +65,4 @@ The member list already uses server pagination. Leads, payments, invoices, check
 3. Sensitive operations require explicit confirmation or reason capture (member transfer, subscription cancellation, refund).
 4. A denied permission or out-of-scope resource must display the server error; hiding a button is not authorization.
 5. Empty, loading, validation, network, unauthorized and server-error states must be added to the browser suite as each screen is completed.
-6. Manual payment allocation and allocation reversal are now implemented in the payment detail UI; invoice issue, credit-note issue and invoice printing remain unimplemented. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.
+6. Payment detail, manual allocation and allocation reversal were merged in PR #37. Invoice printing is implemented in the current branch using the existing immutable invoice read API; manual invoice issue and credit-note issue remain unimplemented because their backend contracts are absent. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.

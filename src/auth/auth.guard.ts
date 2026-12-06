@@ -41,9 +41,10 @@ export class AuthGuard implements CanActivate {
     if (memberRoute) {
       const member = await this.prisma.member.findUnique({
         where: { userId: payload.sub },
-        select: { id: true, status: true, user: { select: { status: true } } },
+        select: { id: true, status: true, user: { select: { status: true, sessionVersion: true } } },
       });
       if (!member || member.status !== 'ACTIVE' || member.user?.status !== 'ACTIVE') throw new UnauthorizedException();
+      if ((payload.sv ?? 0) !== member.user.sessionVersion) throw new UnauthorizedException();
       request.memberId = member.id;
       const store = currentStore();
       if (store) store.memberId = member.id;

@@ -22,12 +22,70 @@ const CONTROLLERS = [
   AttendanceController, ReportsController, AuditLogsController, ImportsController,
 ];
 
-const STAFF_AUTH_ONLY = new Set([
-  'AuthController.changePassword',
-  'AuthController.me',
-  'BranchesController.list',
-  'PlansController.list',
-]);
+const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
+  'HealthController.live': { kind: 'public' },
+  'HealthController.ready': { kind: 'public' },
+  'AuthController.login': { kind: 'public' },
+  'AuthController.refresh': { kind: 'public' },
+  'AuthController.logout': { kind: 'public' },
+  'AuthController.changePassword': { kind: 'staff' },
+  'AuthController.me': { kind: 'staff' },
+  'MemberAppController.requestCode': { kind: 'public' },
+  'MemberAppController.verify': { kind: 'public' },
+  'MemberAppController.refresh': { kind: 'public' },
+  'MemberAppController.logout': { kind: 'public' },
+  'MemberAppController.me': { kind: 'member' },
+  'MemberAppController.qr': { kind: 'member' },
+  'MemberAppController.visits': { kind: 'member' },
+  'BranchesController.list': { kind: 'staff' },
+  'BranchesController.create': { kind: 'permission', permissions: ['branch.manage'] },
+  'BranchesController.update': { kind: 'permission', permissions: ['branch.manage'] },
+  'StaffController.list': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.create': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.update': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.resetPassword': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.setAssignments': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.disable': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.enable': { kind: 'permission', permissions: ['staff.manage'] },
+  'PlansController.list': { kind: 'staff' },
+  'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
+  'SubscriptionsController.sell': { kind: 'permission', permissions: ['subscription.sell'] },
+  'SubscriptionsController.get': { kind: 'permission', permissions: ['member.read'] },
+  'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },
+  'SubscriptionsController.unfreeze': { kind: 'permission', permissions: ['subscription.freeze'] },
+  'SubscriptionsController.cancel': { kind: 'permission', permissions: ['subscription.cancel'] },
+  'MembersController.search': { kind: 'permission', permissions: ['member.read'] },
+  'MembersController.create': { kind: 'permission', permissions: ['member.write'] },
+  'MembersController.get': { kind: 'permission', permissions: ['member.read'] },
+  'MembersController.update': { kind: 'permission', permissions: ['member.write'] },
+  'MembersController.transfer': { kind: 'permission', permissions: ['member.write'] },
+  'MembersController.statement': { kind: 'permission', permissions: ['member.read'] },
+  'LeadsController.list': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.create': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.followUp': { kind: 'permission', permissions: ['lead.manage'] },
+  'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },
+  'CashSessionsController.list': { kind: 'permission', permissions: ['cash.session'] },
+  'CashSessionsController.open': { kind: 'permission', permissions: ['cash.session'] },
+  'CashSessionsController.close': { kind: 'permission', permissions: ['cash.session'] },
+  'PaymentsController.collect': { kind: 'permission', permissions: ['payment.collect'] },
+  'PaymentsController.list': { kind: 'permission', permissions: ['payment.collect'] },
+  'PaymentsController.get': { kind: 'permission', permissions: ['payment.collect'] },
+  'PaymentsController.allocate': { kind: 'permission', permissions: ['payment.allocate'] },
+  'PaymentsController.refund': { kind: 'permission', permissions: ['payment.refund'] },
+  'InvoicesController.list': { kind: 'permission', permissions: ['invoice.read'] },
+  'InvoicesController.get': { kind: 'permission', permissions: ['invoice.read'] },
+  'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
+  'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
+  'AttendanceController.list': { kind: 'permission', permissions: ['checkin.record'] },
+  'ReportsController.summary': { kind: 'permission', permissions: ['report.view'] },
+  'ReportsController.expiring': { kind: 'permission', permissions: ['report.view'] },
+  'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
+  'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
+  'AuditLogsController.list': { kind: 'permission', permissions: ['audit.read'] },
+  'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
+};
 
 type ControllerClass = { name: string; prototype: object };
 type RouteHandler = (...args: never[]) => unknown;
@@ -76,29 +134,42 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read']);
   });
 
-  it('classifies every registered controller route as public, member, staff-auth-only or permission-protected', () => {
-    let routeCount = 0;
-    const unclassified: string[] = [];
+  it('matches every registered controller route to its exact documented access policy', () => {
+    const discovered: string[] = [];
+    const mismatches: string[] = [];
     for (const controller of CONTROLLERS) {
       for (const { name, handler } of routesFor(controller)) {
-        routeCount += 1;
         const key = controller.name + '.' + name;
+        discovered.push(key);
+        const expected = EXPECTED_ROUTE_POLICY[key];
         const isPublic = Reflect.getMetadata(IS_PUBLIC, handler) === true
           || Reflect.getMetadata(IS_PUBLIC, controller) === true;
         const isMember = Reflect.getMetadata(IS_MEMBER_ROUTE, handler) === true
           || Reflect.getMetadata(IS_MEMBER_ROUTE, controller) === true;
         const required = Reflect.getMetadata(REQUIRED_PERMISSIONS, handler)
           ?? Reflect.getMetadata(REQUIRED_PERMISSIONS, controller);
-        const staffAuthOnly = STAFF_AUTH_ONLY.has(key);
-        const classifications = Number(isPublic) + Number(isMember) + Number(staffAuthOnly) + Number(Array.isArray(required) && required.length > 0);
-        if (classifications !== 1) unclassified.push(key);
-        if (Array.isArray(required)) {
-          for (const permission of required) expect(PERMISSIONS).toContain(permission);
+        const actualKind = isPublic ? 'public'
+          : isMember ? 'member'
+            : Array.isArray(required) && required.length > 0 ? 'permission'
+              : 'staff';
+        if (!expected || actualKind !== expected.kind) {
+          mismatches.push(key + ': expected ' + (expected?.kind ?? 'documented policy') + ', got ' + actualKind);
+          continue;
+        }
+        if (expected.kind === 'permission') {
+          const actualPermissions = Array.isArray(required) ? [...required].sort() : [];
+          const expectedPermissions = [...(expected.permissions ?? [])].sort();
+          if (JSON.stringify(actualPermissions) !== JSON.stringify(expectedPermissions)) {
+            mismatches.push(key + ': expected permissions ' + expectedPermissions.join(',') + ', got ' + actualPermissions.join(','));
+          }
+          for (const permission of actualPermissions) expect(PERMISSIONS).toContain(permission);
         }
       }
     }
-    expect(routeCount).toBeGreaterThan(50);
-    expect(unclassified).toEqual([]);
+    const missingRoutes = Object.keys(EXPECTED_ROUTE_POLICY).filter((key) => !discovered.includes(key));
+    expect(discovered.length).toBeGreaterThan(50);
+    expect(mismatches).toEqual([]);
+    expect(missingRoutes).toEqual([]);
   });
 
   it('keeps branch scope separate from role permissions and unions assigned branches', () => {

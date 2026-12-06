@@ -12,12 +12,13 @@
 - If startDate is omitted, the service schedules the new subscription for the day after the latest non-cancelled current/future subscription ends.
 - If startDate is supplied, it is an explicit scheduled start date and must not overlap another non-cancelled subscription for the same member.
 - Cancelled subscriptions do not block a new sale.
-- Any subscription whose stored status is FROZEN blocks a new sale until it is unfrozen or cancelled, even if its stored end date has passed; unfreezing may still extend that date. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
+- Any subscription whose stored status is FROZEN blocks a new sale until it is unfrozen or cancelled, even if its stored end date has passed; unfreezing may still extend that date.
+- A subscription cannot be frozen if a later non-cancelled subscription has already been sold; resolve/cancel the later sale first. This prevents a future unfreeze from extending the current period into the already-sold renewal. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
 - A new sale is charged and invoiced once; renewal does not create a separate billing path.
 
 ## 2. Concurrency and overlap
 
-- Sales for the same member are serialized by locking the member row inside the database transaction before reading the member's current subscription periods.
+- Sales, freeze, unfreeze and cancellation for the same member are serialized by locking the member row inside the database transaction. Freeze/unfreeze state and future-sale checks run after acquiring that lock.
 - After resolving start/end dates, the service checks for any non-cancelled period where existing.startDate <= new.endDate and existing.endDate >= new.startDate.
 - An overlap returns HTTP 409 and performs no subscription, ledger, invoice or audit write.
 - Distinct idempotency keys do not bypass the overlap rule; concurrent duplicate periods produce one successful sale and one conflict.
@@ -43,7 +44,7 @@
 E2E tests verify:
 - First sale and automatic sequential renewal date.
 - Explicit overlapping start date returns 409.
-- New sale is rejected while an active subscription is frozen.
+- New sale is rejected while any subscription is FROZEN; freezing is rejected if a later renewal has already been sold.
 - Renewal after unfreeze starts after the final end date.
 - Two concurrent sales with distinct idempotency keys and the same period produce exactly one subscription and one 409.
 - Existing idempotency replay, discount permission, freeze/unfreeze, cancellation, invoice and ledger tests remain.

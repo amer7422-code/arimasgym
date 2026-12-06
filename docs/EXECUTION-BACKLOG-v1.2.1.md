@@ -80,7 +80,7 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 branch-scope fixes, PR #25 exact route/RBAC matrix and PR #26 resource-IDOR regressions merged; continue adding negative cases with each new endpoint  
+**Priority:** P0 · **Status:** DONE IN MAIN — current controller inventory audited; PR #16/#17/#22 scope fixes, PR #25 exact route/RBAC policy matrix and PR #26 resource-IDOR E2E regressions merged. Ongoing rule: every new/changed route adds scope and negative E2E coverage  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  

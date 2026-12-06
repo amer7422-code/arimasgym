@@ -724,7 +724,7 @@
     "/auth/password": {
       "post": {
         "operationId": "post_auth_password",
-        "summary": "Change current staff password and revoke all staff sessions",
+        "summary": "Change current staff password; invalidates all old access and refresh sessions",
         "tags": [
           "Authentication"
         ],
@@ -832,7 +832,8 @@
           }
         },
         "x-rate-limit": "5 requests per minute per IP",
-        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request",
+        "x-increments-session-version": true
       }
     },
     "/auth/me": {
@@ -2220,7 +2221,7 @@
       },
       "post": {
         "operationId": "post_staff",
-        "summary": "Create staff account with branch assignments",
+        "summary": "Create staff account; the initial password must be changed on first login",
         "tags": [
           "Organization"
         ],
@@ -2336,7 +2337,8 @@
             }
           }
         },
-        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments",
+        "x-forces-password-change": true
       }
     },
     "/staff/{userId}": {

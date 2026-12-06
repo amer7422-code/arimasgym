@@ -47,6 +47,7 @@ export class AuthService {
         action: 'STAFF_LOGIN_FAILED',
         entity: 'user',
         entityId: user?.id ?? null,
+        actorUserId: user?.id ?? null,
         branchId: user?.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null,
         actorRoles: user?.staffAssignments.map((assignment) => assignment.role) ?? [],
         data: { ip: ip ?? null, reason: !user ? 'unknown_identifier' : !passwordOk ? 'bad_password' : 'not_allowed' },

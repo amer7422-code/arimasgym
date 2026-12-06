@@ -10,7 +10,9 @@
 - Member search now includes selected `branchId` and real server pagination (`page`, `pageSize`, `total`).
 - Member detail supports edit through `PATCH /members/:id`.
 - Member transfer uses `POST /members/:id/transfer` and an explicit confirmation.
-- Added invoice list/detail screen using branch-scoped invoice APIs; displays lines, allocations, credit notes and outstanding totals.\n- PR #37 adds payment detail, backend-calculated unallocated credit, manual allocation and allocation reversal, with browser E2E coverage.\n- PR #38 adds a print-only invoice document view from the immutable invoice detail API; it is awaiting full CI.
+- Added invoice list/detail screen using branch-scoped invoice APIs; displays lines, allocations, credit notes and outstanding totals.
+- PR #37 adds payment detail, backend-calculated unallocated credit, manual allocation and allocation reversal, with browser E2E coverage.
+- PR #38 adds a print-only invoice document view from the immutable invoice detail API; it is awaiting full CI.
 - Reports now pass selected `branchId` to summary, expiring and debtor APIs.
 - Plan creation can choose a branch or create a global plan.
 - Staff role options are filtered for non-owner users to avoid offering roles the backend will reject.

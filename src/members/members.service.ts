@@ -41,13 +41,15 @@ export class MembersService {
     private readonly ledger: LedgerService,
   ) {}
 
-  async create(staff: StaffContext, dto: CreateMemberDto, db: Prisma.TransactionClient | PrismaService = this.prisma) {
+  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient) {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
     const branch = await db.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
     if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-    try {
-      const member = await db.member.create({
+    const createWithAudit = async (tx: Prisma.TransactionClient) => {
+      const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
+      if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      const member = await tx.member.create({
         data: {
           fullName: dto.fullName.trim(),
           phone,
@@ -60,8 +62,11 @@ export class MembersService {
         },
         select: MEMBER_LIST_SELECT,
       });
-      await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, db);
+      await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, tx);
       return member;
+    };
+    try {
+      return db ? await createWithAudit(db) : await this.prisma.$transaction(createWithAudit);
     } catch (error) {
       if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
       throw error;

@@ -128,7 +128,12 @@ export class OrgService {
     return this.prisma.$transaction(async (tx) => {
       await tx.staffAssignment.deleteMany({ where: { userId } });
       await tx.staffAssignment.createMany({ data: assignments.map((a) => ({ ...a, userId })) });
-      const updated = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: STAFF_SELECT });
+      const updated = await tx.user.update({
+        where: { id: userId },
+        data: { staffAuthVersion: { increment: 1 } },
+        select: STAFF_SELECT,
+      });
+      await this.tokens.revokeAllForUser(userId, 'STAFF', tx);
       await this.audit.record({
         action: 'STAFF_ASSIGNMENTS_CHANGED',
         entity: 'user',
@@ -175,7 +180,7 @@ export class OrgService {
     if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
     const passwordHash = await hashPassword(password);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, staffAuthVersion: { increment: 1 } } });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
       await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments) }, tx);
     });
@@ -187,8 +192,8 @@ export class OrgService {
     if (target.id === actor.userId) throw new ForbiddenException('You cannot disable yourself');
     if (status === 'DISABLED') await this.ensureOwnerRemains(userId, false);
     return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.user.update({ where: { id: userId }, data: { status }, select: STAFF_SELECT });
-      if (status === 'DISABLED') await this.tokens.revokeAllForUser(userId, undefined, tx);
+      const updated = await tx.user.update({ where: { id: userId }, data: { status, staffAuthVersion: { increment: 1 } }, select: STAFF_SELECT });
+      await this.tokens.revokeAllForUser(userId, undefined, tx);
       await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments), data: { before: target.status, after: updated.status } }, tx);
       return updated;
     });

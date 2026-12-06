@@ -35,7 +35,7 @@ export class AuthService {
     const user = where
       ? await this.prisma.user.findUnique({
           where,
-          select: { id: true, status: true, passwordHash: true, staffAssignments: { select: { branchId: true } } },
+          select: { id: true, status: true, passwordHash: true, staffAssignments: { select: { branchId: true, role: true } } },
         })
       : null;
 
@@ -48,6 +48,7 @@ export class AuthService {
         entity: 'user',
         entityId: user?.id ?? null,
         branchId: user?.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null,
+        actorRoles: user?.staffAssignments.map((assignment) => assignment.role) ?? [],
         data: { ip: ip ?? null, reason: !user ? 'unknown_identifier' : !passwordOk ? 'bad_password' : 'not_allowed' },
       });
       throw new UnauthorizedException();
@@ -55,7 +56,7 @@ export class AuthService {
 
     return this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-      await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, branchId: user.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null, data: { ip: ip ?? null } }, tx);
+      await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, branchId: user.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null, actorRoles: user.staffAssignments.map((assignment) => assignment.role), data: { ip: ip ?? null } }, tx);
       return this.tokens.issueForNewLogin(user.id, 'STAFF', tx);
     });
   }

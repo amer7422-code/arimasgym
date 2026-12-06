@@ -107,13 +107,13 @@ flowchart TD
 **Acceptance:** sensitive business mutations and their audit rows commit/rollback together; authentication/session state, OTP consumption and token issuance are atomic; every event records actor, role, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective. Verified by PR #27 and CI run `47605708538`.
 
 ## SEC-004 — Authentication/session hardening and recovery decisions
-**Priority:** P1 · **Status:** IN PROGRESS — shared authVersion revocation, refresh expiry/audience/concurrency tests and explicit MFA/recovery decision added in candidate branch; CI pending  
+**Priority:** P1 · **Status:** IN PROGRESS — shared authVersion revocation, refresh expiry/audience/concurrency tests and explicit MFA/recovery decision added in candidate branch; CI pending — forced password-change/session-version hardening merged in PR #29; CI run `47606698027` passed. TOTP MFA and production provider/recovery integration remain release gates  
 **Dependencies:** SEC-002  
-**Files:** `src/auth/*`, `src/org/org.service.ts`, `prisma/schema.prisma`, `prisma/migrations/20261206100000_auth_version/`, `test/auth.e2e-spec.ts`, `docs/SEC-004-AUTH-SESSION-HARDENING.md`  
+**Files:** `src/auth/*`, `src/org/org.service.ts`, `prisma/schema.prisma`, `prisma/migrations/20261206100000_staff_password_change_required/`, `admin/app.js`, `docs/SEC-004-AUTH-SESSION-DECISION.md`, auth tests  
 **APIs:** existing `/auth/*`; future password recovery/MFA only after ADR  
 **Screens:** login, password change, session-expired states  
-**Tests:** throttling, refresh rotation/replay/concurrency, token reuse, disabled/re-enabled user, password/role/reset revocation, audience confusion, expiry, logout  
-**Acceptance:** access tokens are invalidated immediately after credential/role/status changes; refresh rotation and family replay are atomic; password recovery/MFA decision and remaining production limitations are explicit; no untested authentication changes.
+**Tests:** throttling, refresh rotation/reuse, disabled user, audience confusion, forced password change, immediate staff/member session-version invalidation, logout, migration safety — PR #29 CI passed  
+**Acceptance:** new/admin-reset staff accounts must change temporary passwords; old staff/member access and refresh sessions are invalidated; only /auth/me and /auth/password are available until change; MFA/recovery decision is explicit; no insecure self-service recovery is exposed. Forced-change controls verified in PR #29; MFA and provider integration remain release gates.
 
 ---
 

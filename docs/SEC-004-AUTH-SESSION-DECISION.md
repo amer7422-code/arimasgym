@@ -19,9 +19,9 @@
 
 ### SEC-004-D1 — Administrator-issued temporary passwords
 
-**Decision: enforce a mandatory password change after every administrator reset.**
+**Decision: enforce a mandatory password change after every administrator reset and on first login for newly created staff accounts.**
 
-- `POST /staff/:userId/password` sets `mustChangePassword=true`, increments `sessionVersion`, revokes all refresh tokens and writes the audit event in one database transaction.
+- New staff accounts and `POST /staff/:userId/password` set `mustChangePassword=true`, increments `sessionVersion`, revokes all refresh tokens and writes the audit event in one database transaction.
 - `sessionVersion` is embedded in access tokens and compared against the current user row on every staff and member request. Incrementing it invalidates all previously issued access tokens immediately, not merely after the 15-minute expiry.
 - While `mustChangePassword=true`, only `GET /auth/me` and `POST /auth/password` are allowed for the staff audience.
 - The password-change operation clears the flag, increments `sessionVersion` again, revokes refresh tokens and writes its audit event atomically.

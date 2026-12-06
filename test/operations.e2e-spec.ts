@@ -247,6 +247,7 @@ describe('gym operations (e2e)', () => {
         branchId: ids.b1,
       }, idem()).expect(201);
       expect(renewal.body.startDate).toBe(addDays(first.body.endDate, 1));
+      await as(tok.rec1).post(`/subscriptions/${first.body.id}/freeze`, { reason: 'future renewal already sold' }).expect(409);
 
       await as(tok.rec1).post('/subscriptions', {
         memberId: member.body.id,

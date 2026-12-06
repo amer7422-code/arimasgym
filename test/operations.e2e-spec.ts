@@ -265,9 +265,20 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&pageSize=101`).expect(400);
     });
 
-    it('a home-branch plan does not open another branch', async () => {
+    it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
-      expect(d.body).toMatchObject({ result: 'DENIED', reason: 'BRANCH_NOT_ALLOWED' });
+      expect(d.body).toMatchObject({
+        result: 'DENIED',
+        reason: 'BRANCH_NOT_ALLOWED',
+        member: null,
+        balance: null,
+        balanceCurrency: null,
+        subscription: null,
+      });
+      const history = await as(tok.rec2).get(`/check-ins?branchId=${ids.b2}&page=1&pageSize=100`).expect(200);
+      const listed = history.body.items.find((row: { id: string }) => row.id === d.body.decisionId);
+      expect(listed).toBeDefined();
+      expect(listed.member).toBeNull();
     });
 
     it('an all-branches session pack works anywhere and counts down', async () => {
@@ -477,6 +488,10 @@ describe('gym operations (e2e)', () => {
       const debts = debtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
       expect(debts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]).sort())
         .toEqual([['SDG', '15000.00'], ['USD', '100.00']]);
+      const managerDebtors = await as(tok.manager).get('/reports/debtors').expect(200);
+      const managerDebts = managerDebtors.body.filter((row: { member: { id: string } }) => row.member.id === member.body.id);
+      expect(managerDebts.map((row: { currency: string; balance: string }) => [row.currency, row.balance]))
+        .toEqual([['SDG', '15000.00']]); // USD ledger activity was posted in a branch outside the manager's scope.
       const paid = await as(tok.owner).post('/payments', {
         memberId: member.body.id, branchId: usdBranch.body.id, amount: '125.00', method: 'CARD',
       }, idem()).expect(201);

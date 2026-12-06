@@ -108,7 +108,9 @@ export class ReportsService {
       FROM "journal_lines" l
       JOIN "journal_entries" e ON e."id" = l."entry_id"
       JOIN "members" m ON m."id" = l."member_id"
-      WHERE l."account_code" = ${ACCOUNTS.RECEIVABLES} AND m."home_branch_id" IN (${Prisma.join(branches.map((b) => Prisma.sql`${b.id}::uuid`))})
+      WHERE l."account_code" = ${ACCOUNTS.RECEIVABLES}
+        AND m."home_branch_id" IN (${Prisma.join(branches.map((b) => Prisma.sql`${b.id}::uuid`))})
+        AND e."branch_id" IN (${Prisma.join(branches.map((b) => Prisma.sql`${b.id}::uuid`))})
       GROUP BY l."member_id", e."currency"
       HAVING SUM(l."debit" - l."credit") > 0
       ORDER BY balance DESC LIMIT 500`;

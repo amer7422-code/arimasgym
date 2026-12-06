@@ -98,6 +98,9 @@
     state.access = null;
     $('#app-view').hidden = true;
     $('#login-view').hidden = false;
+    $('#branch-select').parentElement.hidden = false;
+    $('#change-password').hidden = false;
+    $('#tabs').replaceChildren();
   }
 
   $('#login-form').addEventListener('submit', async (ev) => {
@@ -119,12 +122,17 @@
     });
   });
 
-  // Change own password. The server revokes every session of the user, so sign in again afterwards.
-  $('#change-password').addEventListener('click', () => {
+  // The server revokes every session after a password change.
+  function renderPasswordChange(required = false) {
     state.tab = null;
     document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', 'false'));
+    $('#tabs').replaceChildren();
+    $('#branch-select').parentElement.hidden = required;
+    $('#change-password').hidden = required;
     const err = h('p', { class: 'error', role: 'alert' });
-    $('#view').replaceChildren(h('div', { class: 'card stack' }, h('h2', {}, 'تغيير كلمة المرور'),
+    $('#view').replaceChildren(h('div', { class: 'card stack' },
+      h('h2', {}, required ? 'يجب تغيير كلمة المرور المؤقتة' : 'تغيير كلمة المرور'),
+      required ? h('p', { class: 'muted' }, 'تم تعيين كلمة مرور مؤقتة لحسابك. غيّرها للمتابعة إلى لوحة النظام.') : null,
       h('form', { class: 'stack', onsubmit: (ev) => {
         ev.preventDefault();
         const f = formData(ev.target);
@@ -147,7 +155,9 @@
       h('label', {}, 'تأكيد كلمة المرور الجديدة', h('input', { name: 'confirm', type: 'password', required: true, minlength: 12, autocomplete: 'new-password' })),
       err,
       h('button', { type: 'submit' }, 'حفظ'))));
-  });
+  }
+
+  $('#change-password').addEventListener('click', () => renderPasswordChange(false));
 
   $('#logout').addEventListener('click', async () => {
     const token = sessionStorage.getItem(REFRESH_KEY);
@@ -174,6 +184,15 @@
 
   async function start() {
     state.me = await api('GET', '/auth/me');
+    if (state.me.mustChangePassword) {
+      $('#login-view').hidden = true;
+      $('#app-view').hidden = false;
+      $('#who').textContent = `${state.me.fullName || state.me.phone} · تغيير كلمة المرور مطلوب`;
+      renderPasswordChange(true);
+      return;
+    }
+    $('#branch-select').parentElement.hidden = false;
+    $('#change-password').hidden = false;
     state.branches = await api('GET', '/branches');
     $('#who').textContent = `${state.me.fullName || state.me.phone} · ${state.me.roles.join('، ')}`;
     const sel = $('#branch-select');

@@ -3501,7 +3501,7 @@
         "x-renewal-policy": "POST /subscriptions is the only sale/renewal operation; omitted startDate schedules the next day after the latest non-cancelled current/future subscription end.",
         "x-overlap-policy": "Reject inclusive date-range overlap with any non-cancelled subscription for the same member.",
         "x-concurrency-control": "Member row is locked inside the sale transaction before checking existing periods and creating the subscription.",
-        "x-frozen-subscription-policy": "A new sale is blocked while an active frozen subscription exists; unfreeze or cancel first."
+        "x-frozen-subscription-policy": "A new sale is blocked while any subscription remains in FROZEN status, even if its stored end date has passed; unfreeze or cancel first."
       }
     },
     "/subscriptions/{id}": {

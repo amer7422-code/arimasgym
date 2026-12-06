@@ -181,7 +181,7 @@ test('staff with an administrator-issued temporary password must change it befor
   await page.getByRole('button', { name: 'دخول' }).click();
 
   await expect(page.getByRole('heading', { name: 'يجب تغيير كلمة المرور المؤقتة' })).toBeVisible();
-  await expect(page.locator('#branch-select').locator('..')).toBeHidden();
+  await expect(page.locator('.branch-pick')).toBeHidden();
   expect(branchesRequested).toBe(false);
 
   await page.getByLabel('كلمة المرور الحالية').fill('temporary-password-123');

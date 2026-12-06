@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 2b31395ee432102c6f808184befb38a3d9893802`  
+**Baseline:** `main @ 8aa499bf5702664c5e65549d918c80a8342599cd`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 
@@ -32,11 +32,11 @@
 | CASH-004 | Refund payment | `payment.refund` | `POST /payments/:id/refund` | amount + reason prompt | Idempotency key; server enforces refundable amount | Implemented |
 | CASH-005 | View payment details and active allocations | `payment.collect` | `GET /payments/:id` | payment ID | Show receipt, refunds, active allocations and server-calculated unallocated balance with currency | Implemented in main by PR #37 |
 | CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | Implemented in main by PR #37 |
-| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in main by PR #37 |
+| CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in main by PR #37 |\n| CASH-008 | Review cash-session history and close reconciliation | `cash.session` | `GET /cash-sessions?branchId=&page=&pageSize=` | Selected branch | Server-paginated session history; opening float, expected cash, counted cash, difference and open/closed status; read-only | Implemented in this PR; browser test pending CI |
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | Implemented |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | Implemented read-only |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | Implemented in main by PR #38 |
-| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in this branch; browser test pending CI |
+| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in main; CI run `47643521051` passed |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |\n| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status; UI candidate in this PR | Implemented in backend; UI in this PR |
@@ -44,7 +44,7 @@
 | IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
 | ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
 | ADM-002 | Create branch | `branch.manage` (owner only) | `POST /branches` | code, name, timezone, currency | Refresh administration | Implemented |
-| ADM-012 | Edit branch details and activation | `branch.manage` (owner only) | `PATCH /branches/:id` | name, address, phone, isActive; currency/timezone remain immutable | Explicit confirmation before deactivation; refresh branch selector and administration | Implemented in CORE-004 branch UI candidate |
+| ADM-012 | Edit branch details and activation | `branch.manage` (owner only) | `PATCH /branches/:id` | name, address, phone, isActive; currency/timezone remain immutable | Explicit confirmation before deactivation; refresh branch selector and administration | Implemented in main by PR #34 |
 | ADM-003 | List plans | Authenticated staff; branch scoped | `GET /plans?includeInactive=true` | branch scope | Global + visible-branch plans | Implemented |
 | ADM-004 | Create plan | `plan.manage` (owner only) | `POST /plans` | name, duration, price, access, optional branch | Refresh administration | Implemented |
 | ADM-005 | Toggle plan active state | `plan.manage` | `PATCH /plans/:id` | isActive | Refresh administration | Implemented |

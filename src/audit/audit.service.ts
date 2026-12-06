@@ -8,6 +8,7 @@ export interface AuditEntry {
   entity: string;
   entityId?: string | null;
   actorUserId?: string | null;
+  actorRoles?: string[];
   branchId?: string | null;
   data?: Prisma.InputJsonValue;
 }
@@ -28,7 +29,7 @@ export class AuditService {
         entity: entry.entity,
         entityId: entry.entityId ?? null,
         actorUserId: entry.actorUserId ?? store?.staff?.userId ?? null,
-        actorRoles: store?.staff?.roles ?? (store?.memberId ? ['MEMBER'] : []),
+        actorRoles: entry.actorRoles ?? store?.staff?.roles ?? (store?.memberId ? ['MEMBER'] : []),
         branchId: entry.branchId ?? null,
         requestId: store?.requestId ?? null,
         data: entry.data,

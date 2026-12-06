@@ -791,13 +791,19 @@
       }
       const rows = h('div', { class: 'stack' });
       const error = h('p', { class: 'error', role: 'alert' });
+      function readAssignmentRows() {
+        return [...rows.querySelectorAll('[data-assignment-row]')].map((row) => ({
+          role: row.querySelector('[name=role]').value,
+          branchId: row.querySelector('[name=branchId]').value,
+        }));
+      }
       function renderAssignmentRows() {
         rows.replaceChildren(...assignments.map((assignment, index) => h('div', { class: 'row', 'data-assignment-row': 'true' },
           h('label', {}, `الدور ${index + 1}`, h('select', { name: 'role', required: true },
             [...new Set([...roles, assignment.role])].filter(Boolean).map((role) => h('option', { value: role, selected: role === assignment.role }, role)))),
           h('label', {}, 'الفرع', h('select', { name: 'branchId', required: true }, branchOptionsFor(assignment.branchId))),
           h('button', { type: 'button', class: 'ghost', disabled: assignments.length === 1, onclick: () => {
-            assignments = assignments.filter((_, rowIndex) => rowIndex !== index);
+            assignments = readAssignmentRows().filter((_, rowIndex) => rowIndex !== index);
             renderAssignmentRows();
           } }, 'حذف'))));
       }
@@ -821,6 +827,7 @@
       h('div', { class: 'row' },
         h('button', { type: 'button', class: 'ghost', onclick: () => {
           const defaultBranch = state.branchId || state.branches[0]?.id || (state.me.roles.includes('OWNER') ? 'ALL' : '');
+          assignments = readAssignmentRows();
           assignments.push({ role: roles[0] || '', branchId: defaultBranch });
           renderAssignmentRows();
         } }, 'إضافة دور وفرع'),

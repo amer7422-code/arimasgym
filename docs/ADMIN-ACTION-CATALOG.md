@@ -39,6 +39,7 @@
 | IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
 | ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
 | ADM-002 | Create branch | `branch.manage` (owner only) | `POST /branches` | code, name, timezone, currency | Refresh administration | Implemented |
+| ADM-012 | Edit branch details and activation | `branch.manage` (owner only) | `PATCH /branches/:id` | name, address, phone, isActive; currency/timezone remain immutable | Explicit confirmation before deactivation; refresh branch selector and administration | Implemented in CORE-004 branch UI candidate |
 | ADM-003 | List plans | Authenticated staff; branch scoped | `GET /plans?includeInactive=true` | branch scope | Global + visible-branch plans | Implemented |
 | ADM-004 | Create plan | `plan.manage` (owner only) | `POST /plans` | name, duration, price, access, optional branch | Refresh administration | Implemented |
 | ADM-005 | Toggle plan active state | `plan.manage` | `PATCH /plans/:id` | isActive | Refresh administration | Implemented |
@@ -60,4 +61,4 @@ The member list already uses server pagination. Leads, payments, invoices, check
 3. Sensitive operations require explicit confirmation or reason capture (member transfer, subscription cancellation, refund).
 4. A denied permission or out-of-scope resource must display the server error; hiding a button is not authorization.
 5. Empty, loading, validation, network, unauthorized and server-error states must be added to the browser suite as each screen is completed.
-6. Invoice issue, credit-note issue, manual allocation/reversal UI, invoice printing and branch edit/deactivation controls are not implemented in the current UI.
+6. Invoice issue, credit-note issue, manual allocation/reversal UI and invoice printing are not implemented in the current UI. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.

@@ -54,6 +54,19 @@ describe('gym operations (e2e)', () => {
       await as(tok.owner).post('/branches', { code: 'KRT1', name: 'dup' }).expect(409);
       await as(tok.owner).post('/branches', { code: 'BAD1', name: 'Bad tz', timezone: 'Mars/Olympus' }).expect(400);
       await as(tok.owner).patch(`/branches/${ids.b2}`, { currency: 'USD' }).expect(400);
+      await as(tok.manager).patch(`/branches/${ids.b2}`, { name: 'Unauthorized' }).expect(403);
+      const disabled = await as(tok.owner).patch(`/branches/${ids.b2}`, {
+        name: 'فرع أم درمان المعدّل', address: 'شارع النيل', phone: '+249900000099', isActive: false,
+      }).expect(200);
+      expect(disabled.body).toMatchObject({
+        name: 'فرع أم درمان المعدّل', address: 'شارع النيل', phone: '+249900000099', isActive: false,
+        currency: 'SDG', timezone: 'Africa/Khartoum',
+      });
+      const activeBranches = await as(tok.owner).get('/branches').expect(200);
+      expect(activeBranches.body.some((b: { id: string }) => b.id === ids.b2)).toBe(false);
+      const allBranches = await as(tok.owner).get('/branches?includeInactive=true').expect(200);
+      expect(allBranches.body.find((b: { id: string }) => b.id === ids.b2).isActive).toBe(false);
+      await as(tok.owner).patch(`/branches/${ids.b2}`, { isActive: true }).expect(200);
       const res = await as(tok.manager).get('/branches').expect(200);
       expect(res.body.map((b: { code: string }) => b.code)).toEqual(['KRT1']);
     });

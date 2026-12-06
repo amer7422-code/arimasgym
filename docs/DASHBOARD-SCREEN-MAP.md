@@ -13,7 +13,7 @@
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund` | Open/close cash session, collect payment, list payments, refund with reason | Implemented; allocation detail/action is not yet surfaced in UI |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=`, `GET /invoices/:id` | List branch invoices, view lines, totals, outstanding amount, allocations and credit notes | Implemented read-only |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
-| ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create branch, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
+| ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
 
 ## Pagination contract
 
@@ -44,7 +44,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
 - Invoice UI is read-only: no manual invoice issue, credit-note issue, allocation/reversal workflow, print/PDF, or date pagination.
 - Cash UI does not display allocation breakdown from payment detail.
-- Branch edit/deactivate controls are not present in the current admin UI.
+- Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation.
 - Staff editor does not support editing a multi-branch assignment set in one operation.
 - Trial balance and audit-log screens are not present.
 - Member app and staff app are not implemented as Flutter applications.

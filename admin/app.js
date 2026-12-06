@@ -697,8 +697,45 @@
     const parts = [];
     if (can('branch.manage')) {
       const branches = await api('GET', '/branches?includeInactive=true');
+      const branchRows = branches.flatMap((b) => {
+        const editor = h('tr', { hidden: true }, h('td', { colSpan: 6 },
+          h('form', { class: 'row', onsubmit: (ev) => {
+            ev.preventDefault();
+            const f = formData(ev.target);
+            if (f.isActive === 'false' && b.isActive && !window.confirm(`هل تريد تعطيل الفرع ${b.name}؟`)) return;
+            const body = {
+              name: f.name,
+              ...(f.address !== undefined ? { address: f.address } : {}),
+              ...(f.phone !== undefined ? { phone: f.phone } : {}),
+              isActive: f.isActive === 'true',
+            };
+            busy(ev.submitter, async () => {
+              await api('PATCH', `/branches/${b.id}`, body);
+              toast('تم تحديث بيانات الفرع');
+              await start();
+              go('admin');
+            });
+          } },
+            h('label', {}, 'اسم الفرع', h('input', { name: 'name', value: b.name, required: true, minLength: 2, maxLength: 100 })),
+            h('label', {}, 'العنوان', h('input', { name: 'address', value: b.address || '', maxLength: 300 })),
+            h('label', {}, 'الهاتف', h('input', { name: 'phone', value: b.phone || '', maxLength: 30 })),
+            h('label', {}, 'الحالة', h('select', { name: 'isActive' },
+              h('option', { value: 'true', selected: b.isActive }, 'مفعّل'),
+              h('option', { value: 'false', selected: !b.isActive }, 'معطّل'))),
+            h('button', { type: 'submit' }, 'حفظ'),
+            h('button', { type: 'button', class: 'ghost', onclick: () => { editor.hidden = true; } }, 'إلغاء'))));
+        const toggle = h('button', { type: 'button', class: 'ghost', onclick: () => { editor.hidden = !editor.hidden; } }, 'تعديل');
+        const row = h('tr', {},
+          h('td', { class: 'num' }, b.code),
+          h('td', {}, b.name),
+          h('td', {}, b.currency),
+          h('td', {}, b.timezone),
+          h('td', {}, b.isActive ? 'مفعّل' : 'معطّل'),
+          h('td', {}, toggle));
+        return [row, editor];
+      });
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الفروع'),
-        h('table', {}, h('tbody', {}, branches.map((b) => h('tr', {}, h('td', { class: 'num' }, b.code), h('td', {}, b.name), h('td', {}, b.currency), h('td', {}, b.timezone), h('td', {}, b.isActive ? 'مفعّل' : 'معطّل'))))),
+        h('table', {}, h('tbody', {}, branchRows)),
         h('form', { class: 'row', onsubmit: (ev) => {
           ev.preventDefault();
           const f = formData(ev.target);

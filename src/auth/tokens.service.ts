@@ -70,7 +70,18 @@ export class TokensService {
     if (record.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException();
 
     if (!(await this.stillAllowed(record.userId, audience))) {
-      await this.revokeFamily(record.familyId);
+      await this.prisma.$transaction(async (tx) => {
+        await this.revokeFamily(record.familyId, tx);
+        const actor = await this.auditActor(record.userId, audience, tx);
+        await this.audit.record({
+          action: 'REFRESH_SESSION_REVOKED',
+          entity: 'user',
+          entityId: record.userId,
+          actorUserId: record.userId,
+          ...actor,
+          data: { reason: 'account_not_allowed' },
+        }, tx);
+      });
       throw new UnauthorizedException();
     }
 
@@ -83,7 +94,8 @@ export class TokensService {
       });
       if (spent.count !== 1) {
         await this.revokeFamily(record.familyId, tx);
-        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId }, tx);
+        const actor = await this.auditActor(record.userId, audience, tx);
+        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId, ...actor }, tx);
         return null;
       }
       return this.issue(record.userId, audience, record.familyId, tx);

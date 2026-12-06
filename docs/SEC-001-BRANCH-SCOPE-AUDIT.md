@@ -8,11 +8,12 @@
 
 The controller/service audit covered the current operational endpoints for attendance, authentication, cash sessions, payments, invoices, payment allocations, health, imports, member app, members, leads, branches, staff, reports, audit logs, plans and subscriptions.
 
-Four concrete branch-scope disclosure/write gaps were fixed across the prior work and this follow-up:
+Five concrete branch-scope disclosure/write gaps have now been fixed across the prior work and this follow-up:
 
 1. **Plan listing:** when `GET /plans` omitted `branchId`, branch-scoped staff previously received branch-specific plans from every branch. It now returns global plans plus plans for branches in the caller's scope. Explicit `branchId` is still checked.
 2. **Staff listing:** `GET /staff` previously filtered users by an in-scope assignment but returned every assignment for those users, exposing other-branch role/assignment details. Nested assignments are now filtered to the caller's branch scope.
 3. **Payment collection:** `POST /payments` previously checked the payment branch but did not check the member's home branch. A branch-scoped cashier could post a payment for a member outside their scope if they knew the member UUID. The service now returns 404 unless the member's home branch is in scope.
+5. **Cross-branch attendance disclosure:** a receptionist or kiosk could evaluate a member from another home branch, as required for shared-branch access, but denied decisions and the check-in history exposed that member's name, number and balance. Denied cross-branch decisions now retain the access result/reason while hiding member identity, balance and subscription details in both the immediate response and history. Allowed cross-branch access still returns the operational identity needed at the door.
 4. **Member statement:** `GET /members/:id/statement` previously checked only the member's home branch, then returned all receivable journal lines from every branch. It now returns only journal lines whose journal-entry branch is in the caller's scope; OWNER retains consolidated all-branch visibility. Each row includes `branchId` so the scope is explicit.
 
 ## 2. Merged changes and verification
@@ -24,6 +25,7 @@ Four concrete branch-scope disclosure/write gaps were fixed across the prior wor
 | [#22](https://github.com/amer7422-code/arimasgym/pull/22) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Merged as `dc8fd24c8e07c46f965fc1b67384d4b72be9b2ce`; CI run `47518077880` succeeded |
 | [#25](https://github.com/amer7422-code/arimasgym/pull/25) | Exact controller route access policy, fixed role matrix and branch-scope helper invariants | Merged as `d13354ec41ce4086e4e53e14f1935019ec57d5e8`; CI run `47604369589` succeeded |
 | [#26](https://github.com/amer7422-code/arimasgym/pull/26) | Cross-branch subscription read and cash-session list/close IDOR regressions | Merged as `3c1bfe09991e0fce95e338938c0f48c3b0700c76`; CI run `47604623638` succeeded |
+| SEC-001 attendance follow-up | Suppress identity, balance and subscription details for denied cross-branch check-ins in immediate response and history | Candidate branch `security/sec-001-attendance-disclosure-2026-12-06`; CI pending |
 
 PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
@@ -33,6 +35,7 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 - Branch manager's unfiltered plan list does not include another branch's private plans; owner still sees all.
 - A receptionist in branch 2 cannot collect payment for a member whose home branch is branch 1; request returns 404.
 - A receptionist cannot read a subscription or list/close a cash session belonging to another branch; resource reads return 404 and branch-filtered lists omit the resource (PR #26).
+- A denied cross-branch check-in reveals only the decision/reason; member identity, balance and subscription details are suppressed in both response and history (candidate follow-up).
 
 ## 3. Endpoint scope disposition
 
@@ -57,7 +60,7 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 
 1. **Consolidated member statement:** OWNER may view the full member receivable ledger across all branches. Staff with limited branch scope see only journal lines whose journal-entry branch is within their scope. The member's home branch must also be within scope. Running balances are recalculated over the visible rows, separately per currency. This avoids disclosing another branch's financial activity to a branch manager.
 2. **Payment linked to subscription:** the linked subscription must belong to the selected member, its sold-at branch must be within the caller's branch scope, and its currency must match the collecting branch currency. If both `subscriptionId` and `invoiceId` are supplied, the invoice must belong to the same member, have the collecting currency, and contain a line for that subscription. A mismatch is rejected before journal/payment creation. Cross-branch collection in the same currency is allowed only when the caller is authorized for the member home branch, collecting branch and subscription sold-at branch; no foreign-exchange conversion is implied.
-3. **Cross-branch attendance:** kiosks/reception in an authorized branch can evaluate a member from another home branch to decide whether their subscription permits entry. Keep the response limited to the information needed for access decisions; do not turn this into unrestricted member search.
+3. **Cross-branch attendance:** kiosks/reception in an authorized branch can evaluate a member from another home branch to decide whether their subscription permits entry. For a denied cross-branch decision, return the decision/reason only; suppress member identity, balance and subscription details in both response and history. For an allowed decision, return only the identity and subscription fields needed for door operations; do not turn this into unrestricted member search.
 4. **No RLS:** database row-level security is not present. Every new controller/service must continue to use the central scope helpers and negative E2E tests; do not add tenant_id or imply database-enforced branch isolation.
 
 ## 5. Acceptance result and continuing regression rule

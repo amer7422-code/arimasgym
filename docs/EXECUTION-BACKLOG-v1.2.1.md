@@ -204,13 +204,13 @@ flowchart TD
 **Acceptance:** issued invoices remain immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; invoice print is read-only and prints persisted source values with currency; all financial mutations are permissioned, idempotent and audited. Manual invoice/credit-note issue and server-generated PDF require separate backend/API and tax-policy decisions.
 
 ## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
-**Priority:** P1 · **Status:** PARTIAL design in `docs/FINANCIAL-ARCHITECTURE.md`  
+**Priority:** P1 · **Status:** PARTIAL — this branch fixes trial-balance aggregation to group by journal-entry currency and adds a multi-currency E2E regression; full CI pending. Broader invoice/ledger reconciliation and tax activation policy remain open.  
 **Dependencies:** FIN-INV-001  
-**Files:** finance docs, invoice/ledger services, SQL constraints, report tests  
+**Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `docs/ARCHITECTURE.md`, new `docs/TRIAL-BALANCE-CURRENCY-DECISION.md`, finance docs, invoice/ledger services, SQL constraints  
 **APIs:** statements and trial balance  
 **Screens:** member statement and financial reports  
-**Tests:** per-member/per-currency reconciliation; tax zero today; effective-date tax activation test fixture  
-**Acceptance:** ledger = invoice balances - credits - payments + refunds under documented accounting conventions; tax remains zero until separately approved.
+**Tests:** trial balance per branch/currency; per-member/per-currency reconciliation; tax zero today; effective-date tax activation test fixture  
+**Acceptance:** trial balance totals never mix currencies and each branch/currency group independently balances; ledger = invoice balances - credits - payments + refunds under documented accounting conventions; tax remains zero until separately approved.
 
 ---
 
@@ -478,7 +478,7 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** PARTIAL  
+**Priority:** P1 · **Status:** PARTIAL — follow-up audit required for multi-currency KPI/report aggregation. A mixed-currency revenue test fixture exposed that summary revenue is currently a scalar per branch; do not interpret it as a single currency total when multiple journal-entry currencies exist.  
 **Dependencies:** FIN-INV-001, SEC-001  
 **Files:** `src/reports/*`, `docs/REPORTING-CATALOG.md` if approved  
 **APIs:** current reports plus invoices/POS/inventory reports as delivered  

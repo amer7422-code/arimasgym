@@ -249,6 +249,27 @@ describe('staff auth and branch scope (e2e)', () => {
     await http().get('/auth/me').set('Authorization', `Bearer ${managerAccess}`).expect(401);
   });
 
+  it('disable then re-enable does not revive a previously issued access token', async () => {
+    const staff = await staffWithToken(app, prisma, '+249900000012', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    await http().post(`/staff/${staff.userId}/disable`)
+      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .expect(200);
+    await http().get('/auth/me').set('Authorization', `Bearer ${staff.token}`).expect(401);
+    await http().post(`/staff/${staff.userId}/enable`)
+      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .expect(200);
+    await http().get('/auth/me').set('Authorization', `Bearer ${staff.token}`).expect(401);
+  });
+
+  it('owner password reset invalidates the target staff access token', async () => {
+    const staff = await staffWithToken(app, prisma, '+249900000013', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    await http().post(`/staff/${staff.userId}/password`)
+      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .send({ password: 'new-temporary-password-123' })
+      .expect(200);
+    await http().get('/auth/me').set('Authorization', `Bearer ${staff.token}`).expect(401);
+  });
+
   it('removing all assignments blocks the token too', async () => {
     await prisma.staffAssignment.deleteMany({ where: { userId: ids.owner } });
     await http().get('/auth/me').set('Authorization', `Bearer ${ownerTokens.accessToken}`).expect(401);

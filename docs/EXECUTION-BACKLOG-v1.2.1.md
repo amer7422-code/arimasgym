@@ -248,7 +248,7 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — PR #19 member/invoice flows, PR #30 multi-assignment staff editor, PR #37 payment allocation/reversal and PR #38 invoice printing are merged; audit log viewer is implemented on main (head `2b31395`, CI run `47643521051`). This PR adds the trial-balance screen using the existing branch-scoped API. Manual invoice/credit-note issue, comprehensive state handling and broad role/error/offline/viewport coverage stay open  
+**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer and trial-balance screen are merged in main (PR #41; branch CI `47644564454` and post-merge main CI `47644789262` passed). PR #42 adds paginated cash-session history and close reconciliation display. Manual invoice/credit-note issue, comprehensive state handling and broad role/error/offline/viewport coverage stay open  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  

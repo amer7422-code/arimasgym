@@ -244,7 +244,7 @@ export class SubscriptionsService {
       // Freezing extends the current end date on unfreeze. Do not allow it to
       // move into a later subscription that has already been sold.
       const later = await tx.subscription.findFirst({
-        where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, startDate: { gt: current.endDate } },
+        where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, endDate: { gt: current.endDate } },
         select: { id: true },
       });
       if (later) throw new ConflictException('Cannot freeze while a later subscription is already scheduled');

@@ -129,13 +129,13 @@ flowchart TD
 **Acceptance:** already implemented by commits `a1c250f` and `5cca3c9`; CI run `47503250447` succeeded on current HEAD. Do not rebuild; keep tests and add regression tests only if a new uncovered path is found.
 
 ## CORE-002 — Complete subscription lifecycle contract
-**Priority:** P1 · **Status:** PARTIAL  
+**Priority:** P1 · **Status:** IN PROGRESS — unified sale/renewal semantics, per-member serialization, overlap rejection and frozen-subscription renewal guard implemented in candidate branch; CI pending  
 **Dependencies:** SEC-001, CORE-001  
-**Files:** `src/subscriptions/subscriptions.controller.ts`, `subscriptions.dto.ts`, `subscriptions.service.ts`, `state.ts`, `prisma/schema.prisma`, `admin/app.js`  
+**Files:** `src/subscriptions/subscriptions.controller.ts`, `subscriptions.dto.ts`, `subscriptions.service.ts`, `state.ts`, `test/operations.e2e-spec.ts`, `docs/SUBSCRIPTION-LIFECYCLE-DECISION.md`  
 **APIs:** existing `POST /subscriptions`, `GET /subscriptions/:id`, freeze/unfreeze/cancel; decide explicit renew endpoint vs sale semantics  
 **Screens:** member detail, subscription history and actions  
-**Tests:** new sale, renewal after current end, overlapping subscription, freeze limits, unfreeze, cancel, repeated request, payment failure, currency  
-**Acceptance:** lifecycle transitions and dates are deterministic; one domain operation handles renewal; no duplicate API/business rule; audit and financial effects correct.
+**Tests:** first sale, automatic renewal after latest end, explicit overlap, active frozen renewal guard, unfreeze date extension, concurrent sale serialization, idempotency, freeze limits, cancel, payment failure, currency  
+**Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; frozen subscriptions cannot create future overlap; same-member concurrent sales serialize; audit and financial effects remain atomic.
 
 ## CORE-003 — Complete member management UI/API gaps
 **Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  

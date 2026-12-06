@@ -103,7 +103,7 @@ flowchart TD
 **Files:** `src/audit/audit.service.ts`, `src/auth/auth.service.ts`, `src/auth/tokens.service.ts`, `src/member-app/member-app.service.ts`, `src/org/org.service.ts`, `src/members/members.service.ts`, `src/members/leads.service.ts`, `src/subscriptions/subscriptions.service.ts`, `src/finance/finance.service.ts`, `test/audit.e2e-spec.ts`, `docs/SEC-003-AUDIT-INTEGRITY-REVIEW.md`  
 **APIs:** staff changes, plan/price changes, subscription state, payments/refunds, cash close, manual check-in, imports, exports  
 **Screens:** all sensitive confirmation dialogs and audit viewer  
-**Tests:** audit actor/role/branch/request ID; injected audit failure rolls back business writes, token revocation and OTP consumption; no secrets in payload; DB UPDATE/DELETE rejection  
+**Tests:** audit actor/role/branch/request ID; nested secret-bearing payload keys rejected centrally; injected audit failure rolls back business writes, token revocation and OTP consumption; DB UPDATE/DELETE rejection  
 **Acceptance:** sensitive business mutations and their audit rows commit/rollback together; authentication/session state, OTP consumption and token issuance are atomic; every event records actor, role, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective.
 
 ## SEC-004 — Authentication/session hardening and recovery decisions

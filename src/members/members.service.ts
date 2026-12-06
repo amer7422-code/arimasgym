@@ -5,7 +5,6 @@ import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
-import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
@@ -38,7 +37,6 @@ export class MembersService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
-    private readonly ledger: LedgerService,
   ) {}
 
   async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient) {
@@ -109,7 +107,13 @@ export class MembersService {
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
-    const balance = await this.ledger.memberBalance(member.id, member.homeBranch.currency);
+    const statement = await this.statement(staff, member.id);
+    const balances = new Map<string, string>();
+    for (const line of statement) balances.set(line.currency, line.balance);
+    const balancesByCurrency = [...balances.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([currency, balance]) => ({ currency, balance }));
+    const balance = balances.get(member.homeBranch.currency) ?? '0.00';
     return {
       id: member.id,
       memberNo: member.memberNo,
@@ -125,6 +129,7 @@ export class MembersService {
       homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name, currency: member.homeBranch.currency },
       balance: fmt(balance),
       balanceCurrency: member.homeBranch.currency,
+      balancesByCurrency,
       subscriptions: member.subscriptions.map((s) => ({
         id: s.id,
         planName: s.plan.name,
@@ -175,18 +180,29 @@ export class MembersService {
   // Moving the home branch keeps the same member, number, history and balance.
   async transfer(staff: StaffContext, id: string, homeBranchId: string) {
     await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${id} AS uuid) FOR UPDATE`);
       const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
       assertBranch(staff, homeBranchId);
-      const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true } });
+      if (member.homeBranchId === homeBranchId) throw new BadRequestException('Member already belongs to this branch');
+      const target = await tx.branch.findUnique({ where: { id: homeBranchId }, select: { isActive: true, timezone: true } });
       if (!target?.isActive) throw new BadRequestException('Unknown or inactive branch');
       await tx.member.update({ where: { id }, data: { homeBranchId } });
+      const movedSubscriptions = await tx.subscription.updateMany({
+        where: {
+          memberId: id,
+          access: 'HOME_BRANCH',
+          status: { not: 'CANCELLED' },
+          OR: [{ endDate: { gte: toDbDate(todayIn(target.timezone)) } }, { status: 'FROZEN' }],
+        },
+        data: { allowedBranchIds: [homeBranchId] },
+      });
       await this.audit.record({
         action: 'MEMBER_TRANSFERRED',
         entity: 'member',
         entityId: id,
         branchId: homeBranchId,
-        data: { from: member.homeBranchId, to: homeBranchId },
+        data: { from: member.homeBranchId, to: homeBranchId, updatedHomeBranchSubscriptions: movedSubscriptions.count },
       }, tx);
     });
     return this.get(staff, id);
@@ -201,7 +217,7 @@ export class MembersService {
         accountCode: '1100',
         ...(staff.branchScope.kind === 'all' ? {} : { entry: { is: { branchId: { in: staff.branchScope.branchIds } } } }),
       },
-      include: { entry: { select: { branchId: true, postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
+      include: { entry: { select: { branchId: true, branch: { select: { code: true } }, postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
       orderBy: { entry: { postedAt: 'asc' } },
     });
     const runningByCurrency = new Map<string, Prisma.Decimal>();
@@ -210,6 +226,7 @@ export class MembersService {
       runningByCurrency.set(l.entry.currency, running);
       return {
         branchId: l.entry.branchId,
+        branchCode: l.entry.branch.code,
         postedAt: l.entry.postedAt,
         sourceType: l.entry.sourceType,
         sourceId: l.entry.sourceId,

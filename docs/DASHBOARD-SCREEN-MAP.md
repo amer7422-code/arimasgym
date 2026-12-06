@@ -43,7 +43,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 ## Known gaps
 
 - React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
-- Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. The current branch adds browser printing from the immutable invoice detail API; server-generated PDF and date filters remain missing.
+- Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.
 - 

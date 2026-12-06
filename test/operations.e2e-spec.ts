@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
-import { todayIn } from '../src/common/dates';
+import { addDays, todayIn } from '../src/common/dates';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
@@ -226,6 +226,78 @@ describe('gym operations (e2e)', () => {
       expect(again.body.id).toBe(ids.sub1);
       await as(tok.rec1).post('/subscriptions', { ...body, branchId: ids.b2 }, key).expect(422); // same key, other body
       expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
+    });
+
+    it('renews sequentially, rejects overlaps, and serializes concurrent sales per member', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'Renewal Test Member',
+        phone: '+249912000101',
+        homeBranchId: ids.b1,
+      }).expect(201);
+
+      const first = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      }, idem()).expect(201);
+      const renewal = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+      }, idem()).expect(201);
+      expect(renewal.body.startDate).toBe(addDays(first.body.endDate, 1));
+
+      await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: renewal.body.startDate,
+      }, idem()).expect(409);
+
+      const frozenMember = await as(tok.rec1).post('/members', {
+        fullName: 'Frozen Renewal Member',
+        phone: '+249912000102',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const frozenSale = await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      }, idem()).expect(201);
+      await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/freeze`, { reason: 'renewal safety test' }).expect(200);
+      await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: addDays(frozenSale.body.endDate, 1),
+      }, idem()).expect(409);
+      const unfrozen = await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(200);
+      const afterUnfreeze = await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+      }, idem()).expect(201);
+      expect(afterUnfreeze.body.startDate).toBe(addDays(unfrozen.body.endDate, 1));
+
+      const concurrentMember = await as(tok.rec1).post('/members', {
+        fullName: 'Concurrent Renewal Member',
+        phone: '+249912000103',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const concurrentBody = {
+        memberId: concurrentMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      };
+      const concurrent = await Promise.all([
+        as(tok.rec1).post('/subscriptions', concurrentBody, idem()),
+        as(tok.rec1).post('/subscriptions', concurrentBody, idem()),
+      ]);
+      expect(concurrent.map((response) => response.status).sort()).toEqual([201, 409]);
+      expect(await prisma.subscription.count({ where: { memberId: concurrentMember.body.id } })).toBe(1);
     });
 
     it('discounts need discount.apply', async () => {

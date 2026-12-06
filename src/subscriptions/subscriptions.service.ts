@@ -137,7 +137,7 @@ export class SubscriptionsService {
       let startDate = dto.startDate ?? today;
       if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
       const frozen = await tx.subscription.findFirst({
-        where: { memberId: member.id, status: 'FROZEN', endDate: { gte: toDbDate(today) } },
+        where: { memberId: member.id, status: 'FROZEN' },
         select: { id: true },
       });
       if (frozen) throw new ConflictException('Unfreeze or cancel the current subscription before selling another one');

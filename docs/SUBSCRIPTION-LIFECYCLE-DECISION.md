@@ -1,7 +1,7 @@
 # CORE-002 — Subscription Lifecycle Contract Decision
 
 **Date:** 2026-12-06  
-**Status:** Implemented in candidate branch; CI pending  
+**Status:** Implemented and merged in PR #33 (`3da836e891a5f04834ce2cf4eb0f3af47fbf800e`); full CI run `47609174012` passed  
 **Domain:** Membership subscriptions in the single-organization, multi-branch ARIMAS Gym Core.
 
 ## 1. Unified sale and renewal operation

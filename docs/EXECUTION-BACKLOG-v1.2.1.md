@@ -138,13 +138,13 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  
+**Priority:** P1 · **Status:** IN PROGRESS — scoped multi-currency profile balances, transfer entitlement migration, member status filter and statement branch/currency display implemented in candidate branch; CI pending  
 **Dependencies:** SEC-001  
-**Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
-**APIs:** existing member routes; any new route only after gap confirmation  
+**Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, `docs/openapi.json`, `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs`, `docs/MEMBER-WORKFLOW-DECISION.md`  
+**APIs:** existing member routes; GET /members adds optional status filter; GET /members/:id adds balancesByCurrency and branch-scoped balance semantics; statement rows add branchCode; transfer updates active HOME_BRANCH entitlement scope.  
 **Screens:** members list, member detail, edit, transfer, statement  
-**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency  
-**Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; no duplicate profile module.
+**Tests:** update, transfer/entitlement, pagination/search/status filter, duplicate phone, branch-scoped profile balances, statement branch/currency, multi-currency and browser UI  
+**Acceptance:** each visible member action works end-to-end; profile balances never include out-of-scope journal rows; transfer preserves HOME_BRANCH access at the new home branch; search status never widens branch scope; statement is currency/branch explicit; no duplicate profile module.
 
 ## CORE-004 — Complete branch/staff administration controls
 **Priority:** P1 · **Status:** PARTIAL; candidate fixes in PR #6  

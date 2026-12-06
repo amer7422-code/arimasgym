@@ -147,12 +147,12 @@ flowchart TD
 **Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; no duplicate profile module.
 
 ## CORE-004 — Complete branch/staff administration controls
-**Priority:** P1 · **Status:** IN PROGRESS — branch edit/activate/deactivate UI and API/browser regressions added in `feature/core-004-branch-administration-ui-2026-12-06`; CI pending  
+**Priority:** P1 · **Status:** DONE IN MAIN — PR #34 merged as `fcc2e32be7ec16146b9321963a87f695c8fa3cc1`; full CI run `47630372954` passed  
 **Dependencies:** SEC-001, SEC-002  
 **Files:** `src/org/org.controller.ts`, `org.dto.ts`, `org.service.ts`, `admin/app.js`, tests  
 **APIs:** existing branches/staff routes  
 **Screens:** administration → branches/staff/assignments  
-**Tests:** edit branch name/address/phone; deactivate/reactivate and active-branch listing; immutable currency/timezone; multi-assignment, role change, branch access, owner protection  
+**Tests:** edit branch name/address/phone; deactivate/reactivate and active-branch listing; immutable currency/timezone; multi-assignment, role change, branch access, owner protection (E2E + Playwright passed)  
 **Acceptance:** owner can edit branch profile and activation state through real API controls; inactive branches are omitted from normal branch selection and remain visible to authorized administration; currency/timezone stay immutable; all branch assignments validated; protected owner/system invariants preserved.
 
 ## CORE-005 — Verify current reception and attendance workflows

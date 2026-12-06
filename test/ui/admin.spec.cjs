@@ -34,6 +34,7 @@ function fixtures() {
   let cashSessionRequest = null;
   let emptyMembers = false;
   let emptyPayments = false;
+  let failNextSummaryStatus = 0;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -72,6 +73,7 @@ function fixtures() {
     get cashSessionRequest() { return cashSessionRequest; },
     set emptyMembers(value) { emptyMembers = value; },
     set emptyPayments(value) { emptyPayments = value; },
+    set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -165,7 +167,14 @@ function fixtures() {
         creditNotes: [],
         allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '10000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
       });
-      if (path === '/reports/summary') return json({ total: null, branches: [] });
+      if (path === '/reports/summary') {
+        if (failNextSummaryStatus) {
+          const status = failNextSummaryStatus;
+          failNextSummaryStatus = 0;
+          return json({ message: 'غير مسموح بعرض التقرير' }, status);
+        }
+        return json({ total: null, branches: [] });
+      }
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
       if (path === '/reports/trial-balance' && method === 'GET') {
         trialBalanceRequest = Object.fromEntries(url.searchParams.entries());

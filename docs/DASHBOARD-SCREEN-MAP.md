@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Baseline:** `main @ c911c62eaaed1078fa3519bd761592cf68cc7130`  
 **Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
 **Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 

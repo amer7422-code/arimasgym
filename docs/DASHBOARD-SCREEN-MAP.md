@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ c911c62eaaed1078fa3519bd761592cf68cc7130`  
+**Baseline:** `main @ 3103fca517be0ab88ad8dca77f4c5070b5b15a90`  
 **Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
 **Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 
@@ -11,7 +11,7 @@
 | ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | Implemented for current API surface |
 | ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, collect/refund payment, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation | Implemented for current API surface; allocation UI merged in PR #37 |
-| ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | Read/detail/print implemented in this branch; issue and credit-note issue remain unavailable |
+| ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | Read/detail/print implemented in main by PR #38; issue and credit-note issue remain unavailable |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | Implemented in this branch; browser verification pending CI |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |

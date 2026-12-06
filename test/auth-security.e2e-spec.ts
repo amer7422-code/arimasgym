@@ -1,0 +1,83 @@
+import type { INestApplication } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+import request from 'supertest';
+import { hashPassword } from '../src/auth/password';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, resetDatabase } from './helpers';
+
+describe('forced staff password change and immediate session revocation (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ownerToken = '';
+  let managerId = '';
+  let branchId = '';
+  let oldAccessToken = '';
+
+  const http = () => request(app.getHttpServer());
+  const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    const branch = await prisma.branch.create({ data: { code: 'SEC4', name: 'Security test branch' } });
+    branchId = branch.id;
+    const initialPassword = 'initial-password-123';
+    const passwordHash = await hashPassword(initialPassword);
+    const owner = await prisma.user.create({
+      data: { phone: '+249900004001', passwordHash, staffAssignments: { create: { role: 'OWNER' } } },
+    });
+    const manager = await prisma.user.create({
+      data: { phone: '+249900004002', passwordHash, staffAssignments: { create: { role: 'BRANCH_MANAGER', branchId } } },
+    });
+    managerId = manager.id;
+    const jwt = app.get(JwtService);
+    ownerToken = await jwt.signAsync({ sub: owner.id }, { audience: 'staff', expiresIn: 900 });
+    const initialLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: initialPassword }).expect(200);
+    oldAccessToken = initialLogin.body.accessToken;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('requires an admin-reset password to be changed before accessing staff routes and revokes old access/refresh tokens', async () => {
+    const temporaryPassword = 'temporary-password-123';
+    const permanentPassword = 'permanent-password-123';
+
+    await http().post(`/staff/${managerId}/password`).set(bearer(ownerToken)).send({ password: temporaryPassword }).expect(201);
+    const resetUser = await prisma.user.findUniqueOrThrow({ where: { id: managerId } });
+    expect(resetUser.mustChangePassword).toBe(true);
+    expect(resetUser.sessionVersion).toBe(1);
+
+    await http().get('/auth/me').set(bearer(oldAccessToken)).expect(401);
+
+    const temporaryLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: temporaryPassword }).expect(200);
+    const temporaryAccess = temporaryLogin.body.accessToken as string;
+    const temporaryRefresh = temporaryLogin.body.refreshToken as string;
+
+    const me = await http().get('/auth/me').set(bearer(temporaryAccess)).expect(200);
+    expect(me.body.mustChangePassword).toBe(true);
+    await http().get('/branches').set(bearer(temporaryAccess)).expect(403);
+
+    await http().post('/auth/password').set(bearer(temporaryAccess)).send({
+      currentPassword: temporaryPassword,
+      newPassword: permanentPassword,
+    }).expect(204);
+
+    const changedUser = await prisma.user.findUniqueOrThrow({ where: { id: managerId } });
+    expect(changedUser.mustChangePassword).toBe(false);
+    expect(changedUser.sessionVersion).toBe(2);
+    await http().get('/auth/me').set(bearer(temporaryAccess)).expect(401);
+    await http().post('/auth/refresh').send({ refreshToken: temporaryRefresh }).expect(401);
+
+    const permanentLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: permanentPassword }).expect(200);
+    const finalMe = await http().get('/auth/me').set(bearer(permanentLogin.body.accessToken)).expect(200);
+    expect(finalMe.body.mustChangePassword).toBe(false);
+    expect(finalMe.body.roles).toEqual(['BRANCH_MANAGER']);
+    await http().get('/branches').set(bearer(permanentLogin.body.accessToken)).expect(200);
+
+    const resetAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'STAFF_PASSWORD_RESET', entityId: managerId } });
+    expect(JSON.stringify(resetAudit.data)).not.toContain(temporaryPassword);
+    expect(JSON.stringify(resetAudit.data)).not.toContain(permanentPassword);
+  });
+});

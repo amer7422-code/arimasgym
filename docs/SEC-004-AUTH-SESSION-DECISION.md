@@ -1,7 +1,7 @@
 # SEC-004 — Authentication, Session and Recovery Decision
 
 **Date:** 2026-12-06  
-**Status:** Decision record; forced-password-change implementation is in this branch.  
+**Status:** Decision record; forced-password-change/session-version implementation merged in PR #29 as `d9564039a760f825b1c79b8bd3c0c8d7c665885c`; full CI passed in run `47606698027`.  
 **Scope:** Single-organization, multi-branch ARIMAS Gym Core. This is not a SaaS tenant-authentication policy.
 
 ## 1. Verified current controls

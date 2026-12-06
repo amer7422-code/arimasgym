@@ -591,7 +591,7 @@
         h('label', {}, 'الفاتورة المفتوحة', h('select', { name: 'invoiceId', required: true },
           openInvoices.map((invoice) => h('option', { value: invoice.id }, `${invoice.invoiceNo} — متبقي ${invoice.outstanding} ${invoice.currency}`)))),
         h('button', { type: 'submit' }, 'تخصيص الدفعة')) : null;
-      paymentDetail.replaceChildren(h('div', { class: 'card stack' },
+      paymentDetail.replaceChildren(h('div', { class: 'card stack payment-detail' },
         h('div', { class: 'row' }, h('h2', {}, `تفاصيل الإيصال ${payment.receiptNo}`),
           h('button', { type: 'button', class: 'ghost', onclick: () => paymentDetail.replaceChildren() }, 'إغلاق')),
         h('p', {}, `العضو: ${payment.member?.memberNo ?? ''} — ${payment.member?.fullName ?? ''} · ${payment.branch?.name ?? ''}`),

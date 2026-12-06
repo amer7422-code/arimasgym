@@ -1,6 +1,6 @@
 import { Inject, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import type { TokenAudience } from '@prisma/client';
+import type { Prisma, TokenAudience } from '@prisma/client';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { APP_ENV } from '../config/env.module';
@@ -22,6 +22,7 @@ export interface TokenPair {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+type TokenDb = Pick<Prisma.TransactionClient, 'refreshToken'>;
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -47,8 +48,10 @@ export class TokensService {
     if (!record || record.revokedAt || record.audience !== audience) throw new UnauthorizedException();
 
     if (record.rotatedAt) {
-      await this.revokeFamily(record.familyId);
-      await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId });
+      await this.prisma.$transaction(async (tx) => {
+        await this.revokeFamily(record.familyId, tx);
+        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId }, tx);
+      });
       throw new UnauthorizedException();
     }
     if (record.expiresAt.getTime() <= Date.now()) throw new UnauthorizedException();
@@ -64,7 +67,10 @@ export class TokensService {
       data: { rotatedAt: new Date() },
     });
     if (spent.count !== 1) {
-      await this.revokeFamily(record.familyId);
+      await this.prisma.$transaction(async (tx) => {
+        await this.revokeFamily(record.familyId, tx);
+        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId }, tx);
+      });
       throw new UnauthorizedException();
     }
     return this.issue(record.userId, audience, record.familyId);
@@ -75,8 +81,8 @@ export class TokensService {
     if (record) await this.revokeFamily(record.familyId);
   }
 
-  async revokeAllForUser(userId: string, audience?: TokenAudience): Promise<void> {
-    await this.prisma.refreshToken.updateMany({
+  async revokeAllForUser(userId: string, audience?: TokenAudience, db: TokenDb = this.prisma): Promise<void> {
+    await db.refreshToken.updateMany({
       where: { userId, revokedAt: null, ...(audience ? { audience } : {}) },
       data: { revokedAt: new Date() },
     });
@@ -91,8 +97,8 @@ export class TokensService {
     return audience === 'STAFF' ? user._count.staffAssignments > 0 : user.member?.status === 'ACTIVE';
   }
 
-  private async revokeFamily(familyId: string): Promise<void> {
-    await this.prisma.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
+  private async revokeFamily(familyId: string, db: TokenDb = this.prisma): Promise<void> {
+    await db.refreshToken.updateMany({ where: { familyId, revokedAt: null }, data: { revokedAt: new Date() } });
   }
 
   private async issue(userId: string, audience: TokenAudience, familyId: string): Promise<TokenPair> {

@@ -1,0 +1,90 @@
+# RBAC Permission Matrix
+
+**Version:** 1.0  
+**Date:** 2026-12-06  
+**Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
+**Model:** one organization with multiple branches. Roles are fixed in code; custom roles and tenant isolation are not implemented.
+
+## 1. Role-to-permission matrix
+
+| Permission | OWNER | BRANCH_MANAGER | RECEPTIONIST | ACCOUNTANT | TRAINER | KIOSK |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|
+| `branch.manage` | ✓ | — | — | — | — | — |
+| `staff.manage` | ✓ | ✓ | — | — | — | — |
+| `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `member.write` | ✓ | ✓ | ✓ | — | — | — |
+| `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
+| `plan.manage` | ✓ | — | — | — | — | — |
+| `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
+| `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
+| `subscription.cancel` | ✓ | ✓ | — | — | — | — |
+| `discount.apply` | ✓ | ✓ | — | — | — | — |
+| `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
+| `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `invoice.issue` | ✓ | ✓ | — | ✓ | — | — |
+| `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
+| `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
+| `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
+| `report.view` | ✓ | ✓ | — | ✓ | — | — |
+| `import.run` | ✓ | ✓ | — | — | — | — |
+| `audit.read` | ✓ | ✓ | — | ✓ | — | — |
+
+`OWNER` receives every permission. A user with multiple assignments receives the union of the permissions for those roles. Branch scope is calculated independently from permissions.
+
+## 2. Controller operation policy
+
+The global `AuthGuard` requires a valid staff token for all routes unless explicitly marked public or member-audience. Class-level permissions apply to every route in that controller unless a method declares its own permission set.
+
+| API group / operation | Required permission or audience |
+|---|---|
+| `GET /health`, `GET /health/live`, `GET /health/ready` | Public health probes |
+| `POST /auth/staff/login`, `POST /auth/refresh`, `POST /auth/logout` | Public; throttled where configured |
+| `POST /auth/password`, `GET /auth/me` | Staff authentication; no additional permission code |
+| `POST /member/auth/otp/*`, `POST /member/auth/refresh`, `POST /member/auth/logout` | Public member-auth endpoints |
+| `GET /member/me`, `GET /member/me/qr`, `GET /member/me/visits` | Member audience; identity comes from the member token |
+| `GET /branches` | Staff authentication; branch-filtered response |
+| `POST /branches`, `PATCH /branches/:id` | `branch.manage` |
+| All `/staff/*` operations | `staff.manage` |
+| `GET /plans` | Staff authentication; global + visible-branch plans only |
+| `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
+| `POST /subscriptions` | `subscription.sell` |
+| `GET /subscriptions/:id` | `member.read` |
+| `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
+| `POST /subscriptions/:id/cancel` | `subscription.cancel` |
+| `GET /members`, `GET /members/:id`, `GET /members/:id/statement` | `member.read` |
+| `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
+| All `/leads/*` operations except conversion | `lead.manage` |
+| `POST /leads/:id/convert` | `lead.manage` and `member.write` |
+| All `/cash-sessions/*` operations | `cash.session` |
+| `POST /payments`, `GET /payments`, `GET /payments/:id` | `payment.collect` |
+| `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
+| `POST /payments/:id/refund` | `payment.refund` |
+| All `/invoices/*` reads | `invoice.read` |
+| All `/check-ins/*` operations | `checkin.record` |
+| All `/reports/*` operations | `report.view` |
+| `GET /audit-logs` | `audit.read` |
+| `POST /imports/members` | `import.run` |
+
+The executable route-metadata test verifies that every registered controller handler is classified as public, member-audience, staff-auth-only (explicit allowlist), or permission-protected. A newly added handler cannot silently inherit an undocumented access policy.
+
+## 3. Branch-scope policy
+
+1. A staff user with an `OWNER` assignment or a branch-null assignment has all-branch scope. Otherwise scope is the union of assigned branch IDs.
+2. Permissions do not grant branch visibility. Both permission and branch authorization must pass.
+3. Named-branch writes use `assertBranch`; branch-owned list queries use `branchFilter` or a domain-specific equivalent before count/pagination.
+4. Resource reads and mutations must verify the resource's branch and all linked resources (member home branch, subscription sold-at branch, invoice/payment branch) before exposing data or writing.
+5. A manager's nested staff assignments are filtered to visible branches. Unfiltered plan lists include global plans and plans for visible branches only.
+6. Member statements include only ledger rows whose journal-entry branch is visible to the caller. OWNER retains consolidated visibility. Running balances are recomputed over the visible rows and separately per currency.
+7. Payment collection checks the selected collecting branch, member home branch, linked subscription branch, currency equality and optional invoice/member/subscription relationship before financial writes. No FX conversion is inferred.
+8. Attendance may evaluate an out-of-home-branch member for an access decision only through the authorized check-in workflow; the response remains minimal and does not authorize general cross-branch profile access.
+9. Member routes use the member JWT audience and derive member identity from the token. A caller-supplied member ID is not accepted as identity.
+10. There is no PostgreSQL RLS in this release. Do not claim database-enforced branch isolation or add `tenant_id` to the operational core.
+
+## 4. Verification and change control
+
+- `test/permissions.spec.ts` locks the role matrix and ensures every registered controller route has an explicit access classification.
+- `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
+- Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
+- This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.

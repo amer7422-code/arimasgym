@@ -80,22 +80,22 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17 merged; this follow-up scopes member statements and validates linked-subscription payment currency/linkage; CI pending  
+**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 merged with successful CI; route-metadata policy coverage and remaining branch-negative E2E matrix are being closed  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
 **Screens:** all existing Admin tabs and administration forms  
 **Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role  
-**Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. This follow-up limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes. CI and route-wide matrix coverage remain pending; no RLS is claimed.
+**Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. PR #22 limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes; its full CI passed (run `47518077880`). This branch adds the executable RBAC route-classification test and publishes the role/permission matrix; complete route × role × branch E2E coverage remains incremental. No RLS is claimed.
 
 ## SEC-002 — Formalize permission matrix and permission tests
-**Priority:** P1 · **Status:** PARTIAL  
+**Priority:** P1 · **Status:** IN PROGRESS — role matrix documented and executable route-policy coverage added; CI pending  
 **Dependencies:** SEC-001  
-**Files:** `src/common/permissions.ts`, `src/auth/staff-scope.ts`, new `docs/RBAC-PERMISSION-MATRIX.md`, tests  
+**Files:** `src/common/permissions.ts`, `src/auth/staff-scope.ts`, `src/auth/permissions.spec.ts`, `docs/RBAC-PERMISSION-MATRIX.md`, tests  
 **APIs:** all protected operations  
 **Screens:** reception, members, leads, finance, reports, imports, administration  
 **Tests:** role × action × branch matrix including Owner, Branch Manager, Receptionist, Accountant, Trainer and Kiosk  
-**Acceptance:** every endpoint has an explicit permission; permission matrix matches code; role changes take effect server-side; no accidental privilege escalation.
+**Acceptance:** every endpoint has an explicit access classification (public, member audience, staff-authenticated self/read-only, or permission-protected); all permission-protected routes declare the exact permission set; the role matrix matches code; role changes take effect server-side; no accidental privilege escalation.
 
 ## SEC-003 — Audit sensitive actions and verify append-only behavior
 **Priority:** P1 · **Status:** PARTIAL (audit core exists)  
@@ -226,12 +226,12 @@ flowchart TD
 **Acceptance:** no invented endpoints; every actual controller route appears once; auth and permissions match decorators; request DTO constraints are represented; broad response schemas are explicitly labeled incomplete. Full typed response models, stable error envelope, runtime Swagger UI and versioning remain open follow-ups.
 
 ## API-002 — Standardize error envelopes and pagination/filtering
-**Priority:** P1 · **Status:** IN PROGRESS — error envelope merged in PR #23; common pagination implemented for high-volume lists and Admin consumers updated; CI pending
+**Priority:** P1 · **Status:** DONE IN MAIN — error envelope PR #23 and pagination PR #24 merged; CI passed on both
 **Dependencies:** API-001
 **Files:** `src/common/api-exception.filter.ts` (merged PR #23), `src/app.setup.ts` (merged), `src/common/pagination.ts`, list DTOs/services/controllers, `admin/app.js`, OpenAPI error/page schemas
 **APIs:** all exception responses; high-volume list/search/report endpoints
 **Screens:** all Admin screens and future mobile clients
-**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; CI pending
+**Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; PR #24 full CI passed (run `47520364821`)
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-003 — Define versioning and compatibility policy

@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 8aa499bf5702664c5e65549d918c80a8342599cd`  
+**Baseline:** `main @ 30a60c6a8334320b8d8acb939480062bcd54bdd4`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 
@@ -11,7 +11,7 @@
 | AUTH-003 | Logout | Authenticated staff | `POST /auth/logout` | refresh token | Local session clears even if network fails | Implemented |
 | REC-001 | Load today's check-ins | `checkin.record` | `GET /check-ins?branchId=...` | selected branch | Refresh list | Implemented |
 | REC-002 | Check in by member number / QR | `checkin.record` | `POST /check-ins` | branchId + memberNo or QR token | Show ALLOWED/DENIED response | Implemented |
-| MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; empty state | Implemented |
+| MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; explicit empty state | Implemented |
 | MEM-002 | Create member | `member.write` | `POST /members` | name, phone, selected home branch | Server-generated member number | Implemented |
 | MEM-003 | Open member profile | `member.read` | `GET /members/:id` | member ID from result | Profile, subscriptions, balance | Implemented |
 | MEM-004 | Edit member | `member.write` | `PATCH /members/:id` | editable profile fields; server validates | Refresh profile from API | Implemented |
@@ -33,7 +33,7 @@
 | CASH-005 | View payment details and active allocations | `payment.collect` | `GET /payments/:id` | payment ID | Show receipt, refunds, active allocations and server-calculated unallocated balance with currency | Implemented in main by PR #37 |
 | CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | Implemented in main by PR #37 |
 | CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | Implemented in main by PR #37 |
-| CASH-008 | Review cash-session history and close reconciliation | `cash.session` | `GET /cash-sessions?branchId=&page=&pageSize=` | Selected branch | Server-paginated session history; opening float, expected cash, counted cash, difference and open/closed status; read-only | Implemented in this PR; browser test pending CI |
+| CASH-008 | Review cash-session history and close reconciliation | `cash.session` | `GET /cash-sessions?branchId=&page=&pageSize=` | Selected branch | Server-paginated session history; opening float, expected cash, counted cash, difference and open/closed status; read-only | Implemented in main by PR #42; full CI passed |
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | Implemented |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | Implemented read-only |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | Implemented in main by PR #38 |

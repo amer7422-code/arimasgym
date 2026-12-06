@@ -78,7 +78,16 @@ export class TokensService {
 
   async revokeByToken(presented: string): Promise<void> {
     const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(presented) } });
-    if (record) await this.revokeFamily(record.familyId);
+    if (!record) return;
+    await this.prisma.$transaction(async (tx) => {
+      await this.revokeFamily(record.familyId, tx);
+      await this.audit.record({
+        action: record.audience === 'STAFF' ? 'STAFF_LOGOUT' : 'MEMBER_LOGOUT',
+        entity: 'user',
+        entityId: record.userId,
+        actorUserId: record.userId,
+      }, tx);
+    });
   }
 
   async revokeAllForUser(userId: string, audience?: TokenAudience, db: TokenDb = this.prisma): Promise<void> {

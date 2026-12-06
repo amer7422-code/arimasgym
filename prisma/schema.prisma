@@ -178,7 +178,9 @@ model User {
   phone        String     @unique // E.164
   email        String?    @unique
   fullName     String?    @map("full_name")
-  passwordHash String?    @map("password_hash")
+  passwordHash       String?    @map("password_hash")
+  mustChangePassword Boolean   @default(false) @map("must_change_password")
+  sessionVersion      Int       @default(0) @map("session_version")
   status       UserStatus @default(ACTIVE)
   lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(6)
   createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)

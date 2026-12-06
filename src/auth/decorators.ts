@@ -6,12 +6,16 @@ import type { StaffContext } from './staff-scope';
 export const IS_PUBLIC = 'auth:isPublic';
 export const IS_MEMBER_ROUTE = 'auth:isMemberRoute';
 export const REQUIRED_PERMISSIONS = 'auth:requiredPermissions';
+export const ALLOW_PASSWORD_CHANGE = 'auth:allowPasswordChange';
 
 // Every route needs a staff access token unless marked @Public() or @MemberRoute().
 export const Public = (): MethodDecorator & ClassDecorator => SetMetadata(IS_PUBLIC, true);
 
 // Route for the member app: needs a member access token, not a staff one.
 export const MemberRoute = (): MethodDecorator & ClassDecorator => SetMetadata(IS_MEMBER_ROUTE, true);
+
+// Allows only the minimal authenticated routes needed to complete an administrator-forced password change.
+export const AllowPasswordChange = (): MethodDecorator => SetMetadata(ALLOW_PASSWORD_CHANGE, true);
 
 // The staff member needs every listed permission (OWNER has all).
 export const RequirePermission = (...permissions: Permission[]): MethodDecorator & ClassDecorator =>

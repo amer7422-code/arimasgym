@@ -724,7 +724,7 @@
     "/auth/password": {
       "post": {
         "operationId": "post_auth_password",
-        "summary": "Change current staff password and revoke all staff sessions",
+        "summary": "Change current staff password; invalidates all old access and refresh sessions",
         "tags": [
           "Authentication"
         ],
@@ -832,13 +832,14 @@
           }
         },
         "x-rate-limit": "5 requests per minute per IP",
-        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request"
+        "x-branch-scope": "Staff identity/session scope; permissions and assignments are reloaded from the database on every authenticated request",
+        "x-increments-session-version": true
       }
     },
     "/auth/me": {
       "get": {
         "operationId": "get_auth_me",
-        "summary": "Current staff identity, roles, permissions and branch scope",
+        "summary": "Current staff identity, roles, permissions, branch scope and forced-password-change status",
         "tags": [
           "Authentication"
         ],
@@ -851,7 +852,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffMe"
                 }
               }
             }
@@ -877,7 +878,7 @@
             }
           },
           "403": {
-            "description": "Permission or branch-scope denial",
+            "description": "Access is restricted until the staff member changes the administrator-issued temporary password",
             "content": {
               "application/json": {
                 "schema": {
@@ -2220,7 +2221,7 @@
       },
       "post": {
         "operationId": "post_staff",
-        "summary": "Create staff account with branch assignments",
+        "summary": "Create staff account; the initial password must be changed on first login",
         "tags": [
           "Organization"
         ],
@@ -2336,7 +2337,8 @@
             }
           }
         },
-        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments",
+        "x-forces-password-change": true
       }
     },
     "/staff/{userId}": {
@@ -2474,7 +2476,7 @@
     "/staff/{userId}/password": {
       "post": {
         "operationId": "post_staff_userId_password",
-        "summary": "Reset staff password",
+        "summary": "Set a temporary staff password and require the next login to change it",
         "tags": [
           "Organization"
         ],
@@ -2495,7 +2497,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Temporary password set, active refresh sessions revoked, old access tokens invalidated by session version, and mustChangePassword enabled",
             "content": {
               "application/json": {
                 "schema": {
@@ -2600,7 +2602,8 @@
             }
           }
         },
-        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments",
+        "x-forces-password-change": true
       }
     },
     "/staff/{userId}/assignments": {
@@ -9029,6 +9032,62 @@
           }
         },
         "description": "Standard server-paginated list response. Stable default sort order is server-defined; arbitrary sort fields are not accepted."
+      },
+      "StaffMe": {
+        "type": "object",
+        "required": [
+          "id",
+          "phone",
+          "mustChangePassword",
+          "roles",
+          "permissions",
+          "branchScope",
+          "assignments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "nullable": true
+          },
+          "fullName": {
+            "type": "string",
+            "nullable": true
+          },
+          "mustChangePassword": {
+            "type": "boolean",
+            "description": "When true, only GET /auth/me and POST /auth/password are allowed until the staff member changes the temporary password."
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branchScope": {
+            "type": "object",
+            "description": "Resolved staff branch scope."
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        }
       }
     }
   }

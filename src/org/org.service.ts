@@ -105,7 +105,7 @@ export class OrgService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         const user = await tx.user.create({
-          data: { fullName: dto.fullName, phone, email, passwordHash, staffAssignments: { create: assignments } },
+          data: { fullName: dto.fullName, phone, email, passwordHash, mustChangePassword: true, staffAssignments: { create: assignments } },
           select: STAFF_SELECT,
         });
         await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, branchId: auditBranchId(assignments), data: { assignments } }, tx);
@@ -175,7 +175,7 @@ export class OrgService {
     if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
     const passwordHash = await hashPassword(password);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: true, sessionVersion: { increment: 1 } } });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
       await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments) }, tx);
     });

@@ -130,7 +130,7 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     await http().get('/auth/me').set(bearer(permanentLogin.body.accessToken)).expect(401);
     await http().post('/auth/refresh').send({ refreshToken: permanentLogin.body.refreshToken }).expect(401);
 
-    const afterRoleChange = await http().post('/auth/staff/login').send({ login: '+249900004002', password: permanentPassword }).expect(200);
+    const afterRoleChange = await http().post('/auth/staff/login').set('X-Forwarded-For', '203.0.113.52').send({ login: '+249900004002', password: permanentPassword }).expect(200);
     await http().post(`/staff/${managerId}/disable`).set(bearer(ownerToken)).expect(200);
     await http().post(`/staff/${managerId}/enable`).set(bearer(ownerToken)).expect(200);
     await http().get('/auth/me').set(bearer(afterRoleChange.body.accessToken)).expect(401);

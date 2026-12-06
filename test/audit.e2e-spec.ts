@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AuditService } from '../src/audit/audit.service';
+import { hashRefreshToken } from '../src/auth/tokens.service';
+import { hashPassword } from '../src/auth/password';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
@@ -9,6 +11,7 @@ describe('audit and mutation atomicity (e2e)', () => {
   let prisma: PrismaService;
   let audit: AuditService;
   let ownerToken = '';
+  let ownerUserId = '';
   let branchId = '';
 
   const http = () => request(app.getHttpServer());
@@ -33,6 +36,7 @@ describe('audit and mutation atomicity (e2e)', () => {
     audit = app.get(AuditService);
     const owner = await staffWithToken(app, prisma, '+249900000001', [{ role: 'OWNER' }]);
     ownerToken = owner.token;
+    ownerUserId = owner.userId;
     const branch = await prisma.branch.create({ data: { code: 'AUD1', name: 'Audit test branch' } });
     branchId = branch.id;
   });
@@ -120,6 +124,65 @@ describe('audit and mutation atomicity (e2e)', () => {
       expect(response.status).toBe(500);
     });
     expect(await prisma.cashSession.count({ where: { branchId, closedAt: null } })).toBe(0);
+  });
+
+  it('rolls back a successful staff login when its audit write fails', async () => {
+    const phone = '+249911000020';
+    const user = await prisma.user.create({
+      data: {
+        phone,
+        fullName: 'Login Atomicity',
+        passwordHash: await hashPassword(PASSWORD),
+        staffAssignments: { create: { role: 'RECEPTIONIST', branchId } },
+      },
+    });
+    await expectAuditFailureRollback(async () => {
+      const response = await http().post('/auth/staff/login').send({ login: phone, password: PASSWORD });
+      expect(response.status).toBe(500);
+    });
+    const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+    expect(unchanged.lastLoginAt).toBeNull();
+    expect(await prisma.refreshToken.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it('rolls back password change and session revocation when the audit write fails', async () => {
+    const session = await prisma.refreshToken.create({
+      data: {
+        userId: ownerUserId,
+        audience: 'STAFF',
+        familyId: 'password-change-atomicity-family',
+        tokenHash: hashRefreshToken('password-change-atomicity-token'),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: ownerUserId }, select: { passwordHash: true } });
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/auth/password', { currentPassword: PASSWORD, newPassword: 'new-correct-horse-battery' });
+      expect(response.status).toBe(500);
+    });
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: ownerUserId }, select: { passwordHash: true } });
+    expect(after.passwordHash).toBe(before.passwordHash);
+    const unchangedSession = await prisma.refreshToken.findUniqueOrThrow({ where: { id: session.id } });
+    expect(unchangedSession.revokedAt).toBeNull();
+  });
+
+  it('rolls back logout revocation when the audit write fails', async () => {
+    const rawToken = 'logout-atomicity-token-value';
+    const session = await prisma.refreshToken.create({
+      data: {
+        userId: ownerUserId,
+        audience: 'STAFF',
+        familyId: 'logout-atomicity-family',
+        tokenHash: hashRefreshToken(rawToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await expectAuditFailureRollback(async () => {
+      const response = await http().post('/auth/logout').send({ refreshToken: rawToken });
+      expect(response.status).toBe(500);
+    });
+    const unchangedSession = await prisma.refreshToken.findUniqueOrThrow({ where: { id: session.id } });
+    expect(unchangedSession.revokedAt).toBeNull();
   });
 
   it('rolls back staff disable and session revocation when the audit write fails', async () => {

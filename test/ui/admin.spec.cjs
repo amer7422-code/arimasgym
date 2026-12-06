@@ -29,6 +29,21 @@ function fixtures() {
   }];
   let savedAssignments = null;
   let paymentAllocationCreated = false;
+  let auditRequest = null;
+  const auditRows = Array.from({ length: 26 }, (_, index) => ({
+    id: `audit-${index + 1}`,
+    action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
+    entity: index === 0 ? 'member' : 'payment',
+    entityId: index === 0 ? 'member-1' : `payment-${index}`,
+    actorUserId: 'owner-1',
+    actorRoles: ['OWNER'],
+    branchId: 'branch-1',
+    requestId: `request-${index + 1}`,
+    data: index === 0
+      ? { before: { fullName: 'الاسم السابق' }, after: { fullName: '<img src=x onerror=alert(1)>' } }
+      : { amount: '5000.00', currency: 'SDG' },
+    createdAt: '2026-12-06T08:00:00.000Z',
+  }));
   const paymentDetail = {
     id: 'payment-1', kind: 'PAYMENT', receiptNo: 'KRT1-000002', memberId: 'member-1',
     member: { fullName: 'عضو تجريبي', memberNo: 17 }, branchId: 'branch-1',
@@ -48,6 +63,7 @@ function fixtures() {
     get member() { return member; },
     get savedAssignments() { return savedAssignments; },
     get paymentAllocationCreated() { return paymentAllocationCreated; },
+    get auditRequest() { return auditRequest; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -57,6 +73,17 @@ function fixtures() {
         status, contentType: 'application/json', body: JSON.stringify(body),
       });
 
+      if (path === '/audit-logs' && method === 'GET') {
+        auditRequest = Object.fromEntries(url.searchParams.entries());
+        const filtered = auditRows.filter((row) =>
+          (!auditRequest.branchId || row.branchId === auditRequest.branchId) &&
+          (!auditRequest.entity || row.entity === auditRequest.entity) &&
+          (!auditRequest.entityId || row.entityId === auditRequest.entityId));
+        const page = Number(auditRequest.page || 1);
+        const pageSize = Number(auditRequest.pageSize || 25);
+        const start = (page - 1) * pageSize;
+        return json({ items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize });
+      }
       if (path === '/auth/refresh') return route.fulfill({ status: 401, body: '' });
       if (path === '/auth/staff/login') return json({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' });
       if (path === '/auth/me') return json({
@@ -165,7 +192,7 @@ async function signIn(page, data) {
   for (const pattern of [
     '**/auth/**', '**/branches**', '**/check-ins**', '**/members**',
     '**/plans**', '**/invoices**', '**/staff**', '**/reports/**',
-    '**/cash-sessions**', '**/payments**', '**/payment-allocations/**', '**/leads**',
+    '**/cash-sessions**', '**/payments**', '**/payment-allocations/**', '**/leads**', '**/audit-logs**',
   ]) {
     await page.route(pattern, (route) => data.route(route));
   }
@@ -372,4 +399,30 @@ test('owner can print an issued invoice with immutable document totals and curre
 
   await page.getByRole('button', { name: 'طباعة الفاتورة' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-print-invoked', 'true');
+});
+
+
+test('owner can filter, paginate and safely inspect branch-scoped audit logs', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'سجل التدقيق' }).click();
+
+  await expect(page.getByRole('heading', { name: 'سجل التدقيق — الخرطوم' })).toBeVisible();
+  await expect(page.locator('#view')).toContainText('صفحة 1 من 2');
+  await expect(page.locator('#view')).toContainText('MEMBER_UPDATED');
+  expect(data.auditRequest).toMatchObject({ branchId: 'branch-1', page: '1', pageSize: '25' });
+
+  await page.getByRole('button', { name: 'التالي' }).click();
+  await expect(page.locator('#view')).toContainText('صفحة 2 من 2');
+
+  await page.locator('#view input[name="entity"]').fill('member');
+  await page.locator('#view input[name="entityId"]').fill('member-1');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await expect(page.locator('#view')).toContainText('صفحة 1 من 1 · 1 سجل');
+  expect(data.auditRequest).toMatchObject({ branchId: 'branch-1', entity: 'member', entityId: 'member-1', page: '1' });
+
+  await page.getByRole('button', { name: 'عرض البيانات' }).click();
+  const payload = page.locator('#audit-detail pre');
+  await expect(payload).toContainText('<img src=x onerror=alert(1)>');
+  await expect(payload).toBeVisible();
 });

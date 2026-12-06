@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
-import { todayIn } from '../src/common/dates';
+import { addDays, todayIn, toDbDate } from '../src/common/dates';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
@@ -228,6 +228,118 @@ describe('gym operations (e2e)', () => {
       expect(await prisma.subscription.count({ where: { memberId: ids.m1 } })).toBe(1);
     });
 
+    it('renews sequentially, rejects overlaps, and serializes concurrent sales per member', async () => {
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'Renewal Test Member',
+        phone: '+249912000101',
+        homeBranchId: ids.b1,
+      }).expect(201);
+
+      const first = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      }, idem()).expect(201);
+      const renewal = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+      }, idem()).expect(201);
+      expect(renewal.body.startDate).toBe(addDays(first.body.endDate, 1));
+      await as(tok.rec1).post(`/subscriptions/${first.body.id}/freeze`, { reason: 'future renewal already sold' }).expect(409);
+
+      await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: renewal.body.startDate,
+      }, idem()).expect(409);
+      expect(await prisma.subscription.count({ where: { memberId: member.body.id } })).toBe(2);
+      expect(await prisma.invoice.count({ where: { memberId: member.body.id } })).toBe(2);
+
+      const frozenMember = await as(tok.rec1).post('/members', {
+        fullName: 'Frozen Renewal Member',
+        phone: '+249912000102',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const frozenSale = await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      }, idem()).expect(201);
+      await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/freeze`, { reason: 'renewal safety test' }).expect(200);
+      await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: addDays(frozenSale.body.endDate, 1),
+      }, idem()).expect(409);
+      expect(await prisma.subscription.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
+      expect(await prisma.invoice.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
+
+      // Simulate a legacy scheduled renewal created before the overlap guard.
+      const plan = await prisma.plan.findUniqueOrThrow({ where: { id: ids.monthly } });
+      const futureStart = addDays(frozenSale.body.endDate, 1);
+      const future = await prisma.subscription.create({
+        data: {
+          memberId: frozenMember.body.id,
+          planId: ids.monthly,
+          soldAtBranchId: ids.b1,
+          startDate: toDbDate(futureStart),
+          endDate: toDbDate(addDays(futureStart, plan.durationDays - 1)),
+          listPrice: new Prisma.Decimal(frozenSale.body.listPrice),
+          price: new Prisma.Decimal(frozenSale.body.price),
+          currency: frozenSale.body.currency,
+          access: frozenSale.body.access,
+          allowedBranchIds: frozenSale.body.allowedBranchIds,
+          remainingSessions: frozenSale.body.remainingSessions,
+          maxFreezeDays: frozenSale.body.maxFreezeDays,
+          createdById: ids.owner,
+        },
+      });
+      await prisma.subscription.update({ where: { id: frozenSale.body.id }, data: { maxFreezeDays: 1 } });
+      const openFreeze = await prisma.subscriptionFreeze.findFirstOrThrow({ where: { subscriptionId: frozenSale.body.id, endDate: null } });
+      await prisma.subscriptionFreeze.update({ where: { id: openFreeze.id }, data: { startDate: toDbDate(addDays(today, -3)) } });
+      await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(409);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { id: frozenSale.body.id } })).status).toBe('FROZEN');
+      await as(tok.manager).post(`/subscriptions/${future.id}/cancel`, { reason: 'cleanup legacy overlap' }).expect(200);
+      const unfrozen = await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(200);
+      expect(unfrozen.body.endDate).toBe(addDays(frozenSale.body.endDate, 1));
+      const afterUnfreeze = await as(tok.rec1).post('/subscriptions', {
+        memberId: frozenMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+      }, idem()).expect(201);
+      expect(afterUnfreeze.body.startDate).toBe(addDays(unfrozen.body.endDate, 1));
+
+      const concurrentMember = await as(tok.rec1).post('/members', {
+        fullName: 'Concurrent Renewal Member',
+        phone: '+249912000103',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const concurrentBody = {
+        memberId: concurrentMember.body.id,
+        planId: ids.monthly,
+        branchId: ids.b1,
+        startDate: today,
+      };
+      const concurrent = await Promise.all([
+        as(tok.rec1).post('/subscriptions', concurrentBody, idem()),
+        as(tok.rec1).post('/subscriptions', concurrentBody, idem()),
+      ]);
+      expect(concurrent.map((response) => response.status).sort()).toEqual([201, 409]);
+      expect(await prisma.subscription.count({ where: { memberId: concurrentMember.body.id } })).toBe(1);
+
+      // Keep later reporting/import fixtures isolated: reverse the test-only sales.
+      for (const subscriptionId of [first.body.id, renewal.body.id, frozenSale.body.id, afterUnfreeze.body.id]) {
+        await as(tok.manager).post(`/subscriptions/${subscriptionId}/cancel`, { reason: 'test cleanup' }).expect(200);
+      }
+      const successfulConcurrentSale = concurrent.find((response) => response.status === 201);
+      await as(tok.manager).post(`/subscriptions/${successfulConcurrentSale?.body.id}/cancel`, { reason: 'test cleanup' }).expect(200);
+    });
+
     it('discounts need discount.apply', async () => {
       const body = { memberId: ids.m2, planId: ids.tenPack, branchId: ids.b1, price: '10000.00' };
       await as(tok.rec1).post('/subscriptions', body, idem()).expect(403);
@@ -316,8 +428,11 @@ describe('gym operations (e2e)', () => {
       expect(frozen.body.state).toBe('FROZEN');
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m3 }).expect(201);
       expect(d.body.reason).toBe('SUBSCRIPTION_FROZEN');
+      await prisma.subscription.update({ where: { id: sold.body.id }, data: { maxFreezeDays: 1 } });
+      const openFreeze = await prisma.subscriptionFreeze.findFirstOrThrow({ where: { subscriptionId: sold.body.id, endDate: null } });
+      await prisma.subscriptionFreeze.update({ where: { id: openFreeze.id }, data: { startDate: toDbDate(addDays(today, -3)) } });
       const back = await as(tok.rec2).post(`/subscriptions/${sold.body.id}/unfreeze`).expect(200);
-      expect(back.body).toMatchObject({ state: 'ACTIVE', endDate: sold.body.endDate }); // frozen 0 days today
+      expect(back.body).toMatchObject({ state: 'ACTIVE', endDate: addDays(sold.body.endDate, 1), frozenDaysUsed: 1 });
     });
   });
 

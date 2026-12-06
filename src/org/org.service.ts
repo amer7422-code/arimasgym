@@ -175,7 +175,7 @@ export class OrgService {
     if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
     const passwordHash = await hashPassword(password);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: true } });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
       await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments) }, tx);
     });

@@ -4666,7 +4666,7 @@
     "/members/{id}/statement": {
       "get": {
         "operationId": "get_members_id_statement",
-        "summary": "Get member statement (currency-aware; cross-branch policy remains under review)",
+        "summary": "Get member statement (currency-aware; branch staff see only journal lines in their branch scope; OWNER sees consolidated entries)",
         "tags": [
           "Members"
         ],

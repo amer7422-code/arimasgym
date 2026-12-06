@@ -80,7 +80,7 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 security fixes and PR #25 exact RBAC route-policy matrix merged; additional cross-branch resource IDOR E2E coverage in PR #26  
+**Priority:** P0 · **Status:** IN PROGRESS — PR #16/#17/#22 branch-scope fixes, PR #25 exact route/RBAC matrix and PR #26 resource-IDOR regressions merged; continue adding negative cases with each new endpoint  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
@@ -178,7 +178,7 @@ flowchart TD
 **Acceptance:** subscription invoices, FIFO/direct allocations, allocation-aware refunds, credit-note cancellation, immutable documents, branch-scoped reads and permission/idempotency checks are implemented on main. CI passed Prisma migration, lint, typecheck, build, unit and E2E. No production migration or historical backfill. Manual invoice/opening-balance issuance, non-subscription credit notes, tax policy, pagination and printable invoice UI remain separate follow-up scope.
 
 ## FIN-INV-003 — Validate linked-subscription payment branch and currency
-**Priority:** P1 · **Status:** IN PROGRESS — implementation and negative E2E cases added in SEC-001 follow-up; CI pending
+**Priority:** P1 · **Status:** DONE IN MAIN — PR #22 validates linked subscription/member/invoice branch and currency relationships; CI run `47518077880` passed
 **Dependencies:** FIN-INV-001, SEC-001
 **Files:** `src/finance/finance.service.ts`, `src/finance/invoices.service.ts`, `test/operations.e2e-spec.ts`
 **APIs:** `POST /payments`, `POST /payments/:id/allocations`, invoice detail

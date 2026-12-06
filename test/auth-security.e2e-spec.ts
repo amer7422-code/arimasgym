@@ -12,6 +12,7 @@ describe('forced staff password change and immediate session revocation (e2e)', 
   let managerId = '';
   let branchId = '';
   let oldAccessToken = '';
+  let oldMemberAccessToken = '';
 
   const http = () => request(app.getHttpServer());
   const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -32,6 +33,9 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     managerId = manager.id;
     const jwt = app.get(JwtService);
     ownerToken = await jwt.signAsync({ sub: owner.id }, { audience: 'staff', expiresIn: 900 });
+    await prisma.member.create({ data: { fullName: 'Staff Member Identity', phone: '+249900004002', homeBranchId: branchId, userId: manager.id } });
+    const jwt = app.get(JwtService);
+    oldMemberAccessToken = await jwt.signAsync({ sub: manager.id, sv: 0 }, { audience: 'member', expiresIn: 900 });
     const initialLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: initialPassword }).expect(200);
     oldAccessToken = initialLogin.body.accessToken;
   });
@@ -78,6 +82,7 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     expect(resetUser.sessionVersion).toBe(1);
 
     await http().get('/auth/me').set(bearer(oldAccessToken)).expect(401);
+    await http().get('/member/me').set(bearer(oldMemberAccessToken)).expect(401);
 
     const temporaryLogin = await http().post('/auth/staff/login').send({ login: '+249900004002', password: temporaryPassword }).expect(200);
     const temporaryAccess = temporaryLogin.body.accessToken as string;

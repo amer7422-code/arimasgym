@@ -447,8 +447,11 @@ describe('gym operations (e2e)', () => {
 
     it('denies a session-pack entry after its remaining sessions are exhausted', async () => {
       await prisma.subscription.update({ where: { id: ids.sub2 }, data: { remainingSessions: 0 } });
-      const denied = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m2 }).expect(201);
+      // Use the home branch, where this member has no prior ALLOWED scan in the duplicate window.
+      const denied = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m2 }).expect(201);
       expect(denied.body).toMatchObject({ result: 'DENIED', reason: 'NO_SESSIONS_LEFT' });
+      // Restore the fixture so the later QR success/replay test can exercise an allowed entry.
+      await prisma.subscription.update({ where: { id: ids.sub2 }, data: { remainingSessions: 9 } });
     });
 
     it('needs exactly one way to identify the member, and a branch in scope', async () => {

@@ -11,6 +11,7 @@ export interface MeResponse {
   phone: string;
   email: string | null;
   fullName: string | null;
+  mustChangePassword: boolean;
   roles: StaffContext['roles'];
   permissions: string[];
   branchScope: StaffContext['branchScope'];
@@ -72,7 +73,7 @@ export class AuthService {
     if (!(await verifyPassword(currentPassword, user.passwordHash ?? DUMMY_PASSWORD_HASH))) throw new UnauthorizedException();
     const passwordHash = await hashPassword(newPassword);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: staff.userId }, data: { passwordHash } });
+      await tx.user.update({ where: { id: staff.userId }, data: { passwordHash, mustChangePassword: false } });
       await this.tokens.revokeAllForUser(staff.userId, 'STAFF', tx);
       await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId, branchId: staff.branchScope.kind === 'some' ? staff.branchScope.branchIds[0] ?? null : null }, tx);
     });
@@ -90,6 +91,7 @@ export class AuthService {
         phone: true,
         email: true,
         fullName: true,
+        mustChangePassword: true,
         staffAssignments: {
           select: { role: true, branch: { select: { id: true, code: true, name: true } } },
           orderBy: { createdAt: 'asc' },
@@ -101,6 +103,7 @@ export class AuthService {
       phone: user.phone,
       email: user.email,
       fullName: user.fullName,
+      mustChangePassword: user.mustChangePassword,
       roles: staff.roles,
       permissions: [...staff.permissions],
       branchScope: staff.branchScope,

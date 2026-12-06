@@ -562,3 +562,32 @@ test('dashboard retries a report after a server permission error', async ({ page
   await expect(page.locator('#view')).toContainText('حسب الفرع');
   await expect(page.locator('#view')).toContainText('ميزان المراجعة');
 });
+
+
+test('owner can create a member and sees the server-created profile', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  const form = page.locator('#view form').filter({ has: page.getByRole('heading', { name: 'عضو جديد' }) });
+  await form.locator('input[name="fullName"]').fill('عضو جديد من الاختبار');
+  await form.locator('input[name="phone"]').fill('+249911223344');
+  const created = page.waitForResponse((response) => response.url().endsWith('/members') && response.request().method() === 'POST');
+  await form.getByRole('button', { name: 'إضافة' }).click();
+  expect((await created).status()).toBe(201);
+  expect(data.memberCreateRequest).toMatchObject({ fullName: 'عضو جديد من الاختبار', phone: '+249911223344', homeBranchId: 'branch-1' });
+  await expect(page.locator('#view')).toContainText('18 — عضو جديد من الاختبار');
+});
+
+test('member duplicate-phone conflict is shown without a false success', async ({ page }) => {
+  const data = fixtures();
+  data.failMemberCreate = true;
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  const form = page.locator('#view form').filter({ has: page.getByRole('heading', { name: 'عضو جديد' }) });
+  await form.locator('input[name="fullName"]').fill('اسم مكرر');
+  await form.locator('input[name="phone"]').fill('+249912345678');
+  await form.getByRole('button', { name: 'إضافة' }).click();
+  await expect(page.locator('#toast')).toContainText('409: هذا الهاتف مسجل بالفعل');
+  await expect(page.locator('#view')).not.toContainText('أُضيف العضو رقم');
+  expect(data.createdMember).toBeNull();
+});

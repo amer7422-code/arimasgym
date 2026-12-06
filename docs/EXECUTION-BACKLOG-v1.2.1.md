@@ -129,13 +129,13 @@ flowchart TD
 **Acceptance:** already implemented by commits `a1c250f` and `5cca3c9`; CI run `47503250447` succeeded on current HEAD. Do not rebuild; keep tests and add regression tests only if a new uncovered path is found.
 
 ## CORE-002 — Complete subscription lifecycle contract
-**Priority:** P1 · **Status:** IN PROGRESS — unified sale/renewal semantics, per-member serialization, overlap rejection and frozen-subscription renewal guard implemented in candidate branch; CI pending  
+**Priority:** P1 · **Status:** DONE FOR THE CURRENT SUBSCRIPTION MODEL — PR #33 merged; full CI run `47609174012` passed. Keep lifecycle regression tests mandatory for new subscription products/workflows.  
 **Dependencies:** SEC-001, CORE-001  
 **Files:** `src/subscriptions/subscriptions.controller.ts`, `subscriptions.dto.ts`, `subscriptions.service.ts`, `state.ts`, `test/operations.e2e-spec.ts`, `docs/SUBSCRIPTION-LIFECYCLE-DECISION.md`  
-**APIs:** existing `POST /subscriptions`, `GET /subscriptions/:id`, freeze/unfreeze/cancel; decide explicit renew endpoint vs sale semantics  
+**APIs:** existing `POST /subscriptions` is the unified sale/renewal operation; `GET /subscriptions/:id`, freeze/unfreeze/cancel retain their contracts. No separate renew endpoint.  
 **Screens:** member detail, subscription history and actions  
 **Tests:** first sale, automatic renewal after latest end, explicit overlap, frozen-subscription renewal guard, unfreeze date extension/overlap rejection, freeze-vs-renewal guard, concurrent sale serialization, idempotency, freeze limits, cancel, payment failure, currency  
-**Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic.
+**Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
 **Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  

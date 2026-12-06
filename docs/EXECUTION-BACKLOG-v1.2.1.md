@@ -138,13 +138,13 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  
+**Priority:** P1 · **Status:** IN PROGRESS — member statement now displays per-row currency with Playwright regression in `fix/core-003-member-statement-currency-ui-2026-12-06`; broader member-flow acceptance remains  
 **Dependencies:** SEC-001  
 **Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
 **APIs:** existing member routes; any new route only after gap confirmation  
 **Screens:** members list, member detail, edit, transfer, statement  
-**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency  
-**Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; no duplicate profile module.
+**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency; Playwright now verifies SDG and USD labels appear on their respective statement rows.  
+**Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; statement amounts are never shown without currency; no duplicate profile module.
 
 ## CORE-004 — Complete branch/staff administration controls
 **Priority:** P1 · **Status:** DONE IN MAIN — PR #34 merged as `fcc2e32be7ec16146b9321963a87f695c8fa3cc1`; full CI run `47630372954` passed  

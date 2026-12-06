@@ -76,4 +76,4 @@ Existing tests continue to verify audit actor/roles/request ID, absence of tempo
 2. The audit service still permits a non-transactional call for event-only records (for example failed login attempts, which do not mutate business state). New business mutations must pass the transaction client explicitly.
 3. PII in staff profile before/after metadata is retained for accountability. The audit UI must not expose records beyond the caller's branch scope.
 4. This work does not add PostgreSQL RLS, external log shipping, retention automation, or an immutable off-site archive.
-5. CI is required before this remediation can be marked merged/verified.
+5. Full CI passed on the merged PR #27 head `17e56362197be05b3006340ad0ee08fda10b9b6e` (run `47605708538`); PR #27 is merged into `main` as `47514fc46b3fc9a1cc3e476b2ce1159b65c1a554`.

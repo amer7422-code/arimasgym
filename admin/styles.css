@@ -120,3 +120,17 @@ tr.clickable:hover { background: #f0fdfa; }
   #invoice-print .invoice-print-note { margin-top: 14mm; padding-top: 3mm; border-top: 1px solid #bbb; color: #555; font-size: 9pt; }
   .no-print { display: none !important; }
 }
+
+
+.audit-json {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  direction: ltr;
+  text-align: left;
+  padding: .8rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+  max-height: 420px;
+  overflow: auto;
+}

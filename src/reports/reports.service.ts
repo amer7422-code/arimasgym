@@ -125,18 +125,52 @@ export class ReportsService {
   // Trial balance per branch: total debits and credits per account. Must net to zero.
   async trialBalance(staff: StaffContext, branchId?: string) {
     const branches = await this.branches(staff, branchId);
-    const out = [];
+    const out: {
+      branch: string;
+      currency: string;
+      lines: { account: string; debit: string; credit: string }[];
+      totalDebit: string;
+      totalCredit: string;
+      balanced: boolean;
+    }[] = [];
     for (const b of branches) {
-      const sums = await this.prisma.journalLine.groupBy({
-        by: ['accountCode'],
-        where: { entry: { branchId: b.id } },
-        _sum: { debit: true, credit: true },
-        orderBy: { accountCode: 'asc' },
-      });
-      const lines = sums.map((s) => ({ account: s.accountCode, debit: fmt(s._sum.debit), credit: fmt(s._sum.credit) }));
-      const debit = sums.reduce((t, s) => t.plus(s._sum.debit ?? ZERO), ZERO);
-      const credit = sums.reduce((t, s) => t.plus(s._sum.credit ?? ZERO), ZERO);
-      out.push({ branch: b.code, lines, totalDebit: fmt(debit), totalCredit: fmt(credit), balanced: debit.equals(credit) });
+      // Currency belongs to the journal entry, not the branch. Never aggregate
+      // amounts across currencies, even when the branch has a single home currency.
+      const sums = await this.prisma.$queryRaw<Array<{
+        accountCode: string;
+        currency: string;
+        debit: Prisma.Decimal;
+        credit: Prisma.Decimal;
+      }>>`
+        SELECT jl."account_code" AS "accountCode",
+               je."currency" AS "currency",
+               COALESCE(SUM(jl."debit"), 0)::numeric AS "debit",
+               COALESCE(SUM(jl."credit"), 0)::numeric AS "credit"
+        FROM "journal_lines" jl
+        INNER JOIN "journal_entries" je ON je."id" = jl."entry_id"
+        WHERE je."branch_id" = ${b.id}::uuid
+        GROUP BY jl."account_code", je."currency"
+        ORDER BY je."currency", jl."account_code"
+      `;
+      const currencies = [...new Set([b.currency, ...sums.map((row) => row.currency)])].sort();
+      for (const currency of currencies) {
+        const currencySums = sums.filter((row) => row.currency === currency);
+        const lines = currencySums.map((row) => ({
+          account: row.accountCode,
+          debit: fmt(row.debit),
+          credit: fmt(row.credit),
+        }));
+        const debit = currencySums.reduce((total, row) => total.plus(row.debit), ZERO);
+        const credit = currencySums.reduce((total, row) => total.plus(row.credit), ZERO);
+        out.push({
+          branch: b.code,
+          currency,
+          lines,
+          totalDebit: fmt(debit),
+          totalCredit: fmt(credit),
+          balanced: debit.equals(credit),
+        });
+      }
     }
     return out;
   }

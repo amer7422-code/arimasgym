@@ -278,7 +278,35 @@ describe('gym operations (e2e)', () => {
       }, idem()).expect(409);
       expect(await prisma.subscription.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
       expect(await prisma.invoice.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
+
+      // Simulate a legacy scheduled renewal created before the overlap guard.
+      const plan = await prisma.plan.findUniqueOrThrow({ where: { id: ids.monthly } });
+      const futureStart = addDays(frozenSale.body.endDate, 1);
+      const future = await prisma.subscription.create({
+        data: {
+          memberId: frozenMember.body.id,
+          planId: ids.monthly,
+          soldAtBranchId: ids.b1,
+          startDate: toDbDate(futureStart),
+          endDate: toDbDate(addDays(futureStart, plan.durationDays - 1)),
+          listPrice: new Prisma.Decimal(frozenSale.body.listPrice),
+          price: new Prisma.Decimal(frozenSale.body.price),
+          currency: frozenSale.body.currency,
+          access: frozenSale.body.access,
+          allowedBranchIds: frozenSale.body.allowedBranchIds,
+          remainingSessions: frozenSale.body.remainingSessions,
+          maxFreezeDays: frozenSale.body.maxFreezeDays,
+          createdById: ids.owner,
+        },
+      });
+      await prisma.subscription.update({ where: { id: frozenSale.body.id }, data: { maxFreezeDays: 1 } });
+      const openFreeze = await prisma.subscriptionFreeze.findFirstOrThrow({ where: { subscriptionId: frozenSale.body.id, endDate: null } });
+      await prisma.subscriptionFreeze.update({ where: { id: openFreeze.id }, data: { startDate: toDbDate(addDays(today, -3)) } });
+      await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(409);
+      expect((await prisma.subscription.findUniqueOrThrow({ where: { id: frozenSale.body.id } })).status).toBe('FROZEN');
+      await as(tok.manager).post(`/subscriptions/${future.id}/cancel`, { reason: 'cleanup legacy overlap' }).expect(200);
       const unfrozen = await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(200);
+      expect(unfrozen.body.endDate).toBe(addDays(frozenSale.body.endDate, 1));
       const afterUnfreeze = await as(tok.rec1).post('/subscriptions', {
         memberId: frozenMember.body.id,
         planId: ids.monthly,

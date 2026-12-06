@@ -46,8 +46,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.
-- 
-- The trial-balance screen is added in this PR and reads the existing branch-scoped report API; the audit-log screen is implemented in main and remains read-only with backend-enforced branch scope.
+- The trial-balance screen reads the existing branch-scoped report API; the audit-log screen is read-only with backend-enforced branch scope.
 - Member app and staff app are not implemented as Flutter applications.
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
 - Full empty/loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification.

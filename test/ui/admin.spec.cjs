@@ -128,7 +128,7 @@ function fixtures() {
       }
       if (path === '/members' && method === 'POST') {
         memberCreateRequest = JSON.parse(request.postData() || '{}');
-        if (failMemberCreate) return json({ message: 'هذا الهاتف مسجل بالفعل' }, 409);
+        if (failMemberCreate) return json({ message: 'A member with this phone already exists' }, 409);
         createdMember = {
           id: 'member-2', memberNo: 18, fullName: memberCreateRequest.fullName,
           phone: memberCreateRequest.phone, gender: memberCreateRequest.gender || null,

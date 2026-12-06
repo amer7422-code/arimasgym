@@ -3,6 +3,7 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { AuthController } from './auth.controller';
 import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from './decorators';
+import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scopedBranchIds } from './staff-scope';
 import { HealthController } from '../health/health.controller';
 import { PERMISSIONS, ROLE_PERMISSIONS, permissionsFor } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
@@ -75,6 +76,28 @@ describe('RBAC policy metadata', () => {
     }
     expect(routeCount).toBeGreaterThan(50);
     expect(unclassified).toEqual([]);
+  });
+
+  it('keeps branch scope separate from role permissions and unions assigned branches', () => {
+    const manager = resolveStaffContext('manager-1', [
+      { role: 'BRANCH_MANAGER', branchId: 'branch-a' },
+      { role: 'ACCOUNTANT', branchId: 'branch-b' },
+    ]);
+    expect(manager.branchScope).toEqual({ kind: 'some', branchIds: ['branch-a', 'branch-b'] });
+    expect(canAccessBranch(manager, 'branch-a')).toBe(true);
+    expect(canAccessBranch(manager, 'branch-c')).toBe(false);
+    expect(branchFilter(manager)).toEqual({ branchId: { in: ['branch-a', 'branch-b'] } });
+    expect(scopedBranchIds(manager)).toEqual(['branch-a', 'branch-b']);
+    expect(() => assertBranch(manager, 'branch-c')).toThrow('Branch is outside your scope');
+
+    const owner = resolveStaffContext('owner-1', [{ role: 'OWNER', branchId: null }]);
+    expect(owner.branchScope).toEqual({ kind: 'all' });
+    expect(canAccessBranch(owner, 'branch-c')).toBe(true);
+    expect(branchFilter(owner)).toEqual({});
+    expect(scopedBranchIds(owner)).toBe('all');
+
+    const globalAssignment = resolveStaffContext('global-1', [{ role: 'TRAINER', branchId: null }]);
+    expect(globalAssignment.branchScope).toEqual({ kind: 'all' });
   });
 
   it('requires lead conversion to carry both CRM and member-write permissions', () => {

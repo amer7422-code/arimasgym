@@ -46,12 +46,14 @@ export class OrgService {
     const timezone = dto.timezone ?? 'Africa/Khartoum';
     if (!isValidTimeZone(timezone)) throw new BadRequestException('timezone is not a valid IANA time zone');
     try {
-      const branch = await this.prisma.branch.create({
-        data: { code: dto.code, name: dto.name, timezone, currency: dto.currency ?? 'SDG', address: dto.address, phone: dto.phone },
-        select: BRANCH_SELECT,
+      return await this.prisma.$transaction(async (tx) => {
+        const branch = await tx.branch.create({
+          data: { code: dto.code, name: dto.name, timezone, currency: dto.currency ?? 'SDG', address: dto.address, phone: dto.phone },
+          select: BRANCH_SELECT,
+        });
+        await this.audit.record({ action: 'BRANCH_CREATED', entity: 'branch', entityId: branch.id, branchId: branch.id, data: { code: branch.code } }, tx);
+        return branch;
       });
-      await this.audit.record({ action: 'BRANCH_CREATED', entity: 'branch', entityId: branch.id, branchId: branch.id, data: { code: branch.code } });
-      return branch;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('Branch code already exists');
       throw error;
@@ -95,19 +97,16 @@ export class OrgService {
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
     const assignments = await this.checkGrantable(actor, dto.assignments);
     const email = dto.email?.toLowerCase() ?? null;
+    const passwordHash = await hashPassword(dto.password);
     try {
-      const user = await this.prisma.user.create({
-        data: {
-          fullName: dto.fullName,
-          phone,
-          email,
-          passwordHash: await hashPassword(dto.password),
-          staffAssignments: { create: assignments },
-        },
-        select: STAFF_SELECT,
+      return await this.prisma.$transaction(async (tx) => {
+        const user = await tx.user.create({
+          data: { fullName: dto.fullName, phone, email, passwordHash, staffAssignments: { create: assignments } },
+          select: STAFF_SELECT,
+        });
+        await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, data: { assignments } }, tx);
+        return user;
       });
-      await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, data: { assignments } });
-      return user;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('A user with this phone or email already exists');
@@ -122,18 +121,18 @@ export class OrgService {
     if (target.id === actor.userId) throw new ForbiddenException('You cannot change your own roles');
     await this.ensureOwnerRemains(userId, assignments.some((a) => a.role === 'OWNER'));
 
-    const updated = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.staffAssignment.deleteMany({ where: { userId } });
       await tx.staffAssignment.createMany({ data: assignments.map((a) => ({ ...a, userId })) });
-      return tx.user.findUniqueOrThrow({ where: { id: userId }, select: STAFF_SELECT });
+      const updated = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: STAFF_SELECT });
+      await this.audit.record({
+        action: 'STAFF_ASSIGNMENTS_CHANGED',
+        entity: 'user',
+        entityId: userId,
+        data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
+      }, tx);
+      return updated;
     });
-    await this.audit.record({
-      action: 'STAFF_ASSIGNMENTS_CHANGED',
-      entity: 'user',
-      entityId: userId,
-      data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
-    });
-    return updated;
   }
 
   // Name, phone and email. The owner may also edit their own; nobody edits a user they cannot manage.
@@ -150,10 +149,12 @@ export class OrgService {
     const changed = Object.keys(data).filter((k) => data[k as keyof typeof data] !== target[k as keyof typeof target]);
     if (changed.length === 0) return target;
     try {
-      const updated = await this.prisma.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
-      const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
-      await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, data: { before: pick(target), after: pick(updated) } });
-      return updated;
+      return await this.prisma.$transaction(async (tx) => {
+        const updated = await tx.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
+        const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
+        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, data: { before: pick(target), after: pick(updated) } }, tx);
+        return updated;
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
         throw new ConflictException('A user with this phone or email already exists');
@@ -167,9 +168,12 @@ export class OrgService {
   async resetPassword(actor: StaffContext, userId: string, password: string) {
     const target = await this.loadManageable(actor, userId);
     if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
-    await this.prisma.user.update({ where: { id: userId }, data: { passwordHash: await hashPassword(password) } });
-    await this.tokens.revokeAllForUser(userId);
-    await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId });
+    const passwordHash = await hashPassword(password);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: userId }, data: { passwordHash } });
+      await this.tokens.revokeAllForUser(userId, undefined, tx);
+      await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId }, tx);
+    });
     return { ok: true };
   }
 
@@ -177,10 +181,12 @@ export class OrgService {
     const target = await this.loadManageable(actor, userId);
     if (target.id === actor.userId) throw new ForbiddenException('You cannot disable yourself');
     if (status === 'DISABLED') await this.ensureOwnerRemains(userId, false);
-    const updated = await this.prisma.user.update({ where: { id: userId }, data: { status }, select: STAFF_SELECT });
-    if (status === 'DISABLED') await this.tokens.revokeAllForUser(userId);
-    await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId });
-    return updated;
+    return this.prisma.$transaction(async (tx) => {
+      const updated = await tx.user.update({ where: { id: userId }, data: { status }, select: STAFF_SELECT });
+      if (status === 'DISABLED') await this.tokens.revokeAllForUser(userId, undefined, tx);
+      await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId }, tx);
+      return updated;
+    });
   }
 
   // A manager may only manage staff whose every assignment is inside the manager's

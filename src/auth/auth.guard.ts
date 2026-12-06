@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt';
 import type { Permission } from '../common/permissions';
 import { currentStore } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
-import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, type AuthedRequest } from './decorators';
+import { ALLOW_PASSWORD_CHANGE, IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, type AuthedRequest } from './decorators';
 import { hasPermission, resolveStaffContext } from './staff-scope';
 import { MEMBER_AUDIENCE, STAFF_AUDIENCE, type AccessTokenPayload } from './tokens.service';
 
@@ -52,9 +52,12 @@ export class AuthGuard implements CanActivate {
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      select: { id: true, status: true, staffAssignments: { select: { role: true, branchId: true } } },
+      select: { id: true, status: true, mustChangePassword: true, staffAssignments: { select: { role: true, branchId: true } } },
     });
     if (!user || user.status !== 'ACTIVE' || user.staffAssignments.length === 0) throw new UnauthorizedException();
+
+    const allowPasswordChange = this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE, targets) === true;
+    if (user.mustChangePassword && !allowPasswordChange) throw new ForbiddenException('Password change required');
 
     const staff = resolveStaffContext(user.id, user.staffAssignments);
     const required = this.reflector.getAllAndOverride<Permission[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];

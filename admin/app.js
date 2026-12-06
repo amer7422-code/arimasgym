@@ -539,6 +539,10 @@
     let sessionHistoryPage = 1;
 
     async function loadSessionHistory(page = sessionHistoryPage) {
+      if (!can('cash.session')) {
+        sessionHistory.replaceChildren(h('p', { class: 'muted' }, 'لا تملك صلاحية عرض جلسات الصندوق'));
+        return;
+      }
       const data = await api('GET', `/cash-sessions?branchId=${state.branchId}&page=${page}&pageSize=20`);
       sessionHistoryPage = data.page;
       const rows = data.items.map((session) => h('tr', {},

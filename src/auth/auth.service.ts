@@ -35,18 +35,19 @@ export class AuthService {
     const user = where
       ? await this.prisma.user.findUnique({
           where,
-          select: { id: true, status: true, passwordHash: true, _count: { select: { staffAssignments: true } } },
+          select: { id: true, status: true, passwordHash: true, staffAssignments: { select: { branchId: true } } },
         })
       : null;
 
     const passwordOk = await verifyPassword(password, user?.passwordHash ?? DUMMY_PASSWORD_HASH);
-    const allowed = !!user && passwordOk && user.status === 'ACTIVE' && user._count.staffAssignments > 0;
+    const allowed = !!user && passwordOk && user.status === 'ACTIVE' && user.staffAssignments.length > 0;
 
     if (!allowed) {
       await this.audit.record({
         action: 'STAFF_LOGIN_FAILED',
         entity: 'user',
         entityId: user?.id ?? null,
+        branchId: user?.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null,
         data: { ip: ip ?? null, reason: !user ? 'unknown_identifier' : !passwordOk ? 'bad_password' : 'not_allowed' },
       });
       throw new UnauthorizedException();
@@ -54,7 +55,7 @@ export class AuthService {
 
     return this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-      await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, data: { ip: ip ?? null } }, tx);
+      await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, branchId: user.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null, data: { ip: ip ?? null } }, tx);
       return this.tokens.issueForNewLogin(user.id, 'STAFF', tx);
     });
   }
@@ -71,7 +72,7 @@ export class AuthService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: staff.userId }, data: { passwordHash } });
       await this.tokens.revokeAllForUser(staff.userId, 'STAFF', tx);
-      await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId }, tx);
+      await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId, branchId: staff.branchScope.kind === 'some' ? staff.branchScope.branchIds[0] ?? null : null }, tx);
     });
   }
 

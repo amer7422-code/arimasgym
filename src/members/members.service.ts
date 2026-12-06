@@ -74,6 +74,7 @@ export class MembersService {
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
     const where: Prisma.MemberWhereInput = {
+      ...(dto.status ? { status: dto.status } : {}),
       ...(dto.branchId
         ? { homeBranchId: dto.branchId }
         : staff.branchScope.kind === 'all'

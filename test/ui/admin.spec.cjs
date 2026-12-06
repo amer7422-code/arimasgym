@@ -31,6 +31,7 @@ function fixtures() {
   let paymentAllocationCreated = false;
   let auditRequest = null;
   let trialBalanceRequest = null;
+  let cashSessionRequest = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -66,6 +67,7 @@ function fixtures() {
     get paymentAllocationCreated() { return paymentAllocationCreated; },
     get auditRequest() { return auditRequest; },
     get trialBalanceRequest() { return trialBalanceRequest; },
+    get cashSessionRequest() { return cashSessionRequest; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -171,7 +173,28 @@ function fixtures() {
           totalDebit: '15000.00', totalCredit: '15000.00', balanced: true,
         }]);
       }
-      if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
+      if (path === '/cash-sessions' && method === 'GET') {
+        if (url.searchParams.get('open') === 'true') return json({ items: [], total: 0, page: 1, pageSize: 1 });
+        cashSessionRequest = Object.fromEntries(url.searchParams.entries());
+        const sessions = [
+          {
+            id: 'session-1', isOpen: false, openingFloat: '1000.00',
+            openedAt: '2026-12-05T07:00:00.000Z', expectedCash: '6000.00',
+            countedCash: '5900.00', difference: '-100.00',
+            closedAt: '2026-12-05T15:00:00.000Z',
+          },
+          {
+            id: 'session-2', isOpen: false, openingFloat: '500.00',
+            openedAt: '2026-12-04T07:00:00.000Z', expectedCash: '500.00',
+            countedCash: '500.00', difference: '0.00',
+            closedAt: '2026-12-04T15:00:00.000Z',
+          },
+        ];
+        const page = Number(url.searchParams.get('page') || 1);
+        const pageSize = Number(url.searchParams.get('pageSize') || 20);
+        const start = (page - 1) * pageSize;
+        return json({ items: sessions.slice(start, start + pageSize), total: sessions.length, page, pageSize });
+      }
 
       if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/staff' && method === 'GET') return json(staffRows);
@@ -454,4 +477,20 @@ test('owner can view the selected branch trial balance and its debit-credit stat
   await expect(panel).toContainText('15,000.00');
   await expect(panel.getByRole('status')).toContainText('متوازن');
   expect(data.trialBalanceRequest).toEqual({ branchId: 'branch-1' });
+});
+
+
+test('owner can review branch cash-session history and closing reconciliation values', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+
+  const history = page.locator('#view .card').filter({ has: page.getByRole('heading', { name: 'سجل جلسات الصندوق' }) });
+  await expect(history).toContainText('الفرع الخرطوم');
+  await expect(history).toContainText('SDG');
+  await expect(history).toContainText('مغلق');
+  await expect(history).toContainText('6,000.00');
+  await expect(history).toContainText('5,900.00');
+  await expect(history).toContainText('-100.00');
+  expect(data.cashSessionRequest).toEqual({ branchId: 'branch-1', page: '1', pageSize: '20' });
 });

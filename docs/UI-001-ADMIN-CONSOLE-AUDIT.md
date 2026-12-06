@@ -1,7 +1,7 @@
 # UI-001 — Admin Console Reconciliation
 
 **Date:** 2026-12-05  
-**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Baseline:** `main @ d9564039a760f825b1c79b8bd3c0c8d7c665885c`  
 **PR:** [#19](https://github.com/amer7422-code/arimasgym/pull/19)  
 **Merge commit:** `987d0cea474b57dfdeb7d7e650abec1809cd410a`
 
@@ -24,6 +24,11 @@ PR #19 CI run `47511868997` passed:
 - schema/migration diff and single-gym tenant-column guard
 - lint, typecheck, build, unit and backend E2E tests
 - Playwright browser tests for member edit/transfer and invoice list/detail
+
+## Additional delivery in this follow-up
+
+- Added a multi-assignment staff editor supporting multiple role/branch pairs, add/remove rows, duplicate-pair validation, explicit confirmation and server-backed save.
+- Staff create/reset flows now use temporary passwords that must be changed before operational dashboard access (SEC-004, PR #29).
 
 ## Deferred work
 

@@ -1,7 +1,8 @@
+import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
-import { AuthController } from '../auth/auth.controller';
-import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from '../auth/decorators';
+import { AuthController } from './auth.controller';
+import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from './decorators';
 import { HealthController } from '../health/health.controller';
 import { PERMISSIONS, ROLE_PERMISSIONS, permissionsFor } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';

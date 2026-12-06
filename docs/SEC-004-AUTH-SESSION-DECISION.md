@@ -1,7 +1,7 @@
 # SEC-004 — Authentication, Session and Recovery Decision
 
 **Date:** 2026-12-06  
-**Status:** Decision record; forced-password-change/session-version implementation merged in PR #29 as `d9564039a760f825b1c79b8bd3c0c8d7c665885c`; full CI passed in run `47606698027`.  
+**Status:** Decision record; forced-password-change baseline merged in PR #29 (`d9564039a760f825b1c79b8bd3c0c8d7c665885c`) and strict session-version/role/status invalidation merged in PR #32 (`a89d40fc9ac9ab4d90f95b034fc671f1adc3cd74`); CI runs `47606698027` and `47607725767` passed.  
 **Scope:** Single-organization, multi-branch ARIMAS Gym Core. This is not a SaaS tenant-authentication policy.
 
 ## 1. Verified current controls
@@ -65,12 +65,14 @@
 
 - Added `users.must_change_password` and `users.session_version`.
 - Admin reset requires a password change before any other staff API or dashboard screen can be used.
-- Access-token session version is checked for both staff and member audiences.
+- Access-token session version is required and strictly checked for both staff and member audiences; legacy tokens without the claim are rejected.
+- Role/branch assignment changes and disable/enable status transitions increment session version and revoke all refresh audiences atomically.
+- A follow-up migration revokes pre-session-version refresh rows; all users must sign in again after rollout.
 - Password change/reset, role/branch assignment changes, and disable/enable increment session version and revoke all identity refresh sessions in the same transaction as the audit record.
 - Legacy JWTs without the `sv` claim are rejected; the follow-up migration revokes legacy refresh-token rows.
 - `GET /auth/me` exposes `mustChangePassword`; only it and `POST /auth/password` are permitted during forced change.
 - Admin UI renders a blocking temporary-password change screen.
-- E2E and browser tests cover reset, immediate old-token invalidation, restricted access, password change and re-login. Additional regression coverage verifies missing-version tokens, refresh expiry/audience/concurrency, role changes, status re-enable, and cross-audience refresh revocation.
+- E2E and browser tests cover reset, immediate old-token invalidation, restricted access, password change and re-login. PR #32 adds missing-version rejection, refresh expiry/audience/concurrency, role/status revocation, and cross-audience refresh invalidation. Additional regression coverage verifies missing-version tokens, refresh expiry/audience/concurrency, role changes, status re-enable, and cross-audience refresh revocation.
 
 ## 4. Remaining release gates
 

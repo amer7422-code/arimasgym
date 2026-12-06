@@ -1,7 +1,7 @@
 # UI-001 — Admin Console Reconciliation
 
 **Date:** 2026-12-06  
-**Baseline:** `main @ 30a60c6a8334320b8d8acb939480062bcd54bdd4`  
+**Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Original PR:** [#19](https://github.com/amer7422-code/arimasgym/pull/19)  
 **Latest follow-ups:** [#37](https://github.com/amer7422-code/arimasgym/pull/37), [#38](https://github.com/amer7422-code/arimasgym/pull/38), [#41](https://github.com/amer7422-code/arimasgym/pull/41), [#42](https://github.com/amer7422-code/arimasgym/pull/42); audit log viewer merged in `2b31395`, trial balance merged in `8aa499b`  
 **Merge commit:** `987d0cea474b57dfdeb7d7e650abec1809cd410a`
@@ -37,7 +37,7 @@ PR #19 CI run `47511868997` passed; the latest main head including the audit vie
 
 ## Deferred work
 
-See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, manual invoice/credit-note issue workflows (backend contracts absent), server-generated PDF, comprehensive state handling and broader browser coverage remain. Trial-balance UI is implemented in main; PR #42 added cash-session history using the existing read API. This PR adds explicit empty states across reception, members, leads and payments.
+See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, manual invoice/credit-note issue workflows (backend contracts absent), server-generated PDF, comprehensive state handling and broader browser coverage remain. Trial-balance UI is implemented in main; PR #42 added cash-session history using the existing read API. PR #43 added explicit empty states across reception, members, leads and payments. This PR adds accessible retryable screen-load errors and a browser test for a recoverable server permission error.
 
 ## Architecture boundary
 

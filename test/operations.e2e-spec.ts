@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
-import { addDays, todayIn } from '../src/common/dates';
+import { addDays, todayIn, toDbDate } from '../src/common/dates';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';

@@ -31,6 +31,7 @@ export class TransferMemberDto {
 export class SearchMembersDto extends PaginationDto {
   @IsOptional() @IsString() @MaxLength(100) q?: string;
   @IsOptional() @IsUUID() branchId?: string;
+  @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'BLOCKED']) status?: MemberStatus;
 }
 
 const LEAD_STATUSES: LeadStatus[] = ['NEW', 'CONTACTED', 'TRIAL', 'CONVERTED', 'LOST'];

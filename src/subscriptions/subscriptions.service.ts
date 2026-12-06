@@ -115,6 +115,9 @@ export class SubscriptionsService {
   async sell(staff: StaffContext, dto: SellSubscriptionDto) {
     assertBranch(staff, dto.branchId);
     return this.prisma.$transaction(async (tx) => {
+      // Serialize subscription sales per member so two distinct idempotency keys
+      // cannot concurrently create overlapping entitlement periods.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${dto.memberId} AS uuid) FOR UPDATE`);
       const [member, plan, branch] = await Promise.all([
         tx.member.findUnique({ where: { id: dto.memberId } }),
         tx.plan.findUnique({ where: { id: dto.planId }, include: { allowedBranches: true } }),
@@ -133,8 +136,16 @@ export class SubscriptionsService {
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;
       if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
+      const frozen = await tx.subscription.findFirst({
+        where: { memberId: member.id, status: 'FROZEN', endDate: { gte: toDbDate(today) } },
+        select: { id: true },
+      });
+      if (frozen) throw new ConflictException('Unfreeze or cancel the current subscription before selling another one');
+
       if (!dto.startDate) {
-        // Renewal: start the day after the latest current subscription ends.
+        // One POST /subscriptions operation handles both first sale and renewal.
+        // An omitted start date schedules renewal for the day after the latest
+        // non-cancelled current/future subscription ends.
         const latest = await tx.subscription.findFirst({
           where: { memberId: member.id, status: { not: 'CANCELLED' }, endDate: { gte: toDbDate(today) } },
           orderBy: { endDate: 'desc' },
@@ -143,6 +154,16 @@ export class SubscriptionsService {
       }
       if (startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
       const endDate = addDays(startDate, plan.durationDays - 1);
+      const overlap = await tx.subscription.findFirst({
+        where: {
+          memberId: member.id,
+          status: { not: 'CANCELLED' },
+          startDate: { lte: toDbDate(endDate) },
+          endDate: { gte: toDbDate(startDate) },
+        },
+        select: { id: true },
+      });
+      if (overlap) throw new ConflictException('Subscription dates overlap an existing non-cancelled subscription');
       const allowedBranchIds =
         plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
 

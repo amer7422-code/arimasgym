@@ -177,6 +177,7 @@
     { id: 'leads', label: 'العملاء المحتملون', perm: 'lead.manage', render: renderLeads },
     { id: 'cash', label: 'الصندوق والمدفوعات', perm: 'payment.collect', render: renderCash },
     { id: 'invoices', label: 'الفواتير', perm: 'invoice.read', render: renderInvoices },
+    { id: 'audit', label: 'سجل التدقيق', perm: 'audit.read', render: renderAuditLogs },
     { id: 'reports', label: 'التقارير', perm: 'report.view', render: renderReports },
     { id: 'import', label: 'استيراد', perm: 'import.run', render: renderImport },
     { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
@@ -720,6 +721,70 @@
     }
     await load();
     return h('div', { class: 'stack' }, h('div', { class: 'card stack' }, h('h2', {}, `فواتير ${branch().name}`), list), detail);
+  }
+
+  // ---------- Audit log (read-only) ----------
+  async function renderAuditLogs() {
+    const detail = h('div', { id: 'audit-detail' });
+    const entity = h('input', { name: 'entity', placeholder: 'مثال: member أو payment', maxlength: 60 });
+    const entityId = h('input', { name: 'entityId', placeholder: 'معرّف السجل', maxlength: 100 });
+    const list = h('div');
+    let page = 1;
+
+    async function load(nextPage = page) {
+      const params = new URLSearchParams({ branchId: state.branchId, page: String(nextPage), pageSize: '25' });
+      if (entity.value.trim()) params.set('entity', entity.value.trim());
+      if (entityId.value.trim()) params.set('entityId', entityId.value.trim());
+      const result = await api('GET', `/audit-logs?${params.toString()}`);
+      page = result.page;
+      const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
+      const table = result.items.length ? h('table', {},
+        h('thead', {}, h('tr', {},
+          h('th', {}, 'التاريخ'), h('th', {}, 'الإجراء'), h('th', {}, 'الكيان'),
+          h('th', {}, 'معرّف الكيان'), h('th', {}, 'المنفّذ'), h('th', {}, 'الأدوار'),
+          h('th', {}, 'رقم الطلب'), h('th', {}, 'البيانات'))),
+        h('tbody', {}, result.items.map((row) => h('tr', {},
+          h('td', {}, fmtTime(row.createdAt)),
+          h('td', {}, row.action),
+          h('td', {}, row.entity),
+          h('td', { class: 'num' }, row.entityId || '—'),
+          h('td', { class: 'num' }, row.actorUserId || '—'),
+          h('td', {}, (row.actorRoles || []).join('، ') || '—'),
+          h('td', { class: 'num' }, row.requestId || '—'),
+          h('td', {}, h('button', { type: 'button', class: 'ghost', onclick: () => {
+            detail.replaceChildren(h('div', { class: 'card stack' },
+              h('div', { class: 'row' }, h('h3', {}, `تفاصيل ${row.action}`),
+                h('button', { type: 'button', class: 'ghost', onclick: () => detail.replaceChildren() }, 'إغلاق')),
+              h('p', {}, `الكيان: ${row.entity} · المعرّف: ${row.entityId || '—'}`),
+              h('pre', { class: 'audit-json' }, JSON.stringify(row.data ?? {}, null, 2))));
+            detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          } }, 'عرض البيانات')))))) : h('p', { class: 'muted' }, 'لا توجد سجلات تدقيق مطابقة');
+      const pager = h('div', { class: 'row' },
+        h('span', { class: 'muted' }, `صفحة ${result.page} من ${pages} · ${result.total} سجل`),
+        result.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(result.page - 1)) }, 'السابق') : null,
+        result.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(result.page + 1)) }, 'التالي') : null);
+      list.replaceChildren(table, pager);
+    }
+
+    const filters = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      busy(ev.submitter, () => load(1));
+    } },
+      h('label', {}, 'نوع الكيان', entity),
+      h('label', {}, 'معرّف الكيان', entityId),
+      h('button', { type: 'submit' }, 'بحث'),
+      h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+        entity.value = '';
+        entityId.value = '';
+        await load(1);
+      }) }, 'مسح الفلاتر'));
+    await load();
+    return h('div', { class: 'stack' },
+      h('div', { class: 'card stack' }, h('h2', {}, `سجل التدقيق — ${branch().name}`),
+        h('p', { class: 'muted' }, 'سجل للقراءة فقط. تُطبّق صلاحيات الفروع من الخادم قبل عرض النتائج.'),
+        filters),
+      h('div', { class: 'card stack' }, list),
+      detail);
   }
 
   // ---------- Reports ----------

@@ -586,7 +586,7 @@ describe('gym operations (e2e)', () => {
           lines: {
             create: [
               { accountCode: '1000', debit: new Prisma.Decimal('125.00') },
-              { accountCode: '4000', credit: new Prisma.Decimal('125.00') },
+              { accountCode: '3000', credit: new Prisma.Decimal('125.00') },
             ],
           },
         },
@@ -598,6 +598,7 @@ describe('gym operations (e2e)', () => {
       const sdg = tb.body.find((row: { branch: string; currency: string }) => row.branch === 'KRT1' && row.currency === 'SDG');
       expect(usd).toMatchObject({ totalDebit: '125.00', totalCredit: '125.00', balanced: true });
       expect(usd.lines).toContainEqual({ account: '1000', debit: '125.00', credit: '0.00' });
+      expect(usd.lines).toContainEqual({ account: '3000', debit: '0.00', credit: '125.00' });
       expect(sdg).toBeDefined();
       expect(sdg.totalDebit).not.toBe('125.00');
       await as(tok.rec1).get('/reports/trial-balance').expect(403);

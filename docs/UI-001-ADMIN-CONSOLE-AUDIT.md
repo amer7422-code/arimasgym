@@ -25,10 +25,10 @@ PR #19 CI run `47511868997` passed:
 - lint, typecheck, build, unit and backend E2E tests
 - Playwright browser tests for member edit/transfer and invoice list/detail
 
-## Additional delivery in this follow-up
+## Additional delivery
 
-- Added a multi-assignment staff editor supporting multiple role/branch pairs, add/remove rows, duplicate-pair validation, explicit confirmation and server-backed save.
-- Staff create/reset flows now use temporary passwords that must be changed before operational dashboard access (SEC-004, PR #29).
+- PR #30 merged a multi-assignment staff editor supporting multiple role/branch pairs, add/remove rows, duplicate-pair validation, explicit confirmation and server-backed save; full CI and Chromium tests passed in run `47608208626`.
+- Staff create/reset flows use temporary passwords that must be changed before operational dashboard access (SEC-004, PR #29).
 
 ## Deferred work
 

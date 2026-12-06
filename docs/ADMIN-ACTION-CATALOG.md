@@ -16,7 +16,7 @@
 | MEM-003 | Open member profile | `member.read` | `GET /members/:id` | member ID from result | Profile, subscriptions, balance | Implemented |
 | MEM-004 | Edit member | `member.write` | `PATCH /members/:id` | editable profile fields; server validates | Refresh profile from API | Implemented |
 | MEM-005 | Transfer member | `member.write` | `POST /members/:id/transfer` | target branch in caller's visible branch list | Explicit confirmation; refresh profile | Implemented |
-| MEM-006 | View member statement | `member.read` | `GET /members/:id/statement` | member ID | Currency-separated statement | Implemented; consolidated cross-branch statement policy is recorded in SEC-001 |
+| MEM-006 | View member statement | `member.read` | `GET /members/:id/statement` | member ID | Statement rows show debit, credit, running balance and explicit currency per row; consolidated cross-branch policy is recorded in SEC-001 |
 | MEM-007 | Sell subscription | `subscription.sell` | `POST /subscriptions` | member, branch, plan, optional approved price/start date | Idempotency key; refresh profile | Implemented |
 | MEM-008 | Freeze / unfreeze subscription | `subscription.freeze` | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | subscription ID | Server state refresh | Implemented |
 | MEM-009 | Cancel subscription | `subscription.cancel` | `POST /subscriptions/:id/cancel` | reason prompted and length-checked | Credit note / ledger handled by backend; refresh profile | Implemented |

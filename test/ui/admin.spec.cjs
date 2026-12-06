@@ -101,7 +101,11 @@ function fixtures() {
       if (path === '/plans') return json([]);
       if (path === '/invoices' && method === 'GET') return json({ items: [invoice], total: 1, page: 1, pageSize: 100 });
       if (path === '/payments' && method === 'GET') {
-        const { unallocatedAmount, unallocatedCurrency, refunds, allocations, ...row } = paymentDetail;
+        const row = { ...paymentDetail };
+        delete row.unallocatedAmount;
+        delete row.unallocatedCurrency;
+        delete row.refunds;
+        delete row.allocations;
         return json({ items: [row], total: 1, page: 1, pageSize: 20 });
       }
       if (path === '/payments/payment-1' && method === 'GET') return json(paymentDetail);

@@ -40,8 +40,31 @@ function routesFor(controller: ControllerClass) {
     .filter(({ handler }) => Reflect.getMetadata(PATH_METADATA, handler) !== undefined);
 }
 
+const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly string[]> = {
+  OWNER: [...PERMISSIONS],
+  BRANCH_MANAGER: [
+    'staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell',
+    'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
+    'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
+    'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
+  ],
+  RECEPTIONIST: [
+    'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
+    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record',
+  ],
+  ACCOUNTANT: [
+    'member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
+    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read',
+  ],
+  TRAINER: ['member.read'],
+  KIOSK: ['checkin.record'],
+};
+
 describe('RBAC policy metadata', () => {
   it('keeps the permission catalogue and role assignments internally consistent', () => {
+    for (const role of Object.keys(EXPECTED_ROLE_PERMISSIONS) as (keyof typeof ROLE_PERMISSIONS)[]) {
+      expect([...ROLE_PERMISSIONS[role]].sort()).toEqual([...EXPECTED_ROLE_PERMISSIONS[role]].sort());
+    }
     const known = new Set<string>(PERMISSIONS);
     for (const [role, permissions] of Object.entries(ROLE_PERMISSIONS)) {
       expect(new Set(permissions).size).toBe(permissions.length);

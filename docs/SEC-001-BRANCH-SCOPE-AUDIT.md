@@ -30,6 +30,7 @@ PRs #16, #17 and #22 passed the full CI workflow: Prisma validation, empty Postg
 - Branch manager does not see staff assignments in branches outside their scope.
 - Branch manager's unfiltered plan list does not include another branch's private plans; owner still sees all.
 - A receptionist in branch 2 cannot collect payment for a member whose home branch is branch 1; request returns 404.
+- A receptionist cannot read a subscription or list/close a cash session belonging to another branch; resource reads return 404 and branch-filtered lists omit the resource (additional E2E regression in PR #26).
 
 ## 3. Endpoint scope disposition
 
@@ -60,6 +61,7 @@ PRs #16, #17 and #22 passed the full CI workflow: Prisma validation, empty Postg
 ## 5. Remaining acceptance work
 
 - Review every new endpoint against this table before merge.
-- A route-metadata coverage test and executable role/permission matrix are now being added in `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; CI verification is pending on the SEC-001 follow-up branch.
+- PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`.
+- PR #26 adds further negative resource-IDOR E2E cases for cross-branch subscription and cash-session reads/mutations; CI/merge pending.
 - The full endpoint × role × branch-scope matrix still requires incremental negative E2E cases for resource families not already covered; do not mark SEC-001 complete until the route-metadata test and the documented branch-scope regression set pass.
 - Keep UI branch selectors informational only; backend scope remains authoritative.

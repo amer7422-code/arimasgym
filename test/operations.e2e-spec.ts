@@ -331,6 +331,13 @@ describe('gym operations (e2e)', () => {
       ]);
       expect(concurrent.map((response) => response.status).sort()).toEqual([201, 409]);
       expect(await prisma.subscription.count({ where: { memberId: concurrentMember.body.id } })).toBe(1);
+
+      // Keep later reporting/import fixtures isolated: reverse the test-only sales.
+      for (const subscriptionId of [first.body.id, renewal.body.id, frozenSale.body.id, afterUnfreeze.body.id]) {
+        await as(tok.manager).post(`/subscriptions/${subscriptionId}/cancel`, { reason: 'test cleanup' }).expect(200);
+      }
+      const successfulConcurrentSale = concurrent.find((response) => response.status === 201);
+      await as(tok.manager).post(`/subscriptions/${successfulConcurrentSale?.body.id}/cancel`, { reason: 'test cleanup' }).expect(200);
     });
 
     it('discounts need discount.apply', async () => {

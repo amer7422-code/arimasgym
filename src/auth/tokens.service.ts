@@ -22,7 +22,7 @@ export interface TokenPair {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-type TokenDb = Pick<Prisma.TransactionClient, 'refreshToken'>;
+type TokenDb = Pick<Prisma.TransactionClient, 'refreshToken' | 'staffAssignment' | 'member'>;
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -41,6 +41,18 @@ export class TokensService {
     return this.issue(userId, audience, randomUUID(), db);
   }
 
+  private async auditActor(userId: string, audience: TokenAudience, db: TokenDb) {
+    if (audience === 'MEMBER') {
+      const member = await db.member.findUnique({ where: { userId }, select: { homeBranchId: true } });
+      return { actorRoles: ['MEMBER'], branchId: member?.homeBranchId ?? null };
+    }
+    const assignments = await db.staffAssignment.findMany({ where: { userId }, select: { role: true, branchId: true } });
+    return {
+      actorRoles: assignments.map((assignment) => assignment.role),
+      branchId: assignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null,
+    };
+  }
+
   // Rotation: the presented token is spent and a new one is issued in the same family.
   // A spent token presented again means it leaked, so the whole family is revoked.
   async rotate(presented: string, audience: TokenAudience): Promise<TokenPair> {
@@ -50,7 +62,8 @@ export class TokensService {
     if (record.rotatedAt) {
       await this.prisma.$transaction(async (tx) => {
         await this.revokeFamily(record.familyId, tx);
-        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId }, tx);
+        const actor = await this.auditActor(record.userId, audience, tx);
+        await this.audit.record({ action: 'REFRESH_TOKEN_REUSED', entity: 'user', entityId: record.userId, actorUserId: record.userId, ...actor }, tx);
       });
       throw new UnauthorizedException();
     }
@@ -81,14 +94,16 @@ export class TokensService {
 
   async revokeByToken(presented: string): Promise<void> {
     const record = await this.prisma.refreshToken.findUnique({ where: { tokenHash: hashRefreshToken(presented) } });
-    if (!record) return;
+    if (!record || record.revokedAt) return;
     await this.prisma.$transaction(async (tx) => {
       await this.revokeFamily(record.familyId, tx);
+      const actor = await this.auditActor(record.userId, record.audience, tx);
       await this.audit.record({
         action: record.audience === 'STAFF' ? 'STAFF_LOGOUT' : 'MEMBER_LOGOUT',
         entity: 'user',
         entityId: record.userId,
         actorUserId: record.userId,
+        ...actor,
       }, tx);
     });
   }

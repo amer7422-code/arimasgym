@@ -349,8 +349,13 @@ export class FinanceService {
       },
     });
     if (!p || !canAccessBranch(staff, p.branchId)) throw new NotFoundException();
+    const allocated = p.allocations.reduce((sum, allocation) => sum.plus(allocation.amount), ZERO);
+    const refunded = p.refunds.reduce((sum, refund) => sum.plus(refund.amount), ZERO);
+    const unallocated = p.kind === 'PAYMENT' ? p.amount.minus(allocated).minus(refunded) : ZERO;
     return {
       ...paymentView(p),
+      unallocatedAmount: fmt(unallocated),
+      unallocatedCurrency: p.currency,
       refunds: p.refunds.map((r) => paymentView(r)),
       allocations: p.allocations.map((a) => ({
         id: a.id,

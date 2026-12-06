@@ -73,7 +73,7 @@ export class AuthService {
     if (!(await verifyPassword(currentPassword, user.passwordHash ?? DUMMY_PASSWORD_HASH))) throw new UnauthorizedException();
     const passwordHash = await hashPassword(newPassword);
     await this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: staff.userId }, data: { passwordHash, mustChangePassword: false } });
+      await tx.user.update({ where: { id: staff.userId }, data: { passwordHash, mustChangePassword: false, sessionVersion: { increment: 1 } } });
       await this.tokens.revokeAllForUser(staff.userId, 'STAFF', tx);
       await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId, branchId: staff.branchScope.kind === 'some' ? staff.branchScope.branchIds[0] ?? null : null }, tx);
     });

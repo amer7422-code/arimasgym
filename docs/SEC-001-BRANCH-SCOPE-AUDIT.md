@@ -1,7 +1,7 @@
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  
-**Baseline before this follow-up:** `main @ 13442d8b64561d96824f899b1bf7ce6963a0cc7c`  
+**Current baseline:** `main @ e946d781a81f7252714367ee750bf2f4c94a1b2f`  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result
@@ -21,9 +21,9 @@ Four concrete branch-scope disclosure/write gaps were fixed across the prior wor
 |---|---|---|
 | [#16](https://github.com/amer7422-code/arimasgym/pull/16) | Default plan listing scope + staff assignment field scope | Merged as `dd64d2080fd9ccafe958cc5027fb2ab4604634c6` |
 | [#17](https://github.com/amer7422-code/arimasgym/pull/17) | Payment collection member-home-branch scope | Merged as `1fa85bbaec4fa7958de1e3fbd179348d8414ffa0` |
-| Follow-up PR (this branch) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Pending CI/merge |
+| [#22](https://github.com/amer7422-code/arimasgym/pull/22) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Merged as `dc8fd24c8e07c46f965fc1b67384d4b72be9b2ce`; CI run `47518077880` succeeded |
 
-Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
+PRs #16, #17 and #22 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
 ### Regression coverage added
 
@@ -60,6 +60,6 @@ Both PRs passed the full CI workflow: Prisma validation, empty PostgreSQL 16 mig
 ## 5. Remaining acceptance work
 
 - Review every new endpoint against this table before merge.
-- Add an API-level branch-scope matrix test as routes expand; the payment/subscription currency and member-statement negative cases are added in this follow-up.
-- Add a complete endpoint × role × branch-scope matrix test as the remaining route inventory is expanded.
+- A route-metadata coverage test and executable role/permission matrix are now being added in `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; CI verification is pending on the SEC-001 follow-up branch.
+- The full endpoint × role × branch-scope matrix still requires incremental negative E2E cases for resource families not already covered; do not mark SEC-001 complete until the route-metadata test and the documented branch-scope regression set pass.
 - Keep UI branch selectors informational only; backend scope remains authoritative.

@@ -1,7 +1,7 @@
 # UI-001 — Admin Console Reconciliation
 
 **Date:** 2026-12-06  
-**Baseline:** `main @ 8aa499bf5702664c5e65549d918c80a8342599cd`  
+**Baseline:** `main @ 30a60c6a8334320b8d8acb939480062bcd54bdd4`  
 **Original PR:** [#19](https://github.com/amer7422-code/arimasgym/pull/19)  
 **Latest follow-ups:** [#37](https://github.com/amer7422-code/arimasgym/pull/37), [#38](https://github.com/amer7422-code/arimasgym/pull/38), [#41](https://github.com/amer7422-code/arimasgym/pull/41), [#42](https://github.com/amer7422-code/arimasgym/pull/42); audit log viewer merged in `2b31395`, trial balance merged in `8aa499b`  
 **Merge commit:** `987d0cea474b57dfdeb7d7e650abec1809cd410a`
@@ -16,7 +16,7 @@
 - PR #38 adds a print-only invoice document view from the immutable invoice detail API; full CI passed and it was merged to main as `3103fca`.
 - Main includes the read-only audit log screen using `GET /audit-logs`, branch filter, entity/entity-ID filters, server pagination and safe JSON detail rendering; main CI run `47643521051` passed.
 - PR #41 merged the trial-balance screen using the existing `GET /reports/trial-balance?branchId=` endpoint; it displays account-level debit/credit totals and the backend balance status. PR #41 full CI passed in run `47644564454`; post-merge main CI passed in run `47644789262`.
-- Reports pass the selected `branchId` to summary, expiring, debtor and trial-balance APIs. PR #42 adds branch-scoped, paginated cash-session history and displays server-calculated close reconciliation values.
+- Reports pass the selected `branchId` to summary, expiring, debtor and trial-balance APIs. PR #42 merged branch-scoped, paginated cash-session history and displays server-calculated close reconciliation values.
 - Plan creation can choose a branch or create a global plan.
 - Staff role options are filtered for non-owner users to avoid offering roles the backend will reject.
 - Logout always clears the local session when network logout fails.
@@ -37,7 +37,7 @@ PR #19 CI run `47511868997` passed; the latest main head including the audit vie
 
 ## Deferred work
 
-See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, manual invoice/credit-note issue workflows (backend contracts absent), server-generated PDF, comprehensive state handling and broader browser coverage remain. Trial-balance UI is implemented in main; PR #42 adds cash-session history using the existing read API.
+See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, manual invoice/credit-note issue workflows (backend contracts absent), server-generated PDF, comprehensive state handling and broader browser coverage remain. Trial-balance UI is implemented in main; PR #42 added cash-session history using the existing read API. This PR adds explicit empty states across reception, members, leads and payments.
 
 ## Architecture boundary
 

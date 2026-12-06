@@ -260,12 +260,13 @@
       const data = await api('GET', `/check-ins?branchId=${state.branchId}&page=${page}&pageSize=50`);
       currentPage = data.page;
       const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-      const table = h('table', {},
+      const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النتيجة'))),
         h('tbody', {}, data.items.map((r) => h('tr', {},
           h('td', {}, fmtTime(r.decidedAt)),
           h('td', {}, r.member ? `${r.member.memberNo} — ${r.member.fullName}` : '—'),
-          h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText))))));
+          h('td', {}, h('span', { class: `badge ${r.result === 'ALLOWED' ? 'ok' : 'bad'}` }, r.reasonText))))))
+        : h('p', { class: 'muted' }, 'لا توجد حركات حضور لهذا الفرع اليوم');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} سجل`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadToday(data.page - 1)) }, 'السابق') : null,
@@ -311,10 +312,11 @@
       currentQuery = q || '';
       const data = await api('GET', `/members?branchId=${state.branchId}&page=${page}&pageSize=50&q=${encodeURIComponent(currentQuery)}`);
       const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-      const table = h('table', {},
+      const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
         h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
-          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code)))));
+          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code)))))
+        : h('p', { class: 'muted' }, currentQuery ? 'لا توجد نتائج مطابقة للبحث' : 'لا يوجد أعضاء مسجلون في هذا الفرع بعد');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages}`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page - 1)) }, 'السابق') : null,
@@ -485,7 +487,7 @@
       currentPage = data.page;
       const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
       const statusText = { NEW: 'جديد', CONTACTED: 'تم التواصل', TRIAL: 'تجربة', CONVERTED: 'أصبح عضواً', LOST: 'مفقود' };
-      const table = h('table', {},
+      const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'المصدر'), h('th', {}, 'الحالة'), h('th', {}, 'المتابعة القادمة'), h('th', {}, ''))),
         h('tbody', {}, data.items.map((l) => h('tr', {},
           h('td', {}, l.fullName), h('td', { class: 'num' }, l.phone), h('td', {}, l.source || '—'), h('td', {}, statusText[l.status] || l.status),
@@ -502,7 +504,7 @@
               await load(due, currentPage);
             }) }, 'تحويل لعضو') : null,
             h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/leads/${l.id}`, { status: 'LOST' }); await load(due, currentPage); }) }, 'مفقود'),
-          ])))));
+          ]))))) : h('p', { class: 'muted' }, due ? 'لا توجد متابعات مستحقة حالياً' : 'لا يوجد عملاء محتملون مسجلون بعد');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} عميل محتمل`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => load(due, data.page - 1)) }, 'السابق') : null,
@@ -645,7 +647,7 @@
       const data = await api('GET', `/payments?branchId=${state.branchId}&from=${today()}&to=${today()}&page=${page}&pageSize=20`);
       paymentPage = data.page;
       const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-      const table = h('table', {},
+      const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الإيصال'), h('th', {}, 'الوقت'), h('th', {}, 'العضو'), h('th', {}, 'النوع'), h('th', {}, 'الطريقة'), h('th', {}, 'المبلغ'), h('th', {}, ''))),
         h('tbody', {}, data.items.map((p) => h('tr', {},
           h('td', { class: 'num' }, p.receiptNo), h('td', {}, fmtTime(p.paidAt)), h('td', {}, p.member ? `${p.member.memberNo} ${p.member.fullName}` : ''),
@@ -662,7 +664,8 @@
                 toast('تم الاسترداد');
                 await loadPayments(paymentPage); await loadSession();
               });
-            } }, 'استرداد') : null))))));
+            } }, 'استرداد') : null))))))
+        : h('p', { class: 'muted' }, 'لا توجد مدفوعات مسجلة لهذا الفرع اليوم');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} حركة`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadPayments(data.page - 1)) }, 'السابق') : null,

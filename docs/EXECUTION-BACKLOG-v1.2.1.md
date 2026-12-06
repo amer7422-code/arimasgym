@@ -85,7 +85,7 @@ flowchart TD
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
 **Screens:** all existing Admin tabs and administration forms  
-**Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role; denied cross-branch attendance disclosure  
+**Tests:** cross-branch GET/POST/PATCH/DELETE-like mutations; role matrix; direct ID access; query branch override; reports/export scope; inactive branch; all-branch role; denied cross-branch attendance disclosure; debtor report journal-entry branch scope  
 **Acceptance:** endpoint review and dispositions are recorded in `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`. PR #16 scopes default plan listings and nested staff assignments; PR #17 scopes payment collection by member home branch. PR #22 limits statement rows to visible journal-entry branches and rejects linked subscription/invoice currency or relation mismatches before financial writes; its full CI passed (run `47518077880`). PR #25 adds executable exact route-policy/role-matrix tests and publishes `docs/RBAC-PERMISSION-MATRIX.md` (CI run `47604369589` passed). PR #26 adds cross-branch subscription and cash-session resource IDOR regressions. Complete route × role × branch E2E coverage remains incremental. No RLS is claimed.
 
 ## SEC-002 — Formalize permission matrix and permission tests

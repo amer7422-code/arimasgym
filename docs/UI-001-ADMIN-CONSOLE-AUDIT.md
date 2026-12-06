@@ -1,7 +1,7 @@
 # UI-001 — Admin Console Reconciliation
 
 **Date:** 2026-12-05  
-**Baseline:** `main @ 987d0cea474b57dfdeb7d7e650abec1809cd410a`  
+**Baseline:** `main @ d9564039a760f825b1c79b8bd3c0c8d7c665885c`  
 **PR:** [#19](https://github.com/amer7422-code/arimasgym/pull/19)  
 **Merge commit:** `987d0cea474b57dfdeb7d7e650abec1809cd410a`
 
@@ -25,9 +25,14 @@ PR #19 CI run `47511868997` passed:
 - lint, typecheck, build, unit and backend E2E tests
 - Playwright browser tests for member edit/transfer and invoice list/detail
 
+## Additional delivery in this follow-up
+
+- Added a multi-assignment staff editor supporting multiple role/branch pairs, add/remove rows, duplicate-pair validation, explicit confirmation and server-backed save.
+- Staff create/reset flows now use temporary passwords that must be changed before operational dashboard access (SEC-004, PR #29).
+
 ## Deferred work
 
-See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, invoice write workflows, branch edit controls, trial balance/audit screens, staff multi-branch assignment editing, comprehensive state handling and broader browser coverage remain.
+See `docs/DASHBOARD-SCREEN-MAP.md` for the current screen inventory and `docs/ADMIN-ACTION-CATALOG.md` for action-to-permission-to-API mapping and missing workflows. UI-001 is **PARTIAL**, not complete: React migration, invoice write workflows, branch edit controls, trial balance/audit screens, branch edit controls, trial balance/audit screens, invoice write workflows, comprehensive state handling and broader browser coverage remain.
 
 ## Architecture boundary
 

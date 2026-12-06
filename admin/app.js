@@ -758,12 +758,11 @@
     ];
   }
 
-  // Edit one staff member: profile, their single role and branch, and a temporary password.
+  // Edit one staff member: profile, multiple role/branch assignments, and a temporary password.
   // The server decides who may edit whom; a refusal shows as an error here.
   function staffEditor(u, roles) {
     const view = $('#view');
     const self = u.id === state.me.id;
-    const single = u.staffAssignments.length === 1 ? u.staffAssignments[0] : null;
     const back = h('button', { type: 'button', class: 'ghost', onclick: () => go('admin') }, 'رجوع');
     const section = (title, form, note) => h('div', { class: 'card stack' }, h('h2', {}, title), note ? h('p', { class: 'muted' }, note) : null, form);
 
@@ -781,23 +780,62 @@
       h('button', { type: 'submit' }, 'حفظ البيانات'));
 
     let roleSection = null;
-    if (!self && single && single.role !== 'OWNER') {
-      const roleForm = h('form', { class: 'row', onsubmit: (ev) => {
+    const hasOwnerAssignment = u.staffAssignments.some((assignment) => assignment.role === 'OWNER');
+    if (!self && !hasOwnerAssignment) {
+      let assignments = u.staffAssignments.map((assignment) => ({
+        role: assignment.role,
+        branchId: assignment.branchId ?? 'ALL',
+      }));
+      if (assignments.length === 0 && roles.length && state.branches.length) {
+        assignments = [{ role: roles[0], branchId: state.branchId || state.branches[0].id }];
+      }
+      const rows = h('div', { class: 'stack' });
+      const error = h('p', { class: 'error', role: 'alert' });
+      function readAssignmentRows() {
+        return [...rows.querySelectorAll('[data-assignment-row]')].map((row) => ({
+          role: row.querySelector('[name=role]').value,
+          branchId: row.querySelector('[name=branchId]').value,
+        }));
+      }
+      function renderAssignmentRows() {
+        rows.replaceChildren(...assignments.map((assignment, index) => h('div', { class: 'row', 'data-assignment-row': 'true' },
+          h('label', {}, `الدور ${index + 1}`, h('select', { name: 'role', required: true },
+            [...new Set([...roles, assignment.role])].filter(Boolean).map((role) => h('option', { value: role, selected: role === assignment.role }, role)))),
+          h('label', {}, 'الفرع', h('select', { name: 'branchId', required: true }, branchOptionsFor(assignment.branchId))),
+          h('button', { type: 'button', class: 'ghost', disabled: assignments.length === 1, onclick: () => {
+            assignments = readAssignmentRows().filter((_, rowIndex) => rowIndex !== index);
+            renderAssignmentRows();
+          } }, 'حذف'))));
+      }
+      const assignmentForm = h('form', { class: 'stack', onsubmit: (ev) => {
         ev.preventDefault();
-        const f = formData(ev.target);
+        error.textContent = '';
+        const nextAssignments = [...ev.target.querySelectorAll('[data-assignment-row]')].map((row) => ({
+          role: row.querySelector('[name=role]').value,
+          branchId: row.querySelector('[name=branchId]').value === 'ALL' ? null : row.querySelector('[name=branchId]').value,
+        }));
+        if (!nextAssignments.length) { error.textContent = 'يجب إضافة تعيين واحد على الأقل'; return; }
+        const keys = nextAssignments.map((assignment) => `${assignment.role}:${assignment.branchId || 'ALL'}`);
+        if (new Set(keys).size !== keys.length) { error.textContent = 'لا يمكن تكرار الدور نفسه في الفرع نفسه'; return; }
+        if (!confirm('سيتم استبدال جميع أدوار وفروع هذا الموظف بالتعيينات المحددة. هل تريد المتابعة؟')) return;
         busy(ev.submitter, async () => {
-          await api('PUT', `/staff/${u.id}/assignments`, { assignments: [{ role: f.role, branchId: f.branchId === 'ALL' ? null : f.branchId }] });
-          toast('حُفظ الدور والفرع'); go('admin');
+          await api('PUT', `/staff/${u.id}/assignments`, { assignments: nextAssignments });
+          toast('حُفظت تعيينات الفروع والأدوار');
+          go('admin');
         });
-      } },
-        h('label', {}, 'الدور', h('select', { name: 'role' }, roles.map((r) => h('option', { value: r, selected: r === single.role }, r)))),
-        h('label', {}, 'الفرع', h('select', { name: 'branchId', required: true }, branchOptionsFor(single.branchId === null ? 'ALL' : single.branchId))),
-        h('button', { type: 'submit' }, 'حفظ الدور والفرع'));
-      roleSection = section('الدور والفرع', roleForm);
-    } else if (!self && !single) {
-      roleSection = section('الدور والفرع', null, 'لهذا الموظف أكثر من دور؛ تعديل الأدوار المتعددة غير متاح من اللوحة بعد.');
+      } }, rows,
+      h('div', { class: 'row' },
+        h('button', { type: 'button', class: 'ghost', onclick: () => {
+          const defaultBranch = state.branchId || state.branches[0]?.id || (state.me.roles.includes('OWNER') ? 'ALL' : '');
+          assignments = readAssignmentRows();
+          assignments.push({ role: roles[0] || '', branchId: defaultBranch });
+          renderAssignmentRows();
+        } }, 'إضافة دور وفرع'),
+        h('button', { type: 'submit' }, 'حفظ جميع التعيينات')),
+      error);
+      renderAssignmentRows();
+      roleSection = section('الأدوار والفروع', assignmentForm, 'يمكن إسناد أكثر من دور وفرع للموظف. ستتحقق الخوادم من صلاحية كل تعيين ونطاقه قبل الحفظ.');
     }
-
     let passwordSection = null;
     if (!self) {
       const pwForm = h('form', { class: 'row', onsubmit: (ev) => {

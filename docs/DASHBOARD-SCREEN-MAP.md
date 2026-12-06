@@ -13,7 +13,7 @@
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund` | Open/close cash session, collect payment, list payments, refund with reason | Implemented; allocation detail/action is not yet surfaced in UI |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=`, `GET /invoices/:id` | List branch invoices, view lines, totals, outstanding amount, allocations and credit notes | Implemented read-only |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
-| ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create branch, create/toggle plan, create/update/manage staff; branch-specific plan creation; role options respect owner/manager authority | Partial |
+| ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create branch, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
 
 ## Pagination contract
 

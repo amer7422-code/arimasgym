@@ -20,6 +20,14 @@ function fixtures() {
     homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
     balance: '15000.00', balanceCurrency: 'SDG', subscriptions: [],
   };
+  let staffRows = [{
+    id: 'staff-1', fullName: 'موظف متعدد الفروع', phone: '+249911111111', email: null, status: 'ACTIVE',
+    staffAssignments: [
+      { role: 'RECEPTIONIST', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } },
+      { role: 'TRAINER', branchId: 'branch-2', branch: { code: 'OMD1', name: 'أم درمان' } },
+    ],
+  }];
+  let savedAssignments = null;
   const invoice = {
     id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', branchId: 'branch-1',
     branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم' },
@@ -30,6 +38,7 @@ function fixtures() {
   };
   return {
     get member() { return member; },
+    get savedAssignments() { return savedAssignments; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -79,7 +88,19 @@ function fixtures() {
       if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
       if (path === '/payments') return json({ items: [], total: 0, page: 1, pageSize: 20 });
       if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
-      if (path === '/staff') return json([]);
+      if (path === '/staff' && method === 'GET') return json(staffRows);
+      if (path === '/staff/staff-1/assignments' && method === 'PUT') {
+        savedAssignments = JSON.parse(request.postData() || '{}').assignments;
+        staffRows = staffRows.map((staff) => staff.id === 'staff-1' ? {
+          ...staff,
+          staffAssignments: savedAssignments.map((assignment) => ({
+            role: assignment.role,
+            branchId: assignment.branchId,
+            branch: assignment.branchId ? branches.find((branch) => branch.id === assignment.branchId) : null,
+          })),
+        } : staff);
+        return json(staffRows[0]);
+      }
       return json({ message: `Unexpected mock request: ${method} ${path}` }, 404);
     },
   };
@@ -193,4 +214,34 @@ test('staff with an administrator-issued temporary password must change it befor
   await expect(page.locator('#login-error')).toContainText('تم تغيير كلمة المرور');
   expect(passwordChanged).toBe(true);
   expect(branchesRequested).toBe(false);
+});
+
+
+test('owner can add, remove and save multiple staff role/branch assignments', async ({ page }) => {
+  const data = fixtures();
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  const staffRow = page.locator('#view tr').filter({ hasText: 'موظف متعدد الفروع' });
+  await staffRow.getByRole('button', { name: 'تعديل' }).click();
+
+  const assignmentCard = page.locator('#view .card').filter({ has: page.getByRole('heading', { name: 'الأدوار والفروع' }) });
+  await expect(assignmentCard.locator('[data-assignment-row]')).toHaveCount(2);
+  await assignmentCard.getByRole('button', { name: 'إضافة دور وفرع' }).click();
+  await expect(assignmentCard.locator('[data-assignment-row]')).toHaveCount(3);
+
+  const added = assignmentCard.locator('[data-assignment-row]').nth(2);
+  await added.locator('select[name="role"]').selectOption('ACCOUNTANT');
+  await added.locator('select[name="branchId"]').selectOption('branch-1');
+  await assignmentCard.locator('[data-assignment-row]').nth(0).getByRole('button', { name: 'حذف' }).click();
+  await expect(assignmentCard.locator('[data-assignment-row]')).toHaveCount(2);
+
+  const responsePromise = page.waitForResponse((response) => response.url().endsWith('/staff/staff-1/assignments') && response.request().method() === 'PUT');
+  await assignmentCard.getByRole('button', { name: 'حفظ جميع التعيينات' }).click();
+  const response = await responsePromise;
+  expect(response.status()).toBe(200);
+  expect(data.savedAssignments).toEqual([
+    { role: 'TRAINER', branchId: 'branch-2' },
+    { role: 'ACCOUNTANT', branchId: 'branch-1' },
+  ]);
 });

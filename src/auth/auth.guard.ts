@@ -44,7 +44,7 @@ export class AuthGuard implements CanActivate {
         select: { id: true, status: true, user: { select: { status: true, sessionVersion: true } } },
       });
       if (!member || member.status !== 'ACTIVE' || !member.user || member.user.status !== 'ACTIVE') throw new UnauthorizedException();
-      if ((payload.sv ?? 0) !== member.user.sessionVersion) throw new UnauthorizedException();
+      if (typeof payload.sv !== 'number' || payload.sv !== member.user.sessionVersion) throw new UnauthorizedException();
       request.memberId = member.id;
       const store = currentStore();
       if (store) store.memberId = member.id;
@@ -57,7 +57,7 @@ export class AuthGuard implements CanActivate {
     });
     if (!user || user.status !== 'ACTIVE' || user.staffAssignments.length === 0) throw new UnauthorizedException();
 
-    if ((payload.sv ?? 0) !== user.sessionVersion) throw new UnauthorizedException();
+    if (typeof payload.sv !== 'number' || payload.sv !== user.sessionVersion) throw new UnauthorizedException();
 
     const allowPasswordChange = this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE, targets) === true;
     if (user.mustChangePassword && !allowPasswordChange) throw new ForbiddenException('Password change required');

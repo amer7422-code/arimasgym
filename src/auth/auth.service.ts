@@ -67,14 +67,14 @@ export class AuthService {
     return this.tokens.rotate(refreshToken, 'STAFF');
   }
 
-  // Changing the password ends every staff session of this user, including the current one.
+  // Changing the password ends every session for this identity, including the current one.
   async changePassword(staff: StaffContext, currentPassword: string, newPassword: string): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: staff.userId }, select: { passwordHash: true } });
     if (!(await verifyPassword(currentPassword, user.passwordHash ?? DUMMY_PASSWORD_HASH))) throw new UnauthorizedException();
     const passwordHash = await hashPassword(newPassword);
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: staff.userId }, data: { passwordHash, mustChangePassword: false, sessionVersion: { increment: 1 } } });
-      await this.tokens.revokeAllForUser(staff.userId, 'STAFF', tx);
+      await this.tokens.revokeAllForUser(staff.userId, undefined, tx);
       await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId, branchId: staff.branchScope.kind === 'some' ? staff.branchScope.branchIds[0] ?? null : null }, tx);
     });
   }

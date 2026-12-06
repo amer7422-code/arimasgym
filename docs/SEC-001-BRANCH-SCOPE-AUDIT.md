@@ -1,7 +1,7 @@
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  
-**Current baseline:** `main @ e4432b858beacea5cd7b410a1f8e47bbc2ddc673`  
+**Current baseline:** `main @ e2c699f6fb5435e2e207f6eb5d2832ac50ad8b5d`  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result
@@ -13,10 +13,9 @@ Six concrete branch-scope disclosure/write gaps have now been fixed across the p
 1. **Plan listing:** when `GET /plans` omitted `branchId`, branch-scoped staff previously received branch-specific plans from every branch. It now returns global plans plus plans for branches in the caller's scope. Explicit `branchId` is still checked.
 2. **Staff listing:** `GET /staff` previously filtered users by an in-scope assignment but returned every assignment for those users, exposing other-branch role/assignment details. Nested assignments are now filtered to the caller's branch scope.
 3. **Payment collection:** `POST /payments` previously checked the payment branch but did not check the member's home branch. A branch-scoped cashier could post a payment for a member outside their scope if they knew the member UUID. The service now returns 404 unless the member's home branch is in scope.
-6. **Debtor report ledger scope:** the debtor report filtered members by home branch but aggregated receivable journal lines from every branch. A manager could therefore see a member's balance movements posted in a branch outside the manager's scope. The query now filters both the member home branch and journal-entry branch to the caller's visible branches; OWNER retains all-branch results.
-5. **Cross-branch attendance disclosure:** a receptionist or kiosk could evaluate a member from another home branch, as required for shared-branch access, but denied decisions and the check-in history exposed that member's name, number and balance. Denied cross-branch decisions now retain the access result/reason while hiding member identity, balance and subscription details in both the immediate response and history. Allowed cross-branch access still returns the operational identity needed at the door.
 4. **Member statement:** `GET /members/:id/statement` previously checked only the member's home branch, then returned all receivable journal lines from every branch. It now returns only journal lines whose journal-entry branch is in the caller's scope; OWNER retains consolidated all-branch visibility. Each row includes `branchId` so the scope is explicit.
-
+5. **Cross-branch attendance disclosure:** a receptionist or kiosk could evaluate a member from another home branch, as required for shared-branch access, but denied decisions and the check-in history exposed that member's name, number and balance. Denied cross-branch decisions now retain the access result/reason while hiding member identity, balance and subscription details in both the immediate response and history. Allowed cross-branch access still returns the operational identity needed at the door.
+6. **Debtor report ledger scope:** the debtor report filtered members by home branch but aggregated receivable journal lines from every branch. A manager could therefore see a member's balance movements posted in a branch outside the manager's scope. The query now filters both the member home branch and journal-entry branch to the caller's visible branches; OWNER retains all-branch results.
 ## 2. Merged changes and verification
 
 | PR | Change | Result |
@@ -26,8 +25,7 @@ Six concrete branch-scope disclosure/write gaps have now been fixed across the p
 | [#22](https://github.com/amer7422-code/arimasgym/pull/22) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Merged as `dc8fd24c8e07c46f965fc1b67384d4b72be9b2ce`; CI run `47518077880` succeeded |
 | [#25](https://github.com/amer7422-code/arimasgym/pull/25) | Exact controller route access policy, fixed role matrix and branch-scope helper invariants | Merged as `d13354ec41ce4086e4e53e14f1935019ec57d5e8`; CI run `47604369589` succeeded |
 | [#26](https://github.com/amer7422-code/arimasgym/pull/26) | Cross-branch subscription read and cash-session list/close IDOR regressions | Merged as `3c1bfe09991e0fce95e338938c0f48c3b0700c76`; CI run `47604623638` succeeded |
-| SEC-001 reporting/attendance follow-up | Suppress denied cross-branch attendance identity and scope debtor balances to visible journal branches | Candidate branch `security/sec-001-attendance-disclosure-2026-12-06`; CI pending |
-| SEC-001 attendance follow-up | Suppress identity, balance and subscription details for denied cross-branch check-ins in immediate response and history | Candidate branch `security/sec-001-attendance-disclosure-2026-12-06`; CI pending |
+| [#28](https://github.com/amer7422-code/arimasgym/pull/28) | Suppress denied cross-branch attendance details in response/history and restrict debtor balances to visible journal branches | Open; CI pending |
 
 PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
@@ -44,7 +42,7 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 
 | Domain / endpoints | Current enforcement | Audit disposition |
 |---|---|---|
-| `POST/GET /check-ins` | `assertBranch` on branch; kiosk/reception permission | Scoped. Cross-branch member evaluation is an intentional access-control workflow; data returned to kiosk should remain minimal. |
+| `POST/GET /check-ins` | `assertBranch` on branch; kiosk/reception permission; denied cross-branch responses/history suppress member details | Scoped; allowed cross-branch identity is limited to door operations. |
 | `GET/POST /cash-sessions`, close | permission + branch assertion or resource `canAccessBranch` | Scoped. |
 | `GET/POST /payments`, detail, allocation, refund | permission + payment/member/subscription/invoice branch checks; linked subscription currency and invoice relationship are validated before writes | Scoped after PR #17 and this follow-up. |
 | `GET /invoices`, detail, allocation reversal | invoice/payment branch checks and query-scope filtering | Scoped. |

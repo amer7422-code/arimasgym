@@ -12,6 +12,7 @@ export const MEMBER_AUDIENCE = 'member';
 
 export interface AccessTokenPayload {
   sub: string;
+  staffAuthVersion?: number;
 }
 
 export interface TokenPair {
@@ -22,7 +23,7 @@ export interface TokenPair {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-type TokenDb = Pick<Prisma.TransactionClient, 'refreshToken' | 'staffAssignment' | 'member'>;
+type TokenDb = Pick<Prisma.TransactionClient, 'refreshToken' | 'staffAssignment' | 'member' | 'user'>;
 
 export function hashRefreshToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
@@ -141,7 +142,11 @@ export class TokensService {
   }
 
   private async issue(userId: string, audience: TokenAudience, familyId: string, db: TokenDb = this.prisma): Promise<TokenPair> {
-    const payload: AccessTokenPayload = { sub: userId };
+    const user = await db.user.findUnique({ where: { id: userId }, select: { staffAuthVersion: true } });
+    if (!user) throw new UnauthorizedException();
+    const payload: AccessTokenPayload = audience === 'STAFF'
+      ? { sub: userId, staffAuthVersion: user.staffAuthVersion }
+      : { sub: userId };
     const accessToken = await this.jwt.signAsync(payload, {
       audience: audience === 'STAFF' ? STAFF_AUDIENCE : MEMBER_AUDIENCE,
       expiresIn: this.env.accessTokenTtlSeconds,

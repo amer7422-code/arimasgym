@@ -78,3 +78,45 @@ tr.clickable:hover { background: #f0fdfa; }
   main { padding: .6rem; }
   .topbar { gap: .5rem; }
 }
+
+
+.invoice-print { display: none; }
+
+@media print {
+  @page { size: A4; margin: 14mm; }
+  html, body { background: #fff !important; color: #111 !important; }
+  body * { visibility: hidden !important; }
+  #invoice-print, #invoice-print * { visibility: visible !important; }
+  #invoice-print {
+    display: block !important;
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: #fff;
+    color: #111;
+    direction: rtl;
+    font-family: Tahoma, Arial, sans-serif;
+    font-size: 11pt;
+  }
+  #invoice-print h1 { font-size: 22pt; margin: 0 0 5mm; }
+  #invoice-print h2 { font-size: 16pt; margin: 0 0 3mm; }
+  #invoice-print h3 { margin: 7mm 0 3mm; font-size: 12pt; }
+  #invoice-print p { margin: 1.5mm 0; }
+  .invoice-print-header { display: flex; justify-content: space-between; gap: 12mm; padding-bottom: 6mm; border-bottom: 2px solid #222; }
+  .invoice-print-member { margin-top: 7mm; padding: 4mm; border: 1px solid #bbb; }
+  #invoice-print table { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: 10pt; }
+  #invoice-print th, #invoice-print td { border: 1px solid #bbb; padding: 2.5mm; color: #111; }
+  #invoice-print th { background: #f1f1f1 !important; print-color-adjust: exact; }
+  #invoice-print .invoice-print-totals { width: min(100%, 95mm); margin-inline-start: auto; margin-top: 7mm; }
+  #invoice-print .invoice-print-totals th { text-align: start; }
+  #invoice-print .invoice-print-totals td { text-align: end; white-space: nowrap; }
+  #invoice-print .invoice-print-grand-total th,
+  #invoice-print .invoice-print-grand-total td { font-weight: 700; font-size: 12pt; border-top: 2px solid #222; }
+  #invoice-print .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: embed; }
+  #invoice-print .invoice-print-note { margin-top: 14mm; padding-top: 3mm; border-top: 1px solid #bbb; color: #555; font-size: 9pt; }
+  .no-print { display: none !important; }
+}

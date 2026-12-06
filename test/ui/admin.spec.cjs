@@ -54,7 +54,17 @@ function fixtures() {
         id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
         roles: ['OWNER'], permissions,
       });
-      if (path === '/branches' && method === 'GET') return json(branches);
+      if (path === '/branches' && method === 'GET') {
+        const includeInactive = url.searchParams.get('includeInactive') === 'true';
+        return json(branches.filter((branch) => includeInactive || branch.isActive));
+      }
+      if (path.startsWith('/branches/') && method === 'PATCH') {
+        const branchId = path.split('/').pop();
+        const target = branches.find((branch) => branch.id === branchId);
+        if (!target) return json({ message: 'Not found' }, 404);
+        Object.assign(target, JSON.parse(request.postData() || '{}'));
+        return json(target);
+      }
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') return json({
         total: 1, page: 1, pageSize: 50,
@@ -157,6 +167,37 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await transfer.getByRole('button', { name: 'تأكيد النقل' }).click();
   expect(data.member.homeBranch.name).toBe('أم درمان');
   await expect(page.locator('#view')).toContainText('أم درمان');
+});
+
+test('owner can edit branch details and deactivate/reactivate a branch', async ({ page }) => {
+  const data = fixtures();
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+
+  const branchRow = page.locator('#view tr').filter({ hasText: 'OMD1' }).first();
+  await branchRow.getByRole('button', { name: 'تعديل' }).click();
+  const editor = page.locator('#view tr').filter({ has: page.getByRole('button', { name: 'حفظ' }) });
+  await editor.locator('input[name="name"]').fill('أم درمان - محدث');
+  await editor.locator('input[name="address"]').fill('شارع النيل');
+  await editor.locator('input[name="phone"]').fill('+249900000099');
+  await editor.locator('select[name="isActive"]').selectOption('false');
+
+  const deactivate = page.waitForResponse((response) => response.url().endsWith('/branches/branch-2') && response.request().method() === 'PATCH');
+  await editor.getByRole('button', { name: 'حفظ' }).click();
+  expect((await deactivate).status()).toBe(200);
+  await expect(page.locator('#view')).toContainText('أم درمان - محدث');
+  await expect(page.locator('#view')).toContainText('معطّل');
+  await expect(page.locator('#branch-select option[value="branch-2"]')).toHaveCount(0);
+
+  const updatedRow = page.locator('#view tr').filter({ hasText: 'OMD1' }).first();
+  await updatedRow.getByRole('button', { name: 'تعديل' }).click();
+  const reactivateEditor = page.locator('#view tr').filter({ has: page.getByRole('button', { name: 'حفظ' }) });
+  await reactivateEditor.locator('select[name="isActive"]').selectOption('true');
+  const reactivate = page.waitForResponse((response) => response.url().endsWith('/branches/branch-2') && response.request().method() === 'PATCH');
+  await reactivateEditor.getByRole('button', { name: 'حفظ' }).click();
+  expect((await reactivate).status()).toBe(200);
+  await expect(page.locator('#branch-select option[value="branch-2"]')).toHaveCount(1);
 });
 
 test('invoice tab lists invoices and displays allocation details', async ({ page }) => {

@@ -45,13 +45,13 @@
 | ADM-006 | List staff | `staff.manage` | `GET /staff` | branch scope | Nested assignments limited to caller's branches | Implemented |
 | ADM-007 | Create staff | `staff.manage` | `POST /staff` | name, phone, password, role, branch | Server validates grantable role/scope | Implemented |
 | ADM-008 | Edit staff profile | `staff.manage` | `PATCH /staff/:id` | name, phone, email | Refresh admin list | Implemented |
-| ADM-009 | Change staff assignment | `staff.manage` | `PUT /staff/:id/assignments` | one role + branch in current UI | Backend enforces grantability | Partial; multi-assignment editor is not supported |
+| ADM-009 | Change staff assignments | `staff.manage` | `PUT /staff/:id/assignments` | one or more role/branch pairs; duplicate pairs rejected client-side and all scope/grantability revalidated server-side | Explicit confirmation; refresh staff list | Implemented — multi-assignment editor
 | ADM-010 | Enable / disable staff | `staff.manage` | `POST /staff/:id/enable`, `POST /staff/:id/disable` | staff ID | Refresh admin list | Implemented |
-| ADM-011 | Reset staff password | `staff.manage` | `POST /staff/:id/password` | new password | Server response | Implemented |
+| ADM-011 | Reset staff password | `staff.manage` | `POST /staff/:id/password` | new temporary password | Must-change flag, session-version increment and refresh-session revocation; staff can only access `/auth/me` and `/auth/password` until changed | Implemented
 
 ## List pagination
 
-The member list already uses server pagination. Leads, payments, invoices, check-ins, cash sessions and audit logs now use the shared `{items,total,page,pageSize}` contract with a maximum page size of 100. The Dashboard provides previous/next navigation for the interactive list screens; audit logs are API-only at present.
+The member list already uses server pagination. Leads, payments, invoices, check-ins, cash sessions and audit logs use the shared `{items,total,page,pageSize}` contract with a maximum page size of 100. The Dashboard provides previous/next navigation for the interactive list screens; audit logs are API-only at present.
 
 ## Global interaction rules
 

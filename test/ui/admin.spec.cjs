@@ -165,9 +165,9 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await expect(page.locator('#view')).toContainText('عضو بعد التعديل');
 
   await page.getByRole('button', { name: 'كشف الحساب' }).click();
-  await expect(page.locator('#view')).toContainText('SDG');
-  await expect(page.locator('#view')).toContainText('USD');
-  await expect(page.locator('#view table thead')).toContainText('العملة');
+  await expect(page.locator('#view table.member-statement')).toContainText('SDG');
+  await expect(page.locator('#view table.member-statement')).toContainText('USD');
+  await expect(page.locator('#view table.member-statement thead')).toContainText('العملة');
 
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();

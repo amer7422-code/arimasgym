@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase } from './helpers';
@@ -36,6 +38,7 @@ describe('staff auth and branch scope (e2e)', () => {
     });
     ids.owner = owner.id;
     ids.manager = manager.id;
+    await prisma.member.create({ data: { fullName: 'Manager Member Identity', phone: '+249900000002', homeBranchId: b1.id, userId: manager.id } });
     await prisma.user.create({
       data: { phone: '+249900000003', passwordHash, status: 'DISABLED', staffAssignments: { create: { role: 'RECEPTIONIST', branchId: b1.id } } },
     });
@@ -93,6 +96,11 @@ describe('staff auth and branch scope (e2e)', () => {
       { audience: 'staff', expiresIn: 600 },
     );
     await http().get('/auth/me').set('Authorization', `Bearer ${forged}`).expect(401);
+    const jwt = app.get(JwtService);
+    const legacyStaffToken = await jwt.signAsync({ sub: ids.owner }, { audience: 'staff', expiresIn: 600 });
+    await http().get('/auth/me').set('Authorization', `Bearer ${legacyStaffToken}`).expect(401);
+    const legacyMemberToken = await jwt.signAsync({ sub: ids.manager }, { audience: 'member', expiresIn: 600 });
+    await http().get('/member/me').set('Authorization', `Bearer ${legacyMemberToken}`).expect(401);
   });
 
   it('GET /auth/me returns roles and scope', async () => {
@@ -156,6 +164,62 @@ describe('staff auth and branch scope (e2e)', () => {
     await http().post('/auth/refresh').send({ refreshToken: managerRefresh }).expect(401);
     expect(await prisma.refreshToken.count({ where: { userId: ids.manager, revokedAt: null } })).toBe(0);
     await http().post('/auth/logout').send({ refreshToken: 'unknown-token-value-xxxxxxxx' }).expect(204);
+  });
+
+  it('rejects expired refresh tokens and refresh-token audience confusion without mutation', async () => {
+    const wrongAudienceToken = 'staff-refresh-token-for-member-audience-check-0001';
+    const wrongAudience = await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(wrongAudienceToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await http().post('/member/auth/refresh').send({ refreshToken: wrongAudienceToken }).expect(401);
+    const unchangedAudience = await prisma.refreshToken.findUniqueOrThrow({ where: { id: wrongAudience.id } });
+    expect(unchangedAudience.rotatedAt).toBeNull();
+    expect(unchangedAudience.revokedAt).toBeNull();
+
+    const expiredToken = 'expired-staff-refresh-token-for-expiry-check-0001';
+    const expired = await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(expiredToken),
+        expiresAt: new Date(Date.now() - 1_000),
+      },
+    });
+    await http().post('/auth/refresh').send({ refreshToken: expiredToken }).expect(401);
+    const unchangedExpired = await prisma.refreshToken.findUniqueOrThrow({ where: { id: expired.id } });
+    expect(unchangedExpired.rotatedAt).toBeNull();
+    expect(unchangedExpired.revokedAt).toBeNull();
+  });
+
+  it('allows only one concurrent refresh rotation and revokes the family on replay', async () => {
+    const rawToken = 'concurrent-staff-refresh-token-for-race-test-0001';
+    const familyId = randomUUID();
+    await prisma.refreshToken.create({
+      data: {
+        userId: ids.owner,
+        audience: 'STAFF',
+        familyId,
+        tokenHash: hashRefreshToken(rawToken),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    const responses = await Promise.all([
+      http().post('/auth/refresh').send({ refreshToken: rawToken }),
+      http().post('/auth/refresh').send({ refreshToken: rawToken }),
+    ]);
+    expect(responses.map((response) => response.status).sort()).toEqual([200, 401]);
+    const winner = responses.find((response) => response.status === 200);
+    expect(winner?.body.refreshToken).toEqual(expect.any(String));
+    await http().post('/auth/refresh').send({ refreshToken: winner?.body.refreshToken }).expect(401);
+    expect(await prisma.refreshToken.count({ where: { familyId, revokedAt: null } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'REFRESH_TOKEN_REUSED', entityId: ids.owner } })).toBeGreaterThanOrEqual(2);
   });
 
   it('disabling a user blocks their existing access token at once', async () => {

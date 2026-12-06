@@ -12,7 +12,7 @@
 - If startDate is omitted, the service schedules the new subscription for the day after the latest non-cancelled current/future subscription ends.
 - If startDate is supplied, it is an explicit scheduled start date and must not overlap another non-cancelled subscription for the same member.
 - Cancelled subscriptions do not block a new sale.
-- An active frozen subscription blocks a new sale until it is unfrozen or cancelled. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
+- Any subscription whose stored status is FROZEN blocks a new sale until it is unfrozen or cancelled, even if its stored end date has passed; unfreezing may still extend that date. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
 - A new sale is charged and invoiced once; renewal does not create a separate billing path.
 
 ## 2. Concurrency and overlap

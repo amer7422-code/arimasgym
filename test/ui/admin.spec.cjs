@@ -30,6 +30,7 @@ function fixtures() {
   let savedAssignments = null;
   let paymentAllocationCreated = false;
   let auditRequest = null;
+  let trialBalanceRequest = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -64,6 +65,7 @@ function fixtures() {
     get savedAssignments() { return savedAssignments; },
     get paymentAllocationCreated() { return paymentAllocationCreated; },
     get auditRequest() { return auditRequest; },
+    get trialBalanceRequest() { return trialBalanceRequest; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -158,6 +160,17 @@ function fixtures() {
       });
       if (path === '/reports/summary') return json({ total: null, branches: [] });
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
+      if (path === '/reports/trial-balance' && method === 'GET') {
+        trialBalanceRequest = Object.fromEntries(url.searchParams.entries());
+        return json([{
+          branch: 'KRT1',
+          lines: [
+            { account: '1100', debit: '15000.00', credit: '0.00' },
+            { account: '4100', debit: '0.00', credit: '15000.00' },
+          ],
+          totalDebit: '15000.00', totalCredit: '15000.00', balanced: true,
+        }]);
+      }
       if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
 
       if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
@@ -425,4 +438,20 @@ test('owner can filter, paginate and safely inspect branch-scoped audit logs', a
   const payload = page.locator('#audit-detail pre');
   await expect(payload).toContainText('<img src=x onerror=alert(1)>');
   await expect(payload).toBeVisible();
+});
+
+
+test('owner can view the selected branch trial balance and its debit-credit status', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'التقارير' }).click();
+
+  const panel = page.locator('#view .card').filter({ has: page.getByRole('heading', { name: 'ميزان المراجعة' }) });
+  await expect(panel).toContainText('الفرع: الخرطوم');
+  await expect(panel).toContainText('العملة: SDG');
+  await expect(panel).toContainText('1100');
+  await expect(panel).toContainText('4100');
+  await expect(panel).toContainText('15,000.00');
+  await expect(panel.getByRole('status')).toContainText('متوازن');
+  expect(data.trialBalanceRequest).toEqual({ branchId: 'branch-1' });
 });

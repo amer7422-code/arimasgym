@@ -107,13 +107,13 @@ flowchart TD
 **Acceptance:** sensitive business mutations and their audit rows commit/rollback together; authentication/session state, OTP consumption and token issuance are atomic; every event records actor, role, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective. Verified by PR #27 and CI run `47605708538`.
 
 ## SEC-004 — Authentication/session hardening and recovery decisions
-**Priority:** P1 · **Status:** PARTIAL  
+**Priority:** P1 · **Status:** IN PROGRESS — forced password-change and immediate session-version revocation implemented; MFA/recovery decisions recorded; CI pending  
 **Dependencies:** SEC-002  
-**Files:** `src/auth/*`, `prisma/schema.prisma`, `src/config/*`, auth tests  
+**Files:** `src/auth/*`, `src/org/org.service.ts`, `prisma/schema.prisma`, `prisma/migrations/20261206100000_staff_password_change_required/`, `admin/app.js`, `docs/SEC-004-AUTH-SESSION-DECISION.md`, auth tests  
 **APIs:** existing `/auth/*`; future password recovery/MFA only after ADR  
 **Screens:** login, password change, session-expired states  
-**Tests:** throttling, refresh rotation, token reuse, disabled user, audience confusion, expiry, logout  
-**Acceptance:** existing security guarantees remain tested; MFA/password recovery scope is decided explicitly; no untested authentication changes.
+**Tests:** throttling, refresh rotation/reuse, disabled user, audience confusion, forced password change, immediate session-version invalidation, logout, migration safety  
+**Acceptance:** administrator reset forces a password change; old staff/member access and refresh sessions are invalidated; only /auth/me and /auth/password are available until change; MFA/recovery decision is explicit; no insecure self-service recovery is exposed. MFA and provider integration remain release gates.
 
 ---
 

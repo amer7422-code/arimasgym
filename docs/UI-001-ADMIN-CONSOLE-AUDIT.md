@@ -25,7 +25,7 @@ PR #19 CI run `47511868997` passed:
 - Prisma validation and empty PostgreSQL 16 migration
 - schema/migration diff and single-gym tenant-column guard
 - lint, typecheck, build, unit and backend E2E tests
-- Playwright browser tests for member edit/transfer and invoice list/detail
+- Playwright browser tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal
 
 ## Additional delivery
 

@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 3103fca517be0ab88ad8dca77f4c5070b5b15a90`  
+**Baseline:** `main @ 2b31395ee432102c6f808184befb38a3d9893802`  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 
@@ -39,7 +39,7 @@
 | AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in this branch; browser test pending CI |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
-| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
+| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |\n| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status; UI candidate in this PR | Implemented in backend; UI in this PR |
 | IMP-001 | Dry-run member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=true | Display preview/errors | Implemented |
 | IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
 | ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
@@ -57,7 +57,7 @@
 
 ## List pagination
 
-The member list already uses server pagination. Leads, payments, invoices, check-ins, cash sessions and audit logs use the shared `{items,total,page,pageSize}` contract with a maximum page size of 100. The Dashboard provides previous/next navigation for the interactive list screens; audit logs are API-only at present.
+The member list already uses server pagination. Leads, payments, invoices, check-ins, cash sessions and audit logs use the shared `{items,total,page,pageSize}` contract with a maximum page size of 100. The Dashboard provides previous/next navigation for the interactive list screens, including the branch-scoped audit log viewer.
 
 ## Global interaction rules
 
@@ -66,4 +66,4 @@ The member list already uses server pagination. Leads, payments, invoices, check
 3. Sensitive operations require explicit confirmation or reason capture (member transfer, subscription cancellation, refund).
 4. A denied permission or out-of-scope resource must display the server error; hiding a button is not authorization.
 5. Empty, loading, validation, network, unauthorized and server-error states must be added to the browser suite as each screen is completed.
-6. Payment detail, manual allocation and allocation reversal were merged in PR #37. The audit log viewer is read-only and uses the backend's existing `audit.read` permission and branch filter. Invoice printing is implemented in the current branch using the existing immutable invoice read API; manual invoice issue and credit-note issue remain unimplemented because their backend contracts are absent. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.
+6. Payment detail, manual allocation and allocation reversal were merged in PR #37. The audit log viewer is read-only and uses the backend's existing `audit.read` permission and branch filter. Invoice printing is implemented in main using the existing immutable invoice read API; manual invoice issue and credit-note issue remain unimplemented because their backend contracts are absent. The trial-balance UI is added in the current PR using the existing branch-scoped report API. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.

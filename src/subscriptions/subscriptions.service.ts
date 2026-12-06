@@ -269,13 +269,25 @@ export class SubscriptionsService {
       const open = await tx.subscriptionFreeze.findFirst({ where: { subscriptionId: id, endDate: null }, orderBy: { createdAt: 'desc' } });
       const frozenDays = open ? Math.max(0, daysBetween(fromDbDate(open.startDate), today)) : 0;
       const credited = Math.min(frozenDays, Math.max(0, current.maxFreezeDays - current.frozenDaysUsed));
+      const proposedEndDate = addDays(fromDbDate(current.endDate), credited);
+      const overlap = await tx.subscription.findFirst({
+        where: {
+          memberId: current.memberId,
+          id: { not: id },
+          status: { not: 'CANCELLED' },
+          startDate: { lte: toDbDate(proposedEndDate) },
+          endDate: { gte: current.endDate },
+        },
+        select: { id: true },
+      });
+      if (overlap) throw new ConflictException('Unfreezing would overlap another subscription; cancel or reschedule it first');
       if (open) await tx.subscriptionFreeze.update({ where: { id: open.id }, data: { endDate: toDbDate(today) } });
       const changed = await tx.subscription.updateMany({
         where: { id, status: 'FROZEN' },
         data: {
           status: 'ACTIVE',
           frozenDaysUsed: { increment: credited },
-          endDate: toDbDate(addDays(fromDbDate(current.endDate), credited)),
+          endDate: toDbDate(proposedEndDate),
         },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');

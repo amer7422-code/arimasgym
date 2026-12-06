@@ -12,6 +12,7 @@
 | ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, collect/refund payment, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation | Implemented for current API surface; allocation UI merged in PR #37 |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | Read/detail/print implemented in this branch; issue and credit-note issue remain unavailable |
+| ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | Implemented in this branch; browser verification pending CI |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=` | View selected-branch KPIs, expiring subscriptions and debtors | Implemented |
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
 
@@ -46,7 +47,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation.
 - Staff editor does not support editing a multi-branch assignment set in one operation.
-- Trial balance and audit-log screens are not present.
+- Trial-balance screen is not present; the audit-log screen is implemented in this branch and remains read-only with backend-enforced branch scope.
 - Member app and staff app are not implemented as Flutter applications.
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
 - Full empty/loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification.

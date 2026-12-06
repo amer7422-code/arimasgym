@@ -75,6 +75,10 @@ function fixtures() {
         }],
       });
       if (path === '/members/member-1' && method === 'GET') return json(member);
+      if (path === '/members/member-1/statement' && method === 'GET') return json([
+        { postedAt: '2026-12-05T08:00:00.000Z', memo: 'SDG sale', sourceType: 'SUBSCRIPTION_SALE', charge: '15000.00', credit: '0.00', balance: '15000.00', currency: 'SDG' },
+        { postedAt: '2026-12-05T09:00:00.000Z', memo: 'USD adjustment', sourceType: 'ADJUSTMENT', charge: '0.00', credit: '5.00', balance: '5.00', currency: 'USD' },
+      ]);
       if (path === '/members/member-1' && method === 'PATCH') {
         member = { ...member, ...JSON.parse(request.postData() || '{}') };
         return json(member);
@@ -159,6 +163,11 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   const saved = await patchResponse;
   expect(saved.status()).toBe(200);
   await expect(page.locator('#view')).toContainText('عضو بعد التعديل');
+
+  await page.getByRole('button', { name: 'كشف الحساب' }).click();
+  await expect(page.locator('#view')).toContainText('SDG');
+  await expect(page.locator('#view')).toContainText('USD');
+  await expect(page.locator('#view table thead')).toContainText('العملة');
 
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();

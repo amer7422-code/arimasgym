@@ -556,6 +556,58 @@
           });
         } }, h('label', {}, 'النقد المعدود', h('input', { name: 'countedCash', required: true, inputmode: 'decimal' })), h('label', {}, 'ملاحظة', h('input', { name: 'note' })), h('button', { type: 'submit' }, 'إغلاق وجرد')));
     }
+    const paymentDetail = h('div');
+    async function showPayment(id) {
+      const payment = await api('GET', `/payments/${id}`);
+      let openInvoices = [];
+      if (payment.kind === 'PAYMENT' && payment.unallocatedAmount !== '0.00' && can('payment.allocate') && can('invoice.read')) {
+        const result = await api('GET', `/invoices?memberId=${payment.memberId}&page=1&pageSize=100`);
+        openInvoices = result.items.filter((invoice) => invoice.currency === payment.currency && invoice.outstanding !== '0.00');
+      }
+      const allocationRows = payment.allocations.map((allocation) => h('tr', {},
+        h('td', {}, allocation.invoiceNo),
+        h('td', {}, money(allocation.amount), ` ${allocation.currency}`),
+        h('td', {}, can('payment.allocate') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
+          if (!window.confirm(`فك تخصيص ${allocation.amount} ${allocation.currency} من الفاتورة ${allocation.invoiceNo}؟`)) return;
+          busy(ev.target, async () => {
+            await api('POST', `/payment-allocations/${allocation.id}/reverse`, {}, { idempotent: newKey() });
+            toast('تم فك التخصيص');
+            await showPayment(id);
+            await loadPayments(paymentPage);
+          });
+        } }, 'فك التخصيص') : '')));
+      const refundRows = payment.refunds.map((refund) => h('li', {}, `${refund.receiptNo} — ${refund.amount} ${refund.currency}`));
+      const allocateForm = openInvoices.length ? h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        const invoiceId = formData(ev.target).invoiceId;
+        if (!invoiceId) return;
+        busy(ev.submitter, async () => {
+          await api('POST', `/payments/${id}/allocations`, { invoiceId }, { idempotent: newKey() });
+          toast('تم تخصيص الدفعة للفاتورة');
+          await showPayment(id);
+          await loadPayments(paymentPage);
+        });
+      } },
+        h('label', {}, 'الفاتورة المفتوحة', h('select', { name: 'invoiceId', required: true },
+          openInvoices.map((invoice) => h('option', { value: invoice.id }, `${invoice.invoiceNo} — متبقي ${invoice.outstanding} ${invoice.currency}`)))),
+        h('button', { type: 'submit' }, 'تخصيص الدفعة')) : null;
+      paymentDetail.replaceChildren(h('div', { class: 'card stack' },
+        h('div', { class: 'row' }, h('h2', {}, `تفاصيل الإيصال ${payment.receiptNo}`),
+          h('button', { type: 'button', class: 'ghost', onclick: () => paymentDetail.replaceChildren() }, 'إغلاق')),
+        h('p', {}, `العضو: ${payment.member?.memberNo ?? ''} — ${payment.member?.fullName ?? ''} · ${payment.branch?.name ?? ''}`),
+        h('p', {}, 'المبلغ: ', money(payment.amount), ` ${payment.currency} · الطريقة: ${payment.method}`),
+        h('p', {}, 'الرصيد غير المخصص: ', money(payment.unallocatedAmount), ` ${payment.unallocatedCurrency}`),
+        h('h3', {}, 'التخصيصات الحالية'),
+        payment.allocations.length ? h('table', {},
+          h('thead', {}, h('tr', {}, h('th', {}, 'الفاتورة'), h('th', {}, 'المبلغ'), h('th', {}, 'الإجراء'))),
+          h('tbody', {}, allocationRows)) : h('p', { class: 'muted' }, 'لا توجد تخصيصات فعالة'),
+        allocateForm,
+        openInvoices.length === 0 && payment.unallocatedAmount !== '0.00' ? h('p', { class: 'muted' }, 'لا توجد فاتورة مفتوحة بنفس العضو والعملة ضمن نطاق صلاحياتك؛ يبقى المبلغ رصيداً دائناً غير مخصص') : null,
+        h('h3', {}, 'الاستردادات'),
+        refundRows.length ? h('ul', {}, refundRows) : h('p', { class: 'muted' }, 'لا توجد استردادات')));
+      paymentDetail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
     let paymentPage = 1;
     async function loadPayments(page = paymentPage) {
       const data = await api('GET', `/payments?branchId=${state.branchId}&from=${today()}&to=${today()}&page=${page}&pageSize=20`);
@@ -566,17 +618,19 @@
         h('tbody', {}, data.items.map((p) => h('tr', {},
           h('td', { class: 'num' }, p.receiptNo), h('td', {}, fmtTime(p.paidAt)), h('td', {}, p.member ? `${p.member.memberNo} ${p.member.fullName}` : ''),
           h('td', {}, p.kind === 'REFUND' ? h('span', { class: 'badge bad' }, 'استرداد') : 'دفعة'), h('td', {}, p.method), h('td', {}, money(p.amount)),
-          h('td', {}, p.kind === 'PAYMENT' && can('payment.refund') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
-            const amount = prompt('مبلغ الاسترداد', p.amount);
-            if (!amount) return;
-            const reason = prompt('السبب');
-            if (!reason || reason.trim().length < 2) return;
-            busy(ev.target, async () => {
-              await api('POST', `/payments/${p.id}/refund`, { amount, reason: reason.trim() }, { idempotent: newKey() });
-              toast('تم الاسترداد');
-              await loadPayments(paymentPage); await loadSession();
-            });
-          } }, 'استرداد') : '')))));
+          h('td', {}, h('div', { class: 'row' },
+            p.kind === 'PAYMENT' && can('payment.collect') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => showPayment(p.id)) }, 'تفاصيل') : null,
+            p.kind === 'PAYMENT' && can('payment.refund') ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
+              const amount = prompt('مبلغ الاسترداد', p.amount);
+              if (!amount) return;
+              const reason = prompt('السبب');
+              if (!reason || reason.trim().length < 2) return;
+              busy(ev.target, async () => {
+                await api('POST', `/payments/${p.id}/refund`, { amount, reason: reason.trim() }, { idempotent: newKey() });
+                toast('تم الاسترداد');
+                await loadPayments(paymentPage); await loadSession();
+              });
+            } }, 'استرداد') : null))))));
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages} · ${data.total} حركة`),
         data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => loadPayments(data.page - 1)) }, 'السابق') : null,
@@ -584,7 +638,7 @@
       payList.replaceChildren(table, pager);
     }
     await Promise.all([loadSession(), loadPayments()]);
-    return h('div', { class: 'stack' }, box, h('div', { class: 'card' }, h('h2', {}, 'مدفوعات اليوم'), payList));
+    return h('div', { class: 'stack' }, box, h('div', { class: 'card stack' }, h('h2', {}, 'مدفوعات اليوم'), payList, paymentDetail));
   }
 
   // ---------- Invoices ----------

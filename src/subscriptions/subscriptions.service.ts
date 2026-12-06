@@ -115,9 +115,8 @@ export class SubscriptionsService {
   async sell(staff: StaffContext, dto: SellSubscriptionDto) {
     assertBranch(staff, dto.branchId);
     return this.prisma.$transaction(async (tx) => {
-      // Serialize subscription sales per member so two distinct idempotency keys
-      // cannot concurrently create overlapping entitlement periods.
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${dto.memberId} AS uuid) FOR UPDATE`);
+      // Serialize all subscription lifecycle writes per member.
+      await this.lockMember(tx, dto.memberId);
       const [member, plan, branch] = await Promise.all([
         tx.member.findUnique({ where: { id: dto.memberId } }),
         tx.plan.findUnique({ where: { id: dto.planId }, include: { allowedBranches: true } }),
@@ -233,55 +232,70 @@ export class SubscriptionsService {
 
   async freeze(staff: StaffContext, id: string, reason?: string) {
     const { sub, tz } = await this.load(staff, id);
-    const today = todayIn(tz);
-    const state = subscriptionState(sub, today);
-    if (state !== 'ACTIVE') throw new ConflictException(`Only an active subscription can be frozen (it is ${state})`);
-    if (sub.frozenDaysUsed >= sub.maxFreezeDays) throw new ConflictException('No freeze days left on this subscription');
     const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException();
+      const today = todayIn(tz);
+      const state = subscriptionState(current, today);
+      if (state !== 'ACTIVE') throw new ConflictException(`Only an active subscription can be frozen (it is ${state})`);
+      if (current.frozenDaysUsed >= current.maxFreezeDays) throw new ConflictException('No freeze days left on this subscription');
+
+      // Freezing extends the current end date on unfreeze. Do not allow it to
+      // move into a later subscription that has already been sold.
+      const later = await tx.subscription.findFirst({
+        where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, startDate: { gt: current.endDate } },
+        select: { id: true },
+      });
+      if (later) throw new ConflictException('Cannot freeze while a later subscription is already scheduled');
+
       const changed = await tx.subscription.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'FROZEN' } });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(today), reason, createdById: staff.userId } });
-      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
+      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason } }, tx);
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
-    return this.view(updated, today);
+    return this.view(updated, todayIn(tz));
   }
 
-  // The end date moves by the frozen days, capped at the plan's freeze allowance.
+  // The end date moves by the frozen days, capped at the subscription's remaining allowance.
   async unfreeze(staff: StaffContext, id: string) {
     const { sub, tz } = await this.load(staff, id);
-    if (sub.status !== 'FROZEN') throw new ConflictException('Subscription is not frozen');
-    const today = todayIn(tz);
     const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current || current.status !== 'FROZEN') throw new ConflictException('Subscription is not frozen');
+      const today = todayIn(tz);
       const open = await tx.subscriptionFreeze.findFirst({ where: { subscriptionId: id, endDate: null }, orderBy: { createdAt: 'desc' } });
       const frozenDays = open ? Math.max(0, daysBetween(fromDbDate(open.startDate), today)) : 0;
-      const credited = Math.min(frozenDays, Math.max(0, sub.maxFreezeDays - sub.frozenDaysUsed));
+      const credited = Math.min(frozenDays, Math.max(0, current.maxFreezeDays - current.frozenDaysUsed));
       if (open) await tx.subscriptionFreeze.update({ where: { id: open.id }, data: { endDate: toDbDate(today) } });
       const changed = await tx.subscription.updateMany({
         where: { id, status: 'FROZEN' },
         data: {
           status: 'ACTIVE',
           frozenDaysUsed: { increment: credited },
-          endDate: toDbDate(addDays(fromDbDate(sub.endDate), credited)),
+          endDate: toDbDate(addDays(fromDbDate(current.endDate), credited)),
         },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       await this.audit.record(
-        { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { frozenDays, credited } },
+        { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { frozenDays, credited } },
         tx,
       );
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
-    return this.view(updated, today);
+    return this.view(updated, todayIn(tz));
   }
 
   // Cancelling reverses the sale charge. Money already paid stays as member credit
   // and is returned through a refund, so cash and the ledger stay traceable.
   async cancel(staff: StaffContext, id: string, reason: string) {
     const { sub, tz } = await this.load(staff, id);
-    if (sub.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
-    const today = todayIn(tz);
     const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current || current.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
       const changed = await tx.subscription.updateMany({
         where: { id, status: { not: 'CANCELLED' } },
         data: { status: 'CANCELLED', cancelledAt: new Date() },
@@ -292,10 +306,14 @@ export class SubscriptionsService {
         const sale = await tx.journalEntry.findFirst({ where: { sourceType: 'SUBSCRIPTION_SALE', sourceId: id, reversedBy: { is: null } } });
         if (sale) await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
       }
-      await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: sub.soldAtBranchId, data: { reason } }, tx);
+      await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason } }, tx);
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
-    return { ...this.view(updated, today), balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };
+    return { ...this.view(updated, todayIn(tz)), balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };
+  }
+
+  private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${memberId} AS uuid) FOR UPDATE`);
   }
 
   private async load(staff: StaffContext, id: string) {

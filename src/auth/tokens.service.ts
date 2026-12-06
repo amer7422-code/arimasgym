@@ -12,7 +12,7 @@ export const MEMBER_AUDIENCE = 'member';
 
 export interface AccessTokenPayload {
   sub: string;
-  staffAuthVersion?: number;
+  authVersion: number;
 }
 
 export interface TokenPair {
@@ -142,11 +142,9 @@ export class TokensService {
   }
 
   private async issue(userId: string, audience: TokenAudience, familyId: string, db: TokenDb = this.prisma): Promise<TokenPair> {
-    const user = await db.user.findUnique({ where: { id: userId }, select: { staffAuthVersion: true } });
+    const user = await db.user.findUnique({ where: { id: userId }, select: { authVersion: true } });
     if (!user) throw new UnauthorizedException();
-    const payload: AccessTokenPayload = audience === 'STAFF'
-      ? { sub: userId, staffAuthVersion: user.staffAuthVersion }
-      : { sub: userId };
+    const payload: AccessTokenPayload = { sub: userId, authVersion: user.authVersion };
     const accessToken = await this.jwt.signAsync(payload, {
       audience: audience === 'STAFF' ? STAFF_AUDIENCE : MEMBER_AUDIENCE,
       expiresIn: this.env.accessTokenTtlSeconds,

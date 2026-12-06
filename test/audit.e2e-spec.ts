@@ -1,0 +1,145 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuditService } from '../src/audit/audit.service';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, PASSWORD, resetDatabase, staffWithToken } from './helpers';
+
+describe('audit and mutation atomicity (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let audit: AuditService;
+  let ownerToken = '';
+  let branchId = '';
+
+  const http = () => request(app.getHttpServer());
+  const as = (token = ownerToken) => ({
+    get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
+    post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
+    patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+  });
+
+  async function expectAuditFailureRollback(action: () => Promise<unknown>) {
+    const spy = jest.spyOn(audit, 'record').mockRejectedValueOnce(new Error('audit store unavailable'));
+    try {
+      await action();
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    audit = app.get(AuditService);
+    const owner = await staffWithToken(app, prisma, '+249900000001', [{ role: 'OWNER' }]);
+    ownerToken = owner.token;
+    const branch = await prisma.branch.create({ data: { code: 'AUD1', name: 'Audit test branch' } });
+    branchId = branch.id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('rolls back branch creation when its audit row cannot be written', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/branches', { code: 'AUD2', name: 'Must roll back' });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.branch.count({ where: { code: 'AUD2' } })).toBe(0);
+  });
+
+  it('rolls back staff account and assignments when the audit write fails', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/staff', {
+        fullName: 'Rollback Staff',
+        phone: '+249911000001',
+        password: PASSWORD,
+        assignments: [{ role: 'RECEPTIONIST', branchId }],
+      });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.user.count({ where: { phone: '+249911000001' } })).toBe(0);
+  });
+
+  it('rolls back member creation when the audit write fails', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/members', {
+        fullName: 'Rollback Member',
+        phone: '+249912000001',
+        homeBranchId: branchId,
+      });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.member.count({ where: { phone: '+249912000001' } })).toBe(0);
+  });
+
+  it('rolls back plan creation when the audit write fails', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/plans', {
+        name: 'Rollback Plan',
+        durationDays: 30,
+        price: '15000.00',
+        access: 'HOME_BRANCH',
+        branchId,
+      });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.plan.count({ where: { name: 'Rollback Plan' } })).toBe(0);
+  });
+
+  it('rolls back lead creation and follow-up state when the audit write fails', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/leads', {
+        branchId,
+        fullName: 'Rollback Lead',
+        phone: '+249913000001',
+      });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.lead.count({ where: { phone: '+249913000001' } })).toBe(0);
+
+    const lead = await as().post('/leads', {
+      branchId,
+      fullName: 'Follow-up Rollback',
+      phone: '+249913000002',
+    });
+    expect(lead.status).toBe(201);
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post(`/leads/${lead.body.id}/follow-ups`, { note: 'Audit failure test' });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.leadFollowUp.count({ where: { leadId: lead.body.id } })).toBe(0);
+    const unchanged = await prisma.lead.findUniqueOrThrow({ where: { id: lead.body.id } });
+    expect(unchanged.status).toBe('NEW');
+  });
+
+  it('rolls back opening a cash session when the audit write fails', async () => {
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post('/cash-sessions/open', { branchId, openingFloat: '1000.00' });
+      expect(response.status).toBe(500);
+    });
+    expect(await prisma.cashSession.count({ where: { branchId, closedAt: null } })).toBe(0);
+  });
+
+  it('rolls back staff disable and session revocation when the audit write fails', async () => {
+    const staff = await staffWithToken(app, prisma, '+249911000010', [{ role: 'RECEPTIONIST', branchId }]);
+    const activeSession = await prisma.refreshToken.create({
+      data: {
+        userId: staff.userId,
+        audience: 'STAFF',
+        familyId: 'audit-atomicity-family',
+        tokenHash: 'audit-atomicity-token-hash',
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
+    await expectAuditFailureRollback(async () => {
+      const response = await as().post(`/staff/${staff.userId}/disable`);
+      expect(response.status).toBe(500);
+    });
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: staff.userId } });
+    expect(user.status).toBe('ACTIVE');
+    const session = await prisma.refreshToken.findUniqueOrThrow({ where: { id: activeSession.id } });
+    expect(session.revokedAt).toBeNull();
+  });
+});

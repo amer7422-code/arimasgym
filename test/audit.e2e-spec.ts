@@ -143,6 +143,11 @@ describe('audit and mutation atomicity (e2e)', () => {
     const challenge = await prisma.otpChallenge.findFirstOrThrow({ where: { phone }, orderBy: { createdAt: 'desc' } });
     expect(challenge.consumedAt).toBeNull();
     expect(await prisma.user.count({ where: { phone } })).toBe(0);
+    const successfulLogin = await http().post('/member/auth/otp/verify').send({ phone, code }).expect(200);
+    expect(successfulLogin.body.accessToken).toBeTruthy();
+    const loginAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_LOGIN_SUCCEEDED', entityId: member.id } });
+    expect(loginAudit.actorRoles).toEqual(['MEMBER']);
+    expect(loginAudit.branchId).toBe(branchId);
   });
 
   it('rolls back a successful staff login when its audit write fails', async () => {
@@ -162,6 +167,10 @@ describe('audit and mutation atomicity (e2e)', () => {
     const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(unchanged.lastLoginAt).toBeNull();
     expect(await prisma.refreshToken.count({ where: { userId: user.id } })).toBe(0);
+    await http().post('/auth/staff/login').send({ login: phone, password: PASSWORD }).expect(200);
+    const loginAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'STAFF_LOGIN_SUCCEEDED', entityId: user.id } });
+    expect(loginAudit.actorRoles).toEqual(['RECEPTIONIST']);
+    expect(loginAudit.branchId).toBe(branchId);
   });
 
   it('rolls back password change and session revocation when the audit write fails', async () => {
@@ -202,6 +211,9 @@ describe('audit and mutation atomicity (e2e)', () => {
     });
     const unchangedSession = await prisma.refreshToken.findUniqueOrThrow({ where: { id: session.id } });
     expect(unchangedSession.revokedAt).toBeNull();
+    await http().post('/auth/logout').send({ refreshToken: rawToken }).expect(204);
+    const logoutAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'STAFF_LOGOUT', entityId: ownerUserId } });
+    expect(logoutAudit.actorRoles).toEqual(['OWNER']);
   });
 
   it('rolls back staff disable and session revocation when the audit write fails', async () => {

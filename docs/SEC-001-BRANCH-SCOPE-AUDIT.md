@@ -1,7 +1,7 @@
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  
-**Current baseline:** `main @ 87c1a5980f48a5b7839c4e4ce8216a2c5ebe7867`  
+**Current baseline:** `main @ e4432b858beacea5cd7b410a1f8e47bbc2ddc673`  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result
@@ -60,10 +60,8 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 3. **Cross-branch attendance:** kiosks/reception in an authorized branch can evaluate a member from another home branch to decide whether their subscription permits entry. Keep the response limited to the information needed for access decisions; do not turn this into unrestricted member search.
 4. **No RLS:** database row-level security is not present. Every new controller/service must continue to use the central scope helpers and negative E2E tests; do not add tenant_id or imply database-enforced branch isolation.
 
-## 5. Remaining acceptance work
+## 5. Acceptance result and continuing regression rule
 
-- Review every new endpoint against this table before merge.
-- PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`.
-- PR #26 merged negative resource-IDOR E2E cases for cross-branch subscription and cash-session reads/mutations; CI run `47604623638` passed.
-- Current controller route inventory is classified and high-risk branch-owned resource families have negative E2E coverage. Remaining route × role × branch cases should be added as new endpoints or workflows are introduced; this is continuing regression work, not evidence of PostgreSQL RLS or exhaustive Cartesian coverage.
-- Keep UI branch selectors informational only; backend scope remains authoritative.
+The SEC-001 baseline audit is complete for the current controller inventory: each route has an explicit access classification, each domain family has a documented branch-scope disposition, and high-risk branch-owned resource families have negative E2E coverage. PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`. PR #26 merged cross-branch subscription and cash-session IDOR regressions; CI run `47604623638` passed.
+
+This is not an exhaustive Cartesian test of every role × route × branch combination and does not imply PostgreSQL RLS. Every new or materially changed endpoint must update this audit, declare its route policy, apply branch scope in the service, and add negative E2E coverage for its resource family in the same PR. UI branch selectors remain informational; backend scope is authoritative.

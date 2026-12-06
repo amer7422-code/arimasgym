@@ -40,6 +40,34 @@ describe('forced staff password change and immediate session revocation (e2e)', 
     await app.close();
   });
 
+  it('requires newly created staff accounts to change their initial password', async () => {
+    const phone = '+249900004003';
+    const initialPassword = 'first-login-password-123';
+    const permanentPassword = 'first-login-permanent-123';
+    const created = await http().post('/staff').set(bearer(ownerToken)).send({
+      fullName: 'First Login Staff',
+      phone,
+      password: initialPassword,
+      assignments: [{ role: 'RECEPTIONIST', branchId }],
+    }).expect(201);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(user.mustChangePassword).toBe(true);
+
+    const login = await http().post('/auth/staff/login').send({ login: phone, password: initialPassword }).expect(200);
+    const me = await http().get('/auth/me').set(bearer(login.body.accessToken)).expect(200);
+    expect(me.body.mustChangePassword).toBe(true);
+    await http().get('/branches').set(bearer(login.body.accessToken)).expect(403);
+    await http().post('/auth/password').set(bearer(login.body.accessToken)).send({
+      currentPassword: initialPassword,
+      newPassword: permanentPassword,
+    }).expect(204);
+    await http().get('/auth/me').set(bearer(login.body.accessToken)).expect(401);
+
+    const permanentLogin = await http().post('/auth/staff/login').send({ login: phone, password: permanentPassword }).expect(200);
+    const finalMe = await http().get('/auth/me').set(bearer(permanentLogin.body.accessToken)).expect(200);
+    expect(finalMe.body.mustChangePassword).toBe(false);
+  });
+
   it('requires an admin-reset password to be changed before accessing staff routes and revokes old access/refresh tokens', async () => {
     const temporaryPassword = 'temporary-password-123';
     const permanentPassword = 'permanent-password-123';

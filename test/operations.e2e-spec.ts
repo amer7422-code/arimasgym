@@ -577,9 +577,29 @@ describe('gym operations (e2e)', () => {
       ).rejects.toThrow(/not balanced/);
     });
 
-    it('the trial balance balances per branch', async () => {
+    it('the trial balance balances independently per branch and currency', async () => {
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'TRIAL_BALANCE_CURRENCY_TEST',
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('125.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('125.00') },
+            ],
+          },
+        },
+      });
       const tb = await as(tok.accountant).get('/reports/trial-balance').expect(200);
-      expect(tb.body.every((b: { balanced: boolean }) => b.balanced)).toBe(true);
+      expect(tb.body.length).toBeGreaterThan(0);
+      expect(tb.body.every((row: { balanced: boolean }) => row.balanced)).toBe(true);
+      const usd = tb.body.find((row: { branch: string; currency: string }) => row.branch === 'KRT1' && row.currency === 'USD');
+      const sdg = tb.body.find((row: { branch: string; currency: string }) => row.branch === 'KRT1' && row.currency === 'SDG');
+      expect(usd).toMatchObject({ totalDebit: '125.00', totalCredit: '125.00', balanced: true });
+      expect(usd.lines).toContainEqual({ account: '1000', debit: '125.00', credit: '0.00' });
+      expect(sdg).toBeDefined();
+      expect(sdg.totalDebit).not.toBe('125.00');
       await as(tok.rec1).get('/reports/trial-balance').expect(403);
     });
   });

@@ -84,10 +84,26 @@ describe('gym operations (e2e)', () => {
           { role: 'RECEPTIONIST', branchId: ids.b2 },
         ],
       }).expect(201);
+      const updated = await as(tok.owner).put(`/staff/${crossBranch.body.id}/assignments`, {
+        assignments: [
+          { role: 'RECEPTIONIST', branchId: ids.b1 },
+          { role: 'TRAINER', branchId: ids.b2 },
+        ],
+      }).expect(200);
+      expect(updated.body.staffAssignments.map((assignment: { role: string; branchId: string }) => [assignment.role, assignment.branchId])).toEqual([
+        ['RECEPTIONIST', ids.b1],
+        ['TRAINER', ids.b2],
+      ]);
       const list = await as(tok.manager).get('/staff').expect(200);
       const visible = list.body.find((user: { id: string }) => user.id === crossBranch.body.id);
       expect(visible).toBeDefined();
       expect(visible.staffAssignments.map((assignment: { branchId: string }) => assignment.branchId)).toEqual([ids.b1]);
+      await as(tok.manager).put(`/staff/${crossBranch.body.id}/assignments`, {
+        assignments: [
+          { role: 'RECEPTIONIST', branchId: ids.b1 },
+          { role: 'RECEPTIONIST', branchId: ids.b2 },
+        ],
+      }).expect(403);
     });
 
     it('disabling staff stops their login; the owner cannot be locked out', async () => {

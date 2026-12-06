@@ -28,13 +28,21 @@ function fixtures() {
     ],
   }];
   let savedAssignments = null;
+  let paymentAllocationCreated = false;
+  const paymentDetail = {
+    id: 'payment-1', kind: 'PAYMENT', receiptNo: 'KRT1-000002', memberId: 'member-1',
+    member: { fullName: 'عضو تجريبي', memberNo: 17 }, branchId: 'branch-1',
+    branch: { code: 'KRT1', name: 'الخرطوم' }, amount: '15000.00', currency: 'SDG',
+    method: 'CARD', paidAt: '2026-12-05T08:00:00.000Z',
+    unallocatedAmount: '5000.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
+  };
   const invoice = {
     id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', branchId: 'branch-1',
     branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم' },
     memberId: 'member-1', member: { id: 'member-1', memberNo: 17, fullName: 'عضو تجريبي', phone: '+249912345678' },
     source: 'SUBSCRIPTION_SALE', status: 'ISSUED', issueDate: '2026-12-05', dueDate: '2026-12-05',
     currency: 'SDG', subtotal: '15000.00', discountTotal: '0.00', taxTotal: '0.00',
-    total: '15000.00', allocated: '15000.00', credited: '0.00', outstanding: '0.00', isSettled: true,
+    total: '15000.00', allocated: '10000.00', credited: '0.00', outstanding: '5000.00', isSettled: false,
   };
   return {
     get member() { return member; },
@@ -100,7 +108,7 @@ function fixtures() {
       if (path === '/reports/summary') return json({ total: null, branches: [] });
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
       if (path === '/cash-sessions') return json({ items: [], total: 0, page: 1, pageSize: 1 });
-      if (path === '/payments') return json({ items: [], total: 0, page: 1, pageSize: 20 });
+
       if (path === '/leads') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/staff' && method === 'GET') return json(staffRows);
       if (path === '/staff/staff-1/assignments' && method === 'PUT') {
@@ -207,6 +215,30 @@ test('owner can edit branch details and deactivate/reactivate a branch', async (
   await reactivateEditor.getByRole('button', { name: 'حفظ' }).click();
   expect((await reactivate).status()).toBe(200);
   await expect(page.locator('#branch-select option[value="branch-2"]')).toHaveCount(1);
+});
+
+test('owner can inspect a payment, allocate its unallocated credit and reverse that allocation', async ({ page }) => {
+  const data = fixtures();
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+
+  await page.getByRole('button', { name: 'تفاصيل' }).click();
+  const details = page.locator('#view .card').filter({ has: page.getByRole('heading', { name: 'تفاصيل الإيصال KRT1-000002' }) });
+  await expect(details).toContainText('5000.00');
+  await expect(details).toContainText('SDG');
+  await details.locator('select[name="invoiceId"]').selectOption('invoice-1');
+
+  const allocate = page.waitForResponse((response) => response.url().endsWith('/payments/payment-1/allocations') && response.request().method() === 'POST');
+  await details.getByRole('button', { name: 'تخصيص الدفعة' }).click();
+  expect((await allocate).status()).toBe(200);
+  await expect(details).toContainText('0.00');
+  expect(data.savedAssignments).toBeNull();
+
+  const reverse = page.waitForResponse((response) => response.url().endsWith('/payment-allocations/allocation-1/reverse') && response.request().method() === 'POST');
+  await details.getByRole('button', { name: 'فك التخصيص' }).click();
+  expect((await reverse).status()).toBe(200);
+  await expect(details).toContainText('5000.00');
 });
 
 test('invoice tab lists invoices and displays allocation details', async ({ page }) => {

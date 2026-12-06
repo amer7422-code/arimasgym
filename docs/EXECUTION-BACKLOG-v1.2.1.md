@@ -253,7 +253,7 @@ flowchart TD
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
 **Screens:** current screen inventory is recorded in `docs/DASHBOARD-SCREEN-MAP.md`; audit in `docs/UI-001-ADMIN-CONSOLE-AUDIT.md`  
-**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 covers multi-branch staff assignments; PR #37 covers payment allocation/reversal; PR #38 covers invoice print; main CI covers audit log filters, pagination and safe payload detail coverage; this PR adds trial-balance account rows and debit/credit status coverage. Expired session, permission denial, empty/error states and every action still need broader coverage.  
+**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 covers multi-branch staff assignments; PR #37 covers payment allocation/reversal; PR #38 covers invoice print; main CI covers audit-log filters/pagination/safe payload detail and PR #41 covers trial-balance account rows and debit/credit status. This PR covers branch-scoped cash-session history and expected/counted/difference display. Expired session, permission denial, empty/error states and every action still need broader coverage.  
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and multi-assignment editing are implemented. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog

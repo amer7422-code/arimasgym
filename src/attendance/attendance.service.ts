@@ -86,7 +86,7 @@ export class AttendanceService {
 
       const member = await tx.member.findUnique({
         where: req.memberNo !== undefined ? { memberNo: req.memberNo } : { id: memberId ?? req.memberId },
-        select: { id: true, memberNo: true, fullName: true, status: true },
+        select: { id: true, memberNo: true, fullName: true, status: true, homeBranchId: true },
       });
       if (!member) {
         const d = await record(null, 'DENIED', 'MEMBER_NOT_FOUND');
@@ -130,12 +130,13 @@ export class AttendanceService {
       }
       const d = await record(member.id, result, reason, subscriptionId);
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
-      return this.view(d, {
+      const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';
+      return this.view(d, mayDiscloseMember ? {
         member,
         balance: fmt(balance),
         balanceCurrency: branch.currency,
         subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
-      });
+      } : null);
     });
   }
 
@@ -152,7 +153,7 @@ export class AttendanceService {
       this.prisma.accessDecision.count({ where }),
       this.prisma.accessDecision.findMany({
         where,
-        include: { member: { select: { fullName: true, memberNo: true } } },
+        include: { member: { select: { fullName: true, memberNo: true, homeBranchId: true } } },
         orderBy: { decidedAt: 'desc' },
         skip,
         take,
@@ -165,7 +166,9 @@ export class AttendanceService {
       reason: d.reason,
       reasonText: REASON_TEXT[d.reason],
       method: d.method,
-      member: d.member,
+      member: d.member && (d.member.homeBranchId === d.branchId || d.result === 'ALLOWED')
+        ? { fullName: d.member.fullName, memberNo: d.member.memberNo }
+        : null,
     }));
     return pageResult(items, total, page, pageSize);
   }

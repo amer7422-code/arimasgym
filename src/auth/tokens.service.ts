@@ -12,7 +12,7 @@ export const MEMBER_AUDIENCE = 'member';
 
 export interface AccessTokenPayload {
   sub: string;
-  sv?: number;
+  sv: number;
 }
 
 export interface TokenPair {

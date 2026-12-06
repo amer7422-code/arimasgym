@@ -21,7 +21,7 @@
 
 **Decision: enforce a mandatory password change after every administrator reset and on first login for newly created staff accounts.**
 
-- New staff accounts and `POST /staff/:userId/password` set `mustChangePassword=true`, increments `sessionVersion`, revokes all refresh tokens and writes the audit event in one database transaction.
+- New staff accounts are created with `mustChangePassword=true` before they can receive a login. `POST /staff/:userId/password` sets the flag, increments `sessionVersion`, revokes all refresh tokens and writes the audit event in one database transaction.
 - `sessionVersion` is a required claim in access tokens and is compared strictly against the current user row on every staff and member request. Tokens missing the claim are rejected; there is no legacy default-to-zero fallback. Incrementing it invalidates all previously issued access tokens immediately, not merely after the 15-minute expiry.
 - While `mustChangePassword=true`, only `GET /auth/me` and `POST /auth/password` are allowed for the staff audience.
 - The password-change operation clears the flag, increments `sessionVersion` again, revokes all staff and member refresh sessions for the shared User identity, and writes its audit event atomically.

@@ -27,7 +27,7 @@ Six concrete branch-scope disclosure/write gaps have now been fixed across the p
 | [#26](https://github.com/amer7422-code/arimasgym/pull/26) | Cross-branch subscription read and cash-session list/close IDOR regressions | Merged as `3c1bfe09991e0fce95e338938c0f48c3b0700c76`; CI run `47604623638` succeeded |
 | [#28](https://github.com/amer7422-code/arimasgym/pull/28) | Suppress denied cross-branch attendance details in response/history and restrict debtor balances to visible journal branches | Merged as `e335fb113a4a97a05b890b4f3017c8127ab5efe8`; CI run `47606321627` succeeded |
 
-PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
+PRs #16, #17, #22, #25, #26 and #28 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
 ### Regression coverage added
 
@@ -66,6 +66,6 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 
 ## 5. Acceptance result and continuing regression rule
 
-The SEC-001 baseline audit is complete for the current controller inventory: each route has an explicit access classification, each domain family has a documented branch-scope disposition, and high-risk branch-owned resource families have negative E2E coverage. PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`. PR #26 merged cross-branch subscription and cash-session IDOR regressions; CI run `47604623638` passed.
+The SEC-001 baseline audit is complete for the current controller inventory: each route has an explicit access classification, each domain family has a documented branch-scope disposition, and high-risk branch-owned resource families have negative E2E coverage. PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`. PR #26 merged cross-branch subscription and cash-session IDOR regressions; CI run `47604623638` passed. PR #28 merged denied cross-branch attendance response/history suppression and debtor journal-entry branch filtering; CI run `47606321627` passed.
 
 This is not an exhaustive Cartesian test of every role × route × branch combination and does not imply PostgreSQL RLS. Every new or materially changed endpoint must update this audit, declare its route policy, apply branch scope in the service, and add negative E2E coverage for its resource family in the same PR. UI branch selectors remain informational; backend scope is authoritative.

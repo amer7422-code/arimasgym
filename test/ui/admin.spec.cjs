@@ -33,6 +33,9 @@ function fixtures() {
   let trialBalanceRequest = null;
   let cashSessionRequest = null;
   let emptyMembers = false;
+  let createdMember = null;
+  let failMemberCreate = false;
+  let memberCreateRequest = null;
   let emptyPayments = false;
   let failNextSummaryStatus = 0;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
@@ -66,12 +69,15 @@ function fixtures() {
   };
   return {
     get member() { return member; },
+    get createdMember() { return createdMember; },
+    get memberCreateRequest() { return memberCreateRequest; },
     get savedAssignments() { return savedAssignments; },
     get paymentAllocationCreated() { return paymentAllocationCreated; },
     get auditRequest() { return auditRequest; },
     get trialBalanceRequest() { return trialBalanceRequest; },
     get cashSessionRequest() { return cashSessionRequest; },
     set emptyMembers(value) { emptyMembers = value; },
+    set failMemberCreate(value) { failMemberCreate = value; },
     set emptyPayments(value) { emptyPayments = value; },
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
     async route(route) {
@@ -112,15 +118,30 @@ function fixtures() {
         return json(target);
       }
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
-      if (path === '/members' && method === 'GET') return json({
-        total: emptyMembers ? 0 : 1, page: 1, pageSize: 50,
-        items: emptyMembers ? [] : [{
-          id: member.id, memberNo: member.memberNo, fullName: member.fullName,
-          phone: member.phone, status: member.status, homeBranchId: member.homeBranchId,
-          homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name },
-        }],
-      });
+      if (path === '/members' && method === 'GET') {
+        const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
+          id: m.id, memberNo: m.memberNo, fullName: m.fullName,
+          phone: m.phone, status: m.status, homeBranchId: m.homeBranchId,
+          homeBranch: { code: m.homeBranch.code, name: m.homeBranch.name },
+        }));
+        return json({ total: items.length, page: 1, pageSize: 50, items });
+      }
+      if (path === '/members' && method === 'POST') {
+        memberCreateRequest = JSON.parse(request.postData() || '{}');
+        if (failMemberCreate) return json({ message: 'هذا الهاتف مسجل بالفعل' }, 409);
+        createdMember = {
+          id: 'member-2', memberNo: 18, fullName: memberCreateRequest.fullName,
+          phone: memberCreateRequest.phone, gender: memberCreateRequest.gender || null,
+          birthDate: null, emergencyContactName: memberCreateRequest.emergencyContactName || null,
+          emergencyContactPhone: memberCreateRequest.emergencyContactPhone || null,
+          status: 'ACTIVE', notes: '', homeBranchId: memberCreateRequest.homeBranchId,
+          homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+          balance: '0.00', balanceCurrency: 'SDG', subscriptions: [],
+        };
+        return json(createdMember, 201);
+      }
       if (path === '/members/member-1' && method === 'GET') return json(member);
+      if (path === '/members/member-2' && method === 'GET') return json(createdMember);
       if (path === '/members/member-1/statement' && method === 'GET') return json([
         { postedAt: '2026-12-05T08:00:00.000Z', memo: 'SDG sale', sourceType: 'SUBSCRIPTION_SALE', charge: '15000.00', credit: '0.00', balance: '15000.00', currency: 'SDG' },
         { postedAt: '2026-12-05T09:00:00.000Z', memo: 'USD adjustment', sourceType: 'ADJUSTMENT', charge: '0.00', credit: '5.00', balance: '5.00', currency: 'USD' },

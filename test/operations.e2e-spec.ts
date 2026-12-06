@@ -2,6 +2,9 @@ import type { INestApplication } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import request from 'supertest';
 import { addDays, todayIn, toDbDate } from '../src/common/dates';
+import { APP_ENV } from '../src/config/env.module';
+import type { AppEnv } from '../src/config/env';
+import { deriveQrKey, issueQr, QR_TTL_SECONDS } from '../src/attendance/qr';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
@@ -427,6 +430,30 @@ describe('gym operations (e2e)', () => {
       expect(d.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', subscription: { remainingSessions: 9 } });
     });
 
+    it('denies members with no valid subscription and inactive members with precise reasons', async () => {
+      const created = await as(tok.rec1).post('/members', {
+        fullName: 'No Subscription Member', phone: '+249912000099', homeBranchId: ids.b1,
+      }).expect(201);
+      ids.noSubMember = created.body.id;
+      const noSubscription = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.noSubMember }).expect(201);
+      expect(noSubscription.body).toMatchObject({ result: 'DENIED', reason: 'NO_VALID_SUBSCRIPTION' });
+      await as(tok.rec1).patch(`/members/${ids.noSubMember}`, { status: 'INACTIVE' }).expect(200);
+      const inactive = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.noSubMember }).expect(201);
+      expect(inactive.body).toMatchObject({ result: 'DENIED', reason: 'MEMBER_INACTIVE' });
+      const history = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=100`).expect(200);
+      expect(history.body.items.some((row: { id: string; reason: string }) => row.id === noSubscription.body.decisionId && row.reason === 'NO_VALID_SUBSCRIPTION')).toBe(true);
+      expect(history.body.items.some((row: { id: string; reason: string }) => row.id === inactive.body.decisionId && row.reason === 'MEMBER_INACTIVE')).toBe(true);
+    });
+
+    it('denies a session-pack entry after its remaining sessions are exhausted', async () => {
+      await prisma.subscription.update({ where: { id: ids.sub2 }, data: { remainingSessions: 0 } });
+      // Use the home branch, where this member has no prior ALLOWED scan in the duplicate window.
+      const denied = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m2 }).expect(201);
+      expect(denied.body).toMatchObject({ result: 'DENIED', reason: 'NO_SESSIONS_LEFT' });
+      // Restore the fixture so the later QR success/replay test can exercise an allowed entry.
+      await prisma.subscription.update({ where: { id: ids.sub2 }, data: { remainingSessions: 9 } });
+    });
+
     it('needs exactly one way to identify the member, and a branch in scope', async () => {
       await as(tok.rec1).post('/check-ins', { branchId: ids.b1 }).expect(400);
       await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1, memberNo: 1 }).expect(400);
@@ -475,6 +502,19 @@ describe('gym operations (e2e)', () => {
       await http().post('/auth/refresh').send({ refreshToken: memberRefresh }).expect(401); // staff refresh rejects a member token
       const rotated = await http().post('/member/auth/refresh').send({ refreshToken: memberRefresh }).expect(200);
       memberToken = rotated.body.accessToken;
+    });
+
+    it('records expired QR attempts with QR_EXPIRED before accepting fresh QR scans', async () => {
+      const env = app.get<AppEnv>(APP_ENV);
+      const expired = issueQr(
+        deriveQrKey(env.jwtAccessSecret),
+        ids.m2,
+        Date.now() - (QR_TTL_SECONDS + 1) * 1000,
+      );
+      const denied = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, qrToken: expired.token }).expect(201);
+      expect(denied.body).toMatchObject({ result: 'DENIED', reason: 'QR_EXPIRED' });
+      const history = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=100`).expect(200);
+      expect(history.body.items.some((row: { id: string; reason: string }) => row.id === denied.body.decisionId && row.reason === 'QR_EXPIRED')).toBe(true);
     });
 
     it('a kiosk admits a fresh QR once; a replay is refused', async () => {

@@ -156,12 +156,12 @@ flowchart TD
 **Acceptance:** owner can edit branch profile and activation state through real API controls; inactive branches are omitted from normal branch selection and remain visible to authorized administration; currency/timezone stay immutable; all branch assignments validated; protected owner/system invariants preserved.
 
 ## CORE-005 — Verify current reception and attendance workflows
-**Priority:** P1 · **Status:** PARTIAL; candidate UI/E2E fixes in PR #6  
+**Priority:** P1 · **Status:** IN PROGRESS — expanded E2E coverage for no subscription, inactive member, exhausted session pack and expired QR added in `test/core-005-attendance-decision-coverage-2026-12-06`; CI pending  
 **Dependencies:** SEC-001  
 **Files:** `src/attendance/*`, `src/entitlements/*`, `admin/app.js`, `test/operations.e2e-spec.ts`  
 **APIs:** `POST/GET /check-ins`, member QR endpoint  
 **Screens:** reception, scanner/manual entry, daily check-in list  
-**Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch  
+**Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch; E2E assertions now verify that expired/no-subscription/inactive/exhausted attempts are persisted in check-in history with the exact reason.  
 **Acceptance:** each attempt is recorded; the response reason is accurate; repeated scan cannot grant extra access; kiosk remains least-privileged.
 
 ---

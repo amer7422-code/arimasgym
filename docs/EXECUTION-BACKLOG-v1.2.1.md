@@ -195,13 +195,13 @@ flowchart TD
 **Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
 ## FIN-INV-005 — Invoice and payment allocation UI
-**Priority:** P1 · **Status:** IN PROGRESS — payment detail, server-calculated unallocated amount, manual allocation and allocation reversal UI added in `feat/fin-inv-005-payment-allocation-ui-2026-12-06`; CI pending. Manual invoice/credit-note issue and print remain  
+**Priority:** P1 · **Status:** PARTIAL — PR #37 merged payment detail, server-calculated unallocated amount, manual allocation and allocation reversal UI (full CI and main CI passed). This branch adds a browser-printable immutable invoice copy using the existing detail API; print-browser CI pending. Manual invoice issue, credit-note issue and server-generated PDF remain out of scope until backend contracts are designed.  
 **Dependencies:** FIN-INV-001, UI-001  
 **Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
 **APIs:** invoice list/detail/issue, payment detail/allocation/reversal, credit note, member statement  
 **Screens:** finance invoices, member account, payment detail/allocation  
-**Tests:** UI component and Playwright flow; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action; server-calculated unallocated amount  
-**Acceptance:** issued invoices immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; all financial mutations are permissioned, idempotent and audited.
+**Tests:** PR #37 Playwright allocation/reversal flow; current branch Playwright invoice print content/action; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action; server-calculated unallocated amount  
+**Acceptance:** issued invoices remain immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; invoice print is read-only and prints persisted source values with currency; all financial mutations are permissioned, idempotent and audited. Manual invoice/credit-note issue and server-generated PDF require separate backend/API and tax-policy decisions.
 
 ## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
 **Priority:** P1 · **Status:** PARTIAL design in `docs/FINANCIAL-ARCHITECTURE.md`  
@@ -248,12 +248,12 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — PR #19 member/invoice flows and PR #30 multi-assignment staff editor implemented; expanded browser coverage pending CI  
+**Priority:** P0 · **Status:** PARTIAL — PR #19 member/invoice flows, PR #30 multi-assignment staff editor and PR #37 payment allocation/reversal implemented; current branch adds invoice print browser flow. Broad role/error/offline/viewport coverage and remaining missing actions stay open  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
 **Screens:** current screen inventory is recorded in `docs/DASHBOARD-SCREEN-MAP.md`; audit in `docs/UI-001-ADMIN-CONSOLE-AUDIT.md`  
-**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 adds Chromium coverage for adding/removing/saving multi-branch staff assignments. Expired session, permission denial, empty/error states and every action still need broader coverage.  
+**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 covers multi-branch staff assignments; PR #37 covers payment allocation/reversal; current branch adds invoice print coverage. Expired session, permission denial, empty/error states and every action still need broader coverage.  
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and multi-assignment editing are implemented. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog

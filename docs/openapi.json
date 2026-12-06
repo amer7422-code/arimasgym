@@ -3834,7 +3834,7 @@
             }
           },
           "409": {
-            "description": "State conflict or idempotency request still in progress",
+            "description": "Subscription is not frozen, an unfreeze extension would overlap another non-cancelled subscription, or the subscription changed concurrently.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3880,7 +3880,7 @@
           }
         ],
         "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
-        "description": "Unfreeze the current frozen subscription; close the open freeze record and extend endDate by eligible days up to the remaining freeze allowance. The member row lock serializes this transition with sale/freeze/cancel.",
+        "description": "Unfreeze the current frozen subscription; close the open freeze record and extend endDate by eligible days up to the remaining freeze allowance. The proposed end date is checked against other non-cancelled subscriptions; an overlap returns 409 without changing the freeze record. Member row lock serializes this transition with sale/freeze/cancel.",
         "x-concurrency-control": "Member row lock serializes unfreeze with sale, freeze and cancellation."
       }
     },

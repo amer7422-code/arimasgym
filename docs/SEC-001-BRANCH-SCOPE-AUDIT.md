@@ -25,7 +25,7 @@ Six concrete branch-scope disclosure/write gaps have now been fixed across the p
 | [#22](https://github.com/amer7422-code/arimasgym/pull/22) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Merged as `dc8fd24c8e07c46f965fc1b67384d4b72be9b2ce`; CI run `47518077880` succeeded |
 | [#25](https://github.com/amer7422-code/arimasgym/pull/25) | Exact controller route access policy, fixed role matrix and branch-scope helper invariants | Merged as `d13354ec41ce4086e4e53e14f1935019ec57d5e8`; CI run `47604369589` succeeded |
 | [#26](https://github.com/amer7422-code/arimasgym/pull/26) | Cross-branch subscription read and cash-session list/close IDOR regressions | Merged as `3c1bfe09991e0fce95e338938c0f48c3b0700c76`; CI run `47604623638` succeeded |
-| [#28](https://github.com/amer7422-code/arimasgym/pull/28) | Suppress denied cross-branch attendance details in response/history and restrict debtor balances to visible journal branches | Open; CI pending |
+| [#28](https://github.com/amer7422-code/arimasgym/pull/28) | Suppress denied cross-branch attendance details in response/history and restrict debtor balances to visible journal branches | Merged as `e335fb113a4a97a05b890b4f3017c8127ab5efe8`; CI run `47606321627` succeeded |
 
 PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
@@ -35,8 +35,8 @@ PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, e
 - Branch manager's unfiltered plan list does not include another branch's private plans; owner still sees all.
 - A receptionist in branch 2 cannot collect payment for a member whose home branch is branch 1; request returns 404.
 - A receptionist cannot read a subscription or list/close a cash session belonging to another branch; resource reads return 404 and branch-filtered lists omit the resource (PR #26).
-- A denied cross-branch check-in reveals only the decision/reason; member identity, balance and subscription details are suppressed in both response and history (candidate follow-up).
-- Debtor balances are aggregated only from journal entries posted in visible branches as well as members whose home branch is visible; regression test proves a branch manager cannot see the member's USD balance posted in an out-of-scope branch (candidate follow-up).
+- A denied cross-branch check-in reveals only the decision/reason; member identity, balance and subscription details are suppressed in both response and history (PR #28).
+- Debtor balances are aggregated only from journal entries posted in visible branches as well as members whose home branch is visible; regression test proves a branch manager cannot see the member's USD balance posted in an out-of-scope branch (PR #28).
 
 ## 3. Endpoint scope disposition
 

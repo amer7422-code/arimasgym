@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { randomUUID } from 'node:crypto';
 import { AuditService } from '../src/audit/audit.service';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
@@ -178,7 +179,7 @@ describe('audit and mutation atomicity (e2e)', () => {
       data: {
         userId: ownerUserId,
         audience: 'STAFF',
-        familyId: 'password-change-atomicity-family',
+        familyId: randomUUID(),
         tokenHash: hashRefreshToken('password-change-atomicity-token'),
         expiresAt: new Date(Date.now() + 60_000),
       },
@@ -200,7 +201,7 @@ describe('audit and mutation atomicity (e2e)', () => {
       data: {
         userId: ownerUserId,
         audience: 'STAFF',
-        familyId: 'logout-atomicity-family',
+        familyId: randomUUID(),
         tokenHash: hashRefreshToken(rawToken),
         expiresAt: new Date(Date.now() + 60_000),
       },
@@ -222,7 +223,7 @@ describe('audit and mutation atomicity (e2e)', () => {
       data: {
         userId: staff.userId,
         audience: 'STAFF',
-        familyId: 'audit-atomicity-family',
+        familyId: randomUUID(),
         tokenHash: 'audit-atomicity-token-hash',
         expiresAt: new Date(Date.now() + 60_000),
       },

@@ -50,7 +50,7 @@ The review found these gaps where a mutation could commit before its audit write
 - Staff profile changes retain before/after values for the changed profile fields; access to audit rows remains subject to branch scope.
 - Financial events record stable entity IDs, branch, currency/amount/receipt or allocation metadata, not payment credentials.
 - Lead follow-up audit stores the lead ID, status transition and next-follow-up timestamp, not the free-text note.
-- Audit rows carry request ID, actor ID, actor roles and branch from the request context when available.
+- Audit rows carry request ID, actor ID, actor roles and branch from the request context when available; public staff/member authentication flows now pass their verified role and branch context explicitly.
 
 ## 5. Verification added
 

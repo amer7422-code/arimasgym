@@ -131,7 +131,7 @@ describe('audit and mutation atomicity (e2e)', () => {
     const phone = '+249914000020';
     const member = await prisma.member.create({ data: { fullName: 'OTP Atomicity', phone, homeBranchId: branchId } });
     const sender = app.get(OTP_SENDER) as MemoryOtpSender;
-    await http().post('/member/auth/otp/request').send({ phone }).expect(200);
+    await http().post('/member/auth/otp/request').send({ phone }).expect(202);
     const code = sender.sent.get(phone);
     expect(code).toMatch(/^\d{6}$/);
     await expectAuditFailureRollback(async () => {

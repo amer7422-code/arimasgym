@@ -248,13 +248,13 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — PR #19 merged; core member and invoice flows now browser-tested  
+**Priority:** P0 · **Status:** PARTIAL — PR #19 member/invoice flows and PR #30 multi-assignment staff editor implemented; expanded browser coverage pending CI  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
 **Screens:** current screen inventory is recorded in `docs/DASHBOARD-SCREEN-MAP.md`; audit in `docs/UI-001-ADMIN-CONSOLE-AUDIT.md`  
-**Tests:** PR #19 adds Chromium coverage for member edit/transfer and invoice list/detail; backend CI and browser tests pass. Expired session, permission denial, empty/error states and every action still need broader coverage.  
-**Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and browser test harness are merged. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
+**Tests:** PR #19 covers member edit/transfer and invoice list/detail; PR #30 adds Chromium coverage for adding/removing/saving multi-branch staff assignments. Expired session, permission denial, empty/error states and every action still need broader coverage.  
+**Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and multi-assignment editing are implemented. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog
 **Priority:** P1 · **Status:** PARTIAL — screen map and Admin action/API catalog merged; full requirement traceability and E2E matrix remain  

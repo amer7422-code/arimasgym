@@ -20,19 +20,21 @@ export class LeadsService {
     assertBranch(staff, dto.branchId);
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
-    const lead = await this.prisma.lead.create({
-      data: {
-        branchId: dto.branchId,
-        fullName: dto.fullName.trim(),
-        phone,
-        source: dto.source,
-        nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null,
-        notes: dto.notes,
-        createdById: staff.userId,
-      },
+    return this.prisma.$transaction(async (tx) => {
+      const lead = await tx.lead.create({
+        data: {
+          branchId: dto.branchId,
+          fullName: dto.fullName.trim(),
+          phone,
+          source: dto.source,
+          nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null,
+          notes: dto.notes,
+          createdById: staff.userId,
+        },
+      });
+      await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId }, tx);
+      return lead;
     });
-    await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId });
-    return lead;
   }
 
   async list(staff: StaffContext, dto: ListLeadsDto) {
@@ -63,27 +65,44 @@ export class LeadsService {
   }
 
   async update(staff: StaffContext, id: string, dto: UpdateLeadDto) {
-    const lead = await this.load(staff, id);
-    if (lead.status === 'CONVERTED') throw new ConflictException('Lead is already converted');
-    const updated = await this.prisma.lead.update({
-      where: { id },
-      data: { status: dto.status, notes: dto.notes, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : undefined },
+    return this.prisma.$transaction(async (tx) => {
+      const lead = await tx.lead.findUnique({ where: { id } });
+      if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
+      if (lead.status === 'CONVERTED') throw new ConflictException('Lead is already converted');
+      const updated = await tx.lead.update({
+        where: { id },
+        data: { status: dto.status, notes: dto.notes, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : undefined },
+      });
+      await this.audit.record({
+        action: 'LEAD_UPDATED',
+        entity: 'lead',
+        entityId: id,
+        branchId: lead.branchId,
+        data: { before: { status: lead.status, nextFollowUpAt: lead.nextFollowUpAt }, after: { status: updated.status, nextFollowUpAt: updated.nextFollowUpAt }, changed: Object.keys(dto) },
+      }, tx);
+      return updated;
     });
-    await this.audit.record({ action: 'LEAD_UPDATED', entity: 'lead', entityId: id, branchId: lead.branchId, data: { changed: Object.keys(dto) } });
-    return updated;
   }
 
   async followUp(staff: StaffContext, id: string, dto: FollowUpDto) {
-    const lead = await this.load(staff, id);
-    if (lead.status === 'CONVERTED' || lead.status === 'LOST') throw new ConflictException('Lead is closed');
-    await this.prisma.$transaction([
-      this.prisma.leadFollowUp.create({ data: { leadId: id, note: dto.note, createdById: staff.userId } }),
-      this.prisma.lead.update({
+    return this.prisma.$transaction(async (tx) => {
+      const lead = await tx.lead.findUnique({ where: { id } });
+      if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
+      if (lead.status === 'CONVERTED' || lead.status === 'LOST') throw new ConflictException('Lead is closed');
+      const followUp = await tx.leadFollowUp.create({ data: { leadId: id, note: dto.note, createdById: staff.userId } });
+      const updated = await tx.lead.update({
         where: { id },
         data: { status: lead.status === 'NEW' ? 'CONTACTED' : lead.status, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : null },
-      }),
-    ]);
-    return this.prisma.lead.findUniqueOrThrow({ where: { id }, include: { followUps: { orderBy: { createdAt: 'desc' } } } });
+      });
+      await this.audit.record({
+        action: 'LEAD_FOLLOW_UP_RECORDED',
+        entity: 'lead_follow_up',
+        entityId: followUp.id,
+        branchId: lead.branchId,
+        data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt },
+      }, tx);
+      return tx.lead.findUniqueOrThrow({ where: { id }, include: { followUps: { orderBy: { createdAt: 'desc' } } } });
+    });
   }
 
   // Creates the member and closes the lead in one transaction.

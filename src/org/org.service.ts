@@ -11,6 +11,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 
 const BRANCH_SELECT = { id: true, code: true, name: true, timezone: true, currency: true, address: true, phone: true, isActive: true } as const;
+function auditBranchId(assignments: readonly { branchId: string | null }[]): string | null {
+  return assignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null;
+}
+
 const STAFF_SELECT = {
   id: true,
   fullName: true,
@@ -104,7 +108,7 @@ export class OrgService {
           data: { fullName: dto.fullName, phone, email, passwordHash, staffAssignments: { create: assignments } },
           select: STAFF_SELECT,
         });
-        await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, data: { assignments } }, tx);
+        await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, branchId: auditBranchId(assignments), data: { assignments } }, tx);
         return user;
       });
     } catch (error) {
@@ -129,6 +133,7 @@ export class OrgService {
         action: 'STAFF_ASSIGNMENTS_CHANGED',
         entity: 'user',
         entityId: userId,
+        branchId: auditBranchId(assignments) ?? auditBranchId(target.staffAssignments),
         data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
       }, tx);
       return updated;
@@ -152,7 +157,7 @@ export class OrgService {
       return await this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
         const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
-        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, data: { before: pick(target), after: pick(updated) } }, tx);
+        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments), data: { before: pick(target), after: pick(updated) } }, tx);
         return updated;
       });
     } catch (error) {
@@ -172,7 +177,7 @@ export class OrgService {
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: userId }, data: { passwordHash } });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
-      await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId }, tx);
+      await this.audit.record({ action: 'STAFF_PASSWORD_RESET', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments) }, tx);
     });
     return { ok: true };
   }
@@ -184,7 +189,7 @@ export class OrgService {
     return this.prisma.$transaction(async (tx) => {
       const updated = await tx.user.update({ where: { id: userId }, data: { status }, select: STAFF_SELECT });
       if (status === 'DISABLED') await this.tokens.revokeAllForUser(userId, undefined, tx);
-      await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId }, tx);
+      await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments), data: { before: target.status, after: updated.status } }, tx);
       return updated;
     });
   }

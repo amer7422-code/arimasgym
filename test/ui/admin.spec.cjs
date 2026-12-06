@@ -528,3 +528,16 @@ test('core lists show explicit empty states instead of blank tables', async ({ p
   await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
   await expect(page.locator('#view')).toContainText('لا توجد مدفوعات مسجلة لهذا الفرع اليوم');
 });
+
+
+test('dashboard retries a report after a server permission error', async ({ page }) => {
+  const data = fixtures();
+  data.failNextSummaryStatus = 403;
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'التقارير' }).click();
+  const alert = page.locator('#view [role="alert"]');
+  await expect(alert).toContainText('403: غير مسموح بعرض التقرير');
+  await alert.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(page.locator('#view')).toContainText('حسب الفرع');
+  await expect(page.locator('#view')).toContainText('ميزان المراجعة');
+});

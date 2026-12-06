@@ -52,11 +52,11 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
       await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, data: { ip: ip ?? null } }, tx);
+      return this.tokens.issueForNewLogin(user.id, 'STAFF', tx);
     });
-    return this.tokens.issueForNewLogin(user.id, 'STAFF');
   }
 
   refresh(refreshToken: string): Promise<TokenPair> {

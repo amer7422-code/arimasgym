@@ -138,12 +138,12 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** PARTIAL — PR #36 merged (`c2feb5d`); statement UI now displays each row's currency. Remaining member-flow browser/error-state coverage is still open  
+**Priority:** P1 · **Status:** PARTIAL — PR #36 merged (`c2feb5d`); statement UI displays each row's currency. This PR adds browser coverage for member creation, selected-branch payload and duplicate-phone conflict handling; broader edit/transfer/statement validation and failure-state coverage remains open  
 **Dependencies:** SEC-001  
 **Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
 **APIs:** existing member routes; any new route only after gap confirmation  
 **Screens:** members list, member detail, edit, transfer, statement  
-**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency; Playwright now verifies SDG and USD labels appear on their respective statement rows.  
+**Tests:** update, transfer, pagination/search, duplicate phone, branch scope, statement currency; Playwright verifies SDG/USD statement labels, successful member creation and a 409 duplicate-phone response without false success.  
 **Acceptance:** each visible member action works end-to-end; current CRUD/transfer/statement reused; statement amounts are never shown without currency; no duplicate profile module.
 
 ## CORE-004 — Complete branch/staff administration controls

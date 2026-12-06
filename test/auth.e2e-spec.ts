@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import type { PrismaService } from '../src/prisma/prisma.service';
-import { createTestApp, resetDatabase } from './helpers';
+import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
 // Tests run in order and share state. The login route allows 5 attempts per
 // minute per IP, so this file makes exactly 5 and checks the 6th is refused.
@@ -198,24 +198,49 @@ describe('staff auth and branch scope (e2e)', () => {
   });
 
   it('changing staff assignments invalidates existing access and refresh sessions', async () => {
+    const staff = await staffWithToken(app, prisma, '+249900000010', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    const rawRefresh = 'active-staff-refresh-for-role-change-test-0001';
+    const refresh = await prisma.refreshToken.create({
+      data: {
+        userId: staff.userId,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(rawRefresh),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
     await http()
-      .put(`/staff/${ids.manager}/assignments`)
+      .put(`/staff/${staff.userId}/assignments`)
       .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
-      .send({ assignments: [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }] })
+      .send({ assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
       .expect(200);
-    await http().get('/auth/me').set('Authorization', `Bearer ${managerAccess}`).expect(401);
-    await http().post('/auth/refresh').send({ refreshToken: managerRefresh }).expect(401);
-    expect(await prisma.refreshToken.count({ where: { userId: ids.manager, audience: 'STAFF', revokedAt: null } })).toBe(0);
+    await http().get('/auth/me').set('Authorization', `Bearer ${staff.token}`).expect(401);
+    await http().post('/auth/refresh').send({ refreshToken: rawRefresh }).expect(401);
+    const revoked = await prisma.refreshToken.findUniqueOrThrow({ where: { id: refresh.id } });
+    expect(revoked.revokedAt).not.toBeNull();
   });
 
   it('changing the password invalidates already-issued access and refresh tokens immediately', async () => {
+    const staff = await staffWithToken(app, prisma, '+249900000011', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    const rawRefresh = 'active-staff-refresh-for-password-change-test-0001';
+    const refresh = await prisma.refreshToken.create({
+      data: {
+        userId: staff.userId,
+        audience: 'STAFF',
+        familyId: randomUUID(),
+        tokenHash: hashRefreshToken(rawRefresh),
+        expiresAt: new Date(Date.now() + 60_000),
+      },
+    });
     await http()
       .post('/auth/password')
-      .set('Authorization', `Bearer ${ownerTokens.accessToken}`)
+      .set('Authorization', `Bearer ${staff.token}`)
       .send({ currentPassword: PASSWORD, newPassword: 'new-correct-horse-battery' })
       .expect(204);
-    await http().get('/auth/me').set('Authorization', `Bearer ${ownerTokens.accessToken}`).expect(401);
-    expect(await prisma.refreshToken.count({ where: { userId: ids.owner, audience: 'STAFF', revokedAt: null } })).toBe(0);
+    await http().get('/auth/me').set('Authorization', `Bearer ${staff.token}`).expect(401);
+    await http().post('/auth/refresh').send({ refreshToken: rawRefresh }).expect(401);
+    const revoked = await prisma.refreshToken.findUniqueOrThrow({ where: { id: refresh.id } });
+    expect(revoked.revokedAt).not.toBeNull();
   });
 
   it('disabling a user blocks their existing access token at once', async () => {

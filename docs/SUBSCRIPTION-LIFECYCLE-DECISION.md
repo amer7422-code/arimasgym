@@ -13,7 +13,7 @@
 - If startDate is supplied, it is an explicit scheduled start date and must not overlap another non-cancelled subscription for the same member.
 - Cancelled subscriptions do not block a new sale.
 - Any subscription whose stored status is FROZEN blocks a new sale until it is unfrozen or cancelled, even if its stored end date has passed; unfreezing may still extend that date.
-- A subscription cannot be frozen if a later non-cancelled subscription has already been sold; resolve/cancel the later sale first. This prevents a future unfreeze from extending the current period into the already-sold renewal. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
+- A subscription cannot be frozen if another non-cancelled subscription ends after it; resolve/cancel the later-ending sale first. This prevents a future unfreeze from extending the current period into the already-sold renewal. Its eventual end date may move when unfreezing; scheduling another subscription while it is frozen could create an overlap.
 - A new sale is charged and invoiced once; renewal does not create a separate billing path.
 
 ## 2. Concurrency and overlap

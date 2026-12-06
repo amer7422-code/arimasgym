@@ -1,7 +1,7 @@
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  
-**Current baseline:** `main @ e946d781a81f7252714367ee750bf2f4c94a1b2f`  
+**Current baseline:** `main @ 87c1a5980f48a5b7839c4e4ce8216a2c5ebe7867`  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result
@@ -22,15 +22,17 @@ Four concrete branch-scope disclosure/write gaps were fixed across the prior wor
 | [#16](https://github.com/amer7422-code/arimasgym/pull/16) | Default plan listing scope + staff assignment field scope | Merged as `dd64d2080fd9ccafe958cc5027fb2ab4604634c6` |
 | [#17](https://github.com/amer7422-code/arimasgym/pull/17) | Payment collection member-home-branch scope | Merged as `1fa85bbaec4fa7958de1e3fbd179348d8414ffa0` |
 | [#22](https://github.com/amer7422-code/arimasgym/pull/22) | Statement ledger lines filtered to visible branches; subscription/payment currency and invoice linkage validation | Merged as `dc8fd24c8e07c46f965fc1b67384d4b72be9b2ce`; CI run `47518077880` succeeded |
+| [#25](https://github.com/amer7422-code/arimasgym/pull/25) | Exact controller route access policy, fixed role matrix and branch-scope helper invariants | Merged as `47514fc46b3fc9a1cc3e476b2ce1159b65c1a554` (squashed with #27); CI run `47605708538` succeeded |
+| [#26](https://github.com/amer7422-code/arimasgym/pull/26) | Cross-branch subscription read and cash-session list/close IDOR regressions | Merged as `3c1bfe09991e0fce95e338938c0f48c3b0700c76`; CI run `47604623638` succeeded |
 
-PRs #16, #17 and #22 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
+PRs #16, #17, #22, #25 and #26 passed the full CI workflow: Prisma validation, empty PostgreSQL 16 migration, schema/migration diff, single-gym tenant-column guard, lint, typecheck, build, unit tests and E2E tests.
 
 ### Regression coverage added
 
 - Branch manager does not see staff assignments in branches outside their scope.
 - Branch manager's unfiltered plan list does not include another branch's private plans; owner still sees all.
 - A receptionist in branch 2 cannot collect payment for a member whose home branch is branch 1; request returns 404.
-- A receptionist cannot read a subscription or list/close a cash session belonging to another branch; resource reads return 404 and branch-filtered lists omit the resource (additional E2E regression in PR #26).
+- A receptionist cannot read a subscription or list/close a cash session belonging to another branch; resource reads return 404 and branch-filtered lists omit the resource (PR #26).
 
 ## 3. Endpoint scope disposition
 
@@ -62,6 +64,6 @@ PRs #16, #17 and #22 passed the full CI workflow: Prisma validation, empty Postg
 
 - Review every new endpoint against this table before merge.
 - PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`.
-- PR #26 adds further negative resource-IDOR E2E cases for cross-branch subscription and cash-session reads/mutations; CI/merge pending.
-- The full endpoint × role × branch-scope matrix still requires incremental negative E2E cases for resource families not already covered; do not mark SEC-001 complete until the route-metadata test and the documented branch-scope regression set pass.
+- PR #26 merged negative resource-IDOR E2E cases for cross-branch subscription and cash-session reads/mutations; CI run `47604623638` passed.
+- Current controller route inventory is classified and high-risk branch-owned resource families have negative E2E coverage. Remaining route × role × branch cases should be added as new endpoints or workflows are introduced; this is continuing regression work, not evidence of PostgreSQL RLS or exhaustive Cartesian coverage.
 - Keep UI branch selectors informational only; backend scope remains authoritative.

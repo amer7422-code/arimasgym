@@ -96,7 +96,7 @@ describe('staff auth and branch scope (e2e)', () => {
     );
     await http().get('/auth/me').set('Authorization', `Bearer ${forged}`).expect(401);
     const expired = await app.get(JwtService).signAsync(
-      { sub: ids.owner, staffAuthVersion: 0 },
+      { sub: ids.owner, authVersion: 0 },
       { audience: 'staff', expiresIn: -1, algorithm: 'HS256' },
     );
     await http().get('/auth/me').set('Authorization', `Bearer ${expired}`).expect(401);

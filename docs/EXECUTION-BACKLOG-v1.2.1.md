@@ -134,8 +134,8 @@ flowchart TD
 **Files:** `src/subscriptions/subscriptions.controller.ts`, `subscriptions.dto.ts`, `subscriptions.service.ts`, `state.ts`, `test/operations.e2e-spec.ts`, `docs/SUBSCRIPTION-LIFECYCLE-DECISION.md`  
 **APIs:** existing `POST /subscriptions`, `GET /subscriptions/:id`, freeze/unfreeze/cancel; decide explicit renew endpoint vs sale semantics  
 **Screens:** member detail, subscription history and actions  
-**Tests:** first sale, automatic renewal after latest end, explicit overlap, frozen-subscription renewal guard, unfreeze date extension, concurrent sale serialization, idempotency, freeze limits, cancel, payment failure, currency  
-**Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; same-member concurrent sales serialize; audit and financial effects remain atomic.
+**Tests:** first sale, automatic renewal after latest end, explicit overlap, frozen-subscription renewal guard, unfreeze date extension/overlap rejection, freeze-vs-renewal guard, concurrent sale serialization, idempotency, freeze limits, cancel, payment failure, currency  
+**Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic.
 
 ## CORE-003 — Complete member management UI/API gaps
 **Priority:** P1 · **Status:** PARTIAL; some candidates in PR #6  

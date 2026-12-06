@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 30a60c6a8334320b8d8acb939480062bcd54bdd4`  
+**Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
 **Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 
@@ -38,7 +38,7 @@ The CI workflow runs:
 2. Playwright Chromium tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal.
 3. Existing backend unit and E2E tests.
 
-Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. This PR adds explicit empty states and a browser regression across reception, members, leads and payments.
+Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. This PR adds accessible retryable error handling for initial screen loads and a server-permission-error browser test.
 
 ## Known gaps
 
@@ -49,5 +49,5 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - The trial-balance screen reads the existing branch-scoped report API; the audit-log screen is read-only with backend-enforced branch scope.
 - Member app and staff app are not implemented as Flutter applications.
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
-- Loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification; empty states are now explicit for reception, members, leads, payments, invoices, cash-session history, audit logs and trial balance.
+- Per-form validation, offline and responsive viewport coverage still need systematic verification; initial screen-load errors now expose an accessible retry action. Empty states are explicit for reception, members, leads, payments, invoices, cash-session history, audit logs and trial balance.
 

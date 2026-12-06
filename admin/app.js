@@ -240,7 +240,12 @@
     try {
       view.replaceChildren(await tab.render());
     } catch (e) {
-      view.replaceChildren(h('div', { class: 'card error' }, e.message));
+      const message = e instanceof TypeError
+        ? 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.'
+        : e.message || 'حدث خطأ غير متوقع أثناء تحميل الشاشة.';
+      view.replaceChildren(h('div', { class: 'card error stack', role: 'alert' },
+        h('p', {}, message),
+        h('button', { type: 'button', class: 'ghost', onclick: () => go(tabId) }, 'إعادة المحاولة')));
     }
   }
 

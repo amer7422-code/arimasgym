@@ -254,6 +254,8 @@ describe('gym operations (e2e)', () => {
         branchId: ids.b1,
         startDate: renewal.body.startDate,
       }, idem()).expect(409);
+      expect(await prisma.subscription.count({ where: { memberId: member.body.id } })).toBe(2);
+      expect(await prisma.invoice.count({ where: { memberId: member.body.id } })).toBe(2);
 
       const frozenMember = await as(tok.rec1).post('/members', {
         fullName: 'Frozen Renewal Member',
@@ -273,6 +275,8 @@ describe('gym operations (e2e)', () => {
         branchId: ids.b1,
         startDate: addDays(frozenSale.body.endDate, 1),
       }, idem()).expect(409);
+      expect(await prisma.subscription.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
+      expect(await prisma.invoice.count({ where: { memberId: frozenMember.body.id } })).toBe(1);
       const unfrozen = await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(200);
       const afterUnfreeze = await as(tok.rec1).post('/subscriptions', {
         memberId: frozenMember.body.id,
@@ -388,8 +392,11 @@ describe('gym operations (e2e)', () => {
       expect(frozen.body.state).toBe('FROZEN');
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m3 }).expect(201);
       expect(d.body.reason).toBe('SUBSCRIPTION_FROZEN');
+      await prisma.subscription.update({ where: { id: sold.body.id }, data: { maxFreezeDays: 1 } });
+      const openFreeze = await prisma.subscriptionFreeze.findFirstOrThrow({ where: { subscriptionId: sold.body.id, endDate: null } });
+      await prisma.subscriptionFreeze.update({ where: { id: openFreeze.id }, data: { startDate: toDbDate(addDays(today, -3)) } });
       const back = await as(tok.rec2).post(`/subscriptions/${sold.body.id}/unfreeze`).expect(200);
-      expect(back.body).toMatchObject({ state: 'ACTIVE', endDate: sold.body.endDate }); // frozen 0 days today
+      expect(back.body).toMatchObject({ state: 'ACTIVE', endDate: addDays(sold.body.endDate, 1), frozenDaysUsed: 1 });
     });
   });
 

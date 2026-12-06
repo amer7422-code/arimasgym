@@ -85,7 +85,7 @@ export class MemberAppService {
           });
       if (user.status !== 'ACTIVE') throw new UnauthorizedException();
       if (!member.userId) await tx.member.update({ where: { id: member.id }, data: { userId: user.id } });
-      await this.audit.record({ action: 'MEMBER_LOGIN_SUCCEEDED', entity: 'member', entityId: member.id, actorUserId: user.id, branchId: member.homeBranchId }, tx);
+      await this.audit.record({ action: 'MEMBER_LOGIN_SUCCEEDED', entity: 'member', entityId: member.id, actorUserId: user.id, actorRoles: ['MEMBER'], branchId: member.homeBranchId }, tx);
       return this.tokens.issueForNewLogin(user.id, 'MEMBER', tx);
     });
   }

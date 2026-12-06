@@ -219,7 +219,7 @@ export class MembersService {
         ...(staff.branchScope.kind === 'all' ? {} : { entry: { is: { branchId: { in: staff.branchScope.branchIds } } } }),
       },
       include: { entry: { select: { branchId: true, branch: { select: { code: true } }, postedAt: true, sourceType: true, sourceId: true, memo: true, currency: true } } },
-      orderBy: { entry: { postedAt: 'asc' } },
+      orderBy: [{ entry: { postedAt: 'asc' } }, { entry: { id: 'asc' } }, { id: 'asc' }],
     });
     const runningByCurrency = new Map<string, Prisma.Decimal>();
     return lines.map((l) => {

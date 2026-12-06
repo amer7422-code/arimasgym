@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 8aa499bf5702664c5e65549d918c80a8342599cd`  
+**Baseline:** `main @ 30a60c6a8334320b8d8acb939480062bcd54bdd4`  
 **Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
 **Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 
@@ -10,7 +10,7 @@
 | ADM-RECEPTION | Reception / check-in | `checkin.record` | `GET /check-ins?branchId=...`, `POST /check-ins` | Scan/type member number or QR, record access decision, refresh today's list | Implemented |
 | ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | Implemented for current API surface |
 | ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
-| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, collect/refund payment, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation | Cash-session history in this PR; other listed flows implemented |
+| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, collect/refund payment, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation | Cash-session history implemented in main by PR #42; other listed flows implemented |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | Read/detail/print implemented in main by PR #38; issue and credit-note issue remain unavailable |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | Implemented in main; CI run `47643521051` passed |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | View selected-branch KPIs, expiring subscriptions, debtors and per-account trial balance with debit/credit totals and balance status | Implemented in main; PR #41 CI passed |
@@ -38,7 +38,7 @@ The CI workflow runs:
 2. Playwright Chromium tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal.
 3. Existing backend unit and E2E tests.
 
-Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport.
+Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. This PR adds explicit empty states and a browser regression across reception, members, leads and payments.
 
 ## Known gaps
 
@@ -49,5 +49,5 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - The trial-balance screen reads the existing branch-scoped report API; the audit-log screen is read-only with backend-enforced branch scope.
 - Member app and staff app are not implemented as Flutter applications.
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
-- Full empty/loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification.
+- Loading/error/forbidden/offline states and responsive viewport coverage still need systematic verification; empty states are now explicit for reception, members, leads, payments, invoices, cash-session history, audit logs and trial balance.
 

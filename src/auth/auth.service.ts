@@ -52,8 +52,10 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
-    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
-    await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, data: { ip: ip ?? null } });
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, data: { ip: ip ?? null } }, tx);
+    });
     return this.tokens.issueForNewLogin(user.id, 'STAFF');
   }
 
@@ -65,9 +67,12 @@ export class AuthService {
   async changePassword(staff: StaffContext, currentPassword: string, newPassword: string): Promise<void> {
     const user = await this.prisma.user.findUniqueOrThrow({ where: { id: staff.userId }, select: { passwordHash: true } });
     if (!(await verifyPassword(currentPassword, user.passwordHash ?? DUMMY_PASSWORD_HASH))) throw new UnauthorizedException();
-    await this.prisma.user.update({ where: { id: staff.userId }, data: { passwordHash: await hashPassword(newPassword) } });
-    await this.tokens.revokeAllForUser(staff.userId, 'STAFF');
-    await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId });
+    const passwordHash = await hashPassword(newPassword);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: staff.userId }, data: { passwordHash } });
+      await this.tokens.revokeAllForUser(staff.userId, 'STAFF', tx);
+      await this.audit.record({ action: 'PASSWORD_CHANGED', entity: 'user', entityId: staff.userId }, tx);
+    });
   }
 
   logout(refreshToken: string): Promise<void> {

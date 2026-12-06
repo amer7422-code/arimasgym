@@ -162,6 +162,16 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/members', { fullName: 'Test Name', phone: '0912', homeBranchId: ids.b1 }).expect(400);
     });
 
+    it('filters the member list by status without changing branch scope', async () => {
+      await as(tok.rec1).patch(`/members/${ids.m2}`, { status: 'INACTIVE' }).expect(200);
+      const inactive = await as(tok.rec1).get(`/members?branchId=${ids.b1}&page=1&pageSize=50&status=INACTIVE`).expect(200);
+      expect(inactive.body.items.map((member: { id: string }) => member.id)).toContain(ids.m2);
+      const active = await as(tok.rec1).get(`/members?branchId=${ids.b1}&page=1&pageSize=50&status=ACTIVE`).expect(200);
+      expect(active.body.items.map((member: { id: string }) => member.id)).not.toContain(ids.m2);
+      await as(tok.rec1).patch(`/members/${ids.m2}`, { status: 'ACTIVE' }).expect(200);
+      await as(tok.rec1).get(`/members?branchId=${ids.b1}&status=UNKNOWN`).expect(400);
+    });
+
     it('another branch cannot read or change the member (IDOR)', async () => {
       await as(tok.rec2).get(`/members/${ids.m1}`).expect(404);
       await as(tok.rec2).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(404);
@@ -338,6 +348,32 @@ describe('gym operations (e2e)', () => {
       }
       const successfulConcurrentSale = concurrent.find((response) => response.status === 201);
       await as(tok.manager).post(`/subscriptions/${successfulConcurrentSale?.body.id}/cancel`, { reason: 'test cleanup' }).expect(200);
+    });
+
+    it('transferring a member moves HOME_BRANCH entitlement to the new home branch', async () => {
+      const plan = await as(tok.owner).post('/plans', {
+        name: 'Transfer HOME_BRANCH Test Plan',
+        durationDays: 30,
+        price: '0.00',
+        access: 'HOME_BRANCH',
+      }).expect(201);
+      const member = await as(tok.rec1).post('/members', {
+        fullName: 'Branch Transfer Access',
+        phone: '+249912000110',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const sold = await as(tok.rec1).post('/subscriptions', {
+        memberId: member.body.id,
+        planId: plan.body.id,
+        branchId: ids.b1,
+      }, idem()).expect(201);
+      await as(tok.owner).post(`/members/${member.body.id}/transfer`, { homeBranchId: ids.b2 }).expect(201);
+      const newHome = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: member.body.id }).expect(201);
+      expect(newHome.body).toMatchObject({ result: 'ALLOWED', reason: 'OK' });
+      const oldHome = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: member.body.id }).expect(201);
+      expect(oldHome.body).toMatchObject({ result: 'DENIED', reason: 'BRANCH_NOT_ALLOWED' });
+      await as(tok.owner).post(`/members/${member.body.id}/transfer`, { homeBranchId: ids.b1 }).expect(201);
+      await as(tok.manager).post(`/subscriptions/${sold.body.id}/cancel`, { reason: 'transfer test cleanup' }).expect(200);
     });
 
     it('discounts need discount.apply', async () => {

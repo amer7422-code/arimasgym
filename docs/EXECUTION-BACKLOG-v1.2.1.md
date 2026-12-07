@@ -242,13 +242,13 @@ flowchart TD
 **Acceptance:** typed contract matches runtime response; mixed currencies are never represented by an unlabelled scalar; no global response schema is tightened without endpoint-by-endpoint evidence.
 
 ## API-003 — Define versioning and compatibility policy
-**Priority:** P2 · **Status:** TODO  
+**Priority:** P2 · **Status:** DECISION RECORDED — docs/API-VERSIONING-DECISION.md establishes additive evolution for the current unprefixed Admin API, OpenAPI release identifiers, a concrete gate for introducing /api/v2, deprecation/sunset requirements and client contract-test obligations. No runtime route changes were made because independently deployed mobile clients do not exist yet.
 **Dependencies:** API-001  
-**Files:** ADR, API docs, routing setup  
-**APIs:** future public/mobile API  
-**Screens:** mobile release compatibility  
-**Tests:** compatibility contract tests  
-**Acceptance:** versioning is introduced only with a documented client compatibility need; current routes are not renamed gratuitously.
+**Files:** docs/API-VERSIONING-DECISION.md, docs/API-CONTRACT-CATALOG.md, docs/openapi.json; runtime routing only when the version-introduction gate passes  
+**APIs:** current Admin routes; future Member/Staff public API  
+**Screens:** future mobile release compatibility  
+**Tests:** npm run api:verify remains the current route/auth/permission drift gate; client-specific OpenAPI contract tests are required when independently released clients are introduced.
+**Acceptance:** versioning is introduced only with a documented client compatibility need; current routes are not renamed gratuitously; breaking changes have parallel-version support and a published sunset plan.
 
 ---
 

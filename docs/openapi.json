@@ -5538,11 +5538,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/CashSessionPageResponse"
                 }
               }
             }
@@ -5650,11 +5650,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/CashSessionResponse"
                 }
               }
             }
@@ -5782,11 +5782,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/CashSessionResponse"
                 }
               }
             }
@@ -5917,11 +5917,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PaymentCollectionResponse"
                 }
               }
             }
@@ -6100,11 +6100,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/PaymentPageResponse"
                 }
               }
             }
@@ -6222,11 +6222,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PaymentDetailResponse"
                 }
               }
             }
@@ -6356,11 +6356,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PaymentAllocationResult"
                 }
               }
             }
@@ -6501,11 +6501,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PaymentRefundResponse"
                 }
               }
             }
@@ -6646,11 +6646,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PaymentAllocationReversalResponse"
                 }
               }
             }
@@ -6820,11 +6820,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/InvoicePageResponse"
                 }
               }
             }
@@ -6942,11 +6942,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed finance response contract; all monetary values are decimal strings with explicit currency",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/InvoiceDetailResponse"
                 }
               }
             }
@@ -9865,6 +9865,907 @@
             "pattern": "^[A-Z]{3}$"
           }
         }
+      },
+      "PaymentMemberSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fullName",
+          "memberNo"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "memberNo": {
+            "type": "integer"
+          }
+        }
+      },
+      "PaymentBranchSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "name"
+        ],
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymentBaseResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "kind",
+          "receiptNo",
+          "memberId",
+          "subscriptionId",
+          "branchId",
+          "cashSessionId",
+          "refundOfId",
+          "amount",
+          "currency",
+          "method",
+          "reference",
+          "note",
+          "receivedById",
+          "paidAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "PAYMENT",
+              "REFUND"
+            ]
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member": {
+            "$ref": "#/components/schemas/PaymentMemberSummary"
+          },
+          "subscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/PaymentBranchSummary"
+          },
+          "cashSessionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "refundOfId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reference": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "receivedById": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PaymentPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentBaseResponse"
+            }
+          }
+        }
+      },
+      "PaymentAllocationItemResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "invoiceId",
+          "amount"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          }
+        }
+      },
+      "PaymentAllocationResult": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "allocations",
+          "unallocatedAmount",
+          "currency"
+        ],
+        "properties": {
+          "allocations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentAllocationItemResponse"
+            }
+          },
+          "unallocatedAmount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "PaymentCollectionResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentBaseResponse"
+          },
+          {
+            "$ref": "#/components/schemas/PaymentAllocationResult"
+          },
+          {
+            "type": "object",
+            "required": [
+              "memberBalance",
+              "memberBalanceCurrency"
+            ],
+            "properties": {
+              "memberBalance": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              "memberBalanceCurrency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        ]
+      },
+      "PaymentDetailAllocation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "invoiceId",
+          "invoiceNo",
+          "amount",
+          "currency"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          }
+        }
+      },
+      "PaymentDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentBaseResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "unallocatedAmount",
+              "unallocatedCurrency",
+              "refunds",
+              "allocations"
+            ],
+            "properties": {
+              "unallocatedAmount": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              "unallocatedCurrency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              "refunds": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentBaseResponse"
+                }
+              },
+              "allocations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PaymentDetailAllocation"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "PaymentRefundResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/PaymentBaseResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "memberBalance",
+              "memberBalanceCurrency"
+            ],
+            "properties": {
+              "memberBalance": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              "memberBalanceCurrency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        ]
+      },
+      "PaymentAllocationReversalResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "paymentId",
+          "invoiceId",
+          "amount",
+          "reversedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "reversedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "CashSessionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "isOpen",
+          "openingFloat",
+          "openedById",
+          "openedAt",
+          "expectedCash",
+          "countedCash",
+          "difference",
+          "closedById",
+          "closedAt",
+          "closingNote"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isOpen": {
+            "type": "boolean"
+          },
+          "openingFloat": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "openedById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "openedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expectedCash": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "countedCash": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "difference": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closedById": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "closedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "closingNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "CashSessionPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CashSessionResponse"
+            }
+          }
+        }
+      },
+      "InvoiceBranchSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "InvoiceMemberSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "memberNo",
+          "fullName",
+          "phone"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          }
+        }
+      },
+      "InvoiceSummaryResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "invoiceNo",
+          "branchId",
+          "branch",
+          "memberId",
+          "member",
+          "source",
+          "status",
+          "issueDate",
+          "dueDate",
+          "currency",
+          "subtotal",
+          "discountTotal",
+          "taxTotal",
+          "total",
+          "allocated",
+          "credited",
+          "outstanding",
+          "isSettled"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNo": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branch": {
+            "$ref": "#/components/schemas/InvoiceBranchSummary"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member": {
+            "$ref": "#/components/schemas/InvoiceMemberSummary"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIPTION_SALE",
+              "MANUAL",
+              "OPENING_BALANCE"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ISSUED"
+            ]
+          },
+          "issueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "dueDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "subtotal": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "discountTotal": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "taxTotal": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "allocated": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "credited": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "outstanding": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "isSettled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "InvoicePageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceSummaryResponse"
+            }
+          }
+        }
+      },
+      "InvoiceLineResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "lineNo",
+          "kind",
+          "description",
+          "quantity",
+          "unitPrice",
+          "discount",
+          "netAmount",
+          "taxCode",
+          "taxRate",
+          "taxAmount",
+          "lineTotal",
+          "revenueAccount",
+          "subscriptionId"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lineNo": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SUBSCRIPTION",
+              "FEE",
+              "OPENING_BALANCE",
+              "PRODUCT",
+              "SERVICE"
+            ]
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^\\d{1,10}\\.\\d{3}$"
+          },
+          "unitPrice": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "discount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "netAmount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "taxCode": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "taxRate": {
+            "type": "string",
+            "pattern": "^\\d{1,3}\\.\\d{2}$"
+          },
+          "taxAmount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "lineTotal": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "revenueAccount": {
+            "type": "string"
+          },
+          "subscriptionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "InvoiceCreditNoteLineResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "invoiceLineId",
+          "amount"
+        ],
+        "properties": {
+          "invoiceLineId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          }
+        }
+      },
+      "InvoiceCreditNoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "creditNoteNo",
+          "reason",
+          "total",
+          "createdAt",
+          "lines"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "creditNoteNo": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "total": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceCreditNoteLineResponse"
+            }
+          }
+        }
+      },
+      "InvoicePaymentAllocationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "paymentId",
+          "receiptNo",
+          "amount",
+          "method",
+          "paidAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "paymentId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "paidAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "InvoiceDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/InvoiceSummaryResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lines",
+              "creditNotes",
+              "allocations"
+            ],
+            "properties": {
+              "lines": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InvoiceLineResponse"
+                }
+              },
+              "creditNotes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InvoiceCreditNoteResponse"
+                }
+              },
+              "allocations": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/InvoicePaymentAllocationResponse"
+                }
+              }
+            }
+          }
+        ]
       }
     }
   }

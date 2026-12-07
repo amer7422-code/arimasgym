@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ e485ec184bb88a5d1f67be11a41bfff09d60f03a` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -138,7 +138,7 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — existing Admin browser tests cover edit, transfer, statement currency labels, create and duplicate-phone failure. This slice adds real PostgreSQL/NestJS E2E coverage for update validation, duplicate-phone rollback, transfer visibility changes across branches, identity preservation and atomic audit history. Remaining gap is a dedicated permission-denied/error-state browser case for edit/transfer  
+**Priority:** P1 · **Status:** DONE FOR CURRENT MEMBER CRUD / TRANSFER / STATEMENT FLOWS — Admin Playwright covers edit, transfer, statement currency labels, create and duplicate-phone failure; PR #58 adds PostgreSQL/NestJS E2E coverage for update validation, duplicate-phone rollback, branch visibility changes, member identity preservation and audit history. Full CI passed. Broader profile capabilities remain future scope, not gaps in the current routes.  
 **Dependencies:** SEC-001  
 **Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
 **APIs:** existing member routes; any new route only after gap confirmation  
@@ -235,11 +235,11 @@ flowchart TD
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-004 — Typed response DTOs and OpenAPI response parity
-**Priority:** P1 · **Status:** PARTIAL — PR #56 typed GET /reports/summary; PR #60 adds typed DTOs and OpenAPI schemas for /reports/expiring, /reports/debtors and /reports/trial-balance with CI assertions. Most non-report success responses still use broad SuccessPayload and require endpoint-by-endpoint DTO migration.
+**Priority:** P1 · **Status:** PARTIAL — typed response contracts are now implemented for all four report routes (PR #56/#60), member list/detail/create/update/transfer/statement routes (PR #63), and cash-session, payment, allocation and invoice routes (PR #64). OpenAPI schemas and CI drift assertions are in main. Auth, organization/staff, plans/subscriptions, leads, attendance, audit, imports and member-app success responses still need typed DTOs.
 **Dependencies:** API-001, API-002, REP-001
-**Files:** `src/reports/reports.response.ts`, `src/reports/reports.service.ts`, `src/reports/reports.controller.ts`, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
-**Tests:** existing report E2E asserts currency buckets; `npm run api:verify` asserts response schema and required currency fields.
-**Acceptance:** typed contract matches runtime response; mixed currencies are never represented by an unlabelled scalar; no global response schema is tightened without endpoint-by-endpoint evidence.
+**Files:** `src/reports/reports.response.ts`, `src/members/members.response.ts`, `src/finance/finance.response.ts`, `src/finance/invoices.response.ts`, corresponding services/controllers, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
+**Tests:** report/member/finance E2E plus Playwright; `npm run api:verify` asserts each typed response reference and pagination schema.
+**Acceptance:** typed contract matches runtime response; mixed currencies are never represented by an unlabelled scalar; remaining controllers are migrated endpoint-by-endpoint without global schema assumptions.
 
 ## API-003 — Define versioning and compatibility policy
 **Priority:** P2 · **Status:** DONE — decision recorded in docs/API-VERSIONING-DECISION.md and linked from the API Contract Catalog; PR #59 merged at `e485ec184bb88a5d1f67be11a41bfff09d60f03a`. Current unprefixed routes remain stable; a future major prefix is gated on independently deployed clients and a concrete breaking-change need.
@@ -343,7 +343,7 @@ flowchart TD
 # EPIC H — EVENTS, NOTIFICATIONS AND AUTOMATION
 
 ## EVT-001 — Define domain event catalog
-**Priority:** P1 · **Status:** CONTRACTS DEFINED — `docs/EVENT-CATALOG.md` now specifies the versioned envelope, event types, source transactions, aggregate, minimal payload, candidate consumers, idempotency/order rules, retry/dead-letter behavior, PII boundaries and source-of-truth invariants. Runtime publishers and delivery remain explicitly absent; EVT-002 owns implementation.
+**Priority:** P1 · **Status:** CONTRACTS DEFINED — PR #61 merged `docs/EVENT-CATALOG.md` with the versioned envelope, event types, source transactions, aggregate, minimal payload, candidate consumers, idempotency/order rules, retry/dead-letter behavior, PII boundaries and source-of-truth invariants. Runtime publishers and delivery remain explicitly absent; EVT-002 owns implementation.
 **Dependencies:** API-001, FIN-INV-001  
 **Files:** `docs/EVENT-CATALOG.md`; runtime files are part of EVT-002 only  
 **APIs:** internal contracts; no public endpoint required  

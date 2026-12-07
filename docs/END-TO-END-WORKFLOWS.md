@@ -1,7 +1,7 @@
 # ARIMAS GYM — End-to-End Workflow Catalog
 
 **Document ID:** DOC-006  
-**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25`  
+**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Sources:** `src/domain.modules.ts`, controllers/services, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/ADMIN-ACTION-CATALOG.md`, E2E/browser tests  
 **Scope:** workflows implemented in the current operational application. Future workflows are listed as planned and are not represented as live.
 

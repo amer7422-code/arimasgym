@@ -67,7 +67,7 @@ export interface PaymentAllocationReversalResponse {
   paymentId: string;
   invoiceId: string;
   amount: string;
-  reversedAt: Date;
+  reversedAt: Date | null;
 }
 
 export interface CashSessionResponse {

@@ -841,10 +841,14 @@
       ]);
       const kpi = (label, value) => h('div', { class: 'kpi' }, label, h('b', {}, value));
 
+      const moneyByCurrency = (values) => {
+        const entries = Object.entries(values || {});
+        return entries.length ? entries.map(([currency, amount]) => `${money(amount)} ${currency}`).join(' · ') : '—';
+      };
       const summaryRows = s.branches.map((b) => h('tr', {},
         h('td', {}, b.branch.name),
-        h('td', {}, money(b.revenue)),
-        h('td', {}, money(b.collectionsNet)),
+        h('td', {}, moneyByCurrency(b.revenueByCurrency || { [b.branch.currency]: b.revenue })),
+        h('td', {}, moneyByCurrency(Object.fromEntries(Object.entries(b.collectionsByCurrency || {}).map(([currency, value]) => [currency, value.net])) || { [b.branch.currency]: b.collectionsNet })),
         h('td', {}, b.checkInsAllowed),
         h('td', {}, b.checkInsDenied),
         h('td', {}, b.newMembers)));
@@ -852,7 +856,7 @@
         h('h2', {}, 'حسب الفرع'),
         h('table', {},
           h('thead', {}, h('tr', {},
-            h('th', {}, 'الفرع'), h('th', {}, 'الإيراد'), h('th', {}, 'التحصيل'),
+            h('th', {}, 'الفرع'), h('th', {}, 'الإيراد حسب العملة'), h('th', {}, 'التحصيل حسب العملة'),
             h('th', {}, 'حضور'), h('th', {}, 'مرفوض'), h('th', {}, 'أعضاء جدد'))),
           h('tbody', {}, summaryRows)));
 
@@ -899,8 +903,8 @@
 
       out.replaceChildren(
         s.total ? h('div', { class: 'kpis' },
-          kpi('الإيراد', money(s.total.revenue)),
-          kpi('صافي التحصيل', money(s.total.collectionsNet)),
+          kpi('الإيراد', `${money(s.total.revenue)} ${s.total.currency}`),
+          kpi('صافي التحصيل', `${money(s.total.collectionsNet)} ${s.total.currency}`),
           kpi('دخول مسموح', s.total.checkInsAllowed),
           kpi('دخول مرفوض', s.total.checkInsDenied),
           kpi('أعضاء جدد', s.total.newMembers),

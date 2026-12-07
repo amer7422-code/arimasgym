@@ -49,6 +49,7 @@ export default function ReceptionPage({ isArabic }: Props) {
   const [listError, setListError] = useState<string | null>(null);
   const requestVersion = useRef(0);
   const activeBranch = useRef(branchId);
+  const mounted = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const text = {
@@ -84,6 +85,11 @@ export default function ReceptionPage({ isArabic }: Props) {
 
   useEffect(() => {
     activeBranch.current = branchId;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      requestVersion.current += 1;
+    };
   }, [branchId]);
 
   const loadToday = useCallback(async (nextPage = 1) => {
@@ -139,19 +145,19 @@ export default function ReceptionPage({ isArabic }: Props) {
         method: 'POST',
         body: { branchId: submittedBranch, ...parsed },
       });
-      if (activeBranch.current !== submittedBranch) return;
+      if (!mounted.current || activeBranch.current !== submittedBranch) return;
       setResult(response);
       setInput('');
       await loadToday(1);
       inputRef.current?.focus();
     } catch (error) {
-      if (activeBranch.current !== submittedBranch) return;
+      if (!mounted.current || activeBranch.current !== submittedBranch) return;
       const message = error instanceof ApiError
         ? error.message
         : (error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Check-in failed.'));
       setActionError(message);
     } finally {
-      if (activeBranch.current === submittedBranch) setSubmitting(false);
+      if (mounted.current && activeBranch.current === submittedBranch) setSubmitting(false);
     }
   }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, Wallet } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 
@@ -146,7 +146,6 @@ export default function PaymentsPanel(props: Props) {
     refreshFailed: isArabic ? 'تم تسجيل الدفعة، لكن تعذر تحديث بيانات العضو والمدفوعات. أعد المحاولة دون تسجيل دفعة جديدة.' : 'The payment was recorded, but member/payment data could not be refreshed. Retry the refresh without creating another payment.',
     retryRefresh: isArabic ? 'إعادة تحديث البيانات' : 'Retry data refresh',
     receipt: isArabic ? 'رقم الإيصال' : 'Receipt',
-    allocated: isArabic ? 'المبالغ المخصصة' : 'Allocated',
     unallocated: isArabic ? 'المبلغ غير المخصص' : 'Unallocated amount',
     balance: isArabic ? 'الرصيد المستحق بعد الدفع' : 'Outstanding balance after payment',
     details: isArabic ? 'تفاصيل' : 'Details',
@@ -205,7 +204,7 @@ export default function PaymentsPanel(props: Props) {
     setInvoiceId('');
     setReference('');
     setNote('');
-    collectKey.current = null;
+    paymentKey.current = null;
     refundKey.current = null;
     if (!canCollect) return;
     void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, isArabic ? 'تعذر تحميل سجل المدفوعات.' : 'Could not load payment history.')));

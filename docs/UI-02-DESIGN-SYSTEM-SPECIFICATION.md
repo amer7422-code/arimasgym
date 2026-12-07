@@ -28,7 +28,7 @@
 
 ## 2. Existing design decisions to preserve
 
-The existing `docs/FRONTEND-DESIGN-SYSTEM.md` already records React + TypeScript + Vite + Tailwind, Framer Motion and Lucide React as the target direction, with a separate `frontend/` source and `admin-v2/` build output. This specification refines that direction; it does not supersede the migration boundary.
+The existing `docs/FRONTEND-DESIGN-SYSTEM.md` records React + TypeScript + Vite + Tailwind and Lucide React as the target direction, with a separate `frontend/` source and `admin-v2/` build output. Although Framer Motion was considered in an earlier draft, the first release uses CSS transitions/animations only: the current Content-Security-Policy allows same-origin styles but not inline style attributes. Do not add an animation runtime or weaken CSP; reconsider a library only after a CSP-compatible implementation is demonstrated and security-reviewed.
 
 The current UI is served from `admin/` as browser JavaScript. The current root package is the NestJS API package and does not yet define a React/Vite workspace. Therefore:
 1. Keep current `/admin/` routes and assets intact.

@@ -1,7 +1,9 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 74024832d370cb186723c19401dba10f5f8bca05` (reconciled against current main on 2026-12-07)
+**Baseline reviewed:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f` (2026-12-07; PostgreSQL 18 CI run passed)
+**Delivery authority:** [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md)
+**PR reconciliation:** PRs #74 and #76–#81 are merged in this baseline. PR #75 remains open; its review identified a report-heading mismatch when the selected expiry window differs from seven days. Do not start overlapping report work until reconciled.
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -19,40 +21,25 @@
 
 ## 1. Dependency overview
 
-```mermaid
-flowchart TD
-  GOV01[DOC-001 Canonical spec and backlog] --> AUD01[AUD-001 PR and code baseline]
-  AUD01 --> P001[SEC-001 Branch scope verification]
-  AUD01 --> P002[UI-001 Dashboard control reconciliation]
-  P001 --> FIN01[FIN-001 Multi-currency regression]
-  P002 --> FIN02[FIN-INV-001 Invoice implementation]
-  FIN01 --> FIN02
-  FIN02 --> API01[API-001 OpenAPI and contracts]
-  API01 --> EVT01[EVT-001 Outbox and event contracts]
-  API01 --> MOB01[MOB-M-001 Member app]
-  API01 --> MOB02[MOB-S-001 Staff app]
-  EVT01 --> NOT01[NOT-001 Notifications]
-  API01 --> SCH01[SCH-001 Scheduling engine]
-  SCH01 --> PT01[PT-001 Personal training]
-  FIN02 --> POS01[POS-001 Point of sale]
-  POS01 --> INV01[INV-001 Inventory]
-  INV01 --> PROC01[PROC-001 Procurement]
-  API01 --> HR01[HR-001 HR operations]
-  MOB01 --> DEV01[DEV-001 Device/offline integration]
-  MOB02 --> DEV01
-  FIN02 --> REL01[REL-001 Production readiness]
-  DEV01 --> REL01
-  NOT01 --> REL01
-  HR01 --> REL01
-  PROC01 --> REL01
-```
+The previous task-only Mermaid graph is retired because its POS/inventory order and release gates were stale. The phase-level dependency model is in [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md) §5. Individual task dependency fields below and the execution sequence at the end of this file are the operative task-level references.
+
+Key dependency chains:
+
+- `SEC-001` → all new sensitive routes and branch-owned operations.
+- `FIN-INV-004` → POS, procurement/payables, expenses and payroll posting contracts.
+- `CAT-001` → `INV-001` → `POS-001`; `PROC-001` branches from catalogue/inventory; `FIN-AP-001` follows procurement.
+- `SCH-001` → `SCH-002` (classes) and `PT-001` (personal training); `VIS-001` adds explicit visit sessions for occupancy and does not gate core access.
+- `EVT-001` → `EVT-002` → `NOT-001` and reliable automation consumers.
+- `OPS-BACKUP-001` → `DATA-003` production cutover and `REL-001` wider production readiness.
+- `ACC-001` is a decision gate for the F-37 cross-currency outstanding-balance policy; it must not be resolved by mixed-currency arithmetic.
+
 
 ---
 
 # EPIC A — GOVERNANCE, BASELINE AND REPOSITORY CONTROL
 
 ## DOC-001 — Establish v1.2.1 as the canonical specification
-**Priority:** P0 · **Status:** DONE (this documentation commit)  
+**Priority:** P0 · **Status:** DONE IN MAIN — v1.2.1 is the canonical engineering specification.  
 **Dependencies:** none  
 **Files:** `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`, `docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.0-ARCHIVE.md`, `README.md`  
 **APIs/UI:** none  
@@ -60,7 +47,7 @@ flowchart TD
 **Acceptance:** README identifies v1.2.1 as canonical; v1.0 is preserved as archive and explicitly superseded; no competing current master reference.
 
 ## AUD-001 — Reconcile open execution PRs with current main
-**Priority:** P0 · **Status:** DONE — PR #6/#7/#8 reconciled; accepted work selectively merged; stale source PRs superseded  
+**Priority:** P0 · **Status:** DONE for historical PRs #6/#7/#8 — accepted work selectively merged and stale source PRs superseded. Newer open PR #75 is tracked separately under UI-004 and remains unresolved.  
 **Dependencies:** DOC-001  
 **Files:** PR #6/#7/#8 diffs; `.github/workflows/ci.yml`; impacted source/test/docs files  
 **APIs/UI:** no new API; PR #6 contains Admin actions and UI tests  
@@ -68,7 +55,7 @@ flowchart TD
 **Acceptance:** each PR is classified as merge, split, close or discard; no duplicate changes; all candidate changes based on current main; no unexplained divergence; no merge until checks and review pass. PR #6 file-by-file reconciliation is recorded in `docs/AUD-001-PR6-RECONCILIATION.md`. PR #10 was merged as `7ed843d`; PR #11 as `8dea506`; PR #12 audit report as `5bd838b`; PR #13 invoice schema as `9ba761e`; and PR #14 invoice runtime as `4f00f64`. PR #7's safe schema/runtime work was ported without its stale stacked history. PR #6 residual UI/observability items remain deferred to UI-001 and OPS-OBS-001. Original PR #6/#7/#8 are closed as superseded; their branch history is retained.
 
 ## AUD-002 — Verify working tree and deployment identity
-**Priority:** P1 · **Status:** TODO (not visible through GitHub API)  
+**Priority:** P1 · **Status:** TODO — live `/health/live` and `/health/ready` were documented as 200, but the deployed Render commit SHA has not yet been independently matched to reviewed main. GitHub CI is not deployment identity evidence.  
 **Dependencies:** AUD-001  
 **Files:** local Codespace/worktree metadata; deployment configuration only if separately authorized  
 **APIs/UI:** none  
@@ -80,7 +67,7 @@ flowchart TD
 # EPIC B — SECURITY, AUTHORIZATION AND DATA INTEGRITY
 
 ## SEC-001 — Complete branch-scope audit across every endpoint
-**Priority:** P0 · **Status:** DONE IN MAIN — current controller inventory audited; PR #16/#17/#22 scope fixes, PR #25 exact route/RBAC policy matrix, PR #26 resource-IDOR regressions and PR #28 attendance/debtor disclosure fixes merged. Ongoing rule: every new/changed route adds scope and negative E2E coverage  
+**Priority:** P0 · **Status:** DONE IN MAIN — current controller inventory audited; PR #16/#17/#22 scope fixes, PR #25 exact route/RBAC policy matrix, PR #26 resource-IDOR regressions and PR #28 attendance/debtor disclosure fixes merged; PR #78 further enforces branch-specific permission narrowing. Ongoing rule: every new/changed route adds scope and negative E2E coverage  
 **Dependencies:** AUD-001  
 **Files:** `src/auth/staff-scope.ts`, `src/auth/decorators.ts`, `src/common/permissions.ts`, all `src/*/*.controller.ts`, all corresponding services, `test/auth.e2e-spec.ts`, `test/operations.e2e-spec.ts`  
 **APIs:** branches, staff, members, leads, plans, subscriptions, payments, cash sessions, check-ins, reports, audit, imports  
@@ -107,7 +94,7 @@ flowchart TD
 **Acceptance:** sensitive business mutations and their audit rows commit/rollback together; authentication/session state, OTP consumption and token issuance are atomic; every event records actor, role, entity, branch, request ID and safe metadata; no secrets enter audit payloads; append-only DB guarantee remains effective. Verified by PR #27 and CI run `47605708538`.
 
 ## SEC-004 — Authentication/session hardening and recovery decisions
-**Priority:** P1 · **Status:** PARTIAL — PR #29 delivered forced password change/session-version baseline and PR #32 completed strict session-version claims, legacy refresh revocation, role/status invalidation and expanded refresh/session regression tests. Full CI passed in runs `47606698027` and `47607725767`. TOTP MFA, production member OTP provider and OWNER recovery remain release gates  
+**Priority:** P1 · **Status:** PARTIAL — PR #29 delivered forced password change/session-version baseline; PR #32 completed strict session-version claims, legacy refresh revocation and role/status invalidation; PR #77 strengthened scrypt parameters with rehash-on-login; PR #78 tightened per-branch permission evaluation. Full CI passed in runs `47606698027` and `47607725767`. TOTP MFA, production member OTP provider and OWNER recovery remain release gates  
 **Dependencies:** SEC-002  
 **Files:** `src/auth/*`, `src/org/org.service.ts`, `prisma/migrations/20261206110000_revoke_legacy_refresh_sessions/`, `admin/app.js`, `docs/SEC-004-AUTH-SESSION-DECISION.md`, `test/auth.e2e-spec.ts`, `test/auth-security.e2e-spec.ts`  
 **APIs:** existing `/auth/*`; future password recovery/MFA only after ADR  
@@ -164,6 +151,16 @@ flowchart TD
 **Tests:** allowed/denied reason, duplicate window, QR expired/reused/invalid, inactive member, no subscription, frozen, sessions exhausted, outstanding balance, wrong branch; E2E assertions verify that expired/no-subscription/inactive/exhausted attempts are persisted in check-in history with the exact reason. PR #35 full CI passed.  
 **Acceptance:** each attempt is recorded; the response reason is accurate; repeated scan cannot grant extra access; kiosk remains least-privileged.
 
+
+## ACC-001 — Decide cross-currency outstanding-balance access policy
+**Priority:** P1 · **Status:** DECISION REQUIRED — F-37 is implemented for current same-currency behavior; cross-currency policy must be explicit before broad rollout  
+**Dependencies:** CORE-001, CORE-005, FIN-INV-004  
+**Files:** `docs/SCOPE.md` or ADR, `src/attendance/*`, `src/finance/*`, `docs/MASTER-FEATURE-CATALOG.md`, E2E tests  
+**APIs:** existing `POST /check-ins`; no new endpoint unless the policy requires it  
+**Screens:** reception decision reason and member statement  
+**Tests:** member has SDG debt and enters an SDG branch; member has USD debt and enters an SDG branch; multiple branch debts in different currencies; owner versus branch staff; no FX rate; no cross-currency sum; exact denial reason and no sensitive cross-branch disclosure  
+**Acceptance:** owner chooses and documents whether any outstanding currency blocks access or only the relevant branch currency does. No implicit FX conversion or mixed-currency sum is permitted. The API, UI reason, audit record and E2E tests all follow the same policy.
+
 ---
 
 # EPIC D — FINANCE: INVOICES, CREDIT NOTES AND ALLOCATIONS
@@ -195,12 +192,12 @@ flowchart TD
 **Acceptance:** original stacked-branch failures are classified in `docs/AUD-001-PR7-RECONCILIATION.md`; clean current-main implementation passes full E2E. Remaining invoice feature scope must be added with explicit contracts and tests, not inferred from unused enums/permissions.
 
 ## FIN-INV-005 — Invoice and payment allocation UI
-**Priority:** P1 · **Status:** PARTIAL — PR #37 merged payment detail, server-calculated unallocated amount, manual allocation and allocation reversal UI (full CI and main CI passed). This branch adds a browser-printable immutable invoice copy using the existing detail API; print-browser CI pending. Manual invoice issue, credit-note issue and server-generated PDF remain out of scope until backend contracts are designed.  
+**Priority:** P1 · **Status:** PARTIAL — PR #37 merged payment detail, server-calculated unallocated amount, manual allocation and allocation reversal UI (full CI and main CI passed). PR #38 merged the browser-printable immutable invoice copy using the existing detail API; full CI and browser verification passed. Manual invoice issue, credit-note issue and server-generated PDF remain out of scope until backend contracts are designed.  
 **Dependencies:** FIN-INV-001, UI-001  
 **Files:** `admin/app.js` initially or React app after ADR; finance API clients/components  
 **APIs:** invoice list/detail/issue, payment detail/allocation/reversal, credit note, member statement  
 **Screens:** finance invoices, member account, payment detail/allocation  
-**Tests:** PR #37 Playwright allocation/reversal flow; current branch Playwright invoice print content/action; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action; server-calculated unallocated amount  
+**Tests:** PR #37 Playwright allocation/reversal flow; PR #38 Playwright invoice print content/action; partial payment; unallocated credit; over-allocation; wrong currency; forbidden action; server-calculated unallocated amount  
 **Acceptance:** issued invoices remain immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; invoice print is read-only and prints persisted source values with currency; all financial mutations are permissioned, idempotent and audited. Manual invoice/credit-note issue and server-generated PDF require separate backend/API and tax-policy decisions.
 
 ## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
@@ -281,7 +278,7 @@ flowchart TD
 **Acceptance:** choose incremental React migration or maintain vanilla JS with explicit rationale; define routing, state, forms, API client, RTL/LTR, design tokens and coexistence; do not claim React exists until shipped.
 
 ## UI-004 — Implement complete report filters and exports
-**Priority:** P2 · **Status:** PARTIAL  
+**Priority:** P2 · **Status:** PARTIAL — PR #75 is open with the configurable expiring-window filter; review found the heading remains fixed at seven days when another window is selected. Fix and verify the heading/test before merging; the candidate is not in main.  
 **Dependencies:** REP-001, SEC-001  
 **Files:** `src/reports/*`, UI, export service  
 **APIs:** report filters and export endpoints after contracts defined  
@@ -391,6 +388,15 @@ flowchart TD
 **Tests:** overlap, timezone, capacity, concurrent reservation, branch scope  
 **Acceptance:** scheduling invariants enforced server/database side; no double booking.
 
+## VIS-001 — Explicit gym visit sessions and occupancy
+**Priority:** P3 · **Status:** TODO — future analytics/operations feature; not a release blocker for core access  
+**Dependencies:** CORE-005, SEC-001, API-001  
+**Files:** attendance domain extension or separate visit-session module after ownership review, Prisma schema/migration, reports  
+**APIs:** open visit, close visit, visit history, occupancy summary  
+**Screens:** reception visit status and future occupancy dashboard  
+**Tests:** duplicate entry, out-of-order exit, timeout/abandoned visit, branch timezone, cross-branch member, concurrency, staff correction/audit  
+**Acceptance:** access decisions remain immutable allow/deny records; a separate visit session tracks entry and exit. Occupancy is calculated from explicit active visit sessions and a documented timeout/reconciliation policy, never inferred from a QR decision alone.
+
 ## SCH-002 — Group classes, capacity and waitlist
 **Priority:** P2 · **Status:** TODO  
 **Dependencies:** SCH-001, EVT-001  
@@ -402,7 +408,7 @@ flowchart TD
 
 ## PT-001 — Trainer profiles and personal training
 **Priority:** P2 · **Status:** TODO  
-**Dependencies:** SCH-001, SCH-002, CORE-002  
+**Dependencies:** SCH-001, CORE-002  
 **Files:** trainer/services/controllers/schema, member/staff contracts  
 **APIs:** trainer profile, availability, PT booking, session completion  
 **Screens:** trainer admin, staff schedule, member PT  
@@ -411,34 +417,61 @@ flowchart TD
 
 ---
 
-# EPIC J — POS, INVENTORY AND PROCUREMENT
+# EPIC J — PRODUCT CATALOG, COMMERCE, INVENTORY, PROCUREMENT AND EXPENSES
 
-## POS-001 — Product catalog and point of sale
+## CAT-001 — Product and service catalogue foundation
 **Priority:** P2 · **Status:** TODO  
-**Dependencies:** FIN-INV-001, SEC-001  
-**Files:** new `src/pos/`, product schema, ledger integration, invoice integration  
-**APIs:** catalog, cart validation, sale, return  
-**Screens:** POS terminal, receipt, sale history  
-**Tests:** price tampering, stock race, discount permission, payment failure, duplicate sale, ledger  
-**Acceptance:** a completed sale atomically coordinates sale record, payment/invoice, ledger and stock movement.
+**Dependencies:** SEC-001, API-001  
+**Files:** new `src/catalog/`, Prisma schema/migration, catalogue contract documentation  
+**APIs:** product/service categories, SKU/barcode, branch price lists, tax classification  
+**Screens:** catalogue administration  
+**Tests:** duplicate SKU scope, price validity/effective dates, branch scope, currency and tax-class validation  
+**Acceptance:** catalogue owns product/service identity and pricing metadata; it does not own stock quantity, POS sale or ledger posting. It is reusable by POS, inventory, procurement and bookable services.
 
 ## INV-001 — Inventory movement engine
 **Priority:** P2 · **Status:** TODO  
-**Dependencies:** POS-001  
+**Dependencies:** CAT-001, SEC-001  
 **Files:** new `src/inventory/`, Prisma schema/migrations  
-**APIs:** products, stock, movements, counts, adjustments, transfers  
+**APIs:** stock locations, movements, reservations, counts, adjustments, transfers  
 **Screens:** inventory list, stock movement, count/adjustment  
-**Tests:** negative stock policy, concurrent sale, transfer, adjustment approval, branch scope  
-**Acceptance:** stock changes are traceable movements; no silent quantity overwrite.
+**Tests:** negative stock policy, concurrent reservation/consumption, transfer, adjustment approval, branch scope  
+**Acceptance:** stock changes are traceable movements; no silent quantity overwrite; stock is not stored as an unprotected editable quantity.
 
-## PROC-001 — Suppliers and procurement
+## POS-001 — Point of sale and retail transactions
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** CAT-001, INV-001, FIN-INV-004, SEC-001  
+**Files:** new `src/pos/`, sale/return models, ledger and invoice application integration  
+**APIs:** cart validation, sale, return, receipt and sale history  
+**Screens:** POS terminal, receipt, sale history  
+**Tests:** price tampering, stock race, discount permission, payment failure, duplicate sale, ledger and invoice reconciliation  
+**Acceptance:** a completed sale atomically coordinates sale record, stock movement, payment/invoice and LedgerService posting; retries cannot duplicate any effect.
+
+## PROC-001 — Suppliers, purchase orders and receiving
 **Priority:** P3 · **Status:** TODO  
-**Dependencies:** INV-001, FIN-INV-001  
+**Dependencies:** CAT-001, INV-001, FIN-INV-004  
 **Files:** new `src/procurement/`, supplier and purchase schema  
-**APIs:** suppliers, purchase requests/orders, receive, supplier invoice/payment  
-**Screens:** procurement, receiving, supplier account  
-**Tests:** partial receiving, return, invoice matching, payment and ledger  
-**Acceptance:** received goods update inventory; supplier obligations reconcile with finance.
+**APIs:** suppliers, purchase requests/orders, partial/full receiving, supplier returns  
+**Screens:** procurement and receiving  
+**Tests:** partial receiving, return, duplicate receipt, quantity/cost variance, branch scope  
+**Acceptance:** received goods create inventory movements; supplier invoice and payable settlement remain behind FIN-AP-001 until their accounting contract is approved.
+
+## FIN-AP-001 — Supplier payables and vendor settlement
+**Priority:** P3 · **Status:** TODO  
+**Dependencies:** PROC-001, FIN-INV-004  
+**Files:** finance payable services/models, procurement integration, account mapping and decision record  
+**APIs:** supplier bills, payable ageing, vendor payments and reconciliation  
+**Screens:** supplier account and payable review  
+**Tests:** invoice/receipt matching, currency, duplicate settlement, reversal, ledger reconciliation  
+**Acceptance:** supplier obligations are distinct from member receivables; all postings use LedgerService and reconcile by supplier, branch and currency.
+
+## EXP-001 — Expense management
+**Priority:** P2 · **Status:** TODO  
+**Dependencies:** FIN-INV-004, SEC-002  
+**Files:** finance expense domain or dedicated expense module after ownership decision  
+**APIs:** expense draft, approval, attachment, posting and reversal  
+**Screens:** expense entry, approval and expense reports  
+**Tests:** approval separation, attachment authorization, currency, idempotency and ledger posting  
+**Acceptance:** expense records are not journal entries by themselves; only approved expenses post through LedgerService with audit and supporting evidence.
 
 ---
 
@@ -464,7 +497,7 @@ flowchart TD
 
 ## HR-003 — Payroll and payout integration
 **Priority:** P3 · **Status:** TODO  
-**Dependencies:** HR-001, FIN-INV-001  
+**Dependencies:** HR-001, FIN-INV-004 and approved jurisdiction/payroll policy  
 **Files:** payroll module and LedgerService integration  
 **APIs:** payroll periods, calculation, approval, payment  
 **Screens:** payroll approval and history  
@@ -519,9 +552,18 @@ flowchart TD
 **Tests:** identity collision, audit, referential integrity  
 **Acceptance:** do not import a second operational core from SaaS; choose incremental identity mapping or retain current User/Member model with explicit rationale.
 
+## DATA-003 — Production data migration and cutover
+**Priority:** P1 · **Status:** TODO — required only when importing legacy member/subscription/financial data before wider rollout  
+**Dependencies:** OPS-BACKUP-001, CORE-001, CORE-002, current CSV import verification  
+**Files:** `src/imports/*`, import templates/mapping docs, validation scripts and cutover runbook  
+**APIs:** existing dry-run/import contract; add a batch/job API only if measured file size requires it  
+**Screens:** import preview, duplicate review and reconciliation summary  
+**Tests:** phone normalization, duplicate detection, branch/currency mapping, subscription dates/sessions, opening balances through LedgerService, idempotent re-run, all-or-nothing batch behavior and rollback  
+**Acceptance:** source data is profiled and mapped; dry-run is reviewed; duplicates are resolved explicitly; no direct production SQL writes are used for business records; imported counts and opening balances reconcile by branch/currency; backup is verified before cutover; owner signs off the final reconciliation and rollback window.
+
 ---
 
-# EPIC M — DEVICES, OFFLINE AND SaaS INTEGRATION
+# EPIC M — DEVICES AND OFFLINE INTEGRATION
 
 ## DEV-001 — Device compatibility and adapter specification
 **Priority:** P3 · **Status:** TODO  
@@ -541,21 +583,21 @@ flowchart TD
 **Tests:** offline queue, duplicate replay, retry, conflict, clock skew, data expiry  
 **Acceptance:** bounded offline policy, auditable reconciliation and no unlimited local access authorization.
 
-## INT-001 — Future SaaS Control Plane integration boundary
-**Priority:** P3 · **Status:** FUTURE ONLY  
-**Dependencies:** API-001, EVT-001, identity ADR  
-**Files:** integration adapters/contracts; no tenant schema in operational core  
-**APIs:** registration/provisioning/health/billing callbacks as future external contracts  
-**Screens:** none in operational dashboard until approved  
-**Tests:** contract compatibility, auth, retry, duplicate event  
-**Acceptance:** `arimasgym-platform` remains separate; no operational `tenant_id`; either system can run independently.
+## INT-001 — Keep the separate SaaS repository out of this product scope
+**Priority:** OUT OF SCOPE · **Status:** BOUNDARY ONLY — no implementation task in `arimasgym`  
+**Dependencies:** none  
+**Files:** this boundary note only; no integration adapters or shared schema  
+**APIs:** none  
+**Screens:** none  
+**Tests:** no runtime integration tests are required because no integration is planned  
+**Acceptance:** `arimasgym` remains a single-organization, multi-branch operational system; no `tenant_id`, `GymInstance`, tenant provisioning, SaaS billing or cross-repository runtime dependency. Revisit only if the owner creates a separate explicit scope decision.
 
 ---
 
 # EPIC N — OBSERVABILITY, BACKUP AND RELEASE
 
 ## OPS-OBS-001 — Structured logging, metrics and error tracking
-**Priority:** P1 · **Status:** PARTIAL; PR #6 has candidate observability additions  
+**Priority:** P1 · **Status:** PARTIAL — health/readiness and request correlation exist; structured logs, error tracking and actionable alerts are not yet evidenced as complete. PR #6 has historical candidate observability additions; re-evaluate against current main before reuse.  
 **Dependencies:** AUD-001  
 **Files:** `src/app.setup.ts`, `src/common/`, config, CI, deployment configuration  
 **APIs:** health/readiness and internal metrics endpoint if approved  
@@ -569,7 +611,7 @@ flowchart TD
 **Files:** backup runbook/configuration outside repository secrets; docs/operations  
 **APIs/UI:** none  
 **Tests:** scheduled backup evidence, restore into isolated database, row/schema verification, RPO/RTO measurement  
-**Acceptance:** a real backup exists and a restore has been successfully rehearsed before production use with valuable member/financial data. Owner's temporary deferral does not remove this release gate.
+**Acceptance:** a real backup exists and a restore has been successfully rehearsed before wider production rollout, production data cutover or expansion of valuable member/financial data. SCOPE S-8 records the owner's temporary deferral for the limited current pilot; this is an acknowledged risk, not evidence of hardened readiness. Do not change the provider plan or production settings without separate authorization.
 
 ## REL-001 — Production readiness and release gate
 **Priority:** P0 RELEASE GATE · **Status:** TODO  
@@ -648,22 +690,25 @@ These tasks complete the twelve mandatory documents named in the master specific
 
 # 2. Initial execution sequence
 
-1. DOC-001 — canonical spec and docs reference. **DONE**
-2. AUD-001 — reconcile PR #6/#7/#8 and current main.
-3. SEC-001 — close branch-scope gaps.
-4. UI-001 — close remaining Dashboard action gaps using current-main APIs; PR #19 delivered member and invoice workflows.
-5. CORE-002/003/004/005 — complete current core lifecycle and controls.
-6. FIN-INV-001/002 — subscription invoice/allocation core merged; continue remaining invoice coverage and contract gaps.
-7. API-001 — implementation-derived OpenAPI and route/auth drift guard. **DONE**; proceed to API-002 error/pagination contracts after SEC-001.
-8. UI-002/003 — screen map and frontend ADR.
-9. EVT-001/002 and NOT-001 — event and notification foundations.
-10. MOB-M-001/002 then MOB-S-001/002 — mobile clients.
-11. SCH-001/002 and PT-001 — booking/training.
-12. POS-001 → INV-001 → PROC-001 — commerce and stock.
-13. HR-001/002/003 and OPS-001 — people operations.
-14. REP-001/002, DATA-001/002 — reporting and data services.
-15. DEV-001/002 and INT-001 — devices, offline and future SaaS.
-16. OPS-BACKUP-001 and REL-001 — release readiness gates.
+1. DOC-001 — canonical specification and document authority. **DONE**; Master Delivery Plan is now the release/architecture overlay.
+2. AUD-001 + PR #75 — reconcile the open report-filter PR and its heading defect; avoid overlapping report changes.
+3. AUD-002 — verify the exact deployed Render commit against reviewed main and record live readiness evidence.
+4. Production hardening gates before wider rollout/cutover: OPS-BACKUP-001 (respecting temporary SCOPE S-8 pilot deferral), OPS-OBS-001 and REL-001. No production migration or valuable-data expansion without the applicable gate.
+5. SEC-004 — finish privileged MFA, owner recovery and verified member OTP provider; preserve existing session/password controls.
+6. CORE-001/002/003/004/005 — preserve current core and finish only proven gaps; do not rebuild merged functionality.
+7. FIN-INV-004/005 + ACC-001 — close invoice/ledger/member receivable reconciliation, invoice UI gaps and the cross-currency access-policy decision.
+8. UI-001/UI-004 — close remaining Admin actions, report filters and all loading/error/empty/permission states. React migration remains modernization, not a core release prerequisite.
+9. DATA-003 — execute controlled legacy-data profiling, dry-run, reconciliation and cutover only if data migration is required; OPS-BACKUP-001 must pass first.
+10. API-002 and REP-002 — close response/error/pagination contracts and export accuracy.
+11. MOB-M-001/002 then MOB-S-001/002 — build Flutter clients against approved contracts, verified OTP and the existing permission model; basic app journeys do not wait for the notification engine.
+12. EVT-001/002 + NOT-001 — event taxonomy, transactional outbox and provider delivery before reliable reminders, waitlist promotion, campaigns or push automation are enabled.
+13. SCH-001/002, PT-001 and VIS-001 — shared scheduling, classes, PT and explicit visit-session/occupancy model.
+14. CAT-001 → INV-001 → POS-001; PROC-001 follows catalogue/inventory; FIN-AP-001 follows procurement; EXP-001 remains a separate finance extension.
+15. HR-001/002/003 and OPS-001 — employee profiles, shifts, leave, maintenance and payroll only after jurisdiction policy.
+16. REP-001/002, DATA-001/002 and engagement/analytics extensions — reports, files, consent, retention, notifications and member insights.
+17. DEV-001/002 — device compatibility, GymBridge and bounded offline integration after stable APIs.
+18. Optional candidates — nutrition/wellness, loyalty, referral, guest/family memberships, digital waivers, public website and AI assistance; none blocks the daily core.
+19. INT-001 — remains out of scope and is not an execution dependency.
 
 ## 3. Task closure template
 

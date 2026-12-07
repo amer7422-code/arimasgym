@@ -1,7 +1,7 @@
 # ARIMAS GYM — End-to-End Workflow Catalog
 
 **Document ID:** DOC-006  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **Sources:** `src/domain.modules.ts`, controllers/services, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/ADMIN-ACTION-CATALOG.md`, E2E/browser tests  
 **Scope:** workflows implemented in the current operational application. Future workflows are listed as planned and are not represented as live.
 
@@ -169,7 +169,7 @@ The following are product backlog items, not current executable workflows:
 - Turnstile/biometric/NFC adapters and GymBridge offline synchronization.
 - WhatsApp/SMS/email notification automation and transactional outbox.
 - Public website, branded Flutter member app and Flutter staff app.
-- AI automation and SaaS control-plane provisioning.
+- AI-assisted reporting and retention suggestions, subject to human approval and privacy controls.
 
 Each planned workflow requires a domain/API/permission/data design, UI integration, failure paths and tests before its status can move from PLANNED.
 

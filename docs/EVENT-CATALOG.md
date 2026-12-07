@@ -1,6 +1,6 @@
 # ARIMAS GYM — Event and Audit Catalog
 
-**Document ID:** DOC-009 · **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`
+**Document ID:** DOC-009 · **Baseline reviewed:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`
 
 ## 1. Audit records are not integration events
 
@@ -130,7 +130,7 @@ The following are the approved candidate contracts for EVT-002 implementation. T
 - Ledger entries are still written only through LedgerService. An event cannot post or amend money.
 - Access decisions are made synchronously by the backend. Event delivery cannot grant or revoke access.
 - AuditLog remains append-only accountability history and is not repurposed as an outbox.
-- Do not add tenant_id. SaaS control-plane events belong to a separate future integration boundary.
+- Do not add `tenant_id`. This event catalog covers operational gym events only; no SaaS control-plane events or integration adapters are in this project's scope.
 
 ## 7. Proposed event taxonomy — NOT PUBLISHED
 

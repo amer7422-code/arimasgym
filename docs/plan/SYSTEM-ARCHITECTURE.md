@@ -1,3 +1,5 @@
+> **تحديث القرار (2026-12-07):** هذا الملف كان مقترحًا أوليًا، وصف Next.js للوحة الإدارة لم يعد القرار المعتمد. القرار المسجل في UI-003 و`docs/FRONTEND-DESIGN-SYSTEM.md` هو React + TypeScript + Vite + Tailwind داخل `frontend/`، مع إخراج ثابت إلى `admin-v2/` ومعاينة على `/admin-v2/`. تبقى `/admin/` الحالية عاملة حتى قبول التكافؤ. لا يُستخدم Next.js للوحة الإدارة ضمن الخطة الحالية.
+
 # معمارية نظام ARIMAS GYM
 
 ## نموذج المؤسسة
@@ -11,7 +13,7 @@
 |---|---|
 | API | NestJS + TypeScript |
 | البيانات | PostgreSQL + Prisma |
-| لوحة الإدارة | Next.js مع RTL/LTR |
+| لوحة الإدارة | React + TypeScript + Vite + Tailwind مع RTL/LTR (UI-003 المعتمد) |
 | تطبيق العضو | Flutter |
 | تطبيق الموظف | Flutter |
 | المهام الخلفية | Queue/worker عند الحاجة |

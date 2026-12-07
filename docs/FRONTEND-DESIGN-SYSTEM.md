@@ -1,3 +1,5 @@
+> **قرار معتمد، baseline تاريخي:** اتجاه React + TypeScript + Vite + Tailwind اعتمد في UI-003/PR #11. الـ baseline المذكور أدناه هو وقت توثيق القرار، وليس وصفًا لآخر main. الخطة التنفيذية الحالية وتسلسل المراحل في [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md).
+
 # ARIMAS GYM — Frontend Design System and React Migration
 
 **Status:** approved architectural direction; implementation is staged behind the existing staff console.  

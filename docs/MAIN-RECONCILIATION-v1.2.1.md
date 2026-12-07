@@ -1,3 +1,5 @@
+> **Historical snapshot notice (2026-12-07):** this reconciliation was performed at `42267311d232f35e338c13bfbe625a967edcf389` on 2026-12-05. It is not the current main baseline. Current baseline is `343d243ffdad2051eae2ad86bf4ed2c4c273006f`; PRs #74 and #76–#81 are merged, and PR #75 remains open with a review finding. Use [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md), [MASTER-FEATURE-CATALOG.md](MASTER-FEATURE-CATALOG.md) and the updated execution backlog for current planning. Historical evidence below remains tied to its recorded SHA.
+
 # ARIMAS GYM — MAIN REPOSITORY RECONCILIATION
 ## Baseline: main @ 42267311d232f35e338c13bfbe625a967edcf389
 **Date:** 05 December 2026  

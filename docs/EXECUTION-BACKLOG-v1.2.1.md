@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25` (reconciled against current main on 2026-12-07)  
+**Baseline:** `main @ dfa85e22efe1db7f30e97627a43c2599a05bd893` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -478,7 +478,7 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — branch `fix/rep-001-currency-safe-report-summary-2026-12-07`; summary revenue is grouped by journal-entry currency and collection aggregation is grouped by payment currency. Legacy scalar fields remain explicitly limited to branch home currency. Admin report rows now display per-currency values.
+**Priority:** P1 · **Status:** DONE — merged via PR #50 at `af0a1565a0797d948f62e18da66b7c004c0dea25`. Revenue is grouped by journal-entry currency and collections by payment currency; scalar compatibility fields remain limited to the branch home currency. Admin report rows display separate currency buckets.
 **Dependencies:** FIN-INV-001, SEC-001
 **Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
 **APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
@@ -585,35 +585,35 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/MASTER-FEATURE-CATALOG.md` contains 50 feature IDs with domain ownership, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels.
 **Dependencies:** AUD-001
 **Files:** `docs/MASTER-FEATURE-CATALOG.md`
-**Acceptance:** baseline catalog is merged; exact API operation IDs, permission IDs, model names and test-level traceability are being expanded by DOC-004/DOC-007.
+**Acceptance:** baseline catalog and exact API operation IDs, permission/audience, model names, screen/action IDs and test-suite traceability are recorded across DOC-004 and DOC-007.
 
 ## DOC-003 — Domain Relationship Map
 **Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, Prisma model inventory, dependency direction, financial/access invariants and planned future domains.
 **Dependencies:** DOC-002
 **Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`
-**Acceptance:** current and planned domains are distinguished; detailed FK/cardinality/index/delete-behavior mapping is now handled by DOC-005.
+**Acceptance:** current and planned domains are distinguished; detailed FK/cardinality/index/delete-behavior mapping is completed in DOC-005.
 
 ## DOC-004 — System Integration Matrix
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/SYSTEM-INTEGRATION-MATRIX.md` created on `docs/doc-004-005-integration-database-maps-2026-12-07`; 63 OpenAPI operations, module/service/model ownership, UI surfaces, permission/branch scope, critical workflows, event/queue gaps and deployment dependencies mapped. Pending review/CI/merge.
+**Priority:** P1 · **Status:** DONE — merged via PR #47 at `d591a57aab7272bd77f7bd88a333c20a92a33857`. Maps 63 OpenAPI operations to modules/services/models, UI surfaces, permissions/branch scope, workflows, event/queue gaps and deployment dependencies.
 **Dependencies:** DOC-002, DOC-003
 **Files:** `docs/SYSTEM-INTEGRATION-MATRIX.md`
 **Acceptance:** implemented API and UI layers are distinguished from absent mobile apps, events, queues and providers; no planned integration is represented as live.
 
 ## DOC-005 — Database Relationship Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DATABASE-RELATIONSHIP-MAP.md` generated against current Prisma schema and six migrations; 27 models, 45 declared relation fields, FK cardinality/delete behavior, indexes, SQL-only checks/triggers and migration rules documented. Pending review/CI/merge.
+**Priority:** P1 · **Status:** DONE — merged via PR #47 at `d591a57aab7272bd77f7bd88a333c20a92a33857`. Documents 27 Prisma models, declared relations, FK cardinality/delete behavior, indexes and SQL-only checks/triggers from six migrations.
 **Dependencies:** DOC-003
 **Files:** `docs/DATABASE-RELATIONSHIP-MAP.md`, `prisma/schema.prisma`, migration SQL references
 **Acceptance:** current schema is distinguished from proposed schema; database constraints and lifecycle rules are documented from Prisma and SQL migration sources.
 
 ## DOC-006 — End-to-End Workflow Catalog
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/END-TO-END-WORKFLOWS.md` documents 11 current workflows: staff authentication, member create/edit/transfer, lead conversion, plan/subscription sale and lifecycle, payment/allocation/refund, cash sessions, access/QR, member OTP API, reports/import/audit. Each includes actor, preconditions, API, permission, state/model, ledger/access/audit effects, failure paths, UI and test evidence. Future scheduling/POS/stock/HR/device/notification/mobile workflows remain explicitly planned.
+**Priority:** P1 · **Status:** DONE — merged via PR #51 at `dfa85e22efe1db7f30e97627a43c2599a05bd893`. `docs/END-TO-END-WORKFLOWS.md` documents 11 current workflows: staff authentication, member create/edit/transfer, lead conversion, plan/subscription sale and lifecycle, payment/allocation/refund, cash sessions, access/QR, member OTP API, reports/import/audit. Each includes actor, preconditions, API, permission, state/model, ledger/access/audit effects, failure paths, UI and test evidence. Future scheduling/POS/stock/HR/device/notification/mobile workflows remain explicitly planned.
 **Dependencies:** DOC-002, DOC-004, DOC-005
 **Files:** `docs/END-TO-END-WORKFLOWS.md`
 **Tests:** links to current E2E, audit, auth and browser suites; no unimplemented workflow is represented as tested.
 **Acceptance:** implemented workflows show actor, preconditions, APIs, data/ledger/access effects, permission, failure paths and tests; future workflows are clearly separated.
 
 ## DOC-007 — Requirements Traceability Matrix
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/REQUIREMENTS-TRACEABILITY.md` traces all 50 catalog features to current API operations, permission/audience, models, screen/action and test suites. Implemented/partial features are distinguished from planned or decision-required features; missing mobile/provider/device/finance UI layers remain visible.
+**Priority:** P1 · **Status:** DONE — merged via PR #51 at `dfa85e22efe1db7f30e97627a43c2599a05bd893`. `docs/REQUIREMENTS-TRACEABILITY.md` traces all 50 catalog features to current API operations, permission/audience, models, screen/action and test suites. Implemented/partial features are distinguished from planned or decision-required features; missing mobile/provider/device/finance UI layers remain visible.
 **Dependencies:** DOC-002 through DOC-006
 **Files:** `docs/REQUIREMENTS-TRACEABILITY.md`
 **Tests:** reviewable orphan requirement/endpoint and coverage-gap rules; named test suites linked for current features.

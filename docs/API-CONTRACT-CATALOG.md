@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ 81ffdb317891a5e6ec5544e1d16e805c9c695645`  
+**Baseline used for source inspection:** `main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -16,7 +16,7 @@ This is an implementation-derived first contract publication, not a claim that e
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** success payloads remain broad for most controllers. `GET /reports/summary` now has a typed `ReportSummaryResponse`; other endpoints still need dedicated response DTOs. Error responses use the stable envelope below.
+- **Responses:** typed DTO/OpenAPI contracts are implemented for the four report routes, member list/detail/create/update/transfer/statement routes, and cash-session/payment/allocation/invoice routes. The response schemas are enforced by `npm run api:verify`. Other controller families still use broad success schemas and are explicitly not claimed as fully typed. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 2. Route inventory

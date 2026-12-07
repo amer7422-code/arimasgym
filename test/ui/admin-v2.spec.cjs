@@ -615,7 +615,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
-  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
+  await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"] article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
   const sale = calls.find((call) => call.path === '/subscriptions');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
@@ -630,7 +630,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' }).getByText('نشط')).toBeVisible();
   expect(calls.some((call) => call.path.endsWith('/unfreeze'))).toBe(true);
 
-  await page.locator('article').filter({ hasText: 'اشتراك شهري' }).first().getByRole('button', { name: 'إلغاء الاشتراك' }).click();
+  await page.locator('section[aria-labelledby="member-subscriptions-heading"] article').filter({ hasText: 'اشتراك شهري' }).first().getByRole('button', { name: 'إلغاء الاشتراك' }).click();
   await page.getByLabel('سبب الإلغاء (مطلوب)').fill('طلب العضو');
   await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
   await expect(page.getByText('ملغي')).toBeVisible();

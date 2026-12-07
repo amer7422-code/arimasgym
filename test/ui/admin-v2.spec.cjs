@@ -621,7 +621,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   expect(calls.find((call) => call.path.endsWith('/freeze')).body).toEqual({ reason: 'إصابة مؤقتة' });
 
   await page.getByRole('button', { name: 'فك التجميد' }).click();
-  await expect(page.getByText('نشط')).toBeVisible();
+  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' }).getByText('نشط')).toBeVisible();
   expect(calls.some((call) => call.path.endsWith('/unfreeze'))).toBe(true);
 
   await page.getByRole('button', { name: 'إلغاء الاشتراك' }).click();
@@ -665,5 +665,5 @@ test('React subscription actions are hidden without their individual permissions
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إلغاء الاشتراك' })).toHaveCount(0);
-  await expect(page.getByRole('heading', { name: 'بيع اشتراك / تجديد' })).toHaveCount(0);
+  await expect(page.getByText('بيع اشتراك / تجديد')).toHaveCount(0);
 });

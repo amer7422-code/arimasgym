@@ -1,5 +1,5 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
-import type { AccessReason, CheckInMethod } from '@prisma/client';
+import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
@@ -175,7 +175,7 @@ export class AttendanceService {
   }
 
   private view(
-    d: { id: string; result: string; reason: AccessReason; decidedAt: Date },
+    d: { id: string; result: AccessResult; reason: AccessReason; decidedAt: Date },
     extra: {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;

@@ -169,6 +169,19 @@ const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.resp
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
 }
+const typedAuthMemberHealthResponses = [
+ ['get','/health','200','HealthLiveResponse'],['get','/health/live','200','HealthLiveResponse'],['get','/health/ready','200','HealthReadyResponse'],
+ ['post','/auth/staff/login','200','TokenPair'],['post','/auth/refresh','200','TokenPair'],['get','/auth/me','200','MeResponse'],
+ ['post','/member/auth/otp/request','202','MemberOtpRequestResponse'],['post','/member/auth/otp/verify','200','TokenPair'],['post','/member/auth/refresh','200','TokenPair'],
+ ['get','/member/me','200','MemberAppProfileResponse'],['get','/member/me/qr','200','MemberQrResponse'],['get','/member/me/visits','200','array:MemberVisitResponse'],
+];
+for(const [method,routePath,status,expected] of typedAuthMemberHealthResponses){
+ const schema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+ const array=expected.startsWith('array:');const schemaName=array?expected.slice(6):expected;
+ const matches=array?schema?.type==='array'&&schema?.items?.$ref==='#/components/schemas/'+schemaName:schema?.$ref==='#/components/schemas/'+schemaName;
+ if(!matches)errors.push(method.toUpperCase()+' '+routePath+': success response must match '+expected);
+ if(!spec.components?.schemas?.[schemaName])errors.push(schemaName+': response schema is missing');
+}
 const typedOrganizationResponses = [
  ['get','/branches','200','array','BranchResponse'],['post','/branches','201','ref','BranchResponse'],
  ['patch','/branches/{id}','200','ref','BranchResponse'],['get','/staff','200','array','StaffResponse'],

@@ -62,11 +62,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: HealthLiveResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/HealthLiveResponse"
                 }
               }
             }
@@ -168,11 +168,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: HealthLiveResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/HealthLiveResponse"
                 }
               }
             }
@@ -274,11 +274,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: HealthReadyResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/HealthReadyResponse"
                 }
               }
             }
@@ -390,11 +390,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: TokenPair",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             }
@@ -507,11 +507,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: TokenPair",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             }
@@ -848,11 +848,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: MeResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/StaffMe"
+                  "$ref": "#/components/schemas/MeResponse"
                 }
               }
             }
@@ -958,11 +958,11 @@
         "parameters": [],
         "responses": {
           "202": {
-            "description": "Accepted; response is intentionally enumeration-safe",
+            "description": "Typed response contract: MemberOtpRequestResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/MemberOtpRequestResponse"
                 }
               }
             }
@@ -1075,11 +1075,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: TokenPair",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             }
@@ -1192,11 +1192,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: TokenPair",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             }
@@ -1418,11 +1418,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: MemberAppProfileResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/MemberAppProfileResponse"
                 }
               }
             }
@@ -1528,11 +1528,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: MemberQrResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/MemberQrResponse"
                 }
               }
             }
@@ -1638,11 +1638,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: array:MemberVisitResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MemberVisitResponse"
+                  }
                 }
               }
             }
@@ -8241,14 +8244,24 @@
         "additionalProperties": false,
         "required": [
           "accessToken",
-          "refreshToken"
+          "accessTokenExpiresIn",
+          "refreshToken",
+          "refreshTokenExpiresAt"
         ],
         "properties": {
           "accessToken": {
             "type": "string"
           },
+          "accessTokenExpiresIn": {
+            "type": "integer",
+            "minimum": 1
+          },
           "refreshToken": {
             "type": "string"
+          },
+          "refreshTokenExpiresAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       },
@@ -11656,6 +11669,347 @@
           "ok": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "HealthLiveResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok"
+          }
+        }
+      },
+      "HealthReadyResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status",
+          "database"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "unavailable"
+            ]
+          },
+          "database": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down"
+            ]
+          }
+        }
+      },
+      "StaffBranchAssignmentSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "StaffMeAssignment": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "branch"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "BRANCH_MANAGER",
+              "RECEPTIONIST",
+              "ACCOUNTANT",
+              "TRAINER",
+              "KIOSK"
+            ]
+          },
+          "branch": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/StaffBranchAssignmentSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "BranchScopeAll": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "all"
+          }
+        }
+      },
+      "BranchScopeSome": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "branchIds"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "some"
+          },
+          "branchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        }
+      },
+      "MeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "phone",
+          "email",
+          "fullName",
+          "mustChangePassword",
+          "roles",
+          "permissions",
+          "branchScope",
+          "assignments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "fullName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "mustChangePassword": {
+            "type": "boolean"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "OWNER",
+                "BRANCH_MANAGER",
+                "RECEPTIONIST",
+                "ACCOUNTANT",
+                "TRAINER",
+                "KIOSK"
+              ]
+            }
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branchScope": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/BranchScopeAll"
+              },
+              {
+                "$ref": "#/components/schemas/BranchScopeSome"
+              }
+            ]
+          },
+          "assignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffMeAssignment"
+            }
+          }
+        }
+      },
+      "MemberOtpRequestResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "sent_if_member"
+          }
+        }
+      },
+      "MemberAppSubscriptionSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planName",
+          "startDate",
+          "endDate",
+          "state",
+          "remainingSessions",
+          "access"
+        ],
+        "properties": {
+          "planName": {
+            "type": "string"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "ACTIVE",
+              "FROZEN",
+              "EXPIRED",
+              "CANCELLED"
+            ]
+          },
+          "remainingSessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "HOME_BRANCH",
+              "SELECTED_BRANCHES",
+              "ALL_BRANCHES"
+            ]
+          }
+        }
+      },
+      "MemberAppProfileResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memberNo",
+          "fullName",
+          "phone",
+          "homeBranch",
+          "balance",
+          "balanceCurrency",
+          "subscriptions"
+        ],
+        "properties": {
+          "memberNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "homeBranch": {
+            "type": "string"
+          },
+          "balance": {
+            "type": "string",
+            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+          },
+          "balanceCurrency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "subscriptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberAppSubscriptionSummary"
+            }
+          }
+        }
+      },
+      "MemberQrResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "token",
+          "expiresAt"
+        ],
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "MemberVisitResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "branch"
+        ],
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "branch": {
+            "type": "string"
           }
         }
       }

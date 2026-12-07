@@ -108,7 +108,9 @@
     state.access = null;
     state.me = null;
     state.branchId = null;
+    state.tab = null;
     sessionStorage.removeItem(BRANCH_KEY);
+    localStorage.removeItem(BRANCH_KEY);
     $('#app-view').hidden = true;
     $('#login-view').hidden = false;
     $('#login-form').hidden = false;

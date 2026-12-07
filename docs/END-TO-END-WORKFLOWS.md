@@ -1,7 +1,7 @@
 # ARIMAS GYM — End-to-End Workflow Catalog
 
 **Document ID:** DOC-006  
-**Baseline:** `main @ 7a600c391957821ba3b94f721523d86bc4a59e5f`  
+**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25`  
 **Sources:** `src/domain.modules.ts`, controllers/services, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/ADMIN-ACTION-CATALOG.md`, E2E/browser tests  
 **Scope:** workflows implemented in the current operational application. Future workflows are listed as planned and are not represented as live.
 
@@ -138,7 +138,7 @@
 
 - **Actor:** `report.view`, `import.run`, `audit.read` respectively.
 - **API:** `GET /reports/summary`, `GET /reports/expiring`, `GET /reports/debtors`, `GET /reports/trial-balance`, `POST /imports/members`, `GET /audit-logs`.
-- **Reports:** branch scope and local date/timezone are applied. Monetary outputs are currency-aware; report summary's new currency buckets are tracked by REP-001 implementation PR and scalar compatibility fields are limited to branch home currency.
+- **Reports:** branch scope and local date/timezone are applied. Monetary outputs are currency-aware; report summary groups revenue and collections by transaction currency (REP-001 merged in PR #50); scalar compatibility fields are limited to branch home currency.
 - **Import:** CSV dry-run validates all rows before commit; validation errors mean no partial member writes. Commit uses normal domain services.
 - **Audit:** read-only, branch-scoped, paginated; audit rows are append-only and sensitive secrets are not recorded.
 - **Failure paths:** invalid date/range, branch outside scope, malformed CSV, duplicate records, permission denial or audit persistence failure.

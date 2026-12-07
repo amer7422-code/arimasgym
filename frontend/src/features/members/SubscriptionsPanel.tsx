@@ -71,7 +71,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [freezeReason, setFreezeReason] = useState('');
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
-  const saleKey = useRef<string | null>(null);
+  const saleKey = useRef<{ signature: string; key: string } | null>(null);
 
   const words = {
     sell: isArabic ? 'بيع اشتراك / تجديد' : 'Sell subscription / renew',
@@ -128,12 +128,14 @@ export default function SubscriptionsPanel(props: Props) {
     setBusy(true);
     setError(null);
     setNotice(null);
-    saleKey.current ??= crypto.randomUUID();
+    const saleBody = { memberId, planId, branchId, ...(startDate ? { startDate } : {}) };
+    const signature = JSON.stringify(saleBody);
+    if (saleKey.current?.signature !== signature) saleKey.current = { signature, key: crypto.randomUUID() };
     try {
       await apiRequest('/subscriptions', {
         method: 'POST',
-        body: { memberId, planId, branchId, ...(startDate ? { startDate } : {}) },
-        headers: { 'Idempotency-Key': saleKey.current },
+        body: saleBody,
+        headers: { 'Idempotency-Key': saleKey.current.key },
       });
       saleKey.current = null;
       setStartDate('');

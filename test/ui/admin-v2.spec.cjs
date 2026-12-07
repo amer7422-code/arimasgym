@@ -638,8 +638,8 @@ test('React subscription actions are hidden without their individual permissions
     fullName: 'موظف استقبال',
     phone: '+249911111111',
     roles: ['RECEPTIONIST'],
-    permissions: ['member.read'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+    permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell'] }],
   });
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());
@@ -669,5 +669,4 @@ test('React subscription actions are hidden without their individual permissions
   await expect(page.getByLabel('سعر البيع بعد الخصم (اختياري)')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إلغاء الاشتراك' })).toHaveCount(0);
-  await expect(page.getByText('بيع اشتراك / تجديد')).toHaveCount(0);
 });

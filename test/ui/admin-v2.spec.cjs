@@ -495,8 +495,8 @@ test('members read-only role cannot create, edit or transfer member records', as
     fullName: 'محاسب',
     phone: '+249933333333',
     roles: ['ACCOUNTANT'],
-    permissions: ['member.read', 'subscription.sell'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell'] }],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
   });
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());

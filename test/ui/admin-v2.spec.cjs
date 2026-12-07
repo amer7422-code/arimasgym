@@ -643,8 +643,8 @@ test('React subscription actions are hidden without their individual permissions
     fullName: 'موظف استقبال',
     phone: '+249911111111',
     roles: ['RECEPTIONIST'],
-    permissions: ['member.read', 'subscription.sell'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell'] }],
+    permissions: ['member.read', 'subscription.sell', 'payment.collect'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell', 'payment.collect'] }],
   });
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());
@@ -665,6 +665,7 @@ test('React subscription actions are hidden without their individual permissions
     }) });
   });
   await page.route('**/plans**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route('**/payments**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: 0, page: 1, pageSize: 10, items: [] }) }));
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
@@ -674,6 +675,10 @@ test('React subscription actions are hidden without their individual permissions
   await expect(page.getByLabel('سعر البيع بعد الخصم (اختياري)')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إلغاء الاشتراك' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'المدفوعات والتحصيل' })).toBeVisible();
+  await expect(page.getByLabel('المبلغ')).toBeVisible();
+  await expect(page.getByLabel('الفاتورة المستحقة (اختياري)')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تأكيد فتح الوردية' })).toHaveCount(0);
 });
 
 

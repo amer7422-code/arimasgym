@@ -62,6 +62,10 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `PUT` | `/branches/{id}/hours` (F-52) | staff | branch.manage | SetBranchHoursDto | 200 |
 | `POST` | `/branches/{id}/closures` (F-52) | staff | branch.manage | CreateBranchClosureDto | 201 |
 | `DELETE` | `/branches/{id}/closures/{closureId}` (F-52) | staff | branch.manage | — | 204 |
+| `GET` | `/branches/{id}/resources` (F-54) | staff | — (branch scope) | — | 200 |
+| `POST` | `/branches/{id}/resources` (F-54) | staff | branch.manage | CreateBranchResourceDto | 201 |
+| `PATCH` | `/branches/{id}/resources/{resourceId}` (F-54) | staff | branch.manage | UpdateBranchResourceDto | 200 |
+| `POST` | `/branches/{id}/resources/{resourceId}/deactivate` · `/reactivate` (F-54) | staff | branch.manage | — | 200 |
 | `GET` | `/staff` | staff | staff.manage | — | 200 |
 | `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
 | `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |

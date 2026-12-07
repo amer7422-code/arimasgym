@@ -1,16 +1,18 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
+import { BranchResourcesService } from './branch-resources.service';
 import { BranchScheduleService } from './branch-schedule.service';
-import { CreateBranchClosureDto, CreateBranchDto, CreateStaffDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import { CreateBranchClosureDto, CreateBranchDto, CreateBranchResourceDto, UpdateBranchResourceDto, CreateStaffDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import { OrgService } from './org.service';
-import type { BranchClosureResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
+import type { BranchClosureResponse, BranchResourceResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
 
 @Controller('branches')
 export class BranchesController {
   constructor(
     private readonly org: OrgService,
     private readonly schedule: BranchScheduleService,
+    private readonly resources: BranchResourcesService,
   ) {}
 
   // Each staff member sees only the branches in their scope.
@@ -55,6 +57,43 @@ export class BranchesController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeClosure(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('closureId', ParseUUIDPipe) closureId: string): Promise<void> {
     await this.schedule.removeClosure(staff, id, closureId);
+  }
+
+  // F-54: rooms, zones and resources. Any staff with the branch in scope may read.
+  @Get(':id/resources')
+  listResources(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Query('includeInactive') includeInactive?: string): Promise<BranchResourceResponse[]> {
+    return this.resources.list(staff, id, includeInactive === 'true');
+  }
+
+  @Post(':id/resources')
+  @RequirePermission('branch.manage')
+  createResource(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateBranchResourceDto): Promise<BranchResourceResponse> {
+    return this.resources.create(staff, id, dto);
+  }
+
+  @Patch(':id/resources/:resourceId')
+  @RequirePermission('branch.manage')
+  updateResource(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('resourceId', ParseUUIDPipe) resourceId: string,
+    @Body() dto: UpdateBranchResourceDto,
+  ): Promise<BranchResourceResponse> {
+    return this.resources.update(staff, id, resourceId, dto);
+  }
+
+  @Post(':id/resources/:resourceId/deactivate')
+  @RequirePermission('branch.manage')
+  @HttpCode(HttpStatus.OK)
+  deactivateResource(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('resourceId', ParseUUIDPipe) resourceId: string): Promise<BranchResourceResponse> {
+    return this.resources.setActive(staff, id, resourceId, false);
+  }
+
+  @Post(':id/resources/:resourceId/reactivate')
+  @RequirePermission('branch.manage')
+  @HttpCode(HttpStatus.OK)
+  reactivateResource(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('resourceId', ParseUUIDPipe) resourceId: string): Promise<BranchResourceResponse> {
+    return this.resources.setActive(staff, id, resourceId, true);
   }
 }
 

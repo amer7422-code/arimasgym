@@ -159,8 +159,38 @@ model Branch {
   planPrices       PlanBranchPrice[]
   openingHours     BranchOpeningHours[]
   closures         BranchClosure[]
+  resources        BranchResource[]
 
   @@map("branches")
+}
+
+enum ResourceType {
+  STUDIO
+  COURT
+  POOL
+  ROOM
+  ZONE
+  EQUIPMENT
+}
+
+// F-54: rooms, zones and bookable resources of a branch. Never deleted: deactivated, so later
+// bookings and history keep their reference. Scheduling reads these; only OrgModule writes them.
+model BranchResource {
+  id        String       @id @default(uuid()) @db.Uuid
+  branchId  String       @map("branch_id") @db.Uuid
+  name      String
+  nameKey   String       @map("name_key") // lower(trim(name)): one name per branch
+  type      ResourceType
+  capacity  Int?         // people at once; null for equipment
+  notes     String?
+  isActive  Boolean      @default(true) @map("is_active")
+  createdAt DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, nameKey])
+  @@map("branch_resources")
 }
 
 // F-52 weekly opening hours, in branch-local minutes of the day. A branch with no rows is open at all times.

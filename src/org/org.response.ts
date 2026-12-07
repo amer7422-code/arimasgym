@@ -45,3 +45,13 @@ export interface BranchScheduleResponse {
   weeklyHours: { weekday: number; opens: string; closes: string }[];
   closures: BranchClosureResponse[];
 }
+
+export interface BranchResourceResponse {
+  id: string;
+  branchId: string;
+  name: string;
+  type: 'STUDIO' | 'COURT' | 'POOL' | 'ROOM' | 'ZONE' | 'EQUIPMENT';
+  capacity: number | null;
+  notes: string | null;
+  isActive: boolean;
+}

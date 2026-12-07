@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -235,7 +235,7 @@ flowchart TD
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-004 — Typed response DTOs and OpenAPI response parity
-**Priority:** P1 · **Status:** PARTIAL — typed response contracts are now implemented for all four report routes (PR #56/#60), member list/detail/create/update/transfer/statement routes (PR #63), and cash-session, payment, allocation and invoice routes (PR #64). OpenAPI schemas and CI drift assertions are in main. Auth, organization/staff, plans/subscriptions, leads, attendance, audit, imports and member-app success responses still need typed DTOs.
+**Priority:** P1 · **Status:** DONE — all 63 current OpenAPI operations are inventoried and every JSON success response has an endpoint-specific schema; no success response uses the generic `SuccessPayload` or `PageResult` placeholders. Coverage was completed incrementally by PRs #56/#60 (reports), #63 (members), #64 (finance/invoices), #66 (plans/subscriptions), #67 (leads/attendance), #68 (branches/staff), #69 (auth/member app/health), and #70 (audit/imports). The 204 endpoints correctly have no response body. CI runs `npm run api:verify` and asserts the typed response refs and pagination contracts.
 **Dependencies:** API-001, API-002, REP-001
 **Files:** `src/reports/reports.response.ts`, `src/members/members.response.ts`, `src/finance/finance.response.ts`, `src/finance/invoices.response.ts`, corresponding services/controllers, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
 **Tests:** report/member/finance E2E plus Playwright; `npm run api:verify` asserts each typed response reference and pagination schema.
@@ -485,12 +485,12 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** DONE — merged via PR #50 at `af0a1565a0797d948f62e18da66b7c004c0dea25`. Revenue is grouped by journal-entry currency and collections by payment currency; scalar compatibility fields remain limited to the branch home currency. Admin report rows display separate currency buckets.
+**Priority:** P1 · **Status:** DONE — merged via PR #50 at `42267311d232f35e338c13bfbe625a967edcf389`. Revenue is grouped by journal-entry currency and collections by payment currency; scalar compatibility fields remain limited to the branch home currency. Admin report rows display separate currency buckets.
 **Dependencies:** FIN-INV-001, SEC-001
 **Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
 **APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
 **Tests:** E2E fixture inserts a USD revenue journal entry in an SDG branch and asserts independent currency buckets; browser test verifies report currency labels and values.
-**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Verified by PR #50 CI, E2E and browser tests; merged at `af0a1565a0797d948f62e18da66b7c004c0dea25`.
+**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Verified by PR #50 CI, E2E and browser tests; merged at `42267311d232f35e338c13bfbe625a967edcf389`.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  
@@ -589,13 +589,13 @@ flowchart TD
 These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.
 
 ## DOC-002 — Master Feature Catalog
-**Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/MASTER-FEATURE-CATALOG.md` contains 50 feature IDs with domain ownership, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels.
+**Priority:** P1 · **Status:** DONE — merged via PR #46 at `42267311d232f35e338c13bfbe625a967edcf389`. `docs/MASTER-FEATURE-CATALOG.md` contains 50 feature IDs with domain ownership, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels.
 **Dependencies:** AUD-001
 **Files:** `docs/MASTER-FEATURE-CATALOG.md`
 **Acceptance:** baseline catalog and exact API operation IDs, permission/audience, model names, screen/action IDs and test-suite traceability are recorded across DOC-004 and DOC-007.
 
 ## DOC-003 — Domain Relationship Map
-**Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, Prisma model inventory, dependency direction, financial/access invariants and planned future domains.
+**Priority:** P1 · **Status:** DONE — merged via PR #46 at `42267311d232f35e338c13bfbe625a967edcf389`. `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, Prisma model inventory, dependency direction, financial/access invariants and planned future domains.
 **Dependencies:** DOC-002
 **Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`
 **Acceptance:** current and planned domains are distinguished; detailed FK/cardinality/index/delete-behavior mapping is completed in DOC-005.

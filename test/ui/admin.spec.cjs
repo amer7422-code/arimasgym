@@ -42,7 +42,6 @@ function fixtures() {
   let failNextPath = null;
   let summaryResponse = null;
   let allowRefresh = false;
-  let delayNextBranch1Members = false;
   let delayNextBranch1CashSessions = false;
   let authMe = {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
@@ -94,7 +93,6 @@ function fixtures() {
     set summaryResponse(value) { summaryResponse = value; },
     set authMe(value) { authMe = value; },
     set allowRefresh(value) { allowRefresh = value; },
-    set delayNextBranch1Members(value) { delayNextBranch1Members = value; },
     set delayNextBranch1CashSessions(value) { delayNextBranch1CashSessions = value; },
     async route(route) {
       const request = route.request();
@@ -140,10 +138,6 @@ function fixtures() {
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') {
         const branchId = url.searchParams.get('branchId');
-        if (branchId === 'branch-1' && delayNextBranch1Members) {
-          delayNextBranch1Members = false;
-          await delay(350);
-        }
         const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
           id: m.id, memberNo: m.memberNo, fullName: branchId === 'branch-2' ? 'عضو فرع أم درمان' : m.fullName,
           phone: m.phone, status: m.status, homeBranchId: m.homeBranchId,

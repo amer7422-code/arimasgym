@@ -38,6 +38,7 @@ function fixtures() {
   let memberCreateRequest = null;
   let emptyPayments = false;
   let failNextSummaryStatus = 0;
+  let failNextPath = null;
   let summaryResponse = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
@@ -81,6 +82,7 @@ function fixtures() {
     set failMemberCreate(value) { failMemberCreate = value; },
     set emptyPayments(value) { emptyPayments = value; },
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
+    set failNextPath(value) { failNextPath = value; },
     set summaryResponse(value) { summaryResponse = value; },
     async route(route) {
       const request = route.request();
@@ -90,6 +92,11 @@ function fixtures() {
       const json = (body, status = 200) => route.fulfill({
         status, contentType: 'application/json', body: JSON.stringify(body),
       });
+
+      if (failNextPath === path && method === 'GET') {
+        failNextPath = null;
+        return json({ message: 'تعذر تحميل الشاشة' }, 403);
+      }
 
       if (path === '/audit-logs' && method === 'GET') {
         auditRequest = Object.fromEntries(url.searchParams.entries());
@@ -617,4 +624,31 @@ test('report summary displays amounts grouped by currency', async ({ page }) => 
   await expect(report).toContainText('التحصيل حسب العملة');
   await expect(report).toContainText('USD');
   await expect(report).toContainText('SDG');
+});
+
+
+
+test('primary dashboard screens show accessible retryable errors on initial load', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+
+  const retryScreen = async (tabName, path, expectedText) => {
+    data.failNextPath = path;
+    await page.getByRole('tab', { name: tabName }).click();
+    const alert = page.locator('#view [role="alert"]');
+    await expect(alert).toContainText('403: تعذر تحميل الشاشة');
+    await expect(alert.getByRole('button', { name: 'إعادة المحاولة' })).toBeVisible();
+    await alert.getByRole('button', { name: 'إعادة المحاولة' }).click();
+    await expect(page.locator('#view [role="alert"]')).toHaveCount(0);
+    await expect(page.locator('#view')).toContainText(expectedText);
+  };
+
+  await retryScreen('الاستقبال', '/check-ins', 'لا توجد حركات حضور لهذا الفرع اليوم');
+  await retryScreen('الأعضاء', '/members', 'عضو تجريبي');
+  await retryScreen('العملاء المحتملون', '/leads', 'لا يوجد عملاء محتملون مسجلون بعد');
+  await retryScreen('الصندوق والمدفوعات', '/payments', 'الصندوق');
+  await retryScreen('الفواتير', '/invoices', 'INV-KRT1-000001');
+  await retryScreen('سجل التدقيق', '/audit-logs', 'MEMBER_UPDATED');
+  await retryScreen('التقارير', '/reports/summary', 'حسب الفرع');
+  await retryScreen('الإدارة', '/branches', 'الفروع');
 });

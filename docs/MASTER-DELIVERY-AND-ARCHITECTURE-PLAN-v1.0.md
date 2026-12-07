@@ -414,7 +414,7 @@ Order:
 - Vendor adapters and GymBridge Agent.
 - Offline buffering, replay protection, sync reconciliation and operator tooling.
 - Bounded offline access policy only after threat/risk review.
-- Optional AI reporting and retention suggestions after data quality and privacy controls exist.
+- AI platform per [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md) (backlog EPIC P). Owner decided Product AI = full, provider-agnostic; AI foundations (AI-SEC/API/PROV/CTX/TOOLS/AUD/EVAL) may start after the daily core and CORE-SEC-001, and AI features ship only behind the kill switch, approvals and evaluation gates.
 
 **Exit:** device failures do not corrupt core records; retries cannot duplicate attendance or money; offline conflicts are reconciled; AI has no autonomous authority over finance, access, prices or permissions.
 
@@ -542,6 +542,8 @@ These require an owner decision or verified local/legal input before the relevan
 - Offline access policy and device vendors/models.
 - Data retention, health/fitness data consent and privacy requests.
 - React migration timing relative to the current Admin acceptance.
+- Revenue recognition policy: sale-time (current, `Dr 1100 / Cr 4000`) vs deferred revenue over the service period (CORE-FIN-001).
+- AI provider(s), data sent to providers, retention and per-feature enablement (AI-SEC-001).
 - Any integration with the separate SaaS control plane; this operational core remains independent unless a future explicit integration decision is approved.
 
 ## 12. Execution governance
@@ -553,5 +555,6 @@ These require an owner decision or verified local/legal input before the relevan
 - Production database migrations, provider activation, secret changes, backup-plan changes and service configuration require explicit operational authorization.
 - Update the feature catalog, domain map, integration matrix, database map, workflow catalog and backlog in the same PR whenever their corresponding truth changes.
 - Never mark a planned module complete because its folder, schema or API skeleton exists.
+- The current core may be improved or partly redesigned when a reconciliation proves an engineering need and the change is measurable, integrity-preserving and backward compatible; never only to make room for AI.
 
 **Final target:** a reliable, recoverable daily operating core with a documented extension architecture. Future features should be attachable through owned modules and stable contracts, without rewriting the existing membership, finance, access, identity or branch foundations.

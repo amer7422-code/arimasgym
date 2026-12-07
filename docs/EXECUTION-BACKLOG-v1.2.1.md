@@ -626,6 +626,34 @@ Key dependency chains:
 
 ---
 
+# EPIC P — AI PLATFORM AND CORE REVIEW (TARGET; NOTHING IMPLEMENTED)
+
+Source: [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md). Owner decisions 2026-12-07: Product AI = full, Development agents = controlled, Provider strategy = agnostic, core changes allowed when a reconciliation proves an engineering need. AI never decides balances, access, permissions or prices and never posts journal entries. All tasks below are TODO.
+
+| ID | Task | Depends on | Priority |
+|---|---|---|---|
+| AI-ARCH-001 | Record AI architecture and governance decision (this epic's source document) | owner AI decisions | P0 |
+| AUD-BASE-001 | One baseline across docs, open PRs (#75, #82) and local stacks; current vs target docs kept separate | current `main` | P0 |
+| CORE-ARCH-001 | Review module boundaries, dependency direction, data ownership | AUD-BASE-001 | P0 |
+| CORE-SEC-001 | Review RBAC and per-branch scope interpretation end to end | CORE-ARCH-001 | P0 |
+| CORE-FIN-001 | Decide revenue policy (sale-time vs deferred) and ledger review; accounting decision before any migration | CORE-ARCH-001 | P0 |
+| AI-SEC-001 | Data policy: privacy, minimization, retention, prompt-injection rules | AI-ARCH-001 | P0 |
+| AI-API-001 | AI Gateway contracts (`AIProvider`, router, structured output) | AI-SEC-001 | P1 |
+| AI-PROV-001 | Provider abstraction and first adapter | AI-API-001 | P1 |
+| AI-CTX-001 | Context engine and read models; decide datastore needs with measurements | CORE-SEC-001 | P1 |
+| AI-TOOLS-001 | Tool registry, `AIToolAuthorizer`, permission per tool | AI-CTX-001 | P1 |
+| AI-AUD-001 | AI audit and approval workflow | AI-TOOLS-001 | P1 |
+| AI-EVAL-001 | Evaluation and regression suite, cost/latency metering | AI-PROV-001 | P1 |
+| AI-BI-001 | Business intelligence and report explanations | AI-CTX-001 | P2 |
+| AI-CRM-001 | CRM assistant (suggest and draft; no sending without policy and approval) | AI-TOOLS-001 | P2 |
+| AI-FIN-001 | Finance analysis assistant (read-only) | CORE-FIN-001, AI-TOOLS-001 | P2 |
+| AI-DEV-001 | Development-agents environment (no production access) | AUD-BASE-001 | P2 |
+| AI-DEV-002 | Agent code review, tests and PR workflow with human approval | AI-DEV-001 | P2 |
+
+**Common acceptance for every AI task:** kill switch keeps the core working; no cross-branch leakage; tools re-authorized server-side; sensitive actions need approval; usage and cost recorded; evaluation suite passes; OpenAPI, RBAC matrix and event catalog updated in the same PR; no claim of completion without CI evidence.
+
+---
+
 # EPIC O — REQUIRED LIVING DOCUMENTATION CATALOG
 
 These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.

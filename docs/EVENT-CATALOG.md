@@ -134,3 +134,7 @@ The following are the approved candidate contracts for EVT-002 implementation. T
 ## 7. Proposed event taxonomy — NOT PUBLISHED
 
 Names and consumers above are contracts proposed for the future outbox, not currently published runtime events. No consumer may depend on them until EVT-002 implements the transactional guarantees and CI validates the payload schemas.
+
+## Planned AI events (not implemented)
+
+`AI_RUN_COMPLETED`, `AI_TOOL_CALLED`, `AI_ACTION_PROPOSED`, `AI_ACTION_APPROVED`, `AI_ACTION_REJECTED`, `AI_DISABLED` — final names fixed in AI-AUD-001.

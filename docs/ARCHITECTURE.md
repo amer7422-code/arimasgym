@@ -1,6 +1,7 @@
 # المعمارية من الألف إلى الياء: arimas-gym-one
 
 > **الحالة:** مطابقة للكود في هذا المستودع بتاريخ 2026-12-04. كل ما يقال عنه «مبني» عليه اختبار في `src/**/*.spec.ts` أو `test/*.e2e-spec.ts`. ما لم يُبنَ مذكور صراحةً في القسم 16.
+> **النطاق:** هذه الوثيقة تصف **النظام الحالي فقط**. المعمارية المستهدفة في [`MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md`](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md) و[`plan/SYSTEM-ARCHITECTURE.md`](plan/SYSTEM-ARCHITECTURE.md) و[`AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md`](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md).
 > **المصادر:** [`SCOPE.md`](SCOPE.md)، وحزمة المالك [`plan/`](plan/)، والمطابقة [`PLAN-RECONCILIATION.md`](PLAN-RECONCILIATION.md)، والمسح [`OPEN-SOURCE-SURVEY.md`](OPEN-SOURCE-SURVEY.md).
 
 ## 1. القرارات التي بُنيت عليها

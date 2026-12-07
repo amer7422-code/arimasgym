@@ -254,3 +254,7 @@ High-volume list endpoints now share the response shape:
 - Add browser and E2E coverage for pagination boundaries and ensure every UI consumer uses the page envelope.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.
+
+## Planned AI routes (not implemented)
+
+Target routes under `/ai/*` are listed in [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md) §4. They are added to `docs/openapi.json` and `api:verify` only in the PR that implements them.

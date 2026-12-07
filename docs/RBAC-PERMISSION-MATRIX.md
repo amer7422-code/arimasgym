@@ -90,3 +90,7 @@ The executable route-metadata test verifies that every registered controller han
 - `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
+
+## Planned: AI permissions (not implemented)
+
+AI assistant and tools will use dedicated permissions (for example `ai.assistant.use`, `ai.insights.view`, `ai.admin`) and every AI tool re-checks the permission and branch scope of the underlying application service. Defined in AI-TOOLS-001; see [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md).

@@ -12,6 +12,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from '../subscriptions/state';
 import { OTP_SENDER, type OtpSender } from './otp-sender';
+import type { MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
 
 const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -98,7 +99,7 @@ export class MemberAppService {
     return this.tokens.revokeByToken(token);
   }
 
-  async profile(memberId: string) {
+  async profile(memberId: string): Promise<MemberAppProfileResponse> {
     const member = await this.prisma.member.findUniqueOrThrow({
       where: { id: memberId },
       include: {
@@ -126,11 +127,11 @@ export class MemberAppService {
     };
   }
 
-  qr(memberId: string) {
+  qr(memberId: string): MemberQrResponse {
     return this.attendance.issueMemberQr(memberId);
   }
 
-  async visits(memberId: string) {
+  async visits(memberId: string): Promise<MemberVisitResponse[]> {
     const visits = await this.prisma.accessDecision.findMany({
       where: { memberId, result: 'ALLOWED', reason: 'OK' },
       include: { branch: { select: { name: true } } },

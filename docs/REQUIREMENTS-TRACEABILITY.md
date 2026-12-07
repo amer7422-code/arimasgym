@@ -1,7 +1,7 @@
 # ARIMAS GYM — Requirements Traceability Matrix
 
 **Document ID:** DOC-007  
-**Baseline:** `main @ 7a600c391957821ba3b94f721523d86bc4a59e5f`  
+**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25`  
 **Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
 **Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
 
@@ -26,7 +26,7 @@
 | F-06 | Payments, receipts, invoices and credit notes | payments, cash sessions, invoice reads, allocations/reversals, refunds | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session`, `invoice.read` | Payment, CashSession, Invoice, InvoiceLine, CreditNote, CreditNoteLine, PaymentAllocation, JournalEntry/Line | ADM-CASH, ADM-INVOICES; CASH-001..008, INV-001..003 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; manual invoice issue and credit-note issue UI are absent |
 | F-07 | Manual attendance | `get_check_ins`, `post_check_ins` | `checkin.record` | AccessDecision, Member, Subscription | ADM-RECEPTION; REC-001/002 | `test/operations.e2e-spec.ts` | IMPLEMENTED |
 | F-08 | Member QR access | `get_member_me_qr`, `post_check_ins` | MEMBER audience for QR; `checkin.record` for scanner | UsedQrNonce, AccessDecision, Member, Subscription | ADM-RECEPTION; REC-002 | `test/operations.e2e-spec.ts` | IMPLEMENTED; 60-second TTL, 30-second target not adopted |
-| F-09 | Branch reports and trial balance | `get_reports_summary`, `get_reports_expiring`, `get_reports_debtors`, `get_reports_trial_balance` | `report.view` | JournalEntry/Line, Payment, Branch, Member, Subscription, AccessDecision | ADM-REPORTS; REP-001..004 | `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; currency-safe summary implementation is in PR #50 pending CI/merge at this baseline |
+| F-09 | Branch reports and trial balance | `get_reports_summary`, `get_reports_expiring`, `get_reports_debtors`, `get_reports_trial_balance` | `report.view` | JournalEntry/Line, Payment, Branch, Member, Subscription, AccessDecision | ADM-REPORTS; REP-001..004 | `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; currency-safe summary merged in PR #50; remaining report/export coverage is still incomplete |
 | F-10 | Append-only audit log | `get_audit_logs` | `audit.read` | AuditLog, User | ADM-AUDIT; AUD-UI-001 | `test/audit.e2e-spec.ts`, `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | IMPLEMENTED; read-only, no export claim |
 | F-11 | CSV import with dry run | `post_imports_members` | `import.run` | Member and normal member/subscription/finance services | Admin import screen; IMP-001/002 | `test/operations.e2e-spec.ts` | IMPLEMENTED for CSV; XLSX native import absent |
 | F-12 | Arabic/English localization | No dedicated localization API | Authenticated UI locale; no extra permission | Admin presentation layer | Current Admin Arabic RTL | `test/ui/admin.spec.cjs` | PARTIAL; English/LTR coverage absent |

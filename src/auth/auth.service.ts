@@ -2,7 +2,7 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseLoginIdentifier } from './identity';
-import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
+import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from './password';
 import type { StaffContext } from './staff-scope';
 import { TokensService, type TokenPair } from './tokens.service';
 
@@ -56,8 +56,12 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
+    // Upgrade a hash made with older scrypt parameters while the plain password is at hand.
+    // Same password, so sessions stay valid (sessionVersion is not touched).
+    const upgradedHash = user.passwordHash && needsRehash(user.passwordHash) ? await hashPassword(password) : null;
+
     return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...(upgradedHash ? { passwordHash: upgradedHash } : {}) } });
       await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, branchId: user.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null, actorRoles: user.staffAssignments.map((assignment) => assignment.role), data: { ip: ip ?? null } }, tx);
       return this.tokens.issueForNewLogin(user.id, 'STAFF', tx);
     });

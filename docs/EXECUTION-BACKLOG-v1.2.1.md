@@ -628,13 +628,15 @@ Key dependency chains:
 
 # EPIC P — AI PLATFORM AND CORE REVIEW (TARGET; NOTHING IMPLEMENTED)
 
-Source: [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md). Product AI = full strategic direction with staged use-case releases; Development Agents = controlled; Provider Strategy = agnostic. Core changes are allowed only when evidence proves measurable benefit and preserves integrity/compatibility. All tasks below remain TODO until their acceptance evidence exists.
+Source: [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md). Product AI = full strategic direction with staged use-case releases; Development Agents = controlled; Provider Strategy = agnostic. Core changes are allowed only when evidence proves measurable benefit and preserves integrity/compatibility. All tasks below remain TODO unless a status is explicitly recorded with evidence.
 
 | ID | Task | Dependencies | Priority | Primary files / evidence |
 |---|---|---|---|---|
 | AI-ARCH-001 | Record target AI architecture, authority boundaries and provider-neutral design | Owner decisions | P0 | AI architecture; master plan; master spec |
-| AUD-BASE-001 | Reconcile current main, open PRs (#75, #82, #83), local worktrees and all document baselines; distinguish current vs target | Current main | P0 | Reconciliation report, PR diffs, main SHA |
+| AUD-BASE-001 | Reconcile current main and open PRs (#75, #82, #83); local worktree inspection remains outstanding | Current main | P0 | [PR reconciliation 2026-12-07](PR-RECONCILIATION-2026-12-07.md), PR diffs, main SHA |
 | CORE-ARCH-001 | Review module boundaries, dependency direction and data ownership; identify only evidence-backed refactors | AUD-BASE-001 | P0 | Domain map, module graph, tests |
+
+**AUD-BASE-001 status: PARTIAL (2026-12-07).** GitHub main/PR metadata, diffs, changed-file inventories, comparisons and available CI runs were reconciled in [PR-RECONCILIATION-2026-12-07.md](PR-RECONCILIATION-2026-12-07.md). The local worktree/workspace state was not accessible in this audit and remains outstanding; therefore this task is not DONE.
 | CORE-SEC-001 | Verify authentication, per-branch RBAC, report scope and IDOR protections end-to-end | CORE-ARCH-001 | P0 | RBAC matrix, auth/scope services, negative E2E |
 | CORE-FIN-001 | Obtain explicit accounting decision on sale-time vs deferred subscription revenue and review ledger invariants | CORE-ARCH-001 | P0 | Financial architecture, ledger tests; no migration before decision |
 | AI-SEC-001 | Approve data classification, minimum context, provider contract/privacy review, redaction, retention/deletion and prompt-injection controls | AI-ARCH-001 | P0 | Data policy and provider assessment; no production data before approval |

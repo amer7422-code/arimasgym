@@ -83,6 +83,8 @@
 | F-49 | Suppliers and purchase orders | Procurement | No supplier/procurement module found | Future procurement | N/A | Future receiving | Goods receipt, supplier liability and payment must reconcile | PLANNED |
 | F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
 
+> **F-53 Branch list prices for organization-wide plans** — implemented on branch `feat/f53-branch-price-overrides` (not merged): a plan sold at every branch can have its own list price per branch, in that branch's currency; sale, invoice and journal use it; a branch in another currency can now sell an organization-wide plan. Policy overrides (freeze days) are not included.
+
 ## 3. Current implementation map
 
 | Domain | Source of truth | Current interfaces | Main dependencies |

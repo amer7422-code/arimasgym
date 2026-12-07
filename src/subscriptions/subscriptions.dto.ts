@@ -55,3 +55,8 @@ export class FreezeDto {
 export class CancelDto {
   @IsString() @Length(2, 500) reason!: string;
 }
+
+// F-53: a non-negative amount with up to two decimals, in the branch's currency.
+export class SetPlanBranchPriceDto {
+  @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "15000.00"' }) price!: string;
+}

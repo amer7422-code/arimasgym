@@ -134,3 +134,5 @@ The following are the approved candidate contracts for EVT-002 implementation. T
 ## 7. Proposed event taxonomy — NOT PUBLISHED
 
 Names and consumers above are contracts proposed for the future outbox, not currently published runtime events. No consumer may depend on them until EVT-002 implements the transactional guarantees and CI validates the payload schemas.
+
+| Subscriptions | `PLAN_BRANCH_PRICE_SET` (before/after), `PLAN_BRANCH_PRICE_REMOVED` | plan | F-53 branch list prices |

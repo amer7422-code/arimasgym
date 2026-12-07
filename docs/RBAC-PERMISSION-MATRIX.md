@@ -90,3 +90,5 @@ The executable route-metadata test verifies that every registered controller han
 - `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
+
+| `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |

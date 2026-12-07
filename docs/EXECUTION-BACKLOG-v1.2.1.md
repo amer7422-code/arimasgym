@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 7a600c391957821ba3b94f721523d86bc4a59e5f` (reconciled against current main on 2026-12-07)  
+**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25` (reconciled against current main on 2026-12-07)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 

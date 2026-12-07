@@ -832,10 +832,10 @@
   // ---------- Reports ----------
   async function renderReports() {
     const out = h('div', { class: 'stack' });
-    async function load(from, to) {
+    async function load(from, to, days = 7) {
       const [s, expiring, debtors, trialBalance] = await Promise.all([
-        api('GET', `/reports/summary?from=${from}&to=${to}&branchId=${state.branchId}`),
-        api('GET', `/reports/expiring?days=7&branchId=${state.branchId}`),
+        api('GET', `/reports/summary?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}&branchId=${state.branchId}`),
+        api('GET', `/reports/expiring?days=${days}&branchId=${state.branchId}`),
         api('GET', `/reports/debtors?branchId=${state.branchId}`),
         api('GET', `/reports/trial-balance?branchId=${state.branchId}`),
       ]);
@@ -914,15 +914,21 @@
         balancePanel);
     }
     const t = today();
-    await load(t, t);
+    await load(t, t, 7);
     return h('div', { class: 'stack' },
       h('form', { class: 'card row', onsubmit: (ev) => {
         ev.preventDefault();
         const f = formData(ev.target);
-        busy(ev.submitter, () => load(f.from, f.to));
+        const days = Number(f.days);
+        if (!Number.isInteger(days) || days < 0 || days > 90) {
+          toast('عدد أيام انتهاء الاشتراك يجب أن يكون بين 0 و90', true);
+          return;
+        }
+        busy(ev.submitter, () => load(f.from, f.to, days));
       } },
         h('label', {}, 'من', h('input', { name: 'from', type: 'date', value: t, required: true })),
         h('label', {}, 'إلى', h('input', { name: 'to', type: 'date', value: t, required: true })),
+        h('label', {}, 'الاشتراكات التي تنتهي خلال (يوم)', h('input', { name: 'days', type: 'number', min: 0, max: 90, step: 1, value: 7, required: true })),
         h('button', { type: 'submit' }, 'عرض')),
       out);
   }

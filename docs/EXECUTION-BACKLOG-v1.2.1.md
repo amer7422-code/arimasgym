@@ -681,3 +681,18 @@ For each task, append:
 - Rollback/recovery note.
 
 A task cannot be marked DONE if any required acceptance item is unverified.
+
+---
+
+# EPIC Q — DELIVERY PROCESS (FDL)
+
+## FDL-001 — Adopt the Feature Development Lifecycle
+**Priority:** P0 · **Status:** DONE (docs) — [FEATURE-DEVELOPMENT-LIFECYCLE.md](FEATURE-DEVELOPMENT-LIFECYCLE.md), templates in `docs/features/_TEMPLATE/`, `CHANGELOG.md`.
+**Acceptance:** every new feature or substantial change has a `docs/features/<ID>/` record and passes G0–G9; owner approves G0, G3 (money/law/privacy/policy) and G7.
+
+## FDL-002 — Close F-52 and F-53 retrospectively
+**Priority:** P1 · **Status:** CONDITIONAL — owner sign-off of the reconstructed briefs (G0) and F-53 pricing rules (G3), and an independent reviewer verdict, are pending. Records: `docs/features/F-52/acceptance.md`, `docs/features/F-53/acceptance.md`.
+
+## OPS-STAGE-001 — Staging environment decision
+**Priority:** P1 · **Status:** TODO — decide between a Render staging service with a Neon staging branch, or Render preview environments. Until then G7 uses backup + rehearsal on a Neon copy (FDL §6).
+

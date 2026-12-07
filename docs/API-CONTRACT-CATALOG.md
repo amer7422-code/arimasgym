@@ -58,6 +58,10 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `GET` | `/branches` | staff | — | — | 200 |
 | `POST` | `/branches` | staff | branch.manage | CreateBranchDto | 201 |
 | `PATCH` | `/branches/{id}` | staff | branch.manage | UpdateBranchDto | 200 |
+| `GET` | `/branches/{id}/schedule` (F-52) | staff | — (branch scope) | — | 200 |
+| `PUT` | `/branches/{id}/hours` (F-52) | staff | branch.manage | SetBranchHoursDto | 200 |
+| `POST` | `/branches/{id}/closures` (F-52) | staff | branch.manage | CreateBranchClosureDto | 201 |
+| `DELETE` | `/branches/{id}/closures/{closureId}` (F-52) | staff | branch.manage | — | 204 |
 | `GET` | `/staff` | staff | staff.manage | — | 200 |
 | `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
 | `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |
@@ -68,6 +72,8 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `GET` | `/plans` | staff | — | — | 200 |
 | `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
+| `PUT` | `/plans/{id}/branch-prices/{branchId}` (F-53) | staff | plan.manage | SetPlanBranchPriceDto | 200 |
+| `DELETE` | `/plans/{id}/branch-prices/{branchId}` (F-53) | staff | plan.manage | — | 204 |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |

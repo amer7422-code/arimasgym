@@ -70,7 +70,8 @@
 
 - **Actors:** OWNER manages plans; staff with `subscription.sell` sells within permitted branch scope.
 - **API:** `POST /plans`, `PATCH /plans/{id}`, `GET /plans`, `POST /subscriptions`, `GET /subscriptions/{id}`.
-- **Preconditions:** active plan; plan currency matches sale branch currency; branch/plan eligibility and member visibility are valid.
+- **Price (F-53):** an organization-wide plan sells at the branch's own list price (in the branch currency) when one is set, otherwise at the plan price when currencies match; discounts are checked against that list price.
+- **Preconditions:** active plan; a list price in the sale branch currency (plan price or branch price); branch/plan eligibility and member visibility are valid.
 - **State:** Subscription snapshots plan price, currency, dates, branch-access policy, allowed branch IDs, remaining sessions and freeze limits. Invoice and journal effects are created through finance services.
 - **Idempotency:** sale requires `Idempotency-Key`; same request does not sell twice.
 - **Renewal:** sequential renewal is allowed; overlapping dates are rejected; concurrent sales are serialized per member.
@@ -117,6 +118,7 @@
 - **Actors:** staff with `checkin.record`; KIOSK is limited to check-in. Member QR is obtained through member audience.
 - **API:** `POST /check-ins`, `GET /check-ins`, `GET /member/me/qr`, `GET /member/me/visits`.
 - **Preconditions:** branch in caller scope; member identified exactly once; QR signature, TTL and nonce valid when QR is used.
+- **Branch open (F-52):** after the member is identified and before any session is used, a branch outside its opening hours or on a closure day denies with `BRANCH_CLOSED`. A branch with no hours is always open.
 - **Decision:** backend evaluates member status, active subscription, dates, freeze state, remaining sessions, branch access, debt policy and recent duplicate entry.
 - **State:** immutable AccessDecision with ALLOWED/DENIED and reason; QR nonce is consumed to prevent replay.
 - **Failure paths:** unknown/inactive member, no subscription, frozen/expired subscription, no sessions, branch denied, outstanding balance, expired/invalid/reused QR or recent duplicate.

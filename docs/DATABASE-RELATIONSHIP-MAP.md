@@ -75,7 +75,6 @@ The FK column and target key are shown explicitly. For optional relations, the c
 | `SubscriptionFreeze.subscription` | `Subscription` | `subscriptionId` → `id` | 1 | Restrict |
 | `JournalEntry.branch` | `Branch` | `branchId` → `id` | 1 | Restrict |
 | `JournalEntry.reversalOf` | `JournalEntry` | `reversalOfId` → `id` | 0..1 | Restrict |
-| `JournalEntry.reversedBy` | `JournalEntry` | `inverse` → `inverse` | 0..1 | provider/default |
 | `JournalLine.entry` | `JournalEntry` | `entryId` → `id` | 1 | Restrict |
 | `JournalLine.account` | `LedgerAccount` | `accountCode` → `code` | 1 | Restrict |
 | `JournalLine.member` | `Member` | `memberId` → `id` | 0..1 | Restrict |
@@ -97,7 +96,6 @@ The FK column and target key are shown explicitly. For optional relations, the c
 | `Payment.branch` | `Branch` | `branchId` → `id` | 1 | Restrict |
 | `Payment.cashSession` | `CashSession` | `cashSessionId` → `id` | 0..1 | Restrict |
 | `Payment.refundOf` | `Payment` | `refundOfId` → `id` | 0..1 | Restrict |
-| `Payment.refunds` | `Payment` | `inverse` → `inverse` | many | provider/default |
 | `AccessDecision.branch` | `Branch` | `branchId` → `id` | 1 | Restrict |
 | `AccessDecision.member` | `Member` | `memberId` → `id` | 0..1 | Restrict |
 | `AccessDecision.subscription` | `Subscription` | `subscriptionId` → `id` | 0..1 | Restrict |
@@ -160,14 +158,17 @@ The database migrations, not only Prisma schema, are therefore part of the autho
 | Access | indexes on branch/decidedAt and member/decidedAt; primary key on used nonce | branch/member history and QR replay protection |
 | Audit | indexes on entity/entityId and createdAt | entity audit lookup and chronological review |
 
-## 6. Models without relational foreign keys
+## 6. Inverse relations and models without outgoing foreign keys
 
-These models intentionally have no declared Prisma relation/FK in the current schema:
+The following Prisma relation fields are inverse navigation properties. They do not declare a separate FK column; the FK is owned by the paired child relation listed in section 3:
+- `JournalEntry.reversedBy` is the inverse of `JournalEntry.reversalOf` (`reversalOfId` is the actual unique FK).
+- `Payment.refunds` is the inverse of `Payment.refundOf` (`refundOfId` is the actual FK).
+
+The following models intentionally have no outgoing Prisma relation/FK in the current schema:
 - `OtpChallenge`: keyed by phone and creation time; challenge lifecycle is independent of User FK.
 - `IdempotencyKey`: actor ID is stored as request actor metadata, not a declared FK; uniqueness is actor/key.
 - `UsedQrNonce`: nonce primary key; expiry/cleanup is operational lifecycle, not an FK.
 - `LedgerAccount`: referenced by journal/invoice lines through account code; seeded fixed chart of accounts.
-- `BranchCounter`: composite PK (branchId, kind), branch FK.
 - Any `createdById` metadata fields without `@relation` are audit attribution metadata only and must not be assumed to enforce referential integrity.
 
 ## 7. Migration and schema change rules

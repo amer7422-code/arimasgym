@@ -38,6 +38,7 @@ function fixtures() {
   let memberCreateRequest = null;
   let emptyPayments = false;
   let failNextSummaryStatus = 0;
+  let summaryResponse = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -80,6 +81,7 @@ function fixtures() {
     set failMemberCreate(value) { failMemberCreate = value; },
     set emptyPayments(value) { emptyPayments = value; },
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
+    set summaryResponse(value) { summaryResponse = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -194,7 +196,7 @@ function fixtures() {
           failNextSummaryStatus = 0;
           return json({ message: 'غير مسموح بعرض التقرير' }, status);
         }
-        return json({ total: null, branches: [] });
+        return json(summaryResponse || { total: null, branches: [] });
       }
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
       if (path === '/reports/trial-balance' && method === 'GET') {
@@ -590,4 +592,29 @@ test('member duplicate-phone conflict is shown without a false success', async (
   await expect(page.locator('#toast')).toContainText('409: A member with this phone already exists');
   await expect(page.locator('#view')).not.toContainText('أُضيف العضو رقم');
   expect(data.createdMember).toBeNull();
+});
+
+
+test('report summary displays amounts grouped by currency', async ({ page }) => {
+  const data = fixtures();
+  data.summaryResponse = {
+    total: null,
+    branches: [{
+      branch: { id: 'branch-1', code: 'KRT1', name: 'فرع الخرطوم', currency: 'SDG' },
+      revenue: '10000.00',
+      revenueCurrency: 'SDG',
+      revenueByCurrency: { SDG: '10000.00', USD: '125.00' },
+      collectionsCurrency: 'SDG',
+      collectionsNet: '20000.00',
+      collectionsByCurrency: { SDG: { net: '20000.00', byMethod: { CASH: '20000.00' } } },
+      checkInsAllowed: 2, checkInsDenied: 0, newMembers: 1, newSubscriptions: 1,
+    }],
+  };
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'التقارير' }).click();
+  const report = page.locator('#view');
+  await expect(report).toContainText('الإيراد حسب العملة');
+  await expect(report).toContainText('التحصيل حسب العملة');
+  await expect(report).toContainText('USD');
+  await expect(report).toContainText('SDG');
 });

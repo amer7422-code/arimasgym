@@ -1,7 +1,7 @@
 # ARIMAS GYM — Domain Relationship Map
 
 **Document ID:** DOC-003  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **Depends on:** DOC-002 Master Feature Catalog  
 **Scope:** Current operational code and database model only, with future domains clearly separated  
 **Last reviewed:** 2026-12-07
@@ -21,11 +21,11 @@
 
 | Module | Controllers | Providers / services | Owns or coordinates | Explicit dependencies |
 |---|---|---|---|---|
-| AuthModule | AuthController | AuthService, token/session services, guards | User authentication, staff/member audiences, refresh-token lifecycle, session version, password policy | Prisma; permission/scope primitives |
+| AuthModule | AuthController | AuthService, token/session services, guards | User authentication, staff/member audiences, refresh-token lifecycle, session version, password policy, permission intersection by branch (PR #78) | Prisma; permission/scope primitives |
 | OrgModule | BranchesController, StaffController | OrgService | Branches, staff assignments, branch activation and staff administration | AuthModule |
 | MembersModule | MembersController, LeadsController | MembersService, LeadsService | Member profile, home branch, CRM leads and follow-ups | FinanceModule for shared financial services |
 | SubscriptionsModule | PlansController, SubscriptionsController | SubscriptionsService | Plans, plan-to-branch eligibility, subscription sale/renewal/freeze/unfreeze/cancel lifecycle | FinanceModule; entitlement/access contracts |
-| FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController | LedgerService, FinanceService, InvoicesService | Cash sessions, payments/refunds, invoice documents, credit notes, payment allocations and journal posting | Prisma; exported LedgerService and InvoicesService |
+| FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController | LedgerService, FinanceService, InvoicesService | Cash sessions, payments/refunds, invoice documents, credit notes, payment allocations and journal posting; posted payments and closed cash sessions are DB-protected (PR #74) | Prisma; exported LedgerService and InvoicesService |
 | AttendanceModule | AttendanceController | AttendanceService | Manual/QR check-in, access decisions, QR nonce/replay validation | FinanceModule for balance-related decision context |
 | MemberAppModule | MemberAppController | MemberAppService, OTP sender adapter | Member OTP authentication, profile, QR and visit API | AuthModule, FinanceModule, AttendanceModule; OTP_SENDER provider |
 | ReportsModule | ReportsController, AuditLogsController | ReportsService | Summary, expiring subscriptions, debtors, trial balance, audit read surface | Prisma; ledger/reporting data |
@@ -142,16 +142,20 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 
 | Future domain | Planned responsibility | Depends on | Must not do |
 |---|---|---|---|
-| Scheduling | Resources, classes, availability, reservations and waitlists | Auth, Organization, Members, Subscriptions/Entitlements, Events | Duplicate member or entitlement rules |
-| Training / PT | Trainer profiles, programs, sessions and progress | HR identity mapping, Scheduling, Members | Grant access or post payments directly |
-| POS | Product catalog, cart, sale and returns | Finance, Inventory, Organization | Maintain a parallel ledger |
-| Inventory | Stock movements, counts, transfers and valuation policy | POS, Procurement, Organization | Silent stock quantity overwrite |
-| Procurement | Suppliers, purchase orders, receiving and supplier invoices | Inventory, Finance | Record supplier payment outside LedgerService |
-| HR | Employee profile, shifts, leave, payroll | Identity, Organization, Finance | Conflate employee and member attendance |
+| Product Catalog | Product/service identity, categories, SKU/barcode and branch price lists | Organization | Own stock quantities, POS sales or journal postings |
+| Scheduling | Resources, availability, reservations, capacity and waitlists | Auth, Organization, Members, Entitlements | Duplicate member or entitlement rules; rely on client-only conflict checks |
+| Classes | Class catalogue, sessions, bookings, waitlist and class attendance | Scheduling, Members, Entitlements | Treat a gym entry decision as class attendance |
+| Training / PT | Trainer profile, programs, PT sessions, assessments and progress | Scheduling, Members, Entitlements; optional employee profile link | Require the full HR module before a trainer can be represented; grant access or post payments directly |
+| Access / Visit Sessions | Explicit gym visit entry/exit sessions and occupancy policy | Attendance, Organization, device adapters later | Infer exit from an access decision or conflate visit with class attendance |
+| Inventory | Stock locations, movements, reservations, counts and transfers | Product Catalog, Organization | Be coupled to POS UI; silently overwrite stock quantities |
+| POS | Cart, sale, returns, receipts and sale history | Product Catalog, Inventory, Finance, Organization | Maintain a parallel ledger or make client-calculated prices authoritative |
+| Procurement | Suppliers, purchase orders, receiving and returns | Product Catalog, Inventory, Organization; Finance LedgerService for postings | Record supplier settlement outside the central ledger |
+| Expenses / Payables | Expense claims/approvals and supplier payable records | Finance LedgerService, Branch, Audit, Files; Procurement contracts where applicable | Mix supplier payable with member receivable or post journal rows directly |
+| HR | Employee profile, employment, shifts, leave and employee attendance | Identity, Organization; Finance only for approved payroll | Conflate employee and member attendance |
 | Events / Outbox | Versioned transactional domain events and delivery | Domain transaction owners | Emit an event before its DB transaction commits |
-| Notifications | Templates, consent, provider delivery and retries | Events, member/staff identity | Treat delivery as proof of payment or access |
-| Device Bridge | Verified device adapters and bounded offline synchronization | Access API, Events, Auth | Make offline device state authoritative |
-| SaaS Control Plane | Future provisioning/billing/instance management | Explicit integration contracts | Add tenant ownership to this operational core |
+| Notifications | Templates, consent, provider delivery and retries | Outbox, member/staff identity, provider adapters | Treat delivery as proof of payment or access |
+| Device Bridge | Verified device adapters and bounded offline synchronization | Access API, Auth, explicit sync contracts | Make offline device state authoritative |
+| SaaS Control Plane | **Out of scope for this operational core**; separate repository/product | No dependency in this project | Add tenant ownership or shared operational tables here |
 
 ## 8. Architecture decision and change control
 

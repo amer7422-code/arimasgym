@@ -1,3 +1,5 @@
+> **Current follow-up:** PR #78 (merged 2026-12-07) adds per-branch permission narrowing on top of this earlier resource branch-scope audit. A route now operates only on branches where all of its required permissions are held; see [RBAC-PERMISSION-MATRIX.md](RBAC-PERMISSION-MATRIX.md) and [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md). The historical findings below remain tied to their recorded baseline.
+
 # SEC-001 — Branch-Scope Audit
 
 **Date:** 2026-12-05  

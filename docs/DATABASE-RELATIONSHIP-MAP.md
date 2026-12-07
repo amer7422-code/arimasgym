@@ -1,9 +1,9 @@
 # ARIMAS GYM — Database Relationship Map
 
 **Document ID:** DOC-005  
-**Baseline:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`  
+**Baseline:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **Authoritative schema:** `prisma/schema.prisma`  
-**Migration set reviewed:** `20261204000000_init`, `20261204170000_auth_refresh_tokens`, `20261204180000_operations_finance`, `20261205120000_invoices_credit_notes_allocations`, `20261206100000_staff_password_change_required`, `20261206110000_revoke_legacy_refresh_sessions`  
+**Migration set reviewed:** `20261204000000_init`, `20261204170000_auth_refresh_tokens`, `20261204180000_operations_finance`, `20261205120000_invoices_credit_notes_allocations`, `20261206100000_staff_password_change_required`, `20261206110000_revoke_legacy_refresh_sessions`, `20261207120000_payment_cash_session_immutability`  
 **Last reviewed:** 2026-12-07
 
 > This is the current physical model, not a proposed future SaaS schema. Cardinalities and FK actions below are read from Prisma relation fields and migrations. SQL-only triggers/checks are listed separately because Prisma does not express all of them.
@@ -128,8 +128,17 @@ From `20261204180000_operations_finance/migration.sql`:
 - Check: subscription price is non-negative and not greater than list price.
 - Check: remaining session count is null (unlimited) or non-negative.
 - Check: cash-session open marker is null or the literal `OPEN`.
-- Trigger/function `forbid_change()` protects `journal_entries`, `journal_lines`, `audit_logs`, and `access_decisions` from UPDATE/DELETE.
+- Trigger/function `forbid_change()` protects `journal_entries`, `journal_lines`, `audit_logs`, `access_decisions` and (since PR #74) `payments` from UPDATE/DELETE.
+- Trigger/function `guard_cash_session_change()` (PR #74) permits only one complete, consistent close of an open cash session; opening fields cannot change, closed sessions cannot change, and sessions cannot be deleted.
 - Deferred journal validation functions enforce that an entry has lines and balances (debit equals credit) at transaction completion.
+
+### Payment / cash-session immutability migration
+
+From `20261207120000_payment_cash_session_immutability/migration.sql` (PR #74):
+
+- `payments` rows are append-only; receipts and refunds cannot be updated or deleted.
+- `cash_sessions` permit only the one-time complete close transition from open to closed.
+- The close difference must equal `counted_cash - expected_cash`; opening fields remain unchanged; closed sessions cannot be changed or deleted.
 
 ### Invoice / credit-note / allocation migration
 

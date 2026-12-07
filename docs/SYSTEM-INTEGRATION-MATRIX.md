@@ -1,7 +1,7 @@
 # ARIMAS GYM — System Integration Matrix
 
 **Document ID:** DOC-004  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **Depends on:** DOC-002 Master Feature Catalog; DOC-003 Domain Relationship Map  
 **Source evidence:** `src/domain.modules.ts`, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `prisma/schema.prisma`  
 **Last reviewed:** 2026-12-07
@@ -14,8 +14,8 @@
 - NestJS services are authoritative for business rules; PostgreSQL is authoritative for persisted state.
 - The current Admin is plain browser JavaScript in `admin/index.html`, `admin/app.js`, and `admin/styles.css`. React/Vite/Tailwind is a migration target, not the deployed console.
 - Member API endpoints exist, but a Flutter member client is not present. A Flutter staff client is not present.
-- Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
-- Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
+- Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly. PR #74 adds database-level immutability for posted payments and closed cash sessions.
+- Staff authorization is the combination of permission and backend-enforced branch scope. PR #78 narrows each request to branches where all route permissions are held. Hiding a button is not authorization.
 - Access is decided by the backend and recorded as an immutable access decision. QR nonce replay protection is not delegated to the client.
 - No outbox/event bus, BullMQ worker, device bridge, POS, inventory, booking or HR runtime module is present in the current module graph.
 - SaaS control-plane integration remains external/future; no operational tenant identifier is introduced.
@@ -33,7 +33,7 @@
 | Member API | MemberAppModule | MemberAppController / MemberAppService; OTP_SENDER adapter | User, Member, OtpChallenge, AccessDecision | Member app APIs only; no Flutter app in repo | member audience; OTP provider currently configurable and production delivery not verified | auth/access E2E; provider release gate |
 | Reporting & audit | ReportsModule | ReportsController, AuditLogsController / ReportsService | Branch, JournalEntry, JournalLine, Payment, Member, Subscription, AccessDecision, AuditLog | ADM-REPORTS; ADM-AUDIT | report.view; audit.read; branch-scoped reads and currency separation | reports and audit E2E; CI |
 | Imports | ImportsModule | ImportsController / ImportsService | Member plus normal domain services | Admin import screen | import.run; branch scope; normal member creation path | import validation and operations E2E |
-| Health | HealthController | HealthController / Prisma readiness query | PostgreSQL connectivity | Render healthCheckPath /health; /health/ready | Public; readiness query timeout 2 seconds | CI health and deployment smoke test |
+| Health | HealthController | HealthController / Prisma readiness query | PostgreSQL connectivity | Render healthCheckPath /health/ready | Public; readiness query timeout 2 seconds | CI health and deployment smoke test |
 
 ## 3. API contract inventory
 
@@ -156,10 +156,10 @@ Therefore:
 | PostgreSQL | Prisma datasource uses `DATABASE_URL`; `GET /health/ready` runs `SELECT 1` with a 2-second timeout | Configured in code; actual Render connectivity must be verified in deployed environment |
 | Render web service | Service `srv-dcan75e8bjmc73anv25g` (Frankfurt, auto-deploy `main`), domain `www.arimasgym.com` (apex redirects to www); start runs `scripts/migrate-deploy.cjs` (direct connection) then `node dist/main`; `render.yaml` mirrors it with health path `/health/ready` | Verified 2026-12-07: `/health/live` and `/health/ready` 200 on www.arimasgym.com (see `docs/RENDER-READINESS-VERIFICATION.md`) |
 | Neon PostgreSQL | Production database (eu-central-1), pooled host for the app, direct host for migrations | Host confirmed from the Render deploy log; credentials only in the Render dashboard |
-| GitHub Actions | CI provisions disposable PostgreSQL 18 (production: Neon PostgreSQL 18), validates schema/migrations, lint, typecheck, OpenAPI, build, unit/e2e and browser tests | Latest main run must be checked to completion |
+| GitHub Actions | CI provisions disposable PostgreSQL 18 (production: Neon PostgreSQL 18), validates schema/migrations, lint, typecheck, OpenAPI, build, unit/e2e and browser tests | Main SHA `343d243` push workflow completed successfully on 2026-12-07 |
 | Secrets | `DATABASE_URL` is declared as non-synced Render environment value; GitHub secret is used only if a workflow explicitly references it | Secret presence reported by operator; value is never read or printed |
 | Device / turnstile | No adapter or agent found in current module graph | Planned |
-| SaaS control plane | Separate repository boundary | Future only |
+| SaaS control plane | Separate repository boundary | Out of scope for this operational project; no runtime dependency |
 
 ## 8. Integration gaps and dependency order
 

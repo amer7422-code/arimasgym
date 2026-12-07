@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline used for source inspection:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -112,7 +112,7 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 - `staff`: `Authorization: Bearer <staff-access-token>`; the token must have the STAFF audience.
 - `member`: `Authorization: Bearer <member-access-token>`; accepted only on `@MemberRoute()` endpoints and must have the MEMBER audience.
 
-The global AuthGuard reloads user/member active state and staff assignments from PostgreSQL on every authenticated request. Disabling an account or removing an assignment therefore takes effect without waiting for token expiry. Permission checks use the fixed role-to-permission map in `src/common/permissions.ts`; branch scope is a separate authorization dimension.
+The global AuthGuard reloads user/member active state and staff assignments from PostgreSQL on every authenticated request. Disabling an account or removing an assignment therefore takes effect without waiting for token expiry. Permission checks use the fixed role-to-permission map in `src/common/permissions.ts`; since PR #78, permissions are held per branch and the guard narrows each request to branches where every required permission is granted. `/auth/me` exposes `branchPermissions` for the selected-branch UI. Branch scope remains a separate resource-ownership check.
 
 ### Current permissions
 

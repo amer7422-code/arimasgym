@@ -1,9 +1,9 @@
 # RBAC Permission Matrix
 
 **Version:** 1.0  
-**Date:** 2026-12-06  
+**Date:** 2026-12-07  
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
-**Model:** one organization with multiple branches. Roles are fixed in code; custom roles and tenant isolation are not implemented.
+**Model:** one organization with multiple branches. Roles are fixed in code; permissions are held per branch (owner decision, PR #78); custom roles and tenant isolation are not implemented.
 
 ## 1. Role-to-permission matrix
 

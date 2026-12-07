@@ -1,3 +1,5 @@
+> **تنبيه baseline:** هذا التدقيق بدأ عند `main @ 1e44a71a8d3834a47b0936624598af1516b08289`، وهو لقطة تاريخية. التغييرات اللاحقة، ومنها PRs #37/#38/#41/#42 و#80، موثقة في الكتالوج الحالي. حالة التنفيذ الحالية في [MASTER-FEATURE-CATALOG.md](MASTER-FEATURE-CATALOG.md)، وترتيب الإكمال في [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md).
+
 # UI-001 — Admin Console Reconciliation
 
 **Date:** 2026-12-06  

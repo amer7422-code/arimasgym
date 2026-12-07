@@ -1,7 +1,7 @@
 # ARIMAS GYM — Master Feature Catalog
 
 **Document ID:** DOC-002  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 343d243ffdad2051eae2ad86bf4ed2c4c273006f`  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Scope:** ARIMAS GYM operational system — one organization, multiple branches  
 **Last reviewed:** 2026-12-07
@@ -14,6 +14,7 @@
 - NestJS services and PostgreSQL are authoritative for business rules, money, membership lifecycle, permissions, branch scope and access decisions.
 - `LedgerService` is the only financial journal posting path. Monetary values use decimal-safe representations and currency is never silently mixed.
 - The current Admin Console is `admin/index.html` + `admin/app.js` + `admin/styles.css`. React/Vite/Tailwind is an approved migration direction, not yet the live Admin implementation.
+- PR #80 corrected left-to-right phone rendering in the RTL console. PR #78 enforces branch-specific permission narrowing; do not regress it.
 - Member-facing API routes exist, but no Flutter member application is present in the repository tree reviewed for this baseline. No Flutter staff application is present.
 - Source inventory reviewed: `src/*`, `prisma/schema.prisma`, `docs/openapi.json`, `admin/*`, current screen/action/API catalogs and tests.
 - Status is capability-specific. A feature may have a working API and still be partial because its required UI, provider, operational controls or acceptance evidence is missing.
@@ -33,11 +34,11 @@
 | Feature ID | Capability | Domain owner | Current evidence / implementation | Dashboard | Member app | Staff app | Finance / access relationship | Status |
 |---|---|---|---|---|---|---|---|---|
 | F-01 | Organization and branch management | Organization | `src/org/*`, Branch model, branch administration routes and controls | Branch administration | N/A | Shared staff branch context | Branch owns currency, timezone and operational scope | IMPLEMENTED |
-| F-02 | Staff roles and branch assignments | Identity & Access | `src/auth/*`, permissions, staff assignments, role-policy tests | Staff/assignment controls | N/A | Future shared authentication | Backend permission and branch-scope enforcement | IMPLEMENTED |
+| F-02 | Staff roles and branch assignments | Identity & Access | `src/auth/*`, permissions, staff assignments, role-policy tests; PR #78 narrows each request to branches where all required permissions are held | Staff/assignment controls | N/A | Future shared authentication | Backend permission and branch-scope enforcement | IMPLEMENTED |
 | F-03 | Member profiles and search | Members | `src/members/*`, member CRUD, transfer, server pagination, duplicate-phone conflict handling | Member list/profile | Member identity API only | Shared member lookup API | Member links to subscriptions, payments, invoices and access | IMPLEMENTED; workflow coverage PARTIAL |
 | F-04 | Plans and subscription products | Subscriptions | Plan routes, Plan/PlanBranch models, branch/selected/all-branch eligibility | Plan administration and sale | No full plan-shopping flow | Shared sale workflow | Plan price/currency feeds subscription sale and invoice | IMPLEMENTED |
 | F-05 | Subscription lifecycle | Subscriptions | `src/subscriptions/*`, unified sale/renewal, freeze, unfreeze, cancel, concurrency/idempotency tests | Member profile subscription actions | Read-only member API context | Shared staff workflow | Sale/payment/credit-note and entitlement transitions | IMPLEMENTED for current model |
-| F-06 | Payments, receipts, invoices and credit notes | Finance | Payments/refunds/cash sessions/ledger and invoice schema/runtime; invoice list/detail/print UI; issuance and credit-note UI gaps remain | Cash, payment, invoice read/detail/print | No complete payment app | Shared API only | LedgerService, allocations, immutable invoice/credit-note accounting | PARTIAL |
+| F-06 | Payments, receipts, invoices and credit notes | Finance | Payments/refunds/cash sessions/ledger and invoice schema/runtime; invoice list/detail/print UI; issuance and credit-note UI gaps remain; PR #74 adds database immutability for posted payments and closed cash sessions | Cash, payment, invoice read/detail/print | No complete payment app | Shared API only | LedgerService, allocations, immutable invoice/credit-note accounting | PARTIAL |
 | F-07 | Manual attendance | Access & Attendance | `src/attendance/*`, check-in history and ALLOWED/DENIED decisions | Reception | Visit history API | Shared check-in API | Central entitlement/access decision; audit | IMPLEMENTED |
 | F-08 | Member QR access | Access & Attendance | Signed short-lived QR with nonce/replay prevention; current implementation uses 60-second validity | Reception scanner | QR endpoint exists | Shared scanner API | Access decision only; no client-side entitlement authority | IMPLEMENTED; target 30-second policy is not adopted |
 | F-09 | Branch reports and trial balance | Reporting | `src/reports/*`, summary/expiring/debtors/trial-balance endpoints | Reports | N/A | Authorized staff access | Summary groups revenue and collections by transaction currency; legacy KPI scalar is limited to branch home currency; trial balance and debtor balances remain currency-separated | PARTIAL |
@@ -108,7 +109,7 @@
 6. **Audit:** sensitive mutation and audit record must commit or roll back together; audit data must not contain credentials, OTPs or token material.
 7. **Idempotency:** financial and other retry-sensitive commands must define idempotency semantics and duplicate behavior.
 8. **Mobile:** mobile clients consume the same backend contracts; no duplicated financial, entitlement, branch or access rules.
-9. **SaaS boundary:** `arimasgym-platform` remains a future separate control plane. This operational repository remains independent and has no tenant column.
+9. **Project boundary:** `arimasgym-platform` is a separate repository and is not an execution dependency or integration target for this operational project. Keep this system single-organization with no tenant column.
 10. **AI boundary:** AI may assist with explanations and drafts but cannot autonomously mutate money, access, prices, permissions, member status or clinical decisions.
 
 ## 5. Evidence and verification levels

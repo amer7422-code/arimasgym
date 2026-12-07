@@ -4,22 +4,22 @@
 **Status:** CURRENT CANONICAL PROJECT REFERENCE  
 **Date:** 05 December 2026  
 **Primary repository:** https://github.com/amer7422-code/arimasgym  
-**Separate legacy SaaS repository:** https://github.com/amer7422-code/arimasgym-platform  
+**Separate repository (not part of this operational project's runtime scope):** https://github.com/amer7422-code/arimasgym-platform  
 **Supersedes:** v1.0 (preserved as historical archive)
 
-> This specification defines the target product and engineering rules. It does not assert that every capability is already implemented. Current implementation truth is maintained separately in `MAIN-RECONCILIATION-v1.2.1.md` and the task-level status in `EXECUTION-BACKLOG-v1.2.1.md`.
+> This specification defines the target product and engineering rules. It does not assert that every capability is already implemented. Current feature evidence is maintained in `MASTER-FEATURE-CATALOG.md`; task-level execution is maintained in `EXECUTION-BACKLOG-v1.2.1.md`; historical reconciliation snapshots remain tied to their recorded SHAs.
 
 ---
 
 # PART 0 — AUTHORITY, SCOPE AND NON-NEGOTIABLE RULES
 
 ## 0.1 Authority
-This is the single current product, architecture, integration and execution constitution for ARIMAS GYM. Older plans remain historical or supporting references only where they do not conflict with this document. Any material exception requires an Architecture Decision Record (ADR).
+This is the canonical product and engineering requirements constitution for ARIMAS GYM. Owner-approved product decisions remain recorded in `SCOPE.md`. The release sequence, architecture evolution and future extension policy are maintained in [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md); current feature evidence is maintained in [MASTER-FEATURE-CATALOG.md](MASTER-FEATURE-CATALOG.md); task execution is maintained in [EXECUTION-BACKLOG-v1.2.1.md](EXECUTION-BACKLOG-v1.2.1.md). These documents have distinct responsibilities and must be kept consistent. Any material exception to engineering rules requires an Architecture Decision Record (ADR).
 
 ## 0.2 Product boundary
 ARIMAS GYM is one organization with one owner and multiple branches. It is not a multi-tenant SaaS core. Do not add `tenant_id`, tenant isolation, tenant billing or SaaS control-plane assumptions to its operational schema.
 
-The separate `arimasgym-platform` repository remains a future SaaS Control Plane. ARIMAS GYM remains the Operations Plane. Future integration must use explicit API contracts, events, identity mapping and a GymInstance boundary. Both systems must remain independently operable.
+The separate `arimasgym-platform` repository is not part of this operational product or its execution plan. This repository has no runtime dependency on it, no tenant provisioning, no SaaS billing and no cross-repository identity integration. SCOPE decision S-7 records only the possibility of a future connection; it is not a current delivery requirement or authorization to build integration now. Do not create a `GymInstance` boundary, adapters or shared operational tables as part of this project. Any future integration would require a separate, explicit owner-approved scope decision and must not change the single-organization model here.
 
 ## 0.3 Non-negotiable engineering rules
 - Backend is the authoritative source for business rules and sensitive decisions.

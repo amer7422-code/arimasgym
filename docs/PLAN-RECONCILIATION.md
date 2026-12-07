@@ -1,3 +1,5 @@
+> **تنبيه تاريخي:** هذه المطابقة مؤرخة 2026-12-04 وتصف حزمة الخطة مقارنةً بـ `SCOPE.md` عند baseline أقدم. لا تستخدم حالات القسمين 2 و4 كحقيقة عن main الحالي أو كقائمة تنفيذ حديثة. المرجع الحالي لترتيب المراحل هو [MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md](MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md)، وحالة الميزات في [MASTER-FEATURE-CATALOG.md](MASTER-FEATURE-CATALOG.md)، والمهام في [EXECUTION-BACKLOG-v1.2.1.md](EXECUTION-BACKLOG-v1.2.1.md). القرارات المعتمدة في `SCOPE.md` لا تتغير بهذا التنبيه.
+
 # مطابقة حزمة الخطة (`docs/plan/`) مع النطاق المعتمد
 
 > **التاريخ:** 2026-12-04. المالك رفع ست وثائق تخطيطية إلى `docs/plan/` بعد اعتماد `SCOPE.md`.

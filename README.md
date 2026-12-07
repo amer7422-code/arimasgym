@@ -2,25 +2,27 @@
 
 نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
 
-> **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
-> **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
+> **حالة التخطيط (2026-12-07):** النواة التشغيلية الحالية موجودة في main، لكن اكتمال كل رحلة تشغيلية والإطلاق المحصّن ما زالا يخضعان لبوابات القبول أدناه. لا تُقرأ هذه الحالة على أنها إعلان اكتمال المنتج.
+> **غير مكتمل/غير متحقق:** تطبيقا Flutter، مزود OTP الإنتاجي، النسخ والاستعادة، المراقبة والتنبيهات وبعض تدفقات الواجهة والمالية. التفاصيل والحالات بالدليل في [Master Feature Catalog](docs/MASTER-FEATURE-CATALOG.md) و[خطة التسليم والمعمارية](docs/MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md).
 
-## المرجع الهندسي المعتمد
+## المراجع الهندسية والتخطيطية
 
-> **المرجع الحالي الملزم:** [ARIMAS GYM Master Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md). النسخة v1.0 محفوظة للأرشيف فقط ولا تُستخدم كمرجع تنفيذ حالي.
->
-> - [مطابقة المواصفة مع main](docs/MAIN-RECONCILIATION-v1.2.1.md)
-> - [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md)
+- **المرجع الهندسي الملزم:** [ARIMAS GYM Master Specification v1.2.1](docs/MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md). النسخة v1.0 محفوظة للأرشيف.
+- **ترتيب الإصدارات والمعمارية المستقبلية:** [Master Delivery & Architecture Plan v1.0](docs/MASTER-DELIVERY-AND-ARCHITECTURE-PLAN-v1.0.md).
+- **حالة الميزات والأدلة:** [Master Feature Catalog](docs/MASTER-FEATURE-CATALOG.md).
+- **مطابقة main:** [MAIN Reconciliation v1.2.1](docs/MAIN-RECONCILIATION-v1.2.1.md) — يجب تحديث baseline قبل الاعتماد على الحالات القديمة.
+- **مهام التنفيذ التفصيلية:** [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md).
 
 ## الوثائق
 
 | الملف | المحتوى |
 |---|---|
-| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية كاملة: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
-| [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | تصميم الفواتير والإشعارات الدائنة وتوزيع الدفعات (غير مبني بعد) |
-| [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | المعمارية المستهدفة: تدقيق كل مجال (مبني/جزئي/ناقص)، الربط مع arimasgym-platform، الأولويات، قرارات المالك |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | المعمارية الحالية: الوحدات، نموذج البيانات، الصلاحيات، الدفتر، قواعد الدخول |
+| [`docs/FRONTEND-DESIGN-SYSTEM.md`](docs/FRONTEND-DESIGN-SYSTEM.md) | قرار React + TypeScript + Vite + Tailwind وخطة الانتقال التدريجي من `/admin/` إلى `/admin-v2/` |
+| [`docs/FINANCIAL-ARCHITECTURE.md`](docs/FINANCIAL-ARCHITECTURE.md) | قواعد الفواتير والإشعارات الدائنة والتوزيعات؛ التنفيذ الحالي جزئي وتبقى تدفقات إصدار ومطابقة لإكمالها |
+| [`docs/BLUEPRINT-v1.md`](docs/BLUEPRINT-v1.md) | تدقيق تاريخي عند baseline أقدم؛ لا يُستخدم وحده لتحديد حالة main الحالية |
 | [`docs/SCOPE.md`](docs/SCOPE.md) | النطاق المعتمد والقرارات وسجل التنفيذ |
-| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | 50 ميزة مقابل المنافسين والمشاريع المفتوحة، مع الحالة |
+| [`docs/FEATURE-MATRIX.md`](docs/FEATURE-MATRIX.md) | مقارنة سوقية تاريخية؛ حالة التنفيذ المرجعية في Master Feature Catalog |
 | [`docs/OPEN-SOURCE-SURVEY.md`](docs/OPEN-SOURCE-SURVEY.md) | المشاريع مفتوحة المصدر وتراخيصها |
 | [`docs/plan/`](docs/plan/) و[`docs/PLAN-RECONCILIATION.md`](docs/PLAN-RECONCILIATION.md) | خطة المالك ومطابقتها |
 

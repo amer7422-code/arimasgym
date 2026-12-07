@@ -361,3 +361,159 @@ test('desktop sidebar stays on-screen in Arabic and English', async ({ page }) =
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expectSidebarInsideDesktopViewport();
 });
+
+
+test('members workspace uses branch-scoped list, profile and statement APIs', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  const listQueries = [];
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    const path = url.pathname;
+    if (path === '/members' && route.request().method() === 'GET') {
+      listQueries.push(Object.fromEntries(url.searchParams.entries()));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+          total: 1,
+          page: Number(url.searchParams.get('page') || 1),
+          pageSize: Number(url.searchParams.get('pageSize') || 50),
+        }),
+      });
+    }
+    if (path === '/members/member-1' && route.request().method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+          gender: 'MALE', birthDate: '1995-05-10', emergencyContactName: null, emergencyContactPhone: null,
+          status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+          homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+          balance: '1250.50', balanceCurrency: 'SDG', subscriptions: [],
+          createdAt: '2026-01-01T00:00:00.000Z',
+        }),
+      });
+    }
+    if (path === '/members/member-1/statement') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ branchId: 'branch-1', postedAt: '2026-01-02T10:00:00.000Z', sourceType: 'PAYMENT', sourceId: 'payment-1', memo: 'دفعة اشتراك', charge: '0.00', credit: '500.00', balance: '-500.00', currency: 'SDG' }]),
+      });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await expect(page.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+  await expect.poll(() => listQueries.length).toBeGreaterThan(0);
+  expect(listQueries[0]).toMatchObject({ branchId: 'branch-1', page: '1', pageSize: '50' });
+
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByRole('heading', { name: 'أحمد علي' })).toBeVisible();
+  await expect(page.getByText('1,250.50 SDG')).toBeVisible();
+  await page.getByRole('button', { name: 'كشف الحساب' }).click();
+  await expect(page.getByText('دفعة اشتراك')).toBeVisible();
+  await expect(page.getByText('SDG').last()).toBeVisible();
+});
+
+test('members creation is permission-gated and submits the selected home branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let createdBody = null;
+  let created = false;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'POST') {
+      createdBody = request.postDataJSON();
+      created = true;
+      return route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: 'member-2', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }),
+      });
+    }
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+      });
+    }
+    if (url.pathname === '/members/member-2') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'member-2', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222',
+          gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+          status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+          homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+          balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-12-07T00:00:00.000Z',
+        }),
+      });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'إضافة عضو' }).click();
+  await page.getByLabel('الاسم *').fill('سارة محمد');
+  await page.getByLabel('الهاتف *').fill('+249922222222');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+  await expect.poll(() => created).toBe(true);
+  expect(createdBody).toMatchObject({ fullName: 'سارة محمد', phone: '+249922222222', homeBranchId: 'branch-1' });
+  await expect(page.getByRole('heading', { name: 'سارة محمد' })).toBeVisible();
+});
+
+test('members read-only role cannot create, edit or transfer member records', async ({ page }) => {
+  await mockApi(page, {
+    id: 'accountant-1',
+    fullName: 'محاسب',
+    phone: '+249933333333',
+    roles: ['ACCOUNTANT'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+  });
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+      status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+      homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+      balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+    }) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await expect(page.getByRole('button', { name: 'إضافة عضو' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByRole('button', { name: 'تعديل البيانات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'نقل إلى فرع آخر' })).toHaveCount(0);
+});

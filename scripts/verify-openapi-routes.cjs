@@ -169,6 +169,20 @@ const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.resp
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
 }
+const typedOrganizationResponses = [
+ ['get','/branches','200','array','BranchResponse'],['post','/branches','201','ref','BranchResponse'],
+ ['patch','/branches/{id}','200','ref','BranchResponse'],['get','/staff','200','array','StaffResponse'],
+ ['post','/staff','201','ref','StaffResponse'],['patch','/staff/{userId}','200','ref','StaffResponse'],
+ ['post','/staff/{userId}/password','200','ref','ResetStaffPasswordResponse'],
+ ['put','/staff/{userId}/assignments','200','ref','StaffResponse'],
+ ['post','/staff/{userId}/disable','200','ref','StaffResponse'],['post','/staff/{userId}/enable','200','ref','StaffResponse'],
+];
+for(const [method,routePath,status,shape,schemaName] of typedOrganizationResponses){
+ const responseSchema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+ const matches=shape==='array'?responseSchema?.type==='array'&&responseSchema?.items?.$ref==='#/components/schemas/'+schemaName:responseSchema?.$ref==='#/components/schemas/'+schemaName;
+ if(!matches)errors.push(method.toUpperCase()+' '+routePath+': success response must match '+schemaName);
+ if(!spec.components?.schemas?.[schemaName])errors.push(schemaName+': response schema is missing');
+}
 const typedLeadAttendanceResponses = [
  ['get','/leads','200','LeadPageResponse'],['post','/leads','201','LeadResponse'],
  ['patch','/leads/{id}','200','LeadResponse'],['post','/leads/{id}/follow-ups','201','LeadWithFollowUpsResponse'],

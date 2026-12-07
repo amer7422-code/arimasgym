@@ -127,6 +127,52 @@ test('reception uses the existing branch-scoped API and displays the server deci
   await expect(page.getByText('عضو أم درمان')).toBeVisible();
 });
 
+
+test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['checkin.record'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
+  });
+  const branchRequests = [];
+  await page.route('**/check-ins**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    branchRequests.push(branchId);
+    if (branchId === 'branch-1') await new Promise((resolve) => setTimeout(resolve, 350));
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [{
+          id: `decision-${branchId}`,
+          decidedAt: '2026-12-07T10:30:00.000Z',
+          result: 'ALLOWED',
+          reason: 'OK',
+          reasonText: 'مسموح',
+          method: 'MANUAL',
+          member: { memberNo: 120, fullName: branchId === 'branch-1' ? 'عضو الفرع القديم' : 'عضو الفرع الجديد' },
+        }],
+        total: 1,
+        page: 1,
+        pageSize: 50,
+      }),
+    });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
+  await expect.poll(() => branchRequests).toContain('branch-1');
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
+  await page.waitForTimeout(450);
+  await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
+  await expect(page.getByText('عضو الفرع القديم')).toHaveCount(0);
+});
+
 test('reception navigation respects permissions for the selected branch', async ({ page }) => {
   await mockApi(page, {
     id: 'manager-1',

@@ -815,7 +815,7 @@ test('React member profile collects payment, opens receipt details and refunds w
   await login(page);
   await page.getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
-  await page.getByRole('heading', { name: 'المدفوعات والإيصالات' }).waitFor();
+  await page.getByRole('heading', { name: 'المدفوعات والتحصيل' }).waitFor();
   await page.getByLabel('المبلغ (SDG)').fill('500.00');
   await page.getByLabel('طريقة الدفع').selectOption('BANK_TRANSFER');
   await page.getByLabel('رقم مرجعي (اختياري)').fill('TRX-01');

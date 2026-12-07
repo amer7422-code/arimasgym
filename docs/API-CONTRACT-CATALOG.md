@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ da7cf616aeee2ff4694a45afa93b3b5d80769d8e`  
+**Baseline used for source inspection:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -216,6 +216,7 @@ High-volume list endpoints now share the response shape:
 8. Member statement visibility is branch-scoped: OWNER sees all ledger lines; other staff see only journal-entry branches within their assigned scope.
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
+11. `GET /reports/summary` groups membership revenue by `JournalEntry.currency` and collections by `Payment.currency`; `revenueByCurrency` and `collectionsByCurrency` are the authoritative currency-aware fields. Legacy scalar `revenue` and `collectionsNet` represent only the branch home currency. No FX conversion is performed.
 
 ## 10. Source-of-truth files
 

@@ -1,6 +1,6 @@
 # ARIMAS GYM — Event and Audit Catalog
 
-**Document ID:** DOC-009 · **Baseline:** `main @ e485ec184bb88a5d1f67be11a41bfff09d60f03a`
+**Document ID:** DOC-009 · **Baseline:** `main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8`
 
 ## 1. Audit records are not integration events
 

@@ -511,6 +511,9 @@ test('members read-only role cannot create, edit or transfer member records', as
     }) });
   });
   await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('button', { name: 'الأعضاء' }).click();
   await expect(page.getByRole('button', { name: 'إضافة عضو' })).toHaveCount(0);
   await page.getByRole('button', { name: 'أحمد علي' }).click();

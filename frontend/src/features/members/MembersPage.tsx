@@ -91,8 +91,10 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function currency(value: string, code: string, locale: string): string {
-  const match = /^(-?)(\\d+)(?:\\.(\\d+))?$/.exec(value);
+function currency(value: string, code: string, displayLocale: string): string {
+  // Money keeps Latin digits in both languages, as in the legacy console and the reports.
+  const locale = `${displayLocale}-u-nu-latn`;
+  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
   if (!match) return `${value} ${code}`;
   const sign = match[1] ?? '';
   const integer = match[2] ?? '0';
@@ -100,7 +102,7 @@ function currency(value: string, code: string, locale: string): string {
   const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(integer));
   const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
   const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false });
-  const fractionText = fraction.replace(/\\d/g, (digit) => digitFormatter.format(Number(digit)));
+  const fractionText = fraction.replace(/\d/g, (digit) => digitFormatter.format(Number(digit)));
   return `${sign}${integerText}${fraction ? decimal + fractionText : ''} ${code}`;
 }
 

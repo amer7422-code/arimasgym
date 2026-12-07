@@ -94,7 +94,9 @@ function errorMessage(error: unknown, fallback: string): string {
 function currency(value: string, code: string, locale: string): string {
   const match = /^(-?)(\\d+)(?:\\.(\\d+))?$/.exec(value);
   if (!match) return `${value} ${code}`;
-  const [, sign, integer, fraction = ''] = match;
+  const sign = match[1] ?? '';
+  const integer = match[2] ?? '0';
+  const fraction = match[3] ?? '';
   const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(integer));
   const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
   const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false });

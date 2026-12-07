@@ -40,36 +40,12 @@ async function mockApi(page, user) {
   }));
 }
 
-function traceReception(page, label) {
-  page.on('console', (message) => process.stdout.write(`[${label}] browser ${message.type()}: ${message.text()}\n`));
-  page.on('pageerror', (error) => process.stdout.write(`[${label}] pageerror: ${error.message}\n`));
-  page.on('requestfailed', (request) => process.stdout.write(`[${label}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
-  page.on('request', (request) => {
-    const url = request.url();
-    if (['/auth/staff/login', '/auth/refresh', '/auth/me', '/branches', '/check-ins'].includes(new URL(url).pathname)) {
-      process.stdout.write(`[${label}] request: ${request.method()} ${url}\n`);
-    }
-  });
-  page.on('response', (response) => {
-    const url = response.url();
-    if (['/auth/staff/login', '/auth/refresh', '/auth/me', '/branches', '/check-ins'].includes(new URL(url).pathname)) {
-      process.stdout.write(`[${label}] response: ${response.status()} ${url}\n`);
-    }
-  });
-}
-
 async function login(page) {
-  process.stdout.write('[login] goto start\\n');
   await page.goto('/admin-v2/');
-  process.stdout.write('[login] goto complete\\n');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
-  process.stdout.write('[login] heading visible\\n');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
-  process.stdout.write('[login] username filled\\n');
   await page.getByLabel('كلمة المرور').fill('test-password');
-  process.stdout.write('[login] password filled\\n');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
-  process.stdout.write('[login] submit clicked\\n');
 }
 
 
@@ -82,7 +58,6 @@ test('reception uses the existing branch-scoped API and displays the server deci
     permissions: ['checkin.record'],
     branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
   };
-  traceReception(page, 'reception-workflow');
   await mockApi(page, user);
   const listBranches = [];
   const checkInBodies = [];
@@ -129,16 +104,10 @@ test('reception uses the existing branch-scoped API and displays the server deci
       }),
     });
   });
-
-  process.stdout.write('[reception-workflow] login start\n');
   await login(page);
-  process.stdout.write('[reception-workflow] login submitted\n');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  process.stdout.write('[reception-workflow] navigation clicked\n');
   await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible({ timeout: 5000 });
-  process.stdout.write('[reception-workflow] reception heading visible\n');
   await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
-  process.stdout.write('[reception-workflow] branch history requested\n');
 
   await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
   await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
@@ -159,7 +128,6 @@ test('reception uses the existing branch-scoped API and displays the server deci
 
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
-  traceReception(page, 'reception-stale');
   await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
@@ -193,14 +161,9 @@ test('late reception history from a previous owner branch cannot replace the new
       }),
     });
   });
-
-  process.stdout.write('[reception-stale] login start\n');
   await login(page);
-  process.stdout.write('[reception-stale] login submitted\n');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  process.stdout.write('[reception-stale] navigation clicked\n');
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
-  process.stdout.write('[reception-stale] branch-1 history requested\n');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
   await page.waitForTimeout(450);
@@ -265,6 +228,22 @@ test('owner enters the dashboard directly and can switch branches on desktop and
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(branchPicker).toBeVisible();
+
+  const sidebar = page.locator('aside');
+  await expect(sidebar).toBeVisible();
+  const closedBounds = await sidebar.boundingBox();
+  expect(closedBounds).not.toBeNull();
+  expect(closedBounds.x + closedBounds.width).toBeLessThanOrEqual(0);
+
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const openBounds = await sidebar.boundingBox();
+  expect(openBounds).not.toBeNull();
+  expect(openBounds.x).toBeGreaterThanOrEqual(0);
+  expect(openBounds.x + openBounds.width).toBeLessThanOrEqual(390);
+  await page.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  const closedAgainBounds = await sidebar.boundingBox();
+  expect(closedAgainBounds).not.toBeNull();
+  expect(closedAgainBounds.x + closedAgainBounds.width).toBeLessThanOrEqual(0);
   await branchPicker.selectOption('branch-1');
   await expect(page.getByText('الفرع النشط: الخرطوم')).toBeVisible();
 });
@@ -359,6 +338,7 @@ test('non-owner branch context survives reload within the authenticated session'
 
 test('desktop sidebar stays on-screen in Arabic and English', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',

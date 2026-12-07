@@ -591,12 +591,12 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Acceptance:** catalog now records each feature ID, domain owner, evidence, interface coverage, finance/access relationship and status. Remaining refinement: add per-feature exact API operation IDs, permission IDs, model names and test names through DOC-004/DOC-007 traceability; no planned feature is represented as implemented.
 
 ## DOC-003 — Domain Relationship Map
-**Priority:** P1 · **Status:** PARTIAL (`docs/ARCHITECTURE.md` describes current modules; full target map is incomplete)  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, all current Prisma models, allowed dependency direction, financial/access invariants and explicitly planned future domains. Exhaustive FK/cardinality/index/delete-behavior mapping remains DOC-005.  
 **Dependencies:** DOC-002  
-**Files:** new `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
+**Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
 **APIs/UI:** show which domain services and screens consume each domain contract  
 **Tests:** architecture dependency review; ensure no circular domain ownership  
-**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit.
+**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit. Current module wiring and model inventory checked against `src/domain.modules.ts` and `prisma/schema.prisma` at baseline `5bbb69b`; detailed physical relationship constraints remain open under DOC-005.
 
 ## DOC-004 — System Integration Matrix
 **Priority:** P1 · **Status:** TODO  

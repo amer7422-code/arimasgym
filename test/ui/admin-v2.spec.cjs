@@ -819,7 +819,7 @@ test('React member profile collects payment, opens receipt details and refunds w
   await page.getByRole('heading', { name: 'المدفوعات والتحصيل' }).waitFor();
   await page.getByLabel('المبلغ (SDG)').fill('500.00');
   await page.getByLabel('طريقة الدفع').selectOption('BANK_TRANSFER');
-  await page.getByLabel('رقم مرجعي (اختياري)').fill('TRX-01');
+  await page.getByLabel('رقم المرجع (اختياري)').fill('TRX-01');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الدفعة بنجاح' })).toBeVisible();
   const collectCall = calls.find((call) => call.path === '/payments' && call.method === 'POST');

@@ -256,9 +256,11 @@
       $('#branch-login-error').textContent = 'اختر فرعاً متاحاً لحسابك.';
       return;
     }
-    state.branchId = selected;
-    sessionStorage.setItem(BRANCH_KEY, selected);
-    start();
+    busy($('#enter-dashboard'), async () => {
+      state.branchId = selected;
+      sessionStorage.setItem(BRANCH_KEY, selected);
+      await start();
+    });
   });
 
   // Tabs depend on the permissions held in the selected branch.

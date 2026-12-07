@@ -1758,11 +1758,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: BranchResponse[]",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/BranchResponse"
+                  }
                 }
               }
             }
@@ -1868,11 +1871,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: BranchResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/BranchResponse"
                 }
               }
             }
@@ -2000,11 +2003,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: BranchResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/BranchResponse"
                 }
               }
             }
@@ -2122,11 +2125,14 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse[]",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/StaffResponse"
+                  }
                 }
               }
             }
@@ -2232,11 +2238,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffResponse"
                 }
               }
             }
@@ -2365,11 +2371,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffResponse"
                 }
               }
             }
@@ -2497,11 +2503,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Temporary password set, active refresh sessions revoked, old access tokens invalidated by session version, and mustChangePassword enabled",
+            "description": "Typed organization response contract: ResetStaffPasswordResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/ResetStaffPasswordResponse"
                 }
               }
             }
@@ -2630,11 +2636,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffResponse"
                 }
               }
             }
@@ -2762,11 +2768,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffResponse"
                 }
               }
             }
@@ -2884,11 +2890,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed organization response contract: StaffResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/StaffResponse"
                 }
               }
             }
@@ -11474,6 +11480,179 @@
             "items": {
               "$ref": "#/components/schemas/CheckInListItem"
             }
+          }
+        }
+      },
+      "BranchResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "code",
+          "name",
+          "timezone",
+          "currency",
+          "address",
+          "phone",
+          "isActive"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "StaffAssignmentResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "role",
+          "branchId",
+          "branch"
+        ],
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "OWNER",
+              "MANAGER",
+              "RECEPTION",
+              "COACH",
+              "CASHIER",
+              "KIOSK"
+            ]
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "branch": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "code",
+                  "name"
+                ],
+                "properties": {
+                  "code": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "StaffResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "fullName",
+          "phone",
+          "email",
+          "status",
+          "lastLoginAt",
+          "staffAssignments"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "email"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "DISABLED"
+            ]
+          },
+          "lastLoginAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "staffAssignments": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffAssignmentResponse"
+            }
+          }
+        }
+      },
+      "ResetStaffPasswordResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "ok"
+        ],
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "const": true
           }
         }
       }

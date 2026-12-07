@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ e9840a1237042c8fb4e55622799ca9c586f34d3a` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 81ffdb317891a5e6ec5544e1d16e805c9c695645` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -138,7 +138,7 @@ flowchart TD
 **Acceptance:** lifecycle transitions and dates are deterministic; one POST /subscriptions operation handles both first sale and renewal; no overlapping non-cancelled periods; new sales remain blocked until every FROZEN subscription is unfrozen or cancelled; freeze cannot extend into a later sale; unfreeze cannot extend across a legacy later sale; same-member sale/freeze/unfreeze/cancel operations serialize; audit and financial effects remain atomic. Verified in PR #33 (CI run `47609174012`).
 
 ## CORE-003 — Complete member management UI/API gaps
-**Priority:** P1 · **Status:** PARTIAL — PR #36 merged (`c2feb5d`); statement UI displays each row's currency. This PR adds browser coverage for member creation, selected-branch payload and duplicate-phone conflict handling; broader edit/transfer/statement validation and failure-state coverage remains open  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — existing Admin browser tests cover edit, transfer, statement currency labels, create and duplicate-phone failure. This slice adds real PostgreSQL/NestJS E2E coverage for update validation, duplicate-phone rollback, transfer visibility changes across branches, identity preservation and atomic audit history. Remaining gap is a dedicated permission-denied/error-state browser case for edit/transfer  
 **Dependencies:** SEC-001  
 **Files:** `src/members/members.controller.ts`, `members.dto.ts`, `members.service.ts`, `admin/app.js`, tests  
 **APIs:** existing member routes; any new route only after gap confirmation  

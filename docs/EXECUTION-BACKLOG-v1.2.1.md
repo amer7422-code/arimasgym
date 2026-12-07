@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ ff161152c77fd8b063be15a6efd2d25cae5ae0af` (API-002B pagination branch starts from this main commit)  
+**Baseline:** `main @ 5bbb69b0870063c3fc7e72826c797dfc2070bfa2` (reconciled against current main on 2026-12-07)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -583,20 +583,20 @@ flowchart TD
 These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.
 
 ## DOC-002 — Master Feature Catalog
-**Priority:** P1 · **Status:** PARTIAL (current `docs/FEATURE-MATRIX.md` is a useful seed, not the final feature catalog)  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/MASTER-FEATURE-CATALOG.md` created against `main @ 5bbb69b`; 50 feature IDs classified with domain owner, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels. Pending review/CI/merge.  
 **Dependencies:** AUD-001  
-**Files:** `docs/FEATURE-MATRIX.md`, new `docs/MASTER-FEATURE-CATALOG.md`  
+**Files:** `docs/FEATURE-MATRIX.md`, `docs/MASTER-FEATURE-CATALOG.md`  
 **APIs/UI:** each Feature ID links to its actual routes and current screens; planned screens/routes are labeled planned  
 **Tests:** cross-check feature IDs against controllers, modules, Prisma models and test names  
-**Acceptance:** every feature has ID, business owner, state, dependencies, permissions, API, screen, database and acceptance status; no feature is marked implemented solely because it appears in a roadmap.
+**Acceptance:** catalog now records each feature ID, domain owner, evidence, interface coverage, finance/access relationship and status. Remaining refinement: add per-feature exact API operation IDs, permission IDs, model names and test names through DOC-004/DOC-007 traceability; no planned feature is represented as implemented.
 
 ## DOC-003 — Domain Relationship Map
-**Priority:** P1 · **Status:** PARTIAL (`docs/ARCHITECTURE.md` describes current modules; full target map is incomplete)  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, all current Prisma models, allowed dependency direction, financial/access invariants and explicitly planned future domains. Exhaustive FK/cardinality/index/delete-behavior mapping remains DOC-005.  
 **Dependencies:** DOC-002  
-**Files:** new `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
+**Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
 **APIs/UI:** show which domain services and screens consume each domain contract  
 **Tests:** architecture dependency review; ensure no circular domain ownership  
-**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit.
+**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit. Current module wiring and model inventory checked against `src/domain.modules.ts` and `prisma/schema.prisma` at baseline `5bbb69b`; detailed physical relationship constraints remain open under DOC-005.
 
 ## DOC-004 — System Integration Matrix
 **Priority:** P1 · **Status:** TODO  

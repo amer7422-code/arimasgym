@@ -1,0 +1,150 @@
+# ARIMAS GYM — Master Feature Catalog
+
+**Document ID:** DOC-002  
+**Baseline:** `main @ 5bbb69b0870063c3fc7e72826c797dfc2070bfa2`  
+**Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
+**Scope:** ARIMAS GYM operational system — one organization, multiple branches  
+**Last reviewed:** 2026-12-07
+
+> This catalog distinguishes implemented backend capability, implemented Admin workflow, partial capability, and planned work. A database model, API route, or passing CI check alone does not establish end-to-end product completion. “Verified” means the specific evidence listed has been checked; it does not imply production deployment verification.
+
+## 1. Product boundaries and evidence rules
+
+- ARIMAS GYM is a single-organization, multi-branch operational system. It is not a multi-tenant SaaS core; do not add `tenant_id` to operational models.
+- NestJS services and PostgreSQL are authoritative for business rules, money, membership lifecycle, permissions, branch scope and access decisions.
+- `LedgerService` is the only financial journal posting path. Monetary values use decimal-safe representations and currency is never silently mixed.
+- The current Admin Console is `admin/index.html` + `admin/app.js` + `admin/styles.css`. React/Vite/Tailwind is an approved migration direction, not yet the live Admin implementation.
+- Member-facing API routes exist, but no Flutter member application is present in the repository tree reviewed for this baseline. No Flutter staff application is present.
+- Source inventory reviewed: `src/*`, `prisma/schema.prisma`, `docs/openapi.json`, `admin/*`, current screen/action/API catalogs and tests.
+- Status is capability-specific. A feature may have a working API and still be partial because its required UI, provider, operational controls or acceptance evidence is missing.
+
+### Status vocabulary
+
+| Status | Meaning |
+|---|---|
+| IMPLEMENTED | The capability exists in backend and/or the identified current UI; the scope column states which. |
+| PARTIAL | A meaningful part exists, but one or more required layers, workflows or operational integrations are absent. |
+| PLANNED | No production implementation was found in the reviewed source baseline. |
+| DECISION REQUIRED | Product, provider, legal, accounting or security decision blocks safe implementation. |
+| RELEASE GATE | Must be verified operationally before production readiness can be claimed. |
+
+## 2. Feature catalog
+
+| Feature ID | Capability | Domain owner | Current evidence / implementation | Dashboard | Member app | Staff app | Finance / access relationship | Status |
+|---|---|---|---|---|---|---|---|---|
+| F-01 | Organization and branch management | Organization | `src/org/*`, Branch model, branch administration routes and controls | Branch administration | N/A | Shared staff branch context | Branch owns currency, timezone and operational scope | IMPLEMENTED |
+| F-02 | Staff roles and branch assignments | Identity & Access | `src/auth/*`, permissions, staff assignments, role-policy tests | Staff/assignment controls | N/A | Future shared authentication | Backend permission and branch-scope enforcement | IMPLEMENTED |
+| F-03 | Member profiles and search | Members | `src/members/*`, member CRUD, transfer, server pagination, duplicate-phone conflict handling | Member list/profile | Member identity API only | Shared member lookup API | Member links to subscriptions, payments, invoices and access | IMPLEMENTED; workflow coverage PARTIAL |
+| F-04 | Plans and subscription products | Subscriptions | Plan routes, Plan/PlanBranch models, branch/selected/all-branch eligibility | Plan administration and sale | No full plan-shopping flow | Shared sale workflow | Plan price/currency feeds subscription sale and invoice | IMPLEMENTED |
+| F-05 | Subscription lifecycle | Subscriptions | `src/subscriptions/*`, unified sale/renewal, freeze, unfreeze, cancel, concurrency/idempotency tests | Member profile subscription actions | Read-only member API context | Shared staff workflow | Sale/payment/credit-note and entitlement transitions | IMPLEMENTED for current model |
+| F-06 | Payments, receipts, invoices and credit notes | Finance | Payments/refunds/cash sessions/ledger and invoice schema/runtime; invoice list/detail/print UI; issuance and credit-note UI gaps remain | Cash, payment, invoice read/detail/print | No complete payment app | Shared API only | LedgerService, allocations, immutable invoice/credit-note accounting | PARTIAL |
+| F-07 | Manual attendance | Access & Attendance | `src/attendance/*`, check-in history and ALLOWED/DENIED decisions | Reception | Visit history API | Shared check-in API | Central entitlement/access decision; audit | IMPLEMENTED |
+| F-08 | Member QR access | Access & Attendance | Signed short-lived QR with nonce/replay prevention; current implementation uses 60-second validity | Reception scanner | QR endpoint exists | Shared scanner API | Access decision only; no client-side entitlement authority | IMPLEMENTED; target 30-second policy is not adopted |
+| F-09 | Branch reports and trial balance | Reporting | `src/reports/*`, summary/expiring/debtors/trial-balance endpoints | Reports | N/A | Authorized staff access | Must preserve branch and currency dimensions; mixed-currency KPI follow-up remains | PARTIAL |
+| F-10 | Append-only audit log | Audit & Security | `src/audit/*`, immutable DB protection, atomic audit/business transaction tests, safe payload checks | Read-only audit viewer | N/A | N/A | Captures sensitive financial and access actions | IMPLEMENTED |
+| F-11 | CSV import with dry run | Imports | `src/imports/*`, CSV validation/dry-run flow | Import screen | N/A | N/A | Imported records must follow normal service/ledger rules | IMPLEMENTED for CSV; XLSX not native |
+| F-12 | Arabic/English localization | Experience | Current Admin is Arabic RTL; English/LTR coverage not implemented | Arabic current UI | Future localization | Future localization | Currency/date formatting must remain locale-safe | PARTIAL |
+| F-13 | Member self-service application | Member Experience | `src/member-app/*`: OTP, profile, QR and visits APIs; no Flutter client | N/A | API only; app absent | N/A | Reads member entitlement/access state; cannot grant access | PARTIAL |
+| F-14 | Staff web console | Staff Experience | `admin/*` current operational console; reception, members, leads, finance, invoices, reports and administration | Current web console | N/A | Web console is the staff interface | Uses backend permission and branch scope | IMPLEMENTED for current API surface |
+| F-15 | Renewal reminders and follow-up messaging | Notifications | No notification delivery engine/provider found | Future preferences/status | Future preferences | Future task inbox | Must not be treated as payment/access confirmation | PLANNED |
+| F-16 | Trainer profiles and personal training | Training | No trainer/PT domain module found | Future trainer and PT screens | Future booking | Future trainer schedule | Sessions may consume entitlement/payment and require audit | PLANNED |
+| F-17 | Nutrition plans | Training & Wellness | No nutrition domain implementation found | Future | Future | Future | No clinical or nutrition decision authority currently | PLANNED |
+| F-18 | Trial memberships and day passes | Membership Products | Not found as a dedicated product/entitlement workflow | Future sales controls | Future purchase/pass | Future issue/validate | Requires explicit product and accounting rules | PLANNED |
+| F-19 | POS product sales | Commerce | No POS module found | Future POS terminal | Future shop | Future cashier flow | Must coordinate invoice/payment/ledger and stock atomically | PLANNED |
+| F-20 | Biometric/turnstile/device integration | Devices | No device adapter/agent found | Future device health | N/A | Future scanner/bridge | Device result cannot bypass backend access decision | PLANNED |
+| F-21 | Online payment gateways | Payments | No production gateway adapter verified | Future payment reconciliation | Future payment | Future reconciliation | Provider settlement and idempotent ledger posting required | DECISION REQUIRED |
+| F-22 | Trainer commissions and payroll | HR & Finance | No payroll/commission domain found | Future HR/finance | N/A | Future staff self-service | Payouts must post through LedgerService | PLANNED |
+| F-23 | Churn, retention and peak-usage analytics | Analytics | No dedicated cohort/churn/occupancy analytics implementation found | Future analytics | N/A | Future manager view | KPI definitions must reconcile to source records | PLANNED |
+| F-24 | CSV/XLSX/PDF export | Reporting | CSV import exists; comprehensive report/document export pipeline not found | Future export controls | Future receipts/documents | Future export controls | Exports require permission, filters, currency and audit | PARTIAL |
+| F-25 | Staff leave and advances | HR | No leave/advance workflow found | Future HR | N/A | Future self-service | Advances/payments need approval and ledger treatment | PLANNED |
+| F-26 | Branded member mobile application | Member Experience | No Flutter/mobile app workspace found | N/A | Not implemented | N/A | Uses member APIs; no duplicated business rules | PLANNED |
+| F-27 | Public gym website and branch pages | Digital Presence | No public website module found in operational source | Future content administration | Public web | N/A | Public content must not expose private member data | PLANNED |
+| F-28 | WhatsApp and AI assistance | Automation | No production WhatsApp/AI workflow found | Future automation controls | Future assistant | Future assistant | AI cannot issue refunds, change prices, grant access or change permissions | DECISION REQUIRED |
+| F-29 | Shared class scheduling | Scheduling | No scheduling module or reservation schema found | Future calendar | Future schedule | Future schedule | Booking checks membership/entitlement; no double booking | PLANNED |
+| F-30 | Waitlist and automatic promotion | Scheduling | No waitlist implementation found | Future class roster | Future waitlist | Future roster | Promotion must be idempotent and respect booking rules | PLANNED |
+| F-31 | Class packs / session bundles | Membership Products | Current subscription session counts exist; standalone class-pack product absent | Future product setup | Future wallet | Future sales | Requires entitlement and expiry rules | PARTIAL |
+| F-32 | Leads and follow-ups | CRM | `src/members/leads.service.ts`, lead routes, follow-ups and conversion | Leads screen | N/A | Shared CRM workflow | Conversion creates member through normal member service | IMPLEMENTED |
+| F-33 | Expense management | Finance | No expense workflow found | Future expense controls | N/A | Future expense entry | Approval and ledger posting required | PLANNED |
+| F-34 | Employee attendance | HR | Current attendance domain is member check-in; employee timekeeping absent | Future HR | N/A | Future clock-in/out | Must remain separate from member attendance | PLANNED |
+| F-35 | Message templates and automation rules | Notifications | No template/rule engine found | Future templates | Preferences only | Future automation | Outbox, consent, retry and provider controls required | PLANNED |
+| F-36 | Live occupancy | Access & Analytics | Access decisions/check-ins exist; live occupancy projection not implemented | Future occupancy tile | N/A | Future occupancy view | Must define exits, stale sessions and branch-local time | PARTIAL |
+| F-37 | Outstanding-balance access policy | Access & Finance | Access decision includes OUTSTANDING_BALANCE and tests | Reception decision | Member state may be displayed | Shared decision API | Currency/branch debt policy must remain explicit | IMPLEMENTED; policy review required for cross-currency cases |
+| F-38 | Member risk/profile completeness indicators | CRM & Analytics | No risk scoring/completeness engine found | Future member insights | Future profile completion | Future member insights | Avoid opaque automated adverse decisions | PLANNED |
+| F-39 | Emergency contacts and member alerts | Member Safety | Emergency contact fields exist on Member; alert workflow absent | Member profile fields | Future contact/alert | Future alert view | Privacy and consent controls required | PARTIAL |
+| F-40 | QR self-registration with staff approval | Member Acquisition | No self-registration approval workflow found | Future pending registrations | Future registration | Future approval queue | Approved record must use normal member creation path | PLANNED |
+| F-41 | Digital waiver and signed consent | Compliance | No waiver/signature workflow found | Future document controls | Future signature | Future review | Consent version, timestamp and retention policy required | PLANNED |
+| F-42 | Kiosk attendance mode | Access & Attendance | KIOSK role is least-privileged and limited to check-in capability | Kiosk/reception deployment | N/A | Kiosk mode | Backend still computes and records access decision | IMPLEMENTED |
+| F-43 | Trainer portal | Training | No trainer portal or trainer-specific workflow found | Future trainer administration | Future trainer discovery | Future trainer portal | Depends on trainer profile and scheduling | PLANNED |
+| F-44 | NFC member cards | Devices | No NFC credential/device integration found | Future card management | Future credential | Future reader | Credential must map to central member identity | PLANNED |
+| F-45 | Body measurements and progress photos | Member Wellness | No measurement/media workflow found | Future member profile | Future progress | Future coach review | Sensitive data, access and retention controls required | PLANNED |
+| F-46 | Progressive training programs | Training | No workout-program domain found | Future program builder | Future training plan | Future coach assignment | Versioned plan and coach/member permissions required | PLANNED |
+| F-47 | Exercise library in Arabic | Training Content | No exercise content library found | Future content management | Future exercise library | Future coach library | Media licensing and content provenance required | PLANNED |
+| F-48 | Equipment maintenance | Operations | No maintenance work-order module found | Future equipment register | N/A | Future work orders | May later integrate inventory/spares | PLANNED |
+| F-49 | Suppliers and purchase orders | Procurement | No supplier/procurement module found | Future procurement | N/A | Future receiving | Goods receipt, supplier liability and payment must reconcile | PLANNED |
+| F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
+
+## 3. Current implementation map
+
+| Domain | Source of truth | Current interfaces | Main dependencies |
+|---|---|---|---|
+| Identity & access | `src/auth/*`, `src/common/permissions.ts` | Admin login, member auth API | Users, staff assignments, refresh tokens, OTP challenges |
+| Organization | `src/org/*` | Admin branch/staff/plans administration | Branch, StaffAssignment, Plan, PlanBranch |
+| Members & CRM | `src/members/*` | Admin members and leads | Member, Lead, follow-ups, subscriptions |
+| Membership & entitlement | `src/subscriptions/*`, `src/entitlements/*` | Admin member profile and subscription actions | Plan, Subscription, access decision |
+| Attendance/access | `src/attendance/*` | Admin reception; member QR/visits API | Member, Subscription, entitlement, AccessDecision |
+| Finance | `src/finance/*` | Admin cash/payments/invoice read views | Payment, Invoice, CreditNote, Allocation, CashSession, JournalEntry/Line |
+| Audit | `src/audit/*` | Admin audit viewer | AuditLog, request context |
+| Reporting | `src/reports/*` | Admin reports | Ledger, payments, subscriptions, attendance |
+| Imports | `src/imports/*` | Admin CSV import | Members and normal domain services |
+| Health | `src/health/*` | Liveness/readiness endpoints | Application and database health |
+
+## 4. Cross-system rules
+
+1. **Member identity:** one member record has a home branch and may access other branches only through explicit plan/entitlement and staff scope rules.
+2. **Membership state:** subscription lifecycle, payment state and access entitlement are separate state machines.
+3. **Access:** every QR/manual attempt is decided server-side and recorded with a reason; UI cannot grant entry.
+4. **Finance:** payment/refund/allocation/credit-note flows use decimal-safe amounts, explicit currency and the central LedgerService. Never sum unlike currencies into a scalar KPI.
+5. **Branch scope:** every staff read/write uses server-side permissions and branch authorization; hiding UI controls is not authorization.
+6. **Audit:** sensitive mutation and audit record must commit or roll back together; audit data must not contain credentials, OTPs or token material.
+7. **Idempotency:** financial and other retry-sensitive commands must define idempotency semantics and duplicate behavior.
+8. **Mobile:** mobile clients consume the same backend contracts; no duplicated financial, entitlement, branch or access rules.
+9. **SaaS boundary:** `arimasgym-platform` remains a future separate control plane. This operational repository remains independent and has no tenant column.
+10. **AI boundary:** AI may assist with explanations and drafts but cannot autonomously mutate money, access, prices, permissions, member status or clinical decisions.
+
+## 5. Evidence and verification levels
+
+| Level | Evidence | What it proves |
+|---|---|---|
+| L0 — Documented | Feature appears in this catalog or design docs | Intent only |
+| L1 — UI present | Screen/control exists | Presentation only |
+| L2 — API present | Controller/service and route contract exist | Server surface exists |
+| L3 — Integrated | UI calls real API and displays server result | Connected workflow |
+| L4 — Tested | Automated unit/E2E/browser tests pass | Tested behavior in CI |
+| L5 — Operationally verified | Deployed environment, real provider/device and restore/monitoring evidence | Operational readiness for the specific scope |
+
+A feature must not be described as production-ready solely because CI passes. Record evidence per capability in `docs/REQUIREMENTS-TRACEABILITY.md` when that document is completed.
+
+## 6. Known gaps and next dependencies
+
+- Complete CORE-003 member edit/transfer/statement error-state browser coverage.
+- Finish invoice issuance/credit-note issue workflows, tax policy and printable document controls before declaring finance UI complete.
+- Resolve REP-001 currency-safe summary/KPI contracts before using mixed-currency totals.
+- Complete EVT-001 event definitions before introducing outbox, queues or notification automation.
+- Decide and test the OTP delivery provider before enabling member OTP in production.
+- Build React incrementally at `/admin-v2/`; retain `/admin/` until feature parity and rollback criteria pass.
+- Build Flutter member/staff apps only against approved API contracts and permission matrices.
+- Scheduling, POS, inventory, procurement, HR, device bridge and AI remain planned, not implemented.
+- Backup/restore, deployment identity, production smoke tests and monitoring remain release gates.
+
+## 7. Maintenance
+
+Update this catalog in the same PR that changes a feature's status or cross-domain contract. Every status change must include:
+- Feature ID and changed status.
+- Source files and database models/migrations.
+- API operations and permissions.
+- Dashboard/member/staff screen and action IDs.
+- Ledger/access/event/reporting effects.
+- Automated test names and CI run.
+- Remaining operational verification.
+
+Do not mark a feature IMPLEMENTED when its required interface or provider is missing. Do not mark a feature VERIFIED without the evidence appropriate to its risk.

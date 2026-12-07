@@ -8,7 +8,7 @@
     "node": ">=22 <23"
   },
   "scripts": {
-    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "build": "npm run build:frontend && rm -rf dist && tsc -p tsconfig.build.json",
     "start": "nest start",
     "start:dev": "nest start --watch",
     "start:prod": "node scripts/migrate-deploy.cjs && node dist/main",
@@ -22,7 +22,8 @@
     "prisma:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate",
     "start:server": "node dist/main",
-    "api:verify": "node scripts/verify-openapi-routes.cjs"
+    "api:verify": "node scripts/verify-openapi-routes.cjs",
+    "build:frontend": "npm ci --prefix frontend && npm run build --prefix frontend"
   },
   "dependencies": {
     "@nestjs/common": "11.2.12",

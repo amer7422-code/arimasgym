@@ -10,6 +10,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
+import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 
 export const MEMBER_LIST_SELECT = {
   id: true,
@@ -41,7 +42,7 @@ export class MembersService {
     private readonly ledger: LedgerService,
   ) {}
 
-  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient) {
+  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
@@ -71,7 +72,7 @@ export class MembersService {
     }
   }
 
-  async search(staff: StaffContext, dto: SearchMembersDto) {
+  async search(staff: StaffContext, dto: SearchMembersDto): Promise<MemberPageResponse> {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
@@ -99,7 +100,7 @@ export class MembersService {
   }
 
   // Outside scope looks the same as not found, so ids cannot be probed.
-  async get(staff: StaffContext, id: string) {
+  async get(staff: StaffContext, id: string): Promise<MemberDetailResponse> {
     const member = await this.prisma.member.findUnique({
       where: { id },
       include: {
@@ -139,7 +140,7 @@ export class MembersService {
     };
   }
 
-  async update(staff: StaffContext, id: string, dto: UpdateMemberDto) {
+  async update(staff: StaffContext, id: string, dto: UpdateMemberDto): Promise<MemberDetailResponse> {
     try {
       await this.prisma.$transaction(async (tx) => {
         const before = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
@@ -173,7 +174,7 @@ export class MembersService {
   }
 
   // Moving the home branch keeps the same member, number, history and balance.
-  async transfer(staff: StaffContext, id: string, homeBranchId: string) {
+  async transfer(staff: StaffContext, id: string, homeBranchId: string): Promise<MemberDetailResponse> {
     await this.prisma.$transaction(async (tx) => {
       const member = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
@@ -192,7 +193,7 @@ export class MembersService {
     return this.get(staff, id);
   }
 
-  async statement(staff: StaffContext, id: string) {
+  async statement(staff: StaffContext, id: string): Promise<MemberStatementLine[]> {
     const member = await this.prisma.member.findUnique({ where: { id }, select: { homeBranchId: true } });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const lines = await this.prisma.journalLine.findMany({

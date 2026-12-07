@@ -490,7 +490,7 @@ flowchart TD
 **Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
 **APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
 **Tests:** E2E fixture inserts a USD revenue journal entry in an SDG branch and asserts independent currency buckets; browser test verifies report currency labels and values.
-**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Pending PR CI and review.
+**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Verified by PR #50 CI, E2E and browser tests; merged at `af0a1565a0797d948f62e18da66b7c004c0dea25`.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  

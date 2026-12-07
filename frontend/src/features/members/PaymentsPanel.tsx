@@ -157,9 +157,9 @@ export default function PaymentsPanel(props: Props) {
 
   useEffect(() => {
     if (!canCollect) return;
-    void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, words.historyError)));
-    if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, words.invoiceError)));
-    if (canManageCash) void loadCashSession().catch((loadError: unknown) => setCashSessionError(messageOf(loadError, words.cashRequired)));
+    void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, isArabic ? 'تعذر تحميل سجل المدفوعات.' : 'Could not load payment history.')));
+    if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.')));
+    if (canManageCash) void loadCashSession().catch((loadError: unknown) => setCashSessionError(messageOf(loadError, isArabic ? 'تعذر التحقق من الوردية النقدية.' : 'Could not check the cash session.')));
   }, [canCollect, canReadInvoices, canManageCash, loadPayments, loadInvoices, loadCashSession, isArabic]);
 
   async function openSession() {
@@ -226,7 +226,7 @@ export default function PaymentsPanel(props: Props) {
       setNote('');
       setSubscriptionId('');
       setInvoiceId('');
-      if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, words.invoiceError)));
+      if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.')));
     } catch (collectError) {
       setError(paymentCommitted ? words.refreshFailed : messageOf(collectError, isArabic ? 'تعذر تسجيل الدفعة.' : 'Could not collect payment.'));
     } finally {
@@ -284,6 +284,7 @@ export default function PaymentsPanel(props: Props) {
             </select>
           </label>
           {mismatchedSubscriptions && <p className="text-xs text-amber-700">{words.currencyMismatch}</p>}
+          {invoicesError && <p className="text-xs text-rose-700" role="alert">{invoicesError}</p>}
           {canReadInvoices && !subscriptionId && (
             <label className="block space-y-1.5">
               <span className="text-sm font-semibold">{words.invoice}</span>
@@ -318,6 +319,7 @@ export default function PaymentsPanel(props: Props) {
         <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="status">
           <p className="flex items-center gap-2 font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" />{words.saleDone}</p>
           <p className="text-sm">{words.receipt}: <strong>{result.receiptNo}</strong> · {formatCurrency(result.amount, result.currency, locale)} · {methodName(result.method, isArabic)}</p>
+          {result.allocations.length > 0 && <p className="text-xs text-emerald-900">{words.allocated}: {result.allocations.map((allocation) => formatCurrency(allocation.amount, result.currency, locale)).join('، ')}</p>}
           <p className="text-xs text-emerald-900">{words.unallocated}: {formatCurrency(result.unallocatedAmount, result.currency, locale)}</p>
           <p className="text-xs text-emerald-900">{words.balance}: {formatCurrency(result.memberBalance, result.memberBalanceCurrency, locale)}</p>
         </div>

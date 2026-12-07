@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { setTimeout: delay } = require('node:timers/promises');
 
 const permissions = [
   'branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage',
@@ -139,7 +140,7 @@ function fixtures() {
         const branchId = url.searchParams.get('branchId');
         if (branchId === 'branch-1' && delayNextBranch1Members) {
           delayNextBranch1Members = false;
-          await new Promise((resolve) => setTimeout(resolve, 350));
+          await delay(350);
         }
         const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
           id: m.id, memberNo: m.memberNo, fullName: branchId === 'branch-2' ? 'عضو فرع أم درمان' : m.fullName,

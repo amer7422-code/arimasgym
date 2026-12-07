@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ da7cf616aeee2ff4694a45afa93b3b5d80769d8e`  
+**Baseline used for source inspection:** `main @ 45aea487af02cd9e9cbe7eef1618f9656eee00cd`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -206,7 +206,7 @@ High-volume list endpoints now share the response shape:
 
 ## 9. Known contract gaps — deliberately not invented
 
-1. Dedicated response DTOs and exact response schemas are missing for most controllers. Current OpenAPI uses a broad `SuccessPayload` and marks this limitation in the spec.
+1. Dedicated response DTOs and exact response schemas are missing for most controllers. `GET /reports/summary` now has a typed `ReportSummaryResponse` schema; other operations still use broad `SuccessPayload` until migrated domain by domain.
 2. There is no Swagger UI or runtime OpenAPI generation wired into NestJS yet. The checked-in JSON is verified against controller route/auth metadata in CI.
 3. Error envelopes are now standardized and request-correlated. Endpoint-specific domain error codes remain a future refinement.
 4. High-volume operational lists now share page/pageSize/total/items; small reference lists and bounded reports remain unpaginated. Client-controlled sort fields are intentionally unsupported.
@@ -216,6 +216,8 @@ High-volume list endpoints now share the response shape:
 8. Member statement visibility is branch-scoped: OWNER sees all ledger lines; other staff see only journal-entry branches within their assigned scope.
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
+11. `GET /reports/summary` groups membership revenue by `JournalEntry.currency` and collections by `Payment.currency`; `revenueByCurrency` and `collectionsByCurrency` are the authoritative currency-aware fields. Legacy scalar `revenue` and `collectionsNet` represent only the branch home currency. No FX conversion is performed.
+12. `GET /reports/summary` success response is typed as `ReportSummaryResponse`, with explicit branch rows, currency maps and nullable consolidated total. CI checks the schema reference and required currency fields. Other endpoints remain on `SuccessPayload` until their response DTO slices are completed.
 
 ## 10. Source-of-truth files
 

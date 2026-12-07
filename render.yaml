@@ -10,7 +10,7 @@ services:
     region: frankfurt
     branch: main
     autoDeploy: true
-    buildCommand: npm install && npm run prisma:generate && npm run build
+    buildCommand: npm install && npm run prisma:generate && npm ci --prefix frontend && npm run build --prefix frontend && npm run build
     startCommand: npm run start:prod
     # Readiness includes a database round trip, so a deploy that cannot reach Neon is not promoted.
     healthCheckPath: /health/ready

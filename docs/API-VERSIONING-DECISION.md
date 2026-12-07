@@ -3,7 +3,7 @@
 **Decision ID:** API-003  
 **Status:** Accepted for the current single-organization operational API  
 **Decision date:** 2026-12-07  
-**Baseline:** main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8
+**Baseline:** main @ 42267311d232f35e338c13bfbe625a967edcf389
 
 ## Context
 

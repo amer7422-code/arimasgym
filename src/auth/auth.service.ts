@@ -3,7 +3,17 @@ import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseLoginIdentifier } from './identity';
 import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
-import type { StaffContext } from './staff-scope';
+import { permissionsInBranch, type StaffContext } from './staff-scope';
+
+// One entry per distinct branch in the caller's grants, plus null for grants that cover every branch.
+function branchPermissionsOf(staff: StaffContext): MeResponse['branchPermissions'] {
+  const everywhere = new Set<string>();
+  for (const g of staff.grants) if (g.branchId === null) for (const p of g.permissions) everywhere.add(p);
+  const out: MeResponse['branchPermissions'] = everywhere.size ? [{ branchId: null, permissions: [...everywhere].sort() }] : [];
+  const branchIds = [...new Set(staff.grants.map((g) => g.branchId).filter((id): id is string => id !== null))];
+  for (const id of branchIds) out.push({ branchId: id, permissions: [...permissionsInBranch(staff, id)].sort() });
+  return out;
+}
 import { TokensService, type TokenPair } from './tokens.service';
 
 export interface MeResponse {
@@ -16,6 +26,8 @@ export interface MeResponse {
   permissions: string[];
   branchScope: StaffContext['branchScope'];
   assignments: { role: string; branch: { id: string; code: string; name: string } | null }[];
+  // Permissions per branch (branchId null = every branch). Clients decide what to show for the selected branch.
+  branchPermissions: { branchId: string | null; permissions: string[] }[];
 }
 
 @Injectable()
@@ -108,6 +120,7 @@ export class AuthService {
       permissions: [...staff.permissions],
       branchScope: staff.branchScope,
       assignments: user.staffAssignments,
+      branchPermissions: branchPermissionsOf(staff),
     };
   }
 }

@@ -149,7 +149,7 @@ test('temporary-password change blocks branch lookup and dashboard access', asyn
   expect(branchesRequested).toBe(false);
 
   await page.getByLabel('كلمة المرور الحالية').fill('temporary-password-123');
-  await page.getByLabel('كلمة المرور الجديدة').fill('permanent-password-123');
+  await page.getByLabel('كلمة المرور الجديدة', { exact: true }).fill('permanent-password-123');
   await page.getByLabel('تأكيد كلمة المرور الجديدة').fill('permanent-password-123');
   await page.getByRole('button', { name: 'حفظ كلمة المرور' }).click();
 

@@ -4,6 +4,8 @@ import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import { InvoicesService } from './invoices.service';
 import { ListInvoicesDto } from './invoices.dto';
+import type { InvoiceDetailResponse, InvoicePageResponse } from './invoices.response';
+import type { PaymentAllocationReversalResponse } from './finance.response';
 
 @Controller('invoices')
 @RequirePermission('invoice.read')
@@ -11,12 +13,12 @@ export class InvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
 
   @Get()
-  list(@CurrentStaff() staff: StaffContext, @Query() query: ListInvoicesDto) {
+  list(@CurrentStaff() staff: StaffContext, @Query() query: ListInvoicesDto): Promise<InvoicePageResponse> {
     return this.invoices.list(staff, query);
   }
 
   @Get(':id')
-  get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+  get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<InvoiceDetailResponse> {
     return this.invoices.get(staff, id);
   }
 }
@@ -29,7 +31,7 @@ export class PaymentAllocationsController {
   @HttpCode(HttpStatus.OK)
   @Idempotent()
   @RequirePermission('payment.allocate')
-  reverse(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+  reverse(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PaymentAllocationReversalResponse> {
     return this.invoices.reverseAllocation(staff, id);
   }
 }

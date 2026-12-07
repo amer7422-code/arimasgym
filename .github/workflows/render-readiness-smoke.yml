@@ -1,0 +1,42 @@
+name: render-readiness-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Public Render service URL (custom domain or onrender.com URL)"
+        required: true
+        default: "https://api.arimasgym.com"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify-render-readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      API_BASE_URL: ${{ inputs.api_base_url }}
+    steps:
+      - name: Verify Render process liveness
+        shell: bash
+        run: |
+          set +x
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$API_BASE_URL/health/live" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Render /health/live did not return HTTP 200 (status: $status)."
+            exit 1
+          fi
+          echo "Render /health/live returned HTTP 200."
+
+      - name: Verify Render database readiness
+        shell: bash
+        run: |
+          set +x
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$API_BASE_URL/health/ready" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Render /health/ready did not return HTTP 200 (status: $status). Check Render deployment logs and DATABASE_URL configuration."
+            exit 1
+          fi
+          echo "Render /health/ready returned HTTP 200; the deployed service can reach its configured database."

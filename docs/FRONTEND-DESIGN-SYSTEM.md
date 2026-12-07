@@ -130,7 +130,11 @@ Create shared components before duplicating patterns:
 - `StatsCard`: label, formatted value, optional trend/context, semantic icon, loading and empty states. Never infer financial totals in the browser.
 - `DataTable`: typed columns, server pagination/filter/sort, row actions guarded by UI permissions, responsive fallback, accessible headers.
 - `MemberCard`: member identity and safe summary only; sensitive member data is shown only where API permissions allow it.
-- `BranchSwitcher`: displays only branches returned by the authenticated user's API context; changing branch refreshes branch-scoped data.
+- `BranchContext`: always displays the active branch clearly on branch-scoped screens.
+- `BranchSwitcher`: visible inside the dashboard only to OWNER. It displays only branches returned by the authenticated API context and invalidates/refetches all branch-scoped data after a change.
+- Non-owner staff choose one authorized branch in the authenticated sign-in flow, after credentials are verified and before dashboard entry. Their branch is fixed for the session; no in-dashboard selector is rendered.
+- Branch choice is session-scoped, not a cross-session local preference. Clear it on logout/session invalidation; retain it on page reload while the authenticated session remains valid.
+- The server remains the security boundary: every API request revalidates actor, branch scope, resource and permission. UI hiding/selection is not authorization.
 - `StatusBadge`: semantic state plus text; color is supplementary.
 - `MoneyValue`: currency-aware formatting, explicit currency code, no cross-currency aggregation.
 - `ConfirmDialog`: destructive actions require explicit confirmation and clear impact text.

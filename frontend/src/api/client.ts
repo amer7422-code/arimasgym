@@ -10,6 +10,7 @@ type RequestOptions = {
   body?: unknown;
   authenticated?: boolean;
   retryOnUnauthorized?: boolean;
+  headers?: Record<string, string>;
 };
 
 type TokenPair = {
@@ -78,6 +79,7 @@ async function send<T>(path: string, options: RequestOptions, retry: boolean): P
   const headers = new Headers({ Accept: 'application/json' });
   if (options.body !== undefined) headers.set('Content-Type', 'application/json');
   if (authenticated && accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
 
   const response = await fetch(path, {
     method: options.method ?? 'GET',

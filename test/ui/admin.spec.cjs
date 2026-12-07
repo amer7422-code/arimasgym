@@ -78,6 +78,8 @@ function fixtures() {
     get auditRequest() { return auditRequest; },
     get trialBalanceRequest() { return trialBalanceRequest; },
     get cashSessionRequest() { return cashSessionRequest; },
+    get summaryRequest() { return summaryRequest; },
+    get expiringRequest() { return expiringRequest; },
     set emptyMembers(value) { emptyMembers = value; },
     set failMemberCreate(value) { failMemberCreate = value; },
     set emptyPayments(value) { emptyPayments = value; },
@@ -198,6 +200,7 @@ function fixtures() {
         allocations: [{ id: 'allocation-1', paymentId: 'payment-1', receiptNo: 'KRT1-000001', amount: '10000.00', method: 'CASH', paidAt: '2026-12-05T08:00:00.000Z' }],
       });
       if (path === '/reports/summary') {
+        summaryRequest = Object.fromEntries(url.searchParams.entries());
         if (failNextSummaryStatus) {
           const status = failNextSummaryStatus;
           failNextSummaryStatus = 0;
@@ -205,7 +208,11 @@ function fixtures() {
         }
         return json(summaryResponse || { total: null, branches: [] });
       }
-      if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
+      if (path === '/reports/expiring') {
+        expiringRequest = Object.fromEntries(url.searchParams.entries());
+        return json([]);
+      }
+      if (path === '/reports/debtors') return json([]);
       if (path === '/reports/trial-balance' && method === 'GET') {
         trialBalanceRequest = Object.fromEntries(url.searchParams.entries());
         return json([{
@@ -651,4 +658,21 @@ test('primary dashboard screens show accessible retryable errors on initial load
   await retryScreen('سجل التدقيق', '/audit-logs', 'MEMBER_UPDATED');
   await retryScreen('التقارير', '/reports/summary', 'حسب الفرع');
   await retryScreen('الإدارة', '/branches', 'الفروع');
+});
+
+
+test('reports send the selected date range and expiring-window filter to the API', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await page.getByRole('tab', { name: 'التقارير' }).click();
+
+  const filters = page.locator('#view form');
+  await filters.locator('input[name="from"]').fill('2026-12-01');
+  await filters.locator('input[name="to"]').fill('2026-12-07');
+  await filters.locator('input[name="days"]').fill('14');
+  await filters.getByRole('button', { name: 'عرض' }).click();
+
+  await expect.poll(() => data.summaryRequest?.from).toBe('2026-12-01');
+  expect(data.summaryRequest).toMatchObject({ from: '2026-12-01', to: '2026-12-07', branchId: 'branch-1' });
+  expect(data.expiringRequest).toEqual({ days: '14', branchId: 'branch-1' });
 });

@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 81ffdb317891a5e6ec5544e1d16e805c9c695645` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ e485ec184bb88a5d1f67be11a41bfff09d60f03a` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -204,7 +204,7 @@ flowchart TD
 **Acceptance:** issued invoices remain immutable; payment detail exposes unallocated balance by currency from backend; allocation/reversal refresh server truth; invoice print is read-only and prints persisted source values with currency; all financial mutations are permissioned, idempotent and audited. Manual invoice/credit-note issue and server-generated PDF require separate backend/API and tax-policy decisions.
 
 ## FIN-INV-004 — Financial reconciliation and tax-ready schema verification
-**Priority:** P1 · **Status:** PARTIAL — this branch fixes trial-balance aggregation to group by journal-entry currency and adds a multi-currency E2E regression; full CI pending. Broader invoice/ledger reconciliation and tax activation policy remain open.  
+**Priority:** P1 · **Status:** PARTIAL — trial-balance aggregation by journal-entry currency and its per-branch/per-currency balancing E2E regression are already in main. Remaining scope is invoice-to-ledger reconciliation, member receivable reconciliation across payments/credits/refunds, and the tax activation/effective-date policy; tax remains zero until approved.  
 **Dependencies:** FIN-INV-001  
 **Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `docs/ARCHITECTURE.md`, new `docs/TRIAL-BALANCE-CURRENCY-DECISION.md`, finance docs, invoice/ledger services, SQL constraints  
 **APIs:** statements and trial balance  
@@ -235,14 +235,14 @@ flowchart TD
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-004 — Typed response DTOs and OpenAPI response parity
-**Priority:** P1 · **Status:** DONE — merged via PR #56 at `e9840a1237042c8fb4e55622799ca9c586f34d3a`. First typed response slice for `GET /reports/summary`; `ReportSummaryResponse` interfaces, OpenAPI response schemas and CI drift assertions describe branch rows, per-currency revenue/collections, legacy home-currency scalars and nullable consolidated totals. Remaining endpoint responses stay on broad `SuccessPayload` until migrated in separate domain slices.
+**Priority:** P1 · **Status:** PARTIAL — PR #56 typed GET /reports/summary; PR #60 adds typed DTOs and OpenAPI schemas for /reports/expiring, /reports/debtors and /reports/trial-balance with CI assertions. Most non-report success responses still use broad SuccessPayload and require endpoint-by-endpoint DTO migration.
 **Dependencies:** API-001, API-002, REP-001
 **Files:** `src/reports/reports.response.ts`, `src/reports/reports.service.ts`, `src/reports/reports.controller.ts`, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
 **Tests:** existing report E2E asserts currency buckets; `npm run api:verify` asserts response schema and required currency fields.
 **Acceptance:** typed contract matches runtime response; mixed currencies are never represented by an unlabelled scalar; no global response schema is tightened without endpoint-by-endpoint evidence.
 
 ## API-003 — Define versioning and compatibility policy
-**Priority:** P2 · **Status:** DECISION RECORDED — docs/API-VERSIONING-DECISION.md establishes additive evolution for the current unprefixed Admin API, OpenAPI release identifiers, a concrete gate for introducing /api/v2, deprecation/sunset requirements and client contract-test obligations. No runtime route changes were made because independently deployed mobile clients do not exist yet.
+**Priority:** P2 · **Status:** DONE — decision recorded in docs/API-VERSIONING-DECISION.md and linked from the API Contract Catalog; PR #59 merged at `e485ec184bb88a5d1f67be11a41bfff09d60f03a`. Current unprefixed routes remain stable; a future major prefix is gated on independently deployed clients and a concrete breaking-change need.
 **Dependencies:** API-001  
 **Files:** docs/API-VERSIONING-DECISION.md, docs/API-CONTRACT-CATALOG.md, docs/openapi.json; runtime routing only when the version-introduction gate passes  
 **APIs:** current Admin routes; future Member/Staff public API  
@@ -343,13 +343,13 @@ flowchart TD
 # EPIC H — EVENTS, NOTIFICATIONS AND AUTOMATION
 
 ## EVT-001 — Define domain event catalog
-**Priority:** P1 · **Status:** TODO  
+**Priority:** P1 · **Status:** CONTRACTS DEFINED — `docs/EVENT-CATALOG.md` now specifies the versioned envelope, event types, source transactions, aggregate, minimal payload, candidate consumers, idempotency/order rules, retry/dead-letter behavior, PII boundaries and source-of-truth invariants. Runtime publishers and delivery remain explicitly absent; EVT-002 owns implementation.
 **Dependencies:** API-001, FIN-INV-001  
-**Files:** new `src/events/` only after ADR, `docs/EVENT-CATALOG.md`  
+**Files:** `docs/EVENT-CATALOG.md`; runtime files are part of EVT-002 only  
 **APIs:** internal contracts; no public endpoint required  
-**Screens:** event status admin only if needed  
-**Tests:** schema/version tests  
-**Acceptance:** each event has producer, consumer, payload, version, trigger, retry and idempotency contract.
+**Screens:** event status admin only if justified  
+**Tests:** schema/version tests become required with EVT-002 implementation  
+**Acceptance:** each proposed event has producer transaction, consumer, payload, version, trigger, retry and idempotency contract; no message is claimed as published before outbox implementation.
 
 ## EVT-002 — Implement transactional outbox/inbox
 **Priority:** P1 · **Status:** TODO  

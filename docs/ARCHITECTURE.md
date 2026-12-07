@@ -107,6 +107,8 @@ erDiagram
 | السطر إما مدين أو دائن، ولا سالب | CHECK `journal_lines_one_side_chk` |
 | مبلغ الدفعة موجب؛ سعر البيع ≤ سعر الخطة؛ النهاية ≥ البداية؛ الجلسات ≥ 0 | CHECK على `payments` و`subscriptions` |
 | صندوق مفتوح واحد لكل فرع | UNIQUE (`branch_id`, `open_marker`)، و`open_marker` = 'OPEN' أو NULL |
+| الدفعات والمرتجعات لا تُعدَّل ولا تُحذف (migration `20261207120000_payment_cash_session_immutability`) | Trigger `forbid_change` على `payments` |
+| الصندوق يتغيّر مرة واحدة فقط: إغلاق كامل (الحقول كلها، `difference` = المعدود − المتوقع، `open_marker` = NULL)؛ بعد الإغلاق لا تعديل، ولا حذف أبداً | Trigger `guard_cash_session_change` على `cash_sessions` |
 | رقم إيصال فريد لكل فرع | عدّاد `branch_counters` بـ `INSERT … ON CONFLICT … RETURNING` |
 | رمز QR لا يُستخدم مرتين | PK على `used_qr_nonces.nonce` |
 | لا عمود tenant | فحص في CI |

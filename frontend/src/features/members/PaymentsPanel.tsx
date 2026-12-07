@@ -203,6 +203,7 @@ export default function PaymentsPanel(props: Props) {
       ...(reference.trim() ? { reference: reference.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
     };
+    // Keep one idempotency key per exact branch/member/allocation payload across uncertain retries.
     const signature = JSON.stringify(payload);
     const previous = paymentKey.current;
     const key = previous?.signature === signature ? previous.key : crypto.randomUUID();

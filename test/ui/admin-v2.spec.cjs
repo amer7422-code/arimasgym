@@ -523,6 +523,7 @@ test('members read-only role cannot create, edit or transfer member records', as
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تعديل البيانات' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'نقل إلى فرع آخر' })).toHaveCount(0);
+  await expect(page.getByText('بيع اشتراك / تجديد')).toHaveCount(0);
 });
 
 

@@ -12,7 +12,7 @@ The target frontend stack is:
 - **React + TypeScript (TSX)** for the component tree, screen composition, typed props, and local UI state.
 - **Vite** as the frontend development server and production bundler.
 - **Tailwind CSS** for design tokens, responsive layouts, component states, and RTL/LTR styling.
-- **Framer Motion** for restrained transitions and interaction feedback.
+- **CSS transitions/animations** for restrained transitions and interaction feedback in the first release. The current CSP does not allow inline style attributes; do not add Framer Motion or weaken CSP unless a compatible implementation is demonstrated and security-reviewed.
 - **Lucide React** as the single icon set.
 
 Do not replace NestJS, Prisma, PostgreSQL, or the existing API contract as part of this UI migration. The backend remains the source of truth for business rules, authorization, money, membership state, and branch scope.

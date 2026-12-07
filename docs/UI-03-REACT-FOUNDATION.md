@@ -1,7 +1,7 @@
 # ARIMAS GYM — UI-03 React Foundation
 
 **Work item:** UI-03  
-**Status:** Isolated foundation implemented; committed lockfile and clean full CI verified on 2026-12-07. Draft PR pending review.  
+**Status:** Merged to `main` in PR #94 and deployed successfully to the Render `arimasgym` service on 2026-12-07. The `/admin-v2/` foundation remains a parallel preview; `/admin/` remains operational.  
 **Stack:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React.  
 **Runtime boundary:** Existing NestJS API; same origin; no database or business API changes.
 

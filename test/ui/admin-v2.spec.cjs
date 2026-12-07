@@ -45,7 +45,16 @@ function traceReception(page, label) {
   page.on('pageerror', (error) => process.stdout.write(`[${label}] pageerror: ${error.message}\n`));
   page.on('requestfailed', (request) => process.stdout.write(`[${label}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
   page.on('request', (request) => {
-    if (request.url().includes('/check-ins')) process.stdout.write(`[${label}] request: ${request.method()} ${request.url()}\n`);
+    const url = request.url();
+    if (/\\/(auth|branches|check-ins)(\\/|\\?|$)/.test(new URL(url).pathname + new URL(url).search)) {
+      process.stdout.write(`[${label}] request: ${request.method()} ${url}\n`);
+    }
+  });
+  page.on('response', (response) => {
+    const url = response.url();
+    if (/\\/(auth|branches|check-ins)(\\/|\\?|$)/.test(new URL(url).pathname + new URL(url).search)) {
+      process.stdout.write(`[${label}] response: ${response.status()} ${url}\n`);
+    }
   });
 }
 

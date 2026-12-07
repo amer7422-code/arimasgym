@@ -106,9 +106,14 @@
   // ---------- Session ----------
   function showLogin() {
     state.access = null;
+    state.me = null;
+    state.branchId = null;
+    sessionStorage.removeItem(BRANCH_KEY);
     $('#app-view').hidden = true;
     $('#login-view').hidden = false;
-    $('#branch-select').parentElement.hidden = false;
+    $('#login-form').hidden = false;
+    $('#branch-login-step').hidden = true;
+    $('#branch-login-error').textContent = '';
     $('#change-password').hidden = false;
     $('#tabs').replaceChildren();
   }
@@ -123,7 +128,7 @@
         state.access = pair.accessToken;
         sessionStorage.setItem(REFRESH_KEY, pair.refreshToken);
         form.reset();
-        await start();
+        await start({ chooseBranch: true });
       } catch (e) {
         const m = String(e.message);
         $('#login-error').textContent = m.startsWith('401') ? 'بيانات الدخول غير صحيحة'
@@ -137,7 +142,7 @@
     state.tab = null;
     document.querySelectorAll('#tabs button').forEach((b) => b.setAttribute('aria-selected', 'false'));
     $('#tabs').replaceChildren();
-    $('#branch-select').parentElement.hidden = required;
+    $('#branch-switcher').hidden = true;
     $('#change-password').hidden = required;
     const err = h('p', { class: 'error', role: 'alert' });
     $('#view').replaceChildren(h('div', { class: 'card stack' },
@@ -193,7 +198,7 @@
     { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
   ];
 
-  async function start() {
+  async function start(options = {}) {
     state.me = await api('GET', '/auth/me');
     if (state.me.mustChangePassword) {
       $('#login-view').hidden = true;
@@ -202,17 +207,39 @@
       renderPasswordChange(true);
       return;
     }
-    $('#branch-select').parentElement.hidden = false;
-    $('#change-password').hidden = false;
+
     state.branches = await api('GET', '/branches');
-    $('#who').replaceChildren(whoName(), ` · ${state.me.roles.join('، ')}`);
+    const owner = state.me.roles.includes('OWNER');
+    const saved = sessionStorage.getItem(BRANCH_KEY);
+    const savedIsAllowed = state.branches.some((b) => b.id === saved);
+
+    if (options.chooseBranch && state.branches.length) {
+      const loginSelect = $('#login-branch-select');
+      loginSelect.replaceChildren(...state.branches.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)));
+      loginSelect.value = savedIsAllowed ? saved : state.branches[0].id;
+      $('#login-form').hidden = true;
+      $('#branch-login-step').hidden = false;
+      $('#branch-login-error').textContent = '';
+      $('#login-view').hidden = false;
+      $('#app-view').hidden = true;
+      return;
+    }
+
+    state.branchId = savedIsAllowed ? saved : state.branches[0] && state.branches[0].id;
+    if (state.branchId) sessionStorage.setItem(BRANCH_KEY, state.branchId);
     const sel = $('#branch-select');
     sel.replaceChildren(...state.branches.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)));
-    const saved = localStorage.getItem(BRANCH_KEY);
-    state.branchId = state.branches.some((b) => b.id === saved) ? saved : state.branches[0] && state.branches[0].id;
     if (state.branchId) sel.value = state.branchId;
+    $('#branch-switcher').hidden = !owner;
+    $('#branch-context').textContent = state.branchId
+      ? `الفرع: ${state.branches.find((b) => b.id === state.branchId).name}`
+      : 'لا يوجد فرع محدد';
+    $('#change-password').hidden = false;
+    $('#who').replaceChildren(whoName(), ` · ${state.me.roles.join('، ')}`);
     const tabs = renderTabs();
     $('#login-view').hidden = true;
+    $('#login-form').hidden = false;
+    $('#branch-login-step').hidden = true;
     $('#app-view').hidden = false;
     if (!state.branchId && !can('branch.manage')) {
       $('#view').replaceChildren(h('div', { class: 'card' }, 'لا يوجد فرع مفعّل لحسابك.'));
@@ -220,6 +247,17 @@
     }
     go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
   }
+
+  $('#enter-dashboard').addEventListener('click', () => {
+    const selected = $('#login-branch-select').value;
+    if (!state.branches.some((b) => b.id === selected)) {
+      $('#branch-login-error').textContent = 'اختر فرعاً متاحاً لحسابك.';
+      return;
+    }
+    state.branchId = selected;
+    sessionStorage.setItem(BRANCH_KEY, selected);
+    start();
+  });
 
   // Tabs depend on the permissions held in the selected branch.
   function renderTabs() {
@@ -231,8 +269,14 @@
   }
 
   $('#branch-select').addEventListener('change', (ev) => {
+    if (!state.me || !state.me.roles.includes('OWNER')) {
+      ev.target.value = state.branchId || '';
+      return;
+    }
     state.branchId = ev.target.value;
-    localStorage.setItem(BRANCH_KEY, state.branchId);
+    sessionStorage.setItem(BRANCH_KEY, state.branchId);
+    const selected = state.branches.find((b) => b.id === state.branchId);
+    $('#branch-context').textContent = selected ? `الفرع: ${selected.name}` : 'لا يوجد فرع محدد';
     const tabs = renderTabs();
     go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
   });
@@ -1300,7 +1344,7 @@
   // ---------- Boot ----------
   (async () => {
     if (await refresh()) {
-      try { await start(); return; } catch { /* fall through to login */ }
+      try { await start({ chooseBranch: false }); return; } catch { /* fall through to login */ }
     }
     showLogin();
   })();

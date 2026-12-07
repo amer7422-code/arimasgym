@@ -132,6 +132,7 @@ Create shared components before duplicating patterns:
 - `MemberCard`: member identity and safe summary only; sensitive member data is shown only where API permissions allow it.
 - `BranchContext`: always displays the active branch clearly on branch-scoped screens.
 - `BranchSwitcher`: visible inside the dashboard only to OWNER. It displays only branches returned by the authenticated API context and invalidates/refetches all branch-scoped data after a change.
+- Every asynchronous screen render is versioned against its branch context. A delayed response from an earlier branch/tab must not overwrite the currently selected view; feature-level requests must also guard shared state against stale results.
 - Non-owner staff choose one authorized branch in the authenticated sign-in flow, after credentials are verified and before dashboard entry. Their branch is fixed for the session; no in-dashboard selector is rendered.
 - Branch choice is session-scoped, not a cross-session local preference. Clear it on logout/session invalidation; retain it on page reload while the authenticated session remains valid.
 - The server remains the security boundary: every API request revalidates actor, branch scope, resource and permission. UI hiding/selection is not authorization.
@@ -145,13 +146,14 @@ Component permissions improve usability only. Every API operation must continue 
 
 ## 7. Motion rules
 
-Use Framer Motion for short, purposeful feedback:
+Use CSS transitions/animations for short, purposeful feedback in the first release. The current NestJS Content-Security-Policy permits same-origin styles but does not authorize inline style attributes; common Framer Motion usage may be blocked. Do not weaken CSP or add an exception for decorative motion. Reconsider an animation library only after a CSP-compatible implementation is demonstrated and security-reviewed.
 
 - Page/section entrance: subtle opacity and small vertical movement.
 - Cards: optional restrained `whileHover` elevation on pointer-capable devices only.
 - Dialogs/drawers: clear enter/exit transitions.
 - Loading: prefer skeletons and progress indicators over decorative animation.
 - Respect `prefers-reduced-motion`; reduced-motion mode removes non-essential movement.
+- Avoid runtime style injection and inline style attributes unless explicitly compatible with the deployed CSP.
 - Avoid spring bounce on dense business screens, tables, financial forms, or attendance operations.
 - Never delay a consequential action or imply success before the API confirms it.
 

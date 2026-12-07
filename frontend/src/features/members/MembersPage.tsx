@@ -3,6 +3,7 @@ import { AlertCircle, ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, P
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import SubscriptionsPanel from './SubscriptionsPanel';
 
 type MemberListItem = {
   id: string;
@@ -449,7 +450,18 @@ export default function MembersPage({ isArabic }: Props) {
               </div>
               {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
-              <div><h3 className="mb-3 font-extrabold">{text.subscriptions}</h3>{detail.subscriptions.length ? <div className="space-y-2">{detail.subscriptions.map((subscription) => <div className="rounded-2xl border border-slate-200 p-3" key={subscription.id}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{subscription.planName}</strong><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{statusLabel(subscription.state, isArabic)}</span></div><p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p><p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, detail.homeBranch.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {text.sessions}</p></div>)}</div> : <p className="text-sm text-slate-500">{text.noSubscriptions}</p>}</div>
+              <SubscriptionsPanel
+                memberId={detail.id}
+                memberStatus={detail.status}
+                subscriptions={detail.subscriptions}
+                branchId={branchId}
+                currency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
+                canSell={auth.hasPermission('subscription.sell')}
+                canFreeze={auth.hasPermission('subscription.freeze')}
+                canCancel={auth.hasPermission('subscription.cancel')}
+                isArabic={isArabic}
+                onChanged={() => loadMember(detail.id)}
+              />
               <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}</div>
             </div>
           ) : (

@@ -187,7 +187,7 @@ export default function PaymentsPanel(props: Props) {
   async function collect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!branchId || !amount.trim() || paymentNeedsRefresh) return;
-    if (method === 'CASH' && canManageCash && cashSessionOpen === false) return;
+    if (method === 'CASH' && canManageCash && (cashSessionOpen === false || (cashSessionOpen === null && !cashSessionError))) return;
     const payload = {
       memberId,
       branchId,
@@ -311,7 +311,7 @@ export default function PaymentsPanel(props: Props) {
           {canManageCash && cashSessionOpen === true && <p className="text-xs text-emerald-700">{words.sessionOpen}</p>}
           {cashSessionError && <p className="text-xs text-amber-700" role="alert">{cashSessionError}</p>}
           {paymentNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryRefresh()} type="button">{words.retryRefresh}</button>}
-          <button className="primary-button" disabled={busy || paymentNeedsRefresh || !amount.trim() || (method === 'CASH' && canManageCash && cashSessionOpen === false)} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}{words.submit}</button>
+          <button className="primary-button" disabled={busy || paymentNeedsRefresh || !amount.trim() || (method === 'CASH' && canManageCash && (cashSessionOpen === false || (cashSessionOpen === null && !cashSessionError)))} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}{words.submit}</button>
         </form>
       )}
 

@@ -1,7 +1,7 @@
 # ARIMAS GYM — Requirements Traceability Matrix
 
 **Document ID:** DOC-007  
-**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25`  
+**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
 **Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
 

@@ -615,7 +615,8 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
   await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"] article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
-  const sale = calls.find((call) => call.path === '/subscriptions');
+  expect(calls.filter((call) => call.path === '/subscriptions' && call.method === 'POST')).toHaveLength(1);
+  const sale = calls.find((call) => call.path === '/subscriptions' && call.method === 'POST');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
@@ -969,7 +970,7 @@ test('React member profile opens a cash session and collects idempotent payments
   await expect(page.getByText('يلزم فتح وردية نقدية في هذا الفرع قبل استلام النقد.')).toBeVisible();
   await page.getByLabel('رصيد بداية الوردية').fill('100.00');
   await page.getByRole('button', { name: 'تأكيد فتح الوردية' }).click();
-  await expect(page.getByText('الوردية النقدية مفتوحة.')).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'الوردية النقدية مفتوحة.' })).toBeVisible();
 
   const subscriptionSelect = page.getByLabel('ربط باشتراك (اختياري)');
   await expect(subscriptionSelect.locator('option')).toHaveCount(2);

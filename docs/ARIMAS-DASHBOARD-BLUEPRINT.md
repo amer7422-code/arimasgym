@@ -13,7 +13,7 @@ Adopt:
 
 **One Core → Modular Domains → Unified Experience → Contextual Assistance**
 
-The React application is the intended single staff dashboard. The final public dashboard path is `/admin/`; `/admin-v2/` is a migration/verification path only. The legacy `admin/` source directory must be deleted only after all required workflows have been migrated, verified, cut over, and accepted.
+The React application at `/admin-v2/` is the intended and final single staff dashboard. `/admin/` remains the legacy operations console only during the controlled migration and is retired after workflow parity and acceptance. Do not move React back to `/admin/` as part of this project. The legacy `admin/` source directory is deleted only after all required workflows have been migrated, verified, cut over, and accepted.
 
 The target is not a new backend and not a second set of records. It is one React application over the existing NestJS API, organized by the work employees perform.
 
@@ -51,13 +51,13 @@ The target is not a new backend and not a second set of records. It is one React
 
 ### 2.2 Current legacy workflows — verified
 
-The legacy console exposes nine operational areas. The React app currently has the overview shell and migrated Reception workflow; the remaining workflows below still require migration.
+The legacy console exposes nine operational areas. On the baseline commit, the React app has the shell and migrated Reception workflow. UI-05A Members is being implemented in draft PR #99; it is not yet part of main or production. The remaining workflows require migration.
 
 | Legacy area | Existing behavior | Permission boundary | React migration |
 |---|---|---|---|
 | Login / password / branch context | Staff login, refresh, forced password change, branch selection | Authenticated session; branch list from server | Shell implemented; parity tests continue |
-| Reception | Manual number/QR check-in, today's history, server ALLOWED/DENIED | `checkin.record` per branch | **Migrated in UI-04** |
-| Members | Search, pagination, create, profile, edit, transfer, statement | `member.read`, `member.write` | Not migrated |
+| Reception | Manual number/QR check-in, today's history, server ALLOWED/DENIED | `checkin.record` per branch | **Migrated in UI-04; PR #96 merged and live** |
+| Members | Search, pagination, create, profile, edit, transfer, statement | `member.read`, `member.write` | **Draft PR #99 (UI-05A); not merged/deployed** |
 | Member subscription actions | Sell, freeze, unfreeze, cancel, payment collection from member context | `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `payment.collect` | Not migrated |
 | Leads | List, create, update, follow-up, convert | `lead.manage`; conversion also `member.write` | Not migrated |
 | Cash and payments | Cash sessions, open/close/reconciliation, payment list/detail, refund, allocation/reversal | `cash.session`, `payment.collect`, `payment.refund`, `payment.allocate` | Not migrated |
@@ -259,7 +259,7 @@ Rules:
 - Use stable route IDs and deep links.
 - Guard route entry for usability, but keep server checks authoritative.
 - Preserve browser back/forward, refresh, unknown-route and expired-session behavior.
-- During migration, `/admin-v2/` remains the React preview. The final cutover maps React to `/admin/` and root route; `/admin-v2/` becomes a redirect/compatibility alias only after verification.
+- During migration, `/admin-v2/` is the React dashboard and remains its canonical final path. `/admin/` remains the legacy fallback. At final cutover, `/` and `/admin/` redirect to `/admin-v2/`; `/admin-v2/` must not redirect back to `/admin/`.
 
 ## 7. Workflow integration contracts
 
@@ -337,7 +337,7 @@ The legacy `admin/` directory is not deleted during feature migration. It is del
 5. **Security:** CSP, auth, session refresh/logout, forced password change, per-branch permissions, IDOR and cross-branch tests pass.
 6. **Experience:** RTL/LTR, keyboard/accessibility, phone/tablet/desktop and performance acceptance pass.
 7. **Operational rehearsal:** staging/live candidate verified for login, branch selection, core workflows, health readiness, logs and rollback.
-8. **Route cutover:** root route and `/admin/` serve React; internal links, bookmarks and refresh/deep links work. `/admin-v2/` redirects to canonical `/admin/` during compatibility window.
+8. **Route cutover:** `/admin-v2/` remains canonical React route; `/` and `/admin/` redirect to `/admin-v2/`; internal links, bookmarks, refresh and deep links work. Do not reverse this direction.
 9. **Rollback:** documented, tested rollback to the previous deploy artifact. Do not rely on retaining old source forever as the only rollback mechanism.
 10. **Deletion PR:** remove `admin/` source, legacy static serving/mount, legacy-only scripts/tests and obsolete references only after route cutover acceptance. Build and production serving tests prove the React bundle is now the only dashboard.
 11. **Post-cutover verification:** smoke tests and monitoring on the deployed commit; no unresolved critical errors.
@@ -345,18 +345,16 @@ The legacy `admin/` directory is not deleted during feature migration. It is del
 
 Until this gate passes, keep `/admin/` available. The presence of a working `/admin-v2/` preview or a passing UI-04 test is not sufficient evidence to delete the legacy console.
 
-## 11. Immediate next execution slice
+## 11. Current execution slice
 
-The next functional migration is **UI-05A — Members list and unified member profile**, because it is the central record that connects subscriptions, finance, leads, attendance and future training.
+**UI-05A — Members list and unified member profile** is in progress in draft PR #99. Its current slice covers member list/search/pagination, profile, create/edit/transfer and statement using existing APIs. Subscription sale/freeze/unfreeze/cancel and payment collection remain separate financial/lifecycle work and are not claimed complete.
 
-Before implementation:
-- Re-read current member controller/service DTOs and OpenAPI.
-- Reconcile legacy `renderMembers` controls with `ADMIN-ACTION-CATALOG.md`.
-- Inventory every profile tab/action and the related API response fields.
-- Define the React route and typed contracts without changing backend behavior.
-- Add branch/permission/IDOR/stale-response test cases first.
-- Implement list, search, pagination, create/edit/transfer and profile navigation as one workflow slice.
-- Migrate subscription/payment actions only where their own permission and financial acceptance cases are covered.
+Remaining UI-05A acceptance before merge:
+- Verify exact member controller/service DTOs and OpenAPI contracts against the implementation.
+- Confirm list, profile, statement, create/edit/transfer and role/branch permission cases.
+- Confirm money values remain decimal-safe and consistently formatted in every member view.
+- Confirm Playwright regressions cover read-only users, branch selection, stale responses, RTL/LTR and responsive behavior.
+- Do not add subscription/payment mutations to this slice; migrate them only with their own financial and lifecycle acceptance gates.
 
 ## 12. Source catalog references
 
@@ -370,3 +368,223 @@ This blueprint is reconciled with the following repository documents, which rema
 - `docs/FRONTEND-DESIGN-SYSTEM.md`
 - `docs/UI-03-REACT-FOUNDATION.md`
 - `docs/UI-04-RECEPTION-WORKFLOW.md`
+
+
+---
+
+# Consolidated legacy retirement policy and operation tracker (merged from former PR #97)
+
+# UI Legacy Retirement — from `/admin/` to `/admin-v2/`
+
+Status: owner-approved execution policy, consolidated into UI-00 blueprint on 2026-12-07. This tracker is maintained as part of the single source of truth.
+
+## 1. Owner decision
+
+> «يجب الاستغناء عن التصميم القديم» — the old design must be dispensed with.
+
+Target: `/admin-v2/` (React) becomes the only staff dashboard, and the legacy console in `admin/` is deleted from the repository.
+
+How the decision is carried out:
+
+1. Retirement goes through the gated sequence already in `docs/UI-002-DASHBOARD-INFORMATION-ARCHITECTURE.md` §9 (UI-04 to UI-11). This document only adds:
+   - the per-operation tracker;
+   - tab-by-tab retirement rules;
+   - the legacy freeze.
+2. `/admin/` stays the approved operations dashboard until each of its tabs passes its retirement gate.
+   - On baseline `main @ 72f591e`, 54 of its 62 operations exist only in the legacy console, including all money-changing operations. UI-05A exists only in draft PR #99 until merged.
+   - Removing it earlier would stop the front desk from selling and collecting.
+3. Retirement is progressive. When a tab's React version is accepted, the legacy tab is removed in the same release. This is not deferred to the end, so the two dashboards never offer the same write action for long.
+
+## 2. Legacy freeze (effective now)
+
+- **No new screens or features in `admin/`.** Every new UI is built in `frontend/` only.
+- **Bug, security and data-correctness fixes in `admin/` are still allowed** until its tab is retired.
+- **Open work affected:** F-54 (PR #88) adds a «الموارد» screen to the legacy console.
+  - Option A (recommended): release the F-54 backend as planned and drop the legacy screen, building it in React under UI-08.
+  - Option B: release it as is, port it later, and add it to the tracker.
+
+  The owner chooses between the two at F-54's G7.
+
+## 3. Status at baseline
+
+| Legacy tab | Operations | Target | Status |
+|---|---|---|---|
+| Session (login, refresh, me, branches, password, logout) | 6 | UI-03 | in `/admin-v2/` on `main` |
+| الاستقبال (Reception) | 2 | UI-04 | **Merged PR #96; live** |
+| الأعضاء (Members: profile, statement, sale, subscriptions) | 12 | UI-05A / UI-05C | UI-05A in draft PR #99; subscription/payment actions remain unimplemented |
+| العملاء المحتملون (Leads) | 5 | UI-06 | not started |
+| الصندوق والمدفوعات (Cash and payments) | 9 | UI-07 | not started |
+| الفواتير (Invoices) | 2 | UI-07 | not started |
+| التقارير (Reports) | 4 | UI-05 / UI-07 | not started |
+| سجل التدقيق (Audit) | 1 | UI-08 | not started |
+| استيراد (Import) | 1 | UI-08 | not started |
+| الإدارة (Branches, hours, plans, branch prices, staff) | 20 | UI-08 | not started |
+| **Total** | **62** | | **8 done on main · 54 not started** (UI-05A is draft-only, not in main) |
+
+Section 6 lists every operation. Ten of them change money or subscription state.
+
+## 4. Retirement rules for one tab
+
+A legacy tab is removed from `admin/` only when all of these hold:
+
+1. **Coverage**
+   - Every operation of the tab in section 6 is ticked: reachable in `/admin-v2/` by the same roles and branch scope.
+   - No operation has been dropped or added without an owner decision.
+2. **Parity tests**
+   - The tab's existing browser tests in `test/ui/admin.spec.cjs` are ported to `test/ui/admin-v2.spec.cjs`.
+   - Each ported test was shown to fail when the behaviour it covers is broken.
+3. **Layout**
+   - Browser tests run in Arabic (RTL) and English (LTR), on desktop and on phone.
+   - They use `emulateMedia({ reducedMotion: 'reduce' })` or retrying assertions wherever an element animates (see the UI-04 sidebar lesson).
+4. **Money tabs** (members sale, cash, invoices) also pass the financial gates of UI-002 §10:
+   - idempotency on every consequential action;
+   - no browser-side totals across currencies;
+   - no success shown before the server confirms.
+5. **Release:** owner acceptance at G7 of the feature lifecycle.
+6. **Same-release removal**
+   - The legacy tab, its render functions and its browser tests are deleted in the same PR.
+   - The legacy menu entry is replaced by a link to the React page.
+   - Rollback is the previous Render deploy plus `git revert` of that PR.
+
+## 5. Final cutover (UI-11)
+
+When the last tab is retired:
+
+1. Redirect `/` and `/admin/` to `/admin-v2/`. Moving `/admin-v2/` back to the `/admin/` path is a separate, later decision.
+2. Delete:
+   - the `admin/` directory;
+   - its static mount in `src/app.setup.ts`;
+   - `test/ui/admin.spec.cjs`;
+   - the legacy branch of `test/ui/server.cjs`;
+   - the `node --check admin/app.js` CI step.
+3. Rehearse the rollback first: deploy the previous release on Render and confirm `/admin/` serves again.
+4. Update the API catalog, workflows and runbook references to the new paths.
+
+## 6. Operation tracker
+
+Baseline `origin/main @ 72f591e`: 62 distinct console operations; 8 done on main (6 session + 2 reception), 54 not started. UI-05A is being developed in draft PR #99 and is not counted as complete.
+
+### session (6 operations) - target UI-03 - in /admin-v2/ on main
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/auth/me` |  | `start` | [x] |
+| GET | `/branches` |  | `start` | [x] |
+| POST | `/auth/logout` |  | `renderPasswordChange` | [x] |
+| POST | `/auth/password` |  | `renderPasswordChange` | [x] |
+| POST | `/auth/refresh` |  | `refresh` | [x] |
+| POST | `/auth/staff/login` |  | `showLogin` | [x] |
+
+### reception (2 operations) - target UI-04 - merged in PR #96 and live
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/check-ins` |  | `renderReception` | [x] |
+| POST | `/check-ins` |  | `renderReception` | [x] |
+
+### members (12 operations) - target UI-05A / UI-05C - UI-05A in draft PR #99; subscription/payment actions pending
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/members` |  | `renderMembers` | [ ] |
+| GET | `/members/{id}` |  | `renderMembers` | [ ] |
+| GET | `/members/{id}/statement` |  | `renderMembers` | [ ] |
+| GET | `/plans` |  | `renderMembers` | [ ] |
+| PATCH | `/members/{id}` |  | `renderMembers` | [ ] |
+| POST | `/members` |  | `renderMembers` | [ ] |
+| POST | `/members/{id}/transfer` |  | `renderMembers` | [ ] |
+| POST | `/payments` | yes | `renderMembers` | [ ] |
+| POST | `/subscriptions` | yes | `renderMembers` | [ ] |
+| POST | `/subscriptions/{id}/cancel` | yes | `renderMembers` | [ ] |
+| POST | `/subscriptions/{id}/freeze` | yes | `renderMembers` | [ ] |
+| POST | `/subscriptions/{id}/unfreeze` | yes | `renderMembers` | [ ] |
+
+### leads (5 operations) - target UI-06 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/leads` |  | `renderLeads` | [ ] |
+| PATCH | `/leads/{id}` |  | `renderLeads` | [ ] |
+| POST | `/leads` |  | `renderLeads` | [ ] |
+| POST | `/leads/{id}/convert` |  | `renderLeads` | [ ] |
+| POST | `/leads/{id}/follow-ups` |  | `renderLeads` | [ ] |
+
+### cash (9 operations) - target UI-07 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/cash-sessions` |  | `renderCash` | [ ] |
+| GET | `/invoices` |  | `renderCash` | [ ] |
+| GET | `/payments` |  | `renderCash` | [ ] |
+| GET | `/payments/{id}` |  | `renderCash` | [ ] |
+| POST | `/cash-sessions/open` | yes | `renderCash` | [ ] |
+| POST | `/cash-sessions/{id}/close` | yes | `renderCash` | [ ] |
+| POST | `/payment-allocations/{id}/reverse` | yes | `renderCash` | [ ] |
+| POST | `/payments/{id}/allocations` | yes | `renderCash` | [ ] |
+| POST | `/payments/{id}/refund` | yes | `renderCash` | [ ] |
+
+### invoices (2 operations) - target UI-07 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/invoices` |  | `renderInvoices` | [ ] |
+| GET | `/invoices/{id}` |  | `renderInvoices` | [ ] |
+
+### reports (4 operations) - target UI-05 / UI-07 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/reports/debtors` |  | `renderReports` | [ ] |
+| GET | `/reports/expiring` |  | `renderReports` | [ ] |
+| GET | `/reports/summary` |  | `renderReports` | [ ] |
+| GET | `/reports/trial-balance` |  | `renderReports` | [ ] |
+
+### audit (1 operations) - target UI-08 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| GET | `/audit-logs` |  | `renderAuditLogs` | [ ] |
+
+### import (1 operations) - target UI-08 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| POST | `/imports/members` |  | `renderImport` | [ ] |
+
+### admin (20 operations) - target UI-08 - not started
+
+| Method | Path | Money or subscription state | Legacy function | React |
+|---|---|---|---|---|
+| DELETE | `/branches/{id}/closures/{id}` |  | `renderBranchSchedule` | [ ] |
+| DELETE | `/plans/{id}/branch-prices/{id}` |  | `planBranchPrices` | [ ] |
+| GET | `/branches` |  | `renderAdmin` | [ ] |
+| GET | `/branches/{id}/schedule` |  | `renderBranchSchedule` | [ ] |
+| GET | `/plans` |  | `renderAdmin` | [ ] |
+| GET | `/staff` |  | `renderAdmin` | [ ] |
+| PATCH | `/branches/{id}` |  | `renderAdmin` | [ ] |
+| PATCH | `/plans/{id}` |  | `renderAdmin` | [ ] |
+| PATCH | `/staff/{id}` |  | `staffEditor` | [ ] |
+| POST | `/branches` |  | `renderAdmin` | [ ] |
+| POST | `/branches/{id}/closures` |  | `renderBranchSchedule` | [ ] |
+| POST | `/plans` |  | `renderAdmin` | [ ] |
+| POST | `/staff` |  | `staffForm` | [ ] |
+| POST | `/staff/{id}/${u.status === ` |  | `renderAdmin` | [ ] |
+| POST | `/staff/{id}/disable` |  | `renderAdmin` | [ ] |
+| POST | `/staff/{id}/enable` |  | `renderAdmin` | [ ] |
+| POST | `/staff/{id}/password` |  | `staffEditor` | [ ] |
+| PUT | `/branches/{id}/hours` |  | `renderBranchSchedule` | [ ] |
+| PUT | `/plans/{id}/branch-prices/{id}` |  | `planBranchPrices` | [ ] |
+| PUT | `/staff/{id}/assignments` |  | `staffEditor` | [ ] |
+
+## 7. Regenerate
+
+The tracker is generated from code, so it can be re-checked at any commit:
+
+```
+node scripts/audit/ui00-extract.cjs origin/main && node scripts/audit/ui00-join.cjs
+```
+
+Then group `/tmp/ui00.json` calls by legacy function, as in the table above. The audit scripts were introduced in PR #91 (`scripts/audit/`). If the generator output contains a malformed route (the current staff status row), mark it for source reconciliation rather than guessing an endpoint.
+
+Update the React column in the PR that ships each tab. Keep this tracker synchronized with the current main baseline and identify draft-only progress separately.
+

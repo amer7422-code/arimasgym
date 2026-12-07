@@ -450,7 +450,7 @@ A legacy tab is removed from `admin/` only when all of these hold:
 
 When the last tab is retired:
 
-1. Redirect `/` and `/admin/` to `/admin-v2/`. Moving `/admin-v2/` back to the `/admin/` path is a separate, later decision.
+1. Redirect `/` and `/admin/` to `/admin-v2/`. `/admin-v2/` remains the canonical React route; do not reverse this direction.
 2. Delete:
    - the `admin/` directory;
    - its static mount in `src/app.setup.ts`;

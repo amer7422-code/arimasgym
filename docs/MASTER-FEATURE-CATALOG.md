@@ -83,6 +83,8 @@
 | F-49 | Suppliers and purchase orders | Procurement | No supplier/procurement module found | Future procurement | N/A | Future receiving | Goods receipt, supplier liability and payment must reconcile | PLANNED |
 | F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
 
+> **F-52 Branch opening hours, holidays and closures** — implemented on branch `feat/f52-branch-hours` (not merged): weekly hours per branch (local time, several periods per day), whole-day closures, check-in denied with `BRANCH_CLOSED` before any session is used, `GET /branches/:id/schedule`, admin screen. A branch with no hours stays always open.
+
 ## 3. Current implementation map
 
 | Domain | Source of truth | Current interfaces | Main dependencies |

@@ -7,6 +7,7 @@ import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../com
 import { fmt } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
+import { BranchScheduleService } from '../org/branch-schedule.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
@@ -34,6 +35,7 @@ const REASON_TEXT: Record<AccessReason, string> = {
   INVALID_QR: 'رمز غير صالح',
   QR_EXPIRED: 'انتهت صلاحية الرمز',
   QR_REUSED: 'الرمز مستخدم من قبل',
+  BRANCH_CLOSED: 'الفرع مغلق الآن',
 };
 
 @Injectable()
@@ -43,6 +45,7 @@ export class AttendanceService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
+    private readonly schedule: BranchScheduleService,
     @Inject(APP_ENV) env: AppEnv,
   ) {
     this.qrKey = deriveQrKey(env.jwtAccessSecret);
@@ -95,6 +98,13 @@ export class AttendanceService {
       }
       // Serialise concurrent scans of the same member.
       await tx.$queryRaw`SELECT 1 FROM "members" WHERE "id" = ${member.id}::uuid FOR UPDATE`;
+
+      // F-52: outside opening hours or on a closure day nobody is admitted, before any session is used.
+      const open = await this.schedule.openState(branch, new Date(), tx);
+      if (!open.open) {
+        const d = await record(member.id, 'DENIED', 'BRANCH_CLOSED');
+        return this.view(d, null);
+      }
 
       const today = todayIn(branch.timezone);
       const [recent, balance, subscriptions] = await Promise.all([

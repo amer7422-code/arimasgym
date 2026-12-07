@@ -6,12 +6,15 @@ import {
   IsBoolean,
   IsEmail,
   IsIn,
+  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   Matches,
+  Max,
   MaxLength,
+  Min,
   MinLength,
   ValidateNested,
 } from 'class-validator';
@@ -76,4 +79,25 @@ export class SetAssignmentsDto {
   @ValidateNested({ each: true })
   @Type(() => AssignmentDto)
   assignments!: AssignmentDto[];
+}
+
+// F-52. Times are branch-local HH:MM; "24:00" only as a closing time.
+export class OpeningIntervalDto {
+  @IsInt() @Min(0) @Max(6) weekday!: number;
+  @IsString() @Matches(/^\d{2}:\d{2}$/) opens!: string;
+  @IsString() @Matches(/^\d{2}:\d{2}$/) closes!: string;
+}
+
+export class SetBranchHoursDto {
+  @IsArray()
+  @ArrayMaxSize(42)
+  @ValidateNested({ each: true })
+  @Type(() => OpeningIntervalDto)
+  intervals!: OpeningIntervalDto[];
+}
+
+export class CreateBranchClosureDto {
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) startsOn!: string;
+  @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endsOn!: string;
+  @IsString() @Length(1, 200) reason!: string;
 }

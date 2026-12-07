@@ -1,5 +1,5 @@
 # ARIMAS GYM — MAIN REPOSITORY RECONCILIATION
-## Baseline: main @ 5cca3c943af7d770472ed7eae0b0bb9ef1228703
+## Baseline: main @ 42267311d232f35e338c13bfbe625a967edcf389
 **Date:** 05 December 2026  
 **Purpose:** Evidence-based comparison of canonical specification v1.2.1 against the current main branch.  
 **Repository:** `amer7422-code/arimasgym`
@@ -11,7 +11,7 @@
 | Item | Observed |
 |---|---|
 | Default branch | `main` |
-| HEAD | `5cca3c943af7d770472ed7eae0b0bb9ef1228703` |
+| HEAD | `42267311d232f35e338c13bfbe625a967edcf389` |
 | HEAD message | `fix(attendance): expose currency with member balance` |
 | Runtime baseline | Node >=22 <23 |
 | Backend | NestJS 11.2.12 / TypeScript 5.9.3 |
@@ -159,7 +159,7 @@ The multi-currency balance correction is already present:
 
 Commits:
 - `a1c250f51f680cd4f23946814534b9cea6368fbf`
-- `5cca3c943af7d770472ed7eae0b0bb9ef1228703`
+- `42267311d232f35e338c13bfbe625a967edcf389`
 
 CI run `47503250447` on current main: SUCCESS. Do not reimplement this correction. Keep its regression tests and review any future ledger change against them.
 

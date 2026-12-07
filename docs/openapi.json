@@ -4869,11 +4869,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: LeadPageResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/LeadPageResponse"
                 }
               }
             }
@@ -4979,11 +4979,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: LeadResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/LeadResponse"
                 }
               }
             }
@@ -5111,11 +5111,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: LeadResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/LeadResponse"
                 }
               }
             }
@@ -5243,11 +5243,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: LeadWithFollowUpsResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/LeadWithFollowUpsResponse"
                 }
               }
             }
@@ -5376,11 +5376,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: MemberListItem",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/MemberListItem"
                 }
               }
             }
@@ -7057,11 +7057,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: CheckInResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/CheckInResponse"
                 }
               }
             }
@@ -7221,11 +7221,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed response contract: CheckInPageResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/CheckInPageResponse"
                 }
               }
             }
@@ -11007,6 +11007,475 @@
             }
           }
         ]
+      },
+      "LeadResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "fullName",
+          "phone",
+          "source",
+          "status",
+          "nextFollowUpAt",
+          "notes",
+          "convertedMemberId",
+          "createdById",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NEW",
+              "CONTACTED",
+              "TRIAL",
+              "CONVERTED",
+              "LOST"
+            ]
+          },
+          "nextFollowUpAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "notes": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "convertedMemberId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdById": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeadFollowUpResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "leadId",
+          "note",
+          "createdById",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "note": {
+            "type": "string"
+          },
+          "createdById": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "LeadListItem": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "followUps"
+            ],
+            "properties": {
+              "followUps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LeadFollowUpResponse"
+                },
+                "maxItems": 5
+              }
+            }
+          }
+        ]
+      },
+      "LeadPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LeadListItem"
+            }
+          }
+        }
+      },
+      "LeadWithFollowUpsResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/LeadResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "followUps"
+            ],
+            "properties": {
+              "followUps": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/LeadFollowUpResponse"
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CheckInMemberSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "memberNo",
+          "fullName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "CheckInSubscriptionSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "endDate",
+          "remainingSessions"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "remainingSessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CheckInResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "decisionId",
+          "result",
+          "reason",
+          "reasonText",
+          "decidedAt",
+          "member",
+          "balance",
+          "balanceCurrency",
+          "subscription"
+        ],
+        "properties": {
+          "decisionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ALLOWED",
+              "DENIED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "DUPLICATE_RECENT",
+              "MEMBER_NOT_FOUND",
+              "MEMBER_INACTIVE",
+              "NO_VALID_SUBSCRIPTION",
+              "SUBSCRIPTION_FROZEN",
+              "NO_SESSIONS_LEFT",
+              "BRANCH_NOT_ALLOWED",
+              "OUTSTANDING_BALANCE",
+              "INVALID_QR",
+              "QR_EXPIRED",
+              "QR_REUSED"
+            ]
+          },
+          "reasonText": {
+            "type": "string"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "member": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckInMemberSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balance": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "balanceCurrency": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "subscription": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckInSubscriptionSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CheckInListMemberSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fullName",
+          "memberNo"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "memberNo": {
+            "type": "integer"
+          }
+        }
+      },
+      "CheckInListItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "decidedAt",
+          "result",
+          "reason",
+          "reasonText",
+          "method",
+          "member"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "decidedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "ALLOWED",
+              "DENIED"
+            ]
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "DUPLICATE_RECENT",
+              "MEMBER_NOT_FOUND",
+              "MEMBER_INACTIVE",
+              "NO_VALID_SUBSCRIPTION",
+              "SUBSCRIPTION_FROZEN",
+              "NO_SESSIONS_LEFT",
+              "BRANCH_NOT_ALLOWED",
+              "OUTSTANDING_BALANCE",
+              "INVALID_QR",
+              "QR_EXPIRED",
+              "QR_REUSED"
+            ]
+          },
+          "reasonText": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "QR"
+            ]
+          },
+          "member": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckInListMemberSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "CheckInPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CheckInListItem"
+            }
+          }
+        }
       }
     }
   }

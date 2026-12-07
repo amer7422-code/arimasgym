@@ -1,5 +1,17 @@
 # Database and Render Readiness Verification
 
+## Production endpoints (verified 2026-12-07)
+
+| Item | Value |
+|---|---|
+| Public domain | `https://www.arimasgym.com` (CNAME to the Render service). `https://arimasgym.com` answers 301 to `https://www.arimasgym.com`. |
+| Render service | `srv-dcan75e8bjmc73anv25g` "arimasgym", Frankfurt, branch `main`, auto-deploy on every commit |
+| Render hostname | `https://arimasgym-b1uk.onrender.com` |
+| Database | Neon PostgreSQL, eu-central-1, reached through the Neon pooler host (from the Render deploy log line `Datasource "db"`) |
+| Probe | `GET https://www.arimasgym.com/health/live` → 200; `GET /health/ready` → 200 `{"status":"ok","database":"up"}` |
+
+`api.arimasgym.com` is not used and has no DNS record. The API and the staff console are served from the same origin (`/admin/`).
+
 ## Why this check exists
 
 The normal CI workflow in `.github/workflows/ci.yml` provisions a disposable PostgreSQL 16 service and sets a test-only `DATABASE_URL`. It deliberately does not read the repository-level `DATABASE_URL` secret and does not connect to development or production databases.
@@ -8,43 +20,30 @@ Render receives its own `DATABASE_URL` through the service environment. The serv
 
 ## Safe verification workflow
 
-`.github/workflows/render-readiness-smoke.yml` is a read-only smoke check:
-1. Calls `https://api.arimasgym.com/health/live`.
-2. Calls `https://api.arimasgym.com/health/ready`; HTTP 200 proves the deployed Render service can reach the database configured in its own environment.
+`.github/workflows/render-readiness-smoke.yml` is a read-only smoke check (default URL `https://www.arimasgym.com`):
+1. Calls `/health/live`.
+2. Calls `/health/ready`; HTTP 200 proves the deployed Render service can reach the database configured in its own environment.
 
 It does not run migrations, issue SQL from GitHub Actions, read or print secrets, modify database rows, or deploy the application.
 
 ## Run it
 
-After the workflow is merged to `main`:
-- Open GitHub → Actions → `render-readiness-smoke`.
-- Choose **Run workflow**.
-- Enter the exact public Render service URL from Render Dashboard (do not guess the `onrender.com` hostname).
-- Review the three step results. A failed readiness check should be investigated in Render logs and service environment; do not paste the URL or password into a ticket/chat.
+- Open GitHub → Actions → `render-readiness-smoke` → **Run workflow** (keep the default URL, or use the onrender.com hostname above).
+- A failed readiness check should be investigated in Render logs and the service environment; do not paste the database URL or password into a ticket or chat.
 
-This workflow is manual so the operator can enter the exact public Render URL shown in the Render Dashboard. The current configured custom domain `api.arimasgym.com` did not resolve from the GitHub-hosted runner during the initial probe; do not assume the domain is ready until DNS is fixed or the exact `onrender.com` URL is used.
+## Deploy behaviour to keep in mind
+
+- Every merge to `main` deploys, and `npm run start:prod` runs `prisma migrate deploy` first: **merging a migration applies it to the production database.** Such merges need the owner's explicit approval.
+- Recommended dashboard setting: Health Check Path `/health/ready`, so a deploy that cannot reach the database is not promoted (`render.yaml` records this; the live service was created in the dashboard and does not read `render.yaml`).
+- Migrations run over a direct (non-pooled) connection: `npm run start:prod` calls `scripts/migrate-deploy.cjs`, which uses `DIRECT_URL` when set, otherwise turns the Neon pooler host in `DATABASE_URL` (`<endpoint>-pooler.<region>…neon.tech`) into Neon's direct host, otherwise uses `DATABASE_URL` unchanged. The app itself keeps the pooled `DATABASE_URL`. The script logs only the host it used. Reason: Prisma migrations need a stable session; through a transaction-mode pooler they can fail with lock or prepared-statement errors.
 
 ## Network and environment cautions
 
-- The existing CI workflow uses its own disposable PostgreSQL database. No current workflow consumes the repository-level `DATABASE_URL` secret. This smoke test deliberately does not read it or attempt a direct database connection from GitHub-hosted runners, avoiding any need to make the database publicly reachable.
+- No CI workflow consumes the repository-level `DATABASE_URL` secret. This smoke test does not read it or connect to the database from GitHub-hosted runners.
 - `/health/ready` checks the database from the Render service's own network and environment.
-- A GitHub Actions secret and Render environment variable are separate settings. A secret stored at GitHub Environment scope is only available to a job assigned to that environment. The current CI does not need a production database secret.
-- Development and production must use distinct databases and separate environment-specific credentials. Do not use one URL for both environments.
+- Development and production must use distinct databases and separate credentials.
 - This check is read-only and is not a backup, migration, restore, or full production acceptance test.
-
-
-## Custom-domain DNS finding
-
-The initial public probe of `api.arimasgym.com` returned DNS resolution failure from a GitHub-hosted runner. This is a hostname/DNS problem at the public edge; it does not prove that the database URL is wrong.
-
-For the `api` subdomain:
-1. In Render Dashboard → the exact web service → Settings → Custom Domains, confirm `api.arimasgym.com` is added.
-2. Copy the exact service `onrender.com` hostname shown by Render. Do not derive or guess it from the service name.
-3. At the DNS provider, create a CNAME record with host/name `api` pointing to that exact Render hostname.
-4. Remove conflicting DNS records for the same hostname, then use Render's Verify action and wait for DNS propagation/TLS provisioning.
-5. Re-run this workflow with the exact public URL shown by Render.
 
 Official references:
 - [Render Web Services](https://render.com/docs/web-services)
 - [Render Custom Domains](https://render.com/docs/custom-domains)
-- [Render DNS configuration](https://render.com/docs/configure-other-dns)

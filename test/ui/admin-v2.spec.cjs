@@ -40,6 +40,15 @@ async function mockApi(page, user) {
   }));
 }
 
+function traceReception(page, label) {
+  page.on('console', (message) => console.log(`[${label}] browser ${message.type()}: ${message.text()}`));
+  page.on('pageerror', (error) => console.log(`[${label}] pageerror: ${error.message}`));
+  page.on('requestfailed', (request) => console.log(`[${label}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}`));
+  page.on('request', (request) => {
+    if (request.url().includes('/check-ins')) console.log(`[${label}] request: ${request.method()} ${request.url()}`);
+  });
+}
+
 async function login(page) {
   await page.goto('/admin-v2/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
@@ -58,6 +67,7 @@ test('reception uses the existing branch-scoped API and displays the server deci
     permissions: ['checkin.record'],
     branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
   };
+  traceReception(page, 'reception-workflow');
   await mockApi(page, user);
   const listBranches = [];
   const checkInBodies = [];
@@ -105,10 +115,15 @@ test('reception uses the existing branch-scoped API and displays the server deci
     });
   });
 
+  console.log('[reception-workflow] login start');
   await login(page);
+  console.log('[reception-workflow] login submitted');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible();
-  await expect.poll(() => listBranches).toContain('branch-1');
+  console.log('[reception-workflow] navigation clicked');
+  await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible({ timeout: 5000 });
+  console.log('[reception-workflow] reception heading visible');
+  await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
+  console.log('[reception-workflow] branch history requested');
 
   await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
   await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
@@ -129,6 +144,7 @@ test('reception uses the existing branch-scoped API and displays the server deci
 
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
+  traceReception(page, 'reception-stale');
   await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
@@ -163,9 +179,13 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
 
+  console.log('[reception-stale] login start');
   await login(page);
+  console.log('[reception-stale] login submitted');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  await expect.poll(() => branchRequests).toContain('branch-1');
+  console.log('[reception-stale] navigation clicked');
+  await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
+  console.log('[reception-stale] branch-1 history requested');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
   await page.waitForTimeout(450);

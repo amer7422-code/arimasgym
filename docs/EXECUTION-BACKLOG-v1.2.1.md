@@ -478,13 +478,12 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** PARTIAL — follow-up audit required for multi-currency KPI/report aggregation. A mixed-currency revenue test fixture exposed that summary revenue is currently a scalar per branch; do not interpret it as a single currency total when multiple journal-entry currencies exist.  
-**Dependencies:** FIN-INV-001, SEC-001  
-**Files:** `src/reports/*`, `docs/REPORTING-CATALOG.md` if approved  
-**APIs:** current reports plus invoices/POS/inventory reports as delivered  
-**Screens:** reports and dashboard KPI cards  
-**Tests:** date/timezone, branch, currency, reconciliation and permission  
-**Acceptance:** every KPI has a named query/calculation and reconciles with source records.
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — branch `fix/rep-001-currency-safe-report-summary-2026-12-07`; summary revenue is grouped by journal-entry currency and collection aggregation is grouped by payment currency. Legacy scalar fields remain explicitly limited to branch home currency. Admin report rows now display per-currency values.
+**Dependencies:** FIN-INV-001, SEC-001
+**Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
+**APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
+**Tests:** E2E fixture inserts a USD revenue journal entry in an SDG branch and asserts independent currency buckets; browser test verifies report currency labels and values.
+**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Pending PR CI and review.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  

@@ -5,7 +5,7 @@ import type { Permission } from '../common/permissions';
 import { currentStore } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
 import { ALLOW_PASSWORD_CHANGE, IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, type AuthedRequest } from './decorators';
-import { hasPermission, resolveStaffContext } from './staff-scope';
+import { hasPermission, narrowScopeToPermissions, resolveStaffContext } from './staff-scope';
 import { MEMBER_AUDIENCE, STAFF_AUDIENCE, type AccessTokenPayload } from './tokens.service';
 
 // Global guard. The token proves identity; status, roles, branches (staff) and
@@ -62,9 +62,12 @@ export class AuthGuard implements CanActivate {
     const allowPasswordChange = this.reflector.getAllAndOverride<boolean>(ALLOW_PASSWORD_CHANGE, targets) === true;
     if (user.mustChangePassword && !allowPasswordChange) throw new ForbiddenException('Password change required');
 
-    const staff = resolveStaffContext(user.id, user.staffAssignments);
+    const resolved = resolveStaffContext(user.id, user.staffAssignments);
     const required = this.reflector.getAllAndOverride<Permission[] | undefined>(REQUIRED_PERMISSIONS, targets) ?? [];
-    if (!required.every((permission) => hasPermission(staff, permission))) throw new ForbiddenException();
+    if (!required.every((permission) => hasPermission(resolved, permission))) throw new ForbiddenException();
+    // Permissions are per branch: for this request, only branches where every required permission is held.
+    const staff = narrowScopeToPermissions(resolved, required);
+    if (staff.branchScope.kind === 'some' && staff.branchScope.branchIds.length === 0) throw new ForbiddenException();
 
     request.staff = staff;
     const store = currentStore();

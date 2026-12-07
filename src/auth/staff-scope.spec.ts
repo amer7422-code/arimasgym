@@ -1,4 +1,14 @@
-import { branchFilter, canAccessBranch, hasPermission, resolveStaffContext, scopedBranchIds } from './staff-scope';
+import {
+  assertBranch,
+  branchFilter,
+  canAccessBranch,
+  hasPermission,
+  narrowScopeToPermissions,
+  permissionsInBranch,
+  resolveStaffContext,
+  scopedBranchIds,
+  scopeForPermissions,
+} from './staff-scope';
 
 describe('resolveStaffContext', () => {
   it('gives an OWNER every branch even when the assignment names one', () => {
@@ -26,6 +36,52 @@ describe('resolveStaffContext', () => {
     expect(branchFilter(ctx, 'homeBranchId')).toEqual({ homeBranchId: { in: ['b1', 'b2'] } });
     expect(() => scopedBranchIds(ctx, 'b3')).toThrow();
     expect(scopedBranchIds(ctx, 'b2')).toEqual(['b2']);
+  });
+
+  it('holds permissions per branch: a role in one branch grants nothing in another', () => {
+    const ctx = resolveStaffContext('u1', [
+      { role: 'BRANCH_MANAGER', branchId: 'b1' },
+      { role: 'RECEPTIONIST', branchId: 'b2' },
+    ]);
+    expect(hasPermission(ctx, 'payment.refund')).toBe(true); // held somewhere: the route is reachable
+    expect(hasPermission(ctx, 'payment.refund', 'b1')).toBe(true);
+    expect(hasPermission(ctx, 'payment.refund', 'b2')).toBe(false);
+    expect(hasPermission(ctx, 'checkin.record', 'b2')).toBe(true);
+    expect(permissionsInBranch(ctx, 'b3').size).toBe(0);
+
+    expect(scopeForPermissions(ctx, ['payment.refund'])).toEqual({ kind: 'some', branchIds: ['b1'] });
+    expect(scopeForPermissions(ctx, ['checkin.record'])).toEqual({ kind: 'some', branchIds: ['b1', 'b2'] });
+    expect(scopeForPermissions(ctx, [])).toEqual({ kind: 'some', branchIds: ['b1', 'b2'] });
+
+    const refund = narrowScopeToPermissions(ctx, ['payment.refund']);
+    expect(canAccessBranch(refund, 'b2')).toBe(false);
+    expect(branchFilter(refund)).toEqual({ branchId: { in: ['b1'] } });
+    expect(() => assertBranch(refund, 'b2')).toThrow('Branch is outside your scope');
+  });
+
+  it('requires every route permission in the same branch', () => {
+    const ctx = resolveStaffContext('u1', [
+      { role: 'TRAINER', branchId: 'b1' }, // member.read only
+      { role: 'RECEPTIONIST', branchId: 'b2' },
+    ]);
+    expect(scopeForPermissions(ctx, ['member.read', 'member.write'])).toEqual({ kind: 'some', branchIds: ['b2'] });
+    const split = resolveStaffContext('u2', [
+      { role: 'TRAINER', branchId: 'b1' },
+      { role: 'KIOSK', branchId: 'b2' },
+    ]);
+    expect(scopeForPermissions(split, ['member.read', 'checkin.record'])).toEqual({ kind: 'some', branchIds: [] });
+  });
+
+  it('lets every-branch grants apply everywhere and combine with branch grants', () => {
+    const owner = resolveStaffContext('o', [{ role: 'OWNER', branchId: 'b1' }]);
+    expect(scopeForPermissions(owner, ['payment.refund', 'branch.manage'])).toEqual({ kind: 'all' });
+    const mixed = resolveStaffContext('m', [
+      { role: 'TRAINER', branchId: null }, // member.read everywhere
+      { role: 'RECEPTIONIST', branchId: 'b2' },
+    ]);
+    expect(scopeForPermissions(mixed, ['member.read'])).toEqual({ kind: 'all' });
+    expect(scopeForPermissions(mixed, ['member.write'])).toEqual({ kind: 'some', branchIds: ['b2'] });
+    expect(hasPermission(mixed, 'member.read', 'b7')).toBe(true);
   });
 
   it('derives permissions from roles', () => {

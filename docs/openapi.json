@@ -11807,7 +11807,8 @@
           "roles",
           "permissions",
           "branchScope",
-          "assignments"
+          "assignments",
+          "branchPermissions"
         ],
         "properties": {
           "id": {
@@ -11867,6 +11868,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/StaffMeAssignment"
+            }
+          },
+          "branchPermissions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/StaffBranchPermissions"
             }
           }
         }
@@ -12189,6 +12196,30 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ImportRowErrorResponse"
+            }
+          }
+        }
+      },
+      "StaffBranchPermissions": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "permissions"
+        ],
+        "description": "Permissions held in one branch (branchId null = held in every branch). Permissions are per branch: a role assigned in one branch grants nothing in another.",
+        "properties": {
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "permissions": {
+            "type": "array",
+            "items": {
+              "type": "string"
             }
           }
         }

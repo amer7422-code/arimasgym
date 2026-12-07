@@ -172,7 +172,9 @@ describe('RBAC policy metadata', () => {
     expect(missingRoutes).toEqual([]);
   });
 
-  it('keeps branch scope separate from role permissions and unions assigned branches', () => {
+  // Base scope (before the guard narrows it per route) is the union of assigned branches;
+  // per-branch permission narrowing is covered in staff-scope.spec.ts and test/permissions-per-branch.e2e-spec.ts.
+  it('builds the base branch scope as the union of assigned branches', () => {
     const manager = resolveStaffContext('manager-1', [
       { role: 'BRANCH_MANAGER', branchId: 'branch-a' },
       { role: 'ACCOUNTANT', branchId: 'branch-b' },

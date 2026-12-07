@@ -735,3 +735,138 @@ test('React subscription sale retries a failed profile refresh without posting a
   await expect(page.getByRole('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(1);
   expect(salePosts).toBe(1);
 });
+
+
+test('React member profile collects payment, opens receipt details and refunds with idempotency', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'payment.collect', 'payment.refund'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'payment.collect', 'payment.refund'] }],
+  });
+  const calls = [];
+  let refundMade = false;
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: refundMade ? '0.00' : '500.00', balanceCurrency: 'SDG',
+        subscriptions: [{ id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payments**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    calls.push({ method: request.method(), path, body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
+    if (path === '/payments' && request.method() === 'GET') {
+      const items = [{
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
+        method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
+      }, ...(refundMade ? [{
+        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: 'member-1',
+        subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
+        method: 'BANK_TRANSFER', reference: null, note: 'استرداد تجريبي', paidAt: '2026-12-07T11:00:00.000Z',
+      }] : [])];
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, total: items.length, page: 1, pageSize: 20 }) });
+    }
+    if (path === '/payments' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
+        method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
+        allocations: [], unallocatedAmount: '500.00', memberBalance: '500.00', memberBalanceCurrency: 'SDG',
+      }) });
+    }
+    if (path === '/payments/payment-1' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
+        method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
+        unallocatedAmount: '500.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
+      }) });
+    }
+    if (path === '/payments/payment-1/refund' && request.method() === 'POST') {
+      refundMade = true;
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: 'member-1',
+        subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
+        method: 'BANK_TRANSFER', reference: null, note: 'استرداد تجريبي', paidAt: '2026-12-07T11:00:00.000Z',
+        memberBalance: '0.00', memberBalanceCurrency: 'SDG',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('heading', { name: 'المدفوعات والإيصالات' }).waitFor();
+  await page.getByLabel('المبلغ (SDG)').fill('500.00');
+  await page.getByLabel('طريقة الدفع').selectOption('BANK_TRANSFER');
+  await page.getByLabel('رقم مرجعي (اختياري)').fill('TRX-01');
+  await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الدفعة بنجاح' })).toBeVisible();
+  const collectCall = calls.find((call) => call.path === '/payments' && call.method === 'POST');
+  expect(collectCall.body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '500.00', method: 'BANK_TRANSFER', reference: 'TRX-01' });
+  expect(collectCall.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+
+  await page.getByRole('button', { name: 'تفاصيل' }).first().click();
+  const details = page.getByTestId('payment-detail-panel');
+  await expect(details.getByText('RCP-KRT1-000001')).toBeVisible();
+  await details.getByRole('button', { name: 'استرداد دفعة' }).click();
+  await page.getByLabel('سبب الاسترداد (مطلوب)').fill('استرداد تجريبي');
+  await page.getByRole('button', { name: 'تأكيد الاسترداد' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاسترداد بنجاح' })).toBeVisible();
+  const refundCall = calls.find((call) => call.path.endsWith('/refund'));
+  expect(refundCall.body).toEqual({ reason: 'استرداد تجريبي' });
+  expect(refundCall.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+  await expect(page.getByText('RCP-KRT1-000002')).toBeVisible();
+});
+
+test('React member payment controls respect collect and refund permissions independently', async ({ page }) => {
+  await mockApi(page, {
+    id: 'staff-1', fullName: 'موظف استقبال', phone: '+249911111111',
+    roles: ['RECEPTIONIST'], permissions: ['member.read', 'payment.collect'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'payment.collect'] }],
+  });
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+      total: 1, page: 1, pageSize: 50,
+    }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+      status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+      homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+      balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+    }) });
+  });
+  await page.route('**/payments**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20 }),
+  }));
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByRole('button', { name: 'تأكيد استلام الدفعة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'استرداد دفعة' })).toHaveCount(0);
+});

@@ -25,6 +25,7 @@ export interface MemberSubscriptionSummary {
   endDate: string;
   state: SubscriptionState;
   price: string;
+  currency: string;
   access: BranchAccess;
   remainingSessions: number | null;
 }

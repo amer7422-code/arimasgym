@@ -41,6 +41,7 @@ function fixtures() {
   let failNextPath = null;
   let summaryResponse = null;
   let allowRefresh = false;
+  let delayNextBranch1Members = false;
   let authMe = {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions,
@@ -91,6 +92,7 @@ function fixtures() {
     set summaryResponse(value) { summaryResponse = value; },
     set authMe(value) { authMe = value; },
     set allowRefresh(value) { allowRefresh = value; },
+    set delayNextBranch1Members(value) { delayNextBranch1Members = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -134,8 +136,13 @@ function fixtures() {
       }
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') {
+        const branchId = url.searchParams.get('branchId');
+        if (branchId === 'branch-1' && delayNextBranch1Members) {
+          delayNextBranch1Members = false;
+          await new Promise((resolve) => setTimeout(resolve, 350));
+        }
         const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
-          id: m.id, memberNo: m.memberNo, fullName: m.fullName,
+          id: m.id, memberNo: m.memberNo, fullName: branchId === 'branch-2' ? 'عضو فرع أم درمان' : m.fullName,
           phone: m.phone, status: m.status, homeBranchId: m.homeBranchId,
           homeBranch: { code: m.homeBranch.code, name: m.homeBranch.name },
         }));
@@ -336,6 +343,25 @@ test('non-owner selects a branch during login and cannot switch it inside the da
   await expect(page.locator('#branch-select')).toBeHidden();
   await expect(page.locator('#branch-login-step')).toBeHidden();
   await expect(page.locator('#app-view')).toBeVisible();
+});
+
+test('late response from previous branch cannot overwrite the newly selected branch view', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  data.delayNextBranch1Members = true;
+
+  const firstBranchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname === '/members' && url.searchParams.get('branchId') === 'branch-1';
+  });
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await firstBranchRequest;
+
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
+  await page.waitForTimeout(450);
+  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
+  await expect(page.locator('#view')).not.toContainText('عضو تجريبي');
 });
 
 test('non-owner branch choice survives session refresh and page reload', async ({ page }) => {

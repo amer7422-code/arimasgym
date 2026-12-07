@@ -9,6 +9,8 @@ This package is intentionally independent from the NestJS root package.
 
 ## Commands
 
+Install the committed, reproducible dependency graph with `npm ci` before running the commands below.
+
 Run from this directory:
 
 - `npm run dev` — Vite development server on port 5174

@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 1835a0f9b03a758e8953718d4ab0a06d79ca8fc8` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 99f9ab7aa2e654cf20974a71dc3ac544becdbed3` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -235,7 +235,7 @@ flowchart TD
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-004 — Typed response DTOs and OpenAPI response parity
-**Priority:** P1 · **Status:** PARTIAL — typed response contracts are now implemented for all four report routes (PR #56/#60), member list/detail/create/update/transfer/statement routes (PR #63), and cash-session, payment, allocation and invoice routes (PR #64). OpenAPI schemas and CI drift assertions are in main. Auth, organization/staff, plans/subscriptions, leads, attendance, audit, imports and member-app success responses still need typed DTOs.
+**Priority:** P1 · **Status:** PARTIAL — typed response contracts are now implemented for all four report routes (PR #56/#60), member list/detail/create/update/transfer/statement routes (PR #63), cash-session, payment, allocation and invoice routes (PR #64), and plan/subscription lifecycle routes (PR #66). OpenAPI schemas and CI drift assertions are in main. Auth, organization/staff, plans/subscriptions, leads, attendance, audit, imports and member-app success responses still need typed DTOs.
 **Dependencies:** API-001, API-002, REP-001
 **Files:** `src/reports/reports.response.ts`, `src/members/members.response.ts`, `src/finance/finance.response.ts`, `src/finance/invoices.response.ts`, corresponding services/controllers, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
 **Tests:** report/member/finance E2E plus Playwright; `npm run api:verify` asserts each typed response reference and pagination schema.

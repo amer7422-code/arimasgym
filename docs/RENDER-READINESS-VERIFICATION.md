@@ -19,9 +19,10 @@ It does not run migrations, issue SQL from GitHub Actions, read or print secrets
 After the workflow is merged to `main`:
 - Open GitHub → Actions → `render-readiness-smoke`.
 - Choose **Run workflow**.
+- Enter the exact public Render service URL from Render Dashboard (do not guess the `onrender.com` hostname).
 - Review the three step results. A failed readiness check should be investigated in Render logs and service environment; do not paste the URL or password into a ticket/chat.
 
-The initial PR branch push also triggers this check so the current secret and public Render health can be verified without merging a runtime change.
+This workflow is manual so the operator can enter the exact public Render URL shown in the Render Dashboard. The current configured custom domain `api.arimasgym.com` did not resolve from the GitHub-hosted runner during the initial probe; do not assume the domain is ready until DNS is fixed or the exact `onrender.com` URL is used.
 
 ## Network and environment cautions
 

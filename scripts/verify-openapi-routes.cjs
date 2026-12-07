@@ -141,6 +141,8 @@ for (const key of paginatedRoutes) {
     'get /payments': 'PaymentPageResponse',
     'get /invoices': 'InvoicePageResponse',
     'get /cash-sessions': 'CashSessionPageResponse',
+    'get /leads': 'LeadPageResponse',
+    'get /check-ins': 'CheckInPageResponse',
   };
   const expectedPageSchema = expectedPageSchemas[key] || 'PageResult';
   if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {

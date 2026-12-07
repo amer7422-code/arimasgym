@@ -1,6 +1,6 @@
 # ARIMAS GYM — Event and Audit Catalog
 
-**Document ID:** DOC-009 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`
+**Document ID:** DOC-009 · **Baseline:** `main @ e485ec184bb88a5d1f67be11a41bfff09d60f03a`
 
 ## 1. Audit records are not integration events
 
@@ -67,19 +67,70 @@ When EVT-002 is approved, use a versioned envelope containing:
 
 **Required guarantees:** outbox insert in the same transaction as source mutation; safe claim/dispatch; bounded retry/backoff; consumer idempotency; visible dead-letter and operator replay; retention/cleanup; metrics and alerting. Never treat notification delivery as proof of payment or access.
 
-## 6. Proposed event taxonomy — NOT PUBLISHED
 
-| Proposed event | Source transaction | Potential consumers |
+## 6. Versioned domain-event contracts — DEFINED, NOT IMPLEMENTED
+
+The following are the approved candidate contracts for EVT-002 implementation. They describe the event that a future transactional outbox may publish; **none of these messages is currently emitted, queued or delivered**. Producer names refer to the existing transaction-owning service, not to an active event publisher.
+
+### Common envelope (schema version 1)
+
+| Field | Type | Rule |
 |---|---|---|
-| `identity.staff.created` | User + assignments + audit | Admin notifications |
-| `member.created`, `member.transferred` | Member + audit | CRM/report projections |
-| `crm.lead.converted` | Lead + Member + audit | Follow-up automation |
-| `membership.subscription.sold/frozen/unfrozen/cancelled` | Subscription + finance effects + audit | Member app/reminders |
-| `finance.payment.collected/refunded` | Payment + journal + audit | Receipts/reconciliation |
-| `finance.payment.allocated/allocation.reversed` | Allocation + invoice/payment state | Statements |
-| `finance.invoice.issued/credit-note.issued` | Immutable document + journal + audit | Customer documents |
-| `access.decision.recorded` | AccessDecision + nonce | Occupancy/device projections |
-| `cash.session.closed` | CashSession + journal + audit | Finance reports |
+| eventId | UUID | Globally unique; immutable; primary delivery idempotency key |
+| eventType | namespaced string | Stable lowercase domain name from the catalog below |
+| schemaVersion | integer | Starts at 1; incompatible payload change requires a new version |
+| occurredAt | UTC timestamp | Time of source transaction commit, not dispatch time |
+| aggregateType / aggregateId | string / UUID | Aggregate whose lifecycle changed |
+| aggregateVersion | integer | Monotonic per aggregate; enables stale/out-of-order detection |
+| branchId | UUID or null | Operational branch; null only for organization-wide events |
+| actorUserId / actorRoles | UUID or string array | Actor snapshot; nullable for system-originated changes |
+| correlationId / causationId | string or null | Request/workflow correlation and triggering event reference |
+| currency | ISO 4217 code or null | Required for money-bearing events; never infer from current branch settings |
+| payload | versioned object | IDs, state transition and minimal metadata only; no credentials or unnecessary PII |
 
-Names above are proposals only. No consumer may depend on them until EVT-001 approves schema, ownership, privacy, ordering and replay semantics. Do not add `tenant_id`; SaaS control plane remains separate.
+### Event catalog
 
+| Event type | Producer transaction | Aggregate | Minimal payload | Candidate consumers | Idempotency / ordering |
+|---|---|---|---|---|---|
+| identity.staff.created | OrgService staff creation + audit | user | userId, assignmentIds, branchIds | Admin alerts, HR projection | eventId; per-user sequence |
+| identity.staff.assignments_changed | OrgService assignment replacement + audit | user | userId, addedAssignments, removedAssignments | Permission cache invalidation, HR projection | eventId; per-user sequence |
+| member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
+| member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
+| member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |
+| crm.lead.converted | LeadsService.convert transaction | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence |
+| membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence |
+| membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence |
+| membership.subscription.unfrozen | SubscriptionsService unfreeze + audit | subscription | subscriptionId, memberId, branchId, effectiveEndDate | Member app, access projection | eventId; per-subscription sequence |
+| membership.subscription.cancelled | SubscriptionsService cancel + audit | subscription | subscriptionId, memberId, branchId, reasonCode | Member app, access projection | eventId; per-subscription sequence |
+| finance.payment.collected | FinanceService payment + journal + allocation effects + audit | payment | paymentId, memberId, branchId, amount, currency, method | Receipt delivery, reconciliation | eventId; per-payment sequence |
+| finance.payment.refunded | FinanceService refund + reversing journal + audit | payment | refundPaymentId, originalPaymentId, memberId, branchId, amount, currency | Receipt delivery, reconciliation | eventId; per-original-payment sequence |
+| finance.payment.allocation_created | InvoicesService allocation + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence |
+| finance.payment.allocation_reversed | InvoicesService allocation reversal + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence |
+| finance.invoice.issued | InvoicesService immutable invoice + journal + audit | invoice | invoiceId, invoiceNo, memberId, branchId, total, currency | Invoice delivery, reporting | eventId; per-invoice sequence |
+| finance.credit_note.issued | InvoicesService credit note + reversing journal + audit | credit_note | creditNoteId, invoiceId, total, currency | Invoice delivery, reconciliation | eventId; per-invoice sequence |
+| operations.access_decision.recorded | AttendanceService persisted AccessDecision | access_decision | decisionId, branchId, memberId, subscriptionId, result, reason, method | Occupancy/device projection, access analytics | eventId; per-decision sequence; do not retry an access decision itself |
+| finance.cash_session.closed | FinanceService close session + reconciliation effects + audit | cash_session | cashSessionId, branchId, countedCash, expectedCash, difference, currency | Daily reconciliation, manager alert | eventId; per-session sequence |
+
+### Delivery and retry contract (for EVT-002)
+
+- The outbox row is inserted in the **same database transaction** as the source mutation and audit row. If the transaction rolls back, the event does not exist.
+- Dispatch is at-least-once. A successful external acknowledgement marks delivery; timeouts and retryable failures may cause redelivery.
+- Use bounded exponential backoff with jitter, a maximum attempt count, a visible dead-letter state and an operator-controlled replay. Replay keeps the original eventId.
+- Every consumer has an inbox/deduplication key on (consumerName, eventId); applying a duplicate must be a no-op.
+- Preserve per-aggregate order using aggregateVersion. Do not promise global ordering across branches or aggregates.
+- A consumer must validate schemaVersion and eventType, reject unsupported major payload versions, and never infer currency or branch from mutable current records.
+- Notification consumers are best-effort side effects. Message delivery is never proof of payment, subscription activation or access authorization.
+- PII policy: event payloads contain stable IDs and minimal state, not full names, phone numbers, DOB, passwords, OTPs, tokens, raw requests or payment credentials. Consumers fetch authorized current details through application services.
+- Retention, encryption, access to dead-letter payloads and cleanup must be designed before enabling external consumers.
+
+### Source-of-truth boundaries
+
+- The relational database and existing domain services remain authoritative; event consumers are projections/side effects only.
+- Ledger entries are still written only through LedgerService. An event cannot post or amend money.
+- Access decisions are made synchronously by the backend. Event delivery cannot grant or revoke access.
+- AuditLog remains append-only accountability history and is not repurposed as an outbox.
+- Do not add tenant_id. SaaS control-plane events belong to a separate future integration boundary.
+
+## 7. Proposed event taxonomy — NOT PUBLISHED
+
+Names and consumers above are contracts proposed for the future outbox, not currently published runtime events. No consumer may depend on them until EVT-002 implements the transactional guarantees and CI validates the payload schemas.

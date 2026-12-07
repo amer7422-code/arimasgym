@@ -10,6 +10,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
+import type { CheckInPageResponse, CheckInResponse } from './attendance.response';
 
 export const DUPLICATE_WINDOW_MS = 2 * 60_000;
 
@@ -52,7 +53,7 @@ export class AttendanceService {
   }
 
   // Every attempt is recorded, allowed or denied, with its reason (R-5).
-  async checkIn(staff: StaffContext, req: CheckInRequest) {
+  async checkIn(staff: StaffContext, req: CheckInRequest): Promise<CheckInResponse> {
     assertBranch(staff, req.branchId);
     const given = [req.memberId, req.memberNo, req.qrToken].filter((v) => v !== undefined).length;
     if (given !== 1) throw new BadRequestException('Give exactly one of memberId, memberNo or qrToken');
@@ -140,7 +141,7 @@ export class AttendanceService {
     });
   }
 
-  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}) {
+  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}): Promise<CheckInPageResponse> {
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
     const day = date ?? todayIn(branch.timezone);
@@ -181,7 +182,7 @@ export class AttendanceService {
       balanceCurrency: string;
       subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
     } | null,
-  ) {
+  ): CheckInResponse {
     return {
       decisionId: d.id,
       result: d.result,

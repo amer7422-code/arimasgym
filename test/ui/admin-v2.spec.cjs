@@ -142,7 +142,7 @@ test('late reception history from a previous owner branch cannot replace the new
     const url = new URL(route.request().url());
     const branchId = url.searchParams.get('branchId');
     branchRequests.push(branchId);
-    if (branchId === 'branch-1') await new Promise((resolve) => setTimeout(resolve, 350));
+    if (branchId === 'branch-1') await page.waitForTimeout(350);
     return route.fulfill({
       status: 200,
       contentType: 'application/json',

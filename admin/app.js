@@ -26,6 +26,10 @@
   const money = (v) => h('span', { class: 'num' }, Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const fmtTime = (iso) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
   const today = () => new Date().toLocaleDateString('en-CA');
+  // Phone numbers are left-to-right; isolate them so the RTL layout does not move the leading '+'.
+  const phoneText = (phone) => h('bdi', { dir: 'ltr' }, phone || '—');
+  const whoName = () => (state.me.fullName ? state.me.fullName : phoneText(state.me.phone));
+
   // Permissions are per branch: with a branch selected, only what is held in that branch (or in every branch).
   const can = (p) => {
     if (!state.me) return false;
@@ -194,14 +198,14 @@
     if (state.me.mustChangePassword) {
       $('#login-view').hidden = true;
       $('#app-view').hidden = false;
-      $('#who').textContent = `${state.me.fullName || state.me.phone} · تغيير كلمة المرور مطلوب`;
+      $('#who').replaceChildren(whoName(), ' · تغيير كلمة المرور مطلوب');
       renderPasswordChange(true);
       return;
     }
     $('#branch-select').parentElement.hidden = false;
     $('#change-password').hidden = false;
     state.branches = await api('GET', '/branches');
-    $('#who').textContent = `${state.me.fullName || state.me.phone} · ${state.me.roles.join('، ')}`;
+    $('#who').replaceChildren(whoName(), ` · ${state.me.roles.join('، ')}`);
     const sel = $('#branch-select');
     sel.replaceChildren(...state.branches.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)));
     const saved = localStorage.getItem(BRANCH_KEY);
@@ -333,7 +337,7 @@
       const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
         h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
-          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, m.phone), h('td', {}, m.homeBranch.code)))))
+          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, phoneText(m.phone)), h('td', {}, m.homeBranch.code)))))
         : h('p', { class: 'muted' }, currentQuery ? 'لا توجد نتائج مطابقة للبحث' : 'لا يوجد أعضاء مسجلون في هذا الفرع بعد');
       const pager = h('div', { class: 'row' },
         h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages}`),
@@ -379,7 +383,7 @@
       const statement = h('div');
       detail.replaceChildren(h('div', { class: 'card stack' },
         h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, m.phone), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ` ${m.balanceCurrency}`),
+        h('p', {}, h('span', { class: 'num' }, phoneText(m.phone)), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ` ${m.balanceCurrency}`),
         h('div', { class: 'row' },
           can('member.write') ? h('button', { type: 'button', class: 'ghost', onclick: () => editMember(m) }, 'تعديل بيانات العضو') : null,
           can('member.write') && state.branches.length > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => transferMember(m) }, 'نقل إلى فرع آخر') : null),
@@ -508,7 +512,7 @@
       const table = data.items.length ? h('table', {},
         h('thead', {}, h('tr', {}, h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'المصدر'), h('th', {}, 'الحالة'), h('th', {}, 'المتابعة القادمة'), h('th', {}, ''))),
         h('tbody', {}, data.items.map((l) => h('tr', {},
-          h('td', {}, l.fullName), h('td', { class: 'num' }, l.phone), h('td', {}, l.source || '—'), h('td', {}, statusText[l.status] || l.status),
+          h('td', {}, l.fullName), h('td', { class: 'num' }, phoneText(l.phone)), h('td', {}, l.source || '—'), h('td', {}, statusText[l.status] || l.status),
           h('td', {}, l.nextFollowUpAt ? fmtTime(l.nextFollowUpAt) : '—'),
           h('td', {}, l.status === 'CONVERTED' || l.status === 'LOST' ? '' : [
             h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
@@ -711,7 +715,7 @@
           h('h3', {}, 'بيانات العميل'),
           h('p', {}, `رقم العضوية: ${invoice.member.memberNo}`),
           h('p', {}, `الاسم: ${invoice.member.fullName}`),
-          h('p', {}, `الهاتف: ${invoice.member.phone || '—'}`)),
+          h('p', {}, 'الهاتف: ', phoneText(invoice.member.phone))),
         h('h3', {}, 'تفاصيل الفاتورة'),
         h('table', {},
           h('thead', {}, h('tr', {}, h('th', {}, '#'), h('th', {}, 'الوصف'), h('th', {}, 'الكمية'), h('th', {}, 'سعر الوحدة'), h('th', {}, 'الخصم'), h('th', {}, 'الإجمالي'))),
@@ -875,7 +879,7 @@
 
       const expiringRows = expiring.map((e) => h('tr', {},
         h('td', {}, `${e.member.memberNo} ${e.member.fullName}`),
-        h('td', { class: 'num' }, e.member.phone),
+        h('td', { class: 'num' }, phoneText(e.member.phone)),
         h('td', {}, e.plan),
         h('td', { class: 'num' }, e.endDate)));
       const expiringCard = h('div', { class: 'card' },
@@ -884,7 +888,7 @@
 
       const debtorRows = debtors.map((d) => h('tr', {},
         h('td', {}, d.member ? `${d.member.memberNo} ${d.member.fullName}` : ''),
-        h('td', { class: 'num' }, d.member ? d.member.phone : ''),
+        h('td', { class: 'num' }, d.member ? phoneText(d.member.phone) : ''),
         h('td', {}, money(d.balance))));
       const debtorCard = h('div', { class: 'card' },
         h('h2', {}, 'مبالغ مستحقة'),
@@ -987,7 +991,7 @@
           } },
             h('label', {}, 'اسم الفرع', h('input', { name: 'name', value: b.name, required: true, minLength: 2, maxLength: 100 })),
             h('label', {}, 'العنوان', h('input', { name: 'address', value: b.address || '', maxLength: 300 })),
-            h('label', {}, 'الهاتف', h('input', { name: 'phone', value: b.phone || '', maxLength: 30 })),
+            h('label', {}, 'الهاتف', h('input', { name: 'phone', value: b.phone || '', maxLength: 30, dir: 'ltr' })),
             h('label', {}, 'الحالة', h('select', { name: 'isActive' },
               h('option', { value: 'true', selected: b.isActive }, 'مفعّل'),
               h('option', { value: 'false', selected: !b.isActive }, 'معطّل'))),
@@ -1041,7 +1045,7 @@
       const roles = state.me.roles.includes('OWNER') ? ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'] : ['RECEPTIONIST', 'TRAINER', 'KIOSK'];
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الموظفون'),
         h('table', {}, h('tbody', {}, staff.map((u) => h('tr', {},
-          h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, u.phone),
+          h('td', {}, u.fullName || '—'), h('td', { class: 'num' }, phoneText(u.phone)),
           h('td', {}, u.staffAssignments.map((a) => `${a.role} (${a.branch ? a.branch.code : 'كل الفروع'})`).join('، ')),
           h('td', {}, u.status === 'ACTIVE' ? 'نشط' : 'معطّل'),
           h('td', {},
@@ -1081,7 +1085,7 @@
       });
     } },
       h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true, value: u.fullName || '' })),
-      h('label', {}, 'الهاتف (بالصيغة الدولية)', h('input', { name: 'phone', required: true, value: u.phone, placeholder: '+249…' })),
+      h('label', {}, 'الهاتف (بالصيغة الدولية)', h('input', { name: 'phone', required: true, value: u.phone, placeholder: '+249…', dir: 'ltr' })),
       h('label', {}, 'البريد (اختياري)', h('input', { name: 'email', type: 'email', value: u.email || '' })),
       h('button', { type: 'submit' }, 'حفظ البيانات'));
 
@@ -1159,7 +1163,7 @@
     }
 
     view.replaceChildren(h('div', { class: 'stack' },
-      h('div', { class: 'row' }, h('h2', {}, `تعديل: ${u.fullName || u.phone}`), back),
+      h('div', { class: 'row' }, h('h2', {}, 'تعديل: ', u.fullName || phoneText(u.phone)), back),
       section('البيانات', profile, self ? 'لتغيير كلمة مرورك استخدم زر «كلمة المرور» في الأعلى.' : null),
       roleSection, passwordSection));
   }

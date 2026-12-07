@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8` (reconciled against current main on 2026-12-07)  
+**Baseline:** `main @ af0a1565a0797d948f62e18da66b7c004c0dea25` (reconciled against current main on 2026-12-07)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -606,21 +606,18 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Acceptance:** current schema is distinguished from proposed schema; database constraints and lifecycle rules are documented from Prisma and SQL migration sources.
 
 ## DOC-006 — End-to-End Workflow Catalog
-**Priority:** P1 · **Status:** PARTIAL candidate content in PR #6, not in main  
-**Dependencies:** DOC-002, DOC-004  
-**Files:** `docs/END-TO-END-WORKFLOWS.md`  
-**APIs/UI:** new-member, sale, renewal, payment, refund, access, booking, POS, stock receiving, employee payroll workflows as each is implemented  
-**Tests:** each implemented workflow links to E2E test names; failure paths are included  
-**Acceptance:** every critical workflow shows actor, preconditions, steps, APIs, DB effects, ledger effects, events, permissions and expected outcome.
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/END-TO-END-WORKFLOWS.md` documents 11 current workflows: staff authentication, member create/edit/transfer, lead conversion, plan/subscription sale and lifecycle, payment/allocation/refund, cash sessions, access/QR, member OTP API, reports/import/audit. Each includes actor, preconditions, API, permission, state/model, ledger/access/audit effects, failure paths, UI and test evidence. Future scheduling/POS/stock/HR/device/notification/mobile workflows remain explicitly planned.
+**Dependencies:** DOC-002, DOC-004, DOC-005
+**Files:** `docs/END-TO-END-WORKFLOWS.md`
+**Tests:** links to current E2E, audit, auth and browser suites; no unimplemented workflow is represented as tested.
+**Acceptance:** implemented workflows show actor, preconditions, APIs, data/ledger/access effects, permission, failure paths and tests; future workflows are clearly separated.
 
 ## DOC-007 — Requirements Traceability Matrix
-**Priority:** P1 · **Status:** PARTIAL candidate content in PR #6, not in main  
-**Dependencies:** DOC-002 through DOC-006  
-**Files:** `docs/REQUIREMENTS-TRACEABILITY.md`  
-**APIs/UI:** trace every requirement to API, screen/action and permission  
-**Tests:** automated or reviewable link checks; orphan requirement and orphan endpoint review  
-**Acceptance:** no critical requirement is orphaned; missing tests or UI/API links remain visibly OPEN rather than being marked complete.
-
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/REQUIREMENTS-TRACEABILITY.md` traces all 50 catalog features to current API operations, permission/audience, models, screen/action and test suites. Implemented/partial features are distinguished from planned or decision-required features; missing mobile/provider/device/finance UI layers remain visible.
+**Dependencies:** DOC-002 through DOC-006
+**Files:** `docs/REQUIREMENTS-TRACEABILITY.md`
+**Tests:** reviewable orphan requirement/endpoint and coverage-gap rules; named test suites linked for current features.
+**Acceptance:** no critical requirement is silently orphaned; missing tests or UI/API links remain visibly OPEN/PLANNED rather than being marked complete.
 
 # 2. Initial execution sequence
 

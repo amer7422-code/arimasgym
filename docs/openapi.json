@@ -12176,8 +12176,7 @@
             "type": "boolean"
           },
           "ok": {
-            "type": "boolean",
-            "const": true
+            "type": "boolean"
           },
           "imported": {
             "type": "integer",

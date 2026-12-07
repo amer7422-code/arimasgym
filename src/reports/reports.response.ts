@@ -1,0 +1,49 @@
+export interface CurrencyCollectionSummary {
+  net: string;
+  byMethod: Record<string, string>;
+}
+
+export interface ReportSummaryBranch {
+  branch: {
+    id: string;
+    code: string;
+    name: string;
+    currency: string;
+  };
+  /** Legacy scalar amount, explicitly denominated in the branch home currency. */
+  revenueCurrency: string;
+  revenue: string;
+  /** Authoritative revenue totals grouped by journal-entry currency. */
+  revenueByCurrency: Record<string, string>;
+  /** Legacy scalar amount, explicitly denominated in the branch home currency. */
+  collectionsCurrency: string;
+  collectionsNet: string;
+  collectionsByMethod: Record<string, string>;
+  /** Authoritative payment collections grouped by payment currency. */
+  collectionsByCurrency: Record<string, CurrencyCollectionSummary>;
+  checkInsAllowed: number;
+  checkInsDenied: number;
+  newMembers: number;
+  newSubscriptions: number;
+}
+
+export interface ReportSummaryTotal {
+  /** Present only when all included branches share one home currency. */
+  currency: string;
+  revenue: string;
+  revenueByCurrency: Record<string, string>;
+  collectionsNet: string;
+  collectionsByCurrency: Record<string, CurrencyCollectionSummary>;
+  checkInsAllowed: number;
+  checkInsDenied: number;
+  newMembers: number;
+  newSubscriptions: number;
+}
+
+export interface ReportSummaryResponse {
+  from: string;
+  to: string;
+  branches: ReportSummaryBranch[];
+  /** Null when branch home currencies differ; currency buckets remain per branch. */
+  total: ReportSummaryTotal | null;
+}

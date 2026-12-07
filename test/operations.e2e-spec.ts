@@ -626,6 +626,29 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '1.00' }).expect(409);
     });
 
+    it('the database refuses edits and deletes of posted payments and closed drawers', async () => {
+      await expect(prisma.$executeRawUnsafe(`UPDATE payments SET amount = amount + 1 WHERE id = '${ids.pay1}'`)).rejects.toThrow(/append-only/);
+      await expect(prisma.$executeRawUnsafe(`UPDATE payments SET note = 'edited' WHERE id = '${ids.pay1}'`)).rejects.toThrow(/append-only/);
+      await expect(prisma.$executeRawUnsafe(`DELETE FROM payments WHERE id = '${ids.pay1}'`)).rejects.toThrow(/append-only/);
+      await expect(prisma.$executeRawUnsafe(`UPDATE cash_sessions SET counted_cash = 11000 WHERE id = '${ids.session1}'`)).rejects.toThrow(/closed session cannot change/);
+      await expect(prisma.$executeRawUnsafe(`UPDATE cash_sessions SET closed_at = NULL, open_marker = 'OPEN' WHERE id = '${ids.session1}'`)).rejects.toThrow(/closed session cannot change/);
+      await expect(prisma.$executeRawUnsafe(`DELETE FROM cash_sessions WHERE id = '${ids.session1}'`)).rejects.toThrow(/never deleted/);
+    });
+
+    it('an open drawer can only change by a complete, consistent close', async () => {
+      const open = await prisma.cashSession.findFirstOrThrow({ where: { closedAt: null } });
+      await expect(prisma.$executeRawUnsafe(`UPDATE cash_sessions SET opening_float = opening_float + 1 WHERE id = '${open.id}'`)).rejects.toThrow(/opening data cannot change/);
+      await expect(prisma.$executeRawUnsafe(`UPDATE cash_sessions SET closing_note = 'x' WHERE id = '${open.id}'`)).rejects.toThrow(/complete close/);
+      await expect(
+        prisma.$executeRawUnsafe(
+          `UPDATE cash_sessions SET open_marker = NULL, expected_cash = 10, counted_cash = 10, difference = 5, closed_by_id = opened_by_id, closed_at = now() WHERE id = '${open.id}'`,
+        ),
+      ).rejects.toThrow(/difference must equal/);
+      const unchanged = await prisma.cashSession.findUniqueOrThrow({ where: { id: open.id } });
+      expect(unchanged.closedAt).toBeNull();
+      expect(unchanged.openMarker).toBe('OPEN');
+    });
+
     it('the database refuses edits, deletes and unbalanced entries in the journal', async () => {
       await expect(prisma.$executeRawUnsafe(`UPDATE journal_lines SET debit = debit + 1 WHERE debit > 0`)).rejects.toThrow(/append-only/);
       await expect(prisma.$executeRawUnsafe(`DELETE FROM journal_entries`)).rejects.toThrow(/append-only/);

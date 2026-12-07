@@ -5,6 +5,7 @@ import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate 
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { CurrencyCollectionSummary, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal } from './reports.response';
 
 
 // Branch reports and the whole-gym report come from the same queries over the
@@ -24,10 +25,10 @@ export class ReportsService {
 
   // from/to are inclusive calendar dates; timestamps are compared in UTC
   // with a margin and then the branch-local day is applied per branch.
-  async summary(staff: StaffContext, from: string, to: string, branchId?: string) {
+  async summary(staff: StaffContext, from: string, to: string, branchId?: string): Promise<ReportSummaryResponse> {
     if (!isDateString(from) || !isDateString(to) || from > to) throw new BadRequestException('from/to must be dates with from <= to');
     const branches = await this.branches(staff, branchId);
-    const rows = [];
+    const rows: ReportSummaryBranch[] = [];
     for (const b of branches) {
       const offsetStart = localMidnightUtc(from, b.timezone);
       const offsetEnd = localMidnightUtc(addDays(to, 1), b.timezone);
@@ -67,7 +68,7 @@ export class ReportsService {
         bucket.byMethod[c.method] = (bucket.byMethod[c.method] ?? ZERO).plus(signed);
         bucket.net = bucket.net.plus(signed);
       }
-      const collectionsByCurrency = Object.fromEntries(
+      const collectionsByCurrency: Record<string, CurrencyCollectionSummary> = Object.fromEntries(
         Object.entries(collectionBuckets).map(([currency, bucket]) => [
           currency,
           { net: fmt(bucket.net), byMethod: Object.fromEntries(Object.entries(bucket.byMethod).map(([method, amount]) => [method, fmt(amount)])) },
@@ -105,14 +106,14 @@ export class ReportsService {
       }
     }
     const revenueTotals = Object.fromEntries(Object.entries(revenueByCurrency).map(([currency, amount]) => [currency, fmt(amount)]));
-    const collectionTotals = Object.fromEntries(Object.entries(collectionsByCurrency).map(([currency, bucket]) => [
+    const collectionTotals: Record<string, CurrencyCollectionSummary> = Object.fromEntries(Object.entries(collectionsByCurrency).map(([currency, bucket]) => [
       currency,
       { net: fmt(bucket.net), byMethod: Object.fromEntries(Object.entries(bucket.byMethod).map(([method, amount]) => [method, fmt(amount)])) },
     ]));
-    const total =
+    const total: ReportSummaryTotal | null =
       currencies.length === 1
         ? {
-            currency: currencies[0],
+            currency: currencies[0]!,
             revenue: fmt(rows.reduce((s, r) => s.plus(r.revenue), ZERO)),
             revenueByCurrency: revenueTotals,
             collectionsNet: fmt(rows.reduce((s, r) => s.plus(r.collectionsNet), ZERO)),

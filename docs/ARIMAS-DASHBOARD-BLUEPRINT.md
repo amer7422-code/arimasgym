@@ -391,7 +391,7 @@ How the decision is carried out:
    - tab-by-tab retirement rules;
    - the legacy freeze.
 2. `/admin/` stays the approved operations dashboard until each of its tabs passes its retirement gate.
-   - On baseline `main @ 72f591e`, 54 of its 62 operations exist only in the legacy console, including all money-changing operations. UI-05A exists only in draft PR #99 until merged.
+   - On baseline `main @ 72f591e`, 53 of its 61 operations exist only in the legacy console, including all money-changing operations. UI-05A exists only in draft PR #99 until merged.
    - Removing it earlier would stop the front desk from selling and collecting.
 3. Retirement is progressive. When a tab's React version is accepted, the legacy tab is removed in the same release. This is not deferred to the end, so the two dashboards never offer the same write action for long.
 
@@ -418,8 +418,8 @@ How the decision is carried out:
 | التقارير (Reports) | 4 | UI-05 / UI-07 | not started |
 | سجل التدقيق (Audit) | 1 | UI-08 | not started |
 | استيراد (Import) | 1 | UI-08 | not started |
-| الإدارة (Branches, hours, plans, branch prices, staff) | 20 | UI-08 | not started |
-| **Total** | **62** | | **8 done on main · 54 not started** (UI-05A is draft-only, not in main) |
+| الإدارة (Branches, hours, plans, branch prices, staff) | 19 | UI-08 | not started |
+| **Total** | **61** | | **8 done on main · 53 not started** (UI-05A is draft-only, not in main) |
 
 Section 6 lists every operation. Ten of them change money or subscription state.
 
@@ -462,7 +462,7 @@ When the last tab is retired:
 
 ## 6. Operation tracker
 
-Baseline `origin/main @ 72f591e`: 62 distinct console operations; 8 done on main (6 session + 2 reception), 54 not started. UI-05A is being developed in draft PR #99 and is not counted as complete.
+Baseline `origin/main @ 72f591e`: 61 distinct console operations; 8 done on main (6 session + 2 reception), 53 not started. UI-05A is being developed in draft PR #99 and is not counted as complete.
 
 ### session (6 operations) - target UI-03 - in /admin-v2/ on main
 
@@ -551,7 +551,7 @@ Baseline `origin/main @ 72f591e`: 62 distinct console operations; 8 done on main
 |---|---|---|---|---|
 | POST | `/imports/members` |  | `renderImport` | [ ] |
 
-### admin (20 operations) - target UI-08 - not started
+### admin (19 operations) - target UI-08 - not started
 
 | Method | Path | Money or subscription state | Legacy function | React |
 |---|---|---|---|---|
@@ -568,7 +568,6 @@ Baseline `origin/main @ 72f591e`: 62 distinct console operations; 8 done on main
 | POST | `/branches/{id}/closures` |  | `renderBranchSchedule` | [ ] |
 | POST | `/plans` |  | `renderAdmin` | [ ] |
 | POST | `/staff` |  | `staffForm` | [ ] |
-| POST | `/staff/{id}/${u.status === ` |  | `renderAdmin` | [ ] |
 | POST | `/staff/{id}/disable` |  | `renderAdmin` | [ ] |
 | POST | `/staff/{id}/enable` |  | `renderAdmin` | [ ] |
 | POST | `/staff/{id}/password` |  | `staffEditor` | [ ] |
@@ -584,7 +583,7 @@ The tracker is generated from code, so it can be re-checked at any commit:
 node scripts/audit/ui00-extract.cjs origin/main && node scripts/audit/ui00-join.cjs
 ```
 
-Then group `/tmp/ui00.json` calls by legacy function, as in the table above. The audit scripts were introduced in PR #91 (`scripts/audit/`). If the generator output contains a malformed route (the current staff status row), mark it for source reconciliation rather than guessing an endpoint.
+Then group `/tmp/ui00.json` calls by legacy function, as in the table above. The audit scripts were introduced in PR #91 (`scripts/audit/`). The generator previously emitted a malformed duplicate staff-status row from a dynamic template literal; it has been excluded here because the concrete `/enable` and `/disable` operations are already listed separately. Fix the extractor before regenerating this tracker.
 
 Update the React column in the PR that ships each tab. Keep this tracker synchronized with the current main baseline and identify draft-only progress separately.
 

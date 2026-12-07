@@ -151,7 +151,7 @@ function LoginScreen() {
 }
 
 function BranchSelectionScreen() {
-  const { branches, message, selectBranch } = useAuth();
+  const { branches, message, selectBranch, logout } = useAuth();
   const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
 
   return (
@@ -165,15 +165,26 @@ function BranchSelectionScreen() {
           <h1 className="text-2xl font-extrabold text-slate-950">اختر فرع العمل</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500">اختر أحد الفروع المصرح بها لحسابك. سيظل اختيارك ثابتًا خلال هذه الجلسة.</p>
         </div>
-        <label className="block space-y-2">
-          <span className="text-sm font-semibold text-slate-700">الفرع</span>
-          <select className="form-control" onChange={(event) => setBranchId(event.target.value)} value={branchId}>
-            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}
-          </select>
-        </label>
-        {message && <p className="mt-4 text-sm text-rose-700" role="alert">{message}</p>}
-        <button className="primary-button mt-6 w-full" disabled={!branchId} onClick={() => selectBranch(branchId)} type="button">
-          متابعة إلى النظام <ArrowLeft className="h-4 w-4" />
+        {branches.length > 0 ? (
+          <>
+            <label className="block space-y-2">
+              <span className="text-sm font-semibold text-slate-700">الفرع</span>
+              <select className="form-control" onChange={(event) => setBranchId(event.target.value)} value={branchId}>
+                {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}
+              </select>
+            </label>
+            {message && <p className="mt-4 text-sm text-rose-700" role="alert">{message}</p>}
+            <button className="primary-button mt-6 w-full" disabled={!branchId} onClick={() => selectBranch(branchId)} type="button">
+              متابعة إلى النظام <ArrowLeft className="h-4 w-4" />
+            </button>
+          </>
+        ) : (
+          <p className="rounded-xl bg-rose-50 p-4 text-sm leading-7 text-rose-700" role="alert">
+            لا يوجد فرع متاح لهذا الحساب. تواصل مع مالك النظام لتفعيل تعيينك إلى فرع.
+          </p>
+        )}
+        <button className="mt-4 w-full rounded-xl px-4 py-3 text-sm font-semibold text-slate-600 hover:bg-slate-50" onClick={logout} type="button">
+          تسجيل الخروج
         </button>
       </section>
     </main>
@@ -186,7 +197,7 @@ function PasswordChangeScreen() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (newPassword !== confirmation) return;
     await changePassword({ currentPassword, newPassword });

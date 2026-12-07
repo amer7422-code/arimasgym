@@ -66,6 +66,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState('');
   const [salePrice, setSalePrice] = useState('');
+  const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -99,6 +100,8 @@ export default function SubscriptionsPanel(props: Props) {
     saleDone: isArabic ? 'تم تسجيل الاشتراك. تم تحديث ملف العضو.' : 'Subscription recorded. Member profile refreshed.',
     actionDone: isArabic ? 'تم تحديث حالة الاشتراك.' : 'Subscription state updated.',
     retry: isArabic ? 'إعادة تحميل الخطط' : 'Reload plans',
+    refreshFailed: isArabic ? 'تم تسجيل البيع، لكن تعذر تحديث ملف العضو. أعد المحاولة لتحديث البيانات دون تسجيل بيع جديد.' : 'The sale was recorded, but the member profile could not be refreshed. Retry the refresh without creating another sale.',
+    retryProfile: isArabic ? 'إعادة تحديث ملف العضو' : 'Retry member profile refresh',
   };
 
   useEffect(() => {
@@ -127,7 +130,7 @@ export default function SubscriptionsPanel(props: Props) {
 
   async function sell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!branchId || !planId || memberStatus !== 'ACTIVE') return;
+    if (!branchId || !planId || memberStatus !== 'ACTIVE' || saleNeedsRefresh) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -136,19 +139,40 @@ export default function SubscriptionsPanel(props: Props) {
     const previousSale = saleKey.current;
     const key = previousSale?.signature === signature ? previousSale.key : crypto.randomUUID();
     saleKey.current = { signature, key };
+    let saleCommitted = false;
     try {
       await apiRequest('/subscriptions', {
         method: 'POST',
         body: saleBody,
         headers: { 'Idempotency-Key': key },
       });
+      saleCommitted = true;
+      setSaleNeedsRefresh(true);
+      setNotice(words.saleDone);
+      await onChanged();
       saleKey.current = null;
+      setSaleNeedsRefresh(false);
+      setStartDate('');
+      setSalePrice('');
+    } catch (saleError) {
+      setError(saleCommitted ? words.refreshFailed : messageOf(saleError, isArabic ? 'تعذر تسجيل الاشتراك.' : 'Could not sell subscription.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryProfileRefresh() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onChanged();
+      saleKey.current = null;
+      setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
       setNotice(words.saleDone);
-      await onChanged();
-    } catch (saleError) {
-      setError(messageOf(saleError, isArabic ? 'تعذر تسجيل الاشتراك.' : 'Could not sell subscription.'));
+    } catch {
+      setError(words.refreshFailed);
     } finally {
       setBusy(false);
     }
@@ -227,18 +251,19 @@ export default function SubscriptionsPanel(props: Props) {
             <>
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold">{words.plan}</span>
-                <select className="form-control" onChange={(event) => { setPlanId(event.target.value); setSalePrice(''); }} required value={planId}>
+                <select className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => { setPlanId(event.target.value); setSalePrice(''); }} required value={planId}>
                   <option value="">{words.choosePlan}</option>
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {formatCurrency(plan.priceAtBranch!.price, plan.priceAtBranch!.currency, locale)}</option>)}
                 </select>
               </label>
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold">{words.startDate}</span>
-                <input className="form-control" onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
+                <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
-              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
-              <button className="primary-button" disabled={busy || !planId} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+              {saleNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryProfileRefresh()} type="button">{words.retryProfile}</button>}
+              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
           )}
         </form>

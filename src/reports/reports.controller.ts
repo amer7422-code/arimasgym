@@ -6,7 +6,7 @@ import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-sco
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
-import type { ReportSummaryResponse } from './reports.response';
+import type { DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
 
 class SummaryQuery {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
@@ -40,17 +40,17 @@ export class ReportsController {
   }
 
   @Get('expiring')
-  expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery) {
+  expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery): Promise<ExpiringSubscriptionReportRow[]> {
     return this.reports.expiring(staff, q.days ?? 7, q.branchId);
   }
 
   @Get('debtors')
-  debtors(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery) {
+  debtors(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery): Promise<DebtorReportRow[]> {
     return this.reports.debtors(staff, q.branchId);
   }
 
   @Get('trial-balance')
-  trialBalance(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery) {
+  trialBalance(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery): Promise<TrialBalanceReportRow[]> {
     return this.reports.trialBalance(staff, q.branchId);
   }
 }

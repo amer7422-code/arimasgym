@@ -140,6 +140,18 @@ for (const key of paginatedRoutes) {
     errors.push(key + ': success response must reference PageResult');
   }
 }
+const typedReportResponses = {
+  '/reports/expiring': 'ExpiringSubscriptionReportRow',
+  '/reports/debtors': 'DebtorReportRow',
+  '/reports/trial-balance': 'TrialBalanceReportRow',
+};
+for (const [routePath, schemaName] of Object.entries(typedReportResponses)) {
+  const responseSchema = spec.paths?.[routePath]?.get?.responses?.['200']?.content?.['application/json']?.schema;
+  if (responseSchema?.type !== 'array' || responseSchema?.items?.$ref !== '#/components/schemas/' + schemaName) {
+    errors.push('GET ' + routePath + ': success response must be an array of ' + schemaName);
+  }
+  if (!spec.components?.schemas?.[schemaName]) errors.push(schemaName + ': response schema is missing');
+}
 const reportSummaryRef = spec.paths?.['/reports/summary']?.get?.responses?.['200']?.content?.['application/json']?.schema?.$ref;
 if (reportSummaryRef !== '#/components/schemas/ReportSummaryResponse') {
   errors.push('GET /reports/summary: success response must reference ReportSummaryResponse');

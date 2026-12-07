@@ -80,7 +80,7 @@ export class SubscriptionsService {
           },
           include: { allowedBranches: true },
         });
-        await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) }, tx);
+        await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) as unknown as Prisma.InputJsonObject }, tx);
         return planView(plan);
       });
     } catch (error) {
@@ -103,7 +103,7 @@ export class SubscriptionsService {
         entity: 'plan',
         entityId: id,
         branchId: after.branchId ?? before.branchId,
-        data: { before: planView(before), after: planView(after) },
+        data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject },
       }, tx);
       return planView(after);
     });

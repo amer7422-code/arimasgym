@@ -35,6 +35,14 @@ jobs:
           node-version: '22.23.5'
           cache: npm
       - run: npm ci
+      # Bootstrap lockfile once in CI because the execution environment cannot reach npm directly.
+      # The generated lock is exported as an artifact and committed before this workflow is finalized.
+      - name: Bootstrap isolated frontend lockfile
+        run: npm install --prefix frontend --package-lock-only --ignore-scripts
+      - run: npm ci --prefix frontend
+      - run: npm run typecheck --prefix frontend
+      - run: npm run test --prefix frontend
+      - run: npm run build --prefix frontend
       - run: npx prisma validate
       - name: Apply migrations to an empty PostgreSQL 18
         run: npx prisma migrate deploy
@@ -60,3 +68,10 @@ jobs:
         run: node --check admin/app.js
       - name: Run dashboard browser tests
         run: npx playwright test
+      - name: Upload generated frontend lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-03-frontend-lockfile
+          path: frontend/package-lock.json
+          if-no-files-found: error

@@ -19,7 +19,7 @@ export interface StaffAssignmentResponse {
 
 export interface StaffResponse {
   id: string;
-  fullName: string;
+  fullName: string | null;
   phone: string;
   email: string | null;
   status: UserStatus;

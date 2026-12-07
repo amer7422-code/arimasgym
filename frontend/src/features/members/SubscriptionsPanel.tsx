@@ -227,7 +227,7 @@ export default function SubscriptionsPanel(props: Props) {
             <>
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold">{words.plan}</span>
-                <select className="form-control" onChange={(event) => setPlanId(event.target.value)} required value={planId}>
+                <select className="form-control" onChange={(event) => { setPlanId(event.target.value); setSalePrice(''); }} required value={planId}>
                   <option value="">{words.choosePlan}</option>
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {formatCurrency(plan.priceAtBranch!.price, plan.priceAtBranch!.currency, locale)}</option>)}
                 </select>

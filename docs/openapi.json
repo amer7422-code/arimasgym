@@ -11605,7 +11605,10 @@
             "format": "uuid"
           },
           "fullName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "phone": {
             "type": "string"

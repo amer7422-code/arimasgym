@@ -176,7 +176,6 @@ export default function PaymentsPanel(props: Props) {
         body: { branchId, openingFloat },
       });
       await loadCashSession();
-      setNotice(words.sessionOpen);
     } catch (openError) {
       setError(messageOf(openError, words.cashRequired));
     } finally {

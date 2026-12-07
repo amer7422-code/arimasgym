@@ -255,7 +255,7 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer, trial-balance screen, cash-session history and core-list empty states are merged in main (PR #41/#42/#43; full CI passed). This PR adds accessible retryable initial-load errors with Playwright coverage for server permission failures. Manual invoice/credit-note issue, per-form/offline states and broad role/viewport coverage stay open  
+**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer, trial-balance screen, cash-session history, core-list empty states, and accessible retryable initial-load errors are implemented in main. Playwright now verifies a 403 report-load failure can be retried successfully. Remaining gaps: manual invoice/credit-note issue until backend write contracts exist, per-form and offline states, exhaustive role/viewport coverage, and final action-by-action reconciliation.  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  
@@ -264,7 +264,7 @@ flowchart TD
 **Acceptance:** selected-branch member search/pagination, member edit/transfer, invoice list/detail, report branch filters, staff role filtering and multi-assignment editing are implemented. UI-001 remains partial until all visible controls and error states are covered and missing workflows are either implemented or explicitly marked planned.
 
 ## UI-002 — Complete screen map and action catalog
-**Priority:** P1 · **Status:** PARTIAL — screen map and Admin action/API catalog merged; full requirement traceability and E2E matrix remain  
+**Priority:** P1 · **Status:** DONE FOR CURRENT MAIN INVENTORY — Dashboard screen map and Admin action/API catalog are present; DOC-006 documents 11 current end-to-end workflows and DOC-007 traces all 50 catalog features to APIs, permissions, models, screens/actions and test suites. This closes documentation/traceability scope, not implementation gaps tracked by UI-001/UI-004 or the future mobile epics.  
 **Dependencies:** UI-001  
 **Files:** `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/END-TO-END-WORKFLOWS.md`  
 **APIs/UI:** all current screens and actions  

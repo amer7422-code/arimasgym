@@ -10860,7 +10860,6 @@
       },
       "SubscriptionResponse": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "id",
           "memberId",

@@ -227,6 +227,7 @@ Responsive acceptance must include at least 360px, 390px, 768px, 1024px and 1440
 5. Visual test matrix and accessibility checklist.
 
 ### UI-03 foundation (next)
+- Repository inspection confirms `configureApp()` serves `admin/` from the repository root relative to the compiled `dist/` directory, and `render.yaml` builds with `npm run build`. The current CSP permits same-origin scripts/styles only and does not permit inline script/style. The preview static path and CSP behavior must be verified in tests before implementation.
 - Inspect repository build/deploy/static-serving configuration before choosing exact Vite output paths.
 - Create isolated `frontend/` package/workspace with pinned dependencies and lockfile.
 - Configure React + TypeScript strict mode + Vite + Tailwind.

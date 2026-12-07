@@ -96,7 +96,7 @@ The proposed cycle was adopted with these changes, because of the project's curr
 
 | Feature | Released | Gate gaps found in this review | Status |
 |---|---|---|---|
-| F-52 Branch hours and closures (#85) | 2026-12-07, deploy `dep-dcbdg5sipgvc73bgiqq0` | G0/G3 brief not approved by the owner before build; no independent reviewer verdict before merge; G8 partial (no OPS-OBS); G9 docs (DB map, integration matrix, workflows, API catalog, CHANGELOG) missing | **CONDITIONAL**: docs closed in this PR; owner sign-off and reviewer verdict requested in [features/F-52/acceptance.md](features/F-52/acceptance.md) |
-| F-53 Branch list prices (#86) | 2026-12-07, deploy `dep-dcbdk4rtqb8s73965v50` | Same as F-52; money-adjacent, so G3 needed owner approval and did not get it before release | **CONDITIONAL**: see [features/F-53/acceptance.md](features/F-53/acceptance.md) |
+| F-52 Branch hours and closures (#85) | 2026-12-07, deploy `dep-dcbdg5sipgvc73bgiqq0` | G0/G3 brief not approved by the owner before build; no independent reviewer verdict before merge; G8 partial (no OPS-OBS); G9 docs (DB map, integration matrix, workflows, API catalog, CHANGELOG) missing | **APPROVED** by the owner 2026-12-07; G8 partial until OPS-OBS-001. [features/F-52/acceptance.md](features/F-52/acceptance.md) |
+| F-53 Branch list prices (#86) | 2026-12-07, deploy `dep-dcbdk4rtqb8s73965v50` | Same as F-52; money-adjacent, so G3 needed owner approval and did not get it before release | **APPROVED** by the owner 2026-12-07, pricing rules confirmed; G8 partial. [features/F-53/acceptance.md](features/F-53/acceptance.md) |
 
 From F-54 onward, no feature is built before G0 is approved.

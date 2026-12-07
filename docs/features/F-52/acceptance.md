@@ -2,7 +2,7 @@
 
 **Tier:** M · **PR:** #85 (squash `5bb80be`) · **Released:** 2026-12-07 · Built before the FDL was adopted; this record checks it against the FDL after the fact.
 
-## Brief (reconstructed; owner approval pending)
+## Brief (reconstructed; **approved by the owner 2026-12-07**)
 - **Problem:** branches admit check-ins at any time, including holidays and maintenance days.
 - **Users:** owner, branch managers (set hours); reception (sees open/closed; check-in refused when closed).
 - **In scope:** weekly hours in branch-local time, several periods a day, whole-day closures, check-in refusal `BRANCH_CLOSED`, admin screen.
@@ -20,7 +20,7 @@
 | Failure / idempotency | Hours replace whole week in one transaction; closures are idempotent by id | E2E |
 
 ## 07 Review verdict
-**CONDITIONAL**: by the implementer's self-check only, which the FDL does not accept. An independent reviewer verdict is required.
+**APPROVED** by the owner (not the implementer), 2026-12-07. Owner decisions in chat, 2026-12-07 18:35 (Africa/Cairo): (1) brief approved, (2) rules confirmed, (3) verdict issued. Remaining open item, tracked and not blocking: G8 is partial until OPS-OBS-001 is deployed.
 
 ## 08 Release
 - Owner instruction to release: chat, 2026-12-07 17:59 ("ارفعه لمشاهدة المميزات").
@@ -42,4 +42,4 @@
 ## Gate summary
 | G0 | G1 | G2 | G3 | G4 | G5 | G6 | G7 | G8 | G9 |
 |---|---|---|---|---|---|---|---|---|---|
-| ☐ owner sign-off | ✓ | ✓ (in PR) | ☐ owner | ✓ | ✓ | ✓ | ✓ owner instruction | partial | ✓ (this PR) |
+| ✓ owner | ✓ | ✓ (in PR) | ✓ owner | ✓ | ✓ | ✓ | ✓ owner instruction | partial | ✓ (this PR) |

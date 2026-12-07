@@ -2,7 +2,7 @@
 
 **Tier:** M (money-adjacent) · **PR:** #86 (squash `0d97762`) · **Released:** 2026-12-07 · Built before the FDL was adopted; checked against it after the fact.
 
-## Brief (reconstructed; owner approval pending)
+## Brief (reconstructed; **approved by the owner 2026-12-07**)
 - **Problem:** an organization-wide plan has one price and one currency, so a branch in another currency cannot sell it and every branch charges the same.
 - **Users:** owner (sets prices), reception (sells at the branch price).
 - **In scope:** a list price per branch for organization-wide plans, in the branch currency; sale, discount check, invoice and journal use it.
@@ -19,7 +19,7 @@
 | Security | `plan.manage` + branch scope for writes; manager 403 | E2E |
 
 ## 07 Review verdict
-**CONDITIONAL**: implementer self-check only. Needs an independent reviewer verdict, and owner confirmation of the pricing rules (G3), because it affects what members are charged.
+**APPROVED** by the owner (not the implementer), 2026-12-07. Owner decisions in chat, 2026-12-07 18:35 (Africa/Cairo): (1) brief approved, (2) rules confirmed, (3) verdict issued. Pricing rules confirmed: a branch price is in the branch currency, and discounts are checked against the branch list price. Remaining open item, not blocking: G8 partial until OPS-OBS-001.
 
 ## 08 Release
 - Owner instruction to release: chat, 2026-12-07 17:59.
@@ -41,4 +41,4 @@
 ## Gate summary
 | G0 | G1 | G2 | G3 | G4 | G5 | G6 | G7 | G8 | G9 |
 |---|---|---|---|---|---|---|---|---|---|
-| ☐ owner sign-off | ✓ | ✓ (in PR) | ☐ owner (pricing) | ✓ | ✓ | ✓ | ✓ owner instruction | partial | ✓ (this PR) |
+| ✓ owner | ✓ | ✓ (in PR) | ✓ owner (pricing) | ✓ | ✓ | ✓ | ✓ owner instruction | partial | ✓ (this PR) |

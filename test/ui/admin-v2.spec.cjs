@@ -612,6 +612,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await page.getByLabel('الخطة').selectOption('plan-1');
   await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
   const sale = calls.find((call) => call.path === '/subscriptions');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });

@@ -10233,8 +10233,15 @@
             "pattern": "^-?\\d{1,12}\\.\\d{2}$"
           },
           "reversedAt": {
-            "type": "string",
-            "format": "date-time"
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

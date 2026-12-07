@@ -414,7 +414,7 @@ Order:
 - Vendor adapters and GymBridge Agent.
 - Offline buffering, replay protection, sync reconciliation and operator tooling.
 - Bounded offline access policy only after threat/risk review.
-- AI platform per [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md) (backlog EPIC P). Owner decided Product AI = full, provider-agnostic; AI foundations (AI-SEC/API/PROV/CTX/TOOLS/AUD/EVAL) may start after the daily core and CORE-SEC-001, and AI features ship only behind the kill switch, approvals and evaluation gates.
+- AI follows the separate staged delivery track in §13 and backlog EPIC P; it is not inherently gated on device/offline delivery. Each use case must pass its own core-security, privacy, evaluation and operational gates.
 
 **Exit:** device failures do not corrupt core records; retries cannot duplicate attendance or money; offline conflicts are reconciled; AI has no autonomous authority over finance, access, prices or permissions.
 

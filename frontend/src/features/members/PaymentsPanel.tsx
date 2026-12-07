@@ -185,6 +185,22 @@ export default function PaymentsPanel(props: Props) {
   }, [branchId, canManageCash]);
 
   useEffect(() => {
+    setSelectedPayment(null);
+    setRefundTarget(null);
+    setRefundAmount('');
+    setRefundReason('');
+    setPendingRefundId(null);
+    setPaymentNeedsRefresh(false);
+    setResult(null);
+    setNotice(null);
+    setError(null);
+    setAmount('');
+    setSubscriptionId('');
+    setInvoiceId('');
+    setReference('');
+    setNote('');
+    collectKey.current = null;
+    refundKey.current = null;
     if (!canCollect) return;
     void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, isArabic ? 'تعذر تحميل سجل المدفوعات.' : 'Could not load payment history.')));
     if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.')));

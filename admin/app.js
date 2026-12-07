@@ -965,6 +965,74 @@
       out);
   }
 
+  // ---------- Branch hours and closures (F-52) ----------
+  const WEEKDAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+  // Each day is one text field: periods like "06:00-14:00, 16:00-23:00". Empty = closed that day.
+  // If every day is empty the branch is open at all times.
+  async function renderBranchSchedule(b, container) {
+    const s = await api('GET', `/branches/${b.id}/schedule`);
+    const err = h('p', { class: 'error', role: 'alert' });
+    const dayText = (d) => s.weeklyHours.filter((x) => x.weekday === d).map((x) => `${x.opens}-${x.closes}`).join(', ');
+    const hoursForm = h('form', { class: 'stack', onsubmit: (ev) => {
+      ev.preventDefault();
+      err.textContent = '';
+      const f = formData(ev.target);
+      const intervals = [];
+      for (let d = 0; d < 7; d += 1) {
+        for (const part of String(f[`day${d}`] || '').split(',').map((x) => x.trim()).filter(Boolean)) {
+          const m = /^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/.exec(part);
+          if (!m) { err.textContent = `${WEEKDAY_NAMES[d]}: اكتب الفترة بصيغة 06:00-14:00`; return; }
+          intervals.push({ weekday: d, opens: m[1], closes: m[2] });
+        }
+      }
+      busy(ev.submitter, async () => {
+        try {
+          await api('PUT', `/branches/${b.id}/hours`, { intervals });
+        } catch (e) { err.textContent = e.message; return; }
+        toast(intervals.length ? 'حُفظت مواعيد الفرع' : 'الفرع مفتوح دائماً');
+        await renderBranchSchedule(b, container);
+      });
+    } },
+      h('p', { class: 'muted' }, `التوقيت المحلي (${s.timezone}). اترك اليوم فارغاً إذا كان الفرع مغلقاً فيه، واترك كل الأيام فارغة ليبقى مفتوحاً دائماً. الفترة التي تتجاوز منتصف الليل تُكتب فترتين (مثل 22:00-24:00 ثم 00:00-02:00 في اليوم التالي).`),
+      ...WEEKDAY_NAMES.map((name, d) => h('label', {}, name, h('input', { name: `day${d}`, value: dayText(d), dir: 'ltr', placeholder: '06:00-23:00' }))),
+      err,
+      h('button', { type: 'submit' }, 'حفظ المواعيد'));
+
+    const closureRows = s.closures.map((c) => h('tr', {},
+      h('td', { class: 'num' }, c.startsOn), h('td', { class: 'num' }, c.endsOn), h('td', {}, c.reason),
+      h('td', {}, h('button', { type: 'button', class: 'ghost', onclick: (ev) => {
+        if (!window.confirm(`حذف الإغلاق «${c.reason}»؟`)) return;
+        busy(ev.target, async () => {
+          await api('DELETE', `/branches/${b.id}/closures/${c.id}`);
+          toast('حُذف الإغلاق');
+          await renderBranchSchedule(b, container);
+        });
+      } }, 'حذف'))));
+    const closureForm = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      const f = formData(ev.target);
+      busy(ev.submitter, async () => {
+        await api('POST', `/branches/${b.id}/closures`, { startsOn: f.startsOn, endsOn: f.endsOn, reason: f.reason });
+        toast('أُضيف الإغلاق؛ لن يُسمح بالدخول في هذه الأيام');
+        await renderBranchSchedule(b, container);
+      });
+    } },
+      h('label', {}, 'من', h('input', { name: 'startsOn', type: 'date', required: true })),
+      h('label', {}, 'إلى', h('input', { name: 'endsOn', type: 'date', required: true })),
+      h('label', {}, 'السبب', h('input', { name: 'reason', required: true, maxLength: 200, placeholder: 'عطلة رسمية' })),
+      h('button', { type: 'submit' }, 'إضافة إغلاق'));
+
+    container.replaceChildren(h('div', { class: 'stack' },
+      h('h3', {}, `مواعيد ${b.name} — `, s.openNow ? 'مفتوح الآن' : 'مغلق الآن'),
+      hoursForm,
+      h('h3', {}, 'أيام الإغلاق القادمة'),
+      s.closures.length
+        ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'من'), h('th', {}, 'إلى'), h('th', {}, 'السبب'), h('th', {}, ''))), h('tbody', {}, closureRows))
+        : h('p', { class: 'muted' }, 'لا توجد أيام إغلاق قادمة.'),
+      closureForm));
+  }
+
   // ---------- Admin ----------
   async function renderAdmin() {
     const parts = [];
@@ -998,14 +1066,20 @@
             h('button', { type: 'submit' }, 'حفظ'),
             h('button', { type: 'button', class: 'ghost', onclick: () => { editor.hidden = true; } }, 'إلغاء'))));
         const toggle = h('button', { type: 'button', class: 'ghost', onclick: () => { editor.hidden = !editor.hidden; } }, 'تعديل');
+        const scheduleCell = h('td', { colSpan: 6 });
+        const scheduleRow = h('tr', { hidden: true }, scheduleCell);
+        const scheduleBtn = h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+          scheduleRow.hidden = !scheduleRow.hidden;
+          if (!scheduleRow.hidden) await renderBranchSchedule(b, scheduleCell);
+        }) }, 'المواعيد');
         const row = h('tr', {},
           h('td', { class: 'num' }, b.code),
           h('td', {}, b.name),
           h('td', {}, b.currency),
           h('td', {}, b.timezone),
           h('td', {}, b.isActive ? 'مفعّل' : 'معطّل'),
-          h('td', {}, toggle));
-        return [row, editor];
+          h('td', {}, toggle, ' ', scheduleBtn));
+        return [row, editor, scheduleRow];
       });
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الفروع'),
         h('table', {}, h('tbody', {}, branchRows)),

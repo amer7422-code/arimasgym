@@ -317,6 +317,64 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await expect(page.locator('#view')).toContainText('أم درمان');
 });
 
+test('owner sets branch opening hours and adds and removes a closure (F-52)', async ({ page }) => {
+  const data = fixtures();
+  page.on('dialog', (dialog) => dialog.accept());
+  await signIn(page, data);
+  let schedule = { branchId: 'branch-1', timezone: 'Africa/Khartoum', openNow: true, weeklyHours: [], closures: [] };
+  const sent = { hours: null, closure: null, deleted: false };
+  // Registered after signIn, so these win over the generic /branches fixture route.
+  await page.route('**/branches/branch-1/schedule', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(schedule) }));
+  await page.route('**/branches/branch-1/hours', (route) => {
+    sent.hours = route.request().postDataJSON();
+    schedule = { ...schedule, openNow: false, weeklyHours: sent.hours.intervals };
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(schedule) });
+  });
+  await page.route('**/branches/branch-1/closures', (route) => {
+    sent.closure = route.request().postDataJSON();
+    const c = { id: 'closure-1', ...sent.closure };
+    schedule = { ...schedule, closures: [c] };
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(c) });
+  });
+  await page.route('**/branches/branch-1/closures/closure-1', (route) => {
+    sent.deleted = route.request().method() === 'DELETE';
+    schedule = { ...schedule, closures: [] };
+    return route.fulfill({ status: 204, body: '' });
+  });
+
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  const branchRow = page.locator('#view tr').filter({ hasText: 'KRT1' }).first();
+  await branchRow.getByRole('button', { name: 'المواعيد' }).click();
+  await expect(page.getByRole('heading', { name: /مواعيد .* مفتوح الآن/ })).toBeVisible();
+
+  await page.getByLabel('الأحد').fill('06:00-14:00, 16:00-23:00');
+  await page.getByLabel('الجمعة').fill('14:00 to 22:00');
+  await page.getByRole('button', { name: 'حفظ المواعيد' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'الجمعة' })).toBeVisible();
+  expect(sent.hours).toBeNull();
+
+  await page.getByLabel('الجمعة').fill('14:00-22:00');
+  await page.getByRole('button', { name: 'حفظ المواعيد' }).click();
+  await expect(page.getByRole('heading', { name: /مغلق الآن/ })).toBeVisible();
+  expect(sent.hours).toEqual({ intervals: [
+    { weekday: 0, opens: '06:00', closes: '14:00' },
+    { weekday: 0, opens: '16:00', closes: '23:00' },
+    { weekday: 5, opens: '14:00', closes: '22:00' },
+  ] });
+  await expect(page.getByLabel('الأحد')).toHaveValue('06:00-14:00, 16:00-23:00');
+
+  await page.getByLabel('من').fill('2026-12-24');
+  await page.getByLabel('إلى').fill('2026-12-25');
+  await page.getByLabel('السبب').fill('عطلة رسمية');
+  await page.getByRole('button', { name: 'إضافة إغلاق' }).click();
+  await expect(page.locator('#view')).toContainText('عطلة رسمية');
+  expect(sent.closure).toEqual({ startsOn: '2026-12-24', endsOn: '2026-12-25', reason: 'عطلة رسمية' });
+
+  await page.locator('#view tr').filter({ hasText: 'عطلة رسمية' }).getByRole('button', { name: 'حذف' }).click();
+  await expect(page.locator('#view')).toContainText('لا توجد أيام إغلاق قادمة');
+  expect(sent.deleted).toBe(true);
+});
+
 test('owner can edit branch details and deactivate/reactivate a branch', async ({ page }) => {
   const data = fixtures();
   page.on('dialog', (dialog) => dialog.accept());

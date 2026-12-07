@@ -38,7 +38,7 @@ The CI workflow runs:
 2. Playwright Chromium tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal.
 3. Existing backend unit and E2E tests.
 
-Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main also includes accessible retryable initial-load errors; `test/ui/admin.spec.cjs` verifies a report screen's 403 permission error is shown and can be retried successfully.
+Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main includes accessible retryable initial-load errors; PR #72 adds a Playwright regression verifying a 403 load failure can be retried across reception, members, leads, payments, invoices, audit, reports and administration.
 
 ## Known gaps
 

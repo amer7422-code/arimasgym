@@ -1,0 +1,50 @@
+name: render-readiness-smoke
+
+on:
+  push:
+    branches:
+      - ops/render-readiness-smoke-2026-12-07
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-render-readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      API_BASE_URL: https://api.arimasgym.com
+    steps:
+      - name: Verify GitHub secret is injected without revealing it
+        shell: bash
+        run: |
+          set +x
+          if [ -z "${DATABASE_URL:-}" ]; then
+            echo "::error::GitHub Actions secret DATABASE_URL is missing or unavailable to this workflow."
+            exit 1
+          fi
+          echo "GitHub Actions DATABASE_URL secret is present. Value was not printed or used."
+
+      - name: Verify Render process liveness
+        shell: bash
+        run: |
+          set +x
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$API_BASE_URL/health/live" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Render /health/live did not return HTTP 200 (status: $status)."
+            exit 1
+          fi
+          echo "Render /health/live returned HTTP 200."
+
+      - name: Verify Render database readiness
+        shell: bash
+        run: |
+          set +x
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 5 --max-time 15 "$API_BASE_URL/health/ready" || true)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Render /health/ready did not return HTTP 200 (status: $status). Check Render deployment logs and DATABASE_URL configuration."
+            exit 1
+          fi
+          echo "Render /health/ready returned HTTP 200; the deployed service can reach its configured database."

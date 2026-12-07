@@ -1,7 +1,7 @@
 # ARIMAS GYM — UI-04 Reception Workflow Migration
 
 **Work item:** UI-04  
-**Status:** Implemented in isolated React branch; CI review pending.  
+**Status:** Implemented in isolated React branch; final verification is tracked in PR #96.  
 **Depends on:** UI-03 React Foundation merged to main (cf9e74897378fb2c42af2e37ae031be06ad4c460).  
 **Workflow:** Reception / Check-in.  
 **Product boundary:** One organization, multiple branches; NestJS remains authoritative.

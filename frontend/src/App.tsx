@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   ArrowLeft,
   Building2,
-  ChevronDown,
   Globe2,
   LayoutDashboard,
   LoaderCircle,
@@ -81,7 +80,7 @@ function LoginScreen() {
   const [loginName, setLoginName] = useState('');
   const [password, setPassword] = useState('');
 
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     await login({ login: loginName.trim(), password });
   }
@@ -277,10 +276,10 @@ function DashboardShell() {
           </div>
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {auth.isOwner && (
-              <label className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
+              <label className="flex items-center gap-1 text-xs text-slate-500">
                 <Building2 className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">{isArabic ? 'تغيير الفرع' : 'Change branch'}</span>
-                <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
+                <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 sm:max-w-44 sm:px-3 sm:text-sm" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
                   {auth.branches.map((branch: Branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
               </label>

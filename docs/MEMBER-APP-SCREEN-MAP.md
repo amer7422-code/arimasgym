@@ -1,0 +1,55 @@
+# ARIMAS GYM — Member App Screen Map
+
+**Document ID:** DOC-010 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
+**Status:** Member API exists; Flutter/mobile client is not present in this repository.
+
+## 1. Current member API
+
+- `POST /member/auth/otp/request`: phone input; generic `sent_if_member` response prevents member enumeration.
+- `POST /member/auth/otp/verify`: six-digit OTP; returns MEMBER token pair.
+- `POST /member/auth/refresh`, `POST /member/auth/logout`.
+- `GET /member/me`: member number/name/phone, home branch, home-currency balance and up to 10 non-cancelled subscription summaries.
+- `GET /member/me/qr`: signed single-use QR; 60-second TTL.
+- `GET /member/me/visits`: latest 50 allowed/OK visits.
+
+OTP TTL is 5 minutes, max attempts 5, max 5 requests per phone/hour plus HTTP throttling. Production sender is disabled until a real provider is approved and configured.
+
+## 2. Proposed screen map
+
+| Screen ID | Screen | API | Data/actions | Current status |
+|---|---|---|---|---|
+| MAPP-001 | Welcome / phone login | `POST /member/auth/otp/request` | Phone input; generic response; rate-limit/provider errors | API only; no Flutter screen |
+| MAPP-002 | OTP verification | `POST /member/auth/otp/verify` | Six-digit code; secure token storage | API only; production delivery absent |
+| MAPP-003 | Member home | `GET /member/me` | Identity, branch, balance+currency, subscription summaries | API only |
+| MAPP-004 | Entry QR | `GET /member/me/qr` | Display token and expiry; refresh before expiry | API only |
+| MAPP-005 | Visit history | `GET /member/me/visits` | Up to 50 visits with time and branch | API only |
+| MAPP-006 | Profile | `GET /member/me` | Read-only profile summary | API only; no profile-update endpoint |
+| MAPP-007 | Subscription summary | `GET /member/me` | Plan, dates, state, remaining sessions, branch access | Partial API data; no member renewal/freeze API |
+| MAPP-008 | Payments / receipts | None | No member payment/receipt API | Not implemented |
+| MAPP-009 | Schedule / booking | None | No scheduling/booking/waitlist API | Not implemented |
+| MAPP-010 | Notifications / support | None | No production notification provider/member messaging API | Not implemented |
+
+## 3. Security and UX requirements for Flutter
+
+- MEMBER audience only; staff tokens/credentials must never be stored in the member app.
+- Secure platform storage for tokens; never log OTPs, tokens or QR payloads.
+- Generic OTP request result; rate-limit feedback without revealing whether a phone is a member.
+- Logout revokes the member refresh family and clears secure storage.
+- QR is short-lived and single-use; cached screenshots are not offline credentials.
+- Current APIs are read-only except authentication. The client cannot grant access, change subscription dates/prices, collect payments or alter ledger records.
+- Show balances with currency; never combine different currencies.
+- Arabic RTL and English LTR, accessibility, privacy-safe notifications and loading/error/empty states are required.
+
+## 4. Navigation proposal
+
+`Login → OTP Verify → Home`, with `Home`, `QR`, `Visits`, `Profile` tabs. Subscription summary remains on Home until a dedicated member-scoped detail contract exists. Payment, booking, workout, nutrition, messaging and profile editing stay hidden until backend APIs and workflows exist.
+
+## 5. Delivery dependencies
+
+1. Approve and verify production OTP provider.
+2. Complete API response DTOs/versioning (DOC-008).
+3. Build Flutter client with secure storage, RTL/LTR, accessibility and device tests.
+4. Add profile update, payment/receipt and booking backend workflows before showing those actions.
+5. Complete privacy, security, support and app-store release checks.
+
+No MAPP screen is implemented until a Flutter workspace, real API calls, loading/error states and device tests exist.

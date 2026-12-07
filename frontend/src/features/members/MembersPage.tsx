@@ -4,6 +4,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import SubscriptionsPanel from './SubscriptionsPanel';
+import PaymentsPanel from './PaymentsPanel';
 
 type MemberListItem = {
   id: string;
@@ -455,7 +456,7 @@ export default function MembersPage({ isArabic }: Props) {
               {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
               <SubscriptionsPanel
-                key={detail.id}
+                key={`subscriptions-${detail.id}`}
                 memberId={detail.id}
                 memberStatus={detail.status}
                 subscriptions={detail.subscriptions}
@@ -464,6 +465,19 @@ export default function MembersPage({ isArabic }: Props) {
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
+                isArabic={isArabic}
+                onChanged={() => loadMember(detail.id, true, true)}
+              />
+              <PaymentsPanel
+                key={`payments-${detail.id}`}
+                memberId={detail.id}
+                branchId={branchId}
+                branchCurrency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
+                subscriptions={detail.subscriptions}
+                canCollect={auth.hasPermission('payment.collect')}
+                canReadInvoices={auth.hasPermission('invoice.read')}
+                canManageCash={auth.hasPermission('cash.session')}
+                canRefund={auth.hasPermission('payment.refund')}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />

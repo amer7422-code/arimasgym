@@ -22,6 +22,7 @@ type MemberSubscription = {
   endDate: string;
   state: string;
   price: string;
+  currency: string;
   access: string;
   remainingSessions: number | null;
 };
@@ -455,7 +456,7 @@ export default function MembersPage({ isArabic }: Props) {
                 memberStatus={detail.status}
                 subscriptions={detail.subscriptions}
                 branchId={branchId}
-                currency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
+                canDiscount={auth.hasPermission('discount.apply')}
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}

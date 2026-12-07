@@ -1,0 +1,140 @@
+# UI-00 — Dashboard Catalog Reconciliation
+
+**Date:** 2026-12-07  
+**Audited application baseline:** `main @ 0d97762c82b267ed5856670967ef17124a99d8d9`  
+**Related work:** UI-002 / PR #89, UI-01 / PR #90, UI-02 / PR #92  
+**Status:** Current-state catalog reconciliation; documentation only.  
+**Product boundary:** One organization, multiple branches. NestJS/PostgreSQL remain authoritative.
+
+> This document reconciles the current screen/action/RBAC catalogs with the verified dashboard implementation and the proposed navigation. It does not claim that planned modules are implemented or that open PRs are merged.
+
+## 1. Executive result
+
+The existing dashboard is a working operational console, not an empty shell. Its current capabilities should be migrated by preserving backend contracts and verified workflows, then reorganized into the target domain navigation.
+
+The correct migration unit is a **workflow slice** (screen + actions + API + permissions + branch scope + tests), not an isolated visual page.
+
+### Verified current product shape
+
+- Current staff UI: `admin/index.html`, `admin/app.js`, `admin/styles.css`.
+- Backend: NestJS with Prisma/PostgreSQL; same-origin API.
+- Current UI uses plain browser JavaScript; React/Vite/Tailwind are a target, not present in the audited main baseline.
+- Current screen catalog has nine operational top-level areas: Reception, Members, Leads, Cash & Payments, Invoices, Audit, Reports, Import, Administration.
+- Some workflows are embedded inside another screen: subscription sale/freeze/cancel in member detail; plans, branch schedule/closures and staff management in Administration; trial balance inside Reports.
+- The UI-002 target navigation reorganizes these capabilities but does not create new backend ownership or duplicate records.
+- The UI-01 branch-context change is a separate open PR. It is not part of the audited main baseline and must not be described as merged behavior.
+
+## 2. Current screen-to-domain crosswalk
+
+| Current screen / workflow | Target domain and destination | Existing API surface | Current state / migration rule |
+|---|---|---|---|
+| Staff login and password change | Core / Sign-in and branch context | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/password`, `POST /auth/logout`, `GET /branches` | Implemented in legacy console. UI-01 proposes authenticated branch selection and owner-only in-app switching; keep as a separate pending change until PR #90 is accepted. |
+| Reception / check-in | Front Desk / Reception | `GET /check-ins?branchId=&page=&pageSize=`, `POST /check-ins` | Implemented. Preserve the server access decision; never reproduce entitlement/access rules in React. |
+| Member list and profile | Members / Members | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Implemented for current API surface. Preserve one canonical member record and branch-scoped profile/statement behavior. |
+| Subscription lifecycle embedded in member profile | Memberships / Subscription operations | `POST /subscriptions`, `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze`, `POST /subscriptions/:id/cancel`, `GET /subscriptions/:id` | Core actions exist but are not a separate subscription workspace. Do not create duplicate subscription state or claim recurring billing/proration exists. |
+| Leads and follow-ups | Members / Leads | `GET/POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Implemented. Conversion requires both lead and member-write authorization as enforced by backend. |
+| Cash sessions | Finance / Cash sessions | `GET/POST /cash-sessions`, `POST /cash-sessions/open`, `POST /cash-sessions/:id/close` | Implemented. Expected cash and close difference come from server-calculated values. |
+| Payments, refunds, allocations | Finance / Payments and collection | `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Implemented. Preserve idempotency, same-member/same-currency checks and server-calculated unallocated credit. |
+| Invoice list/detail/print | Finance / Invoices | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | Read/detail/print implemented. Invoice issue and credit-note issue are not available as staff UI workflows; do not add buttons without approved backend contracts. |
+| Reports incl. trial balance | Reports / Analytics and Finance / Trial balance | `GET /reports/summary`, `GET /reports/expiring`, `GET /reports/debtors`, `GET /reports/trial-balance` | Implemented current report set. All requests must carry an explicit selected branch where required. Never aggregate unlike currencies. |
+| Audit log | System / Audit log | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Implemented read-only. Preserve branch scope and safe payload rendering. |
+| CSV member import | System / Data import | `POST /imports/members` | Implemented dry-run and commit. Preserve preview/errors and server result; do not report client-side success before confirmation. |
+| Branch administration | System / Branches | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, branch schedule/hours/closures APIs | Implemented for current API/UI surface. Owner-only mutation policy remains backend-enforced. |
+| Plan catalogue and branch prices | Memberships / Plans and pricing | `GET /plans`, `POST /plans`, `PATCH /plans/:id`, branch-price operations | Implemented current plan administration. Branch price visibility must remain filtered to authorized scope. |
+| Staff and assignments | People / Staff and roles | `GET/POST/PATCH /staff`, `PUT /staff/:id/assignments`, enable/disable/password operations | Implemented current staff administration. Do not infer custom-role support; roles are fixed in code. |
+
+## 3. Target domains: implementation truth
+
+The following classification prevents the navigation tree from overstating current capability.
+
+| Target domain | Current implementation evidence | UI migration status |
+|---|---|---|
+| Core identity, sessions, roles, branches, audit | Auth, branch and permission APIs; audit viewer | Existing capability; AppShell must preserve contracts |
+| Members and CRM | Members, profiles, statements, leads/follow-ups | Existing workflow slice; suitable early migration candidate after AppShell |
+| Memberships and sales | Plans/prices and embedded subscription lifecycle/sales | Existing backend actions; separate workspace is navigation work, not a new source of truth |
+| Finance | Cash sessions, payments, refunds, allocations, invoices read/print, trial balance | Existing partial domain; no unsupported invoice/credit-note issue UI |
+| Access and attendance | Check-in API and Reception UI | Existing operational slice; high-risk parity gate |
+| Scheduling and classes | No complete current dashboard domain verified | Planned; no fake calendar or booking page |
+| Training and fitness | No complete trainer/PT/program workspace verified | Planned; privacy and permission design required |
+| Retail, POS and inventory | No complete POS/catalogue/stock/procurement domain verified | Planned; requires finance/stock transaction contracts |
+| Staff and HR | Staff profiles and branch-role assignments exist; HR/shift/payroll do not | Staff admin existing; HR functions planned |
+| Reports and analytics | Summary, expiring, debtors, trial balance | Existing basic reporting; advanced analytics planned |
+| AI intelligence | No production AI workflow in the audited console | Planned; management assistant read-only first |
+
+## 4. Permission and branch-scope crosswalk
+
+### 4.1 Navigation visibility is not authorization
+
+- The frontend may hide a route/action when the current permission set does not include it.
+- Every API operation must still enforce permission, actor, branch and resource scope server-side.
+- A route that is hidden in the sidebar remains directly addressable; the backend must deny unauthorized requests.
+- The active branch is explicit session context, not a permission grant.
+- Do not treat `branchId = null` as an implicit selected branch or infer all-branch access from an absent UI value.
+- Owner cross-branch summaries must use server-provided aggregates with explicit currency treatment; omit unsafe KPIs.
+
+### 4.2 Current fixed role vocabulary
+
+| Role | Current dashboard orientation | Notes |
+|---|---|---|
+| OWNER | Organization and branch management | All-branch capabilities derive from backend OWNER policy |
+| BRANCH_MANAGER | Selected-branch operations | Effective permissions are branch-specific |
+| RECEPTIONIST | Front desk, members/leads and permitted sales/collection | No finance-management assumptions beyond returned permissions |
+| ACCOUNTANT | Finance, invoices, reports and audit | Backend permission matrix remains authoritative |
+| TRAINER | Limited member read in current role matrix | No trainer portal/classes/PT workflow is implied |
+| KIOSK | Check-in only | Not a general staff dashboard |
+
+Roles are fixed in the current code. Custom roles are not part of the current implementation.
+
+### 4.3 UI-01 branch selection behavior — pending PR #90
+
+The proposed compatibility behavior is:
+1. Authenticate staff first.
+2. Complete forced password change before branch selection.
+3. Retrieve authorized branches from the authenticated API.
+4. Non-owner selects an authorized branch before entering the dashboard; the choice remains fixed for the session.
+5. OWNER may change branch inside the dashboard.
+6. Persist only session-scoped branch context; clear on logout/session invalidation.
+7. On owner branch change, invalidate/reload all branch-dependent data before allowing further interactions.
+8. Revalidate actor, branch, resource and permission on every API request.
+
+This is a pending UI implementation until PR #90 is merged; it does not modify backend permission semantics.
+
+## 5. Screen migration acceptance contract
+
+A current workflow is not considered migrated until all applicable evidence exists:
+
+- [ ] Route and navigation entry match the approved domain tree and actual permissions.
+- [ ] Page reads the canonical existing API; no duplicate frontend-owned business records.
+- [ ] Loading, empty, forbidden, validation, network, conflict and server-error states are covered.
+- [ ] Mutations prevent duplicate submission and show success only after server confirmation.
+- [ ] Branch context is explicit and stale responses are discarded after branch changes.
+- [ ] Sensitive actions retain confirmation/reason capture and existing idempotency behavior.
+- [ ] Direct API authorization and cross-branch negative tests pass.
+- [ ] Browser tests cover the real workflow and regression of the legacy console.
+- [ ] RTL/LTR, keyboard, responsive viewport and accessibility requirements pass.
+- [ ] Rollback to `/admin/` is documented and verified.
+
+## 6. Catalog maintenance findings
+
+The existing `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` contain useful current workflow detail but carry older main baseline metadata (`1e44a71...`). `RBAC-PERMISSION-MATRIX.md` records the current fixed role and branch-permission model, but should be treated as a backend policy reference rather than a UI route list.
+
+Maintenance rules:
+1. Update each catalog baseline SHA/date when its evidence is re-audited.
+2. Keep screen map (what screen/API exists), action catalog (what each control does), and RBAC matrix (who may do it and where) separate but cross-linked.
+3. Update all three in the same PR whenever a workflow, API, permission or branch rule changes.
+4. Mark planned features explicitly; never add a planned menu destination as an active route.
+5. Record open PR behavior as pending until merged and retested on the resulting main commit.
+
+## 7. Findings and next implementation order
+
+1. Finish UI-01 branch-context compatibility review and its browser CI.
+2. Complete UI-02 Design System approval and inspect actual brand assets before hard-coding palette/font choices.
+3. Build isolated React/Vite foundation in `frontend/`, outputting only to `admin-v2/`; verify the build cannot remove or mutate `admin/`.
+4. Implement AppShell, session/branch context, route authorization visibility and RTL/LTR shell tests.
+5. Migrate Reception and Members as first workflow slices only after branch context and API client tests pass.
+6. Migrate embedded subscription actions without duplicating member/subscription data.
+7. Migrate finance only after preserving currency, idempotency, ledger and immutable correction behavior.
+8. Continue planned domains only after backend/API/permission contracts exist.
+9. Add AI as a separate read-only management capability after its data-scope and evaluation gates are approved.
+
+**Conclusion:** The target dashboard is a reorganization and gradual extension of one operational system. The current API and domain ownership remain canonical; the React UI must consume them rather than create parallel business logic.

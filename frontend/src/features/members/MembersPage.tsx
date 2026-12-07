@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, Search, UserRound, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 
 type MemberListItem = {
   id: string;
@@ -91,21 +92,6 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
 }
 
-function currency(value: string, code: string, displayLocale: string): string {
-  // Money keeps Latin digits in both languages, as in the legacy console and the reports.
-  const locale = `${displayLocale}-u-nu-latn`;
-  const match = /^(-?)(\d+)(?:\.(\d+))?$/.exec(value);
-  if (!match) return `${value} ${code}`;
-  const sign = match[1] ?? '';
-  const integer = match[2] ?? '0';
-  const fraction = match[3] ?? '';
-  const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(integer));
-  const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
-  const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false });
-  const fractionText = fraction.replace(/\d/g, (digit) => digitFormatter.format(Number(digit)));
-  return `${sign}${integerText}${fraction ? decimal + fractionText : ''} ${code}`;
-}
-
 function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'], isArabic: boolean): string {
   const labels: Record<string, [string, string]> = {
     ACTIVE: ['نشط', 'Active'],
@@ -191,7 +177,6 @@ export default function MembersPage({ isArabic }: Props) {
     debit: isArabic ? 'مدين' : 'Debit',
     credit: isArabic ? 'دائن' : 'Credit',
     runningBalance: isArabic ? 'الرصيد' : 'Balance',
-    currencyLabel: isArabic ? 'العملة' : 'Currency',
     noSubscriptions: isArabic ? 'لا توجد اشتراكات مسجلة.' : 'No subscriptions recorded.',
     noStatement: isArabic ? 'لا توجد حركات في كشف الحساب.' : 'No account statement entries.',
     chooseBranch: isArabic ? 'الفرع المستهدف' : 'Target branch',
@@ -398,7 +383,7 @@ export default function MembersPage({ isArabic }: Props) {
             </div>
           ) : data && data.items.length ? (
             <>
-              <p className="mb-3 text-xs font-semibold text-slate-500">{data.total.toLocaleString(locale)} {text.count}</p>
+              <p className="mb-3 text-xs font-semibold text-slate-500">{formatNumber(data.total, locale)} {text.count}</p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-start text-sm">
                   <thead className="border-b border-slate-200 text-xs text-slate-500">
@@ -407,7 +392,7 @@ export default function MembersPage({ isArabic }: Props) {
                   <tbody className="divide-y divide-slate-100">
                     {data.items.map((member) => (
                       <tr key={member.id}>
-                        <td className="px-3 py-3 font-bold tabular-nums">{member.memberNo}</td>
+                        <td className="px-3 py-3 font-bold tabular-nums">{formatNumber(member.memberNo, locale)}</td>
                         <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => void loadMember(member.id)} type="button">{member.fullName}</button></td>
                         <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone}</td>
                         <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>
@@ -417,7 +402,7 @@ export default function MembersPage({ isArabic }: Props) {
                 </table>
               </div>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
-                <span>{text.page} {page.toLocaleString(locale)} {text.of} {pages.toLocaleString(locale)}</span>
+                <span>{text.page} {formatNumber(page, locale)} {text.of} {formatNumber(pages, locale)}</span>
                 <div className="flex gap-2">
                   <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1, query)} type="button"><ChevronLeft className="h-4 w-4" /></button>
                   <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1, query)} type="button"><ChevronRight className="h-4 w-4" /></button>
@@ -458,14 +443,14 @@ export default function MembersPage({ isArabic }: Props) {
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{currency(detail.balance, detail.balanceCurrency, locale)}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(detail.createdAt))}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance, detail.balanceCurrency, locale)}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>
               </div>
               {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
-              <div><h3 className="mb-3 font-extrabold">{text.subscriptions}</h3>{detail.subscriptions.length ? <div className="space-y-2">{detail.subscriptions.map((subscription) => <div className="rounded-2xl border border-slate-200 p-3" key={subscription.id}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{subscription.planName}</strong><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{statusLabel(subscription.state, isArabic)}</span></div><p className="mt-2 text-xs text-slate-500">{subscription.startDate} — {subscription.endDate}</p><p className="mt-1 text-xs text-slate-600">{currency(subscription.price, detail.homeBranch.currency, locale)} · {subscription.remainingSessions ?? '—'} {text.sessions}</p></div>)}</div> : <p className="text-sm text-slate-500">{text.noSubscriptions}</p>}</div>
-              <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[38rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th><th className="p-2">{text.currencyLabel}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{new Intl.DateTimeFormat(locale, { dateStyle: 'short' }).format(new Date(line.postedAt))}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{currency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{currency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{currency(line.balance, line.currency, locale)}</td><td className="p-2">{line.currency}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}</div>
+              <div><h3 className="mb-3 font-extrabold">{text.subscriptions}</h3>{detail.subscriptions.length ? <div className="space-y-2">{detail.subscriptions.map((subscription) => <div className="rounded-2xl border border-slate-200 p-3" key={subscription.id}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{subscription.planName}</strong><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{statusLabel(subscription.state, isArabic)}</span></div><p className="mt-2 text-xs text-slate-500">{subscription.startDate} — {subscription.endDate}</p><p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, detail.homeBranch.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {text.sessions}</p></div>)}</div> : <p className="text-sm text-slate-500">{text.noSubscriptions}</p>}</div>
+              <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}</div>
             </div>
           ) : (
             <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><div><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{text.select}</div></div>

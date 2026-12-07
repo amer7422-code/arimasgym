@@ -136,8 +136,9 @@ for (const key of paginatedRoutes) {
     }
   }
   const success = Object.keys(operation.responses || {}).find((status) => ['200', '201', '202', '204'].includes(status));
-  if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/PageResult') {
-    errors.push(key + ': success response must reference PageResult');
+  const expectedPageSchema = key === 'get /members' ? 'MemberPageResponse' : 'PageResult';
+  if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {
+    errors.push(key + ': success response must reference ' + expectedPageSchema);
   }
 }
 const typedMemberResponses = [

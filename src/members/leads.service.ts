@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { MembersService } from './members.service';
+import type { LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Injectable()
 export class LeadsService {
@@ -16,7 +17,7 @@ export class LeadsService {
     private readonly members: MembersService,
   ) {}
 
-  async create(staff: StaffContext, dto: CreateLeadDto) {
+  async create(staff: StaffContext, dto: CreateLeadDto): Promise<LeadResponse> {
     assertBranch(staff, dto.branchId);
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
@@ -37,7 +38,7 @@ export class LeadsService {
     });
   }
 
-  async list(staff: StaffContext, dto: ListLeadsDto) {
+  async list(staff: StaffContext, dto: ListLeadsDto): Promise<LeadPageResponse> {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const { page, pageSize, skip, take } = pageWindow(dto);
     const where: Prisma.LeadWhereInput = {
@@ -64,7 +65,7 @@ export class LeadsService {
     return lead;
   }
 
-  async update(staff: StaffContext, id: string, dto: UpdateLeadDto) {
+  async update(staff: StaffContext, id: string, dto: UpdateLeadDto): Promise<LeadResponse> {
     return this.prisma.$transaction(async (tx) => {
       const lead = await tx.lead.findUnique({ where: { id } });
       if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
@@ -84,7 +85,7 @@ export class LeadsService {
     });
   }
 
-  async followUp(staff: StaffContext, id: string, dto: FollowUpDto) {
+  async followUp(staff: StaffContext, id: string, dto: FollowUpDto): Promise<LeadWithFollowUpsResponse> {
     return this.prisma.$transaction(async (tx) => {
       const lead = await tx.lead.findUnique({ where: { id } });
       if (!lead || !canAccessBranch(staff, lead.branchId)) throw new NotFoundException();
@@ -106,7 +107,7 @@ export class LeadsService {
   }
 
   // Creates the member and closes the lead in one transaction.
-  async convert(staff: StaffContext, id: string, dto: ConvertLeadDto) {
+  async convert(staff: StaffContext, id: string, dto: ConvertLeadDto): Promise<LeadConversionResponse> {
     const lead = await this.load(staff, id);
     if (lead.status === 'CONVERTED') throw new ConflictException('Lead is already converted');
     const member = await this.prisma.$transaction(async (tx) => {

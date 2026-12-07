@@ -15,6 +15,7 @@ import {
 } from './members.dto';
 import { MembersService } from './members.service';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
+import type { LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Controller('members')
 export class MembersController {
@@ -63,28 +64,28 @@ export class LeadsController {
   constructor(private readonly leads: LeadsService) {}
 
   @Get()
-  list(@CurrentStaff() staff: StaffContext, @Query() query: ListLeadsDto) {
+  list(@CurrentStaff() staff: StaffContext, @Query() query: ListLeadsDto): Promise<LeadPageResponse> {
     return this.leads.list(staff, query);
   }
 
   @Post()
-  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateLeadDto) {
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateLeadDto): Promise<LeadResponse> {
     return this.leads.create(staff, dto);
   }
 
   @Patch(':id')
-  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLeadDto) {
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateLeadDto): Promise<LeadResponse> {
     return this.leads.update(staff, id, dto);
   }
 
   @Post(':id/follow-ups')
-  followUp(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FollowUpDto) {
+  followUp(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FollowUpDto): Promise<LeadWithFollowUpsResponse> {
     return this.leads.followUp(staff, id, dto);
   }
 
   @Post(':id/convert')
   @RequirePermission('lead.manage', 'member.write')
-  convert(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertLeadDto) {
+  convert(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConvertLeadDto): Promise<LeadConversionResponse> {
     return this.leads.convert(staff, id, dto);
   }
 }

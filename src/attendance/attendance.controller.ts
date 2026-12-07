@@ -5,6 +5,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'cl
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { AttendanceService } from './attendance.service';
+import type { CheckInPageResponse, CheckInResponse } from './attendance.response';
 import { PaginationDto } from '../common/pagination';
 
 export class CheckInDto {
@@ -27,13 +28,13 @@ export class AttendanceController {
   // Returns 201 with result ALLOWED or DENIED; a denial is a normal outcome, not an error.
   @Post()
   @RequirePermission('checkin.record')
-  checkIn(@CurrentStaff() staff: StaffContext, @Body() dto: CheckInDto) {
+  checkIn(@CurrentStaff() staff: StaffContext, @Body() dto: CheckInDto): Promise<CheckInResponse> {
     return this.attendance.checkIn(staff, dto);
   }
 
   @Get()
   @RequirePermission('checkin.record')
-  list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto) {
+  list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto): Promise<CheckInPageResponse> {
     return this.attendance.list(staff, query.branchId, query.date, query);
   }
 }

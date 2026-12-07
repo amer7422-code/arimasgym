@@ -5,6 +5,7 @@ import { CurrentMemberId, MemberRoute, Public } from '../auth/decorators';
 import { RefreshTokenDto } from '../auth/dto';
 import type { TokenPair } from '../auth/tokens.service';
 import { MemberAppService } from './member-app.service';
+import type { MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
 
 export class OtpRequestDto {
   @IsString() @MaxLength(30) phone!: string;
@@ -56,20 +57,20 @@ export class MemberAppController {
 
   @MemberRoute()
   @Get('me')
-  me(@CurrentMemberId() memberId: string) {
+  me(@CurrentMemberId() memberId: string): Promise<MemberAppProfileResponse> {
     return this.app.profile(memberId);
   }
 
   // A fresh single-use entry code, valid 60 seconds. The app refreshes it.
   @MemberRoute()
   @Get('me/qr')
-  qr(@CurrentMemberId() memberId: string) {
+  qr(@CurrentMemberId() memberId: string): MemberQrResponse {
     return this.app.qr(memberId);
   }
 
   @MemberRoute()
   @Get('me/visits')
-  visits(@CurrentMemberId() memberId: string) {
+  visits(@CurrentMemberId() memberId: string): Promise<MemberVisitResponse[]> {
     return this.app.visits(memberId);
   }
 }

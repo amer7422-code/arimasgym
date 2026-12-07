@@ -389,24 +389,41 @@ The audit found existing dashboard documentation and frontend work on branches. 
 
 This document is intentionally additive and does not alter current screen/action catalogs or any runtime code.
 
-## 12. Decisions required before UI-01 / UI-03
+## 12. Owner-approved decisions — 2026-12-07
 
-1. Confirm the target top-level navigation labels and group order.
-2. Confirm whether Home should be the default landing page for every role or whether KIOSK/reception users should land directly on Reception.
-3. Confirm the owner overview should show all branches by default, with an explicit branch filter, or open on a selected branch.
-4. Confirm whether Finance is one grouped workspace with sub-navigation or separate Cash, Payments and Invoices pages.
-5. Confirm the first frontend migration slice. Recommended: App Shell + Home shell + Reception read/scan parity, without changing backend contracts.
-6. Confirm the Arabic brand typography/color tokens against approved current brand assets before visual implementation.
+The owner approved the domain-oriented top-level navigation tree and the following branch-context policy:
 
-No decision above authorizes a backend API, permission, financial policy, production route switch, merge or deployment.
+1. Do not carry forward old frontend components, libraries, branch work or screen patterns merely because they exist. Reuse only items that pass current code, security, accessibility, maintainability and acceptance review.
+2. Do not delete the currently deployed /admin/ console or its active business workflows before the replacement reaches feature parity, passes regression/security/browser acceptance, and has a verified rollback. Obsolete branches and duplicate experimental implementations are not merge inputs; delete repository artifacts only after checking references, CI/deploy usage, open PR dependencies and production routing.
+3. Branch selection occurs in the sign-in experience after credentials are authenticated and the server returns the caller's authorized branch list. Do not expose branch lists publicly before authentication.
+4. Non-owner staff select one authorized branch before entering the dashboard. That branch remains fixed for the session; the selector is not available inside the dashboard. They may choose again on the next login.
+5. OWNER may change the selected branch inside the dashboard. The owner selector must use only branches returned by the authenticated API.
+6. On reload/session restoration, retain the session's selected branch. Clear it on logout/session invalidation. Do not persist branch choice as a cross-session local preference.
+7. Branch selection is a UI context, not an authorization grant. The server must continue deriving actor identity and validating branch scope and resource permissions on every API operation. Hiding a selector is not a security control.
+8. When a branch is changed by OWNER, every branch-scoped screen, query, action, permission-derived navigation item and cached result must be refreshed or invalidated before further interaction.
+9. If the account has no available active branch, only a caller with the existing server-authorized branch-management capability may enter the appropriate branch setup workflow; all other users receive a clear no-branch state.
+10. Forced password change remains ahead of branch selection and dashboard access.
 
-## 13. Audit verdict
+The approved navigation labels and grouping in Section 3 are the target. Reception/KIOSK may use a focused landing route where the authenticated role and device mode require it; this does not create a separate application or broaden permissions.
+
+### Remaining design defaults
+
+These details do not block the information architecture and will be resolved during the relevant screen design:
+- Home is the default for OWNER and BRANCH_MANAGER; reception/KIOSK roles may land directly in Reception when the server-authorized workspace requires it.
+- OWNER overview defaults to a consolidated view only where the backend supplies correctly scoped, currency-safe aggregates; otherwise it opens on the selected branch.
+- Finance is one grouped navigation domain with separate Cash, Payments and Invoices destinations.
+- The first React migration slice is App Shell + login/branch-selection flow + role-aware Home shell, followed by Reception parity. Backend contracts remain unchanged unless a separately approved feature requires them.
+- Brand typography and color tokens must be reconciled with approved ARIMAS assets before visual polish.
+
+## 13. Audit and implementation verdict
 
 **UI-00: COMPLETE for repository/documentation audit at the stated main SHA.**
 
-**UI-01: PROPOSED, awaiting owner approval.**
+**UI-01: OWNER-APPROVED; navigation and branch-context decisions are recorded above.**
 
-**React implementation: NOT STARTED by this change.**
+**UI-01 branch-selection compatibility implementation: in progress on a separate feature branch; not merged.**
+
+**React implementation: not started.**
 
 **Production UI status: unchanged.**
 

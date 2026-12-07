@@ -478,13 +478,12 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** PARTIAL — follow-up audit required for multi-currency KPI/report aggregation. A mixed-currency revenue test fixture exposed that summary revenue is currently a scalar per branch; do not interpret it as a single currency total when multiple journal-entry currencies exist.  
-**Dependencies:** FIN-INV-001, SEC-001  
-**Files:** `src/reports/*`, `docs/REPORTING-CATALOG.md` if approved  
-**APIs:** current reports plus invoices/POS/inventory reports as delivered  
-**Screens:** reports and dashboard KPI cards  
-**Tests:** date/timezone, branch, currency, reconciliation and permission  
-**Acceptance:** every KPI has a named query/calculation and reconciles with source records.
+**Priority:** P1 · **Status:** OPEN — currency-safety audit required; do not mark resolved from current source alone. `ReportsService.summary()` aggregates journal-line revenue per branch without grouping by `JournalEntry.currency`, and payment collections group by kind/method without currency. The top-level total is withheld when branch home currencies differ, but that does not prove currency separation within a branch. `trialBalance()` already groups by journal-entry currency. Verify payment/invoice currency invariants and add regression tests before deciding whether the summary query needs a change.
+**Dependencies:** FIN-INV-001, SEC-001
+**Files:** `src/reports/reports.service.ts`, report tests, OpenAPI and reporting contract docs
+**APIs:** `GET /reports/summary`, `GET /reports/trial-balance`, `GET /reports/debtors`
+**Tests:** mixed journal-entry currencies in one branch; mixed branch home currencies; payment kind/method/currency grouping; date/timezone, branch scope and ledger reconciliation
+**Acceptance:** every monetary KPI has an explicit currency dimension; no scalar total combines unlike currencies.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  
@@ -583,36 +582,28 @@ flowchart TD
 These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.
 
 ## DOC-002 — Master Feature Catalog
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/MASTER-FEATURE-CATALOG.md` created against `main @ 5bbb69b`; 50 feature IDs classified with domain owner, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels. Pending review/CI/merge.  
-**Dependencies:** AUD-001  
-**Files:** `docs/FEATURE-MATRIX.md`, `docs/MASTER-FEATURE-CATALOG.md`  
-**APIs/UI:** each Feature ID links to its actual routes and current screens; planned screens/routes are labeled planned  
-**Tests:** cross-check feature IDs against controllers, modules, Prisma models and test names  
-**Acceptance:** catalog now records each feature ID, domain owner, evidence, interface coverage, finance/access relationship and status. Remaining refinement: add per-feature exact API operation IDs, permission IDs, model names and test names through DOC-004/DOC-007 traceability; no planned feature is represented as implemented.
+**Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/MASTER-FEATURE-CATALOG.md` contains 50 feature IDs with domain ownership, implementation evidence, dashboard/member/staff surfaces, finance/access relationships, cross-system rules and verification levels.
+**Dependencies:** AUD-001
+**Files:** `docs/MASTER-FEATURE-CATALOG.md`
+**Acceptance:** baseline catalog is merged; exact API operation IDs, permission IDs, model names and test-level traceability are being expanded by DOC-004/DOC-007.
 
 ## DOC-003 — Domain Relationship Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, all current Prisma models, allowed dependency direction, financial/access invariants and explicitly planned future domains. Exhaustive FK/cardinality/index/delete-behavior mapping remains DOC-005.  
-**Dependencies:** DOC-002  
-**Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`, `docs/ARCHITECTURE.md` references  
-**APIs/UI:** show which domain services and screens consume each domain contract  
-**Tests:** architecture dependency review; ensure no circular domain ownership  
-**Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit. Current module wiring and model inventory checked against `src/domain.modules.ts` and `prisma/schema.prisma` at baseline `5bbb69b`; detailed physical relationship constraints remain open under DOC-005.
+**Priority:** P1 · **Status:** DONE — merged via PR #46 at `91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8`. `docs/DOMAIN-RELATIONSHIP-MAP.md` maps current NestJS module ownership, Prisma model inventory, dependency direction, financial/access invariants and planned future domains.
+**Dependencies:** DOC-002
+**Files:** `docs/DOMAIN-RELATIONSHIP-MAP.md`
+**Acceptance:** current and planned domains are distinguished; detailed FK/cardinality/index/delete-behavior mapping is now handled by DOC-005.
 
 ## DOC-004 — System Integration Matrix
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/SYSTEM-INTEGRATION-MATRIX.md` created on `docs/doc-004-005-integration-database-maps-2026-12-07`; 63 OpenAPI operations, module/service/model ownership, UI surfaces, permission/branch scope, critical workflows, event/queue gaps and deployment dependencies mapped. Pending review/CI/merge.  
-**Dependencies:** DOC-002, DOC-003  
-**Files:** new `docs/SYSTEM-INTEGRATION-MATRIX.md`  
-**APIs/UI:** map Backend service/API ↔ Dashboard ↔ Member App ↔ Staff App ↔ Finance ↔ Access ↔ Events ↔ Reports  
-**Tests:** every implemented feature has a source-code/API/screen reference; planned integrations are labeled TODO  
-**Acceptance:** no feature is represented as end-to-end when one of its required integration links is absent.
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/SYSTEM-INTEGRATION-MATRIX.md` created on `docs/doc-004-005-integration-database-maps-2026-12-07`; 63 OpenAPI operations, module/service/model ownership, UI surfaces, permission/branch scope, critical workflows, event/queue gaps and deployment dependencies mapped. Pending review/CI/merge.
+**Dependencies:** DOC-002, DOC-003
+**Files:** `docs/SYSTEM-INTEGRATION-MATRIX.md`
+**Acceptance:** implemented API and UI layers are distinguished from absent mobile apps, events, queues and providers; no planned integration is represented as live.
 
 ## DOC-005 — Database Relationship Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DATABASE-RELATIONSHIP-MAP.md` generated against current Prisma schema and six migrations; 27 models, 45 declared relation fields, FK cardinality/delete behavior, indexes, SQL-only checks/triggers and migration rules documented. Pending review/CI/merge.  
-**Dependencies:** DOC-003, FIN-INV-001 before invoice schema is finalized  
-**Files:** new `docs/DATABASE-RELATIONSHIP-MAP.md`, `prisma/schema.prisma`, migration SQL references  
-**APIs/UI:** map entity fields used by API DTOs and screens  
-**Tests:** compare every table/model and FK to Prisma schema/migrations; include SQL-only triggers/constraints  
-**Acceptance:** current schema is complete and distinguishable from proposed schema; cardinality, ownership, indexes, constraints and lifecycle are documented.
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DATABASE-RELATIONSHIP-MAP.md` generated against current Prisma schema and six migrations; 27 models, 45 declared relation fields, FK cardinality/delete behavior, indexes, SQL-only checks/triggers and migration rules documented. Pending review/CI/merge.
+**Dependencies:** DOC-003
+**Files:** `docs/DATABASE-RELATIONSHIP-MAP.md`, `prisma/schema.prisma`, migration SQL references
+**Acceptance:** current schema is distinguished from proposed schema; database constraints and lifecycle rules are documented from Prisma and SQL migration sources.
 
 ## DOC-006 — End-to-End Workflow Catalog
 **Priority:** P1 · **Status:** PARTIAL candidate content in PR #6, not in main  

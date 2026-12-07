@@ -33,29 +33,56 @@ export class ReportsService {
       const offsetEnd = localMidnightUtc(addDays(to, 1), b.timezone);
       const range = { gte: offsetStart, lt: offsetEnd };
 
-      const [revenue, collections, decisions, newMembers, newSubs] = await Promise.all([
-        this.prisma.journalLine.aggregate({
-          where: { accountCode: ACCOUNTS.MEMBERSHIP_REVENUE, entry: { branchId: b.id, postedAt: range } },
-          _sum: { debit: true, credit: true },
+      const [revenueRows, collections, decisions, newMembers, newSubs] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ currency: string; amount: Prisma.Decimal }>>`
+          SELECT je."currency" AS "currency",
+                 COALESCE(SUM(jl."credit" - jl."debit"), 0)::numeric AS "amount"
+          FROM "journal_lines" jl
+          INNER JOIN "journal_entries" je ON je."id" = jl."entry_id"
+          WHERE jl."account_code" = ${ACCOUNTS.MEMBERSHIP_REVENUE}
+            AND je."branch_id" = ${b.id}::uuid
+            AND je."posted_at" >= ${offsetStart}
+            AND je."posted_at" < ${offsetEnd}
+          GROUP BY je."currency"
+          ORDER BY je."currency"
+        `,
+        this.prisma.payment.groupBy({
+          by: ['kind', 'method', 'currency'],
+          where: { branchId: b.id, paidAt: range },
+          _sum: { amount: true },
         }),
-        this.prisma.payment.groupBy({ by: ['kind', 'method'], where: { branchId: b.id, paidAt: range }, _sum: { amount: true } }),
         this.prisma.accessDecision.groupBy({ by: ['result'], where: { branchId: b.id, decidedAt: range }, _count: { _all: true } }),
         this.prisma.member.count({ where: { homeBranchId: b.id, createdAt: range } }),
         this.prisma.subscription.count({ where: { soldAtBranchId: b.id, createdAt: range } }),
       ]);
-      const byMethod: Record<string, string> = {};
-      let net = ZERO;
+
+      const revenueByCurrency: Record<string, string> = {};
+      for (const row of revenueRows) revenueByCurrency[row.currency] = fmt(row.amount);
+
+      const collectionBuckets: Record<string, { net: Prisma.Decimal; byMethod: Record<string, Prisma.Decimal> }> = {};
       for (const c of collections) {
+        const bucket = collectionBuckets[c.currency] ??= { net: ZERO, byMethod: {} };
         const amount = c._sum.amount ?? ZERO;
         const signed = c.kind === 'REFUND' ? amount.negated() : amount;
-        byMethod[c.method] = fmt(new Prisma.Decimal(byMethod[c.method] ?? 0).plus(signed));
-        net = net.plus(signed);
+        bucket.byMethod[c.method] = (bucket.byMethod[c.method] ?? ZERO).plus(signed);
+        bucket.net = bucket.net.plus(signed);
       }
+      const collectionsByCurrency = Object.fromEntries(
+        Object.entries(collectionBuckets).map(([currency, bucket]) => [
+          currency,
+          { net: fmt(bucket.net), byMethod: Object.fromEntries(Object.entries(bucket.byMethod).map(([method, amount]) => [method, fmt(amount)])) },
+        ]),
+      );
+      const homeCollections = collectionBuckets[b.currency] ?? { net: ZERO, byMethod: {} };
       rows.push({
         branch: { id: b.id, code: b.code, name: b.name, currency: b.currency },
-        revenue: fmt((revenue._sum.credit ?? ZERO).minus(revenue._sum.debit ?? ZERO)),
-        collectionsNet: fmt(net),
-        collectionsByMethod: byMethod,
+        revenueCurrency: b.currency,
+        revenue: revenueByCurrency[b.currency] ?? fmt(ZERO),
+        revenueByCurrency,
+        collectionsCurrency: b.currency,
+        collectionsNet: fmt(homeCollections.net),
+        collectionsByMethod: Object.fromEntries(Object.entries(homeCollections.byMethod).map(([method, amount]) => [method, fmt(amount)])),
+        collectionsByCurrency,
         checkInsAllowed: decisions.find((d) => d.result === 'ALLOWED')?._count._all ?? 0,
         checkInsDenied: decisions.find((d) => d.result === 'DENIED')?._count._all ?? 0,
         newMembers,
@@ -63,18 +90,39 @@ export class ReportsService {
       });
     }
     const currencies = [...new Set(rows.map((r) => r.branch.currency))];
+    const revenueByCurrency: Record<string, Prisma.Decimal> = {};
+    const collectionsByCurrency: Record<string, { net: Prisma.Decimal; byMethod: Record<string, Prisma.Decimal> }> = {};
+    for (const row of rows) {
+      for (const [currency, amount] of Object.entries(row.revenueByCurrency)) {
+        revenueByCurrency[currency] = (revenueByCurrency[currency] ?? ZERO).plus(amount);
+      }
+      for (const [currency, bucket] of Object.entries(row.collectionsByCurrency)) {
+        const totalBucket = collectionsByCurrency[currency] ??= { net: ZERO, byMethod: {} };
+        totalBucket.net = totalBucket.net.plus(bucket.net);
+        for (const [method, amount] of Object.entries(bucket.byMethod)) {
+          totalBucket.byMethod[method] = (totalBucket.byMethod[method] ?? ZERO).plus(amount);
+        }
+      }
+    }
+    const revenueTotals = Object.fromEntries(Object.entries(revenueByCurrency).map(([currency, amount]) => [currency, fmt(amount)]));
+    const collectionTotals = Object.fromEntries(Object.entries(collectionsByCurrency).map(([currency, bucket]) => [
+      currency,
+      { net: fmt(bucket.net), byMethod: Object.fromEntries(Object.entries(bucket.byMethod).map(([method, amount]) => [method, fmt(amount)])) },
+    ]));
     const total =
       currencies.length === 1
         ? {
             currency: currencies[0],
             revenue: fmt(rows.reduce((s, r) => s.plus(r.revenue), ZERO)),
+            revenueByCurrency: revenueTotals,
             collectionsNet: fmt(rows.reduce((s, r) => s.plus(r.collectionsNet), ZERO)),
+            collectionsByCurrency: collectionTotals,
             checkInsAllowed: rows.reduce((s, r) => s + r.checkInsAllowed, 0),
             checkInsDenied: rows.reduce((s, r) => s + r.checkInsDenied, 0),
             newMembers: rows.reduce((s, r) => s + r.newMembers, 0),
             newSubscriptions: rows.reduce((s, r) => s + r.newSubscriptions, 0),
           }
-        : null; // totals across currencies are not added up
+        : null; // legacy scalar totals are withheld when branch home currencies differ
     return { from, to, branches: rows, total };
   }
 

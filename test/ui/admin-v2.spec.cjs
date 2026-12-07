@@ -46,13 +46,13 @@ function traceReception(page, label) {
   page.on('requestfailed', (request) => process.stdout.write(`[${label}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
   page.on('request', (request) => {
     const url = request.url();
-    if (/\\/(auth|branches|check-ins)(\\/|\\?|$)/.test(new URL(url).pathname + new URL(url).search)) {
+    if (['/auth/staff/login', '/auth/refresh', '/auth/me', '/branches', '/check-ins'].includes(new URL(url).pathname)) {
       process.stdout.write(`[${label}] request: ${request.method()} ${url}\n`);
     }
   });
   page.on('response', (response) => {
     const url = response.url();
-    if (/\\/(auth|branches|check-ins)(\\/|\\?|$)/.test(new URL(url).pathname + new URL(url).search)) {
+    if (['/auth/staff/login', '/auth/refresh', '/auth/me', '/branches', '/check-ins'].includes(new URL(url).pathname)) {
       process.stdout.write(`[${label}] response: ${response.status()} ${url}\n`);
     }
   });

@@ -33,6 +33,9 @@
 | `LeadFollowUp` | `lead_follow_ups` | `id          String   @id @default(uuid()) @db.Uuid` | `@@index([leadId])` |
 | `Plan` | `plans` | `id            String       @id @default(uuid()) @db.Uuid` | `@@unique([branchId, name])` |
 | `PlanBranch` | `plan_branches` | `@@id([planId, branchId])` | `@@id([planId, branchId])` |
+| `PlanBranchPrice` (F-53) | `plan_branch_prices` | `@@id([planId, branchId])` | `@@id([planId, branchId])`; CHECK price ≥ 0 |
+| `BranchOpeningHours` (F-52) | `branch_opening_hours` | `id` uuid | `@@unique([branchId, weekday, openMinute])`; CHECK weekday 0–6, 0 ≤ open < close ≤ 1440 |
+| `BranchClosure` (F-52) | `branch_closures` | `id` uuid | `@@index([branchId, endsOn])`; CHECK ends_on ≥ starts_on, non-empty reason |
 | `Subscription` | `subscriptions` | `id                String             @id @default(uuid()) @db.Uuid` | `@@index([memberId, status, endDate])`<br>`@@index([soldAtBranchId])` |
 | `SubscriptionFreeze` | `subscription_freezes` | `id             String    @id @default(uuid()) @db.Uuid` | `@@index([subscriptionId])` |
 | `LedgerAccount` | `ledger_accounts` | `code String      @id` | — |
@@ -69,6 +72,10 @@ The FK column and target key are shown explicitly. For optional relations, the c
 | `Plan.branch` | `Branch` | `branchId` → `id` | 0..1 | Restrict |
 | `PlanBranch.plan` | `Plan` | `planId` → `id` | 1 | Cascade |
 | `PlanBranch.branch` | `Branch` | `branchId` → `id` | 1 | Restrict |
+| `PlanBranchPrice.plan` (F-53) | `Plan` | `planId` → `id` | 1 | Cascade |
+| `PlanBranchPrice.branch` (F-53) | `Branch` | `branchId` → `id` | 1 | Restrict |
+| `BranchOpeningHours.branch` (F-52) | `Branch` | `branchId` → `id` | 1 | Cascade |
+| `BranchClosure.branch` (F-52) | `Branch` | `branchId` → `id` | 1 | Cascade |
 | `Subscription.member` | `Member` | `memberId` → `id` | 1 | Restrict |
 | `Subscription.plan` | `Plan` | `planId` → `id` | 1 | Restrict |
 | `Subscription.soldAtBranch` | `Branch` | `soldAtBranchId` → `id` | 1 | Restrict |

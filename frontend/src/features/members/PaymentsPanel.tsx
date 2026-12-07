@@ -171,11 +171,16 @@ export default function PaymentsPanel(props: Props) {
     setOpeningSession(true);
     setError(null);
     try {
-      await apiRequest('/cash-sessions/open', {
+      const session = await apiRequest<{ isOpen: boolean }>('/cash-sessions/open', {
         method: 'POST',
         body: { branchId, openingFloat },
       });
-      await loadCashSession();
+      setCashSessionOpen(session.isOpen);
+      try {
+        await loadCashSession();
+      } catch (refreshError) {
+        setCashSessionError(messageOf(refreshError, isArabic ? 'تعذر تحديث حالة الوردية.' : 'Could not refresh cash session status.'));
+      }
     } catch (openError) {
       setError(messageOf(openError, words.cashRequired));
     } finally {

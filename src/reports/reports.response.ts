@@ -47,3 +47,33 @@ export interface ReportSummaryResponse {
   /** Null when branch home currencies differ; currency buckets remain per branch. */
   total: ReportSummaryTotal | null;
 }
+
+export interface ExpiringSubscriptionReportRow {
+  branch: string;
+  member: { id: string; memberNo: number; fullName: string; phone: string };
+  plan: string;
+  endDate: string;
+  remainingSessions: number | null;
+}
+
+export interface DebtorReportRow {
+  member: { id: string; memberNo: number; fullName: string; phone: string; homeBranch: { code: string } } | null;
+  currency: string;
+  balance: string;
+}
+
+export interface TrialBalanceLine {
+  account: string;
+  debit: string;
+  credit: string;
+}
+
+export interface TrialBalanceReportRow {
+  branch: string;
+  currency: string;
+  lines: TrialBalanceLine[];
+  totalDebit: string;
+  totalCredit: string;
+  balanced: boolean;
+}
+

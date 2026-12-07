@@ -95,7 +95,13 @@ export default function PaymentsPanel(props: Props) {
     } finally { setLoading(false); }
   }, [branchId, memberId, isArabic]);
 
-  useEffect(() => { void loadPayments(); }, [loadPayments]);
+  useEffect(() => {
+    setSelectedPayment(null);
+    setRefundTarget(null);
+    collectKey.current = null;
+    refundKey.current = null;
+    void loadPayments();
+  }, [loadPayments]);
 
   async function collect(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

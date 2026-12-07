@@ -6,7 +6,7 @@ on:
       api_base_url:
         description: "Public Render service URL (custom domain or onrender.com URL)"
         required: true
-        default: "https://api.arimasgym.com"
+        default: "https://www.arimasgym.com"
         type: string
 
 permissions:

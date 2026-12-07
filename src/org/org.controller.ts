@@ -1,13 +1,17 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateBranchDto, CreateStaffDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import { BranchScheduleService } from './branch-schedule.service';
+import { CreateBranchClosureDto, CreateBranchDto, CreateStaffDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import { OrgService } from './org.service';
-import type { BranchResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
+import type { BranchClosureResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
 
 @Controller('branches')
 export class BranchesController {
-  constructor(private readonly org: OrgService) {}
+  constructor(
+    private readonly org: OrgService,
+    private readonly schedule: BranchScheduleService,
+  ) {}
 
   // Each staff member sees only the branches in their scope.
   @Get()
@@ -25,6 +29,32 @@ export class BranchesController {
   @RequirePermission('branch.manage')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto): Promise<BranchResponse> {
     return this.org.updateBranch(id, dto);
+  }
+
+  // F-52: weekly hours and upcoming closures, for any staff member with the branch in scope.
+  @Get(':id/schedule')
+  getSchedule(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<BranchScheduleResponse> {
+    return this.schedule.get(staff, id);
+  }
+
+  // Replaces the whole week; an empty list means always open.
+  @Put(':id/hours')
+  @RequirePermission('branch.manage')
+  setHours(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetBranchHoursDto): Promise<BranchScheduleResponse> {
+    return this.schedule.setHours(staff, id, dto);
+  }
+
+  @Post(':id/closures')
+  @RequirePermission('branch.manage')
+  addClosure(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateBranchClosureDto): Promise<BranchClosureResponse> {
+    return this.schedule.addClosure(staff, id, dto);
+  }
+
+  @Delete(':id/closures/:closureId')
+  @RequirePermission('branch.manage')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeClosure(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('closureId', ParseUUIDPipe) closureId: string): Promise<void> {
+    await this.schedule.removeClosure(staff, id, closureId);
   }
 }
 

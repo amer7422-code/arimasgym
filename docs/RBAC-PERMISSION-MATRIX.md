@@ -46,6 +46,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /member/me`, `GET /member/me/qr`, `GET /member/me/visits` | Member audience; identity comes from the member token |
 | `GET /branches` | Staff authentication; branch-filtered response |
 | `POST /branches`, `PATCH /branches/:id` | `branch.manage` |
+| `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
+| `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
 | All `/staff/*` operations | `staff.manage` |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |

@@ -27,7 +27,8 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 
 | Domain | Action | Entity | Trigger |
 |---|---|---|---|
-| Organization | `BRANCH_CREATED`, `BRANCH_UPDATED` | branch | Branch create/update |
+| Organization | `BRANCH_CREATED`, `BRANCH_UPDATED`, `BRANCH_HOURS_UPDATED` | branch | Branch create/update; weekly hours replaced (before/after) |
+| Organization | `BRANCH_CLOSURE_CREATED`, `BRANCH_CLOSURE_DELETED` | branch_closure | F-52 closure days |
 | Identity | `OWNER_CREATED` | user | First-owner CLI bootstrap |
 | Identity | `STAFF_CREATED`, `STAFF_UPDATED`, `STAFF_ASSIGNMENTS_CHANGED`, `STAFF_PASSWORD_RESET` | user | Staff administration |
 | Authentication | `STAFF_LOGIN_FAILED`, `STAFF_LOGIN_SUCCEEDED`, `PASSWORD_CHANGED` | user | Staff authentication/password |

@@ -19,6 +19,7 @@ import { LeadsController, MembersController } from './members/members.controller
 import { MembersService } from './members/members.service';
 import { BranchesController, StaffController } from './org/org.controller';
 import { OrgService } from './org/org.service';
+import { BranchScheduleService } from './org/branch-schedule.service';
 import { AuditLogsController, ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
 import { PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
@@ -37,7 +38,8 @@ export class FinanceModule {}
 @Module({
   imports: [AuthModule],
   controllers: [BranchesController, StaffController],
-  providers: [OrgService],
+  providers: [OrgService, BranchScheduleService],
+  exports: [BranchScheduleService],
 })
 export class OrgModule {}
 
@@ -56,7 +58,7 @@ export class MembersModule {}
 export class SubscriptionsModule {}
 
 @Module({
-  imports: [FinanceModule],
+  imports: [FinanceModule, OrgModule],
   controllers: [AttendanceController],
   providers: [AttendanceService],
   exports: [AttendanceService],

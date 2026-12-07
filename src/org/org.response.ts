@@ -30,3 +30,18 @@ export interface StaffResponse {
 export interface ResetStaffPasswordResponse {
   ok: true;
 }
+
+export interface BranchClosureResponse {
+  id: string;
+  startsOn: string;
+  endsOn: string;
+  reason: string;
+}
+
+export interface BranchScheduleResponse {
+  branchId: string;
+  timezone: string;
+  openNow: boolean;
+  weeklyHours: { weekday: number; opens: string; closes: string }[];
+  closures: BranchClosureResponse[];
+}

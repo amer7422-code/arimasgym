@@ -111,6 +111,7 @@ enum AccessReason {
   INVALID_QR
   QR_EXPIRED
   QR_REUSED
+  BRANCH_CLOSED
 }
 
 enum LeadStatus {
@@ -156,8 +157,42 @@ model Branch {
   counters         BranchCounter[]
   invoices         Invoice[]
   planPrices       PlanBranchPrice[]
+  openingHours     BranchOpeningHours[]
+  closures         BranchClosure[]
 
   @@map("branches")
+}
+
+// F-52 weekly opening hours, in branch-local minutes of the day. A branch with no rows is open at all times.
+// An interval that crosses midnight is entered as two intervals (for example 22:00-24:00 and 00:00-02:00).
+model BranchOpeningHours {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  weekday     Int      @db.SmallInt // 0 = Sunday ... 6 = Saturday
+  openMinute  Int      @map("open_minute") @db.SmallInt // 0..1439
+  closeMinute Int      @map("close_minute") @db.SmallInt // 1..1440, greater than openMinute
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@unique([branchId, weekday, openMinute])
+  @@map("branch_opening_hours")
+}
+
+// F-52 whole-day closures (holidays, maintenance), inclusive branch-local dates.
+model BranchClosure {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  startsOn    DateTime @map("starts_on") @db.Date
+  endsOn      DateTime @map("ends_on") @db.Date
+  reason      String
+  createdById String?  @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+
+  @@index([branchId, endsOn])
+  @@map("branch_closures")
 }
 
 // Per-branch sequences (receipt numbers). Incremented with UPDATE ... RETURNING.

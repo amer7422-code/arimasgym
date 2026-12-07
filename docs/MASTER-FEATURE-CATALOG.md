@@ -84,6 +84,7 @@
 | F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
 
 > **F-53 Branch list prices for organization-wide plans** — implemented on branch `feat/f53-branch-price-overrides` (not merged): a plan sold at every branch can have its own list price per branch, in that branch's currency; sale, invoice and journal use it; a branch in another currency can now sell an organization-wide plan. Policy overrides (freeze days) are not included.
+> **F-52 Branch opening hours, holidays and closures** — implemented on branch `feat/f52-branch-hours` (not merged): weekly hours per branch (local time, several periods per day), whole-day closures, check-in denied with `BRANCH_CLOSED` before any session is used, `GET /branches/:id/schedule`, admin screen. A branch with no hours stays always open.
 
 ## 3. Current implementation map
 

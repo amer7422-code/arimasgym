@@ -291,6 +291,8 @@ describe('gym operations (e2e)', () => {
       const first = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
       expect(first.body).toMatchObject({ state: 'ACTIVE', startDate: today, price: '15000.00', balance: '15000.00' });
       ids.sub1 = first.body.id;
+      const memberProfile = await as(tok.rec1).get(`/members/${ids.m1}`).expect(200);
+      expect(memberProfile.body.subscriptions.find((subscription: { id: string }) => subscription.id === ids.sub1)).toMatchObject({ currency: 'SDG' });
       await as(tok.rec2).get(`/subscriptions/${ids.sub1}`).expect(404); // subscription belongs to another branch's member
       const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}&page=1&pageSize=1`).expect(200);
       expect(issued.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });

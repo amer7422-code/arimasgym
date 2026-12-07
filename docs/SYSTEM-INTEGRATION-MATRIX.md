@@ -156,7 +156,7 @@ Therefore:
 | PostgreSQL | Prisma datasource uses `DATABASE_URL`; `GET /health/ready` runs `SELECT 1` with a 2-second timeout | Configured in code; actual Render connectivity must be verified in deployed environment |
 | Render web service | Service `srv-dcan75e8bjmc73anv25g` (Frankfurt, auto-deploy `main`), domain `www.arimasgym.com` (apex redirects to www); start runs `scripts/migrate-deploy.cjs` (direct connection) then `node dist/main`; `render.yaml` mirrors it with health path `/health/ready` | Verified 2026-12-07: `/health/live` and `/health/ready` 200 on www.arimasgym.com (see `docs/RENDER-READINESS-VERIFICATION.md`) |
 | Neon PostgreSQL | Production database (eu-central-1), pooled host for the app, direct host for migrations | Host confirmed from the Render deploy log; credentials only in the Render dashboard |
-| GitHub Actions | CI provisions disposable PostgreSQL 16, validates schema/migrations, lint, typecheck, OpenAPI, build, unit/e2e and browser tests | Latest main run must be checked to completion |
+| GitHub Actions | CI provisions disposable PostgreSQL 18 (production: Neon PostgreSQL 18), validates schema/migrations, lint, typecheck, OpenAPI, build, unit/e2e and browser tests | Latest main run must be checked to completion |
 | Secrets | `DATABASE_URL` is declared as non-synced Render environment value; GitHub secret is used only if a workflow explicitly references it | Secret presence reported by operator; value is never read or printed |
 | Device / turnstile | No adapter or agent found in current module graph | Planned |
 | SaaS control plane | Separate repository boundary | Future only |

@@ -8,7 +8,7 @@
 | # | القرار | المصدر |
 |---|---|---|
 | A-1 | نادٍ واحد، مالك واحد، عدة فروع؛ لا tenants ولا `tenant_id` ولا RLS | المالك |
-| A-2 | Modular Monolith: NestJS 11 + Prisma 6 + PostgreSQL 16، Node 22 | المالك |
+| A-2 | Modular Monolith: NestJS 11 + Prisma 6 + PostgreSQL (16 أصلاً؛ الإنتاج على Neon PostgreSQL 18 منذ 2026-12-06 وCI على 18) ، Node 22 | المالك |
 | A-3 | دفتر أستاذ مزدوج القيد قبل المدفوعات، وصندوق لكل فرع (R-1) | توصيتي، اعتمدها المالك بقوله «لا تسأل فقط نفذ» |
 | A-4 | خطة لفرع أو لمجموعة فروع أو لكل الفروع (R-2) | كذلك |
 | A-5 | صلاحيات ثابتة في الكود مربوطة بالأدوار، بلا أدوار مخصصة (R-3) | كذلك |
@@ -34,7 +34,7 @@ flowchart LR
     I["Interceptor: Idempotency"]
     MODS["وحدات المجال"]
   end
-  DB[("PostgreSQL 16<br/>Prisma + SQL triggers")]
+  DB[("PostgreSQL 18 (Neon)<br/>Prisma + SQL triggers")]
   OTP["مزوّد OTP<br/>(واجهة OtpSender)"]
   W -->|"Bearer staff token"| G
   K -->|"Bearer staff token"| G
@@ -289,7 +289,7 @@ flowchart TD
 ## 15. الجودة والتشغيل
 
 **CI (`.github/workflows/ci.yml`):**
-1. PostgreSQL 16 فارغ.
+1. PostgreSQL 18 فارغ.
 2. `prisma validate`.
 3. تطبيق كل الـ migrations.
 4. التحقق أن المخطط يطابق الـ migrations.

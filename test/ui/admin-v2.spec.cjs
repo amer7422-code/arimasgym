@@ -840,7 +840,7 @@ test('React member profile opens a cash session and collects idempotent payments
   await subscriptionSelect.selectOption('sub-1');
   await page.getByLabel('المبلغ').fill('500.00');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
-  await expect(page.getByText(/RCP-KRT1-000001/)).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000001' })).toBeVisible();
   expect(paymentCalls[0].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '500.00', method: 'CASH', subscriptionId: 'sub-1' });
   expect(paymentCalls[0].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
@@ -848,10 +848,10 @@ test('React member profile opens a cash session and collects idempotent payments
   await page.getByLabel('الفاتورة المستحقة (اختياري)').selectOption('invoice-1');
   await page.getByLabel('المبلغ').fill('250.00');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
-  await expect(page.getByText(/RCP-KRT1-000002/)).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000002' })).toBeVisible();
   expect(paymentCalls[1].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '250.00', method: 'CARD', invoiceId: 'invoice-1' });
   expect(paymentCalls[1].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
   expect(paymentCalls[1].key).not.toBe(paymentCalls[0].key);
-  await expect(page.getByText('RCP-KRT1-000001')).toBeVisible();
-  await expect(page.getByText('RCP-KRT1-000002')).toBeVisible();
+  await expect(page.locator('tbody').getByText('RCP-KRT1-000001')).toBeVisible();
+  await expect(page.locator('tbody').getByText('RCP-KRT1-000002')).toBeVisible();
 });

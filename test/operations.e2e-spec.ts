@@ -189,6 +189,68 @@ describe('gym operations (e2e)', () => {
       await as(tok.trainer1).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(403);
     });
 
+    it('owner can update and transfer a member atomically while preserving identity and audit history', async () => {
+      const created = await as(tok.owner).post('/members', {
+        fullName: 'عضو قابل للنقل',
+        phone: '+249912000010',
+        homeBranchId: ids.b1,
+      }).expect(201);
+      const memberId = created.body.id as string;
+      const memberNo = created.body.memberNo as number;
+
+      const updated = await as(tok.owner).patch(`/members/${memberId}`, {
+        fullName: 'عضو تم تحديثه',
+        phone: '+249912000011',
+        gender: 'MALE',
+        emergencyContactName: 'جهة طوارئ',
+        emergencyContactPhone: '+249912000012',
+        notes: 'تحديث موثق',
+        status: 'ACTIVE',
+      }).expect(200);
+      expect(updated.body).toMatchObject({
+        id: memberId,
+        memberNo,
+        fullName: 'عضو تم تحديثه',
+        phone: '+249912000011',
+        gender: 'MALE',
+        emergencyContactName: 'جهة طوارئ',
+        emergencyContactPhone: '+249912000012',
+        notes: 'تحديث موثق',
+        homeBranchId: ids.b1,
+      });
+
+      await as(tok.owner).patch(`/members/${memberId}`, { phone: '+249912000001' }).expect(409);
+      const afterConflict = await as(tok.owner).get(`/members/${memberId}`).expect(200);
+      expect(afterConflict.body.phone).toBe('+249912000011');
+
+      await as(tok.rec2).get(`/members/${memberId}`).expect(404);
+      const transferred = await as(tok.owner).post(`/members/${memberId}/transfer`, {
+        homeBranchId: ids.b2,
+      }).expect(201);
+      expect(transferred.body).toMatchObject({
+        id: memberId,
+        memberNo,
+        homeBranchId: ids.b2,
+        fullName: 'عضو تم تحديثه',
+        phone: '+249912000011',
+      });
+      await as(tok.rec1).get(`/members/${memberId}`).expect(404);
+      const visibleToTargetBranch = await as(tok.rec2).get(`/members/${memberId}`).expect(200);
+      expect(visibleToTargetBranch.body.homeBranchId).toBe(ids.b2);
+
+      const audit = await prisma.auditLog.findMany({
+        where: { entity: 'member', entityId: memberId },
+        orderBy: { createdAt: 'asc' },
+      });
+      expect(audit.map((entry) => entry.action)).toEqual([
+        'MEMBER_CREATED',
+        'MEMBER_UPDATED',
+        'MEMBER_TRANSFERRED',
+      ]);
+      expect(audit[1]?.actorUserId).toBe(ids.owner);
+      expect(audit[2]?.data).toMatchObject({ from: ids.b1, to: ids.b2 });
+    });
+
     it('leads are followed up and converted once', async () => {
       const lead = await as(tok.rec1).post('/leads', { branchId: ids.b1, fullName: 'زائر', phone: '+249913000001', source: 'facebook' }).expect(201);
       await as(tok.rec1).post(`/leads/${lead.body.id}/follow-ups`, { note: 'اتصلت، سيأتي غداً' }).expect(201);

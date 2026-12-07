@@ -31,7 +31,7 @@ async function main(): Promise<number> {
         return 'taken' as const;
       }
       const user = await tx.user.create({
-        data: { phone, email, passwordHash: await hashPassword(password), staffAssignments: { create: { role: 'OWNER', branchId: null } } },
+        data: { phone, email, passwordHash: await hashPassword(password), mustChangePassword: true, staffAssignments: { create: { role: 'OWNER', branchId: null } } },
         select: { id: true },
       });
       await tx.auditLog.create({ data: { action: 'OWNER_CREATED', entity: 'user', entityId: user.id, data: { via: 'cli' } } });

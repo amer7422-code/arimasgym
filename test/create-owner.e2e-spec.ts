@@ -44,6 +44,7 @@ describe('create-owner CLI (e2e)', () => {
 
     const user = await prisma.user.findUniqueOrThrow({ where: { phone: '+249911111111' }, include: { staffAssignments: true } });
     expect(user.email).toBe('boss@gym.local');
+    expect(user.mustChangePassword).toBe(true);
     expect(user.staffAssignments).toEqual([expect.objectContaining({ role: 'OWNER', branchId: null })]);
     await expect(verifyPassword(PASSWORD, user.passwordHash ?? '')).resolves.toBe(true);
     expect(await prisma.auditLog.count({ where: { action: 'OWNER_CREATED', entityId: user.id } })).toBe(1);

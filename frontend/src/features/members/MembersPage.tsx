@@ -472,9 +472,11 @@ export default function MembersPage({ isArabic }: Props) {
                 key={detail.id}
                 memberId={detail.id}
                 branchId={branchId}
-                currency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
+                branchCurrency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
                 subscriptions={detail.subscriptions}
                 canCollect={auth.hasPermission('payment.collect')}
+                canReadInvoices={auth.hasPermission('invoice.read')}
+                canManageCash={auth.hasPermission('cash.session')}
                 canRefund={auth.hasPermission('payment.refund')}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}

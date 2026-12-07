@@ -185,6 +185,12 @@ export default function PaymentsPanel(props: Props) {
   }, [branchId, canManageCash]);
 
   useEffect(() => {
+    setPayments([]);
+    setInvoices([]);
+    setPaymentsError(null);
+    setInvoicesError(null);
+    setCashSessionOpen(null);
+    setCashSessionError(null);
     setSelectedPayment(null);
     setRefundTarget(null);
     setRefundAmount('');

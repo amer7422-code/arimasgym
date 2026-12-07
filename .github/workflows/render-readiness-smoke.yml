@@ -14,19 +14,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
       API_BASE_URL: https://api.arimasgym.com
     steps:
-      - name: Verify GitHub secret is injected without revealing it
-        shell: bash
-        run: |
-          set +x
-          if [ -z "${DATABASE_URL:-}" ]; then
-            echo "::error::GitHub Actions secret DATABASE_URL is missing or unavailable to this workflow."
-            exit 1
-          fi
-          echo "GitHub Actions DATABASE_URL secret is present. Value was not printed or used."
-
       - name: Verify Render process liveness
         shell: bash
         run: |

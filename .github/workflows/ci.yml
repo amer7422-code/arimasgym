@@ -35,10 +35,6 @@ jobs:
           node-version: '22.23.5'
           cache: npm
       - run: npm ci
-      # Bootstrap lockfile once in CI because the execution environment cannot reach npm directly.
-      # The generated lock is exported as an artifact and committed before this workflow is finalized.
-      - name: Bootstrap isolated frontend lockfile
-        run: npm install --prefix frontend --package-lock-only --ignore-scripts
       - run: npm ci --prefix frontend
       - run: npm run typecheck --prefix frontend
       - run: npm run test --prefix frontend
@@ -68,45 +64,4 @@ jobs:
         run: node --check admin/app.js
       - name: Run dashboard browser tests
         run: npx playwright test
-      - name: Upload generated frontend lockfile
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: ui-03-frontend-lockfile
-          path: frontend/package-lock.json
-          if-no-files-found: error
 
-  # One-time lockfile bootstrap for the isolated frontend package. This job commits
-  # only the generated lockfile to the dedicated UI-03 feature branch after all checks pass.
-  commit-frontend-lockfile:
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'feature/ui-03-react-foundation-2026-12-07'
-    needs: build-test
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: write
-    steps:
-      - name: Download generated lockfile
-        uses: actions/download-artifact@v4
-        with:
-          name: ui-03-frontend-lockfile
-          path: /tmp/ui-03-lock
-      - name: Check out the feature branch
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref }}
-          persist-credentials: true
-      - name: Commit generated lockfile only
-        env:
-          HEAD_REF: ${{ github.event.pull_request.head.ref }}
-        run: |
-          cp /tmp/ui-03-lock/package-lock.json frontend/package-lock.json
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add frontend/package-lock.json
-          if git diff --cached --quiet; then
-            echo "Generated lockfile already matches the branch."
-            exit 0
-          fi
-          git commit -m "build(ui): commit generated frontend lockfile"
-          git push origin "HEAD:${HEAD_REF}"

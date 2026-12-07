@@ -181,9 +181,6 @@ export default function MembersPage({ isArabic }: Props) {
     blocked: isArabic ? 'محظور' : 'Blocked',
     male: isArabic ? 'ذكر' : 'Male',
     female: isArabic ? 'أنثى' : 'Female',
-    plan: isArabic ? 'الخطة' : 'Plan',
-    period: isArabic ? 'الفترة' : 'Period',
-    price: isArabic ? 'السعر' : 'Price',
     sessions: isArabic ? 'الجلسات المتبقية' : 'Sessions left',
     date: isArabic ? 'التاريخ' : 'Date',
     descriptionLabel: isArabic ? 'البيان' : 'Description',
@@ -393,7 +390,7 @@ export default function MembersPage({ isArabic }: Props) {
           ) : listError ? (
             <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700" role="alert">
               <p className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{listError}</p>
-              <button className="mt-3 inline-flex items-center gap-2 font-bold underline" onClick={() => void loadMembers(page)} type="button"><RefreshCw className="h-4 w-4" />{text.retry}</button>
+              <button className="mt-3 inline-flex items-center gap-2 font-bold underline" onClick={() => void loadMembers(page, query)} type="button"><RefreshCw className="h-4 w-4" />{text.retry}</button>
             </div>
           ) : data && data.items.length ? (
             <>
@@ -418,8 +415,8 @@ export default function MembersPage({ isArabic }: Props) {
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
                 <span>{text.page} {page.toLocaleString(locale)} {text.of} {pages.toLocaleString(locale)}</span>
                 <div className="flex gap-2">
-                  <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1)} type="button"><ChevronLeft className="h-4 w-4" /></button>
-                  <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1)} type="button"><ChevronRight className="h-4 w-4" /></button>
+                  <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1, query)} type="button"><ChevronLeft className="h-4 w-4" /></button>
+                  <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1, query)} type="button"><ChevronRight className="h-4 w-4" /></button>
                 </div>
               </div>
             </>

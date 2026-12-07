@@ -3,7 +3,7 @@
 // All text from the server is inserted with textContent (via h()), never as HTML.
 
 (function () {
-  const state = { access: null, me: null, branchId: null, branches: [], tab: null };
+  const state = { access: null, me: null, branchId: null, branches: [], tab: null, viewRequestVersion: 0 };
   const REFRESH_KEY = 'arimas.refresh';
   const BRANCH_KEY = 'arimas.branch';
 
@@ -105,6 +105,7 @@
 
   // ---------- Session ----------
   function showLogin() {
+    state.viewRequestVersion += 1;
     state.access = null;
     state.me = null;
     state.branchId = null;
@@ -286,6 +287,8 @@
   });
 
   async function go(tabId) {
+    const requestVersion = ++state.viewRequestVersion;
+    const branchId = state.branchId;
     const tab = TABS.find((t) => t.id === tabId);
     if (!tab) return;
     state.tab = tabId;
@@ -303,8 +306,12 @@
     }
     view.replaceChildren(h('p', { class: 'muted' }, 'جارٍ التحميل…'));
     try {
-      view.replaceChildren(await tab.render());
+      const content = await tab.render();
+      // A slower response from the previous branch/tab must never replace the current view.
+      if (requestVersion !== state.viewRequestVersion || branchId !== state.branchId) return;
+      view.replaceChildren(content);
     } catch (e) {
+      if (requestVersion !== state.viewRequestVersion || branchId !== state.branchId) return;
       const message = e instanceof TypeError
         ? 'تعذر الاتصال بالخادم. تحقق من اتصال الإنترنت ثم أعد المحاولة.'
         : e.message || 'حدث خطأ غير متوقع أثناء تحميل الشاشة.';

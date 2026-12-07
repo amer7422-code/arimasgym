@@ -50,11 +50,17 @@ function traceReception(page, label) {
 }
 
 async function login(page) {
+  process.stdout.write('[login] goto start\\n');
   await page.goto('/admin-v2/');
+  process.stdout.write('[login] goto complete\\n');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  process.stdout.write('[login] heading visible\\n');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  process.stdout.write('[login] username filled\\n');
   await page.getByLabel('كلمة المرور').fill('test-password');
+  process.stdout.write('[login] password filled\\n');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+  process.stdout.write('[login] submit clicked\\n');
 }
 
 

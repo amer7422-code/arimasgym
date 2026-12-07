@@ -3013,11 +3013,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: PlanResponse[]",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlanResponse"
+                  }
                 }
               }
             }
@@ -3123,11 +3126,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: PlanResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PlanResponse"
                 }
               }
             }
@@ -3255,11 +3258,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: PlanResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/PlanResponse"
                 }
               }
             }
@@ -3390,11 +3393,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: SubscriptionSaleResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/SubscriptionSaleResponse"
                 }
               }
             }
@@ -3528,11 +3531,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: SubscriptionResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             }
@@ -3650,11 +3653,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: SubscriptionResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             }
@@ -3784,11 +3787,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: SubscriptionResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/SubscriptionResponse"
                 }
               }
             }
@@ -3908,11 +3911,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed subscription/plan response: SubscriptionCancelResponse",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/SubscriptionCancelResponse"
                 }
               }
             }
@@ -10768,6 +10771,238 @@
                 "items": {
                   "$ref": "#/components/schemas/InvoicePaymentAllocationResponse"
                 }
+              }
+            }
+          }
+        ]
+      },
+      "PlanResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "name",
+          "durationDays",
+          "sessions",
+          "price",
+          "currency",
+          "access",
+          "allowedBranchIds",
+          "maxFreezeDays",
+          "isActive"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationDays": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "sessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "HOME_BRANCH",
+              "SELECTED_BRANCHES",
+              "ALL_BRANCHES"
+            ]
+          },
+          "allowedBranchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "maxFreezeDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubscriptionResponse": {
+        "type": "object",
+        "required": [
+          "id",
+          "memberId",
+          "planId",
+          "soldAtBranchId",
+          "startDate",
+          "endDate",
+          "state",
+          "listPrice",
+          "price",
+          "currency",
+          "access",
+          "allowedBranchIds",
+          "remainingSessions",
+          "frozenDaysUsed",
+          "maxFreezeDays"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "soldAtBranchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "ACTIVE",
+              "FROZEN",
+              "EXPIRED",
+              "CANCELLED"
+            ]
+          },
+          "listPrice": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "HOME_BRANCH",
+              "SELECTED_BRANCHES",
+              "ALL_BRANCHES"
+            ]
+          },
+          "allowedBranchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "remainingSessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frozenDaysUsed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxFreezeDays": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "SubscriptionSaleResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SubscriptionResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "balance",
+              "balanceCurrency"
+            ],
+            "properties": {
+              "balance": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              "balanceCurrency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
+              }
+            }
+          }
+        ]
+      },
+      "SubscriptionCancelResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/SubscriptionResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "balance",
+              "balanceCurrency"
+            ],
+            "properties": {
+              "balance": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+              },
+              "balanceCurrency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$"
               }
             }
           }

@@ -8,9 +8,10 @@ import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from './state';
+import type { PlanResponse, SubscriptionCancelResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
 
-function planView(p: Prisma.PlanGetPayload<{ include: { allowedBranches: true } }>) {
+function planView(p: Prisma.PlanGetPayload<{ include: { allowedBranches: true } }>): PlanResponse {
   return {
     id: p.id,
     branchId: p.branchId,
@@ -37,7 +38,7 @@ export class SubscriptionsService {
 
   // ---------- Plans ----------
 
-  async listPlans(staff: StaffContext, branchId?: string, includeInactive = false) {
+  async listPlans(staff: StaffContext, branchId?: string, includeInactive = false): Promise<PlanResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const plans = await this.prisma.plan.findMany({
       where: {
@@ -54,7 +55,7 @@ export class SubscriptionsService {
     return plans.map(planView);
   }
 
-  async createPlan(dto: CreatePlanDto) {
+  async createPlan(dto: CreatePlanDto): Promise<PlanResponse> {
     const allowed = [...new Set(dto.allowedBranchIds ?? [])];
     if (dto.access === 'SELECTED_BRANCHES' && allowed.length === 0) throw new BadRequestException('SELECTED_BRANCHES needs allowedBranchIds');
     if (dto.access !== 'SELECTED_BRANCHES' && allowed.length > 0) throw new BadRequestException('allowedBranchIds is only for SELECTED_BRANCHES');
@@ -79,7 +80,7 @@ export class SubscriptionsService {
           },
           include: { allowedBranches: true },
         });
-        await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) }, tx);
+        await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) as unknown as Prisma.InputJsonObject }, tx);
         return planView(plan);
       });
     } catch (error) {
@@ -88,7 +89,7 @@ export class SubscriptionsService {
     }
   }
 
-  async updatePlan(id: string, dto: UpdatePlanDto) {
+  async updatePlan(id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.plan.findUnique({ where: { id }, include: { allowedBranches: true } });
       if (!before) throw new NotFoundException();
@@ -102,7 +103,7 @@ export class SubscriptionsService {
         entity: 'plan',
         entityId: id,
         branchId: after.branchId ?? before.branchId,
-        data: { before: planView(before), after: planView(after) },
+        data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject },
       }, tx);
       return planView(after);
     });
@@ -112,7 +113,7 @@ export class SubscriptionsService {
 
   // Sale posts the charge to the member's account: Dr receivables, Cr revenue.
   // Payment is a separate step, so a sale can be paid now, later or in parts.
-  async sell(staff: StaffContext, dto: SellSubscriptionDto) {
+  async sell(staff: StaffContext, dto: SellSubscriptionDto): Promise<SubscriptionSaleResponse> {
     assertBranch(staff, dto.branchId);
     return this.prisma.$transaction(async (tx) => {
       // Serialize all subscription lifecycle writes per member.
@@ -225,12 +226,12 @@ export class SubscriptionsService {
     });
   }
 
-  async get(staff: StaffContext, id: string) {
+  async get(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
     return this.view(sub, todayIn(tz));
   }
 
-  async freeze(staff: StaffContext, id: string, reason?: string) {
+  async freeze(staff: StaffContext, id: string, reason?: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockMember(tx, sub.memberId);
@@ -259,7 +260,7 @@ export class SubscriptionsService {
   }
 
   // The end date moves by the frozen days, capped at the subscription's remaining allowance.
-  async unfreeze(staff: StaffContext, id: string) {
+  async unfreeze(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockMember(tx, sub.memberId);
@@ -302,7 +303,7 @@ export class SubscriptionsService {
 
   // Cancelling reverses the sale charge. Money already paid stays as member credit
   // and is returned through a refund, so cash and the ledger stay traceable.
-  async cancel(staff: StaffContext, id: string, reason: string) {
+  async cancel(staff: StaffContext, id: string, reason: string): Promise<SubscriptionCancelResponse> {
     const { sub, tz } = await this.load(staff, id);
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockMember(tx, sub.memberId);
@@ -337,7 +338,7 @@ export class SubscriptionsService {
     return { sub, tz: sub.member.homeBranch.timezone };
   }
 
-  private view(sub: Subscription, today: string) {
+  private view(sub: Subscription, today: string): SubscriptionResponse {
     return {
       id: sub.id,
       memberId: sub.memberId,

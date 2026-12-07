@@ -1060,3 +1060,179 @@ test('React payment refresh failure retries data refresh without posting a secon
   await expect(page.locator('tbody').getByText('RCP-KRT1-000009')).toBeVisible();
   expect(paymentPosts).toBe(1);
 });
+
+
+
+test('React member profile edits a member and reloads the updated server profile', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let member = {
+    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+    status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+    balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  let patchBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: member.id, memberNo: member.memberNo, fullName: member.fullName, phone: member.phone, status: member.status, homeBranchId: member.homeBranchId, homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/member-1' && request.method() === 'PATCH') {
+      patchBody = request.postDataJSON();
+      member = { ...member, ...patchBody };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('button', { name: 'تعديل البيانات' }).click();
+  await page.getByLabel('الاسم *').fill('أحمد محمد');
+  await page.getByLabel('الهاتف *').fill('+249922222222');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+
+  await expect(page.getByRole('heading', { name: 'أحمد محمد' })).toBeVisible();
+  expect(patchBody).toMatchObject({ fullName: 'أحمد محمد', phone: '+249922222222', status: 'ACTIVE' });
+  await expect(page.getByText('+249922222222')).toBeVisible();
+});
+
+test('React member profile transfers a member to another branch and refreshes the profile', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let member = {
+    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+    status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+    balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  let transferBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: member.id, memberNo: member.memberNo, fullName: member.fullName, phone: member.phone, status: member.status, homeBranchId: member.homeBranchId, homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/member-1/transfer' && request.method() === 'POST') {
+      transferBody = request.postDataJSON();
+      member = { ...member, homeBranchId: 'branch-2', homeBranch: { code: 'OMD1', name: 'أم درمان', currency: 'SDG' } };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();
+  await page.getByLabel('الفرع المستهدف').selectOption('branch-2');
+  await page.getByRole('button', { name: 'تأكيد النقل' }).click();
+
+  await expect(page.getByText('أم درمان', { exact: true })).toBeVisible();
+  expect(transferBody).toEqual({ homeBranchId: 'branch-2' });
+  await expect(page.getByRole('button', { name: 'أحمد علي' })).toBeVisible();
+});
+
+test('React member creation displays duplicate-phone conflict without a false success', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let createCalls = 0;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
+    if (url.pathname === '/members' && request.method() === 'POST') {
+      createCalls += 1;
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'A member with this phone already exists' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'إضافة عضو' }).click();
+  await page.getByLabel('الاسم *').fill('اسم مكرر');
+  await page.getByLabel('الهاتف *').fill('+249912345678');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('A member with this phone already exists');
+  await expect(page.getByRole('heading', { name: 'تسجيل عضو جديد' })).toBeVisible();
+  await expect(page.getByText(/تم إنشاء العضو|تم تسجيل العضو/)).toHaveCount(0);
+  expect(createCalls).toBe(1);
+});
+
+test('React subscription sale excludes plans without a price in the active branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell'] }],
+  });
+  let saleBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+      total: 1, page: 1, pageSize: 50,
+    }) });
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+      status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+      homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+      balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+    }) });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/plans**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([
+      { id: 'plan-priced', name: 'شهري بسعر الفرع', durationDays: 30, sessions: null, isActive: true, priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } },
+      { id: 'plan-unpriced', name: 'خطة بلا سعر فرعي', durationDays: 30, sessions: null, isActive: true, priceAtBranch: null },
+    ]),
+  }));
+  await page.route('**/subscriptions', async (route) => {
+    saleBody = route.request().postDataJSON();
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+      id: 'sub-new', memberId: 'member-1', planId: 'plan-priced', soldAtBranchId: 'branch-1',
+      startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE',
+      listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
+      allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
+      balance: '1000.00', balanceCurrency: 'SDG',
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  const planSelect = page.getByLabel('الخطة');
+  await expect(planSelect.locator('option')).toHaveCount(2);
+  await expect(planSelect.locator('option').filter({ hasText: 'خطة بلا سعر فرعي' })).toHaveCount(0);
+  await expect(planSelect.locator('option').filter({ hasText: 'شهري بسعر الفرع' })).toHaveCount(1);
+  await planSelect.selectOption('plan-priced');
+  await page.getByRole('button', { name: 'تأكيد البيع' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
+  expect(saleBody).toEqual({ memberId: 'member-1', planId: 'plan-priced', branchId: 'branch-1' });
+});

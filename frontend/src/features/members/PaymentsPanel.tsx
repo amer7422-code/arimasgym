@@ -1,0 +1,340 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
+import { ApiError, apiRequest } from '../../api/client';
+import { formatCurrency, formatDate } from '../../shared/formatters';
+
+type SubscriptionOption = {
+  id: string;
+  planName: string;
+  state: string;
+  currency: string;
+};
+
+type InvoiceOption = {
+  id: string;
+  invoiceNo: string;
+  status: string;
+  currency: string;
+  outstanding: string;
+  isSettled: boolean;
+};
+
+type PaymentItem = {
+  id: string;
+  kind: 'PAYMENT' | 'REFUND';
+  receiptNo: string;
+  amount: string;
+  currency: string;
+  method: string;
+  paidAt: string;
+};
+
+type PaymentPage = { total: number; page: number; pageSize: number; items: PaymentItem[] };
+type InvoicePage = { total: number; page: number; pageSize: number; items: InvoiceOption[] };
+type CashSessionPage = { total: number; page: number; pageSize: number; items: { id: string; isOpen: boolean }[] };
+type PaymentResult = {
+  receiptNo: string;
+  amount: string;
+  currency: string;
+  method: string;
+  allocations: { id: string; invoiceId: string; amount: string }[];
+  unallocatedAmount: string;
+  memberBalance: string;
+  memberBalanceCurrency: string;
+};
+
+type Props = {
+  memberId: string;
+  branchId: string | null;
+  branchCurrency: string;
+  subscriptions: SubscriptionOption[];
+  canCollect: boolean;
+  canReadInvoices: boolean;
+  canManageCash: boolean;
+  isArabic: boolean;
+  onChanged: () => Promise<void>;
+};
+
+function messageOf(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : fallback;
+}
+
+const METHODS = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as const;
+type Method = typeof METHODS[number];
+
+function methodName(method: string, isArabic: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    CASH: ['نقدًا', 'Cash'],
+    CARD: ['بطاقة', 'Card'],
+    BANK_TRANSFER: ['تحويل بنكي', 'Bank transfer'],
+    MOBILE_WALLET: ['محفظة إلكترونية', 'Mobile wallet'],
+  };
+  const pair = labels[method] ?? [method, method];
+  return pair[isArabic ? 0 : 1];
+}
+
+export default function PaymentsPanel(props: Props) {
+  const {
+    memberId, branchId, branchCurrency, subscriptions, canCollect,
+    canReadInvoices, canManageCash, isArabic, onChanged,
+  } = props;
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const [amount, setAmount] = useState('');
+  const [method, setMethod] = useState<Method>('CASH');
+  const [subscriptionId, setSubscriptionId] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
+  const [reference, setReference] = useState('');
+  const [note, setNote] = useState('');
+  const [payments, setPayments] = useState<PaymentItem[]>([]);
+  const [invoices, setInvoices] = useState<InvoiceOption[]>([]);
+  const [paymentsError, setPaymentsError] = useState<string | null>(null);
+  const [invoicesError, setInvoicesError] = useState<string | null>(null);
+  const [cashSessionOpen, setCashSessionOpen] = useState<boolean | null>(null);
+  const [cashSessionError, setCashSessionError] = useState<string | null>(null);
+  const [openingFloat, setOpeningFloat] = useState('0.00');
+  const [openingSession, setOpeningSession] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [result, setResult] = useState<PaymentResult | null>(null);
+  const [paymentNeedsRefresh, setPaymentNeedsRefresh] = useState(false);
+  const paymentKey = useRef<{ signature: string; key: string } | null>(null);
+
+  const words = {
+    title: isArabic ? 'المدفوعات والتحصيل' : 'Payments & collection',
+    collect: isArabic ? 'استلام دفعة' : 'Collect payment',
+    amount: isArabic ? 'المبلغ' : 'Amount',
+    method: isArabic ? 'طريقة الدفع' : 'Payment method',
+    subscription: isArabic ? 'ربط باشتراك (اختياري)' : 'Link to subscription (optional)',
+    noSubscription: isArabic ? 'بدون ربط باشتراك' : 'No subscription link',
+    invoice: isArabic ? 'الفاتورة المستحقة (اختياري)' : 'Outstanding invoice (optional)',
+    noInvoice: isArabic ? 'توزيع تلقائي على الفواتير المستحقة' : 'Automatically allocate to outstanding invoices',
+    reference: isArabic ? 'رقم المرجع (اختياري)' : 'Reference (optional)',
+    note: isArabic ? 'ملاحظة (اختياري)' : 'Note (optional)',
+    submit: isArabic ? 'تأكيد استلام الدفعة' : 'Confirm payment',
+    history: isArabic ? 'آخر المدفوعات' : 'Recent payments',
+    noPayments: isArabic ? 'لا توجد مدفوعات مسجلة لهذا العضو.' : 'No payments recorded for this member.',
+    noInvoices: isArabic ? 'لا توجد فواتير مستحقة بعملة هذا الفرع.' : 'No outstanding invoices in this branch currency.',
+    loading: isArabic ? 'جارٍ التحميل…' : 'Loading…',
+    cashRequired: isArabic ? 'يلزم فتح وردية نقدية في هذا الفرع قبل استلام النقد.' : 'An open cash session is required before accepting cash at this branch.',
+    openCash: isArabic ? 'فتح وردية نقدية' : 'Open cash session',
+    openingFloat: isArabic ? 'رصيد بداية الوردية' : 'Opening float',
+    confirmOpen: isArabic ? 'تأكيد فتح الوردية' : 'Open session',
+    sessionOpen: isArabic ? 'الوردية النقدية مفتوحة.' : 'Cash session is open.',
+    saleDone: isArabic ? 'تم تسجيل الدفعة بنجاح.' : 'Payment recorded successfully.',
+    refreshFailed: isArabic ? 'تم تسجيل الدفعة، لكن تعذر تحديث بيانات العضو والمدفوعات. أعد المحاولة دون تسجيل دفعة جديدة.' : 'The payment was recorded, but member/payment data could not be refreshed. Retry the refresh without creating another payment.',
+    retryRefresh: isArabic ? 'إعادة تحديث البيانات' : 'Retry data refresh',
+    receipt: isArabic ? 'رقم الإيصال' : 'Receipt',
+    allocated: isArabic ? 'المبالغ المخصصة' : 'Allocated',
+    unallocated: isArabic ? 'المبلغ غير المخصص' : 'Unallocated amount',
+    balance: isArabic ? 'الرصيد المستحق بعد الدفع' : 'Outstanding balance after payment',
+    currencyMismatch: isArabic ? 'عملة الاشتراك لا تطابق عملة الفرع الحالي؛ اختر فرعًا بعملة مطابقة.' : 'The subscription currency does not match this branch. Select a branch with the matching currency.',
+    historyError: isArabic ? 'تعذر تحميل سجل المدفوعات.' : 'Could not load payment history.',
+    invoiceError: isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.',
+  };
+
+  const loadPayments = useCallback(async () => {
+    if (!branchId) return;
+    const page = await apiRequest<PaymentPage>(`/payments?branchId=${encodeURIComponent(branchId)}&memberId=${encodeURIComponent(memberId)}&page=1&pageSize=10`);
+    setPayments(page.items);
+    setPaymentsError(null);
+  }, [branchId, memberId]);
+
+  const loadInvoices = useCallback(async () => {
+    if (!branchId || !canReadInvoices) return;
+    const page = await apiRequest<InvoicePage>(`/invoices?branchId=${encodeURIComponent(branchId)}&memberId=${encodeURIComponent(memberId)}&page=1&pageSize=50`);
+    setInvoices(page.items.filter((invoice) => invoice.status === 'ISSUED' && !invoice.isSettled && invoice.currency === branchCurrency));
+    setInvoicesError(null);
+  }, [branchId, branchCurrency, canReadInvoices, memberId]);
+
+  const loadCashSession = useCallback(async () => {
+    if (!branchId || !canManageCash) return;
+    const page = await apiRequest<CashSessionPage>(`/cash-sessions?branchId=${encodeURIComponent(branchId)}&open=true&page=1&pageSize=5`);
+    setCashSessionOpen(page.items.some((session) => session.isOpen));
+    setCashSessionError(null);
+  }, [branchId, canManageCash]);
+
+  useEffect(() => {
+    if (!canCollect) return;
+    void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, words.historyError)));
+    if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, words.invoiceError)));
+    if (canManageCash) void loadCashSession().catch((loadError: unknown) => setCashSessionError(messageOf(loadError, words.cashRequired)));
+  }, [canCollect, canReadInvoices, canManageCash, loadPayments, loadInvoices, loadCashSession, words.historyError, words.invoiceError, words.cashRequired]);
+
+  async function openSession(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId) return;
+    setOpeningSession(true);
+    setError(null);
+    try {
+      await apiRequest('/cash-sessions/open', {
+        method: 'POST',
+        body: { branchId, openingFloat },
+      });
+      await loadCashSession();
+      setNotice(words.sessionOpen);
+    } catch (openError) {
+      setError(messageOf(openError, words.cashRequired));
+    } finally {
+      setOpeningSession(false);
+    }
+  }
+
+  async function collect(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId || !amount.trim() || paymentNeedsRefresh) return;
+    if (method === 'CASH' && canManageCash && cashSessionOpen === false) return;
+    const payload = {
+      memberId,
+      branchId,
+      amount: amount.trim(),
+      method,
+      ...(subscriptionId ? { subscriptionId } : {}),
+      ...(!subscriptionId && invoiceId ? { invoiceId } : {}),
+      ...(reference.trim() ? { reference: reference.trim() } : {}),
+      ...(note.trim() ? { note: note.trim() } : {}),
+    };
+    const signature = JSON.stringify(payload);
+    const previous = paymentKey.current;
+    const key = previous?.signature === signature ? previous.key : crypto.randomUUID();
+    paymentKey.current = { signature, key };
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    let paymentCommitted = false;
+    try {
+      const payment = await apiRequest<PaymentResult>('/payments', {
+        method: 'POST',
+        body: payload,
+        headers: { 'Idempotency-Key': key },
+      });
+      paymentCommitted = true;
+      setResult(payment);
+      setPaymentNeedsRefresh(true);
+      setNotice(`${words.saleDone} ${words.receipt}: ${payment.receiptNo}`);
+      await onChanged();
+      await loadPayments();
+      paymentKey.current = null;
+      setPaymentNeedsRefresh(false);
+      setAmount('');
+      setReference('');
+      setNote('');
+      setSubscriptionId('');
+      setInvoiceId('');
+      if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, words.invoiceError)));
+    } catch (collectError) {
+      setError(paymentCommitted ? words.refreshFailed : messageOf(collectError, isArabic ? 'تعذر تسجيل الدفعة.' : 'Could not collect payment.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryRefresh() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onChanged();
+      await loadPayments();
+      paymentKey.current = null;
+      setPaymentNeedsRefresh(false);
+      setAmount('');
+      setReference('');
+      setNote('');
+      setSubscriptionId('');
+      setInvoiceId('');
+      setNotice(result ? `${words.saleDone} ${words.receipt}: ${result.receiptNo}` : words.saleDone);
+    } catch {
+      setError(words.refreshFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const matchingSubscriptions = subscriptions.filter((subscription) => subscription.currency === branchCurrency);
+  const mismatchedSubscriptions = subscriptions.some((subscription) => subscription.currency !== branchCurrency);
+
+  return (
+    <section className="space-y-4" aria-labelledby="member-payments-heading">
+      <h3 id="member-payments-heading" className="font-extrabold">{words.title}</h3>
+      {canCollect && (
+        <form className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={collect}>
+          <div className="flex items-center gap-2 text-sm font-bold"><Wallet className="h-4 w-4" />{words.collect}</div>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">{words.amount} ({branchCurrency})</span>
+            <input className="form-control" disabled={busy || paymentNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setAmount(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" required value={amount} />
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">{words.method}</span>
+            <select className="form-control" disabled={busy || paymentNeedsRefresh} onChange={(event) => setMethod(event.target.value as Method)} value={method}>
+              {METHODS.map((value) => <option disabled={value === 'CASH' && canManageCash && cashSessionOpen === false} key={value} value={value}>{methodName(value, isArabic)}{value === 'CASH' && canManageCash && cashSessionOpen === false ? (isArabic ? ' — الوردية مغلقة' : ' — session closed') : ''}</option>)}
+            </select>
+          </label>
+          <label className="block space-y-1.5">
+            <span className="text-sm font-semibold">{words.subscription}</span>
+            <select className="form-control" disabled={busy || paymentNeedsRefresh} onChange={(event) => { setSubscriptionId(event.target.value); setInvoiceId(''); }} value={subscriptionId}>
+              <option value="">{words.noSubscription}</option>
+              {matchingSubscriptions.map((subscription) => <option key={subscription.id} value={subscription.id}>{subscription.planName} — {subscription.state}</option>)}
+            </select>
+          </label>
+          {mismatchedSubscriptions && <p className="text-xs text-amber-700">{words.currencyMismatch}</p>}
+          {canReadInvoices && !subscriptionId && (
+            <label className="block space-y-1.5">
+              <span className="text-sm font-semibold">{words.invoice}</span>
+              <select className="form-control" disabled={busy || paymentNeedsRefresh} onChange={(event) => setInvoiceId(event.target.value)} value={invoiceId}>
+                <option value="">{words.noInvoice}</option>
+                {invoices.map((invoice) => <option key={invoice.id} value={invoice.id}>{invoice.invoiceNo} — {formatCurrency(invoice.outstanding, invoice.currency, locale)}</option>)}
+              </select>
+              {invoices.length === 0 && <span className="text-xs text-slate-500">{words.noInvoices}</span>}
+            </label>
+          )}
+          {subscriptionId && <p className="text-xs text-slate-500">{isArabic ? 'سيخصص النظام الدفعة لفاتورة هذا الاشتراك فقط، دون تحويلها لفاتورة اشتراك آخر.' : 'The server allocates this payment to this subscription invoice only.'}</p>}
+          <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.reference}</span><input className="form-control" disabled={busy || paymentNeedsRefresh} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} /></label>
+          <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.note}</span><textarea className="form-control min-h-16" disabled={busy || paymentNeedsRefresh} maxLength={500} onChange={(event) => setNote(event.target.value)} value={note} /></label>
+
+          {canManageCash && cashSessionOpen === false && (
+            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
+              <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Banknote className="h-4 w-4" />{words.cashRequired}</p>
+              <form className="space-y-2" onSubmit={openSession}>
+                <label className="block space-y-1"><span className="text-xs font-semibold">{words.openingFloat} ({branchCurrency})</span><input className="form-control" inputMode="decimal" maxLength={15} onChange={(event) => setOpeningFloat(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" required value={openingFloat} /></label>
+                <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" disabled={openingSession || busy || paymentNeedsRefresh} type="submit">{openingSession ? <LoaderCircle className="me-1 inline h-4 w-4 animate-spin" /> : <Plus className="me-1 inline h-4 w-4" />}{words.confirmOpen}</button>
+              </form>
+            </div>
+          )}
+          {canManageCash && cashSessionOpen === true && <p className="text-xs text-emerald-700">{words.sessionOpen}</p>}
+          {cashSessionError && <p className="text-xs text-amber-700" role="alert">{cashSessionError}</p>}
+          {paymentNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryRefresh()} type="button">{words.retryRefresh}</button>}
+          <button className="primary-button" disabled={busy || paymentNeedsRefresh || !amount.trim() || (method === 'CASH' && canManageCash && cashSessionOpen === false)} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <CreditCard className="h-4 w-4" />}{words.submit}</button>
+        </form>
+      )}
+
+      {result && (
+        <div className="space-y-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-4" role="status">
+          <p className="flex items-center gap-2 font-bold text-emerald-900"><CheckCircle2 className="h-4 w-4" />{words.saleDone}</p>
+          <p className="text-sm">{words.receipt}: <strong>{result.receiptNo}</strong> · {formatCurrency(result.amount, result.currency, locale)} · {methodName(result.method, isArabic)}</p>
+          <p className="text-xs text-emerald-900">{words.unallocated}: {formatCurrency(result.unallocatedAmount, result.currency, locale)}</p>
+          <p className="text-xs text-emerald-900">{words.balance}: {formatCurrency(result.memberBalance, result.memberBalanceCurrency, locale)}</p>
+        </div>
+      )}
+
+      {error && <p className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+      {notice && !result && <p className="text-sm text-emerald-700" role="status">{notice}</p>}
+
+      {canCollect && (
+        <div className="space-y-2">
+          <h4 className="flex items-center gap-2 text-sm font-bold"><Receipt className="h-4 w-4" />{words.history}</h4>
+          {paymentsError ? <p className="text-sm text-rose-700" role="alert">{paymentsError}</p> : payments.length ? (
+            <div className="overflow-x-auto rounded-xl border border-slate-200">
+              <table className="w-full min-w-[30rem] text-start text-xs">
+                <thead className="bg-slate-50 text-slate-500"><tr><th className="p-3">{words.receipt}</th><th className="p-3">{isArabic ? 'التاريخ' : 'Date'}</th><th className="p-3">{words.method}</th><th className="p-3">{words.amount}</th></tr></thead>
+                <tbody className="divide-y divide-slate-100">
+                  {payments.map((payment) => <tr key={payment.id}><td className="p-3 font-semibold">{payment.receiptNo}</td><td className="whitespace-nowrap p-3">{formatDate(payment.paidAt, locale, { dateStyle: 'short' })}</td><td className="p-3">{methodName(payment.method, isArabic)}</td><td className="p-3 tabular-nums">{formatCurrency(payment.amount, payment.currency, locale)}</td></tr>)}
+                </tbody>
+              </table>
+            </div>
+          ) : <p className="text-sm text-slate-500">{words.noPayments}</p>}
+        </div>
+      )}
+    </section>
+  );
+}

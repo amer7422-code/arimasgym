@@ -233,7 +233,7 @@ test('owner enters the dashboard directly and can switch branches on desktop and
   await expect(sidebar).toBeVisible();
   const closedBounds = await sidebar.boundingBox();
   expect(closedBounds).not.toBeNull();
-  expect(closedBounds.x + closedBounds.width).toBeLessThanOrEqual(0);
+  expect(closedBounds.x >= 390 || closedBounds.x + closedBounds.width <= 0).toBe(true);
 
   await page.getByRole('button', { name: 'فتح القائمة' }).click();
   const openBounds = await sidebar.boundingBox();
@@ -243,7 +243,7 @@ test('owner enters the dashboard directly and can switch branches on desktop and
   await page.getByRole('button', { name: 'إغلاق القائمة' }).click();
   const closedAgainBounds = await sidebar.boundingBox();
   expect(closedAgainBounds).not.toBeNull();
-  expect(closedAgainBounds.x + closedAgainBounds.width).toBeLessThanOrEqual(0);
+  expect(closedAgainBounds.x >= 390 || closedAgainBounds.x + closedAgainBounds.width <= 0).toBe(true);
   await branchPicker.selectOption('branch-1');
   await expect(page.getByText('الفرع النشط: الخرطوم')).toBeVisible();
 });

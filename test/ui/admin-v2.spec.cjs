@@ -427,7 +427,9 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
   await expect(page.getByText('دفعة اشتراك')).toBeVisible();
   await expect(page.getByRole('cell', { name: '500.00 SDG', exact: true })).toBeVisible();
   await expect(page.getByRole('cell', { name: '-500.00 SDG', exact: true })).toBeVisible();
-  await expect(page.getByText('SDG').last()).toBeVisible();
+  const statementRow = page.getByRole('row').filter({ hasText: 'دفعة اشتراك' });
+  await expect(statementRow.getByRole('cell')).toHaveCount(5);
+  await expect(page.locator('td').filter({ hasText: /[٠-٩]/ })).toHaveCount(0);
 });
 
 test('members creation is permission-gated and submits the selected home branch', async ({ page }) => {

@@ -175,6 +175,7 @@ export default function PaymentsPanel(props: Props) {
         method: 'POST',
         body: { branchId, openingFloat },
       });
+      // The successful POST is authoritative; a failed follow-up read must not invite a duplicate open.
       setCashSessionOpen(session.isOpen);
       try {
         await loadCashSession();

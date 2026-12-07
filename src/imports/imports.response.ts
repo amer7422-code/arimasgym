@@ -12,7 +12,7 @@ export interface ImportRowErrorResponse {
 
 export interface ImportMembersResponse {
   dryRun: boolean;
-  ok: true;
+  ok: boolean;
   imported: number;
   summary: ImportSummaryResponse;
   errors: ImportRowErrorResponse[];

@@ -31,3 +31,20 @@ This workflow is manual so the operator can enter the exact public Render URL sh
 - A GitHub Actions secret and Render environment variable are separate settings. A secret stored at GitHub Environment scope is only available to a job assigned to that environment. The current CI does not need a production database secret.
 - Development and production must use distinct databases and separate environment-specific credentials. Do not use one URL for both environments.
 - This check is read-only and is not a backup, migration, restore, or full production acceptance test.
+
+
+## Custom-domain DNS finding
+
+The initial public probe of `api.arimasgym.com` returned DNS resolution failure from a GitHub-hosted runner. This is a hostname/DNS problem at the public edge; it does not prove that the database URL is wrong.
+
+For the `api` subdomain:
+1. In Render Dashboard → the exact web service → Settings → Custom Domains, confirm `api.arimasgym.com` is added.
+2. Copy the exact service `onrender.com` hostname shown by Render. Do not derive or guess it from the service name.
+3. At the DNS provider, create a CNAME record with host/name `api` pointing to that exact Render hostname.
+4. Remove conflicting DNS records for the same hostname, then use Render's Verify action and wait for DNS propagation/TLS provisioning.
+5. Re-run this workflow with the exact public URL shown by Render.
+
+Official references:
+- [Render Web Services](https://render.com/docs/web-services)
+- [Render Custom Domains](https://render.com/docs/custom-domains)
+- [Render DNS configuration](https://render.com/docs/configure-other-dns)

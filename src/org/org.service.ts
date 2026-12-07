@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, type StaffRole } from '@prisma/client';
+import { Prisma, type StaffRole, type UserStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { normalizePhone } from '../auth/identity';
 import { hashPassword } from '../auth/password';
@@ -9,6 +9,7 @@ import { isValidTimeZone } from '../common/dates';
 import { OWNER_ONLY_ROLES } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import type { BranchResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
 
 const BRANCH_SELECT = { id: true, code: true, name: true, timezone: true, currency: true, address: true, phone: true, isActive: true } as const;
 function auditBranchId(assignments: readonly { branchId: string | null }[]): string | null {
@@ -35,7 +36,7 @@ export class OrgService {
 
   // ---------- Branches ----------
 
-  listBranches(staff: StaffContext, includeInactive: boolean) {
+  listBranches(staff: StaffContext, includeInactive: boolean): Promise<BranchResponse[]> {
     return this.prisma.branch.findMany({
       where: {
         ...(staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } }),
@@ -46,7 +47,7 @@ export class OrgService {
     });
   }
 
-  async createBranch(dto: CreateBranchDto) {
+  async createBranch(dto: CreateBranchDto): Promise<BranchResponse> {
     const timezone = dto.timezone ?? 'Africa/Khartoum';
     if (!isValidTimeZone(timezone)) throw new BadRequestException('timezone is not a valid IANA time zone');
     try {
@@ -64,7 +65,7 @@ export class OrgService {
     }
   }
 
-  async updateBranch(id: string, dto: UpdateBranchDto) {
+  async updateBranch(id: string, dto: UpdateBranchDto): Promise<BranchResponse> {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
       if (!before) throw new NotFoundException();
@@ -76,7 +77,7 @@ export class OrgService {
 
   // ---------- Staff ----------
 
-  async listStaff(staff: StaffContext) {
+  async listStaff(staff: StaffContext): Promise<StaffResponse[]> {
     const assignmentScope = staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } };
     return this.prisma.user.findMany({
       where: { staffAssignments: { some: assignmentScope } },
@@ -96,7 +97,7 @@ export class OrgService {
     });
   }
 
-  async createStaff(actor: StaffContext, dto: CreateStaffDto) {
+  async createStaff(actor: StaffContext, dto: CreateStaffDto): Promise<StaffResponse> {
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
     const assignments = await this.checkGrantable(actor, dto.assignments);
@@ -119,7 +120,7 @@ export class OrgService {
     }
   }
 
-  async setAssignments(actor: StaffContext, userId: string, requested: AssignmentDto[]) {
+  async setAssignments(actor: StaffContext, userId: string, requested: AssignmentDto[]): Promise<StaffResponse> {
     const target = await this.loadManageable(actor, userId);
     const assignments = await this.checkGrantable(actor, requested);
     if (target.id === actor.userId) throw new ForbiddenException('You cannot change your own roles');
@@ -146,7 +147,7 @@ export class OrgService {
   }
 
   // Name, phone and email. The owner may also edit their own; nobody edits a user they cannot manage.
-  async updateStaff(actor: StaffContext, userId: string, dto: UpdateStaffDto) {
+  async updateStaff(actor: StaffContext, userId: string, dto: UpdateStaffDto): Promise<StaffResponse> {
     const target = await this.loadManageable(actor, userId);
     const data: { fullName?: string; phone?: string; email?: string | null } = {};
     if (dto.fullName !== undefined) data.fullName = dto.fullName;
@@ -175,7 +176,7 @@ export class OrgService {
 
   // Sets a temporary password for another staff member and ends all their sessions.
   // Your own password goes through POST /auth/password, which asks for the current one.
-  async resetPassword(actor: StaffContext, userId: string, password: string) {
+  async resetPassword(actor: StaffContext, userId: string, password: string): Promise<ResetStaffPasswordResponse> {
     const target = await this.loadManageable(actor, userId);
     if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
     const passwordHash = await hashPassword(password);
@@ -187,7 +188,7 @@ export class OrgService {
     return { ok: true };
   }
 
-  async setStatus(actor: StaffContext, userId: string, status: 'ACTIVE' | 'DISABLED') {
+  async setStatus(actor: StaffContext, userId: string, status: 'ACTIVE' | 'DISABLED'): Promise<StaffResponse> {
     const target = await this.loadManageable(actor, userId);
     if (target.id === actor.userId) throw new ForbiddenException('You cannot disable yourself');
     if (status === 'DISABLED') await this.ensureOwnerRemains(userId, false);

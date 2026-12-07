@@ -425,6 +425,8 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
   await expect(page.getByText('1,250.50 SDG')).toBeVisible();
   await page.getByRole('button', { name: 'كشف الحساب' }).click();
   await expect(page.getByText('دفعة اشتراك')).toBeVisible();
+  await expect(page.getByText('500.00 SDG')).toBeVisible();
+  await expect(page.getByText('-500.00 SDG')).toBeVisible();
   await expect(page.getByText('SDG').last()).toBeVisible();
 });
 

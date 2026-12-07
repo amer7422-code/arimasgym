@@ -167,6 +167,24 @@ const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.resp
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
 }
+const typedSubscriptionResponses = [
+  ['get', '/plans', '200', 'array', 'PlanResponse'],
+  ['post', '/plans', '201', 'ref', 'PlanResponse'],
+  ['patch', '/plans/{id}', '200', 'ref', 'PlanResponse'],
+  ['post', '/subscriptions', '201', 'ref', 'SubscriptionSaleResponse'],
+  ['get', '/subscriptions/{id}', '200', 'ref', 'SubscriptionResponse'],
+  ['post', '/subscriptions/{id}/freeze', '200', 'ref', 'SubscriptionResponse'],
+  ['post', '/subscriptions/{id}/unfreeze', '200', 'ref', 'SubscriptionResponse'],
+  ['post', '/subscriptions/{id}/cancel', '200', 'ref', 'SubscriptionCancelResponse'],
+];
+for (const [method, routePath, status, shape, schemaName] of typedSubscriptionResponses) {
+  const responseSchema = spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+  const matches = shape === 'array'
+    ? responseSchema?.type === 'array' && responseSchema?.items?.$ref === '#/components/schemas/' + schemaName
+    : responseSchema?.$ref === '#/components/schemas/' + schemaName;
+  if (!matches) errors.push(method.toUpperCase() + ' ' + routePath + ': success response must match ' + schemaName);
+  if (!spec.components?.schemas?.[schemaName]) errors.push(schemaName + ': response schema is missing');
+}
 const typedFinanceResponses = [
   ['get', '/cash-sessions', 'CashSessionPageResponse', '200'],
   ['post', '/cash-sessions/open', 'CashSessionResponse', '201'],

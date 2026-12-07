@@ -1,0 +1,282 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
+import { ApiError, apiRequest } from '../../api/client';
+import { formatCurrency, formatDate } from '../../shared/formatters';
+
+type SubscriptionSummary = {
+  id: string;
+  planName: string;
+  startDate: string;
+  endDate: string;
+  state: string;
+  price: string;
+  access: string;
+  remainingSessions: number | null;
+};
+
+type Plan = {
+  id: string;
+  name: string;
+  durationDays: number;
+  sessions: number | null;
+  isActive: boolean;
+  priceAtBranch: { branchId: string; price: string; currency: string } | null;
+};
+
+type Props = {
+  memberId: string;
+  memberStatus: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+  subscriptions: SubscriptionSummary[];
+  branchId: string | null;
+  currency: string;
+  canSell: boolean;
+  canFreeze: boolean;
+  canCancel: boolean;
+  isArabic: boolean;
+  onChanged: () => Promise<void>;
+};
+
+function messageOf(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : fallback;
+}
+
+function stateName(state: string, isArabic: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    ACTIVE: ['نشط', 'Active'],
+    UPCOMING: ['قادم', 'Upcoming'],
+    FROZEN: ['مجمّد', 'Frozen'],
+    EXPIRED: ['منتهي', 'Expired'],
+    CANCELLED: ['ملغي', 'Cancelled'],
+  };
+  const pair = labels[state] ?? [state, state];
+  return pair[isArabic ? 0 : 1];
+}
+
+export default function SubscriptionsPanel(props: Props) {
+  const {
+    memberId, memberStatus, subscriptions, branchId, currency, canSell,
+    canFreeze, canCancel, isArabic, onChanged,
+  } = props;
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [plansLoading, setPlansLoading] = useState(false);
+  const [plansError, setPlansError] = useState<string | null>(null);
+  const [planId, setPlanId] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [freezeTarget, setFreezeTarget] = useState<string | null>(null);
+  const [freezeReason, setFreezeReason] = useState('');
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const saleKey = useRef<string | null>(null);
+
+  const words = {
+    sell: isArabic ? 'بيع اشتراك / تجديد' : 'Sell subscription / renew',
+    plan: isArabic ? 'الخطة' : 'Plan',
+    choosePlan: isArabic ? 'اختر خطة متاحة' : 'Choose an available plan',
+    startDate: isArabic ? 'تاريخ البداية (اختياري)' : 'Start date (optional)',
+    automaticDate: isArabic ? 'اتركه فارغًا ليحدد النظام بداية التجديد تلقائيًا بعد آخر اشتراك.' : 'Leave blank to schedule renewal after the latest subscription.',
+    sellButton: isArabic ? 'تأكيد البيع' : 'Confirm sale',
+    loadingPlans: isArabic ? 'جارٍ تحميل الخطط…' : 'Loading plans…',
+    noPlans: isArabic ? 'لا توجد خطط قابلة للبيع بهذا الفرع والعملة.' : 'No plans are sellable at this branch and currency.',
+    inactiveMember: isArabic ? 'لا يمكن بيع اشتراك لعضو غير نشط.' : 'A subscription cannot be sold to an inactive member.',
+    freeze: isArabic ? 'تجميد الاشتراك' : 'Freeze subscription',
+    unfreeze: isArabic ? 'فك التجميد' : 'Unfreeze',
+    cancel: isArabic ? 'إلغاء الاشتراك' : 'Cancel subscription',
+    reason: isArabic ? 'السبب' : 'Reason',
+    optionalReason: isArabic ? 'سبب التجميد (اختياري)' : 'Freeze reason (optional)',
+    cancelReason: isArabic ? 'سبب الإلغاء (مطلوب)' : 'Cancellation reason (required)',
+    confirmFreeze: isArabic ? 'تأكيد التجميد' : 'Confirm freeze',
+    confirmCancel: isArabic ? 'تأكيد الإلغاء' : 'Confirm cancellation',
+    dismiss: isArabic ? 'رجوع' : 'Back',
+    loading: isArabic ? 'جارٍ تنفيذ الإجراء…' : 'Processing…',
+    saleDone: isArabic ? 'تم تسجيل الاشتراك. تم تحديث ملف العضو.' : 'Subscription recorded. Member profile refreshed.',
+    actionDone: isArabic ? 'تم تحديث حالة الاشتراك.' : 'Subscription state updated.',
+    retry: isArabic ? 'إعادة تحميل الخطط' : 'Reload plans',
+  };
+
+  useEffect(() => {
+    if (!canSell || !branchId) {
+      setPlans([]);
+      return;
+    }
+    let active = true;
+    setPlansLoading(true);
+    setPlansError(null);
+    apiRequest<Plan[]>(`/plans?branchId=${encodeURIComponent(branchId)}`)
+      .then((result) => {
+        if (!active) return;
+        const sellable = result.filter((plan) => plan.isActive && plan.priceAtBranch?.branchId === branchId);
+        setPlans(sellable);
+        setPlanId((current) => sellable.some((plan) => plan.id === current) ? current : sellable[0]?.id ?? '');
+      })
+      .catch((loadError: unknown) => {
+        if (active) setPlansError(messageOf(loadError, isArabic ? 'تعذر تحميل الخطط.' : 'Could not load plans.'));
+      })
+      .finally(() => {
+        if (active) setPlansLoading(false);
+      });
+    return () => { active = false; };
+  }, [branchId, canSell, isArabic]);
+
+  async function sell(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId || !planId || memberStatus !== 'ACTIVE') return;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    saleKey.current ??= crypto.randomUUID();
+    try {
+      await apiRequest('/subscriptions', {
+        method: 'POST',
+        body: { memberId, planId, branchId, ...(startDate ? { startDate } : {}) },
+        headers: { 'Idempotency-Key': saleKey.current },
+      });
+      saleKey.current = null;
+      setStartDate('');
+      setNotice(words.saleDone);
+      await onChanged();
+    } catch (saleError) {
+      setError(messageOf(saleError, isArabic ? 'تعذر تسجيل الاشتراك.' : 'Could not sell subscription.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function freeze(subscriptionId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest(`/subscriptions/${subscriptionId}/freeze`, {
+        method: 'POST',
+        body: freezeReason.trim() ? { reason: freezeReason.trim() } : {},
+      });
+      setFreezeTarget(null);
+      setFreezeReason('');
+      setNotice(words.actionDone);
+      await onChanged();
+    } catch (actionError) {
+      setError(messageOf(actionError, isArabic ? 'تعذر تجميد الاشتراك.' : 'Could not freeze subscription.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function unfreeze(subscriptionId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest(`/subscriptions/${subscriptionId}/unfreeze`, { method: 'POST', body: {} });
+      setNotice(words.actionDone);
+      await onChanged();
+    } catch (actionError) {
+      setError(messageOf(actionError, isArabic ? 'تعذر فك تجميد الاشتراك.' : 'Could not unfreeze subscription.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function cancelSubscription(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!cancelTarget || cancelReason.trim().length < 2 || cancelReason.trim().length > 500) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await apiRequest(`/subscriptions/${cancelTarget}/cancel`, {
+        method: 'POST',
+        body: { reason: cancelReason.trim() },
+      });
+      setCancelTarget(null);
+      setCancelReason('');
+      setNotice(words.actionDone);
+      await onChanged();
+    } catch (actionError) {
+      setError(messageOf(actionError, isArabic ? 'تعذر إلغاء الاشتراك.' : 'Could not cancel subscription.'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section className="space-y-3" aria-labelledby="member-subscriptions-heading">
+      <h3 id="member-subscriptions-heading" className="font-extrabold">{isArabic ? 'الاشتراكات' : 'Subscriptions'}</h3>
+
+      {canSell && (
+        <form className="space-y-3 rounded-2xl border border-slate-200 bg-slate-50 p-4" onSubmit={sell}>
+          <div className="flex items-center gap-2 text-sm font-bold"><Plus className="h-4 w-4" />{words.sell}</div>
+          {memberStatus !== 'ACTIVE' ? (
+            <p className="text-sm text-amber-700">{words.inactiveMember}</p>
+          ) : plansLoading ? (
+            <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{words.loadingPlans}</p>
+          ) : plansError ? (
+            <div className="text-sm text-rose-700" role="alert">{plansError}<button className="ms-2 font-bold underline" onClick={() => { setPlansError(null); setPlansLoading(true); apiRequest<Plan[]>(`/plans?branchId=${encodeURIComponent(branchId ?? '')}`).then((result) => setPlans(result.filter((plan) => plan.isActive && plan.priceAtBranch?.branchId === branchId))).catch((loadError: unknown) => setPlansError(messageOf(loadError, words.retry))).finally(() => setPlansLoading(false)); }} type="button">{words.retry}</button></div>
+          ) : plans.length === 0 ? (
+            <p className="text-sm text-slate-500">{words.noPlans}</p>
+          ) : (
+            <>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">{words.plan}</span>
+                <select className="form-control" onChange={(event) => setPlanId(event.target.value)} required value={planId}>
+                  <option value="">{words.choosePlan}</option>
+                  {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {formatCurrency(plan.priceAtBranch!.price, plan.priceAtBranch!.currency, locale)}</option>)}
+                </select>
+              </label>
+              <label className="block space-y-1.5">
+                <span className="text-sm font-semibold">{words.startDate}</span>
+                <input className="form-control" onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
+              </label>
+              <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
+              <button className="primary-button" disabled={busy || !planId} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+            </>
+          )}
+        </form>
+      )}
+
+      {subscriptions.length === 0 ? (
+        <p className="text-sm text-slate-500">{isArabic ? 'لا توجد اشتراكات مسجلة.' : 'No subscriptions recorded.'}</p>
+      ) : (
+        <div className="space-y-2">
+          {subscriptions.map((subscription) => (
+            <article className="rounded-2xl border border-slate-200 p-3" key={subscription.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <strong className="text-sm">{subscription.planName}</strong>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{stateName(subscription.state, isArabic)}</span>
+              </div>
+              <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
+              <p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, currency, locale)} · {subscription.remainingSessions === null ? '—' : subscription.remainingSessions} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {canFreeze && subscription.state === 'ACTIVE' && (
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
+                )}
+                {canFreeze && subscription.state === 'FROZEN' && (
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
+                )}
+                {canCancel && subscription.state !== 'CANCELLED' && (
+                  <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
+                )}
+              </div>
+              {freezeTarget === subscription.id && (
+                <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void freeze(subscription.id); }}>
+                  <label className="block space-y-1"><span className="text-xs font-bold">{words.optionalReason}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeReason(event.target.value)} value={freezeReason} /></label>
+                  <div className="flex gap-2"><button className="primary-button" disabled={busy} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
+                </form>
+              )}
+              {cancelTarget === subscription.id && (
+                <form className="mt-3 space-y-2 rounded-xl bg-rose-50 p-3" onSubmit={cancelSubscription}>
+                  <label className="block space-y-1"><span className="text-xs font-bold">{words.cancelReason}</span><textarea className="form-control min-h-20" maxLength={500} minLength={2} onChange={(event) => setCancelReason(event.target.value)} required value={cancelReason} /></label>
+                  <div className="flex gap-2"><button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || cancelReason.trim().length < 2} type="submit">{words.confirmCancel}</button><button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" onClick={() => setCancelTarget(null)} type="button">{words.dismiss}</button></div>
+                </form>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+
+      {error && <p className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
+      {notice && <p className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
+    </section>
+  );
+}

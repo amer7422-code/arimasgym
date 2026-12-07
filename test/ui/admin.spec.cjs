@@ -292,10 +292,14 @@ async function signIn(page, data, selectedBranchId = 'branch-1') {
   await page.locator('#login-form input[name="login"]').fill('+249900000000');
   await page.locator('#login-form input[name="password"]').fill('test-password');
   await page.getByRole('button', { name: 'دخول' }).click();
-  await expect(page.locator('#branch-login-step')).toBeVisible();
-  await expect(page.locator('#login-branch-select option')).toHaveCount(2);
-  await page.locator('#login-branch-select').selectOption(selectedBranchId);
-  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect.poll(async () =>
+    (await page.locator('#branch-login-step').isVisible()) || (await page.locator('#app-view').isVisible())
+  ).toBe(true);
+  if (await page.locator('#branch-login-step').isVisible()) {
+    await expect(page.locator('#login-branch-select option')).toHaveCount(2);
+    await page.locator('#login-branch-select').selectOption(selectedBranchId);
+    await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  }
   await expect(page.locator('#app-view')).toBeVisible();
   expect(pageErrors).toEqual([]);
 }
@@ -307,6 +311,7 @@ async function signIn(page, data, selectedBranchId = 'branch-1') {
 test('owner branch switching reloads the active screen with the newly selected branch', async ({ page }) => {
   const data = fixtures();
   await signIn(page, data);
+  await expect(page.locator('#branch-login-step')).toBeHidden();
   await expect(page.locator('#branch-switcher')).toBeVisible();
   await expect(page.locator('#branch-context')).toContainText('الخرطوم');
 

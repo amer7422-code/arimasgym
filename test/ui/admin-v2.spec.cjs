@@ -629,7 +629,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' }).getByText('نشط')).toBeVisible();
   expect(calls.some((call) => call.path.endsWith('/unfreeze'))).toBe(true);
 
-  await page.getByRole('button', { name: 'إلغاء الاشتراك' }).click();
+  await page.locator('article').filter({ hasText: 'اشتراك شهري' }).first().getByRole('button', { name: 'إلغاء الاشتراك' }).click();
   await page.getByLabel('سبب الإلغاء (مطلوب)').fill('طلب العضو');
   await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
   await expect(page.getByText('ملغي')).toBeVisible();

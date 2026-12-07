@@ -626,7 +626,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   expect(calls.find((call) => call.path.endsWith('/freeze')).body).toEqual({ reason: 'إصابة مؤقتة' });
 
   await page.getByRole('button', { name: 'فك التجميد' }).click();
-  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' }).getByText('نشط')).toBeVisible();
+  await expect(page.getByTestId('subscription-card-sub-1').getByText('نشط')).toBeVisible();
   expect(calls.some((call) => call.path.endsWith('/unfreeze'))).toBe(true);
 
   await page.getByTestId('subscription-card-sub-1').getByRole('button', { name: 'إلغاء الاشتراك' }).click();
@@ -732,7 +732,7 @@ test('React subscription sale retries a failed profile refresh without posting a
   expect(salePosts).toBe(1);
 
   await page.getByRole('button', { name: 'إعادة تحديث ملف العضو' }).click();
-  await expect(page.getByRole('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(1);
+  await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"] article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(1);
   expect(salePosts).toBe(1);
 });
 

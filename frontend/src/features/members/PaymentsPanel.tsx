@@ -289,6 +289,7 @@ export default function PaymentsPanel(props: Props) {
   }
 
   async function retryRefresh() {
+    const refreshingRefund = pendingRefundId !== null;
     setBusy(true);
     setError(null);
     try {
@@ -307,7 +308,7 @@ export default function PaymentsPanel(props: Props) {
       setNote('');
       setSubscriptionId('');
       setInvoiceId('');
-      setNotice(result ? `${words.saleDone} ${words.receipt}: ${result.receiptNo}` : words.saleDone);
+      setNotice(refreshingRefund ? words.refundDone : (result ? `${words.saleDone} ${words.receipt}: ${result.receiptNo}` : words.saleDone));
     } catch {
       setError(words.refreshFailed);
     } finally {

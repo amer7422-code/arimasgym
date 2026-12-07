@@ -1,0 +1,92 @@
+# ARIMAS GYM — Requirements Traceability Matrix
+
+**Document ID:** DOC-007  
+**Baseline:** `main @ 7a600c391957821ba3b94f721523d86bc4a59e5f`  
+**Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
+**Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
+
+## 1. Status and evidence vocabulary
+
+- **IMPLEMENTED:** current backend and/or UI exists as described in the scope column.
+- **PARTIAL:** one or more required product layers or workflows are missing.
+- **PLANNED / DECISION REQUIRED:** no current implementation is claimed.
+- **API only:** backend endpoint exists but the corresponding native client is absent.
+- **UI only / read-only:** presentation exists but the requested write workflow or API is absent.
+- Test references identify suite files that cover the domain; they do not imply every validation permutation has a dedicated test.
+
+## 2. Current requirements-to-implementation map
+
+| Feature ID | Requirement | API / operation group | Permission / audience | Models / data owner | Screen / action | Test evidence | Status / gap |
+|---|---|---|---|---|---|---|---|
+| F-01 | Organization and branch management | `get_branches`, `post_branches`, `patch_branches_id` | Staff read with branch scope; `branch.manage` writes | Branch, BranchCounter | ADM-ADMIN; ADM-001/002/012 | `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | IMPLEMENTED; timezone/currency immutable after creation |
+| F-02 | Staff roles and branch assignments | `/staff`, `/staff/{userId}/assignments`, enable/disable/password | `staff.manage`; staff token and branch grantability | User, StaffAssignment, RefreshToken | ADM-ADMIN; ADM-006..011 | `test/auth.e2e-spec.ts`, `test/auth-security.e2e-spec.ts`, `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | IMPLEMENTED; roles fixed in code, custom RBAC absent |
+| F-03 | Member profiles and search | `get_members`, `post_members`, `get_members_id`, `patch_members_id`, transfer, statement | `member.read`, `member.write` | Member, User, Branch, JournalLine | ADM-MEMBERS; MEM-001..006 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin.spec.cjs` | IMPLEMENTED; complete workflow coverage still partial |
+| F-04 | Plans and subscription products | `get_plans`, `post_plans`, `patch_plans_id` | Staff read; `plan.manage` writes | Plan, PlanBranch, Branch | ADM-ADMIN; ADM-003..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts` | IMPLEMENTED |
+| F-05 | Subscription lifecycle | `post_subscriptions`, `get_subscriptions_id`, freeze/unfreeze/cancel | `subscription.sell`, `member.read`, `subscription.freeze`, `subscription.cancel` | Subscription, SubscriptionFreeze, Plan, Member, Invoice, JournalEntry/Line | ADM-MEMBERS; MEM-007..009 | `test/operations.e2e-spec.ts` | IMPLEMENTED for current lifecycle; class packs absent |
+| F-06 | Payments, receipts, invoices and credit notes | payments, cash sessions, invoice reads, allocations/reversals, refunds | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session`, `invoice.read` | Payment, CashSession, Invoice, InvoiceLine, CreditNote, CreditNoteLine, PaymentAllocation, JournalEntry/Line | ADM-CASH, ADM-INVOICES; CASH-001..008, INV-001..003 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; manual invoice issue and credit-note issue UI are absent |
+| F-07 | Manual attendance | `get_check_ins`, `post_check_ins` | `checkin.record` | AccessDecision, Member, Subscription | ADM-RECEPTION; REC-001/002 | `test/operations.e2e-spec.ts` | IMPLEMENTED |
+| F-08 | Member QR access | `get_member_me_qr`, `post_check_ins` | MEMBER audience for QR; `checkin.record` for scanner | UsedQrNonce, AccessDecision, Member, Subscription | ADM-RECEPTION; REC-002 | `test/operations.e2e-spec.ts` | IMPLEMENTED; 60-second TTL, 30-second target not adopted |
+| F-09 | Branch reports and trial balance | `get_reports_summary`, `get_reports_expiring`, `get_reports_debtors`, `get_reports_trial_balance` | `report.view` | JournalEntry/Line, Payment, Branch, Member, Subscription, AccessDecision | ADM-REPORTS; REP-001..004 | `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; currency-safe summary implementation is in PR #50 pending CI/merge at this baseline |
+| F-10 | Append-only audit log | `get_audit_logs` | `audit.read` | AuditLog, User | ADM-AUDIT; AUD-UI-001 | `test/audit.e2e-spec.ts`, `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | IMPLEMENTED; read-only, no export claim |
+| F-11 | CSV import with dry run | `post_imports_members` | `import.run` | Member and normal member/subscription/finance services | Admin import screen; IMP-001/002 | `test/operations.e2e-spec.ts` | IMPLEMENTED for CSV; XLSX native import absent |
+| F-12 | Arabic/English localization | No dedicated localization API | Authenticated UI locale; no extra permission | Admin presentation layer | Current Admin Arabic RTL | `test/ui/admin.spec.cjs` | PARTIAL; English/LTR coverage absent |
+| F-13 | Member self-service application | `post_member_auth_otp_request`, verify/refresh/logout, `get_member_me`, QR, visits | MEMBER audience; public OTP exchange | User, Member, OtpChallenge, RefreshToken, AccessDecision | Member API only; no ADM screen | `test/operations.e2e-spec.ts`, `test/auth.e2e-spec.ts`, `test/audit.e2e-spec.ts` | PARTIAL; Flutter member client absent and production OTP provider disabled |
+| F-14 | Staff web console | Existing staff auth + member/CRM/subscription/finance/access/report/admin routes | Per-operation RBAC matrix; staff audience and branch scope | Current operational models | Admin screens ADM-LOGIN through ADM-ADMIN | `test/ui/admin.spec.cjs` plus domain E2E suites | IMPLEMENTED for current API surface; React migration not implemented |
+| F-15 | Renewal reminders and follow-up messaging | No notification delivery route/worker | No permission model implemented | No notification/outbox model | No screen | No provider test | PLANNED; delivery provider and consent/retry design required |
+| F-16 | Trainer profiles and personal training | No PT API | No PT permission | No PT model | No trainer/PT screen | No PT tests | PLANNED |
+| F-17 | Nutrition plans | No nutrition API | No nutrition permission | No nutrition model | No nutrition screen | No nutrition tests | PLANNED; product/legal scope decision required |
+| F-18 | Trial memberships and day passes | No dedicated pass API | No dedicated permission | No pass model | No pass issue/validate screen | No pass tests | PLANNED |
+| F-19 | POS product sales | No POS API | No POS permission | No POS order/product model | No POS screen | No POS tests | PLANNED |
+| F-20 | Biometric/turnstile/device integration | No device adapter API | No device credential model | No device/agent model | No device health screen | No protocol simulation tests | PLANNED; exact hardware/protocol verification required |
+| F-21 | Online payment gateways | No production gateway adapter | Provider scopes undecided | No gateway settlement model | No gateway settings/reconciliation screen | No provider sandbox tests | DECISION REQUIRED |
+| F-22 | Trainer commissions and payroll | No payroll API | No payroll permission | No payroll model | No payroll screen | No payroll tests | PLANNED |
+| F-23 | Churn, retention and peak-usage analytics | No dedicated cohort/occupancy API | No analytics permission model | No analytics projection | No analytics screen | No KPI reconciliation tests | PLANNED |
+| F-24 | CSV/XLSX/PDF export | CSV member import exists; no complete export API | Export permission not defined | No export-job model | No export workflow | No export tests | PARTIAL; comprehensive exports absent |
+| F-25 | Staff leave and advances | No leave/advance API | No HR permission | No leave/advance model | No HR screen | No HR tests | PLANNED |
+| F-26 | Branded member mobile application | Member APIs exist; no mobile client routes beyond API contracts | MEMBER audience | Existing Member/User/access models only | No Flutter workspace | No mobile app tests | PLANNED; API does not equal application |
+| F-27 | Public gym website and branch pages | No public content API | Public content permissions not defined | No CMS model | No public site in this repository | No public site tests | PLANNED |
+| F-28 | WhatsApp and AI assistance | No WhatsApp/AI workflow API | Automation authority not defined | No automation job/audit model | No assistant controls | No safety/approval tests | DECISION REQUIRED |
+| F-29 | Shared class scheduling | No scheduling API | Booking permission not defined | No class/session/booking model | No schedule UI | No scheduling tests | PLANNED |
+| F-30 | Waitlist and automatic promotion | No waitlist API | No waitlist permission | No waitlist model | No waitlist UI | No waitlist tests | PLANNED |
+| F-31 | Class packs / session bundles | Subscription remaining-session field exists; no standalone class-pack API | Current subscription permissions only | Subscription; no class-pack model | Existing subscription screens only | Subscription E2E only | PARTIAL; standalone pack lifecycle absent |
+| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts` | IMPLEMENTED |
+| F-33 | Expense management | No expense API | No expense permission | No expense model | No expense screen | No expense tests | PLANNED |
+| F-34 | Employee attendance | Member check-in API only; no employee timekeeping API | No HR attendance permission | No employee timecard model | No employee attendance screen | No employee attendance tests | PLANNED |
+| F-35 | Message templates and automation rules | No template/automation API | No messaging permission | No template/outbox model | No template/rule screen | No delivery/retry tests | PLANNED |
+| F-36 | Live occupancy | Check-in/access decisions only; no occupancy projection API | `checkin.record` covers attendance, not occupancy analytics | AccessDecision; no occupancy session model | Reception history only | No occupancy tests | PARTIAL; exits and live projection absent |
+| F-37 | Outstanding-balance access policy | `post_check_ins` server decision | `checkin.record` | AccessDecision, Member, JournalEntry/Line | ADM-RECEPTION; REC-002 | `test/operations.e2e-spec.ts` | IMPLEMENTED; currency/branch policy remains explicit |
+| F-38 | Member risk/profile completeness indicators | No scoring API | No risk permission | No risk score model | No risk indicator screen | No scoring tests | PLANNED |
+| F-39 | Emergency contacts and member alerts | Member DTO supports emergency contacts; no alert delivery API | `member.read/write` for profile | Member | ADM-MEMBERS profile fields | `test/operations.e2e-spec.ts`, `test/ui/admin.spec.cjs` | PARTIAL; alert delivery absent |
+| F-40 | QR self-registration with staff approval | No self-registration API | No pending-registration permission | No registration-request model | No approval queue | No registration workflow tests | PLANNED |
+| F-41 | Digital waiver and signed consent | No waiver/signature API | Consent permissions not defined | No waiver/version model | No signature screen | No consent tests | PLANNED |
+| F-42 | Kiosk attendance mode | `post_check_ins`, `get_check_ins` | `checkin.record` via KIOSK role | AccessDecision, UsedQrNonce | Kiosk/reception deployment | `test/operations.e2e-spec.ts` | IMPLEMENTED for software kiosk role; physical kiosk device not included |
+| F-43 | Trainer portal | No trainer portal API | Trainer-specific permission not defined | No trainer profile/portal model | No trainer portal | No portal tests | PLANNED |
+| F-44 | NFC member cards | No NFC credential/device API | No NFC credential permission | No credential/device model | No card management UI | No NFC tests | PLANNED |
+| F-45 | Body measurements and progress photos | No measurement/media API | Sensitive wellness permission not defined | No measurement/media model | No progress UI | No media privacy tests | PLANNED |
+| F-46 | Progressive training programs | No workout program API | Coach/program permission not defined | No workout/program model | No program builder | No program tests | PLANNED |
+| F-47 | Exercise library in Arabic | No exercise content API | Content permission not defined | No exercise library model | No exercise library screen | No content tests | PLANNED |
+| F-48 | Equipment maintenance | No maintenance API | Maintenance permission not defined | No equipment/work-order model | No maintenance screen | No maintenance tests | PLANNED |
+| F-49 | Suppliers and purchase orders | No supplier/procurement API | Procurement permission not defined | No supplier/PO/receipt model | No procurement screen | No procurement tests | PLANNED |
+| F-50 | Internal messages and announcements | No internal messaging API | Message targeting/consent permissions not defined | No message/announcement model | No staff/member inbox | No delivery tests | PLANNED |
+
+## 3. Orphan and gap rules
+
+- **Orphan requirement:** a feature with no API, UI, permission, model or test where one is required. Planned features are not orphans if they are explicitly marked PLANNED and their missing layers are recorded.
+- **Orphan endpoint:** an OpenAPI operation without a domain owner, permission/audience classification, branch-scope policy, UI/client consumer or explicit API-only rationale.
+- **False completion:** never promote API-only member self-service to a mobile app; never promote invoice read/print to invoice issuance; never promote a KIOSK role to a physical turnstile integration.
+- **Test coverage:** suite-level evidence is not a claim that every edge case is covered. Add named test cases as they are introduced.
+- **Security:** missing permission/branch checks are P0; missing money/currency/reversal tests are P0; missing routine UI polish is lower priority unless it blocks safe operation.
+
+## 4. Required traceability for future changes
+
+Every implementation PR must update:
+1. Feature ID and requirement description.
+2. OpenAPI operation ID(s), DTO/error contract and controller/service owner.
+3. Permission and branch-scope policy.
+4. Prisma model/migration and SQL constraints.
+5. Dashboard/member/staff screen ID and action ID.
+6. Ledger, access, audit, event, report and notification effects.
+7. Named unit/E2E/browser tests and passing CI run.
+8. Remaining provider/device/deployment verification.
+
+A requirement is not DONE until all required layers are present and verified. An explicitly deferred or planned capability remains PLANNED and is not included in production feature claims.

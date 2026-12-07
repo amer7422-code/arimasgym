@@ -1,0 +1,463 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { AlertCircle, ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, Search, UserRound, X } from 'lucide-react';
+import { ApiError, apiRequest } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+
+type MemberListItem = {
+  id: string;
+  memberNo: number;
+  fullName: string;
+  phone: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+  homeBranchId: string;
+  homeBranch: { code: string; name: string };
+};
+
+type MemberSubscription = {
+  id: string;
+  planName: string;
+  startDate: string;
+  endDate: string;
+  state: string;
+  price: string;
+  access: string;
+  remainingSessions: number | null;
+};
+
+type MemberDetail = {
+  id: string;
+  memberNo: number;
+  fullName: string;
+  phone: string;
+  gender: 'MALE' | 'FEMALE' | null;
+  birthDate: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+  notes: string | null;
+  homeBranchId: string;
+  homeBranch: { code: string; name: string; currency: string };
+  balance: string;
+  balanceCurrency: string;
+  subscriptions: MemberSubscription[];
+  createdAt: string;
+};
+
+type MemberPageResponse = {
+  items: MemberListItem[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+type StatementLine = {
+  branchId: string;
+  postedAt: string;
+  sourceType: string;
+  sourceId: string | null;
+  memo: string | null;
+  charge: string;
+  credit: string;
+  balance: string;
+  currency: string;
+};
+
+type Props = { isArabic: boolean };
+
+type MemberForm = {
+  fullName: string;
+  phone: string;
+  gender: '' | 'MALE' | 'FEMALE';
+  birthDate: string;
+  emergencyContactName: string;
+  emergencyContactPhone: string;
+  notes: string;
+  status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+};
+
+const emptyForm: MemberForm = {
+  fullName: '',
+  phone: '',
+  gender: '',
+  birthDate: '',
+  emergencyContactName: '',
+  emergencyContactPhone: '',
+  notes: '',
+  status: 'ACTIVE',
+};
+
+function errorMessage(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : fallback;
+}
+
+function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'], isArabic: boolean): string {
+  const labels: Record<string, [string, string]> = {
+    ACTIVE: ['نشط', 'Active'],
+    INACTIVE: ['غير نشط', 'Inactive'],
+    BLOCKED: ['محظور', 'Blocked'],
+    FROZEN: ['مجمّد', 'Frozen'],
+    EXPIRED: ['منتهي', 'Expired'],
+    CANCELLED: ['ملغي', 'Cancelled'],
+    UPCOMING: ['قادم', 'Upcoming'],
+  };
+  const pair = labels[status] ?? [status, status];
+  return pair[isArabic ? 0 : 1];
+}
+
+export default function MembersPage({ isArabic }: Props) {
+  const auth = useAuth();
+  const branchId = auth.branchId;
+  const canWrite = auth.hasPermission('member.write');
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(1);
+  const [data, setData] = useState<MemberPageResponse | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<MemberDetail | null>(null);
+  const [statement, setStatement] = useState<StatementLine[] | null>(null);
+  const [statementOpen, setStatementOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [listError, setListError] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState<string | null>(null);
+  const [formMode, setFormMode] = useState<'create' | 'edit' | null>(null);
+  const [form, setForm] = useState<MemberForm>(emptyForm);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [targetBranchId, setTargetBranchId] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const text = {
+    title: isArabic ? 'الأعضاء' : 'Members',
+    description: isArabic ? 'ملفات الأعضاء والبيانات الأساسية ضمن نطاق الفرع المصرح به.' : 'Member profiles and core records within your authorized branch scope.',
+    search: isArabic ? 'ابحث بالاسم أو الهاتف أو رقم العضوية' : 'Search name, phone or member number',
+    searchButton: isArabic ? 'بحث' : 'Search',
+    add: isArabic ? 'إضافة عضو' : 'Add member',
+    count: isArabic ? 'عضو' : 'members',
+    empty: isArabic ? 'لا يوجد أعضاء في هذا الفرع.' : 'No members in this branch yet.',
+    noResults: isArabic ? 'لا توجد نتائج مطابقة للبحث.' : 'No members match this search.',
+    retry: isArabic ? 'إعادة المحاولة' : 'Retry',
+    previous: isArabic ? 'السابق' : 'Previous',
+    next: isArabic ? 'التالي' : 'Next',
+    page: isArabic ? 'صفحة' : 'Page',
+    of: isArabic ? 'من' : 'of',
+    memberNo: isArabic ? 'رقم العضوية' : 'Member no.',
+    name: isArabic ? 'الاسم' : 'Name',
+    phone: isArabic ? 'الهاتف' : 'Phone',
+    branch: isArabic ? 'الفرع' : 'Branch',
+    status: isArabic ? 'الحالة' : 'Status',
+    profile: isArabic ? 'ملف العضو' : 'Member profile',
+    select: isArabic ? 'اختر عضوًا لعرض ملفه.' : 'Select a member to view their profile.',
+    loading: isArabic ? 'جارٍ تحميل الأعضاء…' : 'Loading members…',
+    loadingProfile: isArabic ? 'جارٍ تحميل ملف العضو…' : 'Loading member profile…',
+    save: isArabic ? 'حفظ' : 'Save',
+    cancel: isArabic ? 'إلغاء' : 'Cancel',
+    create: isArabic ? 'تسجيل عضو جديد' : 'Create member',
+    edit: isArabic ? 'تعديل البيانات' : 'Edit details',
+    transfer: isArabic ? 'نقل إلى فرع آخر' : 'Transfer branch',
+    statement: isArabic ? 'كشف الحساب' : 'Account statement',
+    subscriptions: isArabic ? 'الاشتراكات' : 'Subscriptions',
+    balance: isArabic ? 'الرصيد المستحق' : 'Balance due',
+    created: isArabic ? 'تاريخ التسجيل' : 'Created',
+    gender: isArabic ? 'الجنس' : 'Gender',
+    birthDate: isArabic ? 'تاريخ الميلاد' : 'Birth date',
+    emergencyName: isArabic ? 'جهة اتصال الطوارئ' : 'Emergency contact',
+    emergencyPhone: isArabic ? 'هاتف الطوارئ' : 'Emergency phone',
+    notes: isArabic ? 'ملاحظات' : 'Notes',
+    active: isArabic ? 'نشط' : 'Active',
+    inactive: isArabic ? 'غير نشط' : 'Inactive',
+    blocked: isArabic ? 'محظور' : 'Blocked',
+    male: isArabic ? 'ذكر' : 'Male',
+    female: isArabic ? 'أنثى' : 'Female',
+    sessions: isArabic ? 'الجلسات المتبقية' : 'Sessions left',
+    date: isArabic ? 'التاريخ' : 'Date',
+    descriptionLabel: isArabic ? 'البيان' : 'Description',
+    debit: isArabic ? 'مدين' : 'Debit',
+    credit: isArabic ? 'دائن' : 'Credit',
+    runningBalance: isArabic ? 'الرصيد' : 'Balance',
+    noSubscriptions: isArabic ? 'لا توجد اشتراكات مسجلة.' : 'No subscriptions recorded.',
+    noStatement: isArabic ? 'لا توجد حركات في كشف الحساب.' : 'No account statement entries.',
+    chooseBranch: isArabic ? 'الفرع المستهدف' : 'Target branch',
+    confirmTransfer: isArabic ? 'تأكيد النقل' : 'Confirm transfer',
+    required: isArabic ? 'الاسم والهاتف مطلوبان.' : 'Name and phone are required.',
+  };
+
+  const loadMembers = useCallback(async (nextPage = 1, nextQuery = '') => {
+    if (!branchId) {
+      setData(null);
+      setLoading(false);
+      setListError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
+      return;
+    }
+    setLoading(true);
+    setListError(null);
+    try {
+      const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
+      if (nextQuery.trim()) params.set('q', nextQuery.trim());
+      const result = await apiRequest<MemberPageResponse>(`/members?${params.toString()}`);
+      setData(result);
+      setPage(result.page);
+    } catch (error) {
+      setListError(errorMessage(error, isArabic ? 'تعذر تحميل الأعضاء.' : 'Could not load members.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [branchId, isArabic]);
+
+  const loadMember = useCallback(async (id: string) => {
+    setSelectedId(id);
+    setDetailLoading(true);
+    setDetailError(null);
+    setStatement(null);
+    setStatementOpen(false);
+    try {
+      const result = await apiRequest<MemberDetail>(`/members/${id}`);
+      setDetail(result);
+    } catch (error) {
+      setDetail(null);
+      setDetailError(errorMessage(error, isArabic ? 'تعذر تحميل ملف العضو.' : 'Could not load member profile.'));
+    } finally {
+      setDetailLoading(false);
+    }
+  }, [isArabic]);
+
+  useEffect(() => {
+    setSelectedId(null);
+    setDetail(null);
+    setStatement(null);
+    setFormMode(null);
+    void loadMembers(1, '');
+    setQuery('');
+  }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
+
+  async function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await loadMembers(1, query);
+  }
+
+  function startCreate() {
+    setActionError(null);
+    setForm(emptyForm);
+    setFormMode('create');
+    setSelectedId(null);
+    setDetail(null);
+  }
+
+  function startEdit() {
+    if (!detail) return;
+    setActionError(null);
+    setForm({
+      fullName: detail.fullName,
+      phone: detail.phone,
+      gender: detail.gender ?? '',
+      birthDate: detail.birthDate ?? '',
+      emergencyContactName: detail.emergencyContactName ?? '',
+      emergencyContactPhone: detail.emergencyContactPhone ?? '',
+      notes: detail.notes ?? '',
+      status: detail.status,
+    });
+    setFormMode('edit');
+  }
+
+  async function submitMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!form.fullName.trim() || !form.phone.trim()) {
+      setActionError(text.required);
+      return;
+    }
+    setSaving(true);
+    setActionError(null);
+    try {
+      if (formMode === 'create') {
+        const created = await apiRequest<MemberListItem>('/members', {
+          method: 'POST',
+          body: {
+            fullName: form.fullName.trim(),
+            phone: form.phone.trim(),
+            homeBranchId: branchId,
+            ...(form.gender ? { gender: form.gender } : {}),
+            ...(form.birthDate ? { birthDate: form.birthDate } : {}),
+            ...(form.emergencyContactName.trim() ? { emergencyContactName: form.emergencyContactName.trim() } : {}),
+            ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+          },
+        });
+        setFormMode(null);
+        setQuery('');
+        await loadMembers(1, '');
+        await loadMember(created.id);
+      } else if (formMode === 'edit' && detail) {
+        await apiRequest<MemberDetail>(`/members/${detail.id}`, {
+          method: 'PATCH',
+          body: {
+            fullName: form.fullName.trim(),
+            phone: form.phone.trim(),
+            ...(form.gender ? { gender: form.gender } : {}),
+            ...(form.birthDate ? { birthDate: form.birthDate } : {}),
+            emergencyContactName: form.emergencyContactName.trim(),
+            ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            notes: form.notes,
+            status: form.status,
+          },
+        });
+        setFormMode(null);
+        await loadMembers(page, query);
+        await loadMember(detail.id);
+      }
+    } catch (error) {
+      setActionError(errorMessage(error, isArabic ? 'تعذر حفظ بيانات العضو.' : 'Could not save member.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitTransfer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!detail || !targetBranchId || targetBranchId === detail.homeBranchId) return;
+    setSaving(true);
+    setActionError(null);
+    try {
+      await apiRequest<MemberDetail>(`/members/${detail.id}/transfer`, {
+        method: 'POST',
+        body: { homeBranchId: targetBranchId },
+      });
+      setTransferOpen(false);
+      await loadMembers(1, query);
+      await loadMember(detail.id);
+    } catch (error) {
+      setActionError(errorMessage(error, isArabic ? 'تعذر نقل العضو.' : 'Could not transfer member.'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function toggleStatement() {
+    if (!detail) return;
+    if (statementOpen) {
+      setStatementOpen(false);
+      return;
+    }
+    setActionError(null);
+    try {
+      const lines = await apiRequest<StatementLine[]>(`/members/${detail.id}/statement`);
+      setStatement(lines);
+      setStatementOpen(true);
+    } catch (error) {
+      setActionError(errorMessage(error, isArabic ? 'تعذر تحميل كشف الحساب.' : 'Could not load account statement.'));
+    }
+  }
+
+  const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const branches = auth.branches.filter((branch) => branch.id !== detail?.homeBranchId);
+
+  return (
+    <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT'}</p>
+          <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
+        </div>
+        {canWrite && <button className="primary-button" onClick={startCreate} type="button"><Plus className="h-4 w-4" />{text.add}</button>}
+      </header>
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">
+        <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
+          <form className="mb-4 flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
+            <label className="relative min-w-0 flex-1">
+              <span className="sr-only">{text.search}</span>
+              <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+              <input className="form-control ps-10" onChange={(event) => setQuery(event.target.value)} placeholder={text.search} value={query} />
+            </label>
+            <button className="primary-button sm:min-w-24" type="submit"><Search className="h-4 w-4" />{text.searchButton}</button>
+          </form>
+
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />{text.loading}</div>
+          ) : listError ? (
+            <div className="rounded-2xl bg-rose-50 p-4 text-sm text-rose-700" role="alert">
+              <p className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{listError}</p>
+              <button className="mt-3 inline-flex items-center gap-2 font-bold underline" onClick={() => void loadMembers(page, query)} type="button"><RefreshCw className="h-4 w-4" />{text.retry}</button>
+            </div>
+          ) : data && data.items.length ? (
+            <>
+              <p className="mb-3 text-xs font-semibold text-slate-500">{formatNumber(data.total, locale)} {text.count}</p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[34rem] text-start text-sm">
+                  <thead className="border-b border-slate-200 text-xs text-slate-500">
+                    <tr><th className="px-3 py-3">{text.memberNo}</th><th className="px-3 py-3">{text.name}</th><th className="px-3 py-3">{text.phone}</th><th className="px-3 py-3">{text.branch}</th></tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.items.map((member) => (
+                      <tr key={member.id}>
+                        <td className="px-3 py-3 font-bold tabular-nums">{formatNumber(member.memberNo, locale)}</td>
+                        <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => void loadMember(member.id)} type="button">{member.fullName}</button></td>
+                        <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone}</td>
+                        <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs text-slate-500">
+                <span>{text.page} {formatNumber(page, locale)} {text.of} {formatNumber(pages, locale)}</span>
+                <div className="flex gap-2">
+                  <button aria-label={text.previous} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page <= 1} onClick={() => void loadMembers(page - 1, query)} type="button"><ChevronLeft className="h-4 w-4" /></button>
+                  <button aria-label={text.next} className="rounded-xl border border-slate-200 p-2 disabled:opacity-40" disabled={page >= pages} onClick={() => void loadMembers(page + 1, query)} type="button"><ChevronRight className="h-4 w-4" /></button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="py-12 text-center text-sm text-slate-500"><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{query.trim() ? text.noResults : text.empty}</div>
+          )}
+        </section>
+
+        <section className="min-w-0 space-y-4">
+          {formMode ? (
+            <form className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submitMember}>
+              <div className="flex items-center justify-between gap-3"><h2 className="font-extrabold text-slate-900">{formMode === 'create' ? text.create : text.edit}</h2><button aria-label={text.cancel} className="icon-button" onClick={() => setFormMode(null)} type="button"><X className="h-4 w-4" /></button></div>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.name} *</span><input className="form-control" minLength={2} maxLength={120} onChange={(event) => setForm({ ...form, fullName: event.target.value })} required value={form.fullName} /></label>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, phone: event.target.value })} required value={form.phone} /></label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
+                <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
+              </div>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.notes}</span><textarea className="form-control min-h-24" maxLength={2000} onChange={(event) => setForm({ ...form, notes: event.target.value })} value={form.notes} /></label>
+              {formMode === 'edit' && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.status}</span><select className="form-control" onChange={(event) => setForm({ ...form, status: event.target.value as MemberForm['status'] })} value={form.status}><option value="ACTIVE">{text.active}</option><option value="INACTIVE">{text.inactive}</option><option value="BLOCKED">{text.blocked}</option></select></label>}
+              {actionError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
+              <div className="flex gap-2"><button className="primary-button flex-1" disabled={saving} type="submit">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : null}{text.save}</button><button className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => setFormMode(null)} type="button">{text.cancel}</button></div>
+            </form>
+          ) : detailLoading ? (
+            <div className="flex items-center justify-center gap-2 rounded-3xl border border-slate-200 bg-white p-12 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />{text.loadingProfile}</div>
+          ) : detailError ? (
+            <div className="rounded-3xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-700" role="alert">{detailError}<button className="mt-3 block font-bold underline" onClick={() => selectedId && void loadMember(selectedId)} type="button">{text.retry}</button></div>
+          ) : detail ? (
+            <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div><p className="text-xs font-bold text-slate-400">{text.profile}</p><h2 className="mt-1 text-xl font-black text-slate-950">{detail.fullName}</h2><p className="mt-1 text-sm text-slate-500">#{formatNumber(detail.memberNo, locale)} · {detail.homeBranch.name}</p></div>
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabel(detail.status, isArabic)}</span>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance, detail.balanceCurrency, locale)}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>
+              </div>
+              {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
+              {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}
+              <div><h3 className="mb-3 font-extrabold">{text.subscriptions}</h3>{detail.subscriptions.length ? <div className="space-y-2">{detail.subscriptions.map((subscription) => <div className="rounded-2xl border border-slate-200 p-3" key={subscription.id}><div className="flex flex-wrap items-center justify-between gap-2"><strong className="text-sm">{subscription.planName}</strong><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{statusLabel(subscription.state, isArabic)}</span></div><p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p><p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, detail.homeBranch.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {text.sessions}</p></div>)}</div> : <p className="text-sm text-slate-500">{text.noSubscriptions}</p>}</div>
+              <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}</div>
+            </div>
+          ) : (
+            <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><div><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{text.select}</div></div>
+          )}
+          {actionError && !formMode && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
+        </section>
+      </div>
+    </div>
+  );
+}

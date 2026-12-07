@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, LoaderCircle, Sca
 import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from './parse-check-in';
+import { formatCurrency, formatNumber, formatTime } from '../../shared/formatters';
 
 type CheckInRow = {
   id: string;
@@ -162,18 +163,6 @@ export default function ReceptionPage({ isArabic }: Props) {
   }
 
   const pages = Math.max(1, Math.ceil(total / 50));
-  const formatTime = (value: string) => {
-    try {
-      return new Intl.DateTimeFormat(isArabic ? 'ar-EG' : 'en-GB', {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: branch?.timezone || undefined,
-      }).format(new Date(value));
-    } catch {
-      return new Date(value).toLocaleTimeString(isArabic ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
-    }
-  };
-
   return (
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
       <header>
@@ -225,16 +214,16 @@ export default function ReceptionPage({ isArabic }: Props) {
               <div className="min-w-0">
                 <h3 className={`font-extrabold ${result.result === 'ALLOWED' ? 'text-emerald-900' : 'text-rose-900'}`}>{result.result === 'ALLOWED' ? text.allowed : text.denied}</h3>
                 <p className="mt-1 text-sm font-semibold">{result.reasonText}</p>
-                {result.member && <p className="mt-2 text-sm">{result.member.memberNo} — {result.member.fullName}</p>}
+                {result.member && <p className="mt-2 text-sm">{formatNumber(result.member.memberNo, isArabic ? 'ar-EG' : 'en-GB')} — {result.member.fullName}</p>}
                 {!result.member && <p className="mt-2 text-xs text-slate-600">{text.noIdentity}</p>}
                 {result.subscription && (
                   <p className="mt-2 text-xs text-slate-700">
                     {text.expires}: {result.subscription.endDate}
-                    {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${result.subscription.remainingSessions}` : ''}
+                    {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${formatNumber(result.subscription.remainingSessions, isArabic ? 'ar-EG' : 'en-GB')}` : ''}
                   </p>
                 )}
                 {result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
-                  <p className="mt-1 text-xs font-semibold text-slate-700">{text.balance}: {result.balance} {result.balanceCurrency}</p>
+                  <p className="mt-1 text-xs font-semibold text-slate-700">{text.balance}: {formatCurrency(result.balance, result.balanceCurrency, isArabic ? 'ar-EG' : 'en-GB')}</p>
                 )}
               </div>
             </div>
@@ -246,7 +235,7 @@ export default function ReceptionPage({ isArabic }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
           <div>
             <h2 className="font-extrabold text-slate-900">{text.today}</h2>
-            <p className="mt-1 text-xs text-slate-500">{total} {text.records}</p>
+            <p className="mt-1 text-xs text-slate-500">{formatNumber(total, isArabic ? 'ar-EG' : 'en-GB')} {text.records}</p>
           </div>
           <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50" disabled={loading} onClick={() => void loadToday(page)} type="button">
             {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : text.retry}
@@ -276,7 +265,7 @@ export default function ReceptionPage({ isArabic }: Props) {
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt)}</td>
+                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}</td>
                     <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${row.result === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
@@ -293,7 +282,7 @@ export default function ReceptionPage({ isArabic }: Props) {
 
         {!loading && !listError && rows.length > 0 && (
           <footer className="flex items-center justify-between border-t border-slate-100 px-5 py-4">
-            <span className="text-xs text-slate-500">{text.page} {page} {text.of} {pages} · {total} {text.records}</span>
+            <span className="text-xs text-slate-500">{text.page} {formatNumber(page, isArabic ? 'ar-EG' : 'en-GB')} {text.of} {formatNumber(pages, isArabic ? 'ar-EG' : 'en-GB')} · {formatNumber(total, isArabic ? 'ar-EG' : 'en-GB')} {text.records}</span>
             <div className="flex gap-2">
               <button aria-label={text.previous} className="icon-button border border-slate-200" disabled={page <= 1} onClick={() => void loadToday(page - 1)} type="button"><ChevronRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /></button>
               <button aria-label={text.next} className="icon-button border border-slate-200" disabled={page >= pages} onClick={() => void loadToday(page + 1)} type="button"><ChevronLeft className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /></button>

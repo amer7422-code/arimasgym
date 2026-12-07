@@ -1,7 +1,7 @@
 # ARIMAS GYM — Domain Relationship Map
 
 **Document ID:** DOC-003  
-**Baseline:** `main @ 5bbb69b0870063c3fc7e72826c797dfc2070bfa2`  
+**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
 **Depends on:** DOC-002 Master Feature Catalog  
 **Scope:** Current operational code and database model only, with future domains clearly separated  
 **Last reviewed:** 2026-12-07

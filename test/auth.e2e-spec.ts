@@ -1,7 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import request from 'supertest';
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID, scryptSync } from 'node:crypto';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import type { PrismaService } from '../src/prisma/prisma.service';
@@ -231,5 +231,25 @@ describe('staff auth and branch scope (e2e)', () => {
   it('removing all assignments blocks the token too', async () => {
     await prisma.staffAssignment.deleteMany({ where: { userId: ids.owner } });
     await http().get('/auth/me').set('Authorization', `Bearer ${ownerTokens.accessToken}`).expect(401);
+  });
+
+  it('upgrades an old-parameter password hash on login without ending sessions', async () => {
+    // Hash written by the first release: scrypt N=2^14, r=8, p=1.
+    const salt = randomBytes(16);
+    const legacy = ['scrypt', 16384, 8, 1, salt.toString('base64'), scryptSync(PASSWORD, salt, 64, { N: 16384, r: 8, p: 1 }).toString('base64')].join('$');
+    const user = await prisma.user.create({
+      data: { phone: '+249900000077', passwordHash: legacy, staffAssignments: { create: { role: 'RECEPTIONIST', branchId: ids.b1 } } },
+    });
+    const ip = '10.77.0.1';
+    const first = await http().post('/auth/staff/login').set('X-Forwarded-For', ip).send({ login: '+249900000077', password: PASSWORD }).expect(200);
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, sessionVersion: true } });
+    expect(after.passwordHash?.startsWith('scrypt$16384$8$5$')).toBe(true);
+    expect(after.passwordHash).not.toBe(legacy);
+    await http().get('/auth/me').set('Authorization', `Bearer ${first.body.accessToken}`).expect(200);
+    await http().post('/auth/staff/login').set('X-Forwarded-For', ip).send({ login: '+249900000077', password: PASSWORD }).expect(200);
+    await http().post('/auth/staff/login').set('X-Forwarded-For', ip).send({ login: '+249900000077', password: 'wrong-password-123' }).expect(401);
+    const final = await prisma.user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true, sessionVersion: true } });
+    expect(final.passwordHash).toBe(after.passwordHash);
+    expect(final.sessionVersion).toBe(after.sessionVersion);
   });
 });

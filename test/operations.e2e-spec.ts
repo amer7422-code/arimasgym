@@ -607,13 +607,33 @@ describe('gym operations (e2e)', () => {
 
   describe('reports, import and audit', () => {
     it('branch figures add up to the total', async () => {
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'REPORT_CURRENCY_TEST',
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('125.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('125.00') },
+            ],
+          },
+        },
+      });
       const r = await as(tok.owner).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
       const sum = (k: string) => r.body.branches.reduce((s: number, b: Record<string, string>) => s + Number(b[k]), 0);
       expect(Number(r.body.total.revenue)).toBe(sum('revenue'));
       expect(Number(r.body.total.collectionsNet)).toBe(sum('collectionsNet'));
       const krt = r.body.branches.find((b: { branch: { code: string } }) => b.branch.code === 'KRT1');
       // sales 15000 + 10000 - cancelled 15000 = 10000; collections 15000 cash + 10000 card - 5000 refund = 20000
-      expect(krt).toMatchObject({ revenue: '10000.00', collectionsNet: '20000.00', collectionsByMethod: { CASH: '10000.00', CARD: '10000.00' } });
+      expect(krt).toMatchObject({
+        revenue: '10000.00', revenueCurrency: 'SDG', revenueByCurrency: { SDG: '10000.00', USD: '125.00' },
+        collectionsCurrency: 'SDG', collectionsNet: '20000.00',
+        collectionsByMethod: { CASH: '10000.00', CARD: '10000.00' },
+        collectionsByCurrency: { SDG: { net: '20000.00', byMethod: { CASH: '10000.00', CARD: '10000.00' } } },
+      });
+      expect(r.body.total.revenueByCurrency.USD).toBe('125.00');
+      expect(r.body.total.revenueByCurrency.SDG).toBe(r.body.total.revenue);
       const mgr = await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}`).expect(200);
       expect(mgr.body.branches).toHaveLength(1);
       await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);

@@ -10,10 +10,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { InvoicesService } from './invoices.service';
 import type { CloseCashSessionDto, CollectPaymentDto, ListCashSessionsDto, ListPaymentsDto, OpenCashSessionDto, RefundDto } from './finance.dto';
 import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
+import type { CashSessionPageResponse, CashSessionResponse, PaymentCollectionResponse, PaymentDetailResponse, PaymentPageResponse, PaymentRefundResponse, PaymentAllocationResult, PaymentBaseResponse } from './finance.response';
 
 const DAY_MS = 86_400_000;
 
-function paymentView(p: Payment & { member?: { fullName: string; memberNo: number } | null; branch?: { code: string; name: string } | null }) {
+function paymentView(p: Payment & { member?: { fullName: string; memberNo: number } | null; branch?: { code: string; name: string } | null }): PaymentBaseResponse {
   return {
     id: p.id,
     kind: p.kind,
@@ -46,7 +47,7 @@ export class FinanceService {
 
   // ---------- Cash sessions (one open drawer per branch) ----------
 
-  async openSession(staff: StaffContext, dto: OpenCashSessionDto) {
+  async openSession(staff: StaffContext, dto: OpenCashSessionDto): Promise<CashSessionResponse> {
     assertBranch(staff, dto.branchId);
     try {
       return await this.prisma.$transaction(async (tx) => {
@@ -68,7 +69,7 @@ export class FinanceService {
 
   // Expected cash = opening float + cash taken - cash refunded in this session.
   // Any difference is posted to cash over/short, so the ledger matches the drawer.
-  async closeSession(staff: StaffContext, id: string, dto: CloseCashSessionDto) {
+  async closeSession(staff: StaffContext, id: string, dto: CloseCashSessionDto): Promise<CashSessionResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "cash_sessions" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const session = await tx.cashSession.findUnique({ where: { id }, include: { branch: true } });
@@ -108,7 +109,7 @@ export class FinanceService {
     });
   }
 
-  async listSessions(staff: StaffContext, dto: ListCashSessionsDto) {
+  async listSessions(staff: StaffContext, dto: ListCashSessionsDto): Promise<CashSessionPageResponse> {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const { page, pageSize, skip, take } = pageWindow(dto);
     const where: Prisma.CashSessionWhereInput = {
@@ -122,7 +123,7 @@ export class FinanceService {
     return pageResult(sessions.map((s) => this.sessionView(s)), total, page, pageSize);
   }
 
-  private sessionView(s: Prisma.CashSessionGetPayload<object>) {
+  private sessionView(s: Prisma.CashSessionGetPayload<object>): CashSessionResponse {
     return {
       id: s.id,
       branchId: s.branchId,
@@ -142,7 +143,7 @@ export class FinanceService {
   // ---------- Payments and refunds ----------
 
   // Dr cash/card/bank/wallet, Cr member receivables. Cash needs an open drawer.
-  async collect(staff: StaffContext, dto: CollectPaymentDto) {
+  async collect(staff: StaffContext, dto: CollectPaymentDto): Promise<PaymentCollectionResponse> {
     assertBranch(staff, dto.branchId);
     const amount = toMoney(dto.amount);
     if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
@@ -243,7 +244,7 @@ export class FinanceService {
   }
 
   // Dr member receivables, Cr the original method. Never more than what is left to refund.
-  async refund(staff: StaffContext, paymentId: string, dto: RefundDto) {
+  async refund(staff: StaffContext, paymentId: string, dto: RefundDto): Promise<PaymentRefundResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
       const original = await tx.payment.findUnique({ where: { id: paymentId }, include: { branch: true } });
@@ -304,7 +305,7 @@ export class FinanceService {
     });
   }
 
-  async allocate(staff: StaffContext, paymentId: string, invoiceId?: string) {
+  async allocate(staff: StaffContext, paymentId: string, invoiceId?: string): Promise<PaymentAllocationResult> {
     return this.prisma.$transaction(async (tx) => {
       const payment = await tx.payment.findUnique({ where: { id: paymentId }, select: { id: true, branchId: true } });
       if (!payment || !canAccessBranch(staff, payment.branchId)) throw new NotFoundException('Payment not found');
@@ -312,7 +313,7 @@ export class FinanceService {
     });
   }
 
-  async listPayments(staff: StaffContext, dto: ListPaymentsDto) {
+  async listPayments(staff: StaffContext, dto: ListPaymentsDto): Promise<PaymentPageResponse> {
     if (dto.branchId) assertBranch(staff, dto.branchId);
     const { page, pageSize, skip, take } = pageWindow(dto);
     const where: Prisma.PaymentWhereInput = {
@@ -335,7 +336,7 @@ export class FinanceService {
     return pageResult(payments.map(paymentView), total, page, pageSize);
   }
 
-  async getPayment(staff: StaffContext, id: string) {
+  async getPayment(staff: StaffContext, id: string): Promise<PaymentDetailResponse> {
     const p = await this.prisma.payment.findUnique({
       where: { id },
       include: {

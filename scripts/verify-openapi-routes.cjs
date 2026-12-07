@@ -136,7 +136,13 @@ for (const key of paginatedRoutes) {
     }
   }
   const success = Object.keys(operation.responses || {}).find((status) => ['200', '201', '202', '204'].includes(status));
-  const expectedPageSchema = key === 'get /members' ? 'MemberPageResponse' : 'PageResult';
+  const expectedPageSchemas = {
+    'get /members': 'MemberPageResponse',
+    'get /payments': 'PaymentPageResponse',
+    'get /invoices': 'InvoicePageResponse',
+    'get /cash-sessions': 'CashSessionPageResponse',
+  };
+  const expectedPageSchema = expectedPageSchemas[key] || 'PageResult';
   if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {
     errors.push(key + ': success response must reference ' + expectedPageSchema);
   }
@@ -160,6 +166,26 @@ for (const [method, routePath, schemaName] of typedMemberResponses) {
 const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.responses?.['200']?.content?.['application/json']?.schema;
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
+}
+const typedFinanceResponses = [
+  ['get', '/cash-sessions', 'CashSessionPageResponse', '200'],
+  ['post', '/cash-sessions/open', 'CashSessionResponse', '201'],
+  ['post', '/cash-sessions/{id}/close', 'CashSessionResponse', '200'],
+  ['get', '/payments', 'PaymentPageResponse', '200'],
+  ['post', '/payments', 'PaymentCollectionResponse', '201'],
+  ['get', '/payments/{id}', 'PaymentDetailResponse', '200'],
+  ['post', '/payments/{id}/allocations', 'PaymentAllocationResult', '200'],
+  ['post', '/payments/{id}/refund', 'PaymentRefundResponse', '201'],
+  ['post', '/payment-allocations/{id}/reverse', 'PaymentAllocationReversalResponse', '200'],
+  ['get', '/invoices', 'InvoicePageResponse', '200'],
+  ['get', '/invoices/{id}', 'InvoiceDetailResponse', '200'],
+];
+for (const [method, routePath, schemaName, status] of typedFinanceResponses) {
+  const responseSchema = spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+  if (responseSchema?.$ref !== '#/components/schemas/' + schemaName) {
+    errors.push(method.toUpperCase() + ' ' + routePath + ': success response must reference ' + schemaName);
+  }
+  if (!spec.components?.schemas?.[schemaName]) errors.push(schemaName + ': response schema is missing');
 }
 const typedReportResponses = {
   '/reports/expiring': 'ExpiringSubscriptionReportRow',

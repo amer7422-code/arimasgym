@@ -8,6 +8,8 @@ import { fmt, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { ACCOUNTS, LedgerService } from './ledger.service';
+import type { PaymentAllocationReversalResponse, PaymentAllocationResult } from './finance.response';
+import type { InvoiceDetailResponse, InvoicePageResponse, InvoiceSummaryResponse } from './invoices.response';
 import type { ListInvoicesDto } from './invoices.dto';
 
 type Tx = Prisma.TransactionClient;
@@ -103,7 +105,7 @@ export class InvoicesService {
     staff: StaffContext,
     paymentId: string,
     targetInvoiceId?: string | null,
-  ) {
+  ): Promise<PaymentAllocationResult> {
     const initialPayment = await tx.payment.findUnique({ where: { id: paymentId } });
     if (!initialPayment || initialPayment.kind !== 'PAYMENT') throw new NotFoundException('Payment not found');
     const target = targetInvoiceId;
@@ -188,7 +190,7 @@ export class InvoicesService {
     return { allocations: created.map((row) => ({ id: row.id, invoiceId: row.invoiceId, amount: fmt(row.amount) })), unallocatedAmount: fmt(remaining), currency: payment.currency };
   }
 
-  async reverseAllocation(staff: StaffContext, allocationId: string) {
+  async reverseAllocation(staff: StaffContext, allocationId: string): Promise<PaymentAllocationReversalResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "payment_allocations" WHERE "id" = ${allocationId}::uuid FOR UPDATE`;
       const allocation = await tx.paymentAllocation.findUnique({
@@ -309,7 +311,7 @@ export class InvoicesService {
     if (excess.greaterThan(0)) throw new ConflictException('Could not release excess invoice allocations');
   }
 
-  async list(staff: StaffContext, input: ListInvoicesDto) {
+  async list(staff: StaffContext, input: ListInvoicesDto): Promise<InvoicePageResponse> {
     if (input.branchId && !canAccessBranch(staff, input.branchId)) throw new NotFoundException();
     const { page, pageSize, skip, take } = pageWindow(input);
     const where: Prisma.InvoiceWhereInput = {
@@ -335,7 +337,7 @@ export class InvoicesService {
     return pageResult(rows.map((row) => this.view(row)), total, page, pageSize);
   }
 
-  async get(staff: StaffContext, id: string) {
+  async get(staff: StaffContext, id: string): Promise<InvoiceDetailResponse> {
     const row = await this.prisma.invoice.findUnique({
       where: { id },
       include: {
@@ -355,7 +357,7 @@ export class InvoicesService {
     };
   }
 
-  private view(row: InvoiceWithTotals) {
+  private view(row: InvoiceWithTotals): InvoiceSummaryResponse {
     const allocated = row.allocations.reduce((sum, allocation) => sum.plus(allocation.amount), ZERO);
     const credited = row.creditNotes.reduce((sum, note) => sum.plus(note.total), ZERO);
     const outstanding = row.total.minus(allocated).minus(credited);

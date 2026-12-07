@@ -261,7 +261,7 @@ function fixtures() {
   };
 }
 
-async function signIn(page, data) {
+async function signIn(page, data, selectedBranchId = 'branch-1') {
   await page.addInitScript(() => {
     globalThis.sessionStorage?.clear();
     globalThis.localStorage?.clear();
@@ -286,12 +286,25 @@ async function signIn(page, data) {
   await page.getByRole('button', { name: 'دخول' }).click();
   await expect(page.locator('#branch-login-step')).toBeVisible();
   await expect(page.locator('#login-branch-select option')).toHaveCount(2);
+  await page.locator('#login-branch-select').selectOption(selectedBranchId);
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.locator('#app-view')).toBeVisible();
   expect(pageErrors).toEqual([]);
 }
 
 
+
+
+
+test('owner can change the active branch inside the dashboard', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await expect(page.locator('#branch-switcher')).toBeVisible();
+  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-select')).toHaveValue('branch-2');
+});
 
 test('non-owner selects a branch during login and cannot switch it inside the dashboard', async ({ page }) => {
   const data = fixtures();
@@ -305,8 +318,8 @@ test('non-owner selects a branch during login and cannot switch it inside the da
       { branchId: 'branch-2', permissions: ['member.read'] },
     ],
   };
-  await signIn(page, data);
-  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+  await signIn(page, data, 'branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
   await expect(page.locator('#branch-switcher')).toBeHidden();
   await expect(page.locator('#branch-select')).toBeHidden();
   await expect(page.locator('#branch-login-step')).toBeHidden();

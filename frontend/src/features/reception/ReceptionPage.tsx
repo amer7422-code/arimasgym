@@ -1,0 +1,306 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { AlertCircle, CheckCircle2, ChevronLeft, ChevronRight, LoaderCircle, ScanLine, ShieldAlert } from 'lucide-react';
+import { apiRequest, ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { parseCheckInInput } from './parse-check-in';
+
+type CheckInRow = {
+  id: string;
+  decidedAt: string;
+  result: 'ALLOWED' | 'DENIED';
+  reason: string;
+  reasonText: string;
+  method: 'MANUAL' | 'QR';
+  member: { fullName: string; memberNo: number } | null;
+};
+
+type CheckInPageResponse = {
+  items: CheckInRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+};
+
+type CheckInResponse = {
+  decisionId: string;
+  result: 'ALLOWED' | 'DENIED';
+  reason: string;
+  reasonText: string;
+  decidedAt: string;
+  member: { id: string; memberNo: number; fullName: string } | null;
+  balance: string | null;
+  balanceCurrency: string | null;
+  subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
+};
+
+type Props = { isArabic: boolean };
+
+export default function ReceptionPage({ isArabic }: Props) {
+  const { branchId, branches } = useAuth();
+  const branch = branches.find((item) => item.id === branchId);
+  const [input, setInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [result, setResult] = useState<CheckInResponse | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [rows, setRows] = useState<CheckInRow[]>([]);
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [listError, setListError] = useState<string | null>(null);
+  const requestVersion = useRef(0);
+  const activeBranch = useRef(branchId);
+  const mounted = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const text = {
+    title: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
+    description: isArabic ? 'امسح رمز العضو أو أدخل رقم العضوية. قرار السماح أو الرفض يصدر من الخادم.' : 'Scan a member QR or enter a membership number. The server makes the access decision.',
+    identifier: isArabic ? 'رقم العضوية أو رمز QR' : 'Member number or QR token',
+    submit: isArabic ? 'تسجيل الدخول' : 'Check in',
+    today: isArabic ? 'حركات الحضور اليوم' : "Today's check-ins",
+    empty: isArabic ? 'لا توجد حركات حضور لهذا الفرع اليوم.' : 'No check-ins recorded for this branch today.',
+    loading: isArabic ? 'جارٍ تحميل سجل الحضور…' : 'Loading check-in history…',
+    retry: isArabic ? 'إعادة المحاولة' : 'Retry',
+    previous: isArabic ? 'السابق' : 'Previous',
+    next: isArabic ? 'التالي' : 'Next',
+    page: isArabic ? 'صفحة' : 'Page',
+    of: isArabic ? 'من' : 'of',
+    records: isArabic ? 'سجل' : 'records',
+    time: isArabic ? 'الوقت' : 'Time',
+    member: isArabic ? 'العضو' : 'Member',
+    outcome: isArabic ? 'القرار' : 'Decision',
+    reason: isArabic ? 'السبب' : 'Reason',
+    allowed: isArabic ? 'مسموح بالدخول' : 'Access allowed',
+    denied: isArabic ? 'الدخول مرفوض' : 'Access denied',
+    invalid: isArabic ? 'أدخل رقم عضوية صحيحًا أو امسح رمز QR صالحًا.' : 'Enter a valid membership number or scan a valid QR token.',
+    branchMissing: isArabic ? 'لا يوجد فرع نشط. سجّل الدخول واختر فرعًا أولًا.' : 'No active branch. Sign in and select a branch first.',
+    noIdentity: isArabic ? 'العضو غير معروف أو لم يسمح الخادم بعرض بياناته.' : 'Member identity is unavailable or hidden by the server.',
+    remaining: isArabic ? 'جلسات متبقية' : 'Sessions remaining',
+    expires: isArabic ? 'ينتهي الاشتراك' : 'Subscription ends',
+    balance: isArabic ? 'المستحق' : 'Balance due',
+    allowedBadge: isArabic ? 'مسموح' : 'Allowed',
+    deniedBadge: isArabic ? 'مرفوض' : 'Denied',
+    serverNotice: isArabic ? 'تُعرض النتيجة كما أعادها الخادم دون احتساب محلي لصلاحية الاشتراك.' : 'The result is displayed as returned by the server; subscription validity is never calculated in the browser.',
+  };
+
+  useEffect(() => {
+    activeBranch.current = branchId;
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      requestVersion.current += 1;
+    };
+  }, [branchId]);
+
+  const loadToday = useCallback(async (nextPage = 1) => {
+    if (!branchId) {
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      setListError(text.branchMissing);
+      return;
+    }
+
+    const version = ++requestVersion.current;
+    setLoading(true);
+    setListError(null);
+    try {
+      const query = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
+      const data = await apiRequest<CheckInPageResponse>(`/check-ins?${query.toString()}`);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
+      setRows(data.items);
+      setTotal(data.total);
+      setPage(data.page);
+    } catch (error) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
+      setListError(error instanceof Error ? error.message : (isArabic ? 'تعذر تحميل الحضور.' : 'Could not load check-ins.'));
+    } finally {
+      if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
+    }
+  }, [branchId, isArabic, text.branchMissing]);
+
+  useEffect(() => {
+    void loadToday(1);
+    return () => {
+      requestVersion.current += 1;
+    };
+  }, [loadToday]);
+
+  async function submitCheckIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId || submitting) return;
+    const parsed = parseCheckInInput(input);
+    if (!parsed) {
+      setActionError(text.invalid);
+      setResult(null);
+      return;
+    }
+
+    const submittedBranch = branchId;
+    setSubmitting(true);
+    setActionError(null);
+    setResult(null);
+    try {
+      const response = await apiRequest<CheckInResponse>('/check-ins', {
+        method: 'POST',
+        body: { branchId: submittedBranch, ...parsed },
+      });
+      if (!mounted.current || activeBranch.current !== submittedBranch) return;
+      setResult(response);
+      setInput('');
+      await loadToday(1);
+      inputRef.current?.focus();
+    } catch (error) {
+      if (!mounted.current || activeBranch.current !== submittedBranch) return;
+      const message = error instanceof ApiError
+        ? error.message
+        : (error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Check-in failed.'));
+      setActionError(message);
+    } finally {
+      if (mounted.current && activeBranch.current === submittedBranch) setSubmitting(false);
+    }
+  }
+
+  const pages = Math.max(1, Math.ceil(total / 50));
+  const formatTime = (value: string) => {
+    try {
+      return new Intl.DateTimeFormat(isArabic ? 'ar-EG' : 'en-GB', {
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: branch?.timezone || undefined,
+      }).format(new Date(value));
+    } catch {
+      return new Date(value).toLocaleTimeString(isArabic ? 'ar-EG' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+    }
+  };
+
+  return (
+    <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
+      <header>
+        <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'العمليات اليومية' : 'DAILY OPERATIONS'}</p>
+        <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
+        <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
+        {branch && <p className="mt-2 text-xs font-semibold text-slate-600">{branch.name} · {branch.code}</p>}
+      </header>
+
+      <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        <div className="mb-5 flex items-center gap-3">
+          <div className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-slate-700"><ScanLine className="h-5 w-5" aria-hidden="true" /></div>
+          <div>
+            <h2 className="font-extrabold text-slate-900">{isArabic ? 'تسجيل حضور عضو' : 'Register member check-in'}</h2>
+            <p className="mt-1 text-xs text-slate-500">{text.serverNotice}</p>
+          </div>
+        </div>
+
+        <form className="flex flex-col gap-3 sm:flex-row sm:items-end" onSubmit={submitCheckIn}>
+          <label className="min-w-0 flex-1 space-y-2">
+            <span className="block text-sm font-semibold text-slate-700">{text.identifier}</span>
+            <input
+              ref={inputRef}
+              autoComplete="off"
+              autoFocus
+              className="form-control"
+              dir="auto"
+              disabled={!branchId || submitting}
+              inputMode="text"
+              onChange={(event) => setInput(event.target.value)}
+              placeholder={isArabic ? 'مثال: 1025 أو امسح QR' : 'e.g. 1025 or scan QR'}
+              value={input}
+            />
+          </label>
+          <button className="primary-button sm:min-w-40" disabled={!branchId || submitting || !input.trim()} type="submit">
+            {submitting ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : <ScanLine className="h-4 w-4" aria-hidden="true" />}
+            {text.submit}
+          </button>
+        </form>
+
+        {actionError && <p className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{actionError}</p>}
+
+        {result && (
+          <div className={`mt-5 rounded-2xl border p-4 sm:p-5 ${result.result === 'ALLOWED' ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}`} aria-live="assertive">
+            <div className="flex items-start gap-3">
+              {result.result === 'ALLOWED'
+                ? <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-emerald-700" aria-hidden="true" />
+                : <ShieldAlert className="mt-0.5 h-6 w-6 shrink-0 text-rose-700" aria-hidden="true" />}
+              <div className="min-w-0">
+                <h3 className={`font-extrabold ${result.result === 'ALLOWED' ? 'text-emerald-900' : 'text-rose-900'}`}>{result.result === 'ALLOWED' ? text.allowed : text.denied}</h3>
+                <p className="mt-1 text-sm font-semibold">{result.reasonText}</p>
+                {result.member && <p className="mt-2 text-sm">{result.member.memberNo} — {result.member.fullName}</p>}
+                {!result.member && <p className="mt-2 text-xs text-slate-600">{text.noIdentity}</p>}
+                {result.subscription && (
+                  <p className="mt-2 text-xs text-slate-700">
+                    {text.expires}: {result.subscription.endDate}
+                    {result.subscription.remainingSessions !== null ? ` · ${text.remaining}: ${result.subscription.remainingSessions}` : ''}
+                  </p>
+                )}
+                {result.balance !== null && result.balanceCurrency && Number(result.balance) > 0 && (
+                  <p className="mt-1 text-xs font-semibold text-slate-700">{text.balance}: {result.balance} {result.balanceCurrency}</p>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+
+      <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
+          <div>
+            <h2 className="font-extrabold text-slate-900">{text.today}</h2>
+            <p className="mt-1 text-xs text-slate-500">{total} {text.records}</p>
+          </div>
+          <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50" disabled={loading} onClick={() => void loadToday(page)} type="button">
+            {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : text.retry}
+          </button>
+        </div>
+
+        {loading ? (
+          <div className="flex items-center gap-3 px-6 py-12 text-sm text-slate-500" role="status"><LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />{text.loading}</div>
+        ) : listError ? (
+          <div className="p-6" role="alert">
+            <p className="text-sm text-rose-700">{listError}</p>
+            <button className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => void loadToday(page)} type="button">{text.retry}</button>
+          </div>
+        ) : rows.length === 0 ? (
+          <p className="px-6 py-12 text-center text-sm text-slate-500">{text.empty}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[620px] text-start text-sm">
+              <thead className="bg-slate-50 text-xs font-bold text-slate-500">
+                <tr>
+                  <th className="px-5 py-3 text-start">{text.time}</th>
+                  <th className="px-5 py-3 text-start">{text.member}</th>
+                  <th className="px-5 py-3 text-start">{text.outcome}</th>
+                  <th className="px-5 py-3 text-start">{text.reason}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {rows.map((row) => (
+                  <tr key={row.id}>
+                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt)}</td>
+                    <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : '—'}</td>
+                    <td className="px-5 py-3">
+                      <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${row.result === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
+                        {row.result === 'ALLOWED' ? text.allowedBadge : text.deniedBadge}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3 text-slate-600">{row.reasonText}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        {!loading && !listError && rows.length > 0 && (
+          <footer className="flex items-center justify-between border-t border-slate-100 px-5 py-4">
+            <span className="text-xs text-slate-500">{text.page} {page} {text.of} {pages} · {total} {text.records}</span>
+            <div className="flex gap-2">
+              <button aria-label={text.previous} className="icon-button border border-slate-200" disabled={page <= 1} onClick={() => void loadToday(page - 1)} type="button"><ChevronRight className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /></button>
+              <button aria-label={text.next} className="icon-button border border-slate-200" disabled={page >= pages} onClick={() => void loadToday(page + 1)} type="button"><ChevronLeft className="h-4 w-4 rtl:rotate-0 ltr:rotate-180" /></button>
+            </div>
+          </footer>
+        )}
+      </section>
+    </div>
+  );
+}

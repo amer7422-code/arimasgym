@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { parseCheckInInput } from './parse-check-in';
+
+describe('parseCheckInInput', () => {
+  it('parses a positive member number without accepting decimals or signs', () => {
+    expect(parseCheckInInput('12345')).toEqual({ memberNo: 12345 });
+    expect(parseCheckInInput(' 0007 ')).toEqual({ memberNo: 7 });
+    expect(parseCheckInInput('0')).toBeNull();
+    expect(parseCheckInInput('-7')).toBeNull();
+    expect(parseCheckInInput('7.5')).toEqual({ qrToken: '7.5' });
+  });
+
+  it('accepts QR tokens containing a dot within the API length limit', () => {
+    expect(parseCheckInInput('eyJhbGciOiJIUzI1NiJ9.payload.signature')).toEqual({
+      qrToken: 'eyJhbGciOiJIUzI1NiJ9.payload.signature',
+    });
+    expect(parseCheckInInput('x'.repeat(401))).toBeNull();
+  });
+
+  it('rejects empty and malformed scanner input', () => {
+    expect(parseCheckInInput('')).toBeNull();
+    expect(parseCheckInInput('   ')).toBeNull();
+    expect(parseCheckInInput('member-123')).toBeNull();
+    expect(parseCheckInInput('1234567890')).toBeNull();
+  });
+});

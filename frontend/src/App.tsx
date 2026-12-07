@@ -10,13 +10,14 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
+  ScanLine,
   X,
 } from 'lucide-react';
 import {
   AuthProvider,
   useAuth,
-  type Branch,
 } from './auth/AuthProvider';
+import ReceptionPage from './features/reception/ReceptionPage';
 
 function App() {
   return (
@@ -240,8 +241,11 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<'home' | 'reception'>('home');
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
+  const canOpenReception = auth.hasPermission('checkin.record');
+  const showingReception = activeSection === 'reception' && canOpenReception;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -249,25 +253,40 @@ function DashboardShell() {
     localStorage.setItem('arimas.locale', locale);
   }, [isArabic, locale]);
 
+  useEffect(() => {
+    if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
+  }, [activeSection, canOpenReception]);
+
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
+  function navigate(section: 'home' | 'reception') {
+    setActiveSection(section);
+    setMobileNavigationOpen(false);
+  }
+
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" dir={isArabic ? 'rtl' : 'ltr'}>
-      {mobileNavigationOpen && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
-      <aside className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-transform duration-200 lg:translate-x-0 ${mobileNavigationOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full'}`}>
+      {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
+      <aside className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-transform duration-200 lg:translate-x-0 ${mobileNavigationOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}>
         <div className="flex items-center justify-between">
           <Brand />
-          <button aria-label="إغلاق القائمة" className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button"><X className="h-5 w-5" /></button>
+          <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button"><X className="h-5 w-5" /></button>
         </div>
         <div className="mt-10">
           <p className="px-3 text-xs font-bold text-slate-400">{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
-          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3">
-            <a aria-current="page" className="nav-item nav-item-active" href="/admin-v2/">
+          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-1">
+            <button aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'home' ? 'nav-item-active' : ''}`} onClick={() => navigate('home')} type="button">
               <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
               {isArabic ? 'الرئيسية' : 'Overview'}
-            </a>
+            </button>
+            {canOpenReception && (
+              <button aria-current={activeSection === 'reception' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'reception' ? 'nav-item-active' : ''}`} onClick={() => navigate('reception')} type="button">
+                <ScanLine className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'الاستقبال والحضور' : 'Reception & attendance'}
+              </button>
+            )}
           </nav>
         </div>
         <div className="mt-auto rounded-2xl bg-slate-50 p-4">
@@ -281,7 +300,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{isArabic ? 'لوحة الإدارة' : 'Administration'}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -291,7 +310,7 @@ function DashboardShell() {
                 <Building2 className="h-4 w-4" aria-hidden="true" />
                 <span className="sr-only">{isArabic ? 'تغيير الفرع' : 'Change branch'}</span>
                 <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 sm:max-w-44 sm:px-3 sm:text-sm" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
-                  {auth.branches.map((branch: Branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                  {auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
               </label>
             )}
@@ -302,31 +321,38 @@ function DashboardShell() {
         </header>
 
         <main className="mx-auto max-w-7xl p-4 sm:p-7">
-          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'نظرة عامة' : 'Overview'}</p>
-              <h1 className="mt-2 text-2xl font-black text-slate-950">{isArabic ? 'مرحبًا، ' + (auth.user?.fullName || auth.user?.phone || '') : 'Welcome, ' + (auth.user?.fullName || auth.user?.phone || '')}</h1>
-              <p className="mt-2 text-sm text-slate-500">{activeBranch ? (isArabic ? 'الفرع النشط: ' : 'Active branch: ') + activeBranch.name : (isArabic ? 'لا يوجد فرع محدد' : 'No branch selected')}</p>
-            </div>
-            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">{isArabic ? 'مرحلة التأسيس' : 'Foundation phase'}</span>
-          </div>
-
-          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-            <div className="flex items-start gap-4">
-              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700"><Activity className="h-6 w-6" /></div>
-              <div className="max-w-3xl">
-                <h2 className="text-lg font-extrabold text-slate-950">{isArabic ? 'تم تأسيس مساحة React المعزولة' : 'The isolated React workspace is ready'}</h2>
-                <p className="mt-3 text-sm leading-7 text-slate-600">
-                  {isArabic
-                    ? 'هذه هي نواة الواجهة الجديدة فقط. لم يتم نقل أي إجراء تشغيلي أو مالي إلى React بعد، لذلك تبقى لوحة /admin/ الحالية هي الواجهة التشغيلية المعتمدة.'
-                    : 'This is the new frontend foundation only. No operational or financial workflow has been migrated yet, so the existing /admin/ console remains the operational interface.'}
-                </p>
-                <a className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50" href="/admin/">
-                  {isArabic ? 'فتح لوحة الإدارة الحالية' : 'Open current admin console'} <ArrowLeft className="h-4 w-4" />
-                </a>
+          {showingReception ? (
+            <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : (
+            <>
+              <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'نظرة عامة' : 'Overview'}</p>
+                  <h1 className="mt-2 text-2xl font-black text-slate-950">{isArabic ? 'مرحبًا، ' + (auth.user?.fullName || auth.user?.phone || '') : 'Welcome, ' + (auth.user?.fullName || auth.user?.phone || '')}</h1>
+                  <p className="mt-2 text-sm text-slate-500">{activeBranch ? (isArabic ? 'الفرع النشط: ' : 'Active branch: ') + activeBranch.name : (isArabic ? 'لا يوجد فرع محدد' : 'No branch selected')}</p>
+                </div>
+                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">{isArabic ? 'UI-04 · الاستقبال متاح' : 'UI-04 · Reception available'}</span>
               </div>
-            </div>
-          </section>
+
+              <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+                <div className="flex items-start gap-4">
+                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700"><Activity className="h-6 w-6" /></div>
+                  <div className="max-w-3xl">
+                    <h2 className="text-lg font-extrabold text-slate-950">{isArabic ? 'أول سير عمل تشغيلي نُقل إلى React' : 'The first operational workflow is now in React'}</h2>
+                    <p className="mt-3 text-sm leading-7 text-slate-600">
+                      {isArabic
+                        ? 'تم نقل الاستقبال وتسجيل الحضور مع استخدام واجهات API الحالية وقرار الدخول الصادر من الخادم. تبقى بقية الوظائف التشغيلية في /admin/ حتى اجتياز مراجعة التكافؤ الخاصة بها.'
+                        : 'Reception and check-in now use the existing API and server-issued access decisions. Other operational workflows remain in /admin/ until their own parity reviews pass.'}
+                    </p>
+                    {canOpenReception && <button className="primary-button mt-5" onClick={() => navigate('reception')} type="button">{isArabic ? 'فتح الاستقبال' : 'Open reception'} <ArrowLeft className="h-4 w-4" /></button>}
+                    <a className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50" href="/admin/">
+                      {isArabic ? 'فتح لوحة الإدارة الحالية' : 'Open current admin console'} <ArrowLeft className="h-4 w-4" />
+                    </a>
+                  </div>
+                </div>
+              </section>
+            </>
+          )}
         </main>
       </div>
     </div>

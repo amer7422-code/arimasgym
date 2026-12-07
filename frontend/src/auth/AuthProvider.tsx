@@ -27,12 +27,15 @@ export type Branch = {
   isActive?: boolean;
 };
 
+export type BranchPermission = { branchId: string | null; permissions: string[] };
+
 export type AuthenticatedUser = {
   id: string;
   fullName?: string | null;
   phone?: string | null;
   roles: string[];
   permissions: string[];
+  branchPermissions?: BranchPermission[];
   mustChangePassword?: boolean;
 };
 
@@ -55,6 +58,7 @@ type AuthContextValue = {
   branchId: string | null;
   message: string | null;
   isOwner: boolean;
+  hasPermission: (permission: string) => boolean;
   login: (credentials: LoginCredentials) => Promise<void>;
   selectBranch: (branchId: string) => void;
   switchBranch: (branchId: string) => void;
@@ -178,6 +182,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('authenticated');
   }, [branches, status]);
 
+  const hasPermission = useCallback((permission: string) => {
+    if (!user) return false;
+    if (!Array.isArray(user.branchPermissions)) return user.permissions.includes(permission);
+    if (!branchId) return user.branchPermissions.some((grant) => grant.branchId === null && grant.permissions.includes(permission));
+    return user.branchPermissions.some((grant) =>
+      (grant.branchId === null || grant.branchId === branchId) && grant.permissions.includes(permission),
+    );
+  }, [user, branchId]);
+
   const switchBranch = useCallback((selectedBranchId: string) => {
     if (!user?.roles.includes('OWNER')) return;
     if (!branches.some((branch) => branch.id === selectedBranchId)) return;
@@ -222,12 +235,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     branchId,
     message,
     isOwner: user?.roles.includes('OWNER') ?? false,
+    hasPermission,
     login,
     selectBranch,
     switchBranch,
     changePassword,
     logout,
-  }), [status, user, branches, branchId, message, login, selectBranch, switchBranch, changePassword, logout]);
+  }), [status, user, branches, branchId, message, login, selectBranch, switchBranch, changePassword, logout, hasPermission]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

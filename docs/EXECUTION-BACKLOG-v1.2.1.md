@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ dfa85e22efe1db7f30e97627a43c2599a05bd893` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 985cc6abf0bd7163468508b7cddc66ba5d4d5f52` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -233,6 +233,13 @@ flowchart TD
 **Screens:** all Admin screens and future mobile clients
 **Tests:** stable codes and envelope for validation/auth failures; preserve legacy message keys; request ID echo; pagination totals, multiple pages, max pageSize and branch filters added for high-volume lists; PR #24 full CI passed (run `47520364821`)
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
+
+## API-004 — Typed response DTOs and OpenAPI response parity
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — first typed response slice for `GET /reports/summary`; `ReportSummaryResponse` interfaces, OpenAPI response schemas and CI drift assertions describe branch rows, per-currency revenue/collections, legacy home-currency scalars and nullable consolidated totals. Remaining endpoint responses stay on broad `SuccessPayload` until migrated in separate domain slices.
+**Dependencies:** API-001, API-002, REP-001
+**Files:** `src/reports/reports.response.ts`, `src/reports/reports.service.ts`, `src/reports/reports.controller.ts`, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
+**Tests:** existing report E2E asserts currency buckets; `npm run api:verify` asserts response schema and required currency fields.
+**Acceptance:** typed contract matches runtime response; mixed currencies are never represented by an unlabelled scalar; no global response schema is tightened without endpoint-by-endpoint evidence.
 
 ## API-003 — Define versioning and compatibility policy
 **Priority:** P2 · **Status:** TODO  
@@ -483,7 +490,7 @@ flowchart TD
 **Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
 **APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
 **Tests:** E2E fixture inserts a USD revenue journal entry in an SDG branch and asserts independent currency buckets; browser test verifies report currency labels and values.
-**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Pending PR CI and review.
+**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Verified by PR #50 CI, E2E and browser tests; merged at `af0a1565a0797d948f62e18da66b7c004c0dea25`.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  
@@ -625,17 +632,17 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Files:** `docs/API-CONTRACT-CATALOG.md`, `docs/openapi.json`
 
 ## DOC-009 — Event and Audit Catalog
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/EVENT-CATALOG.md` separates current append-only audit action codes and AccessDecision records from unpublished domain events; records absence of outbox, dispatcher, workers, retry/dead-letter and production notification delivery. Proposed event taxonomy is explicitly NOT IMPLEMENTED.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/EVENT-CATALOG.md` separates current append-only audit action codes and AccessDecision records from unpublished domain events; records absence of outbox, dispatcher, workers, retry/dead-letter and production notification delivery. Proposed event taxonomy is explicitly NOT IMPLEMENTED.
 **Dependencies:** AUD-001, DOC-004, DOC-006
 **Files:** `docs/EVENT-CATALOG.md`, `src/audit/audit.service.ts`, domain services
 
 ## DOC-010 — Member App Screen Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/MEMBER-APP-SCREEN-MAP.md` maps current MEMBER-audience OTP/profile/QR/visits APIs to proposed screens; clearly marks Flutter client absent, OTP production provider disabled, and payment/booking/profile-edit APIs unavailable.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/MEMBER-APP-SCREEN-MAP.md` maps current MEMBER-audience OTP/profile/QR/visits APIs to proposed screens; clearly marks Flutter client absent, OTP production provider disabled, and payment/booking/profile-edit APIs unavailable.
 **Dependencies:** DOC-008, MOB-M-001, MOB-M-003
 **Files:** `docs/MEMBER-APP-SCREEN-MAP.md`, `src/member-app/*`
 
 ## DOC-011 — Staff App Screen Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/STAFF-APP-SCREEN-MAP.md` maps current staff APIs and permissions to future mobile screens; explicitly separates current Admin web console from absent Flutter staff app and records offline/device gaps.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/STAFF-APP-SCREEN-MAP.md` maps current staff APIs and permissions to future mobile screens; explicitly separates current Admin web console from absent Flutter staff app and records offline/device gaps.
 **Dependencies:** DOC-008, MOB-S-001
 **Files:** `docs/STAFF-APP-SCREEN-MAP.md`, `docs/RBAC-PERMISSION-MATRIX.md`, `src/domain.modules.ts`
 

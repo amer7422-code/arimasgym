@@ -6,6 +6,7 @@ import { assertBranch, branchFilter, type StaffContext } from '../auth/staff-sco
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
+import type { ReportSummaryResponse } from './reports.response';
 
 class SummaryQuery {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
@@ -34,7 +35,7 @@ export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
   @Get('summary')
-  summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery) {
+  summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReportSummaryResponse> {
     return this.reports.summary(staff, q.from, q.to, q.branchId);
   }
 

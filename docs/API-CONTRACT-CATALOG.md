@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
+**Baseline used for source inspection:** `main @ 985cc6abf0bd7163468508b7cddc66ba5d4d5f52`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -14,7 +14,7 @@ This is an implementation-derived first contract publication, not a claim that e
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** success payloads are still broad because controllers currently return service objects without dedicated response DTO classes. Error responses use the stable envelope below.
+- **Responses:** success payloads remain broad for most controllers. `GET /reports/summary` now has a typed `ReportSummaryResponse`; other endpoints still need dedicated response DTOs. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 2. Route inventory
@@ -217,6 +217,7 @@ High-volume list endpoints now share the response shape:
 9. Member QR currently has a 60-second validity contract, not the proposed 30-second target.
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
 11. `GET /reports/summary` groups membership revenue by `JournalEntry.currency` and collections by `Payment.currency`; `revenueByCurrency` and `collectionsByCurrency` are the authoritative currency-aware fields. Legacy scalar `revenue` and `collectionsNet` represent only the branch home currency. No FX conversion is performed.
+12. The report summary success response now references `ReportSummaryResponse` with typed branch rows, currency maps and a nullable consolidated total. CI validates the response schema reference and key currency fields. Other routes still use the broad success schema until migrated separately.
 
 ## 10. Source-of-truth files
 

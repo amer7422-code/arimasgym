@@ -60,7 +60,7 @@
 | F-25 | Staff leave and advances | HR | No leave/advance workflow found | Future HR | N/A | Future self-service | Advances/payments need approval and ledger treatment | PLANNED |
 | F-26 | Branded member mobile application | Member Experience | No Flutter/mobile app workspace found | N/A | Not implemented | N/A | Uses member APIs; no duplicated business rules | PLANNED |
 | F-27 | Public gym website and branch pages | Digital Presence | No public website module found in operational source | Future content administration | Public web | N/A | Public content must not expose private member data | PLANNED |
-| F-28 | WhatsApp and AI assistance | Automation | No production WhatsApp/AI workflow found | Future automation controls | Future assistant | Future assistant | AI cannot issue refunds, change prices, grant access or change permissions | DECISION REQUIRED |
+| F-28 | Management AI assistant (read-only first release) | Automation & Analytics | Target architecture and staged read-only use case documented; no AI runtime, provider, route or persistence implemented | Future admin assistant | Not in first release | Not in first release | Uses authorized aggregate reports; no financial posting, price changes, access decisions or permission grants | PLANNED |
 | F-29 | Shared class scheduling | Scheduling | No scheduling module or reservation schema found | Future calendar | Future schedule | Future schedule | Booking checks membership/entitlement; no double booking | PLANNED |
 | F-30 | Waitlist and automatic promotion | Scheduling | No waitlist implementation found | Future class roster | Future waitlist | Future roster | Promotion must be idempotent and respect booking rules | PLANNED |
 | F-31 | Class packs / session bundles | Membership Products | Current subscription session counts exist; standalone class-pack product absent | Future product setup | Future wallet | Future sales | Requires entitlement and expiry rules | PARTIAL |
@@ -83,6 +83,7 @@
 | F-48 | Equipment maintenance | Operations | No maintenance work-order module found | Future equipment register | N/A | Future work orders | May later integrate inventory/spares | PLANNED |
 | F-49 | Suppliers and purchase orders | Procurement | No supplier/procurement module found | Future procurement | N/A | Future receiving | Goods receipt, supplier liability and payment must reconcile | PLANNED |
 | F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
+| F-51 | WhatsApp messaging automation | Communications | No production WhatsApp provider, consent workflow or delivery pipeline verified | Future template/automation controls | Future opt-in messaging | Future staff communication tools | Provider terms, consent, retention, opt-out, delivery audit and failure handling required | DECISION REQUIRED |
 
 ## 3. Current implementation map
 

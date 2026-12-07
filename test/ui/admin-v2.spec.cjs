@@ -107,6 +107,58 @@ test('non-owner chooses an authorized branch before entering the dashboard and c
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 
+test('temporary-password change blocks branch lookup and dashboard access', async ({ page }) => {
+  let branchesRequested = false;
+  let passwordChanged = false;
+  await page.route('**/auth/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/staff/login') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ accessToken: 'temporary-access', refreshToken: 'temporary-refresh' }),
+      });
+    }
+    if (path === '/auth/me') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'staff-temp',
+          fullName: 'موظف جديد',
+          phone: '+249933333333',
+          roles: ['BRANCH_MANAGER'],
+          permissions: ['member.read'],
+          mustChangePassword: true,
+        }),
+      });
+    }
+    if (path === '/auth/password') {
+      passwordChanged = true;
+      return route.fulfill({ status: 204, body: '' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/branches', async (route) => {
+    branchesRequested = true;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'تغيير كلمة المرور' })).toBeVisible();
+  expect(branchesRequested).toBe(false);
+
+  await page.getByLabel('كلمة المرور الحالية').fill('temporary-password-123');
+  await page.getByLabel('كلمة المرور الجديدة').fill('permanent-password-123');
+  await page.getByLabel('تأكيد كلمة المرور الجديدة').fill('permanent-password-123');
+  await page.getByRole('button', { name: 'حفظ كلمة المرور' }).click();
+
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  await expect(page.getByText(/تم تغيير كلمة المرور/)).toBeVisible();
+  expect(passwordChanged).toBe(true);
+  expect(branchesRequested).toBe(false);
+});
+
 test('non-owner branch context survives reload within the authenticated session', async ({ page }) => {
   await mockApi(page, {
     id: 'staff-2',

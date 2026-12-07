@@ -94,3 +94,5 @@ The executable route-metadata test verifies that every registered controller han
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
 
 | `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |
+| `POST/PATCH /branches/:id/resources*` (F-54) | `branch.manage` + branch in scope |
+| `GET /branches/:id/resources` (F-54) | any staff with the branch in scope |

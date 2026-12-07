@@ -142,7 +142,7 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 
 | Future domain | Planned responsibility | Depends on | Must not do |
 |---|---|---|---|
-| Scheduling | Resources, classes, availability, reservations and waitlists | Auth, Organization, Members, Subscriptions/Entitlements, Events | Duplicate member or entitlement rules |
+| Scheduling | Classes, availability, reservations and waitlists. **Resources (F-54) are owned by Organization (`BranchResourcesService`); Scheduling reads them and never writes them** | Auth, Organization, Members, Subscriptions/Entitlements, Events | Duplicate member or entitlement rules |
 | Training / PT | Trainer profiles, programs, sessions and progress | HR identity mapping, Scheduling, Members | Grant access or post payments directly |
 | POS | Product catalog, cart, sale and returns | Finance, Inventory, Organization | Maintain a parallel ledger |
 | Inventory | Stock movements, counts, transfers and valuation policy | POS, Procurement, Organization | Silent stock quantity overwrite |

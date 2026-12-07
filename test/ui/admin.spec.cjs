@@ -355,6 +355,67 @@ test('owner can edit and transfer a member within visible branches', async ({ pa
   await expect(page.locator('#view')).toContainText('أم درمان');
 });
 
+test('owner adds, edits and deactivates branch resources (F-54 AC-6)', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  let resources = [];
+  const calls = [];
+  const json = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route(/\/branches\/branch-1\/resources(\?.*)?$/, (route) => {
+    const req = route.request();
+    if (req.method() === 'GET') return json(route, resources);
+    const body = req.postDataJSON();
+    calls.push(['POST', body]);
+    if (resources.some((r) => r.name.toLowerCase() === body.name.toLowerCase())) return json(route, { statusCode: 409, message: 'exists' }, 409);
+    const r = { id: `res-${resources.length + 1}`, branchId: 'branch-1', isActive: true, ...body };
+    resources = [...resources, r];
+    return json(route, r, 201);
+  });
+  await page.route(/\/branches\/branch-1\/resources\/res-1(\/(deactivate|reactivate))?$/, (route) => {
+    const req = route.request();
+    const action = req.url().split('/').pop();
+    if (action === 'deactivate' || action === 'reactivate') {
+      calls.push([action]);
+      resources = resources.map((r) => (r.id === 'res-1' ? { ...r, isActive: action === 'reactivate' } : r));
+    } else {
+      const body = req.postDataJSON();
+      calls.push(['PATCH', body]);
+      resources = resources.map((r) => (r.id === 'res-1' ? { ...r, ...body } : r));
+    }
+    return json(route, resources[0]);
+  });
+
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  await page.locator('#view tr').filter({ hasText: 'KRT1' }).first().getByRole('button', { name: 'الموارد' }).click();
+  await expect(page.getByText('لا توجد موارد مسجلة لهذا الفرع بعد.')).toBeVisible();
+
+  const add = page.locator('form').filter({ has: page.getByRole('button', { name: 'إضافة مورد' }) });
+  await add.getByLabel('الاسم').fill('استوديو أ');
+  await add.getByLabel('النوع').selectOption('STUDIO');
+  await add.getByLabel('السعة (غير مطلوبة للمعدّات)').fill('25');
+  await add.getByRole('button', { name: 'إضافة مورد' }).click();
+  await expect(page.getByRole('cell', { name: 'استوديو أ', exact: true })).toBeVisible();
+  expect(calls[0]).toEqual(['POST', { name: 'استوديو أ', type: 'STUDIO', capacity: 25, notes: null }]);
+
+  // A duplicate name shows a clear message.
+  const add2 = page.locator('form').filter({ has: page.getByRole('button', { name: 'إضافة مورد' }) });
+  await add2.getByLabel('الاسم').fill('استوديو أ');
+  await add2.getByLabel('السعة (غير مطلوبة للمعدّات)').fill('10');
+  await add2.getByRole('button', { name: 'إضافة مورد' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'يوجد مورد بهذا الاسم في الفرع' })).toBeVisible();
+
+  const row = page.locator('#view tr').filter({ hasText: 'استوديو أ' }).filter({ has: page.getByRole('button', { name: 'إيقاف' }) });
+  await row.getByRole('button', { name: 'تعديل' }).click();
+  const edit = page.locator('form').filter({ has: page.getByRole('button', { name: 'حفظ', exact: true }) }).filter({ has: page.locator('input[value="استوديو أ"]') });
+  await edit.getByLabel('السعة (غير مطلوبة للمعدّات)').fill('30');
+  await edit.getByRole('button', { name: 'حفظ', exact: true }).click();
+  await expect(page.getByRole('cell', { name: '30', exact: true })).toBeVisible();
+
+  await page.locator('#view tr').filter({ hasText: 'استوديو أ' }).getByRole('button', { name: 'إيقاف' }).click();
+  await expect(page.getByRole('cell', { name: 'موقوف', exact: true })).toBeVisible();
+  expect(calls.map((c) => c[0])).toEqual(['POST', 'POST', 'PATCH', 'deactivate']);
+});
+
 test('owner sets branch opening hours and adds and removes a closure (F-52)', async ({ page }) => {
   const data = fixtures();
   page.on('dialog', (dialog) => dialog.accept());

@@ -20,6 +20,7 @@ import { MembersService } from './members/members.service';
 import { BranchesController, StaffController } from './org/org.controller';
 import { OrgService } from './org/org.service';
 import { BranchScheduleService } from './org/branch-schedule.service';
+import { BranchResourcesService } from './org/branch-resources.service';
 import { AuditLogsController, ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
 import { PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
@@ -38,8 +39,8 @@ export class FinanceModule {}
 @Module({
   imports: [AuthModule],
   controllers: [BranchesController, StaffController],
-  providers: [OrgService, BranchScheduleService],
-  exports: [BranchScheduleService],
+  providers: [OrgService, BranchScheduleService, BranchResourcesService],
+  exports: [BranchScheduleService, BranchResourcesService],
 })
 export class OrgModule {}
 

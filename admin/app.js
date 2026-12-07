@@ -989,6 +989,58 @@
       h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الفرع'), h('th', {}, 'العملة'), h('th', {}, 'السعر في الفرع'), h('th', {}, ''))), h('tbody', {}, rows)));
   }
 
+  // ---------- Rooms, zones and resources (F-54) ----------
+  const RESOURCE_TYPES = { STUDIO: 'استوديو', COURT: 'ملعب', POOL: 'مسبح', ROOM: 'غرفة', ZONE: 'منطقة', EQUIPMENT: 'معدّة' };
+
+  async function renderBranchResources(b, container) {
+    const list = await api('GET', `/branches/${b.id}/resources?includeInactive=true`);
+    const err = h('p', { class: 'error', role: 'alert' });
+    const reload = () => renderBranchResources(b, container);
+    const fail = (e) => { err.textContent = String(e.message).startsWith('409') ? 'يوجد مورد بهذا الاسم في الفرع' : e.message; };
+    const fields = (r) => [
+      h('label', {}, 'الاسم', h('input', { name: 'name', value: r ? r.name : '', required: true, minLength: 2, maxLength: 80 })),
+      h('label', {}, 'النوع', h('select', { name: 'type' }, Object.entries(RESOURCE_TYPES).map(([k, v]) => h('option', { value: k, selected: r ? r.type === k : false }, v)))),
+      h('label', {}, 'السعة (غير مطلوبة للمعدّات)', h('input', { name: 'capacity', type: 'number', min: 1, max: 500, value: r && r.capacity !== null ? r.capacity : '' })),
+      h('label', {}, 'ملاحظات', h('input', { name: 'notes', value: r && r.notes ? r.notes : '', maxLength: 500 })),
+    ];
+    const body = (f) => ({ name: f.name, type: f.type, capacity: f.capacity ? Number(f.capacity) : null, notes: f.notes ? f.notes : null });
+    const rows = list.map((r) => {
+      const editRow = h('tr', { hidden: true }, h('td', { colSpan: 5 }, h('form', { class: 'row', onsubmit: (ev) => {
+        ev.preventDefault();
+        err.textContent = '';
+        busy(ev.submitter, async () => {
+          try { await api('PATCH', `/branches/${b.id}/resources/${r.id}`, body(formData(ev.target))); } catch (e) { fail(e); return; }
+          toast('حُفظ المورد');
+          await reload();
+        });
+      } }, ...fields(r), h('button', { type: 'submit' }, 'حفظ'))));
+      const toggleActive = h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+        await api('POST', `/branches/${b.id}/resources/${r.id}/${r.isActive ? 'deactivate' : 'reactivate'}`);
+        toast(r.isActive ? 'أُوقف المورد' : 'أُعيد تفعيل المورد');
+        await reload();
+      }) }, r.isActive ? 'إيقاف' : 'تفعيل');
+      return [h('tr', {},
+        h('td', {}, r.name), h('td', {}, RESOURCE_TYPES[r.type]), h('td', { class: 'num' }, r.capacity === null ? '—' : r.capacity),
+        h('td', {}, r.isActive ? 'مفعّل' : 'موقوف'),
+        h('td', {}, h('button', { type: 'button', class: 'ghost', onclick: () => { editRow.hidden = !editRow.hidden; } }, 'تعديل'), ' ', toggleActive)), editRow];
+    }).flat();
+    const addForm = h('form', { class: 'row', onsubmit: (ev) => {
+      ev.preventDefault();
+      err.textContent = '';
+      busy(ev.submitter, async () => {
+        try { await api('POST', `/branches/${b.id}/resources`, body(formData(ev.target))); } catch (e) { fail(e); return; }
+        toast('أُضيف المورد');
+        await reload();
+      });
+    } }, ...fields(null), h('button', { type: 'submit' }, 'إضافة مورد'));
+    container.replaceChildren(h('div', { class: 'stack' },
+      h('h3', {}, `موارد ${b.name}`),
+      list.length
+        ? h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الاسم'), h('th', {}, 'النوع'), h('th', {}, 'السعة'), h('th', {}, 'الحالة'), h('th', {}, ''))), h('tbody', {}, rows))
+        : h('p', { class: 'muted' }, 'لا توجد موارد مسجلة لهذا الفرع بعد.'),
+      addForm, err));
+  }
+
   // ---------- Branch hours and closures (F-52) ----------
   const WEEKDAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -1092,6 +1144,12 @@
         const toggle = h('button', { type: 'button', class: 'ghost', onclick: () => { editor.hidden = !editor.hidden; } }, 'تعديل');
         const scheduleCell = h('td', { colSpan: 6 });
         const scheduleRow = h('tr', { hidden: true }, scheduleCell);
+        const resourcesCell = h('td', { colSpan: 6 });
+        const resourcesRow = h('tr', { hidden: true }, resourcesCell);
+        const resourcesBtn = h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
+          resourcesRow.hidden = !resourcesRow.hidden;
+          if (!resourcesRow.hidden) await renderBranchResources(b, resourcesCell);
+        }) }, 'الموارد');
         const scheduleBtn = h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => {
           scheduleRow.hidden = !scheduleRow.hidden;
           if (!scheduleRow.hidden) await renderBranchSchedule(b, scheduleCell);
@@ -1102,8 +1160,8 @@
           h('td', {}, b.currency),
           h('td', {}, b.timezone),
           h('td', {}, b.isActive ? 'مفعّل' : 'معطّل'),
-          h('td', {}, toggle, ' ', scheduleBtn));
-        return [row, editor, scheduleRow];
+          h('td', {}, toggle, ' ', scheduleBtn, ' ', resourcesBtn));
+        return [row, editor, scheduleRow, resourcesRow];
       });
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'الفروع'),
         h('table', {}, h('tbody', {}, branchRows)),

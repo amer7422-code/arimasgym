@@ -696,3 +696,5 @@ A task cannot be marked DONE if any required acceptance item is unverified.
 ## OPS-STAGE-001 — Staging environment decision
 **Priority:** P1 · **Status:** TODO — decide between a Render staging service with a Neon staging branch, or Render preview environments. Until then G7 uses backup + rehearsal on a Neon copy (FDL §6).
 
+## SCH-001a — F-54 Rooms, zones and resources (scheduling part 1)
+**Priority:** P1 · **Status:** IMPLEMENTED, waiting for release approval (G7) — PR #88; FDL record `docs/features/F-54/`.

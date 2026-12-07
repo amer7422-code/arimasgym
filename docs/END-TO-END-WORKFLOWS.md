@@ -136,6 +136,15 @@
 - **Client:** API exists, but no Flutter member app is in the repository. No Flutter staff app exists.
 - **Tests:** `test/operations.e2e-spec.ts`, `test/auth.e2e-spec.ts`, `test/audit.e2e-spec.ts`.
 
+### WF-012 — Branch rooms, zones and resources (F-54)
+
+- **Actors:** OWNER (`branch.manage`) maintains; any staff in the branch's scope reads.
+- **API:** `GET/POST /branches/{id}/resources`, `PATCH /branches/{id}/resources/{resourceId}`, `POST …/deactivate`, `POST …/reactivate`.
+- **Rules:** one name per branch (case and spacing ignored); capacity 1–500, optional only for EQUIPMENT; never deleted, only deactivated.
+- **State:** `branch_resources`; audit on every change. No booking yet: Scheduling (F-29) will read these.
+- **UI:** ADM-ADMIN → Branches → «الموارد».
+- **Tests:** `test/branch-resources.e2e-spec.ts`, `src/org/branch-resources.spec.ts`, dashboard browser test.
+
 ### WF-011 — Reports, imports and audit review
 
 - **Actor:** `report.view`, `import.run`, `audit.read` respectively.

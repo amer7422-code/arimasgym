@@ -86,6 +86,8 @@
 > **F-53 Branch list prices for organization-wide plans** — released 2026-12-07 (#86): a plan sold at every branch can have its own list price per branch, in that branch's currency; sale, invoice and journal use it; a branch in another currency can now sell an organization-wide plan. Policy overrides (freeze days) are not included.
 > **F-52 Branch opening hours, holidays and closures** — released 2026-12-07 (#85): weekly hours per branch (local time, several periods per day), whole-day closures, check-in denied with `BRANCH_CLOSED` before any session is used, `GET /branches/:id/schedule`, admin screen. A branch with no hours stays always open.
 
+> **F-54 Rooms, zones and resources** — implemented on `feat/f54-rooms-resources` (#88), not released: branch registry of studios, courts, pools, rooms, zones and bookable equipment; foundation for scheduling. [Spec](features/F-54/spec.md) · [Acceptance](features/F-54/acceptance.md)
+
 ## 3. Current implementation map
 
 | Domain | Source of truth | Current interfaces | Main dependencies |

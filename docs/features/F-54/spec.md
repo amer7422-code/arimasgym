@@ -1,7 +1,7 @@
 # F-54 — Rooms, zones and resources: specification
 
 **Tier:** M (new tables, new permission use, foundation for scheduling) · **Backlog:** SCH-001 part 1 · **Implementer:** Claude (this session) · **Reviewer:** reviewer agent  
-**Status:** stages 0–5 written; **waiting for G0 (owner) before any code.**
+**Status:** G0 approved 2026-12-07; implemented and tested; waiting for G7 (release). G3 reviewer check pending (owner instructed to proceed).
 
 ## 00 Brief (G0 — owner)
 
@@ -20,7 +20,7 @@
   - Deleting resources: deactivate instead, so future bookings and history keep their reference.
 - **Success measure:** the owner can record every space of every branch; later scheduling PRs reference resources by id without schema changes to this table; no existing behaviour changes.
 - **Activation:** inert until configured. Nothing reads resources yet except their own screen.
-- G0: ☐ approved by owner
+- G0: ☑ approved by owner, 2026-12-07 18:39 (chat: "Go")
 
 ## 01 Current state (G1)
 

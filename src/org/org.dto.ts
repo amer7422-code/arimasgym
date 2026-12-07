@@ -101,3 +101,20 @@ export class CreateBranchClosureDto {
   @IsString() @Matches(/^\d{4}-\d{2}-\d{2}$/) endsOn!: string;
   @IsString() @Length(1, 200) reason!: string;
 }
+
+// F-54. Capacity is required except for EQUIPMENT; null clears it on update.
+const RESOURCE_TYPE_VALUES = ['STUDIO', 'COURT', 'POOL', 'ROOM', 'ZONE', 'EQUIPMENT'] as const;
+
+export class CreateBranchResourceDto {
+  @IsString() @Length(2, 80) name!: string;
+  @IsIn(RESOURCE_TYPE_VALUES) type!: (typeof RESOURCE_TYPE_VALUES)[number];
+  @IsOptional() @IsInt() @Min(1) @Max(500) capacity?: number | null;
+  @IsOptional() @IsString() @MaxLength(500) notes?: string | null;
+}
+
+export class UpdateBranchResourceDto {
+  @IsOptional() @IsString() @Length(2, 80) name?: string;
+  @IsOptional() @IsIn(RESOURCE_TYPE_VALUES) type?: (typeof RESOURCE_TYPE_VALUES)[number];
+  @IsOptional() @IsInt() @Min(1) @Max(500) capacity?: number | null;
+  @IsOptional() @IsString() @MaxLength(500) notes?: string | null;
+}

@@ -274,7 +274,7 @@ export default function SubscriptionsPanel(props: Props) {
       ) : (
         <div className="space-y-2">
           {subscriptions.map((subscription) => (
-            <article className="rounded-2xl border border-slate-200 p-3" key={subscription.id}>
+            <article className="rounded-2xl border border-slate-200 p-3" data-testid={`subscription-card-${subscription.id}`} key={subscription.id}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <strong className="text-sm">{subscription.planName}</strong>
                 <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{stateName(subscription.state, isArabic)}</span>

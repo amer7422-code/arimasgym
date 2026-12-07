@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -36,7 +36,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx prisma validate
-      - name: Apply migrations to an empty PostgreSQL 16
+      - name: Apply migrations to an empty PostgreSQL 18
         run: npx prisma migrate deploy
       - name: Schema and migrations must match
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code

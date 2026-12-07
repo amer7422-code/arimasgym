@@ -6,7 +6,7 @@ import { configureApp, CONTENT_SECURITY_POLICY } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { createTestApp } from './helpers';
 
-// Runs against the real database in DATABASE_URL (CI provides PostgreSQL 16).
+// Runs against the real database in DATABASE_URL (CI provides PostgreSQL 18, the production version).
 describe('health (e2e)', () => {
   let app: INestApplication;
 

@@ -14,7 +14,7 @@
 
 ## Why this check exists
 
-The normal CI workflow in `.github/workflows/ci.yml` provisions a disposable PostgreSQL 16 service and sets a test-only `DATABASE_URL`. It deliberately does not read the repository-level `DATABASE_URL` secret and does not connect to development or production databases.
+The normal CI workflow in `.github/workflows/ci.yml` provisions a disposable PostgreSQL 18 service (same major version as production on Neon) and sets a test-only `DATABASE_URL`. It deliberately does not read the repository-level `DATABASE_URL` secret and does not connect to development or production databases.
 
 Render receives its own `DATABASE_URL` through the service environment. The service's `/health/ready` endpoint performs a database readiness check. A configured variable alone does not prove that the deployed service can connect.
 

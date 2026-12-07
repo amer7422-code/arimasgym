@@ -26,7 +26,7 @@
 
 ## المكدس
 
-Node 22 · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 16. كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.
+Node 22 · NestJS 11.2.12 · TypeScript 5.9.3 · Prisma 6.19.3 · PostgreSQL 18 (Neon في الإنتاج، ونفس الإصدار في CI). كل الإصدارات مثبتة بالضبط في `package.json` و`package-lock.json`.
 
 ## التشغيل محلياً
 
@@ -72,7 +72,7 @@ npm run start:dev
 ## CI
 
 يعمل `.github/workflows/ci.yml` على كل push إلى `main` وكل PR، بالخطوات التالية:
-1. تشغيل PostgreSQL 16 فارغ.
+1. تشغيل PostgreSQL 18 فارغ.
 2. `prisma validate`.
 3. تطبيق الـ migrations.
 4. التحقق أن المخطط يطابق الـ migrations.

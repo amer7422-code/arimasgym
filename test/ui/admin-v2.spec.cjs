@@ -41,11 +41,11 @@ async function mockApi(page, user) {
 }
 
 function traceReception(page, label) {
-  page.on('console', (message) => process.stdout.write(`[${'${label}'}] browser ${message.type()}: ${message.text()}\n`));
-  page.on('pageerror', (error) => process.stdout.write(`[${'${label}'}] pageerror: ${error.message}\n`));
-  page.on('requestfailed', (request) => process.stdout.write(`[${'${label}'}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
+  page.on('console', (message) => process.stdout.write(`[${label}] browser ${message.type()}: ${message.text()}\n`));
+  page.on('pageerror', (error) => process.stdout.write(`[${label}] pageerror: ${error.message}\n`));
+  page.on('requestfailed', (request) => process.stdout.write(`[${label}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
   page.on('request', (request) => {
-    if (request.url().includes('/check-ins')) process.stdout.write(`[${'${label}'}] request: ${request.method()} ${request.url()}\n`);
+    if (request.url().includes('/check-ins')) process.stdout.write(`[${label}] request: ${request.method()} ${request.url()}\n`);
   });
 }
 

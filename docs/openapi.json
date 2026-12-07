@@ -9792,7 +9792,7 @@
           "access": {
             "type": "string",
             "enum": [
-              "SAME_BRANCH",
+              "HOME_BRANCH",
               "SELECTED_BRANCHES",
               "ALL_BRANCHES"
             ]

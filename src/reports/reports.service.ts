@@ -5,7 +5,7 @@ import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate 
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CurrencyCollectionSummary, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal } from './reports.response';
+import type { CurrencyCollectionSummary, DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryBranch, ReportSummaryResponse, ReportSummaryTotal, TrialBalanceReportRow } from './reports.response';
 
 
 // Branch reports and the whole-gym report come from the same queries over the
@@ -127,9 +127,9 @@ export class ReportsService {
     return { from, to, branches: rows, total };
   }
 
-  async expiring(staff: StaffContext, days: number, branchId?: string) {
+  async expiring(staff: StaffContext, days: number, branchId?: string): Promise<ExpiringSubscriptionReportRow[]> {
     const branches = await this.branches(staff, branchId);
-    const result = [];
+    const result: ExpiringSubscriptionReportRow[] = [];
     for (const b of branches) {
       const today = todayIn(b.timezone);
       const subs = await this.prisma.subscription.findMany({
@@ -149,7 +149,7 @@ export class ReportsService {
   }
 
   // Members of the branches in scope whose receivable balance is above zero.
-  async debtors(staff: StaffContext, branchId?: string) {
+  async debtors(staff: StaffContext, branchId?: string): Promise<DebtorReportRow[]> {
     const branches = await this.branches(staff, branchId);
     if (branches.length === 0) return [];
     const rows = await this.prisma.$queryRaw<{ member_id: string; currency: string; balance: Prisma.Decimal }[]>`
@@ -168,20 +168,13 @@ export class ReportsService {
       select: { id: true, memberNo: true, fullName: true, phone: true, homeBranch: { select: { code: true } } },
     });
     const byId = new Map(members.map((m) => [m.id, m]));
-    return rows.map((r) => ({ member: byId.get(r.member_id), currency: r.currency, balance: fmt(new Prisma.Decimal(r.balance)) }));
+    return rows.map((r) => ({ member: byId.get(r.member_id) ?? null, currency: r.currency, balance: fmt(new Prisma.Decimal(r.balance)) }));
   }
 
   // Trial balance per branch: total debits and credits per account. Must net to zero.
-  async trialBalance(staff: StaffContext, branchId?: string) {
+  async trialBalance(staff: StaffContext, branchId?: string): Promise<TrialBalanceReportRow[]> {
     const branches = await this.branches(staff, branchId);
-    const out: {
-      branch: string;
-      currency: string;
-      lines: { account: string; debit: string; credit: string }[];
-      totalDebit: string;
-      totalCredit: string;
-      balanced: boolean;
-    }[] = [];
+    const out: TrialBalanceReportRow[] = [];
     for (const b of branches) {
       // Currency belongs to the journal entry, not the branch. Never aggregate
       // amounts across currencies, even when the branch has a single home currency.

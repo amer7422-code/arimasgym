@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 5bbb69b0870063c3fc7e72826c797dfc2070bfa2` (reconciled against current main on 2026-12-07)  
+**Baseline:** `main @ 91efa3572292ed4d1b0eaa0007eee9a6bcb6a0e8` (reconciled against current main on 2026-12-07)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -599,7 +599,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Acceptance:** current and planned domains are distinguished; entity ownership, allowed dependencies and integration boundaries are explicit. Current module wiring and model inventory checked against `src/domain.modules.ts` and `prisma/schema.prisma` at baseline `5bbb69b`; detailed physical relationship constraints remain open under DOC-005.
 
 ## DOC-004 — System Integration Matrix
-**Priority:** P1 · **Status:** TODO  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/SYSTEM-INTEGRATION-MATRIX.md` created on `docs/doc-004-005-integration-database-maps-2026-12-07`; 63 OpenAPI operations, module/service/model ownership, UI surfaces, permission/branch scope, critical workflows, event/queue gaps and deployment dependencies mapped. Pending review/CI/merge.  
 **Dependencies:** DOC-002, DOC-003  
 **Files:** new `docs/SYSTEM-INTEGRATION-MATRIX.md`  
 **APIs/UI:** map Backend service/API ↔ Dashboard ↔ Member App ↔ Staff App ↔ Finance ↔ Access ↔ Events ↔ Reports  
@@ -607,7 +607,7 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Acceptance:** no feature is represented as end-to-end when one of its required integration links is absent.
 
 ## DOC-005 — Database Relationship Map
-**Priority:** P1 · **Status:** PARTIAL (Prisma schema and architecture ERD exist; dedicated exhaustive map missing)  
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/DATABASE-RELATIONSHIP-MAP.md` generated against current Prisma schema and six migrations; 27 models, 45 declared relation fields, FK cardinality/delete behavior, indexes, SQL-only checks/triggers and migration rules documented. Pending review/CI/merge.  
 **Dependencies:** DOC-003, FIN-INV-001 before invoice schema is finalized  
 **Files:** new `docs/DATABASE-RELATIONSHIP-MAP.md`, `prisma/schema.prisma`, migration SQL references  
 **APIs/UI:** map entity fields used by API DTOs and screens  

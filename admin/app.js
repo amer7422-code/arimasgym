@@ -216,7 +216,7 @@
     const saved = sessionStorage.getItem(BRANCH_KEY);
     const savedIsAllowed = state.branches.some((b) => b.id === saved);
 
-    if (options.chooseBranch && state.branches.length) {
+    if (options.chooseBranch && !owner && state.branches.length) {
       const loginSelect = $('#login-branch-select');
       loginSelect.replaceChildren(...state.branches.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)));
       loginSelect.value = savedIsAllowed ? saved : state.branches[0].id;

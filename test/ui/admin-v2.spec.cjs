@@ -845,7 +845,9 @@ test('React member profile opens a cash session and collects idempotent payments
   expect(paymentCalls[0].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
   await page.getByLabel('طريقة الدفع').selectOption('CARD');
-  await page.getByLabel('الفاتورة المستحقة (اختياري)').selectOption('invoice-1');
+  const invoiceSelect = page.getByLabel('الفاتورة المستحقة (اختياري)');
+  await expect(invoiceSelect.locator('option')).toHaveCount(2);
+  await invoiceSelect.selectOption('invoice-1');
   await page.getByLabel('المبلغ').fill('250.00');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000002' })).toBeVisible();

@@ -17,12 +17,22 @@
       <button type="submit">دخول</button>
       <p id="login-error" class="error" role="alert"></p>
     </form>
+    <section id="branch-login-step" class="card login-card" hidden>
+      <h2>اختر فرع العمل</h2>
+      <p class="muted">تم التحقق من حسابك. اختر الفرع الذي ستعمل عليه خلال هذه الجلسة.</p>
+      <label>الفرع
+        <select id="login-branch-select" required></select>
+      </label>
+      <p id="branch-login-error" class="error" role="alert"></p>
+      <button id="enter-dashboard" type="button">متابعة إلى النظام</button>
+    </section>
   </section>
 
   <section id="app-view" hidden>
     <header class="topbar">
       <strong>Arimas Gym</strong>
-      <label class="branch-pick">الفرع <select id="branch-select" aria-label="الفرع"></select></label>
+      <span id="branch-context" class="muted" aria-live="polite"></span>
+      <label id="branch-switcher" class="branch-pick" hidden>تغيير الفرع <select id="branch-select" aria-label="تغيير الفرع"></select></label>
       <nav id="tabs" role="tablist"></nav>
       <span id="who" class="muted"></span>
       <button id="change-password" class="ghost" type="button">كلمة المرور</button>

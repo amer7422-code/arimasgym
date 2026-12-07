@@ -616,6 +616,9 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
   await expect(page.getByTestId('subscription-card-sub-1')).toBeVisible();
   await expect(page.getByTestId('subscription-card-sub-new')).toBeVisible();
+  // Exactly one subscriptions section with exactly the two server-returned cards (no stale duplicate panel).
+  await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"]')).toHaveCount(1);
+  await expect(page.locator('[data-testid^="subscription-card-"]')).toHaveCount(2);
   expect(calls.filter((call) => call.path === '/subscriptions' && call.method === 'POST')).toHaveLength(1);
   const sale = calls.find((call) => call.path === '/subscriptions' && call.method === 'POST');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
@@ -994,6 +997,8 @@ test('React member profile opens a cash session and collects idempotent payments
   expect(paymentCalls[1].key).not.toBe(paymentCalls[0].key);
   await expect(page.locator('tbody').getByText('RCP-KRT1-000001')).toBeVisible();
   await expect(page.locator('tbody').getByText('RCP-KRT1-000002')).toBeVisible();
+  await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"]')).toHaveCount(1);
+  await expect(page.locator('section[aria-labelledby="member-payments-heading"]')).toHaveCount(1);
 });
 
 test('React payment refresh failure retries data refresh without posting a second payment', async ({ page }) => {

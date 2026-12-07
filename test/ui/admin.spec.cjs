@@ -38,6 +38,7 @@ function fixtures() {
   let memberCreateRequest = null;
   let emptyPayments = false;
   let failNextSummaryStatus = 0;
+  let summaryResponse = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -80,6 +81,7 @@ function fixtures() {
     set failMemberCreate(value) { failMemberCreate = value; },
     set emptyPayments(value) { emptyPayments = value; },
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
+    set summaryResponse(value) { summaryResponse = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -194,7 +196,7 @@ function fixtures() {
           failNextSummaryStatus = 0;
           return json({ message: 'غير مسموح بعرض التقرير' }, status);
         }
-        return json(data.summaryResponse || { total: null, branches: [] });
+        return json(summaryResponse || { total: null, branches: [] });
       }
       if (path === '/reports/expiring' || path === '/reports/debtors') return json([]);
       if (path === '/reports/trial-balance' && method === 'GET') {

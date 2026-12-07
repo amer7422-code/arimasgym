@@ -11544,10 +11544,10 @@
             "type": "string",
             "enum": [
               "OWNER",
-              "MANAGER",
-              "RECEPTION",
-              "COACH",
-              "CASHIER",
+              "BRANCH_MANAGER",
+              "RECEPTIONIST",
+              "ACCOUNTANT",
+              "TRAINER",
               "KIOSK"
             ]
           },

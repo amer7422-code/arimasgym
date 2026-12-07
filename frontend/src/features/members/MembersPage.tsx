@@ -92,9 +92,14 @@ function errorMessage(error: unknown, fallback: string): string {
 }
 
 function currency(value: string, code: string, locale: string): string {
-  const amount = Number(value);
-  if (!Number.isFinite(amount)) return `${value} ${code}`;
-  return `${new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount)} ${code}`;
+  const match = /^(-?)(\\d+)(?:\\.(\\d+))?$/.exec(value);
+  if (!match) return `${value} ${code}`;
+  const [, sign, integer, fraction = ''] = match;
+  const integerText = new Intl.NumberFormat(locale, { maximumFractionDigits: 0 }).format(BigInt(integer));
+  const decimal = new Intl.NumberFormat(locale).formatToParts(1.1).find((part) => part.type === 'decimal')?.value ?? '.';
+  const digitFormatter = new Intl.NumberFormat(locale, { useGrouping: false });
+  const fractionText = fraction.replace(/\\d/g, (digit) => digitFormatter.format(Number(digit)));
+  return `${sign}${integerText}${fraction ? decimal + fractionText : ''} ${code}`;
 }
 
 function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'], isArabic: boolean): string {
@@ -193,7 +198,7 @@ export default function MembersPage({ isArabic }: Props) {
     required: isArabic ? 'الاسم والهاتف مطلوبان.' : 'Name and phone are required.',
   };
 
-  const loadMembers = useCallback(async (nextPage = 1, nextQuery = query) => {
+  const loadMembers = useCallback(async (nextPage = 1, nextQuery = '') => {
     if (!branchId) {
       setData(null);
       setLoading(false);
@@ -213,7 +218,7 @@ export default function MembersPage({ isArabic }: Props) {
     } finally {
       setLoading(false);
     }
-  }, [branchId, isArabic, query]);
+  }, [branchId, isArabic]);
 
   const loadMember = useCallback(async (id: string) => {
     setSelectedId(id);
@@ -239,7 +244,7 @@ export default function MembersPage({ isArabic }: Props) {
     setFormMode(null);
     void loadMembers(1, '');
     setQuery('');
-  }, [branchId]); // keyed by branch at the App boundary; reset the view when branch changes
+  }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

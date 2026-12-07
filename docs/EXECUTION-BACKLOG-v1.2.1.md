@@ -478,12 +478,12 @@ flowchart TD
 # EPIC L — REPORTING, FILES AND CUSTOMER DATA
 
 ## REP-001 — Reporting catalog and calculation contracts
-**Priority:** P1 · **Status:** OPEN — currency-safety audit required; do not mark resolved from current source alone. `ReportsService.summary()` aggregates journal-line revenue per branch without grouping by `JournalEntry.currency`, and payment collections group by kind/method without currency. The top-level total is withheld when branch home currencies differ, but that does not prove currency separation within a branch. `trialBalance()` already groups by journal-entry currency. Verify payment/invoice currency invariants and add regression tests before deciding whether the summary query needs a change.
+**Priority:** P1 · **Status:** IMPLEMENTED IN PR — branch `fix/rep-001-currency-safe-report-summary-2026-12-07`; summary revenue is grouped by journal-entry currency and collection aggregation is grouped by payment currency. Legacy scalar fields remain explicitly limited to branch home currency. Admin report rows now display per-currency values.
 **Dependencies:** FIN-INV-001, SEC-001
-**Files:** `src/reports/reports.service.ts`, report tests, OpenAPI and reporting contract docs
-**APIs:** `GET /reports/summary`, `GET /reports/trial-balance`, `GET /reports/debtors`
-**Tests:** mixed journal-entry currencies in one branch; mixed branch home currencies; payment kind/method/currency grouping; date/timezone, branch scope and ledger reconciliation
-**Acceptance:** every monetary KPI has an explicit currency dimension; no scalar total combines unlike currencies.
+**Files:** `src/reports/reports.service.ts`, `test/operations.e2e-spec.ts`, `admin/app.js`, `test/ui/admin.spec.cjs`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/MASTER-FEATURE-CATALOG.md`
+**APIs:** `GET /reports/summary` (adds `revenueByCurrency` and `collectionsByCurrency`; existing scalar fields retained for branch home currency)
+**Tests:** E2E fixture inserts a USD revenue journal entry in an SDG branch and asserts independent currency buckets; browser test verifies report currency labels and values.
+**Acceptance:** no scalar amount combines unlike currencies; currency dimensions remain visible in the Admin report. Pending PR CI and review.
 
 ## REP-002 — Export pipeline
 **Priority:** P2 · **Status:** TODO  

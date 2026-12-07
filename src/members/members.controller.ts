@@ -14,6 +14,7 @@ import {
   UpdateMemberDto,
 } from './members.dto';
 import { MembersService } from './members.service';
+import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 
 @Controller('members')
 export class MembersController {
@@ -21,37 +22,37 @@ export class MembersController {
 
   @Get()
   @RequirePermission('member.read')
-  search(@CurrentStaff() staff: StaffContext, @Query() query: SearchMembersDto) {
+  search(@CurrentStaff() staff: StaffContext, @Query() query: SearchMembersDto): Promise<MemberPageResponse> {
     return this.members.search(staff, query);
   }
 
   @Post()
   @RequirePermission('member.write')
-  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateMemberDto) {
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateMemberDto): Promise<MemberListItem> {
     return this.members.create(staff, dto);
   }
 
   @Get(':id')
   @RequirePermission('member.read')
-  get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+  get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MemberDetailResponse> {
     return this.members.get(staff, id);
   }
 
   @Patch(':id')
   @RequirePermission('member.write')
-  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMemberDto) {
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateMemberDto): Promise<MemberDetailResponse> {
     return this.members.update(staff, id, dto);
   }
 
   @Post(':id/transfer')
   @RequirePermission('member.write')
-  transfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferMemberDto) {
+  transfer(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: TransferMemberDto): Promise<MemberDetailResponse> {
     return this.members.transfer(staff, id, dto.homeBranchId);
   }
 
   @Get(':id/statement')
   @RequirePermission('member.read')
-  statement(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+  statement(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MemberStatementLine[]> {
     return this.members.statement(staff, id);
   }
 }

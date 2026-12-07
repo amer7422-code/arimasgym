@@ -136,9 +136,30 @@ for (const key of paginatedRoutes) {
     }
   }
   const success = Object.keys(operation.responses || {}).find((status) => ['200', '201', '202', '204'].includes(status));
-  if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/PageResult') {
-    errors.push(key + ': success response must reference PageResult');
+  const expectedPageSchema = key === 'get /members' ? 'MemberPageResponse' : 'PageResult';
+  if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {
+    errors.push(key + ': success response must reference ' + expectedPageSchema);
   }
+}
+const typedMemberResponses = [
+  ['get', '/members', 'MemberPageResponse'],
+  ['post', '/members', 'MemberListItem'],
+  ['get', '/members/{id}', 'MemberDetailResponse'],
+  ['patch', '/members/{id}', 'MemberDetailResponse'],
+  ['post', '/members/{id}/transfer', 'MemberDetailResponse'],
+];
+for (const [method, routePath, schemaName] of typedMemberResponses) {
+  const operation = spec.paths?.[routePath]?.[method];
+  const status = method === 'post' && routePath === '/members' || method === 'post' && routePath.endsWith('/transfer') ? '201' : '200';
+  const responseSchema = operation?.responses?.[status]?.content?.['application/json']?.schema;
+  if (responseSchema?.$ref !== '#/components/schemas/' + schemaName) {
+    errors.push(method.toUpperCase() + ' ' + routePath + ': success response must reference ' + schemaName);
+  }
+  if (!spec.components?.schemas?.[schemaName]) errors.push(schemaName + ': response schema is missing');
+}
+const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.responses?.['200']?.content?.['application/json']?.schema;
+if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
+  errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
 }
 const typedReportResponses = {
   '/reports/expiring': 'ExpiringSubscriptionReportRow',

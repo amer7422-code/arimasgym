@@ -85,6 +85,8 @@
 | F-50 | Internal messages and announcements | Communications | No internal messaging/announcement module found | Future announcements | Future member announcements | Future staff inbox | Consent, targeting, delivery status and audit required | PLANNED |
 | F-51 | WhatsApp messaging automation | Communications | No production WhatsApp provider, consent workflow or delivery pipeline verified | Future template/automation controls | Future opt-in messaging | Future staff communication tools | Provider terms, consent, retention, opt-out, delivery audit and failure handling required | DECISION REQUIRED |
 
+> **Full target tree:** candidates F-52 onward, the complete domain tree and the "develop feature X" intake process are in [FEATURE-TREE-AND-INTAKE-v1.0.md](FEATURE-TREE-AND-INTAKE-v1.0.md). A candidate moves into this catalogue when a backlog task is approved for it.
+
 ## 3. Current implementation map
 
 | Domain | Source of truth | Current interfaces | Main dependencies |

@@ -440,6 +440,8 @@ The existing 50-feature catalog remains the product inventory. Its current imple
 
 ### 6.1 Additional candidate features (not yet committed)
 
+The complete feature tree (all domains, F-01 to F-113) and the feature intake process used when the owner requests a feature are maintained in [FEATURE-TREE-AND-INTAKE-v1.0.md](FEATURE-TREE-AND-INTAKE-v1.0.md).
+
 These are useful future candidates, not new release blockers. Add them to the feature catalog only after owner prioritization:
 
 - Guest pass, visitor registration and day pass.

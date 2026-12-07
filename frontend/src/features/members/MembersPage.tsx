@@ -208,7 +208,7 @@ export default function MembersPage({ isArabic }: Props) {
     }
   }, [branchId, isArabic]);
 
-  const loadMember = useCallback(async (id: string, quiet = false) => {
+  const loadMember = useCallback(async (id: string, quiet = false, propagateError = false) => {
     setSelectedId(id);
     if (!quiet) setDetailLoading(true);
     setDetailError(null);
@@ -218,8 +218,11 @@ export default function MembersPage({ isArabic }: Props) {
       const result = await apiRequest<MemberDetail>(`/members/${id}`);
       setDetail(result);
     } catch (error) {
-      setDetail(null);
-      setDetailError(errorMessage(error, isArabic ? 'تعذر تحميل ملف العضو.' : 'Could not load member profile.'));
+      if (!quiet) {
+        setDetail(null);
+        setDetailError(errorMessage(error, isArabic ? 'تعذر تحميل ملف العضو.' : 'Could not load member profile.'));
+      }
+      if (propagateError) throw error;
     } finally {
       if (!quiet) setDetailLoading(false);
     }
@@ -462,7 +465,7 @@ export default function MembersPage({ isArabic }: Props) {
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
                 isArabic={isArabic}
-                onChanged={() => loadMember(detail.id, true)}
+                onChanged={() => loadMember(detail.id, true, true)}
               />
               <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}</div>
             </div>

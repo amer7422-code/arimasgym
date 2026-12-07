@@ -495,8 +495,8 @@ test('members read-only role cannot create, edit or transfer member records', as
     fullName: 'محاسب',
     phone: '+249933333333',
     roles: ['ACCOUNTANT'],
-    permissions: ['member.read'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+    permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell'] }],
   });
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());
@@ -532,8 +532,8 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel'],
-    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel'] }],
+    permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply'] }],
   });
 
   let subscriptionState = 'ACTIVE';
@@ -556,7 +556,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
         balance: '0.00', balanceCurrency: 'SDG',
         subscriptions: [{
           id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30',
-          state: subscriptionState, price: '1000.00', access: 'HOME_BRANCH', remainingSessions: null,
+          state: subscriptionState, price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null,
         }],
         createdAt: '2026-01-01T00:00:00.000Z',
       }) });
@@ -608,10 +608,11 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
 
   await expect(page.getByLabel('الخطة')).toBeVisible();
   await page.getByLabel('الخطة').selectOption('plan-1');
+  await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
   const sale = calls.find((call) => call.path === '/subscriptions');
-  expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1' });
+  expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
   await page.getByRole('button', { name: 'تجميد الاشتراك' }).click();
@@ -654,15 +655,18 @@ test('React subscription actions are hidden without their individual permissions
       status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
       homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
       balance: '0.00', balanceCurrency: 'SDG',
-      subscriptions: [{ id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '1000.00', access: 'HOME_BRANCH', remainingSessions: null }],
+      subscriptions: [{ id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }],
       createdAt: '2026-01-01T00:00:00.000Z',
     }) });
   });
+  await page.route('**/plans**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByText('بيع اشتراك / تجديد')).toBeVisible();
+  await expect(page.getByLabel('سعر البيع بعد الخصم (اختياري)')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إلغاء الاشتراك' })).toHaveCount(0);
   await expect(page.getByText('بيع اشتراك / تجديد')).toHaveCount(0);

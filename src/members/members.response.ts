@@ -1,0 +1,61 @@
+import type { BranchAccess, Gender, MemberStatus } from '@prisma/client';
+import type { SubscriptionState } from '../subscriptions/state';
+
+export interface MemberListItem {
+  id: string;
+  memberNo: number;
+  fullName: string;
+  phone: string;
+  status: MemberStatus;
+  homeBranchId: string;
+  homeBranch: { code: string; name: string };
+}
+
+export interface MemberPageResponse {
+  total: number;
+  page: number;
+  pageSize: number;
+  items: MemberListItem[];
+}
+
+export interface MemberSubscriptionSummary {
+  id: string;
+  planName: string;
+  startDate: string;
+  endDate: string;
+  state: SubscriptionState;
+  price: string;
+  access: BranchAccess;
+  remainingSessions: number | null;
+}
+
+export interface MemberDetailResponse {
+  id: string;
+  memberNo: number;
+  fullName: string;
+  phone: string;
+  gender: Gender | null;
+  birthDate: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  status: MemberStatus;
+  notes: string | null;
+  homeBranchId: string;
+  homeBranch: { code: string; name: string; currency: string };
+  balance: string;
+  balanceCurrency: string;
+  subscriptions: MemberSubscriptionSummary[];
+  createdAt: Date;
+}
+
+export interface MemberStatementLine {
+  branchId: string;
+  postedAt: Date;
+  sourceType: string;
+  sourceId: string | null;
+  memo: string | null;
+  charge: string;
+  credit: string;
+  balance: string;
+  currency: string;
+}

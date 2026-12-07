@@ -117,7 +117,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | Leads | Create, update, follow-up and convert | Automated messaging and campaign engine |
 | Cash & payments | Cash sessions, collection, refund, allocation and reconciliation views | External payment gateway settlement adapter |
 | Invoices | List, detail and immutable print view | Issue/credit-note UI workflow remains incomplete |
-| Reports | Summary, expiring subscriptions, debtors and trial balance | Currency-separated multi-currency KPI presentation needs ongoing contract verification |
+| Reports | Summary, expiring subscriptions, debtors and trial balance | Summary revenue and collections are grouped by transaction currency; legacy scalar fields represent only the branch home currency |
 | Audit | Branch-scoped read-only audit history | Export workflow is not claimed |
 | Administration | Branch, staff, role/assignment and plan management | Dynamic custom RBAC roles are not implemented |
 | Member API | OTP/auth, profile, QR and visits endpoints | Flutter app and production OTP delivery provider |
@@ -135,7 +135,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | Allocate payment | ADM-CASH / invoice | `POST /payments/{id}/allocations` → InvoicesService | PaymentAllocation links payment to invoice | Same member/currency and allocation limits validated | Cash/invoice screens; allocation SQL guards |
 | Issue access decision | ADM-RECEPTION | `POST /check-ins` → AttendanceService / entitlement | AccessDecision + nonce consumption | Entitlement, balance, branch, subscription and replay checks | Reception; access E2E |
 | Member self-service | Member API | `/member/auth/*`, `/member/me*` → MemberAppService | OTP challenge/token and member-scoped reads | No client authority to alter money or grant access | API only; Flutter client absent |
-| Reports | ADM-REPORTS | `GET /reports/*` → ReportsService | Read-only aggregates by branch and date | Financial grouping must preserve currency | Reports screen; CI/report tests |
+| Reports | ADM-REPORTS | `GET /reports/*` → ReportsService | Read-only aggregates by branch and date | Revenue and collections are grouped by journal/payment currency; no mixed-currency scalar | Reports screen; E2E and browser currency regression tests |
 | Audit review | ADM-AUDIT | `GET /audit-logs` → audit read controller | Read-only audit rows | Sensitive data must be redacted; audit is append-only | Audit screen; audit immutability tests |
 
 ## 6. Events, queues and notifications

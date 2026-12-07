@@ -41,11 +41,11 @@ async function mockApi(page, user) {
 }
 
 function traceReception(page, label) {
-  page.on('console', (message) => process.stdout.write(`[${'${label}'}] browser ${message.type()}: ${message.text()}\\n`));
-  page.on('pageerror', (error) => process.stdout.write(`[${'${label}'}] pageerror: ${error.message}\\n`));
-  page.on('requestfailed', (request) => process.stdout.write(`[${'${label}'}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\\n`));
+  page.on('console', (message) => process.stdout.write(`[${'${label}'}] browser ${message.type()}: ${message.text()}\n`));
+  page.on('pageerror', (error) => process.stdout.write(`[${'${label}'}] pageerror: ${error.message}\n`));
+  page.on('requestfailed', (request) => process.stdout.write(`[${'${label}'}] requestfailed: ${request.method()} ${request.url()} ${request.failure()?.errorText}\n`));
   page.on('request', (request) => {
-    if (request.url().includes('/check-ins')) process.stdout.write(`[${'${label}'}] request: ${request.method()} ${request.url()}\\n`);
+    if (request.url().includes('/check-ins')) process.stdout.write(`[${'${label}'}] request: ${request.method()} ${request.url()}\n`);
   });
 }
 
@@ -115,15 +115,15 @@ test('reception uses the existing branch-scoped API and displays the server deci
     });
   });
 
-  process.stdout.write('[reception-workflow] login start\\n');
+  process.stdout.write('[reception-workflow] login start\n');
   await login(page);
-  process.stdout.write('[reception-workflow] login submitted\\n');
+  process.stdout.write('[reception-workflow] login submitted\n');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  process.stdout.write('[reception-workflow] navigation clicked\\n');
+  process.stdout.write('[reception-workflow] navigation clicked\n');
   await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible({ timeout: 5000 });
-  process.stdout.write('[reception-workflow] reception heading visible\\n');
+  process.stdout.write('[reception-workflow] reception heading visible\n');
   await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
-  process.stdout.write('[reception-workflow] branch history requested\\n');
+  process.stdout.write('[reception-workflow] branch history requested\n');
 
   await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
   await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
@@ -179,13 +179,13 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
 
-  process.stdout.write('[reception-stale] login start\\n');
+  process.stdout.write('[reception-stale] login start\n');
   await login(page);
-  process.stdout.write('[reception-stale] login submitted\\n');
+  process.stdout.write('[reception-stale] login submitted\n');
   await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  process.stdout.write('[reception-stale] navigation clicked\\n');
+  process.stdout.write('[reception-stale] navigation clicked\n');
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
-  process.stdout.write('[reception-stale] branch-1 history requested\\n');
+  process.stdout.write('[reception-stale] branch-1 history requested\n');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
   await page.waitForTimeout(450);

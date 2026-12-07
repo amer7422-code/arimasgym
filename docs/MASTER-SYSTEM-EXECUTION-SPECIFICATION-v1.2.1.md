@@ -464,3 +464,7 @@ Never report success without evidence. Never deploy, migrate production or perfo
 **The governing principle: every feature must work end-to-end, every action must execute its real business operation, every integration must be verified, and every critical result must be supported by evidence.**
 
 **END — ARIMAS GYM MASTER SPECIFICATION v1.2.1**
+
+## Addendum 2026-12-07 — AI architecture
+
+Product AI, controlled development agents and provider-agnostic AI are approved as **target** architecture in [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md); tasks are EPIC P of the execution backlog. Nothing is implemented. AI never decides balances, access, permissions or prices and never posts ledger entries.

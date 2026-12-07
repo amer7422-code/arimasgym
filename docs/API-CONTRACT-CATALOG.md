@@ -254,3 +254,7 @@ High-volume list endpoints now share the response shape:
 - Add browser and E2E coverage for pagination boundaries and ensure every UI consumer uses the page envelope.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.
+
+## AI API status — no route contract approved
+
+The first AI use case is a target read-only Management Assistant. No public or internal route path, request DTO or response DTO is approved yet. AI-API-001 will decide whether a dedicated endpoint is needed after the use case and existing report-service contracts are mapped. Only the implementation PR may add an AI route to `docs/openapi.json` and `api:verify`; this catalog does not imply an AI endpoint exists.

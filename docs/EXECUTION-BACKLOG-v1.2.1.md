@@ -626,6 +626,42 @@ Key dependency chains:
 
 ---
 
+# EPIC P — AI PLATFORM AND CORE REVIEW (TARGET; NOTHING IMPLEMENTED)
+
+Source: [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md). Product AI = full strategic direction with staged use-case releases; Development Agents = controlled; Provider Strategy = agnostic. Core changes are allowed only when evidence proves measurable benefit and preserves integrity/compatibility. All tasks below remain TODO unless a status is explicitly recorded with evidence.
+
+| ID | Task | Dependencies | Priority | Primary files / evidence |
+|---|---|---|---|---|
+| AI-ARCH-001 | Record target AI architecture, authority boundaries and provider-neutral design | Owner decisions | P0 | AI architecture; master plan; master spec |
+| AUD-BASE-001 | Reconcile current main, open PRs (#75, #82, #83) and the local worktree | Current main | P0 | [PR reconciliation 2026-12-07](PR-RECONCILIATION-2026-12-07.md), PR diffs, main SHA |
+| CORE-ARCH-001 | Review module boundaries, dependency direction and data ownership; identify only evidence-backed refactors | AUD-BASE-001 | P0 | Domain map, module graph, tests |
+
+**AUD-BASE-001 status: PARTIAL (2026-12-07).** GitHub main/PR metadata, diffs, changed-file inventories, comparisons and available CI runs were reconciled in [PR-RECONCILIATION-2026-12-07.md](PR-RECONCILIATION-2026-12-07.md). Local worktree inspected on 2026-12-07 (report §8): an unpushed 6-commit stack (Stage 0, OPS-BACKUP-001, OPS-OBS-001, SEC-004b, SEC-005, OPS-RUNBOOK) and 3 documentation conflicts with #82/#83 are recorded. Remaining before DONE: review of #82 and #83.
+| CORE-SEC-001 | Verify authentication, per-branch RBAC, report scope and IDOR protections end-to-end | CORE-ARCH-001 | P0 | RBAC matrix, auth/scope services, negative E2E |
+| CORE-FIN-001 | Obtain explicit accounting decision on sale-time vs deferred subscription revenue and review ledger invariants | CORE-ARCH-001 | P0 | Financial architecture, ledger tests; no migration before decision |
+| AI-SEC-001 | Approve data classification, minimum context, provider contract/privacy review, redaction, retention/deletion and prompt-injection controls | AI-ARCH-001 | P0 | Data policy and provider assessment; no production data before approval |
+| AI-USE-001 | Specify Management Assistant v1 as read-only; define supported questions, exclusions, user roles and pilot workload | AUD-BASE-001, CORE-SEC-001 | P0 | Use-case specification and owner-approved evaluation questions |
+| AI-DATA-001 | Map supported questions to existing report services/read models; define branch, currency, date and timezone semantics | AI-USE-001, CORE-SEC-001 | P0 | Source-to-answer mapping; no direct SQL |
+| AI-API-001 | Design internal Gateway/provider/output contracts and proposed endpoint only if required by AI-USE-001 | AI-SEC-001, AI-DATA-001 | P1 | Contract tests; OpenAPI proposal remains non-authoritative until implementation |
+| AI-PROV-001 | Implement first provider adapter behind neutral interface after provider assessment | AI-API-001, AI-SEC-001 | P1 | Adapter contract tests; provider failure tests |
+| AI-EVAL-001 | Build fixed evaluation set and score correctness, leakage, unsupported claims, latency and cost | AI-USE-001, AI-DATA-001 | P1 | Reproducible dataset, baseline and evaluation report |
+| AI-GW-001 | Implement bounded Gateway in NestJS Modular Monolith with timeout, limits, kill switch and safe degradation | AI-API-001, AI-SEC-001 | P1 | Unit/integration tests; core regression |
+| AI-PILOT-001 | Pilot read-only Management Assistant using approved aggregate reports only | AI-GW-001, AI-PROV-001, AI-EVAL-001, AI-DATA-001 | P1 | Pilot report; owner approval; operational evidence |
+| AI-AUD-001 | Add minimal AI-specific audit metadata, separate logically from operational AuditLog and ledger | AI-PILOT-001 design, AI-SEC-001 | P1 | Redaction, access and retention tests |
+| AI-DEV-001 | Define isolated development-agent environment and repository permissions | AUD-BASE-001 | P2 | Threat model and permission test |
+| AI-DEV-002 | Enable agent-assisted code/test/PR workflow with mandatory human review and no self-merge/deploy | AI-DEV-001 | P2 | PR policy and audit evidence |
+| AI-BI-001 | Expand to additional BI use cases only after separate scope and evaluation approval | AI-PILOT-001 | P2 | New use-case specification and metrics |
+| AI-CRM-001 | CRM suggestions/drafts only after consent, data policy and approval design | AI-PILOT-001, AI-SEC-001 | P2 | Separate consent and messaging tests |
+| AI-FIN-001 | Read-only finance explanations only after CORE-FIN-001 and data classification approval | CORE-FIN-001, AI-PILOT-001 | P2 | Reconciliation fixtures and negative permission tests |
+
+**First-release success targets (proposed, not measured):** ≥99% exact numeric agreement on the approved evaluation set; zero cross-branch disclosures; zero invented numeric values; source/branch/date-range/currency shown for every numeric answer; material correction rate ≤2%; p95 latency ≤8 seconds under the defined pilot workload; cost per successful answer measured and capped by an owner-approved budget before activation.
+
+**First-release common acceptance:** aggregate read-only report access only; server-derived actor and branch scope; strict schema/output validation; no model-generated SQL; no write tools or approvals; provider privacy assessment passed; kill switch and graceful degradation proven; core operations unaffected; tests cover multiple branches, currencies, time zones, empty periods and comparative ranges; no completion claim without CI and evaluation evidence.
+
+**Future approval workflow:** not part of AI v1. If later authorized, approvals must be single-use, time-limited, bound to an exact immutable action payload/version, invalidated by relevant state or permission changes, and revalidated server-side at execution. Finance posting, access decisions, prices and permission grants remain non-autonomous.
+
+---
+
 # EPIC O — REQUIRED LIVING DOCUMENTATION CATALOG
 
 These tasks complete the twelve mandatory documents named in the master specification. They are living artifacts: update them when implementation changes. Do not invent future capabilities as implemented.

@@ -69,3 +69,7 @@ Organization & Branches؛ Identity & Access؛ Members؛ Plans & Subscriptions؛ 
 
 ## Modular Monolith
 يبقى التطبيق Modular Monolith في البداية. لا يُستخرج مجال إلى خدمة مستقلة إلا بسبب مقاس مثل حمل مستقل أو متطلبات توفر أو حدود فريق ونشر. لا يغير ذلك مصدر الحقيقة أو قواعد المالية والصلاحيات.
+
+## الذكاء الاصطناعي (معمارية مستهدفة، غير منفذة)
+
+وحدة AI مستقلة (Gateway، محولات مزودين، محرك سياق، سجل أدوات، حوكمة، تقييم) تستدعي خدمات النواة المصرح بها فقط ولا تكتب في جداولها مباشرة. التفاصيل: [../AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](../AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md).

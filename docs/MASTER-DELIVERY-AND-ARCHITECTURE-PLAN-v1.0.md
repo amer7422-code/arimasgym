@@ -414,7 +414,7 @@ Order:
 - Vendor adapters and GymBridge Agent.
 - Offline buffering, replay protection, sync reconciliation and operator tooling.
 - Bounded offline access policy only after threat/risk review.
-- Optional AI reporting and retention suggestions after data quality and privacy controls exist.
+- AI follows the separate staged delivery track in §13 and backlog EPIC P; it is not inherently gated on device/offline delivery. Each use case must pass its own core-security, privacy, evaluation and operational gates.
 
 **Exit:** device failures do not corrupt core records; retries cannot duplicate attendance or money; offline conflicts are reconciled; AI has no autonomous authority over finance, access, prices or permissions.
 
@@ -542,6 +542,8 @@ These require an owner decision or verified local/legal input before the relevan
 - Offline access policy and device vendors/models.
 - Data retention, health/fitness data consent and privacy requests.
 - React migration timing relative to the current Admin acceptance.
+- Revenue recognition policy: sale-time (current, `Dr 1100 / Cr 4000`) vs deferred revenue over the service period (CORE-FIN-001).
+- AI provider(s), data sent to providers, retention and per-feature enablement (AI-SEC-001).
 - Any integration with the separate SaaS control plane; this operational core remains independent unless a future explicit integration decision is approved.
 
 ## 12. Execution governance
@@ -553,5 +555,21 @@ These require an owner decision or verified local/legal input before the relevan
 - Production database migrations, provider activation, secret changes, backup-plan changes and service configuration require explicit operational authorization.
 - Update the feature catalog, domain map, integration matrix, database map, workflow catalog and backlog in the same PR whenever their corresponding truth changes.
 - Never mark a planned module complete because its folder, schema or API skeleton exists.
+- The current core may be improved or partly redesigned when a reconciliation proves an engineering need and the change is measurable, integrity-preserving and backward compatible; never only to make room for AI.
 
 **Final target:** a reliable, recoverable daily operating core with a documented extension architecture. Future features should be attachable through owned modules and stable contracts, without rewriting the existing membership, finance, access, identity or branch foundations.
+
+
+## 13. Product AI delivery track — staged, not a Phase 8 dependency
+
+The full Product AI direction is approved as a strategic target, but AI delivery is a separate staged track and does not wait for device/offline work merely because the earlier roadmap grouped “advanced intelligence” in Phase 8.
+
+**First use case:** read-only Management Assistant for authorized, aggregate subscription/report questions. It uses existing report/application services, never direct SQL, and does not require a general tool registry, write actions, conversation database or approval workflow.
+
+**Prerequisites:** AUD-BASE-001 current-main reconciliation; CORE-SEC-001 branch/RBAC verification; AI-SEC-001 data/provider review; AI-USE-001 supported question set; AI-DATA-001 source mapping; AI-EVAL-001 baseline and acceptance dataset.
+
+**Pilot gates (proposed targets, not measured):** ≥99% exact numeric agreement on the approved evaluation set; zero cross-branch disclosures; zero invented numeric values; source, branch, date range and currency shown for every numeric answer; material correction rate ≤2%; p95 latency ≤8 seconds for the defined workload; cost per successful answer measured and capped by an owner-approved budget before activation.
+
+The first release is read-only and aggregate-only. CRM, finance-specific analysis, member-level personal data, action approvals and autonomous execution require separate use-case decisions. AI provider review, retention/deletion, redaction, kill switch, rate/cost limits and graceful degradation are release gates. AI failure must not affect core registration, subscription, payment, attendance or access flows.
+
+See [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md) and EPIC P in [EXECUTION-BACKLOG-v1.2.1.md](EXECUTION-BACKLOG-v1.2.1.md). This section is target planning only; no AI runtime capability is implemented by this plan.

@@ -90,3 +90,7 @@ The executable route-metadata test verifies that every registered controller han
 - `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
+
+## AI permission mapping — first release target, not implemented
+
+No AI-specific permission keys are approved. The first read-only Management Assistant is intended to rely on the existing authenticated staff actor and the existing `report.view` permission, with branch scope derived and rechecked server-side through the same report/application services used by the current Admin Console. The exact endpoint-to-permission mapping must be verified in AI-DATA-001 / AI-API-001 before implementation. Do not add speculative `ai.*` permission keys or a general tool registry in advance. Any later use case that needs a distinct permission requires an explicit RBAC decision and negative branch-scope tests.

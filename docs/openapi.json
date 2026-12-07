@@ -10061,7 +10061,6 @@
       },
       "PaymentAllocationResult": {
         "type": "object",
-        "additionalProperties": false,
         "required": [
           "allocations",
           "unallocatedAmount",

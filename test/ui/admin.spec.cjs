@@ -43,6 +43,7 @@ function fixtures() {
   let summaryResponse = null;
   let allowRefresh = false;
   let delayNextBranch1Members = false;
+  let delayNextBranch1CashSessions = false;
   let authMe = {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions,
@@ -94,6 +95,7 @@ function fixtures() {
     set authMe(value) { authMe = value; },
     set allowRefresh(value) { allowRefresh = value; },
     set delayNextBranch1Members(value) { delayNextBranch1Members = value; },
+    set delayNextBranch1CashSessions(value) { delayNextBranch1CashSessions = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -232,17 +234,22 @@ function fixtures() {
         }]);
       }
       if (path === '/cash-sessions' && method === 'GET') {
+        const branchId = url.searchParams.get('branchId');
+        if (branchId === 'branch-1' && url.searchParams.get('pageSize') === '20' && delayNextBranch1CashSessions) {
+          delayNextBranch1CashSessions = false;
+          await delay(350);
+        }
         if (url.searchParams.get('open') === 'true') return json({ items: [], total: 0, page: 1, pageSize: 1 });
         cashSessionRequest = Object.fromEntries(url.searchParams.entries());
         const sessions = [
           {
-            id: 'session-1', isOpen: false, openingFloat: '1000.00',
+            id: 'session-1', isOpen: false, openingFloat: branchId === 'branch-2' ? '2000.00' : '1000.00',
             openedAt: '2026-12-05T07:00:00.000Z', expectedCash: '6000.00',
             countedCash: '5900.00', difference: '-100.00',
             closedAt: '2026-12-05T15:00:00.000Z',
           },
           {
-            id: 'session-2', isOpen: false, openingFloat: '500.00',
+            id: 'session-2', isOpen: false, openingFloat: branchId === 'branch-2' ? '1500.00' : '500.00',
             openedAt: '2026-12-04T07:00:00.000Z', expectedCash: '500.00',
             countedCash: '500.00', difference: '0.00',
             closedAt: '2026-12-04T15:00:00.000Z',
@@ -729,4 +736,76 @@ test('legacy console no longer exposes the Members tab while retaining other per
   await expect(page.getByRole('tab', { name: 'الأعضاء' })).toHaveCount(0);
   await expect(page.getByRole('tab')).toHaveCount(1);
   await expect(page.locator('#view')).toContainText('لا توجد حركات حضور لهذا الفرع اليوم');
+});
+
+
+test('owner branch switching reloads the active Cash screen for the newly selected branch', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+
+  const sessionBranches = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === '/cash-sessions') sessionBranches.push(url.searchParams.get('branchId'));
+  });
+
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+  await expect(page.locator('#view')).toContainText('سجل جلسات الصندوق');
+  await expect.poll(() => sessionBranches).toContain('branch-1');
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-select')).toHaveValue('branch-2');
+  await expect.poll(() => sessionBranches).toContain('branch-2');
+  await expect(page.locator('#view')).toContainText('2,000.00');
+});
+
+test('late Cash history response from the previous branch cannot overwrite the newly selected branch view', async ({ page }) => {
+  const data = fixtures();
+  data.delayNextBranch1CashSessions = true;
+  await signIn(page, data);
+
+  const firstBranchHistoryRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname === '/cash-sessions' &&
+      url.searchParams.get('branchId') === 'branch-1' && url.searchParams.get('pageSize') === '20';
+  });
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+  await firstBranchHistoryRequest;
+
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#view')).toContainText('2,000.00');
+  await page.waitForTimeout(450);
+  await expect(page.locator('#view')).toContainText('2,000.00');
+  await expect(page.locator('#view')).not.toContainText('1,000.00');
+});
+
+test('plan prices per branch (F-53): Administration can still set a branch price', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  const base = { durationDays: 30, sessions: null, access: 'HOME_BRANCH', allowedBranchIds: [], maxFreezeDays: 30, isActive: true };
+  const plans = [
+    { ...base, id: 'plan-org', branchId: null, name: 'شهري عام', price: '15000.00', currency: 'SDG', branchPrices: [] },
+    { ...base, id: 'plan-usd', branchId: null, name: 'دولاري', price: '20.00', currency: 'USD', branchPrices: [] },
+  ];
+  const puts = [];
+  await page.route(/\\/plans(\\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const at = (p) => (branchId && p.currency === 'SDG' ? { branchId, price: p.price, currency: 'SDG' } : null);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans.map((p) => ({ ...p, priceAtBranch: at(p) }))) });
+  });
+  await page.route('**/plans/plan-org/branch-prices/branch-2', (route) => {
+    puts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...plans[0], priceAtBranch: null }) });
+  });
+
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  const planRow = page.locator('#view tr').filter({ hasText: 'شهري عام' }).first();
+  await planRow.getByRole('button', { name: 'أسعار الفروع' }).click();
+  const branchRow = page.locator('#view tr:not([hidden]) table tr').filter({ hasText: 'أم درمان' });
+  await branchRow.locator('input[name="price"]').fill('12000.00');
+  await branchRow.getByRole('button', { name: 'حفظ' }).click();
+  await expect(page.locator('#toast')).toContainText('12000.00');
+  expect(puts).toEqual([{ price: '12000.00' }]);
 });

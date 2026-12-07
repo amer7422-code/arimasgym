@@ -10591,7 +10591,7 @@
           },
           "quantity": {
             "type": "string",
-            "pattern": "^\\d{1,10}\\.\\d{3}$"
+            "pattern": "^\\d{1,10}\\.\\d{2}$"
           },
           "unitPrice": {
             "type": "string",

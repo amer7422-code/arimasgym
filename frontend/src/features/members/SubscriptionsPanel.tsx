@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
-import { formatCurrency, formatDate } from '../../shared/formatters';
+import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 
 type SubscriptionSummary = {
   id: string;
@@ -10,6 +10,7 @@ type SubscriptionSummary = {
   endDate: string;
   state: string;
   price: string;
+  currency: string;
   access: string;
   remainingSessions: number | null;
 };
@@ -28,8 +29,8 @@ type Props = {
   memberStatus: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   subscriptions: SubscriptionSummary[];
   branchId: string | null;
-  currency: string;
   canSell: boolean;
+  canDiscount: boolean;
   canFreeze: boolean;
   canCancel: boolean;
   isArabic: boolean;
@@ -55,7 +56,7 @@ function stateName(state: string, isArabic: boolean): string {
 
 export default function SubscriptionsPanel(props: Props) {
   const {
-    memberId, memberStatus, subscriptions, branchId, currency, canSell,
+    memberId, memberStatus, subscriptions, branchId, canSell, canDiscount,
     canFreeze, canCancel, isArabic, onChanged,
   } = props;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
@@ -64,6 +65,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [plansError, setPlansError] = useState<string | null>(null);
   const [planId, setPlanId] = useState('');
   const [startDate, setStartDate] = useState('');
+  const [salePrice, setSalePrice] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -78,6 +80,7 @@ export default function SubscriptionsPanel(props: Props) {
     plan: isArabic ? 'الخطة' : 'Plan',
     choosePlan: isArabic ? 'اختر خطة متاحة' : 'Choose an available plan',
     startDate: isArabic ? 'تاريخ البداية (اختياري)' : 'Start date (optional)',
+    salePrice: isArabic ? 'سعر البيع بعد الخصم (اختياري)' : 'Discounted sale price (optional)',
     automaticDate: isArabic ? 'اتركه فارغًا ليحدد النظام بداية التجديد تلقائيًا بعد آخر اشتراك.' : 'Leave blank to schedule renewal after the latest subscription.',
     sellButton: isArabic ? 'تأكيد البيع' : 'Confirm sale',
     loadingPlans: isArabic ? 'جارٍ تحميل الخطط…' : 'Loading plans…',
@@ -128,7 +131,7 @@ export default function SubscriptionsPanel(props: Props) {
     setBusy(true);
     setError(null);
     setNotice(null);
-    const saleBody = { memberId, planId, branchId, ...(startDate ? { startDate } : {}) };
+    const saleBody = { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
     const signature = JSON.stringify(saleBody);
     const previousSale = saleKey.current;
     const key = previousSale?.signature === signature ? previousSale.key : crypto.randomUUID();
@@ -141,6 +144,7 @@ export default function SubscriptionsPanel(props: Props) {
       });
       saleKey.current = null;
       setStartDate('');
+      setSalePrice('');
       setNotice(words.saleDone);
       await onChanged();
     } catch (saleError) {
@@ -232,6 +236,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <span className="text-sm font-semibold">{words.startDate}</span>
                 <input className="form-control" onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
+              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+(\\.[0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               <button className="primary-button" disabled={busy || !planId} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
@@ -250,7 +255,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{stateName(subscription.state, isArabic)}</span>
               </div>
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
-              <p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, currency, locale)} · {subscription.remainingSessions === null ? '—' : subscription.remainingSessions} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+              <p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, subscription.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>

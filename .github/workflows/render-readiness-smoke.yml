@@ -1,10 +1,13 @@
 name: render-readiness-smoke
 
 on:
-  push:
-    branches:
-      - ops/render-readiness-smoke-2026-12-07
   workflow_dispatch:
+    inputs:
+      api_base_url:
+        description: "Public Render service URL (custom domain or onrender.com URL)"
+        required: true
+        default: "https://api.arimasgym.com"
+        type: string
 
 permissions:
   contents: read
@@ -14,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     env:
-      API_BASE_URL: https://api.arimasgym.com
+      API_BASE_URL: ${{ inputs.api_base_url }}
     steps:
       - name: Verify Render process liveness
         shell: bash

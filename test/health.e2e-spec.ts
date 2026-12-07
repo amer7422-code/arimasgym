@@ -37,12 +37,12 @@ describe('health (e2e)', () => {
     const res = await request(app.getHttpServer()).get('/admin-v2/').expect(200);
     expect(res.text).toContain('<div id="root"></div>');
     expect(res.text).toContain('/admin-v2/assets/');
-    expect(res.text).not.toMatch(/<script(?![^>]*\\bsrc=)[^>]*>/i);
-    expect(res.text).not.toMatch(/\\sstyle=/i);
+    expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(res.text).not.toMatch(/\sstyle=/i);
     const scriptPath = res.text.match(/<script[^>]+src="([^"]+)"/i)?.[1];
-    const stylePath = res.text.match(/<link[^>]+href="([^"]+\\.css)"/i)?.[1];
-    expect(scriptPath).toMatch(/^\\/admin-v2\\/assets\\//);
-    expect(stylePath).toMatch(/^\\/admin-v2\\/assets\\//);
+    const stylePath = res.text.match(/<link[^>]+href="([^"]+\.css)"/i)?.[1];
+    expect(scriptPath).toMatch(/^\/admin-v2\/assets\//);
+    expect(stylePath).toMatch(/^\/admin-v2\/assets\//);
     const script = await request(app.getHttpServer()).get(scriptPath as string).expect(200);
     const stylesheet = await request(app.getHttpServer()).get(stylePath as string).expect(200);
     expect(script.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);

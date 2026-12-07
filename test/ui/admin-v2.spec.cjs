@@ -356,3 +356,37 @@ test('non-owner branch context survives reload within the authenticated session'
   await expect(page.getByText('الفرع النشط: أم درمان')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toHaveCount(0);
 });
+
+test('desktop sidebar stays on-screen in Arabic and English', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['branch.manage', 'report.view'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  async function expectSidebarInsideDesktopViewport() {
+    await expect(sidebar).toBeVisible();
+    const bounds = await sidebar.boundingBox();
+    const viewport = page.viewportSize();
+    expect(bounds).not.toBeNull();
+    expect(viewport).not.toBeNull();
+    expect(bounds.x).toBeGreaterThanOrEqual(0);
+    expect(bounds.x + bounds.width).toBeLessThanOrEqual(viewport.width);
+  }
+
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expectSidebarInsideDesktopViewport();
+
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expectSidebarInsideDesktopViewport();
+
+  await page.getByRole('button', { name: 'Change language' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expectSidebarInsideDesktopViewport();
+});

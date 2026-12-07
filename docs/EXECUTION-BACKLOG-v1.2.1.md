@@ -633,10 +633,10 @@ Source: [AI-ARCHITECTURE-AND-GOVERNANCE-v1.0.md](AI-ARCHITECTURE-AND-GOVERNANCE-
 | ID | Task | Dependencies | Priority | Primary files / evidence |
 |---|---|---|---|---|
 | AI-ARCH-001 | Record target AI architecture, authority boundaries and provider-neutral design | Owner decisions | P0 | AI architecture; master plan; master spec |
-| AUD-BASE-001 | Reconcile current main and open PRs (#75, #82, #83); local worktree inspection remains outstanding | Current main | P0 | [PR reconciliation 2026-12-07](PR-RECONCILIATION-2026-12-07.md), PR diffs, main SHA |
+| AUD-BASE-001 | Reconcile current main, open PRs (#75, #82, #83) and the local worktree | Current main | P0 | [PR reconciliation 2026-12-07](PR-RECONCILIATION-2026-12-07.md), PR diffs, main SHA |
 | CORE-ARCH-001 | Review module boundaries, dependency direction and data ownership; identify only evidence-backed refactors | AUD-BASE-001 | P0 | Domain map, module graph, tests |
 
-**AUD-BASE-001 status: PARTIAL (2026-12-07).** GitHub main/PR metadata, diffs, changed-file inventories, comparisons and available CI runs were reconciled in [PR-RECONCILIATION-2026-12-07.md](PR-RECONCILIATION-2026-12-07.md). The local worktree/workspace state was not accessible in this audit and remains outstanding; therefore this task is not DONE.
+**AUD-BASE-001 status: PARTIAL (2026-12-07).** GitHub main/PR metadata, diffs, changed-file inventories, comparisons and available CI runs were reconciled in [PR-RECONCILIATION-2026-12-07.md](PR-RECONCILIATION-2026-12-07.md). Local worktree inspected on 2026-12-07 (report §8): an unpushed 6-commit stack (Stage 0, OPS-BACKUP-001, OPS-OBS-001, SEC-004b, SEC-005, OPS-RUNBOOK) and 3 documentation conflicts with #82/#83 are recorded. Remaining before DONE: review of #82 and #83.
 | CORE-SEC-001 | Verify authentication, per-branch RBAC, report scope and IDOR protections end-to-end | CORE-ARCH-001 | P0 | RBAC matrix, auth/scope services, negative E2E |
 | CORE-FIN-001 | Obtain explicit accounting decision on sale-time vs deferred subscription revenue and review ledger invariants | CORE-ARCH-001 | P0 | Financial architecture, ledger tests; no migration before decision |
 | AI-SEC-001 | Approve data classification, minimum context, provider contract/privacy review, redaction, retention/deletion and prompt-injection controls | AI-ARCH-001 | P0 | Data policy and provider assessment; no production data before approval |

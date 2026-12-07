@@ -126,14 +126,14 @@ No code change to PR #75 was made during this audit.
 | PR #75 heading does not follow selected window | UI correctness defect | Fix and add browser assertion |
 | Historical main reconciliation still describes 4226731 | Documentation risk if misread | Preserve it as historical; use current baseline report/catalog |
 | PR #83 had speculative API route, event and permission references | Documentation inconsistency | Corrected in this PR #83 branch |
-| Local worktree state was not inspected | Audit limitation | Keep AUD-BASE-001 PARTIAL until workspace is inspected |
+| Local worktree state was not inspected | Audit limitation | Resolved: inspected in §8; unpushed 6-commit stack recorded, 3 doc conflicts identified |
 
 ## 6. Current action order
 
 1. Review and approve PR #82 as the parent architecture/documentation change; do not merge solely because CI is green.
 2. Retarget/reconcile PR #83 after #82 merges, inspect the final combined diff, and rerun CI.
 3. Rebase PR #75 onto current main, fix the heading and test, then rerun CI.
-4. Inspect the actual local worktree/branches before marking AUD-BASE-001 DONE.
+4. Local worktree inspected (§8). Rebase the local stack after #82/#83 merge and submit it as separate PRs.
 5. Only after the reconciliation and architecture plan are accepted, start code-level P0 tasks. AI runtime implementation remains gated by AI-SEC-001, AI-USE-001, AI-DATA-001 and the pilot acceptance dataset.
 
 ## 7. Audit limitations
@@ -142,3 +142,47 @@ No code change to PR #75 was made during this audit.
 - CI run success is recorded from GitHub Actions metadata; no claim is made that the current deployed service or production database was tested.
 - Devin Review status is a separate check and is not treated as a substitute for code review or product acceptance.
 - No PR was approved, marked ready, merged, rebased, or retargeted as part of this audit.
+
+## 8. Local worktree inspection (added 2026-12-07)
+
+Inspected by the second agent in its own workspace (`/home/claude/arimasgym`), with repository commands run locally. Read-only for this report: no commit was pushed to `main`, no PR was merged, no production change was made.
+
+### 8.1 State
+
+| Item | Result |
+|---|---|
+| Uncommitted changes | None in tracked files. A plugin hook had edited `.gitignore`; it was reverted, not committed |
+| Stashes | 0 |
+| Local `main` | `3f6e200`, an ancestor of `origin/main` (stale pointer only; no local-only commits) |
+| Merged-PR branches (#74, #76–#81) | Present locally, already in `origin/main`; no unmerged work on them |
+| `pr75` | Local copy of the PR #75 head `7cb8129`; no local edits |
+| Unpushed work | One stacked series of 6 commits on top of `origin/main @ 343d243` (below) |
+
+### 8.2 Unpushed local stack (not in any PR)
+
+| Commit | Branch | Task | Contents |
+|---|---|---|---|
+| `dbea66f` | `docs/stage0-reconcile` | Stage 0 / AUD-002 | Backlog reconciled with #74–#81, deployment identity, four ADRs (`docs/adr/001–004`) |
+| `6f09198` | `ops/backup-restore-drill` | OPS-BACKUP-001 | Encrypted nightly `pg_dump`, monthly restore drill workflows, restore verification SQL, runbook |
+| `d1cf5bd` | `ops/observability` | OPS-OBS-001 | JSON logs with redaction, HTTP access log, 5xx logging, optional Sentry, runbook |
+| `37d88fa` | `sec/mfa-owner-recovery` | SEC-004b | Staff TOTP MFA (OWNER/BRANCH_MANAGER/ACCOUNTANT), recovery codes, owner MFA reset, `owner-recover` CLI, console flows, ADR 005, **migration `20261207130000_staff_mfa`** |
+| `c285789` | `sec/dependency-gate` | SEC-005 | `npm run audit:gate` with dated allowlist (two Prisma-CLI advisories until 2027-01-31), Dependabot, CI step |
+| `068e425` | `ops/runbooks` | OPS-RUNBOOK | `docs/OPS-RUNBOOK.md` (deploy, migration, rollback, incident, secrets rotation) |
+
+Local evidence on `068e425` (scratch PostgreSQL; **not** GitHub CI): unit 100/100, e2e 98/98, Playwright dashboard tests 18/18, lint, typecheck, `api:verify`, `audit:gate` all passing. A real-Chrome smoke run of the MFA enrolment and login flows passed with no console or CSP errors. The scheduled backup and restore-drill workflows have not run (need repository secrets and a push).
+
+### 8.3 Overlap and conflicts with #82 / #83
+
+The local stack changes 60 files. Three overlap with #82/#83 and will conflict on rebase:
+
+- `docs/EXECUTION-BACKLOG-v1.2.1.md`
+- `docs/MAIN-RECONCILIATION-v1.2.1.md`
+- `docs/EVENT-CATALOG.md`
+
+ADR numbering: the local stack introduces `docs/adr/001–005`; #82/#83 add no ADR files, so there is no number collision today.
+
+### 8.4 Decisions
+
+- Merge #82 and #83 first; then rebase the local stack onto the new `main` and submit it as separate PRs, one per task, resolving the three documentation conflicts in favour of the merged plan.
+- The SEC-004b PR is a production migration and needs, before merge: `MFA_ENCRYPTION_KEY` set on Render, a Neon backup branch, and a migration rehearsal on a Neon branch. Without the key the new instance refuses to start (Render keeps the previous one serving).
+- With this section, local worktree inspection is complete. AUD-BASE-001 can be marked DONE once #82 and #83 are reviewed.

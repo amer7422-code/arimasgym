@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 985cc6abf0bd7163468508b7cddc66ba5d4d5f52` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ e9840a1237042c8fb4e55622799ca9c586f34d3a` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -235,7 +235,7 @@ flowchart TD
 **Acceptance:** exception responses use statusCode/code/message/error/timestamp/path/method/requestId; validation details structured; 5xx redacted; legacy Admin parsing compatible. High-volume lists use page/pageSize/total/items with bounded pageSize and server-side branch filtering. Small reference lists and bounded reports remain intentionally unpaginated; sorting is server-defined, not client-controlled.
 
 ## API-004 — Typed response DTOs and OpenAPI response parity
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — first typed response slice for `GET /reports/summary`; `ReportSummaryResponse` interfaces, OpenAPI response schemas and CI drift assertions describe branch rows, per-currency revenue/collections, legacy home-currency scalars and nullable consolidated totals. Remaining endpoint responses stay on broad `SuccessPayload` until migrated in separate domain slices.
+**Priority:** P1 · **Status:** DONE — merged via PR #56 at `e9840a1237042c8fb4e55622799ca9c586f34d3a`. First typed response slice for `GET /reports/summary`; `ReportSummaryResponse` interfaces, OpenAPI response schemas and CI drift assertions describe branch rows, per-currency revenue/collections, legacy home-currency scalars and nullable consolidated totals. Remaining endpoint responses stay on broad `SuccessPayload` until migrated in separate domain slices.
 **Dependencies:** API-001, API-002, REP-001
 **Files:** `src/reports/reports.response.ts`, `src/reports/reports.service.ts`, `src/reports/reports.controller.ts`, `docs/openapi.json`, `scripts/verify-openapi-routes.cjs`
 **Tests:** existing report E2E asserts currency buckets; `npm run api:verify` asserts response schema and required currency fields.

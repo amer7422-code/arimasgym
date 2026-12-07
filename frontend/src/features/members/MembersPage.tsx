@@ -4,6 +4,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import SubscriptionsPanel from './SubscriptionsPanel';
+import PaymentsPanel from './PaymentsPanel';
 
 type MemberListItem = {
   id: string;
@@ -464,6 +465,18 @@ export default function MembersPage({ isArabic }: Props) {
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
+                isArabic={isArabic}
+                onChanged={() => loadMember(detail.id, true, true)}
+              />
+              <PaymentsPanel
+                key={detail.id}
+                memberId={detail.id}
+                branchId={branchId}
+                branchCurrency={auth.branches.find((branch) => branch.id === branchId)?.currency ?? detail.homeBranch.currency}
+                subscriptions={detail.subscriptions}
+                canCollect={auth.hasPermission('payment.collect')}
+                canReadInvoices={auth.hasPermission('invoice.read')}
+                canManageCash={auth.hasPermission('cash.session')}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />

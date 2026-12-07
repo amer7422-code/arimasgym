@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, RefreshCw, Wallet } from 'lucide-react';
+import { AlertCircle, Banknote, CheckCircle2, CreditCard, LoaderCircle, Plus, Receipt, Wallet } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 
@@ -160,11 +160,14 @@ export default function PaymentsPanel(props: Props) {
     void loadPayments().catch((loadError: unknown) => setPaymentsError(messageOf(loadError, words.historyError)));
     if (canReadInvoices) void loadInvoices().catch((loadError: unknown) => setInvoicesError(messageOf(loadError, words.invoiceError)));
     if (canManageCash) void loadCashSession().catch((loadError: unknown) => setCashSessionError(messageOf(loadError, words.cashRequired)));
-  }, [canCollect, canReadInvoices, canManageCash, loadPayments, loadInvoices, loadCashSession, words.historyError, words.invoiceError, words.cashRequired]);
+  }, [canCollect, canReadInvoices, canManageCash, loadPayments, loadInvoices, loadCashSession, isArabic]);
 
-  async function openSession(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function openSession() {
     if (!branchId) return;
+    if (!/^[0-9]+([.][0-9]{1,2})?$/.test(openingFloat)) {
+      setError(isArabic ? 'أدخل رصيد بداية صحيحًا.' : 'Enter a valid opening float.');
+      return;
+    }
     setOpeningSession(true);
     setError(null);
     try {
@@ -202,6 +205,7 @@ export default function PaymentsPanel(props: Props) {
     setBusy(true);
     setError(null);
     setNotice(null);
+    setResult(null);
     let paymentCommitted = false;
     try {
       const payment = await apiRequest<PaymentResult>('/payments', {
@@ -295,10 +299,10 @@ export default function PaymentsPanel(props: Props) {
           {canManageCash && cashSessionOpen === false && (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3">
               <p className="flex items-center gap-2 text-sm font-bold text-amber-900"><Banknote className="h-4 w-4" />{words.cashRequired}</p>
-              <form className="space-y-2" onSubmit={openSession}>
+              <div className="space-y-2">
                 <label className="block space-y-1"><span className="text-xs font-semibold">{words.openingFloat} ({branchCurrency})</span><input className="form-control" inputMode="decimal" maxLength={15} onChange={(event) => setOpeningFloat(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" required value={openingFloat} /></label>
-                <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" disabled={openingSession || busy || paymentNeedsRefresh} type="submit">{openingSession ? <LoaderCircle className="me-1 inline h-4 w-4 animate-spin" /> : <Plus className="me-1 inline h-4 w-4" />}{words.confirmOpen}</button>
-              </form>
+                <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" disabled={openingSession || busy || paymentNeedsRefresh} onClick={() => void openSession()} type="button">{openingSession ? <LoaderCircle className="me-1 inline h-4 w-4 animate-spin" /> : <Plus className="me-1 inline h-4 w-4" />}{words.confirmOpen}</button>
+              </div>
             </div>
           )}
           {canManageCash && cashSessionOpen === true && <p className="text-xs text-emerald-700">{words.sessionOpen}</p>}

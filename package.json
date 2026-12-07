@@ -11,7 +11,7 @@
     "build": "rm -rf dist && tsc -p tsconfig.build.json",
     "start": "nest start",
     "start:dev": "nest start --watch",
-    "start:prod": "prisma migrate deploy && node dist/main",
+    "start:prod": "node scripts/migrate-deploy.cjs && node dist/main",
     "test": "jest",
     "test:e2e": "jest --config test/jest-e2e.json --runInBand",
     "owner:create": "node dist/cli/create-owner.js",

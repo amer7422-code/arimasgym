@@ -131,7 +131,7 @@ export class SubscriptionsService {
 
       const price = dto.price ? toMoney(dto.price) : plan.price;
       if (price.greaterThan(plan.price)) throw new BadRequestException('price cannot exceed the plan price');
-      if (price.lessThan(plan.price) && !hasPermission(staff, 'discount.apply')) throw new ForbiddenException('Discounts need discount.apply');
+      if (price.lessThan(plan.price) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
 
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;

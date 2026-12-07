@@ -2,8 +2,18 @@ import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { parseLoginIdentifier } from './identity';
-import { DUMMY_PASSWORD_HASH, hashPassword, verifyPassword } from './password';
-import type { StaffContext } from './staff-scope';
+import { DUMMY_PASSWORD_HASH, hashPassword, needsRehash, verifyPassword } from './password';
+import { permissionsInBranch, type StaffContext } from './staff-scope';
+
+// One entry per distinct branch in the caller's grants, plus null for grants that cover every branch.
+function branchPermissionsOf(staff: StaffContext): MeResponse['branchPermissions'] {
+  const everywhere = new Set<string>();
+  for (const g of staff.grants) if (g.branchId === null) for (const p of g.permissions) everywhere.add(p);
+  const out: MeResponse['branchPermissions'] = everywhere.size ? [{ branchId: null, permissions: [...everywhere].sort() }] : [];
+  const branchIds = [...new Set(staff.grants.map((g) => g.branchId).filter((id): id is string => id !== null))];
+  for (const id of branchIds) out.push({ branchId: id, permissions: [...permissionsInBranch(staff, id)].sort() });
+  return out;
+}
 import { TokensService, type TokenPair } from './tokens.service';
 
 export interface MeResponse {
@@ -16,6 +26,8 @@ export interface MeResponse {
   permissions: string[];
   branchScope: StaffContext['branchScope'];
   assignments: { role: string; branch: { id: string; code: string; name: string } | null }[];
+  // Permissions per branch (branchId null = every branch). Clients decide what to show for the selected branch.
+  branchPermissions: { branchId: string | null; permissions: string[] }[];
 }
 
 @Injectable()
@@ -56,8 +68,12 @@ export class AuthService {
       throw new UnauthorizedException();
     }
 
+    // Upgrade a hash made with older scrypt parameters while the plain password is at hand.
+    // Same password, so sessions stay valid (sessionVersion is not touched).
+    const upgradedHash = user.passwordHash && needsRehash(user.passwordHash) ? await hashPassword(password) : null;
+
     return this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
+      await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date(), ...(upgradedHash ? { passwordHash: upgradedHash } : {}) } });
       await this.audit.record({ action: 'STAFF_LOGIN_SUCCEEDED', entity: 'user', entityId: user.id, actorUserId: user.id, branchId: user.staffAssignments.find((assignment) => assignment.branchId !== null)?.branchId ?? null, actorRoles: user.staffAssignments.map((assignment) => assignment.role), data: { ip: ip ?? null } }, tx);
       return this.tokens.issueForNewLogin(user.id, 'STAFF', tx);
     });
@@ -108,6 +124,7 @@ export class AuthService {
       permissions: [...staff.permissions],
       branchScope: staff.branchScope,
       assignments: user.staffAssignments,
+      branchPermissions: branchPermissionsOf(staff),
     };
   }
 }

@@ -303,6 +303,9 @@ flowchart TD
 **الأمن في الطبقة:**
 - تحقق DTO برفض الحقول غير المعروفة.
 - `X-Frame-Options: DENY` و`nosniff` و`Referrer-Policy`.
+- `Content-Security-Policy` صارمة على كل الردود (`script-src 'self'`، `style-src 'self'`، `connect-src 'self'`، `frame-ancestors 'none'`، بلا `unsafe-inline` ولا `unsafe-eval`). لوحة الموظفين لا تستخدم سكربت أو تنسيقاً مضمَّناً، فأي سكربت محقون لا يعمل، والرمز المسروق لا يُرسل إلى نطاق آخر.
+- `Permissions-Policy` تمنع الكاميرا والميكروفون والموقع والدفع وUSB، و`Cross-Origin-Opener-Policy: same-origin`.
+- `Strict-Transport-Security` (سنة، مع النطاقات الفرعية) في الإنتاج فقط.
 - CORS بقائمة محددة.
 - التطبيق لا يقلع بدون `JWT_ACCESS_SECRET` (32 حرفاً على الأقل).
 

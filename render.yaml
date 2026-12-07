@@ -1,23 +1,29 @@
-# Same settings as the old v1 service (docs in git history at 4dbdc77:DEPLOYMENT.md).
-# The build works with NODE_ENV=production at install time, and start:prod applies
-# migrations before starting, so the old dashboard values need no change.
+# Mirrors the live Render service (srv-dcan75e8bjmc73anv25g, "arimasgym", Frankfurt), which was
+# created in the dashboard, not from this file. Keep the two in step when either changes.
+# Database: Neon PostgreSQL (eu-central-1); DATABASE_URL is set in the Render dashboard only.
+# start:prod runs `prisma migrate deploy` before the server, so every deploy of main applies
+# pending migrations to production.
 services:
   - type: web
-    name: arimasgym-api
+    name: arimasgym
     runtime: node
+    region: frankfurt
     branch: main
-    buildCommand: npm ci && npx prisma generate && npm run build
+    autoDeploy: true
+    buildCommand: npm install && npm run prisma:generate && npm run build
     startCommand: npm run start:prod
-    healthCheckPath: /health
+    # Readiness includes a database round trip, so a deploy that cannot reach Neon is not promoted.
+    healthCheckPath: /health/ready
     domains:
-      - api.arimasgym.com
+      - www.arimasgym.com
+      - arimasgym.com
     envVars:
       - key: NODE_ENV
         value: production
       - key: NODE_VERSION
         value: 22.23.5
-      - key: FRONTEND_DOMAIN
-        value: https://arimasgym.com
+      - key: CORS_ORIGINS
+        value: https://www.arimasgym.com,https://arimasgym.com
       - key: DATABASE_URL
         sync: false
       - key: JWT_ACCESS_SECRET

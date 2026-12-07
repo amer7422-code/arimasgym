@@ -1,7 +1,7 @@
 # ARIMAS GYM — EXECUTION BACKLOG
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389` (reconciled against current main on 2026-12-07)
+**Baseline:** `main @ 74024832d370cb186723c19401dba10f5f8bca05` (reconciled against current main on 2026-12-07)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
@@ -255,7 +255,7 @@ flowchart TD
 # EPIC F — ADMIN UI REAL FUNCTIONALITY
 
 ## UI-001 — Reconcile all existing Dashboard controls against Backend
-**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer, trial-balance screen, cash-session history, core-list empty states, and accessible retryable initial-load errors are implemented in main. Playwright now verifies a 403 report-load failure can be retried successfully. Remaining gaps: manual invoice/credit-note issue until backend write contracts exist, per-form and offline states, exhaustive role/viewport coverage, and final action-by-action reconciliation.  
+**Priority:** P0 · **Status:** PARTIAL — member/invoice/staff/payment flows, audit viewer, trial-balance screen, cash-session history, core-list empty states, and accessible retryable initial-load errors are implemented in main. PR #72 adds cross-screen Playwright coverage for retry after 403 on reception, members, leads, payments, invoices, audit, reports and administration (CI run `47739470298` passed). Remaining gaps: manual invoice/credit-note issue until backend write contracts exist, per-form and offline states, exhaustive role/viewport coverage, and final action-by-action reconciliation.  
 **Dependencies:** AUD-001, SEC-001  
 **Files:** `admin/app.js`, `admin/index.html`, `admin/styles.css`, controllers/services, new `test/ui/*` from PR #6  
 **APIs:** current routes used by Reception, Members, Leads, Cash/Payments, Invoices, Reports, Import and Administration  

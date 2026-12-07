@@ -31,7 +31,7 @@
 | `import.run` | ✓ | ✓ | — | — | — | — |
 | `audit.read` | ✓ | ✓ | — | ✓ | — | — |
 
-`OWNER` receives every permission. A user with multiple assignments receives the union of the permissions for those roles. Branch scope is calculated independently from permissions.
+`OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
 ## 2. Controller operation policy
 
@@ -71,8 +71,9 @@ The executable route-metadata test verifies that every registered controller han
 
 ## 3. Branch-scope policy
 
-1. A staff user with an `OWNER` assignment or a branch-null assignment has all-branch scope. Otherwise scope is the union of assigned branch IDs.
-2. Permissions do not grant branch visibility. Both permission and branch authorization must pass.
+1. A staff user with an `OWNER` assignment or a branch-null assignment has all-branch base scope. Otherwise the base scope is the union of assigned branch IDs.
+2. The global guard first requires every route permission to be held in at least one assignment, then narrows the request's branch scope to the branches where **all** route permissions are held (`narrowScopeToPermissions` in `src/auth/staff-scope.ts`). If no branch qualifies, the request is refused with 403. Every existing scope helper (`assertBranch`, `branchFilter`, `canAccessBranch`, `scopedBranchIds`) then works on the narrowed scope. A permission checked inside a service for a specific branch uses `hasPermission(staff, permission, branchId)` (for example `discount.apply` for the sale branch).
+3. `GET /auth/me` returns `branchPermissions` (one entry per branch, `branchId: null` for every-branch grants); the staff console shows tabs and actions for the selected branch from it.
 3. Named-branch writes use `assertBranch`; branch-owned list queries use `branchFilter` or a domain-specific equivalent before count/pagination.
 4. Resource reads and mutations must verify the resource's branch and all linked resources (member home branch, subscription sold-at branch, invoice/payment branch) before exposing data or writing.
 5. A manager's nested staff assignments are filtered to visible branches. Unfiltered plan lists include global plans and plans for visible branches only.
@@ -85,6 +86,7 @@ The executable route-metadata test verifies that every registered controller han
 ## 4. Verification and change control
 
 - `test/permissions.spec.ts` locks the role matrix and ensures every registered controller route has an explicit access classification.
+- `src/auth/staff-scope.spec.ts` and `test/permissions-per-branch.e2e-spec.ts` lock per-branch permission narrowing (reports, staff management, discounts, audit logs, `/auth/me`).
 - `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.

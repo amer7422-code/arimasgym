@@ -10,7 +10,7 @@
 - Refresh tokens default to 30 days, are stored only as SHA-256 hashes, rotate on use and revoke the whole token family when a spent token is reused.
 - Staff identity, account status, role assignments and branch scope are loaded from PostgreSQL on every protected request.
 - Staff and member JWT audiences are separate.
-- Passwords use Node scrypt (`N=16384, r=8, p=1, 64-byte key, 16-byte salt)); minimum password length is 12 characters.
+- Passwords use Node scrypt with `N=16384, r=8, p=5`, 64-byte key, 16-byte salt; minimum password length is 12 characters. The OWASP Password Storage Cheat Sheet lists `N=2^14, r=8, p=5` as equivalent to `N=2^17, r=8, p=1`; it keeps 16 MiB per hash (about 140 ms locally). Hashes made with the first release's `p=1` still verify and are re-hashed on the next successful staff login without changing `sessionVersion`. The unknown-user dummy hash uses the current parameters so failed lookups cost the same.
 - Staff login is limited to 5 attempts/minute/client IP; refresh is limited to 30 requests/minute/client IP.
 - Member OTP sender defaults to `disabled` in production; `log` and `memory` senders are rejected in production.
 - There is no staff MFA, self-service password recovery, persistent per-account lockout or device/session management UI.

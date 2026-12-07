@@ -26,7 +26,13 @@
   const money = (v) => h('span', { class: 'num' }, Number(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
   const fmtTime = (iso) => new Date(iso).toLocaleString('ar-EG', { dateStyle: 'short', timeStyle: 'short' });
   const today = () => new Date().toLocaleDateString('en-CA');
-  const can = (p) => !!state.me && state.me.permissions.includes(p);
+  // Permissions are per branch: with a branch selected, only what is held in that branch (or in every branch).
+  const can = (p) => {
+    if (!state.me) return false;
+    const perBranch = state.me.branchPermissions;
+    if (!Array.isArray(perBranch) || !state.branchId) return state.me.permissions.includes(p);
+    return perBranch.some((e) => (e.branchId === null || e.branchId === state.branchId) && e.permissions.includes(p));
+  };
 
   function toast(msg, bad) {
     const el = h('div', { class: bad ? 'bad' : '' }, msg);
@@ -201,10 +207,7 @@
     const saved = localStorage.getItem(BRANCH_KEY);
     state.branchId = state.branches.some((b) => b.id === saved) ? saved : state.branches[0] && state.branches[0].id;
     if (state.branchId) sel.value = state.branchId;
-    const tabs = TABS.filter((t) => can(t.perm) || (t.id === 'admin' && (can('branch.manage') || can('plan.manage'))));
-    $('#tabs').replaceChildren(
-      ...tabs.map((t) => h('button', { type: 'button', role: 'tab', 'data-tab': t.id, onclick: () => go(t.id) }, t.label)),
-    );
+    const tabs = renderTabs();
     $('#login-view').hidden = true;
     $('#app-view').hidden = false;
     if (!state.branchId && !can('branch.manage')) {
@@ -214,10 +217,20 @@
     go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
   }
 
+  // Tabs depend on the permissions held in the selected branch.
+  function renderTabs() {
+    const tabs = TABS.filter((t) => can(t.perm) || (t.id === 'admin' && (can('branch.manage') || can('plan.manage'))));
+    $('#tabs').replaceChildren(
+      ...tabs.map((t) => h('button', { type: 'button', role: 'tab', 'data-tab': t.id, onclick: () => go(t.id) }, t.label)),
+    );
+    return tabs;
+  }
+
   $('#branch-select').addEventListener('change', (ev) => {
     state.branchId = ev.target.value;
     localStorage.setItem(BRANCH_KEY, state.branchId);
-    go(state.tab);
+    const tabs = renderTabs();
+    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
   });
 
   async function go(tabId) {

@@ -614,7 +614,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
-  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
+  await expect(page.locator('section[aria-labelledby="member-subscriptions-heading"] article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
   const sale = calls.find((call) => call.path === '/subscriptions');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
@@ -869,4 +869,187 @@ test('React member payment controls respect collect and refund permissions indep
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تأكيد استلام الدفعة' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'استرداد دفعة' })).toHaveCount(0);
+  await expect(page.getByLabel('الفاتورة المستحقة (اختياري)')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تأكيد فتح الوردية' })).toHaveCount(0);
+});
+
+
+test('React member profile opens a cash session and collects idempotent payments with subscription or invoice allocation', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'payment.collect', 'invoice.read', 'cash.session'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'payment.collect', 'invoice.read', 'cash.session'] }],
+  });
+
+  let cashSessionOpen = false;
+  let paymentCount = 0;
+  const paymentCalls = [];
+  const history = [];
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: '1000.00', balanceCurrency: 'SDG',
+        subscriptions: [
+          { id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null },
+          { id: 'sub-usd', planName: 'خطة دولارية', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '100.00', currency: 'USD', access: 'HOME_BRANCH', remainingSessions: null },
+        ],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await page.route('**/invoices**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({
+      total: 2, page: 1, pageSize: 50,
+      items: [
+        { id: 'invoice-1', invoiceNo: 'INV-KRT1-000001', status: 'ISSUED', currency: 'SDG', outstanding: '1000.00', isSettled: false },
+        { id: 'invoice-usd', invoiceNo: 'INV-KRT1-000002', status: 'ISSUED', currency: 'USD', outstanding: '100.00', isSettled: false },
+      ],
+    }),
+  }));
+
+  await page.route('**/cash-sessions**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/cash-sessions/open' && route.request().method() === 'POST') {
+      cashSessionOpen = true;
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'cash-1', branchId: 'branch-1', isOpen: true, openingFloat: '100.00', openedById: 'owner-1', openedAt: '2026-12-08T00:00:00.000Z', expectedCash: null, countedCash: null, difference: null, closedById: null, closedAt: null, closingNote: null }) });
+    }
+    if (path === '/cash-sessions' && route.request().method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        total: cashSessionOpen ? 1 : 0, page: 1, pageSize: 5,
+        items: cashSessionOpen ? [{ id: 'cash-1', isOpen: true }] : [],
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await page.route('**/payments**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/payments' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: history.length, page: 1, pageSize: 10, items: history }) });
+    }
+    if (path === '/payments' && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      paymentCount += 1;
+      paymentCalls.push({ body, key: request.headers()['idempotency-key'] });
+      const receiptNo = `RCP-KRT1-${String(paymentCount).padStart(6, '0')}`;
+      history.unshift({ id: `payment-${paymentCount}`, kind: 'PAYMENT', receiptNo, amount: body.amount, currency: 'SDG', method: body.method, paidAt: '2026-12-08T00:00:00.000Z' });
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        id: `payment-${paymentCount}`, kind: 'PAYMENT', receiptNo, memberId: 'member-1',
+        subscriptionId: body.subscriptionId ?? null, branchId: 'branch-1', cashSessionId: body.method === 'CASH' ? 'cash-1' : null,
+        refundOfId: null, amount: body.amount, currency: 'SDG', method: body.method,
+        reference: body.reference ?? null, note: body.note ?? null, receivedById: 'owner-1',
+        paidAt: '2026-12-08T00:00:00.000Z',
+        allocations: [{ id: `allocation-${paymentCount}`, invoiceId: body.invoiceId ?? 'invoice-1', amount: body.amount }],
+        unallocatedAmount: '0.00', memberBalance: '0.00', memberBalanceCurrency: 'SDG',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+
+  await expect(page.getByText('يلزم فتح وردية نقدية في هذا الفرع قبل استلام النقد.')).toBeVisible();
+  await page.getByLabel('رصيد بداية الوردية').fill('100.00');
+  await page.getByRole('button', { name: 'تأكيد فتح الوردية' }).click();
+  await expect(page.getByText('الوردية النقدية مفتوحة.')).toBeVisible();
+
+  const subscriptionSelect = page.getByLabel('ربط باشتراك (اختياري)');
+  await expect(subscriptionSelect.locator('option')).toHaveCount(2);
+  await subscriptionSelect.selectOption('sub-1');
+  await page.getByLabel('المبلغ').fill('500.00');
+  await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000001' })).toBeVisible();
+  expect(paymentCalls[0].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '500.00', method: 'CASH', subscriptionId: 'sub-1' });
+  expect(paymentCalls[0].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+
+  await page.getByLabel('طريقة الدفع').selectOption('CARD');
+  const invoiceSelect = page.getByLabel('الفاتورة المستحقة (اختياري)');
+  await expect(invoiceSelect.locator('option')).toHaveCount(2);
+  await invoiceSelect.selectOption('invoice-1');
+  await page.getByLabel('المبلغ').fill('250.00');
+  await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000002' })).toBeVisible();
+  expect(paymentCalls[1].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '250.00', method: 'CARD', invoiceId: 'invoice-1' });
+  expect(paymentCalls[1].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+  expect(paymentCalls[1].key).not.toBe(paymentCalls[0].key);
+  await expect(page.locator('tbody').getByText('RCP-KRT1-000001')).toBeVisible();
+  await expect(page.locator('tbody').getByText('RCP-KRT1-000002')).toBeVisible();
+});
+
+test('React payment refresh failure retries data refresh without posting a second payment', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'payment.collect'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'payment.collect'] }],
+  });
+  let detailReads = 0;
+  let paymentPosts = 0;
+  const history = [];
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      detailReads += 1;
+      if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary member profile failure' }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: '0.00', balanceCurrency: 'SDG', subscriptions: [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payments**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: history.length, page: 1, pageSize: 10, items: history }) });
+    }
+    paymentPosts += 1;
+    const body = request.postDataJSON();
+    history.unshift({ id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000009', amount: body.amount, currency: 'SDG', method: body.method, paidAt: '2026-12-08T00:00:00.000Z' });
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+      id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000009', amount: body.amount, currency: 'SDG', method: body.method,
+      allocations: [], unallocatedAmount: body.amount, memberBalance: body.amount, memberBalanceCurrency: 'SDG',
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByLabel('طريقة الدفع').selectOption('CARD');
+  await page.getByLabel('المبلغ').fill('100.00');
+  await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
+  await expect(page.getByText(/تم تسجيل الدفعة، لكن تعذر تحديث بيانات العضو والمدفوعات/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إعادة تحديث البيانات' })).toBeVisible();
+  expect(paymentPosts).toBe(1);
+
+  await page.getByRole('button', { name: 'إعادة تحديث البيانات' }).click();
+  await expect(page.locator('tbody').getByText('RCP-KRT1-000009')).toBeVisible();
+  expect(paymentPosts).toBe(1);
 });

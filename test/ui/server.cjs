@@ -39,6 +39,15 @@ http.createServer((req, res) => {
     return;
   }
 
+  if (pathname === '/') {
+    res.writeHead(302, { Location: '/admin/' }).end();
+    return;
+  }
+  if (pathname === '/admin') {
+    res.writeHead(301, { Location: '/admin/' }).end();
+    return;
+  }
+
   const mount = roots.find((entry) => pathname.startsWith(entry.prefix));
   if (!mount) {
     res.writeHead(404).end();

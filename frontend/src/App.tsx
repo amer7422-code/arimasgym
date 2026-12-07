@@ -1,0 +1,326 @@
+import { useEffect, useState } from 'react';
+import {
+  Activity,
+  ArrowLeft,
+  Building2,
+  ChevronDown,
+  Globe2,
+  LayoutDashboard,
+  LoaderCircle,
+  LockKeyhole,
+  LogOut,
+  Menu,
+  ShieldCheck,
+  X,
+} from 'lucide-react';
+import {
+  AuthProvider,
+  useAuth,
+  type Branch,
+} from './auth/AuthProvider';
+
+function App() {
+  return (
+    <AuthProvider>
+      <Application />
+    </AuthProvider>
+  );
+}
+
+function Application() {
+  const auth = useAuth();
+
+  if (auth.status === 'checking') {
+    return <FullPageStatus label="جارٍ التحقق من الجلسة…" />;
+  }
+
+  if (auth.status === 'anonymous') {
+    return <LoginScreen />;
+  }
+
+  if (auth.status === 'password-change') {
+    return <PasswordChangeScreen />;
+  }
+
+  if (auth.status === 'select-branch') {
+    return <BranchSelectionScreen />;
+  }
+
+  return <DashboardShell />;
+}
+
+function FullPageStatus({ label }: { label: string }) {
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4" dir="rtl">
+      <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-6 py-5 text-slate-700 shadow-sm">
+        <LoaderCircle className="h-5 w-5 animate-spin" aria-hidden="true" />
+        <span>{label}</span>
+      </div>
+    </main>
+  );
+}
+
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white">
+        <Activity className="h-6 w-6" aria-hidden="true" />
+      </div>
+      {!compact && (
+        <div className="min-w-0">
+          <p className="truncate text-sm font-extrabold tracking-[0.12em] text-slate-950">ARIMAS GYM</p>
+          <p className="mt-0.5 text-xs text-slate-500">نظام إدارة النادي</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LoginScreen() {
+  const { login, message, status } = useAuth();
+  const [loginName, setLoginName] = useState('');
+  const [password, setPassword] = useState('');
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await login({ login: loginName.trim(), password });
+  }
+
+  return (
+    <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[1fr_1fr]" dir="rtl">
+      <section className="hidden flex-col justify-between bg-slate-950 p-12 text-white lg:flex">
+        <Brand />
+        <div className="max-w-xl">
+          <p className="mb-4 text-sm font-semibold text-slate-300">ARIMAS GYM · ADMINISTRATION</p>
+          <h1 className="text-4xl font-black leading-tight">إدارة أكثر وضوحًا. تشغيل أكثر انضباطًا.</h1>
+          <p className="mt-5 max-w-lg leading-8 text-slate-300">
+            واجهة الإدارة الجديدة تعمل بالتوازي مع النظام الحالي، مع الحفاظ على صلاحيات المستخدمين ونطاق الفروع من الخادم.
+          </p>
+        </div>
+        <p className="text-xs text-slate-400">واجهة معاينة مستقلة — لا تستبدل لوحة /admin/ الحالية</p>
+      </section>
+
+      <section className="flex items-center justify-center px-5 py-12">
+        <div className="w-full max-w-md">
+          <div className="mb-10 lg:hidden"><Brand /></div>
+          <div className="mb-8">
+            <div className="mb-5 grid h-12 w-12 place-items-center rounded-2xl bg-white text-slate-800 shadow-sm ring-1 ring-slate-200">
+              <LockKeyhole className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <h2 className="text-2xl font-extrabold text-slate-950">تسجيل الدخول</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">استخدم بيانات حساب الموظف للوصول إلى لوحة الإدارة.</p>
+          </div>
+
+          <form className="space-y-5 rounded-3xl border border-slate-200 bg-white p-6 shadow-sm" onSubmit={submit}>
+            <label className="block space-y-2">
+              <span className="text-sm font-semibold text-slate-700">رقم الهاتف أو اسم المستخدم</span>
+              <input
+                autoComplete="username"
+                className="form-control"
+                dir="auto"
+                name="login"
+                onChange={(event) => setLoginName(event.target.value)}
+                required
+                value={loginName}
+              />
+            </label>
+            <label className="block space-y-2">
+              <span className="text-sm font-semibold text-slate-700">كلمة المرور</span>
+              <input
+                autoComplete="current-password"
+                className="form-control"
+                name="password"
+                onChange={(event) => setPassword(event.target.value)}
+                required
+                type="password"
+                value={password}
+              />
+            </label>
+            {message && <p className="rounded-xl bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700" role="alert">{message}</p>}
+            <button className="primary-button w-full" disabled={status === 'checking'} type="submit">
+              {status === 'checking' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <ArrowLeft className="h-4 w-4" />}
+              دخول إلى النظام
+            </button>
+          </form>
+          <p className="mt-6 text-center text-xs leading-6 text-slate-500">
+            ما زالت لوحة الإدارة الحالية متاحة عبر <a className="font-bold text-slate-800 underline underline-offset-4" href="/admin/">/admin/</a>.
+          </p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
+function BranchSelectionScreen() {
+  const { branches, message, selectBranch } = useAuth();
+  const [branchId, setBranchId] = useState(branches[0]?.id ?? '');
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" dir="rtl">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+        <Brand />
+        <div className="mb-7 mt-9">
+          <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-slate-100 text-slate-800">
+            <Building2 className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-slate-950">اختر فرع العمل</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-500">اختر أحد الفروع المصرح بها لحسابك. سيظل اختيارك ثابتًا خلال هذه الجلسة.</p>
+        </div>
+        <label className="block space-y-2">
+          <span className="text-sm font-semibold text-slate-700">الفرع</span>
+          <select className="form-control" onChange={(event) => setBranchId(event.target.value)} value={branchId}>
+            {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}
+          </select>
+        </label>
+        {message && <p className="mt-4 text-sm text-rose-700" role="alert">{message}</p>}
+        <button className="primary-button mt-6 w-full" disabled={!branchId} onClick={() => selectBranch(branchId)} type="button">
+          متابعة إلى النظام <ArrowLeft className="h-4 w-4" />
+        </button>
+      </section>
+    </main>
+  );
+}
+
+function PasswordChangeScreen() {
+  const { changePassword, message } = useAuth();
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmation, setConfirmation] = useState('');
+
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (newPassword !== confirmation) return;
+    await changePassword({ currentPassword, newPassword });
+  }
+
+  return (
+    <main className="grid min-h-screen place-items-center bg-slate-50 px-4 py-10" dir="rtl">
+      <section className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-7 shadow-sm">
+        <Brand />
+        <div className="mb-7 mt-9">
+          <div className="mb-4 grid h-12 w-12 place-items-center rounded-2xl bg-amber-50 text-amber-700">
+            <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+          </div>
+          <h1 className="text-2xl font-extrabold text-slate-950">تغيير كلمة المرور</h1>
+          <p className="mt-2 text-sm leading-7 text-slate-500">يجب استبدال كلمة المرور المؤقتة قبل المتابعة.</p>
+        </div>
+        <form className="space-y-4" onSubmit={submit}>
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-slate-700">كلمة المرور الحالية</span>
+            <input className="form-control" onChange={(event) => setCurrentPassword(event.target.value)} required type="password" value={currentPassword} />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-slate-700">كلمة المرور الجديدة</span>
+            <input className="form-control" minLength={12} onChange={(event) => setNewPassword(event.target.value)} required type="password" value={newPassword} />
+          </label>
+          <label className="block space-y-2">
+            <span className="text-sm font-semibold text-slate-700">تأكيد كلمة المرور الجديدة</span>
+            <input className="form-control" minLength={12} onChange={(event) => setConfirmation(event.target.value)} required type="password" value={confirmation} />
+          </label>
+          {newPassword && confirmation && newPassword !== confirmation && <p className="text-sm text-rose-700" role="alert">كلمتا المرور غير متطابقتين.</p>}
+          {message && <p className="text-sm text-rose-700" role="alert">{message}</p>}
+          <button className="primary-button w-full" type="submit">حفظ كلمة المرور</button>
+        </form>
+      </section>
+    </main>
+  );
+}
+
+function DashboardShell() {
+  const auth = useAuth();
+  const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
+  const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
+  const isArabic = locale === 'ar';
+  const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
+    localStorage.setItem('arimas.locale', locale);
+  }, [isArabic, locale]);
+
+  function changeLocale() {
+    setLocale((current) => current === 'ar' ? 'en' : 'ar');
+  }
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-900" dir={isArabic ? 'rtl' : 'ltr'}>
+      {mobileNavigationOpen && <button aria-label="إغلاق القائمة" className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
+      <aside className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-transform duration-200 lg:translate-x-0 ${mobileNavigationOpen ? 'translate-x-0' : 'ltr:-translate-x-full rtl:translate-x-full'}`}>
+        <div className="flex items-center justify-between">
+          <Brand />
+          <button aria-label="إغلاق القائمة" className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button"><X className="h-5 w-5" /></button>
+        </div>
+        <div className="mt-10">
+          <p className="px-3 text-xs font-bold text-slate-400">{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
+          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3">
+            <a aria-current="page" className="nav-item nav-item-active" href="/admin-v2/">
+              <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
+              {isArabic ? 'الرئيسية' : 'Overview'}
+            </a>
+          </nav>
+        </div>
+        <div className="mt-auto rounded-2xl bg-slate-50 p-4">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><ShieldCheck className="h-4 w-4" /> {isArabic ? 'بيئة تشغيل آمنة' : 'Protected workspace'}</div>
+          <p className="mt-2 text-xs leading-6 text-slate-500">{isArabic ? 'الصلاحيات ونطاق الفروع يظلان خاضعين للتحقق من الخادم.' : 'Permissions and branch scope remain server-enforced.'}</p>
+        </div>
+      </aside>
+
+      <div className="min-h-screen lg:ps-72">
+        <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-extrabold">{isArabic ? 'لوحة الإدارة' : 'Administration'}</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+            {auth.isOwner && (
+              <label className="hidden items-center gap-2 text-xs text-slate-500 sm:flex">
+                <Building2 className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">{isArabic ? 'تغيير الفرع' : 'Change branch'}</span>
+                <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-44 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
+                  {auth.branches.map((branch: Branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                </select>
+              </label>
+            )}
+            {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
+            <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
+            <button className="icon-button" onClick={auth.logout} title={isArabic ? 'تسجيل الخروج' : 'Log out'} type="button"><LogOut className="h-5 w-5" /><span className="sr-only">{isArabic ? 'تسجيل الخروج' : 'Log out'}</span></button>
+          </div>
+        </header>
+
+        <main className="mx-auto max-w-7xl p-4 sm:p-7">
+          <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'نظرة عامة' : 'Overview'}</p>
+              <h1 className="mt-2 text-2xl font-black text-slate-950">{isArabic ? 'مرحبًا، ' + (auth.user?.fullName || auth.user?.phone || '') : 'Welcome, ' + (auth.user?.fullName || auth.user?.phone || '')}</h1>
+              <p className="mt-2 text-sm text-slate-500">{activeBranch ? (isArabic ? 'الفرع النشط: ' : 'Active branch: ') + activeBranch.name : (isArabic ? 'لا يوجد فرع محدد' : 'No branch selected')}</p>
+            </div>
+            <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800">{isArabic ? 'مرحلة التأسيس' : 'Foundation phase'}</span>
+          </div>
+
+          <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex items-start gap-4">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700"><Activity className="h-6 w-6" /></div>
+              <div className="max-w-3xl">
+                <h2 className="text-lg font-extrabold text-slate-950">{isArabic ? 'تم تأسيس مساحة React المعزولة' : 'The isolated React workspace is ready'}</h2>
+                <p className="mt-3 text-sm leading-7 text-slate-600">
+                  {isArabic
+                    ? 'هذه هي نواة الواجهة الجديدة فقط. لم يتم نقل أي إجراء تشغيلي أو مالي إلى React بعد، لذلك تبقى لوحة /admin/ الحالية هي الواجهة التشغيلية المعتمدة.'
+                    : 'This is the new frontend foundation only. No operational or financial workflow has been migrated yet, so the existing /admin/ console remains the operational interface.'}
+                </p>
+                <a className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50" href="/admin/">
+                  {isArabic ? 'فتح لوحة الإدارة الحالية' : 'Open current admin console'} <ArrowLeft className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+          </section>
+        </main>
+      </div>
+    </div>
+  );
+}
+
+export default App;

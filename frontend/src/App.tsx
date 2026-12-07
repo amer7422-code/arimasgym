@@ -11,6 +11,7 @@ import {
   Menu,
   ShieldCheck,
   ScanLine,
+  Users,
   X,
 } from 'lucide-react';
 import {
@@ -18,6 +19,7 @@ import {
   useAuth,
 } from './auth/AuthProvider';
 import ReceptionPage from './features/reception/ReceptionPage';
+import MembersPage from './features/members/MembersPage';
 
 function App() {
   return (
@@ -241,11 +243,13 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'reception'>('home');
+  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members'>('home');
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
+  const canOpenMembers = auth.hasPermission('member.read');
   const showingReception = activeSection === 'reception' && canOpenReception;
+  const showingMembers = activeSection === 'members' && canOpenMembers;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -255,13 +259,14 @@ function DashboardShell() {
 
   useEffect(() => {
     if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
-  }, [activeSection, canOpenReception]);
+    if (activeSection === 'members' && !canOpenMembers) setActiveSection('home');
+  }, [activeSection, canOpenReception, canOpenMembers]);
 
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
-  function navigate(section: 'home' | 'reception') {
+  function navigate(section: 'home' | 'reception' | 'members') {
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }
@@ -287,6 +292,12 @@ function DashboardShell() {
                 {isArabic ? 'الاستقبال والحضور' : 'Reception & attendance'}
               </button>
             )}
+            {canOpenMembers && (
+              <button aria-current={activeSection === 'members' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'members' ? 'nav-item-active' : ''}`} onClick={() => navigate('members')} type="button">
+                <Users className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'الأعضاء' : 'Members'}
+              </button>
+            )}
           </nav>
         </div>
         <div className="mt-auto rounded-2xl bg-slate-50 p-4">
@@ -300,7 +311,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -323,6 +334,8 @@ function DashboardShell() {
         <main className="mx-auto max-w-7xl p-4 sm:p-7">
           {showingReception ? (
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingMembers ? (
+            <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (
             <>
               <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

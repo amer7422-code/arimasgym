@@ -7,6 +7,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow, PaginationDto } from '../common/pagination';
 import { ReportsService } from './reports.service';
 import type { DebtorReportRow, ExpiringSubscriptionReportRow, ReportSummaryResponse, TrialBalanceReportRow } from './reports.response';
+import type { AuditLogPageResponse } from './audit.response';
 
 class SummaryQuery {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
@@ -62,7 +63,7 @@ export class AuditLogsController {
 
   // Staff limited to some branches see only rows tied to those branches.
   @Get()
-  async list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery) {
+  async list(@CurrentStaff() staff: StaffContext, @Query() q: AuditQuery): Promise<AuditLogPageResponse> {
     if (q.branchId) assertBranch(staff, q.branchId);
     const { page, pageSize, skip, take } = pageWindow(q);
     const where = {

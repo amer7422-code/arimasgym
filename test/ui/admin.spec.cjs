@@ -40,6 +40,10 @@ function fixtures() {
   let failNextSummaryStatus = 0;
   let failNextPath = null;
   let summaryResponse = null;
+  let authMe = {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions,
+  };
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -84,6 +88,7 @@ function fixtures() {
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
     set failNextPath(value) { failNextPath = value; },
     set summaryResponse(value) { summaryResponse = value; },
+    set authMe(value) { authMe = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -111,10 +116,7 @@ function fixtures() {
       }
       if (path === '/auth/refresh') return route.fulfill({ status: 401, body: '' });
       if (path === '/auth/staff/login') return json({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' });
-      if (path === '/auth/me') return json({
-        id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
-        roles: ['OWNER'], permissions,
-      });
+      if (path === '/auth/me') return json(authMe);
       if (path === '/branches' && method === 'GET') {
         const includeInactive = url.searchParams.get('includeInactive') === 'true';
         return json(branches.filter((branch) => includeInactive || branch.isActive));
@@ -282,9 +284,34 @@ async function signIn(page, data) {
   await page.locator('#login-form input[name="login"]').fill('+249900000000');
   await page.locator('#login-form input[name="password"]').fill('test-password');
   await page.getByRole('button', { name: 'دخول' }).click();
+  await expect(page.locator('#branch-login-step')).toBeVisible();
+  await expect(page.locator('#login-branch-select option')).toHaveCount(2);
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.locator('#app-view')).toBeVisible();
   expect(pageErrors).toEqual([]);
 }
+
+
+
+test('non-owner selects a branch during login and cannot switch it inside the dashboard', async ({ page }) => {
+  const data = fixtures();
+  data.authMe = {
+    id: 'staff-1', fullName: 'مدير فرع', phone: '+249911111111',
+    roles: ['BRANCH_MANAGER'],
+    permissions: ['member.read', 'report.view'],
+    branchScope: { kind: 'some', branchIds: ['branch-1', 'branch-2'] },
+    branchPermissions: [
+      { branchId: 'branch-1', permissions: ['member.read', 'report.view'] },
+      { branchId: 'branch-2', permissions: ['member.read'] },
+    ],
+  };
+  await signIn(page, data);
+  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+  await expect(page.locator('#branch-switcher')).toBeHidden();
+  await expect(page.locator('#branch-select')).toBeHidden();
+  await expect(page.locator('#branch-login-step')).toBeHidden();
+  await expect(page.locator('#app-view')).toBeVisible();
+});
 
 test('plan prices per branch: owner sets one, and a sale offers only plans priced in the branch (F-53)', async ({ page }) => {
   const data = fixtures();

@@ -7918,11 +7918,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed paginated audit log response; data contains the immutable JSON audit payload",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PageResult"
+                  "$ref": "#/components/schemas/AuditLogPageResponse"
                 }
               }
             }
@@ -8030,11 +8030,11 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "Successful response; exact response DTO is not yet fully modeled",
+            "description": "Typed import result; dry runs report validated rows without writing, committed imports report the number imported",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/ImportMembersResponse"
                 }
               }
             }
@@ -12010,6 +12010,186 @@
           },
           "branch": {
             "type": "string"
+          }
+        }
+      },
+      "AuditLogResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "actorUserId",
+          "actorRoles",
+          "branchId",
+          "requestId",
+          "action",
+          "entity",
+          "entityId",
+          "data",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "actorUserId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "actorRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branchId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "requestId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "action": {
+            "type": "string"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "entityId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "data": {},
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AuditLogPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "total",
+          "page",
+          "pageSize",
+          "items"
+        ],
+        "properties": {
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AuditLogResponse"
+            }
+          }
+        }
+      },
+      "ImportSummaryResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "rows",
+          "withSubscription",
+          "openingBalanceTotal"
+        ],
+        "properties": {
+          "rows": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "withSubscription": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "openingBalanceTotal": {
+            "type": "string",
+            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+          }
+        }
+      },
+      "ImportRowErrorResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "row",
+          "field",
+          "message"
+        ],
+        "properties": {
+          "row": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "field": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "ImportMembersResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dryRun",
+          "ok",
+          "imported",
+          "summary",
+          "errors"
+        ],
+        "properties": {
+          "dryRun": {
+            "type": "boolean"
+          },
+          "ok": {
+            "type": "boolean"
+          },
+          "imported": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ImportSummaryResponse"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportRowErrorResponse"
+            }
           }
         }
       }

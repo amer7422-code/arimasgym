@@ -3,6 +3,7 @@ import { IsBoolean, IsString, IsUUID, MaxLength } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { ImportsService } from './imports.service';
+import type { ImportMembersResponse } from './imports.response';
 
 export class ImportMembersDto {
   @IsUUID() branchId!: string;
@@ -18,7 +19,7 @@ export class ImportsController {
 
   @Post('members')
   @HttpCode(HttpStatus.OK)
-  importMembers(@CurrentStaff() staff: StaffContext, @Body() dto: ImportMembersDto) {
+  importMembers(@CurrentStaff() staff: StaffContext, @Body() dto: ImportMembersDto): Promise<ImportMembersResponse> {
     return this.imports.importMembers(staff, dto.branchId, dto.csv, dto.dryRun);
   }
 }

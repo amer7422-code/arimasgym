@@ -7,6 +7,7 @@ import { isDateString, toDbDate } from '../common/dates';
 import { fmt, MONEY_PATTERN, toMoney, ZERO } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { ImportMembersResponse, ImportRowErrorResponse } from './imports.response';
 
 export const IMPORT_COLUMNS = [
   'full_name',
@@ -20,12 +21,6 @@ export const IMPORT_COLUMNS = [
 ] as const;
 const MAX_ROWS = 5000;
 
-interface RowError {
-  row: number; // 1-based data row (header is row 0)
-  field: string;
-  message: string;
-}
-
 // Members (and optionally their current subscription and opening balance) from a
 // previous system. All rows are checked first; nothing is written unless every row
 // is valid. dryRun=true only reports what would happen.
@@ -37,7 +32,7 @@ export class ImportsService {
     private readonly audit: AuditService,
   ) {}
 
-  async importMembers(staff: StaffContext, branchId: string, csv: string, dryRun: boolean) {
+  async importMembers(staff: StaffContext, branchId: string, csv: string, dryRun: boolean): Promise<ImportMembersResponse> {
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
@@ -63,7 +58,7 @@ export class ImportsService {
       (await this.prisma.member.findMany({ where: { phone: { in: phones } }, select: { phone: true } })).map((m) => m.phone),
     );
 
-    const errors: RowError[] = [];
+    const errors: ImportRowErrorResponse[] = [];
     const seen = new Set<string>();
     const valid = parsed.rows.map((r, i) => {
       const row = i + 1;

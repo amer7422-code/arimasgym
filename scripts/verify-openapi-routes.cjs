@@ -143,6 +143,7 @@ for (const key of paginatedRoutes) {
     'get /cash-sessions': 'CashSessionPageResponse',
     'get /leads': 'LeadPageResponse',
     'get /check-ins': 'CheckInPageResponse',
+    'get /audit-logs': 'AuditLogPageResponse',
   };
   const expectedPageSchema = expectedPageSchemas[key] || 'PageResult';
   if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {
@@ -168,6 +169,15 @@ for (const [method, routePath, schemaName] of typedMemberResponses) {
 const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.responses?.['200']?.content?.['application/json']?.schema;
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
+}
+const typedAuditImportResponses = [
+ ['get','/audit-logs','200','AuditLogPageResponse'],
+ ['post','/imports/members','200','ImportMembersResponse'],
+];
+for(const [method,routePath,status,schemaName] of typedAuditImportResponses){
+ const responseSchema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+ if(responseSchema?.$ref!=='#/components/schemas/'+schemaName)errors.push(method.toUpperCase()+' '+routePath+': success response must reference '+schemaName);
+ if(!spec.components?.schemas?.[schemaName])errors.push(schemaName+': response schema is missing');
 }
 const typedAuthMemberHealthResponses = [
  ['get','/health','200','HealthLiveResponse'],['get','/health/live','200','HealthLiveResponse'],['get','/health/ready','200','HealthReadyResponse'],

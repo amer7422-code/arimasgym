@@ -167,6 +167,17 @@ const memberStatementSchema = spec.paths?.['/members/{id}/statement']?.get?.resp
 if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$ref !== '#/components/schemas/MemberStatementLine') {
   errors.push('GET /members/{id}/statement: success response must be an array of MemberStatementLine');
 }
+const typedLeadAttendanceResponses = [
+ ['get','/leads','200','LeadPageResponse'],['post','/leads','201','LeadResponse'],
+ ['patch','/leads/{id}','200','LeadResponse'],['post','/leads/{id}/follow-ups','201','LeadWithFollowUpsResponse'],
+ ['post','/leads/{id}/convert','201','MemberListItem'],['post','/check-ins','201','CheckInResponse'],
+ ['get','/check-ins','200','CheckInPageResponse'],
+];
+for (const [method, routePath, status, schemaName] of typedLeadAttendanceResponses) {
+ const responseSchema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;
+ if(responseSchema?.$ref !== '#/components/schemas/'+schemaName) errors.push(method.toUpperCase()+' '+routePath+': success response must reference '+schemaName);
+ if(!spec.components?.schemas?.[schemaName]) errors.push(schemaName+': response schema is missing');
+}
 const typedSubscriptionResponses = [
   ['get', '/plans', '200', 'array', 'PlanResponse'],
   ['post', '/plans', '201', 'ref', 'PlanResponse'],

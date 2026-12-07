@@ -632,17 +632,17 @@ These tasks complete the twelve mandatory documents named in the master specific
 **Files:** `docs/API-CONTRACT-CATALOG.md`, `docs/openapi.json`
 
 ## DOC-009 — Event and Audit Catalog
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/EVENT-CATALOG.md` separates current append-only audit action codes and AccessDecision records from unpublished domain events; records absence of outbox, dispatcher, workers, retry/dead-letter and production notification delivery. Proposed event taxonomy is explicitly NOT IMPLEMENTED.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/EVENT-CATALOG.md` separates current append-only audit action codes and AccessDecision records from unpublished domain events; records absence of outbox, dispatcher, workers, retry/dead-letter and production notification delivery. Proposed event taxonomy is explicitly NOT IMPLEMENTED.
 **Dependencies:** AUD-001, DOC-004, DOC-006
 **Files:** `docs/EVENT-CATALOG.md`, `src/audit/audit.service.ts`, domain services
 
 ## DOC-010 — Member App Screen Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/MEMBER-APP-SCREEN-MAP.md` maps current MEMBER-audience OTP/profile/QR/visits APIs to proposed screens; clearly marks Flutter client absent, OTP production provider disabled, and payment/booking/profile-edit APIs unavailable.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/MEMBER-APP-SCREEN-MAP.md` maps current MEMBER-audience OTP/profile/QR/visits APIs to proposed screens; clearly marks Flutter client absent, OTP production provider disabled, and payment/booking/profile-edit APIs unavailable.
 **Dependencies:** DOC-008, MOB-M-001, MOB-M-003
 **Files:** `docs/MEMBER-APP-SCREEN-MAP.md`, `src/member-app/*`
 
 ## DOC-011 — Staff App Screen Map
-**Priority:** P1 · **Status:** IMPLEMENTED IN PR — `docs/STAFF-APP-SCREEN-MAP.md` maps current staff APIs and permissions to future mobile screens; explicitly separates current Admin web console from absent Flutter staff app and records offline/device gaps.
+**Priority:** P1 · **Status:** DONE — merged via PR #53 at `45aea487af02cd9e9cbe7eef1618f9656eee00cd`. `docs/STAFF-APP-SCREEN-MAP.md` maps current staff APIs and permissions to future mobile screens; explicitly separates current Admin web console from absent Flutter staff app and records offline/device gaps.
 **Dependencies:** DOC-008, MOB-S-001
 **Files:** `docs/STAFF-APP-SCREEN-MAP.md`, `docs/RBAC-PERMISSION-MATRIX.md`, `src/domain.modules.ts`
 

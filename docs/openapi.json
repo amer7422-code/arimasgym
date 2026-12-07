@@ -9164,14 +9164,14 @@
           },
           "revenue": {
             "type": "string",
-            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
             "description": "Legacy scalar; branch home currency only"
           },
           "revenueByCurrency": {
             "type": "object",
             "additionalProperties": {
               "type": "string",
-              "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+              "pattern": "^-?\\d{1,12}\\.\\d{2}$"
             }
           },
           "collectionsCurrency": {
@@ -9181,14 +9181,14 @@
           },
           "collectionsNet": {
             "type": "string",
-            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
             "description": "Legacy scalar; branch home currency only"
           },
           "collectionsByMethod": {
             "type": "object",
             "additionalProperties": {
               "type": "string",
-              "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+              "pattern": "^-?\\d{1,12}\\.\\d{2}$"
             }
           },
           "collectionsByCurrency": {
@@ -9262,19 +9262,19 @@
           },
           "revenue": {
             "type": "string",
-            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
             "description": "Sum in the shared branch home currency"
           },
           "revenueByCurrency": {
             "type": "object",
             "additionalProperties": {
               "type": "string",
-              "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+              "pattern": "^-?\\d{1,12}\\.\\d{2}$"
             }
           },
           "collectionsNet": {
             "type": "string",
-            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
           },
           "collectionsByCurrency": {
             "type": "object",
@@ -9310,13 +9310,13 @@
         "properties": {
           "net": {
             "type": "string",
-            "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
           },
           "byMethod": {
             "type": "object",
             "additionalProperties": {
               "type": "string",
-              "pattern": "^-?\\\\d{1,12}\\\\.\\\\d{2}$"
+              "pattern": "^-?\\d{1,12}\\.\\d{2}$"
             }
           }
         }

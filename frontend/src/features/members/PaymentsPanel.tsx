@@ -258,6 +258,8 @@ export default function PaymentsPanel(props: Props) {
   const matchingSubscriptions = subscriptions.filter((subscription) => subscription.currency === branchCurrency);
   const mismatchedSubscriptions = subscriptions.some((subscription) => subscription.currency !== branchCurrency);
 
+  if (!canCollect) return null;
+
   return (
     <section className="space-y-4" aria-labelledby="member-payments-heading">
       <h3 id="member-payments-heading" className="font-extrabold">{words.title}</h3>

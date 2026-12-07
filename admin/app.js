@@ -362,7 +362,8 @@
           await showMember(id);
         });
       } },
-        h('label', {}, 'الخطة', h('select', { name: 'planId', required: true }, plans.map((p) => h('option', { value: p.id }, `${p.name} — ${p.price} ${p.currency}`)))),
+        // F-53: the price at this branch; plans with no price in the branch currency are not offered.
+        h('label', {}, 'الخطة', h('select', { name: 'planId', required: true }, plans.filter((p) => p.priceAtBranch).map((p) => h('option', { value: p.id }, `${p.name} — ${p.priceAtBranch.price} ${p.priceAtBranch.currency}`)))),
         can('discount.apply') ? h('label', {}, 'سعر بعد الخصم (اختياري)', h('input', { name: 'price', inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?' })) : null,
         h('label', {}, 'تاريخ البدء (اختياري)', h('input', { name: 'startDate', type: 'date' })),
         h('button', { type: 'submit' }, 'بيع اشتراك')) : null;
@@ -965,6 +966,29 @@
       out);
   }
 
+  // F-53: one row per branch; an empty price means the branch sells at the plan price
+  // (only possible when the branch uses the plan's currency).
+  function planBranchPrices(p) {
+    const rows = state.branches.map((b) => {
+      const own = p.branchPrices.find((x) => x.branchId === b.id);
+      const input = h('input', { name: 'price', value: own ? own.price : '', inputmode: 'decimal', dir: 'ltr', placeholder: b.currency === p.currency ? p.price : 'لا يباع' });
+      const save = h('button', { type: 'button', onclick: (ev) => busy(ev.target, async () => {
+        if (input.value.trim()) {
+          await api('PUT', `/plans/${p.id}/branch-prices/${b.id}`, { price: input.value.trim() });
+          toast(`سعر ${p.name} في ${b.name}: ${input.value.trim()} ${b.currency}`);
+        } else if (own) {
+          await api('DELETE', `/plans/${p.id}/branch-prices/${b.id}`);
+          toast(b.currency === p.currency ? `${b.name} يبيع بسعر الخطة` : `${p.name} لم تعد تُباع في ${b.name}`);
+        }
+        go('admin');
+      }) }, 'حفظ');
+      return h('tr', {}, h('td', {}, b.name), h('td', {}, b.currency), h('td', {}, input), h('td', {}, save));
+    });
+    return h('div', { class: 'stack' },
+      h('p', { class: 'muted' }, `سعر الخطة ${p.price} ${p.currency}. اترك السعر فارغاً ليبيع الفرع بسعر الخطة؛ فرع بعملة أخرى يحتاج سعراً بعملته ليبيعها.`),
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الفرع'), h('th', {}, 'العملة'), h('th', {}, 'السعر في الفرع'), h('th', {}, ''))), h('tbody', {}, rows)));
+  }
+
   // ---------- Branch hours and closures (F-52) ----------
   const WEEKDAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 
@@ -1094,8 +1118,15 @@
       const plans = await api('GET', '/plans?includeInactive=true');
       const accessText = { HOME_BRANCH: 'الفرع الأساسي', SELECTED_BRANCHES: 'فروع محددة', ALL_BRANCHES: 'كل الفروع' };
       parts.push(h('div', { class: 'card stack' }, h('h2', {}, 'خطط الاشتراك'),
-        h('table', {}, h('tbody', {}, plans.map((p) => h('tr', {}, h('td', {}, p.name), h('td', {}, `${p.durationDays} يوم`), h('td', {}, p.sessions ? `${p.sessions} جلسة` : 'غير محدود'), h('td', {}, money(p.price)), h('td', {}, accessText[p.access]),
-          h('td', {}, h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/plans/${p.id}`, { isActive: !p.isActive }); go('admin'); }) }, p.isActive ? 'إيقاف' : 'تفعيل')))))),
+        h('table', {}, h('tbody', {}, plans.flatMap((p) => {
+          // F-53: organization-wide plans can have their own price at each branch, in that branch's currency.
+          const pricesRow = h('tr', { hidden: true }, h('td', { colSpan: 6 }, p.branchId ? null : planBranchPrices(p)));
+          return [h('tr', {}, h('td', {}, p.name), h('td', {}, `${p.durationDays} يوم`), h('td', {}, p.sessions ? `${p.sessions} جلسة` : 'غير محدود'), h('td', {}, money(p.price), ` ${p.currency}`), h('td', {}, accessText[p.access]),
+            h('td', {},
+              h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, async () => { await api('PATCH', `/plans/${p.id}`, { isActive: !p.isActive }); go('admin'); }) }, p.isActive ? 'إيقاف' : 'تفعيل'),
+              p.branchId ? null : h('button', { type: 'button', class: 'ghost', onclick: () => { pricesRow.hidden = !pricesRow.hidden; } }, 'أسعار الفروع'))),
+            pricesRow];
+        }))),
         h('form', { class: 'stack', onsubmit: (ev) => {
           ev.preventDefault();
           const f = formData(ev.target);

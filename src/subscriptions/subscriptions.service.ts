@@ -11,7 +11,19 @@ import { subscriptionState } from './state';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
 
-function planView(p: Prisma.PlanGetPayload<{ include: { allowedBranches: true } }>): PlanResponse {
+const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true } as const;
+type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
+
+// F-53: the list price at a branch: its own row, else the plan price when the currencies match.
+export function listPriceAt(plan: PlanWithBranches, branch: { id: string; currency: string }): { price: Prisma.Decimal; currency: string } | null {
+  if (plan.branchId && plan.branchId !== branch.id) return null;
+  const own = plan.branchPrices.find((b) => b.branchId === branch.id);
+  if (own) return { price: own.price, currency: own.currency };
+  return plan.currency === branch.currency ? { price: plan.price, currency: plan.currency } : null;
+}
+
+function planView(p: PlanWithBranches, branch?: { id: string; currency: string }): PlanResponse {
+  const at = branch ? listPriceAt(p, branch) : null;
   return {
     id: p.id,
     branchId: p.branchId,
@@ -24,6 +36,8 @@ function planView(p: Prisma.PlanGetPayload<{ include: { allowedBranches: true } 
     allowedBranchIds: p.allowedBranches.map((b) => b.branchId),
     maxFreezeDays: p.maxFreezeDays,
     isActive: p.isActive,
+    branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
+    priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
   };
 }
 
@@ -49,10 +63,11 @@ export class SubscriptionsService {
             : { OR: [{ branchId: null }, { branchId: { in: staff.branchScope.branchIds } }] }),
         ...(includeInactive ? {} : { isActive: true }),
       },
-      include: { allowedBranches: true },
+      include: PLAN_INCLUDE,
       orderBy: [{ price: 'asc' }, { name: 'asc' }],
     });
-    return plans.map(planView);
+    const branch = branchId ? await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, currency: true } }) : null;
+    return plans.map((plan) => planView(plan, branch ?? undefined));
   }
 
   async createPlan(dto: CreatePlanDto): Promise<PlanResponse> {
@@ -78,7 +93,7 @@ export class SubscriptionsService {
             maxFreezeDays: dto.maxFreezeDays ?? 30,
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
-          include: { allowedBranches: true },
+          include: PLAN_INCLUDE,
         });
         await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) as unknown as Prisma.InputJsonObject }, tx);
         return planView(plan);
@@ -91,12 +106,12 @@ export class SubscriptionsService {
 
   async updatePlan(id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
-      const before = await tx.plan.findUnique({ where: { id }, include: { allowedBranches: true } });
+      const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException();
       const after = await tx.plan.update({
         where: { id },
         data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
-        include: { allowedBranches: true },
+        include: PLAN_INCLUDE,
       });
       await this.audit.record({
         action: 'PLAN_UPDATED',
@@ -106,6 +121,46 @@ export class SubscriptionsService {
         data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject },
       }, tx);
       return planView(after);
+    });
+  }
+
+  // F-53: set or change the list price of an organization-wide plan at one branch, in that branch's currency.
+  async setBranchPrice(staff: StaffContext, planId: string, branchId: string, price: string): Promise<PlanResponse> {
+    assertBranch(staff, branchId);
+    return this.prisma.$transaction(async (tx) => {
+      const [plan, branch] = await Promise.all([
+        tx.plan.findUnique({ where: { id: planId }, include: PLAN_INCLUDE }),
+        tx.branch.findUnique({ where: { id: branchId }, select: { id: true, currency: true } }),
+      ]);
+      if (!plan || !branch) throw new NotFoundException();
+      if (plan.branchId) throw new BadRequestException('Only plans sold at every branch take branch prices; edit this branch plan instead');
+      const before = plan.branchPrices.find((b) => b.branchId === branchId);
+      const amount = toMoney(price);
+      await tx.planBranchPrice.upsert({
+        where: { planId_branchId: { planId, branchId } },
+        create: { planId, branchId, price: amount, currency: branch.currency },
+        update: { price: amount, currency: branch.currency },
+      });
+      await this.audit.record({
+        action: 'PLAN_BRANCH_PRICE_SET',
+        entity: 'plan',
+        entityId: planId,
+        branchId,
+        data: { before: before ? { price: fmt(before.price), currency: before.currency } : null, after: { price: fmt(amount), currency: branch.currency } },
+      }, tx);
+      const after = await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE });
+      return planView(after, branch);
+    });
+  }
+
+  // F-53: back to the plan price at this branch (only sellable there if the currencies match).
+  async removeBranchPrice(staff: StaffContext, planId: string, branchId: string): Promise<void> {
+    assertBranch(staff, branchId);
+    await this.prisma.$transaction(async (tx) => {
+      const row = await tx.planBranchPrice.findUnique({ where: { planId_branchId: { planId, branchId } } });
+      if (!row) throw new NotFoundException();
+      await tx.planBranchPrice.delete({ where: { planId_branchId: { planId, branchId } } });
+      await this.audit.record({ action: 'PLAN_BRANCH_PRICE_REMOVED', entity: 'plan', entityId: planId, branchId, data: { price: fmt(row.price), currency: row.currency } }, tx);
     });
   }
 
@@ -120,18 +175,22 @@ export class SubscriptionsService {
       await this.lockMember(tx, dto.memberId);
       const [member, plan, branch] = await Promise.all([
         tx.member.findUnique({ where: { id: dto.memberId } }),
-        tx.plan.findUnique({ where: { id: dto.planId }, include: { allowedBranches: true } }),
+        tx.plan.findUnique({ where: { id: dto.planId }, include: PLAN_INCLUDE }),
         tx.branch.findUnique({ where: { id: dto.branchId } }),
       ]);
       if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
       if (member.status !== 'ACTIVE') throw new ConflictException('Member is not active');
       if (!plan?.isActive || (plan.branchId && plan.branchId !== dto.branchId)) throw new BadRequestException('Plan is not sold at this branch');
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-      if (plan.currency !== branch.currency) throw new BadRequestException('Plan currency differs from the branch currency');
+      // F-53: the branch's own list price, or the plan price when the currencies match.
+      const list = listPriceAt(plan, branch);
+      if (!list) throw new BadRequestException('Plan has no price in this branch currency');
+      const listPrice = list.price;
+      const currency = list.currency;
 
-      const price = dto.price ? toMoney(dto.price) : plan.price;
-      if (price.greaterThan(plan.price)) throw new BadRequestException('price cannot exceed the plan price');
-      if (price.lessThan(plan.price) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
+      const price = dto.price ? toMoney(dto.price) : listPrice;
+      if (price.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
+      if (price.lessThan(listPrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
 
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;
@@ -174,9 +233,9 @@ export class SubscriptionsService {
           soldAtBranchId: branch.id,
           startDate: toDbDate(startDate),
           endDate: toDbDate(endDate),
-          listPrice: plan.price,
+          listPrice,
           price,
-          currency: plan.currency,
+          currency,
           access: plan.access,
           allowedBranchIds,
           remainingSessions: plan.sessions,
@@ -187,7 +246,7 @@ export class SubscriptionsService {
       if (price.greaterThan(0)) {
         const saleEntryId = await this.ledger.post(tx, {
           branchId: branch.id,
-          currency: plan.currency,
+          currency,
           sourceType: 'SUBSCRIPTION_SALE',
           sourceId: sub.id,
           memo: `${plan.name} for member ${member.memberNo}`,
@@ -204,9 +263,9 @@ export class SubscriptionsService {
           memberNo: member.memberNo,
           subscriptionId: sub.id,
           planName: plan.name,
-          currency: plan.currency,
+          currency,
           issueDate: today,
-          listPrice: plan.price,
+          listPrice,
           price,
           journalEntryId: saleEntryId,
           createdById: staff.userId,
@@ -218,11 +277,11 @@ export class SubscriptionsService {
           entity: 'subscription',
           entityId: sub.id,
           branchId: branch.id,
-          data: { memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(plan.price), startDate, endDate },
+          data: { memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate },
         },
         tx,
       );
-      return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, plan.currency, tx)), balanceCurrency: plan.currency };
+      return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     });
   }
 

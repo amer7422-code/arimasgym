@@ -286,6 +286,44 @@ async function signIn(page, data) {
   expect(pageErrors).toEqual([]);
 }
 
+test('plan prices per branch: owner sets one, and a sale offers only plans priced in the branch (F-53)', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  const base = { durationDays: 30, sessions: null, access: 'HOME_BRANCH', allowedBranchIds: [], maxFreezeDays: 30, isActive: true };
+  const plans = [
+    { ...base, id: 'plan-org', branchId: null, name: 'شهري عام', price: '15000.00', currency: 'SDG', branchPrices: [] },
+    { ...base, id: 'plan-usd', branchId: null, name: 'دولاري', price: '20.00', currency: 'USD', branchPrices: [] },
+  ];
+  const puts = [];
+  await page.route(/\/plans(\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const at = (p) => (branchId && p.currency === 'SDG' ? { branchId, price: p.price, currency: 'SDG' } : null);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans.map((p) => ({ ...p, priceAtBranch: at(p) }))) });
+  });
+  await page.route('**/plans/plan-org/branch-prices/branch-2', (route) => {
+    puts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...plans[0], priceAtBranch: null }) });
+  });
+
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await page.locator('input[name="q"]').fill('17');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await page.getByText('عضو تجريبي', { exact: true }).click();
+  const planSelect = page.locator('select[name="planId"]');
+  await expect(planSelect.locator('option')).toHaveCount(1);
+  await expect(planSelect.locator('option')).toHaveText('شهري عام — 15000.00 SDG');
+
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  const planRow = page.locator('#view tr').filter({ hasText: 'شهري عام' }).first();
+  await planRow.getByRole('button', { name: 'أسعار الفروع' }).click();
+  const branchRow = page.locator('#view tr:not([hidden]) table tr').filter({ hasText: 'أم درمان' });
+  await branchRow.locator('input[name="price"]').fill('12000.00');
+  await branchRow.getByRole('button', { name: 'حفظ' }).click();
+  await expect(page.locator('#toast')).toContainText('12000.00');
+  expect(puts).toEqual([{ price: '12000.00' }]);
+});
+
 test('owner can edit and transfer a member within visible branches', async ({ page }) => {
   const data = fixtures();
   await signIn(page, data);

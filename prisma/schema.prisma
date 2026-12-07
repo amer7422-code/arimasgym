@@ -156,6 +156,7 @@ model Branch {
   journalEntries   JournalEntry[]
   counters         BranchCounter[]
   invoices         Invoice[]
+  planPrices       PlanBranchPrice[]
   openingHours     BranchOpeningHours[]
   closures         BranchClosure[]
 
@@ -382,6 +383,7 @@ model Plan {
 
   branch          Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
   allowedBranches PlanBranch[]
+  branchPrices    PlanBranchPrice[]
   subscriptions   Subscription[]
 
   @@unique([branchId, name])
@@ -398,6 +400,22 @@ model PlanBranch {
 
   @@id([planId, branchId])
   @@map("plan_branches")
+}
+
+// F-53: list price of an organization-wide plan at one branch, in that branch's currency.
+// Without a row the branch sells at the plan's own price (only when the currencies match).
+model PlanBranchPrice {
+  planId    String   @map("plan_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  price     Decimal  @db.Decimal(12, 2)
+  currency  String   @db.Char(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  plan   Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([planId, branchId])
+  @@map("plan_branch_prices")
 }
 
 // Price, sessions and access are copied from the plan at sale time.

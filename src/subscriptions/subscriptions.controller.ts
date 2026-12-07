@@ -1,8 +1,8 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CancelDto, CreatePlanDto, FreezeDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
+import { CancelDto, CreatePlanDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, UpdatePlanDto } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 
@@ -26,6 +26,25 @@ export class PlansController {
   @RequirePermission('plan.manage')
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.subs.updatePlan(id, dto);
+  }
+
+  // F-53: list price of an organization-wide plan at one branch, in the branch's currency.
+  @Put(':id/branch-prices/:branchId')
+  @RequirePermission('plan.manage')
+  setBranchPrice(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('branchId', ParseUUIDPipe) branchId: string,
+    @Body() dto: SetPlanBranchPriceDto,
+  ): Promise<PlanResponse> {
+    return this.subs.setBranchPrice(staff, id, branchId, dto.price);
+  }
+
+  @Delete(':id/branch-prices/:branchId')
+  @RequirePermission('plan.manage')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async removeBranchPrice(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('branchId', ParseUUIDPipe) branchId: string): Promise<void> {
+    await this.subs.removeBranchPrice(staff, id, branchId);
   }
 }
 

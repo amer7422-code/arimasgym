@@ -1,4 +1,5 @@
 const { test, expect } = require('@playwright/test');
+const { setTimeout: delay } = require('node:timers/promises');
 
 const permissions = [
   'branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage',
@@ -40,6 +41,12 @@ function fixtures() {
   let failNextSummaryStatus = 0;
   let failNextPath = null;
   let summaryResponse = null;
+  let allowRefresh = false;
+  let delayNextBranch1Members = false;
+  let authMe = {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions,
+  };
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,
     action: index === 0 ? 'MEMBER_UPDATED' : 'PAYMENT_COLLECTED',
@@ -84,6 +91,9 @@ function fixtures() {
     set failNextSummaryStatus(value) { failNextSummaryStatus = value; },
     set failNextPath(value) { failNextPath = value; },
     set summaryResponse(value) { summaryResponse = value; },
+    set authMe(value) { authMe = value; },
+    set allowRefresh(value) { allowRefresh = value; },
+    set delayNextBranch1Members(value) { delayNextBranch1Members = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -109,12 +119,11 @@ function fixtures() {
         const start = (page - 1) * pageSize;
         return json({ items: filtered.slice(start, start + pageSize), total: filtered.length, page, pageSize });
       }
-      if (path === '/auth/refresh') return route.fulfill({ status: 401, body: '' });
+      if (path === '/auth/refresh') return allowRefresh
+        ? json({ accessToken: 'refreshed-access-token', refreshToken: 'test-refresh-token' })
+        : route.fulfill({ status: 401, body: '' });
       if (path === '/auth/staff/login') return json({ accessToken: 'test-access-token', refreshToken: 'test-refresh-token' });
-      if (path === '/auth/me') return json({
-        id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
-        roles: ['OWNER'], permissions,
-      });
+      if (path === '/auth/me') return json(authMe);
       if (path === '/branches' && method === 'GET') {
         const includeInactive = url.searchParams.get('includeInactive') === 'true';
         return json(branches.filter((branch) => includeInactive || branch.isActive));
@@ -128,8 +137,13 @@ function fixtures() {
       }
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') {
+        const branchId = url.searchParams.get('branchId');
+        if (branchId === 'branch-1' && delayNextBranch1Members) {
+          delayNextBranch1Members = false;
+          await delay(350);
+        }
         const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
-          id: m.id, memberNo: m.memberNo, fullName: m.fullName,
+          id: m.id, memberNo: m.memberNo, fullName: branchId === 'branch-2' ? 'عضو فرع أم درمان' : m.fullName,
           phone: m.phone, status: m.status, homeBranchId: m.homeBranchId,
           homeBranch: { code: m.homeBranch.code, name: m.homeBranch.name },
         }));
@@ -259,11 +273,7 @@ function fixtures() {
   };
 }
 
-async function signIn(page, data) {
-  await page.addInitScript(() => {
-    globalThis.sessionStorage?.clear();
-    globalThis.localStorage?.clear();
-  });
+async function signIn(page, data, selectedBranchId = 'branch-1') {
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
   page.on('console', (message) => {
@@ -282,9 +292,106 @@ async function signIn(page, data) {
   await page.locator('#login-form input[name="login"]').fill('+249900000000');
   await page.locator('#login-form input[name="password"]').fill('test-password');
   await page.getByRole('button', { name: 'دخول' }).click();
+  await expect.poll(async () =>
+    (await page.locator('#branch-login-step').isVisible()) || (await page.locator('#app-view').isVisible())
+  ).toBe(true);
+  if (await page.locator('#branch-login-step').isVisible()) {
+    await expect(page.locator('#login-branch-select option')).toHaveCount(2);
+    await page.locator('#login-branch-select').selectOption(selectedBranchId);
+    await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  }
   await expect(page.locator('#app-view')).toBeVisible();
   expect(pageErrors).toEqual([]);
 }
+
+
+
+
+
+test('owner branch switching reloads the active screen with the newly selected branch', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await expect(page.locator('#branch-login-step')).toBeHidden();
+  await expect(page.locator('#branch-switcher')).toBeVisible();
+  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+
+  const memberBranchRequests = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === '/members') {
+      memberBranchRequests.push(url.searchParams.get('branchId'));
+    }
+  });
+
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await expect.poll(() => memberBranchRequests).toContain('branch-1');
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-select')).toHaveValue('branch-2');
+  await expect.poll(() => memberBranchRequests).toContain('branch-2');
+});
+
+test('non-owner selects a branch during login and cannot switch it inside the dashboard', async ({ page }) => {
+  const data = fixtures();
+  data.authMe = {
+    id: 'staff-1', fullName: 'مدير فرع', phone: '+249911111111',
+    roles: ['BRANCH_MANAGER'],
+    permissions: ['member.read', 'report.view'],
+    branchScope: { kind: 'some', branchIds: ['branch-1', 'branch-2'] },
+    branchPermissions: [
+      { branchId: 'branch-1', permissions: ['member.read', 'report.view'] },
+      { branchId: 'branch-2', permissions: ['member.read'] },
+    ],
+  };
+  await signIn(page, data, 'branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-switcher')).toBeHidden();
+  await expect(page.locator('#branch-select')).toBeHidden();
+  await expect(page.locator('#branch-login-step')).toBeHidden();
+  await expect(page.locator('#app-view')).toBeVisible();
+});
+
+test('late response from previous branch cannot overwrite the newly selected branch view', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  data.delayNextBranch1Members = true;
+
+  const firstBranchRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname === '/members' && url.searchParams.get('branchId') === 'branch-1';
+  });
+  await page.getByRole('tab', { name: 'الأعضاء' }).click();
+  await firstBranchRequest;
+
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
+  await page.waitForTimeout(450);
+  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
+  await expect(page.locator('#view')).not.toContainText('عضو تجريبي');
+});
+
+test('non-owner branch choice survives session refresh and page reload', async ({ page }) => {
+  const data = fixtures();
+  data.allowRefresh = true;
+  data.authMe = {
+    id: 'staff-1', fullName: 'مدير فرع', phone: '+249911111111',
+    roles: ['BRANCH_MANAGER'],
+    permissions: ['member.read', 'report.view'],
+    branchScope: { kind: 'some', branchIds: ['branch-1', 'branch-2'] },
+    branchPermissions: [
+      { branchId: 'branch-1', permissions: ['member.read', 'report.view'] },
+      { branchId: 'branch-2', permissions: ['member.read'] },
+    ],
+  };
+  await signIn(page, data, 'branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+
+  await page.reload();
+  await expect(page.locator('#app-view')).toBeVisible();
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-switcher')).toBeHidden();
+  await expect(page.locator('#branch-select')).toBeHidden();
+});
 
 test('plan prices per branch: owner sets one, and a sale offers only plans priced in the branch (F-53)', async ({ page }) => {
   const data = fixtures();

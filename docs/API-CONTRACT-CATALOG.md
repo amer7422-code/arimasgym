@@ -1,11 +1,13 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ e9840a1237042c8fb4e55622799ca9c586f34d3a`  
+**Baseline used for source inspection:** `main @ 81ffdb317891a5e6ec5544e1d16e805c9c695645`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
 
 ## 1. Contract status
+
+Versioning and compatibility policy: [API-VERSIONING-DECISION.md](./API-VERSIONING-DECISION.md). Current routes intentionally remain unprefixed; a major prefix is gated on independently deployed clients and a concrete breaking-change requirement.
 
 This is an implementation-derived first contract publication, not a claim that every response is already a stable public/mobile contract.
 

@@ -53,7 +53,7 @@ The UI does not infer member identity from the typed input or history. It render
 - Playwright: branch-scoped list request, manual member-number POST body, QR POST body, denied server decision display, owner branch switch reload, and branch-specific permission visibility.
 - Existing backend E2E: access decisions, duplicate scans, branch mismatch, hidden cross-branch member identity, pagination, QR expiration/replay and role/branch denial in `test/operations.e2e-spec.ts`.
 - Existing `/admin/` remains available and unchanged by UI-04.
-- Full CI must pass before merge. No database migrations or new backend endpoints are part of this workflow.
+- Full CI must pass before merge. Playwright failure artifacts are retained for diagnosis. No database migrations or new backend endpoints are part of this workflow.
 
 ## 6. Cutover boundary
 

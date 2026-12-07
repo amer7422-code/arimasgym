@@ -55,11 +55,11 @@ test('admin-v2 serves external assets under the strict same-origin CSP', async (
   });
   await page.goto('/admin-v2/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
-  const documentPolicy = await page.locator('html').evaluate(() => ({
-    direction: document.documentElement.dir,
-    inlineScripts: document.querySelectorAll('script:not([src])').length,
-    inlineStyles: document.querySelectorAll('[style]').length,
-  }));
+  const documentPolicy = {
+    direction: await page.locator('html').getAttribute('dir'),
+    inlineScripts: await page.locator('script:not([src])').count(),
+    inlineStyles: await page.locator('[style]').count(),
+  };
   expect(documentPolicy).toEqual({ direction: 'rtl', inlineScripts: 0, inlineStyles: 0 });
   expect(violations).toEqual([]);
 });

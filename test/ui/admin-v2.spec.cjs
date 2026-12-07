@@ -537,6 +537,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   });
 
   let subscriptionState = 'ACTIVE';
+  let saleCreated = false;
   const calls = [];
   await page.route('**/members**', async (route) => {
     const request = route.request();
@@ -554,10 +555,10 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
         balance: '0.00', balanceCurrency: 'SDG',
-        subscriptions: [{
-          id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30',
-          state: subscriptionState, price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null,
-        }],
+        subscriptions: [
+          { id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: subscriptionState, price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null },
+          ...(saleCreated ? [{ id: 'sub-new', planName: 'اشتراك شهري', startDate: '2026-12-31', endDate: '2027-01-29', state: 'UPCOMING', price: '900.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }] : []),
+        ],
         createdAt: '2026-01-01T00:00:00.000Z',
       }) });
     }
@@ -578,6 +579,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
     const path = new URL(request.url()).pathname;
     calls.push({ method: request.method(), path, body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
     if (path === '/subscriptions' && request.method() === 'POST') {
+      saleCreated = true;
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
         id: 'sub-new', memberId: 'member-1', planId: 'plan-1', soldAtBranchId: 'branch-1',
         startDate: '2026-12-31', endDate: '2027-01-29', state: 'UPCOMING',
@@ -610,7 +612,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await page.getByLabel('الخطة').selectOption('plan-1');
   await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
+  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
   const sale = calls.find((call) => call.path === '/subscriptions');
   expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);

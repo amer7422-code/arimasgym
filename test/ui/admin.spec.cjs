@@ -783,7 +783,7 @@ test('plan prices per branch (F-53): Administration can still set a branch price
     { ...base, id: 'plan-usd', branchId: null, name: 'دولاري', price: '20.00', currency: 'USD', branchPrices: [] },
   ];
   const puts = [];
-  await page.route(/\\/plans(\\?.*)?$/, (route) => {
+  await page.route(/\/plans(\?.*)?$/, (route) => {
     const url = new URL(route.request().url());
     const branchId = url.searchParams.get('branchId');
     const at = (p) => (branchId && p.currency === 'SDG' ? { branchId, price: p.price, currency: 'SDG' } : null);

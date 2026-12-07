@@ -140,6 +140,18 @@ for (const key of paginatedRoutes) {
     errors.push(key + ': success response must reference PageResult');
   }
 }
+const reportSummaryRef = spec.paths?.['/reports/summary']?.get?.responses?.['200']?.content?.['application/json']?.schema?.$ref;
+if (reportSummaryRef !== '#/components/schemas/ReportSummaryResponse') {
+  errors.push('GET /reports/summary: success response must reference ReportSummaryResponse');
+}
+const reportSummarySchema = spec.components?.schemas?.ReportSummaryResponse;
+if (!reportSummarySchema || JSON.stringify(reportSummarySchema.required || []) !== JSON.stringify(['from', 'to', 'branches', 'total'])) {
+  errors.push('ReportSummaryResponse: required response fields are incomplete');
+}
+const reportBranchSchema = spec.components?.schemas?.ReportSummaryBranch;
+for (const field of ['revenueByCurrency', 'collectionsByCurrency', 'revenueCurrency', 'collectionsCurrency']) {
+  if (!reportBranchSchema?.properties?.[field]) errors.push('ReportSummaryBranch: missing currency contract field ' + field);
+}
 if (errors.length) {
   process.stderr.write(errors.join('\n') + '\n');
   process.exit(1);

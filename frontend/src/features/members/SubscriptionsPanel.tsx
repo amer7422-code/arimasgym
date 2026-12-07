@@ -130,12 +130,14 @@ export default function SubscriptionsPanel(props: Props) {
     setNotice(null);
     const saleBody = { memberId, planId, branchId, ...(startDate ? { startDate } : {}) };
     const signature = JSON.stringify(saleBody);
-    if (saleKey.current?.signature !== signature) saleKey.current = { signature, key: crypto.randomUUID() };
+    const previousSale = saleKey.current;
+    const key = previousSale?.signature === signature ? previousSale.key : crypto.randomUUID();
+    saleKey.current = { signature, key };
     try {
       await apiRequest('/subscriptions', {
         method: 'POST',
         body: saleBody,
-        headers: { 'Idempotency-Key': saleKey.current.key },
+        headers: { 'Idempotency-Key': key },
       });
       saleKey.current = null;
       setStartDate('');

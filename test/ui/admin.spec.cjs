@@ -39,6 +39,8 @@ function fixtures() {
   let emptyPayments = false;
   let failNextSummaryStatus = 0;
   let failNextPath = null;
+  let summaryRequest = null;
+  let expiringRequest = null;
   let summaryResponse = null;
   const auditRows = Array.from({ length: 26 }, (_, index) => ({
     id: `audit-${index + 1}`,

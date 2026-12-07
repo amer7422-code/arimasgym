@@ -523,4 +523,215 @@ test('members read-only role cannot create, edit or transfer member records', as
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تعديل البيانات' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'نقل إلى فرع آخر' })).toHaveCount(0);
+  await expect(page.getByText('بيع اشتراك / تجديد')).toHaveCount(0);
+});
+
+
+test('React member profile sells, freezes, unfreezes and cancels subscriptions through existing APIs', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply'] }],
+  });
+
+  let subscriptionState = 'ACTIVE';
+  let saleCreated = false;
+  const calls = [];
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: '0.00', balanceCurrency: 'SDG',
+        subscriptions: [
+          { id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: subscriptionState, price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null },
+          ...(saleCreated ? [{ id: 'sub-new', planName: 'اشتراك شهري', startDate: '2026-12-31', endDate: '2027-01-29', state: 'UPCOMING', price: '900.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }] : []),
+        ],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await page.route('**/plans**', async (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'plan-1', name: 'اشتراك شهري', durationDays: 30, sessions: null,
+      isActive: true, priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' },
+    }]),
+  }));
+
+  await page.route('**/subscriptions**', async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    calls.push({ method: request.method(), path, body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
+    if (path === '/subscriptions' && request.method() === 'POST') {
+      saleCreated = true;
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+        id: 'sub-new', memberId: 'member-1', planId: 'plan-1', soldAtBranchId: 'branch-1',
+        startDate: '2026-12-31', endDate: '2027-01-29', state: 'UPCOMING',
+        listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
+        allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
+        balance: '1000.00', balanceCurrency: 'SDG',
+      }) });
+    }
+    if (path === '/subscriptions/sub-1/freeze') {
+      subscriptionState = 'FROZEN';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'sub-1', state: 'FROZEN' }) });
+    }
+    if (path === '/subscriptions/sub-1/unfreeze') {
+      subscriptionState = 'ACTIVE';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'sub-1', state: 'ACTIVE' }) });
+    }
+    if (path === '/subscriptions/sub-1/cancel') {
+      subscriptionState = 'CANCELLED';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'sub-1', state: 'CANCELLED' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByRole('heading', { name: 'أحمد علي' })).toBeVisible();
+
+  await expect(page.getByLabel('الخطة')).toBeVisible();
+  await page.getByLabel('الخطة').selectOption('plan-1');
+  await page.getByLabel('سعر البيع بعد الخصم (اختياري)').fill('900.00');
+  await page.getByRole('button', { name: 'تأكيد البيع' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
+  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(2);
+  const sale = calls.find((call) => call.path === '/subscriptions');
+  expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
+  expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
+
+  await page.getByRole('button', { name: 'تجميد الاشتراك' }).click();
+  await page.getByLabel('سبب التجميد (اختياري)').fill('إصابة مؤقتة');
+  await page.getByRole('button', { name: 'تأكيد التجميد' }).click();
+  await expect(page.getByText('مجمّد')).toBeVisible();
+  expect(calls.find((call) => call.path.endsWith('/freeze')).body).toEqual({ reason: 'إصابة مؤقتة' });
+
+  await page.getByRole('button', { name: 'فك التجميد' }).click();
+  await expect(page.locator('article').filter({ hasText: 'اشتراك شهري' }).getByText('نشط')).toBeVisible();
+  expect(calls.some((call) => call.path.endsWith('/unfreeze'))).toBe(true);
+
+  await page.locator('article').filter({ hasText: 'اشتراك شهري' }).first().getByRole('button', { name: 'إلغاء الاشتراك' }).click();
+  await page.getByLabel('سبب الإلغاء (مطلوب)').fill('طلب العضو');
+  await page.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
+  await expect(page.getByText('ملغي')).toBeVisible();
+  expect(calls.find((call) => call.path.endsWith('/cancel')).body).toEqual({ reason: 'طلب العضو' });
+});
+
+test('React subscription actions are hidden without their individual permissions', async ({ page }) => {
+  await mockApi(page, {
+    id: 'staff-1',
+    fullName: 'موظف استقبال',
+    phone: '+249911111111',
+    roles: ['RECEPTIONIST'],
+    permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'subscription.sell'] }],
+  });
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+      status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+      homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+      balance: '0.00', balanceCurrency: 'SDG',
+      subscriptions: [{ id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: 'ACTIVE', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }],
+      createdAt: '2026-01-01T00:00:00.000Z',
+    }) });
+  });
+  await page.route('**/plans**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await expect(page.getByText('بيع اشتراك / تجديد')).toBeVisible();
+  await expect(page.getByLabel('سعر البيع بعد الخصم (اختياري)')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'إلغاء الاشتراك' })).toHaveCount(0);
+});
+
+
+test('React subscription sale retries a failed profile refresh without posting a second sale', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell'] }],
+  });
+  let detailReads = 0;
+  let salePosts = 0;
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      detailReads += 1;
+      if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary profile read failure' }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: '1000.00', balanceCurrency: 'SDG',
+        subscriptions: salePosts ? [{ id: 'sub-new', planName: 'اشتراك شهري', startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }] : [],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/plans**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([{ id: 'plan-1', name: 'اشتراك شهري', durationDays: 30, sessions: null, isActive: true, priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } }]),
+  }));
+  await page.route('**/subscriptions', async (route) => {
+    salePosts += 1;
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+      id: 'sub-new', memberId: 'member-1', planId: 'plan-1', soldAtBranchId: 'branch-1',
+      startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE',
+      listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
+      allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
+      balance: '1000.00', balanceCurrency: 'SDG',
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByLabel('الخطة').selectOption('plan-1');
+  await page.getByRole('button', { name: 'تأكيد البيع' }).click();
+  await expect(page.getByText(/تم تسجيل البيع، لكن تعذر تحديث ملف العضو/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إعادة تحديث ملف العضو' })).toBeVisible();
+  expect(salePosts).toBe(1);
+
+  await page.getByRole('button', { name: 'إعادة تحديث ملف العضو' }).click();
+  await expect(page.getByRole('article').filter({ hasText: 'اشتراك شهري' })).toHaveCount(1);
+  expect(salePosts).toBe(1);
 });

@@ -133,6 +133,7 @@ export class MembersService {
         endDate: fromDbDate(s.endDate),
         state: subscriptionState(s, today),
         price: fmt(s.price),
+        currency: s.currency,
         access: s.access,
         remainingSessions: s.remainingSessions,
       })),

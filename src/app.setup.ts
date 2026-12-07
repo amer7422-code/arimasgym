@@ -42,6 +42,8 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
   });
   // Staff web console: static files, same origin as the API.
   express.useStaticAssets(join(__dirname, '..', 'admin'), { prefix: '/admin/', index: 'index.html' });
+  // Isolated React preview; it never replaces or mutates the legacy staff console.
+  express.useStaticAssets(join(__dirname, '..', 'admin-v2'), { prefix: '/admin-v2/', index: 'index.html' });
   // The site root has no page of its own: send visitors to the staff console.
   express.use((req: { method: string; path: string }, res: { redirect(status: number, url: string): void }, next: () => void) => {
     if ((req.method === 'GET' || req.method === 'HEAD') && req.path === '/') {

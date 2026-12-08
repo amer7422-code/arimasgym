@@ -25,7 +25,7 @@ undefined
 - UI-06 Leads: Draft PR #108; CI run 518 passed. Legacy tab remains active.
 - UI-07 Cash & payments: Draft PR #109; CI run 544 passed. Legacy tab remains active.
 - UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active; invoice issuance and credit-note issuance are not exposed without approved backend write contracts.
-- UI-09 Audit log: Draft PR #111; CI run 560 passed, merge-sync CI pending. Legacy tab remains active.
+- UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
 - UI-10 Reports: Draft PR #112; latest CI pending.
 - UI-11 Member import: Draft PR #113; latest CI pending.
 - UI-12 Administration: Draft PR #114; latest CI pending.

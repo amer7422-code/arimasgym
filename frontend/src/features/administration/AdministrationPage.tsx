@@ -145,10 +145,10 @@ export default function AdministrationPage({ isArabic }: Props) {
     if (!schedule) return;
     const intervals: { weekday: number; opens: string; closes: string }[] = [];
     for (let day = 0; day < 7; day += 1) {
-      for (const part of hours[day].split(',').map((item) => item.trim()).filter(Boolean)) {
+      for (const part of (hours[day] ?? '').split(',').map((item) => item.trim()).filter(Boolean)) {
         const match = /^(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/.exec(part);
         if (!match) { setError(`${weekdays[day]}: ${isArabic ? 'اكتب الفترة بصيغة 06:00-14:00' : 'Use HH:MM-HH:MM intervals'}`); return; }
-        intervals.push({ weekday: day, opens: match[1], closes: match[2] });
+        intervals.push({ weekday: day, opens: match[1] ?? '', closes: match[2] ?? '' });
       }
     }
     await action(async () => {
@@ -218,7 +218,7 @@ export default function AdministrationPage({ isArabic }: Props) {
     });
   }
 
-  async function saveBranchPrice(plan: Plan, branch: BranchRow) {
+  async function saveBranchPrice(plan: Plan, branch: Branch) {
     const key = `${plan.id}:${branch.id}`;
     const value = (priceDrafts[key] ?? plan.branchPrices?.find((item) => item.branchId === branch.id)?.price ?? '').trim();
     await action(async () => {

@@ -68,7 +68,8 @@ describe('audit and mutation atomicity (e2e)', () => {
     expect(await prisma.user.count({ where: { phone: '+249911000001' } })).toBe(0);
   });
 
-  it('rolls back member creation when the audit write fails', async () => {
+  it('rolls back member creation and its outbox event when the audit write fails', async () => {
+    const beforeEvents = await prisma.outboxEvent.count({ where: { eventType: 'member.created' } });
     await expectAuditFailureRollback(async () => {
       const response = await as().post('/members', {
         fullName: 'Rollback Member',
@@ -78,6 +79,7 @@ describe('audit and mutation atomicity (e2e)', () => {
       expect(response.status).toBe(500);
     });
     expect(await prisma.member.count({ where: { phone: '+249912000001' } })).toBe(0);
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'member.created' } })).toBe(beforeEvents);
   });
 
   it('rolls back plan creation when the audit write fails', async () => {

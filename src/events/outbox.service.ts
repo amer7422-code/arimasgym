@@ -48,7 +48,7 @@ export class OutboxService {
     if (!input.aggregateId) throw new Error('aggregateId is required');
     if (input.currency && !/^[A-Z]{3}$/.test(input.currency)) throw new Error('currency must be an ISO 4217 code');
     assertSafePayload(input.payload);
-    await tx.$executeRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', input.aggregateType + ':' + input.aggregateId);
+    await tx.$queryRawUnsafe('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', input.aggregateType + ':' + input.aggregateId);
     const latest = await tx.outboxEvent.findFirst({
       where: { aggregateType: input.aggregateType, aggregateId: input.aggregateId },
       orderBy: { aggregateVersion: 'desc' }, select: { aggregateVersion: true },

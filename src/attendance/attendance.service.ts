@@ -7,6 +7,7 @@ import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../com
 import { fmt } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
+import { OutboxService } from '../events/outbox.service';
 import { BranchScheduleService } from '../org/branch-schedule.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
@@ -46,6 +47,7 @@ export class AttendanceService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly schedule: BranchScheduleService,
+    private readonly outbox: OutboxService,
     @Inject(APP_ENV) env: AppEnv,
   ) {
     this.qrKey = deriveQrKey(env.jwtAccessSecret);
@@ -65,10 +67,17 @@ export class AttendanceService {
     const method: CheckInMethod = req.qrToken ? 'QR' : 'MANUAL';
 
     return this.prisma.$transaction(async (tx) => {
-      const record = (memberId: string | null, result: 'ALLOWED' | 'DENIED', reason: AccessReason, subscriptionId?: string | null) =>
-        tx.accessDecision.create({
+      const record = async (memberId: string | null, result: 'ALLOWED' | 'DENIED', reason: AccessReason, subscriptionId?: string | null) => {
+        const decision = await tx.accessDecision.create({
           data: { branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, method, result, reason, recordedById: staff.userId },
         });
+        await this.outbox.append(tx, {
+          eventType: 'operations.access_decision.recorded', aggregateType: 'access_decision', aggregateId: decision.id,
+          branchId: branch.id,
+          payload: { decisionId: decision.id, branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, result, reason, method },
+        });
+        return decision;
+      };
 
       let memberId: string | null = null;
       if (req.qrToken) {

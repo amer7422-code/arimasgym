@@ -1278,3 +1278,65 @@ test('legacy dashboard guides TRAINER with member.read only to the React dashboa
   await expect(dashboardLink).toBeVisible();
   await expect(dashboardLink).toHaveAttribute('href', '/admin-v2/');
 });
+
+test('React leads workspace creates enquiries, records follow-ups and converts with scoped permissions', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['lead.manage', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['lead.manage', 'member.write'] }],
+  });
+  let lead = {
+    id: 'lead-1', fullName: 'سارة محمد', phone: '+249911122233',
+    source: 'Instagram', status: 'NEW', nextFollowUpAt: null,
+  };
+  const requests = [];
+  await page.route('**/leads**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body: request.postDataJSON() });
+    if (url.pathname === '/leads' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [lead], total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/leads' && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      lead = { ...lead, fullName: body.fullName, phone: body.phone, source: body.source, nextFollowUpAt: body.nextFollowUpAt ?? null };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(lead) });
+    }
+    if (url.pathname === '/leads/lead-1/follow-ups' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'follow-up-1', note: request.postDataJSON().note }) });
+    }
+    if (url.pathname === '/leads/lead-1/convert' && request.method() === 'POST') {
+      lead = { ...lead, status: 'CONVERTED' };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'member-1', memberNo: 1201 }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await expect(page.getByText('سارة محمد')).toBeVisible();
+  await page.getByRole('button', { name: 'مستحقة المتابعة' }).click();
+  await expect.poll(() => requests.some((item) => item.path === '/leads' && item.query.includes('due=true'))).toBe(true);
+
+  await page.getByLabel('الاسم').fill('سارة محمد');
+  await page.getByLabel('الهاتف').fill('+249911122233');
+  await page.getByLabel('المصدر').fill('Instagram');
+  await page.getByRole('button', { name: 'حفظ الاستفسار' }).click();
+  await expect(page.getByRole('status')).toContainText('تم تسجيل الاستفسار بنجاح');
+  expect(requests.find((item) => item.method === 'POST' && item.path === '/leads').body).toMatchObject({
+    fullName: 'سارة محمد', phone: '+249911122233', source: 'Instagram', branchId: 'branch-1',
+  });
+
+  await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
+  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل وتحديد موعد زيارة');
+  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
+  expect(requests.find((item) => item.path === '/leads/lead-1/follow-ups').body).toEqual({ note: 'تم التواصل وتحديد موعد زيارة' });
+
+  await page.getByRole('button', { name: 'تحويل إلى عضو' }).click();
+  await expect(page.getByRole('status')).toContainText('1201');
+  expect(requests.find((item) => item.path === '/leads/lead-1/convert').method).toBe('POST');
+  await expect(page.getByText('أصبح عضواً')).toBeVisible();
+});

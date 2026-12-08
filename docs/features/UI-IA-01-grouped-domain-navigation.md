@@ -43,5 +43,5 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - [x] Empty groups are hidden for roles with no permitted destinations.
 - [x] Group collapse/expand exposes `aria-expanded` and `aria-controls`.
 - [x] Workspace links remain independently permission-filtered.
-- [x] A browser test covers collapse/expand and destination visibility.
+- [x] Browser tests cover collapse/expand, destination visibility, active-group auto-expansion and empty-group hiding for KIOSK.
 - [ ] Full CI and existing Playwright permission/branch/RTL/LTR regression pass on the PR head.

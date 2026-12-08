@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, UserRoundPlus, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -47,6 +47,9 @@ function localDateTime(value: string): string | null {
 export default function LeadsPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const canConvert = auth.hasPermission('member.write');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [dueOnly, setDueOnly] = useState(false);
@@ -106,22 +109,27 @@ export default function LeadsPage({ isArabic }: Props) {
       setListError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
       return;
     }
+    const version = ++requestVersion.current;
     setLoading(true);
     setListError(null);
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
       if (due) params.set('due', 'true');
       const result = await apiRequest<LeadPageResponse>(`/leads?${params.toString()}`);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
       setPage(result.page);
     } catch (error) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setListError(messageFor(error, isArabic ? 'تعذر تحميل العملاء المحتملين.' : 'Could not load leads.'));
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
   }, [branchId, dueOnly, isArabic]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    requestVersion.current += 1;
     setData(null);
     setPage(1);
     setFollowUpLead(null);

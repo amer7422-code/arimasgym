@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, LoaderCircle, Printer, RefreshCw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -27,6 +27,10 @@ const errorText = (error: unknown, fallback: string) => error instanceof ApiErro
 export default function InvoicesPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const listRequestVersion = useRef(0);
+  const detailRequestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [data, setData] = useState<Page<InvoiceListItem> | null>(null);
   const [page, setPage] = useState(1);
@@ -71,28 +75,38 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   const load = useCallback(async (nextPage = 1) => {
     if (!branchId) return;
+    const version = ++listRequestVersion.current;
     setLoading(true); setError(null);
     try {
       const result = await apiRequest<Page<InvoiceListItem>>(`/invoices?branchId=${encodeURIComponent(branchId)}&page=${nextPage}&pageSize=50`);
+      if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setData(result); setPage(result.page);
     } catch (e) {
+      if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.'));
-    } finally { setLoading(false); }
+    } finally { if (version === listRequestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    listRequestVersion.current += 1;
+    detailRequestVersion.current += 1;
     setData(null); setInvoice(null); setPage(1);
     void load(1);
   }, [branchId, load]);
 
   async function showInvoice(id: string) {
+    const version = ++detailRequestVersion.current;
+    const requestedBranch = branchId;
     setDetailLoading(true); setError(null);
     try {
       const result = await apiRequest<InvoiceDetail>(`/invoices/${id}`);
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setInvoice(result);
     } catch (e) {
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل الفاتورة.' : 'Could not load invoice details.'));
-    } finally { setDetailLoading(false); }
+    } finally { if (version === detailRequestVersion.current && activeBranch.current === requestedBranch) setDetailLoading(false); }
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;

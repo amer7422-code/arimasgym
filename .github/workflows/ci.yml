@@ -67,8 +67,8 @@ jobs:
       - run: npm run test:e2e
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Check dashboard JavaScript syntax
-        run: node --check admin/app.js
+      - name: Check React dashboard JavaScript syntax
+        run: for file in admin-v2/assets/*.js; do node --check "$file"; done
       - name: Run dashboard browser tests
         run: npm run test:ui
 

@@ -38,10 +38,10 @@
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
 | AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI run 563 passed. Legacy remains active |
-| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
-| REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
-| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
-| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
+| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
+| REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
+| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
+| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
 
 | ORG-001 | Branch administration | `branch.manage` | `GET /branches?includeInactive=true`, `POST /branches`, `PATCH /branches/:id` | Branch code/name/currency/timezone on create; name/address/phone/status on update | Owner-only create/edit and confirmation before deactivation; backend validates immutable currency/timezone | React UI-12 in Draft PR #114; CI pending. Legacy remains active |
 | ORG-002 | Branch hours and closures | `branch.manage` | `GET /branches/:id/schedule`, `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` | Weekly intervals and closure date ranges/reasons | Server validates intervals, branch scope and closure range | React UI-12 in Draft PR #114; CI pending. Legacy remains active |
@@ -62,7 +62,7 @@
 - UI-07 Cash & payments: Draft PR #109; CI run 544 passed. Legacy tab remains active.
 - UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active. Issuance and credit-note issuance remain unavailable without approved backend write contracts.
 - UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
-- UI-10 Reports: Draft PR #112; CI pending.
+- UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
 - UI-11 Member import: Draft PR #113; CI pending.
 - UI-12 Administration: Draft PR #114; CI pending.
 - No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.

@@ -13,6 +13,7 @@ import {
   Menu,
   ShieldCheck,
   ScanLine,
+  ScrollText,
   Users,
   Wallet,
   X,
@@ -26,6 +27,7 @@ import MembersPage from './features/members/MembersPage';
 import LeadsPage from './features/leads/LeadsPage';
 import CashPage from './features/cash/CashPage';
 import InvoicesPage from './features/invoices/InvoicesPage';
+import AuditPage from './features/audit/AuditPage';
 
 function App() {
   return (
@@ -249,7 +251,7 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices'>('home');
+  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit'>('home');
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
@@ -257,11 +259,13 @@ function DashboardShell() {
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
+  const canOpenAudit = auth.hasPermission('audit.read');
   const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
   const showingLeads = activeSection === 'leads' && canOpenLeads;
   const showingCash = activeSection === 'cash' && canOpenCash;
   const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
+  const showingAudit = activeSection === 'audit' && canOpenAudit;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -275,13 +279,14 @@ function DashboardShell() {
     if (activeSection === 'leads' && !canOpenLeads) setActiveSection('home');
     if (activeSection === 'cash' && !canOpenCash) setActiveSection('home');
     if (activeSection === 'invoices' && !canOpenInvoices) setActiveSection('home');
-  }, [activeSection, canOpenReception, canOpenMembers, canOpenLeads, canOpenCash, canOpenInvoices]);
+    if (activeSection === 'audit' && !canOpenAudit) setActiveSection('home');
+  }, [activeSection, canOpenReception, canOpenMembers, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit]);
 
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
-  function navigate(section: 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices') {
+  function navigate(section: 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit') {
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }
@@ -311,6 +316,12 @@ function DashboardShell() {
               <button aria-current={activeSection === 'members' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'members' ? 'nav-item-active' : ''}`} onClick={() => navigate('members')} type="button">
                 <Users className="h-5 w-5" aria-hidden="true" />
                 {isArabic ? 'الأعضاء' : 'Members'}
+              </button>
+            )}
+            {canOpenAudit && (
+              <button aria-current={activeSection === 'audit' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'audit' ? 'nav-item-active' : ''}`} onClick={() => navigate('audit')} type="button">
+                <ScrollText className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'سجل التدقيق' : 'Audit log'}
               </button>
             )}
             {canOpenInvoices && (
@@ -344,7 +355,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -375,6 +386,8 @@ function DashboardShell() {
             <CashPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingInvoices ? (
             <InvoicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingAudit ? (
+            <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (
             <>
               <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

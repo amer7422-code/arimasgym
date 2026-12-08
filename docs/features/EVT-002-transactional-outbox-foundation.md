@@ -9,7 +9,7 @@
 - Append requires the source Prisma transaction and allocates aggregate versions under a transaction-scoped advisory lock.
 - Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, lease recovery, acknowledgement, bounded retry with jitter, dead-letter and event-ID-preserving replay.
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
-- Initial producers: `identity.staff.created`, `identity.staff.assignments_changed`, `member.created`, `member.updated`, `member.transferred`, `crm.lead.converted`.
+- Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, invoice issued, credit note issued, cash session closed and access decision recorded.
 - No HTTP replay endpoint, scheduler, provider, queue, notification UI or external consumer is enabled.
 
 ## Guarantees and boundaries
@@ -24,11 +24,11 @@
 
 ## Remaining gates
 
-1. Integrate remaining approved producers (subscription lifecycle, finance, attendance and remaining organization changes).
+1. Complete remaining organization events and emit allocation-level events for automatic allocation releases performed during credit-note processing.
 2. Add a supervised dispatcher process and operational metrics/alerts.
 3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
 4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.
 5. Define retention/cleanup and production runbook.
-6. Add PostgreSQL integration tests for concurrent claims, lease expiry, rollback atomicity, retry exhaustion, replay and consumer deduplication.
+6. Add PostgreSQL integration tests for concurrent claims, lease expiry, retry exhaustion, replay and consumer deduplication; add producer assertions for every event family.
 
 Until those gates pass, this foundation is not a production notification or automation delivery service.

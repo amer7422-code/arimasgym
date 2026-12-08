@@ -92,7 +92,6 @@ frontend/
   tsconfig.json
   tailwind.config.ts
   postcss.config.js
-admin/                 # canonical /admin/ route is now served by React; legacy source removed
 admin-v2/              # generated React build output; canonical URL is /admin/; not hand-edited
 ```
 

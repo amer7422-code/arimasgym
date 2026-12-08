@@ -130,6 +130,13 @@ enum AccountType {
   EXPENSE
 }
 
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  DELIVERED
+  DEAD_LETTER
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -735,4 +742,55 @@ model AuditLog {
   @@index([entity, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+
+// ---------- Domain event delivery (EVT-002) ----------
+
+// Durable integration events are written in the source business transaction.
+// No FK to aggregate rows: retained events must survive source cleanup.
+model OutboxEvent {
+  id               String       @id @default(uuid()) @db.Uuid
+  eventType        String       @map("event_type") @db.VarChar(160)
+  schemaVersion    Int          @default(1) @map("schema_version")
+  occurredAt       DateTime     @map("occurred_at") @db.Timestamptz(6)
+  aggregateType    String       @map("aggregate_type") @db.VarChar(80)
+  aggregateId      String       @map("aggregate_id") @db.Uuid
+  aggregateVersion Int          @map("aggregate_version")
+  branchId         String?      @map("branch_id") @db.Uuid
+  actorUserId      String?      @map("actor_user_id") @db.Uuid
+  actorRoles       String[]     @default([]) @map("actor_roles")
+  correlationId    String?      @map("correlation_id") @db.VarChar(64)
+  causationId      String?      @map("causation_id") @db.VarChar(128)
+  currency         String?      @db.Char(3)
+  payload          Json
+  status           OutboxStatus @default(PENDING)
+  attempts         Int          @default(0)
+  replayCount      Int          @default(0) @map("replay_count")
+  availableAt      DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  lockedAt         DateTime?    @map("locked_at") @db.Timestamptz(6)
+  lockedBy         String?      @map("locked_by") @db.VarChar(120)
+  deliveredAt      DateTime?    @map("delivered_at") @db.Timestamptz(6)
+  lastError        String?      @map("last_error") @db.VarChar(1000)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  inboxEntries ConsumerInbox[]
+
+  @@unique([aggregateType, aggregateId, aggregateVersion], map: "outbox_events_aggregate_version_key")
+  @@index([status, availableAt, createdAt], map: "outbox_events_dispatch_idx")
+  @@index([branchId, createdAt], map: "outbox_events_branch_created_idx")
+  @@map("outbox_events")
+}
+
+model ConsumerInbox {
+  id           String      @id @default(uuid()) @db.Uuid
+  consumerName String      @map("consumer_name") @db.VarChar(120)
+  eventId      String      @map("event_id") @db.Uuid
+  processedAt  DateTime    @default(now()) @map("processed_at") @db.Timestamptz(6)
+
+  event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "consumer_inbox_event_fkey")
+
+  @@unique([consumerName, eventId], map: "consumer_inbox_consumer_event_key")
+  @@index([eventId], map: "consumer_inbox_event_idx")
+  @@map("consumer_inbox")
 }

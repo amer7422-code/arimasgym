@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
@@ -15,6 +16,7 @@ export class LeadsService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly members: MembersService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async create(staff: StaffContext, dto: CreateLeadDto): Promise<LeadResponse> {
@@ -122,6 +124,10 @@ export class LeadsService {
       });
       if (closed.count !== 1) throw new ConflictException('Lead is already converted');
       await this.audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: id, branchId: lead.branchId, data: { memberId: created.id } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'crm.lead.converted', aggregateType: 'lead', aggregateId: id,
+        branchId: lead.branchId, payload: { leadId: id, memberId: created.id, branchId: lead.branchId },
+      });
       return created;
     }).catch((error: unknown) => {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {

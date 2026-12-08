@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, toDbDate } from '../common/dates';
 import { fmt, ZERO } from '../common/money';
@@ -29,6 +30,7 @@ export class InvoicesService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async issueSubscriptionInvoice(
@@ -97,6 +99,11 @@ export class InvoicesService {
       branchId: input.branchId,
       data: { invoiceNo, memberId: input.memberId, subscriptionId: input.subscriptionId, total: fmt(input.price), currency: input.currency },
     }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.invoice.issued', aggregateType: 'invoice', aggregateId: invoice.id,
+      branchId: input.branchId, currency: input.currency,
+      payload: { invoiceId: invoice.id, invoiceNo, memberId: input.memberId, branchId: input.branchId, total: fmt(input.price), currency: input.currency },
+    });
     return invoice;
   }
 
@@ -186,6 +193,13 @@ export class InvoicesService {
         branchId: payment.branchId,
         data: { allocations: created.map((row) => ({ invoiceId: row.invoiceId, amount: fmt(row.amount) })), unallocated: fmt(remaining), currency: payment.currency },
       }, tx);
+      for (const row of created) {
+        await this.outbox.append(tx, {
+          eventType: 'finance.payment.allocation_created', aggregateType: 'payment', aggregateId: paymentId,
+          branchId: payment.branchId, currency: payment.currency,
+          payload: { allocationId: row.id, paymentId, invoiceId: row.invoiceId, amount: fmt(row.amount), currency: payment.currency },
+        });
+      }
     }
     return { allocations: created.map((row) => ({ id: row.id, invoiceId: row.invoiceId, amount: fmt(row.amount) })), unallocatedAmount: fmt(remaining), currency: payment.currency };
   }
@@ -212,6 +226,11 @@ export class InvoicesService {
         branchId: allocation.payment.branchId,
         data: { paymentId: allocation.paymentId, invoiceId: allocation.invoiceId, amount: fmt(allocation.amount) },
       }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'finance.payment.allocation_reversed', aggregateType: 'payment', aggregateId: allocation.paymentId,
+        branchId: allocation.payment.branchId, currency: allocation.payment.currency,
+        payload: { allocationId, paymentId: allocation.paymentId, invoiceId: allocation.invoiceId, amount: fmt(allocation.amount), currency: allocation.payment.currency },
+      });
       return { id: reversed.id, paymentId: reversed.paymentId, invoiceId: reversed.invoiceId, amount: fmt(reversed.amount), reversedAt: reversed.reversedAt };
     });
   }
@@ -281,6 +300,11 @@ export class InvoicesService {
       branchId: fresh.invoice.branchId,
       data: { creditNoteNo, invoiceId: fresh.invoiceId, subscriptionId: input.subscriptionId, amount: fmt(amount), reason: input.reason },
     }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.credit_note.issued', aggregateType: 'credit_note', aggregateId: note.id,
+      branchId: fresh.invoice.branchId, currency: fresh.invoice.currency,
+      payload: { creditNoteId: note.id, invoiceId: fresh.invoiceId, total: fmt(amount), currency: fresh.invoice.currency },
+    });
     return { id: note.id, creditNoteNo, invoiceId: fresh.invoiceId, amount: fmt(amount), currency: fresh.invoice.currency };
   }
 

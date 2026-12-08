@@ -256,6 +256,11 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post(`/leads/${lead.body.id}/follow-ups`, { note: 'اتصلت، سيأتي غداً' }).expect(201);
       const converted = await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(201);
       expect(converted.body.phone).toBe('+249913000001');
+      const conversionEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'crm.lead.converted', aggregateId: lead.body.id },
+      });
+      expect(conversionEvent.branchId).toBe(ids.b1);
+      expect(conversionEvent.payload).toMatchObject({ leadId: lead.body.id, memberId: converted.body.id, branchId: ids.b1 });
       await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(409);
       const leads = await as(tok.rec2).get('/leads').expect(200);
       expect(leads.body.items).toHaveLength(0);
@@ -299,6 +304,14 @@ describe('gym operations (e2e)', () => {
        expect(issued.body.items).toHaveLength(1);
       expect(issued.body.items[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
       ids.invoice1 = issued.body.items[0].id;
+      const saleEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.subscription.sold', aggregateId: ids.sub1 },
+      });
+      expect(saleEvent.payload).toMatchObject({ subscriptionId: ids.sub1, memberId: ids.m1, branchId: ids.b1, invoiceId: ids.invoice1, amount: '15000.00', currency: 'SDG' });
+      const invoiceEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.invoice.issued', aggregateId: ids.invoice1 },
+      });
+      expect(invoiceEvent.payload).toMatchObject({ invoiceId: ids.invoice1, memberId: ids.m1, branchId: ids.b1, total: '15000.00', currency: 'SDG' });
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
       await expect(prisma.$executeRawUnsafe(`UPDATE invoices SET total = total WHERE id = '${ids.invoice1}'`)).rejects.toThrow(/immutable/);
       const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
@@ -386,6 +399,14 @@ describe('gym operations (e2e)', () => {
       expect((await prisma.subscription.findUniqueOrThrow({ where: { id: frozenSale.body.id } })).status).toBe('FROZEN');
       await as(tok.manager).post(`/subscriptions/${future.id}/cancel`, { reason: 'cleanup legacy overlap' }).expect(200);
       const unfrozen = await as(tok.rec1).post(`/subscriptions/${frozenSale.body.id}/unfreeze`).expect(200);
+      const freezeEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.subscription.frozen', aggregateId: frozenSale.body.id },
+      });
+      expect(freezeEvent.payload).toMatchObject({ subscriptionId: frozenSale.body.id, memberId: frozenMember.body.id, branchId: ids.b1 });
+      const unfreezeEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.subscription.unfrozen', aggregateId: frozenSale.body.id },
+      });
+      expect(unfreezeEvent.payload).toMatchObject({ subscriptionId: frozenSale.body.id, memberId: frozenMember.body.id, branchId: ids.b1 });
       expect(unfrozen.body.endDate).toBe(addDays(frozenSale.body.endDate, 1));
       const afterUnfreeze = await as(tok.rec1).post('/subscriptions', {
         memberId: frozenMember.body.id,
@@ -449,6 +470,14 @@ describe('gym operations (e2e)', () => {
       expect(paid.body).toMatchObject({ receiptNo: 'KRT1-000001', amount: '15000.00', memberBalance: '0.00', unallocatedAmount: '0.00' });
       expect(paid.body.allocations).toEqual([expect.objectContaining({ invoiceId: ids.invoice1, amount: '15000.00' })]);
       ids.pay1 = paid.body.id;
+      const paymentEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.collected', aggregateId: ids.pay1 },
+      });
+      expect(paymentEvent.payload).toMatchObject({ paymentId: ids.pay1, memberId: ids.m1, branchId: ids.b1, amount: '15000.00', currency: 'SDG', method: 'CASH' });
+      const allocationEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.allocation_created', aggregateId: ids.pay1 },
+      });
+      expect(allocationEvent.payload).toMatchObject({ paymentId: ids.pay1, invoiceId: ids.invoice1, amount: '15000.00', currency: 'SDG' });
       await as(tok.rec1).post('/payments', pay, key).expect(201);
       expect(await prisma.payment.count({ where: { memberId: ids.m1 } })).toBe(1);
       const card = await as(tok.manager).post('/payments', { memberId: ids.m2, branchId: ids.b1, amount: '10000.00', method: 'CARD' }, idem()).expect(201);
@@ -462,6 +491,10 @@ describe('gym operations (e2e)', () => {
     it('allows a paid member at the home branch, then treats a quick repeat as a duplicate', async () => {
       const ok = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberNo: Number(ids.m1No) }).expect(201);
       expect(ok.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: { id: ids.m1 } });
+      const accessEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'operations.access_decision.recorded', aggregateId: ok.body.decisionId },
+      });
+      expect(accessEvent.payload).toMatchObject({ decisionId: ok.body.decisionId, branchId: ids.b1, memberId: ids.m1, result: 'ALLOWED', reason: 'OK' });
       const dup = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1 }).expect(201);
       expect(dup.body.reason).toBe('DUPLICATE_RECENT');
       const firstPage = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=1`).expect(200);
@@ -610,11 +643,23 @@ describe('gym operations (e2e)', () => {
       const invoice = await as(tok.manager).get(`/invoices/${ids.invoice1}`).expect(200);
       expect(invoice.body.creditNotes).toHaveLength(1);
       expect(invoice.body.creditNotes[0]).toMatchObject({ total: '15000.00' });
+      const creditNoteEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.credit_note.issued', aggregateId: invoice.body.creditNotes[0].id },
+      });
+      expect(creditNoteEvent.payload).toMatchObject({ creditNoteId: invoice.body.creditNotes[0].id, invoiceId: ids.invoice1, total: '15000.00', currency: 'SDG' });
       await expect(prisma.$executeRawUnsafe(`UPDATE credit_notes SET reason = reason WHERE id = '${invoice.body.creditNotes[0].id}'`)).rejects.toThrow(/immutable/);
       expect(invoice.body.allocations).toHaveLength(0);
       const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
       expect(payment.body.allocations).toHaveLength(0);
       const refund = await as(tok.accountant).post(`/payments/${ids.pay1}/refund`, { amount: '5000.00', reason: 'تعويض بعد الإلغاء' }, idem()).expect(201);
+      const refundEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.refunded', aggregateId: ids.pay1 },
+      });
+      expect(refundEvent.payload).toMatchObject({ refundPaymentId: refund.body.id, originalPaymentId: ids.pay1, memberId: ids.m1, branchId: ids.b1, amount: '5000.00', currency: 'SDG' });
+      const cancellationEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.subscription.cancelled', aggregateId: ids.sub1 },
+      });
+      expect(cancellationEvent.payload).toMatchObject({ subscriptionId: ids.sub1, memberId: ids.m1, branchId: ids.b1 });
       expect(refund.body).toMatchObject({ kind: 'REFUND', amount: '5000.00', receiptNo: 'KRT1-000003', memberBalance: '-10000.00' });
       await as(tok.manager).post(`/subscriptions/${ids.sub1}/cancel`, { reason: 'again' }).expect(409);
       const statement = await as(tok.rec1).get(`/members/${ids.m1}/statement`).expect(200);
@@ -625,6 +670,10 @@ describe('gym operations (e2e)', () => {
       // float 1000 + cash 15000 - refund 5000 = 11000 expected; 10900 counted.
       const closed = await as(tok.rec1).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '10900.00' }).expect(200);
       expect(closed.body).toMatchObject({ isOpen: false, expectedCash: '11000.00', countedCash: '10900.00', difference: '-100.00' });
+      const closeEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.cash_session.closed', aggregateId: ids.session1 },
+      });
+      expect(closeEvent.payload).toMatchObject({ cashSessionId: ids.session1, branchId: ids.b1, countedCash: '10900.00', expectedCash: '11000.00', difference: '-100.00', currency: 'SDG' });
       await as(tok.rec1).post(`/cash-sessions/${ids.session1}/close`, { countedCash: '1.00' }).expect(409);
     });
 

@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../src/audit/audit.service';
+import { OutboxService } from '../src/events/outbox.service';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
@@ -21,6 +22,7 @@ describe('audit and mutation atomicity (e2e)', () => {
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
     post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
     patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
   });
 
   async function expectAuditFailureRollback(action: () => Promise<unknown>) {
@@ -68,7 +70,8 @@ describe('audit and mutation atomicity (e2e)', () => {
     expect(await prisma.user.count({ where: { phone: '+249911000001' } })).toBe(0);
   });
 
-  it('rolls back member creation when the audit write fails', async () => {
+  it('rolls back member creation and its outbox event when the audit write fails', async () => {
+    const beforeEvents = await prisma.outboxEvent.count({ where: { eventType: 'member.created' } });
     await expectAuditFailureRollback(async () => {
       const response = await as().post('/members', {
         fullName: 'Rollback Member',
@@ -78,6 +81,69 @@ describe('audit and mutation atomicity (e2e)', () => {
       expect(response.status).toBe(500);
     });
     expect(await prisma.member.count({ where: { phone: '+249912000001' } })).toBe(0);
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'member.created' } })).toBe(beforeEvents);
+  });
+
+  it('writes the member event and audit row in the same successful transaction', async () => {
+    const response = await as().post('/members', {
+      fullName: 'Outbox Atomicity', phone: '+249912000099', homeBranchId: branchId,
+    }).expect(201);
+    const event = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'member.created', aggregateId: response.body.id },
+    });
+    expect(event.aggregateVersion).toBe(1);
+    expect(event.branchId).toBe(branchId);
+    expect(event.payload).toMatchObject({ memberId: response.body.id, branchId });
+    expect(event.status).toBe('PENDING');
+    const auditRow = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'MEMBER_CREATED', entityId: response.body.id },
+    });
+    expect(auditRow.branchId).toBe(branchId);
+  });
+
+  it('claims events with a fenced lease and processes a consumer only once', async () => {
+    const member = await as().post('/members', {
+      fullName: 'Outbox Delivery Test', phone: '+249912000098', homeBranchId: branchId,
+    }).expect(201);
+    const event = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'member.created', aggregateId: member.body.id },
+    });
+    const outbox = app.get(OutboxService);
+    const claimed = await outbox.claimBatch('e2e-worker', 100, 30);
+    const claim = claimed.find((item) => item.id === event.id);
+    expect(claim?.leaseToken).toMatch(/^e2e-worker:/);
+    expect(await outbox.markDelivered(event.id, claim!.leaseToken)).toBe(true);
+    expect(await outbox.markDelivered(event.id, claim!.leaseToken)).toBe(false);
+
+    let handled = 0;
+    const first = await outbox.processOnce('e2e.projection', event.id, async () => ++handled);
+    const duplicate = await outbox.processOnce('e2e.projection', event.id, async () => ++handled);
+    expect(first).toMatchObject({ duplicate: false, result: 1 });
+    expect(duplicate).toEqual({ duplicate: true });
+    expect(handled).toBe(1);
+  });
+
+  it('persists staff creation and assignment-change events with their audit transactions', async () => {
+    const created = await as().post('/staff', {
+      fullName: 'Outbox Staff', phone: '+249912000097', password: 'Temporary-Event-123',
+      assignments: [{ role: 'RECEPTIONIST', branchId }],
+    }).expect(201);
+    const createdEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'identity.staff.created', aggregateId: created.body.id },
+    });
+    expect(createdEvent.payload).toMatchObject({ userId: created.body.id, branchIds: [branchId] });
+
+    await as().put(`/staff/${created.body.id}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId }],
+    }).expect(200);
+    const changedEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'identity.staff.assignments_changed', aggregateId: created.body.id },
+    });
+    expect(changedEvent.payload).toMatchObject({
+      userId: created.body.id,
+      addedAssignments: [{ role: 'TRAINER', branchId }],
+      removedAssignments: [{ role: 'RECEPTIONIST', branchId }],
+    });
   });
 
   it('rolls back plan creation when the audit write fails', async () => {

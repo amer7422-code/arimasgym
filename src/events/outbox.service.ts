@@ -1,0 +1,153 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma, type OutboxStatus } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { currentStore } from '../common/request-context';
+import { PrismaService } from '../prisma/prisma.service';
+
+type Db = Prisma.TransactionClient;
+export interface DomainEventInput {
+  eventType: string;
+  aggregateType: string;
+  aggregateId: string;
+  branchId?: string | null;
+  currency?: string | null;
+  causationId?: string | null;
+  payload: Prisma.InputJsonObject;
+}
+export interface ClaimedOutboxEvent {
+  id: string; eventType: string; schemaVersion: number; occurredAt: Date;
+  aggregateType: string; aggregateId: string; aggregateVersion: number;
+  branchId: string | null; currency: string | null; payload: Prisma.JsonValue; attempts: number; leaseToken: string;
+}
+const MAX_ATTEMPTS = 8;
+const MAX_BATCH_SIZE = 100;
+const MAX_LEASE_SECONDS = 300;
+const SENSITIVE_KEY = /(password|passphrase|otp|access.?token|refresh.?token|token.?hash|authorization|secret|credential|phone|full.?name|birth.?date|emergency.?contact|email)/i;
+
+function assertSafePayload(value: unknown, path = 'payload'): void {
+  if (Array.isArray(value)) { value.forEach((item, index) => assertSafePayload(item, path + '[' + index + ']')); return; }
+  if (!value || typeof value !== 'object' || value instanceof Date) return;
+  for (const [key, nested] of Object.entries(value)) {
+    if (SENSITIVE_KEY.test(key)) throw new Error('Sensitive event field is prohibited: ' + path + '.' + key);
+    assertSafePayload(nested, path + '.' + key);
+  }
+}
+function retryDelayMs(attempt: number): number {
+  const base = Math.min(60_000 * 2 ** Math.max(0, attempt - 1), 60 * 60_000);
+  return Math.round(base * (0.8 + Math.random() * 0.4));
+}
+
+@Injectable()
+export class OutboxService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  // Call only with the transaction that owns the source mutation and its audit row.
+  async append(tx: Db, input: DomainEventInput): Promise<{ eventId: string; aggregateVersion: number }> {
+    if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(input.eventType)) throw new Error('Invalid namespaced event type');
+    if (!/^[a-z][a-z0-9_]*$/.test(input.aggregateType)) throw new Error('Invalid aggregate type');
+    if (!input.aggregateId) throw new Error('aggregateId is required');
+    if (input.currency && !/^[A-Z]{3}$/.test(input.currency)) throw new Error('currency must be an ISO 4217 code');
+    assertSafePayload(input.payload);
+    await tx.$queryRawUnsafe<{ locked: boolean }[]>('WITH lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended($1, 0))) SELECT TRUE AS locked FROM lock', input.aggregateType + ':' + input.aggregateId);
+    const latest = await tx.outboxEvent.findFirst({
+      where: { aggregateType: input.aggregateType, aggregateId: input.aggregateId },
+      orderBy: { aggregateVersion: 'desc' }, select: { aggregateVersion: true },
+    });
+    const aggregateVersion = (latest?.aggregateVersion ?? 0) + 1;
+    const store = currentStore();
+    const eventId = randomUUID();
+    await tx.outboxEvent.create({ data: {
+      id: eventId, eventType: input.eventType, schemaVersion: 1, occurredAt: new Date(),
+      aggregateType: input.aggregateType, aggregateId: input.aggregateId, aggregateVersion,
+      branchId: input.branchId ?? null, actorUserId: store?.staff?.userId ?? null,
+      actorRoles: store?.staff?.roles ?? (store?.memberId ? ['MEMBER'] : []),
+      correlationId: store?.requestId ?? null, causationId: input.causationId ?? null,
+      currency: input.currency ?? null, payload: input.payload,
+    } });
+    return { eventId, aggregateVersion };
+  }
+
+  // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
+  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60): Promise<ClaimedOutboxEvent[]> {
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
+    const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
+    const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
+    const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.outboxEvent.updateMany({
+        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, lockedAt: { lt: new Date(Date.now() - lease * 1000) } },
+        data: { status: 'DEAD_LETTER', lockedAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
+      });
+      return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
+      `WITH candidates AS (
+        SELECT id FROM outbox_events
+        WHERE (status = 'PENDING' AND available_at <= NOW())
+           OR (status = 'PROCESSING' AND attempts < 8 AND locked_at < NOW() - ($2 * INTERVAL '1 second'))
+        ORDER BY available_at ASC, created_at ASC
+        LIMIT $3 FOR UPDATE SKIP LOCKED
+      )
+      UPDATE outbox_events AS event
+      SET status = 'PROCESSING', locked_at = NOW(), locked_by = $1, attempts = event.attempts + 1
+      FROM candidates WHERE event.id = candidates.id
+      RETURNING event.id, event.locked_by AS "leaseToken", event.event_type AS "eventType", event.schema_version AS "schemaVersion",
+        event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
+        event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
+        event.branch_id AS "branchId", event.currency, event.payload, event.attempts`,
+      leaseToken, lease, limit,
+      );
+    });
+  }
+
+  async markDelivered(eventId: string, leaseToken: string): Promise<boolean> {
+    const result = await this.prisma.outboxEvent.updateMany({
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
+      data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+    });
+    return result.count === 1;
+  }
+
+  async markFailed(eventId: string, leaseToken: string, error: unknown): Promise<OutboxStatus | null> {
+    const event = await this.prisma.outboxEvent.findFirst({
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken }, select: { attempts: true },
+    });
+    if (!event) return null;
+    const dead = event.attempts >= MAX_ATTEMPTS;
+    const errorName = error instanceof Error ? error.name : 'Error';
+    const message = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName + ': delivery failed' : 'Delivery failed';
+    const result = await this.prisma.outboxEvent.updateMany({
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
+      data: { status: dead ? 'DEAD_LETTER' : 'PENDING', availableAt: new Date(Date.now() + retryDelayMs(event.attempts)),
+        lockedAt: null, lockedBy: null, lastError: message },
+    });
+    return result.count === 1 ? (dead ? 'DEAD_LETTER' : 'PENDING') : null;
+  }
+
+  // Operator tooling must authorize this call; deliberately no HTTP route exists yet.
+  async replayDeadLetter(eventId: string): Promise<boolean> {
+    const result = await this.prisma.outboxEvent.updateMany({
+      where: { id: eventId, status: 'DEAD_LETTER' },
+      data: { status: 'PENDING', attempts: 0, replayCount: { increment: 1 }, availableAt: new Date(), lastError: null },
+    });
+    return result.count === 1;
+  }
+
+  // Inbox insert and consumer database effects must share this transaction.
+  async processOnce<T>(consumerName: string, eventId: string, handler: (tx: Db) => Promise<T>): Promise<{ duplicate: boolean; result?: T }> {
+    if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(consumerName)) throw new Error('Invalid consumerName');
+    try {
+      const result = await this.prisma.$transaction(async (tx) => {
+        await tx.consumerInbox.create({ data: { id: randomUUID(), consumerName, eventId } });
+        return handler(tx);
+      });
+      return { duplicate: false, result };
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        const exists = await this.prisma.consumerInbox.findUnique({
+          where: { consumerName_eventId: { consumerName, eventId } }, select: { id: true },
+        });
+        if (exists) return { duplicate: true };
+      }
+      throw error;
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, todayIn, toDbDate } from '../common/dates';
@@ -40,6 +41,7 @@ export class MembersService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient): Promise<MemberListItem> {
@@ -62,6 +64,10 @@ export class MembersService {
         select: MEMBER_LIST_SELECT,
       });
       await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'member.created', aggregateType: 'member', aggregateId: member.id,
+        branchId: dto.homeBranchId, payload: { memberId: member.id, branchId: dto.homeBranchId, memberNo: member.memberNo },
+      });
       return member;
     };
     try {
@@ -166,6 +172,10 @@ export class MembersService {
           branchId: before.homeBranchId,
           data: { changed: Object.keys(dto) },
         }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'member.updated', aggregateType: 'member', aggregateId: id,
+          branchId: before.homeBranchId, payload: { memberId: id, branchId: before.homeBranchId, changedFieldNames: Object.keys(dto) },
+        });
       });
     } catch (error) {
       if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
@@ -190,6 +200,10 @@ export class MembersService {
         branchId: homeBranchId,
         data: { from: member.homeBranchId, to: homeBranchId },
       }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'member.transferred', aggregateType: 'member', aggregateId: id,
+        branchId: homeBranchId, payload: { memberId: id, fromBranchId: member.homeBranchId, toBranchId: homeBranchId },
+      });
     });
     return this.get(staff, id);
   }

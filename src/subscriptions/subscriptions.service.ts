@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type Subscription } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
@@ -48,6 +49,7 @@ export class SubscriptionsService {
     private readonly audit: AuditService,
     private readonly ledger: LedgerService,
     private readonly invoices: InvoicesService,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ---------- Plans ----------
@@ -243,6 +245,7 @@ export class SubscriptionsService {
           createdById: staff.userId,
         },
       });
+      let invoiceId: string | null = null;
       if (price.greaterThan(0)) {
         const saleEntryId = await this.ledger.post(tx, {
           branchId: branch.id,
@@ -256,7 +259,7 @@ export class SubscriptionsService {
             { account: ACCOUNTS.MEMBERSHIP_REVENUE, credit: price },
           ],
         });
-        await this.invoices.issueSubscriptionInvoice(tx, {
+        const invoice = await this.invoices.issueSubscriptionInvoice(tx, {
           branchId: branch.id,
           branchCode: branch.code,
           memberId: member.id,
@@ -270,6 +273,7 @@ export class SubscriptionsService {
           journalEntryId: saleEntryId,
           createdById: staff.userId,
         });
+        invoiceId = invoice?.id ?? null;
       }
       await this.audit.record(
         {
@@ -281,6 +285,11 @@ export class SubscriptionsService {
         },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: 'membership.subscription.sold', aggregateType: 'subscription', aggregateId: sub.id,
+        branchId: branch.id, currency,
+        payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
+      });
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     });
   }
@@ -313,6 +322,11 @@ export class SubscriptionsService {
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(today), reason, createdById: staff.userId } });
       await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'membership.subscription.frozen', aggregateType: 'subscription', aggregateId: id,
+        branchId: current.soldAtBranchId,
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, startDate: fromDbDate(current.startDate), endDate: fromDbDate(current.endDate) },
+      });
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     return this.view(updated, todayIn(tz));
@@ -355,6 +369,11 @@ export class SubscriptionsService {
         { action: 'SUBSCRIPTION_UNFROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { frozenDays, credited } },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: 'membership.subscription.unfrozen', aggregateType: 'subscription', aggregateId: id,
+        branchId: current.soldAtBranchId,
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, effectiveEndDate: proposedEndDate, creditedDays: credited },
+      });
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     return this.view(updated, todayIn(tz));
@@ -368,9 +387,10 @@ export class SubscriptionsService {
       await this.lockMember(tx, sub.memberId);
       const current = await tx.subscription.findUnique({ where: { id } });
       if (!current || current.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
+      const cancelledAt = new Date();
       const changed = await tx.subscription.updateMany({
         where: { id, status: { not: 'CANCELLED' } },
-        data: { status: 'CANCELLED', cancelledAt: new Date() },
+        data: { status: 'CANCELLED', cancelledAt },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId });
@@ -379,6 +399,11 @@ export class SubscriptionsService {
         if (sale) await this.ledger.reverse(tx, sale.id, 'SUBSCRIPTION_CANCEL', staff.userId, `cancel: ${reason}`);
       }
       await this.audit.record({ action: 'SUBSCRIPTION_CANCELLED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'membership.subscription.cancelled', aggregateType: 'subscription', aggregateId: id,
+        branchId: current.soldAtBranchId,
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: cancelledAt.toISOString() },
+      });
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     return { ...this.view(updated, todayIn(tz)), balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };

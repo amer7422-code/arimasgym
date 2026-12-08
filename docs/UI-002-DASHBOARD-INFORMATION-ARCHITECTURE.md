@@ -2,7 +2,7 @@
 
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
-**Baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
+**Current audit baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (2026-12-09). The pre-cutover baseline is identified in Section 2 as historical.  
 **Status:** Domain-oriented architecture remains the approved target. The React console became canonical at `/admin/` when PR #119 merged on 2026-12-08; `/admin-v2/` is now a compatibility redirect. This document's earlier pre-cutover baseline and migration steps are historical unless explicitly updated below.  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.

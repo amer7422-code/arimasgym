@@ -9,7 +9,7 @@
 - Append requires the source Prisma transaction and allocates aggregate versions under a transaction-scoped advisory lock.
 - Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, lease recovery, acknowledgement, bounded retry with jitter, dead-letter and event-ID-preserving replay.
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
-- Initial producers: `member.created`, `member.updated`, `member.transferred`.
+- Initial producers: `member.created`, `member.updated`, `member.transferred`, `crm.lead.converted`.
 - No HTTP replay endpoint, scheduler, provider, queue, notification UI or external consumer is enabled.
 
 ## Guarantees and boundaries
@@ -24,7 +24,7 @@
 
 ## Remaining gates
 
-1. Integrate all approved producers (organization, CRM, subscriptions, finance, attendance).
+1. Integrate remaining approved producers (organization/staff, subscriptions, finance, attendance).
 2. Add a supervised dispatcher process and operational metrics/alerts.
 3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
 4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.

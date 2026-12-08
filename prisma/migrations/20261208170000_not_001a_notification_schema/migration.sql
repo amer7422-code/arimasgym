@@ -64,7 +64,7 @@ CREATE TABLE "notification_recipients" (
   CONSTRAINT "notification_recipients_user_fkey" FOREIGN KEY ("user_id")
     REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "notification_recipients_branch_fkey" FOREIGN KEY ("branch_id")
-    REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+    REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 CREATE UNIQUE INDEX "notification_recipients_notification_user_audience_key"
   ON "notification_recipients" ("notification_id", "user_id", "audience");

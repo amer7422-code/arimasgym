@@ -2018,7 +2018,7 @@ test('lead conversion control is hidden when member.write is absent while lead f
   const requests = [];
   await mockApi(page, {
     id: 'owner-leads-read', fullName: 'مالك بصلاحية العملاء المحتملين', phone: '+249900000000',
-    roles: ['OWNER'], permissions,
+    roles: ['RECEPTIONIST'], permissions,
     branchPermissions: [{ branchId: null, permissions }],
   });
   await page.route('**/leads**', async (route) => {
@@ -2037,6 +2037,8 @@ test('lead conversion control is hidden when member.write is absent while lead f
     return route.fulfill({ status: 404, body: '' });
   });
   await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
   await expect(page.getByText('عميل محتمل')).toBeVisible();
   await expect(page.getByRole('button', { name: 'تسجيل متابعة' })).toBeVisible();

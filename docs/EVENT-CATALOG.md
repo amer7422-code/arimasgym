@@ -71,7 +71,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. `identity.staff.created`, `identity.staff.assignments_changed`, `member.created`, `member.updated`, `member.transferred` and `crm.lead.converted` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are now appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, invoice issued, credit note issued, cash session closed and access decision recorded. Automatic allocation releases performed during credit-note processing still need their own allocation-level event/audit integration. No events are externally dispatched or delivered. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -99,18 +99,18 @@ The following contracts describe approved event shapes. `identity.staff.created`
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |
 | crm.lead.converted | LeadsService.convert transaction | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
-| membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence |
-| membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence |
-| membership.subscription.unfrozen | SubscriptionsService unfreeze + audit | subscription | subscriptionId, memberId, branchId, effectiveEndDate | Member app, access projection | eventId; per-subscription sequence |
-| membership.subscription.cancelled | SubscriptionsService cancel + audit | subscription | subscriptionId, memberId, branchId, reasonCode | Member app, access projection | eventId; per-subscription sequence |
-| finance.payment.collected | FinanceService payment + journal + allocation effects + audit | payment | paymentId, memberId, branchId, amount, currency, method | Receipt delivery, reconciliation | eventId; per-payment sequence |
-| finance.payment.refunded | FinanceService refund + reversing journal + audit | payment | refundPaymentId, originalPaymentId, memberId, branchId, amount, currency | Receipt delivery, reconciliation | eventId; per-original-payment sequence |
-| finance.payment.allocation_created | InvoicesService allocation + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence |
-| finance.payment.allocation_reversed | InvoicesService allocation reversal + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence |
-| finance.invoice.issued | InvoicesService immutable invoice + journal + audit | invoice | invoiceId, invoiceNo, memberId, branchId, total, currency | Invoice delivery, reporting | eventId; per-invoice sequence |
-| finance.credit_note.issued | InvoicesService credit note + reversing journal + audit | credit_note | creditNoteId, invoiceId, total, currency | Invoice delivery, reconciliation | eventId; per-invoice sequence |
-| operations.access_decision.recorded | AttendanceService persisted AccessDecision | access_decision | decisionId, branchId, memberId, subscriptionId, result, reason, method | Occupancy/device projection, access analytics | eventId; per-decision sequence; do not retry an access decision itself |
-| finance.cash_session.closed | FinanceService close session + reconciliation effects + audit | cash_session | cashSessionId, branchId, countedCash, expectedCash, difference, currency | Daily reconciliation, manager alert | eventId; per-session sequence |
+| membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence (enabled) |
+| membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence (enabled) |
+| membership.subscription.unfrozen | SubscriptionsService unfreeze + audit | subscription | subscriptionId, memberId, branchId, effectiveEndDate | Member app, access projection | eventId; per-subscription sequence (enabled) |
+| membership.subscription.cancelled | SubscriptionsService cancel + audit | subscription | subscriptionId, memberId, branchId, cancelledAt | Member app, access projection | eventId; per-subscription sequence (enabled) |
+| finance.payment.collected | FinanceService payment + journal + allocation effects + audit | payment | paymentId, memberId, branchId, amount, currency, method | Receipt delivery, reconciliation | eventId; per-payment sequence (enabled) |
+| finance.payment.refunded | FinanceService refund + reversing journal + audit | payment | refundPaymentId, originalPaymentId, memberId, branchId, amount, currency | Receipt delivery, reconciliation | eventId; per-original-payment sequence (enabled) |
+| finance.payment.allocation_created | InvoicesService allocation + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence (enabled for explicit allocation flow) |
+| finance.payment.allocation_reversed | InvoicesService explicit allocation reversal + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence (enabled for explicit reversal flow) |
+| finance.invoice.issued | InvoicesService immutable invoice + journal + audit | invoice | invoiceId, invoiceNo, memberId, branchId, total, currency | Invoice delivery, reporting | eventId; per-invoice sequence (enabled) |
+| finance.credit_note.issued | InvoicesService credit note + reversing journal + audit | credit_note | creditNoteId, invoiceId, total, currency | Invoice delivery, reconciliation | eventId; per-invoice sequence (enabled) |
+| operations.access_decision.recorded | AttendanceService persisted AccessDecision | access_decision | decisionId, branchId, memberId, subscriptionId, result, reason, method | Occupancy/device projection, access analytics | eventId; per-decision sequence (enabled); do not retry an access decision itself |
+| finance.cash_session.closed | FinanceService close session + reconciliation effects + audit | cash_session | cashSessionId, branchId, countedCash, expectedCash, difference, currency | Daily reconciliation, manager alert | eventId; per-session sequence (enabled) |
 
 ### Delivery and retry contract (for EVT-002)
 

@@ -17,11 +17,12 @@ jobs:
         with:
           node-version: '22.23.5'
           cache: npm
+      - name: Resolve patched transitive dependency overrides
+        run: npm install --package-lock-only --ignore-scripts
       - name: Install root dependencies
         run: npm ci
-      - name: Apply non-breaking root dependency fixes
+      - name: Root dependency audit
         run: |
-          npm audit fix || echo 'npm audit fix left advisories requiring explicit package upgrades'
           npm audit --json > /tmp/root-audit.json || true
           node -e "const a=require('/tmp/root-audit.json'); console.log(JSON.stringify({metadata:a.metadata, vulnerabilities:Object.entries(a.vulnerabilities||{}).map(([name,v])=>({name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable}))},null,2))"
       - name: Install frontend dependencies

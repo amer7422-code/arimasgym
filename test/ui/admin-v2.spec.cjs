@@ -1494,7 +1494,7 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
   await expect(page.getByText('أحمد علي')).toBeVisible();
   await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
   await expect(page.getByRole('heading', { name: 'INV-2026-001' })).toBeVisible();
-  await expect(page.getByText('اشتراك شهري')).toBeVisible();
+  await expect(page.getByText('اشتراك شهري').first()).toBeVisible();
   await expect(page.getByText(/R-1001/)).toBeVisible();
   await expect(page.getByText(/200.00 SDG/).first()).toBeVisible();
   await page.getByRole('button', { name: 'طباعة الفاتورة' }).click();

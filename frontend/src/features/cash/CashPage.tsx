@@ -36,6 +36,7 @@ export default function CashPage({ isArabic }: Props) {
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const detailRequestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const canSession = auth.hasPermission('cash.session');
   const canCollect = auth.hasPermission('payment.collect');
@@ -116,7 +117,8 @@ export default function CashPage({ isArabic }: Props) {
   useEffect(() => {
     activeBranch.current = branchId;
     requestVersion.current += 1;
-    setSession(null); setSessions(null); setPayments(null); setDetail(null);
+    detailRequestVersion.current += 1;
+    setSession(null); setSessions(null); setPayments(null); setDetail(null); setInvoices([]); setSelectedInvoice('');
     void load(1, 1);
   }, [branchId, load]);
 
@@ -155,14 +157,16 @@ export default function CashPage({ isArabic }: Props) {
   // Refreshes the open payment without run(): run() clears the notice and busy state, which
   // would hide the success message of the action that just committed.
   async function loadDetail(id: string) {
-    {
-      const result = await apiRequest<PaymentDetail>(`/payments/${id}`);
-      setDetail(result); setInvoices([]); setSelectedInvoice('');
-      if (result.kind === 'PAYMENT' && result.unallocatedAmount !== '0.00' && canAllocate) {
-        const invoicePage = await apiRequest<Page<Invoice>>(`/invoices?memberId=${encodeURIComponent(result.memberId)}&page=1&pageSize=100`);
-        const eligible = invoicePage.items.filter((invoice) => invoice.currency === result.currency && invoice.outstanding !== '0.00');
-        setInvoices(eligible); setSelectedInvoice(eligible[0]?.id ?? '');
-      }
+    const version = ++detailRequestVersion.current;
+    const requestedBranch = branchId;
+    const result = await apiRequest<PaymentDetail>(`/payments/${id}`);
+    if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
+    setDetail(result); setInvoices([]); setSelectedInvoice('');
+    if (result.kind === 'PAYMENT' && result.unallocatedAmount !== '0.00' && canAllocate) {
+      const invoicePage = await apiRequest<Page<Invoice>>(`/invoices?memberId=${encodeURIComponent(result.memberId)}&page=1&pageSize=100`);
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
+      const eligible = invoicePage.items.filter((invoice) => invoice.currency === result.currency && invoice.outstanding !== '0.00');
+      setInvoices(eligible); setSelectedInvoice(eligible[0]?.id ?? '');
     }
   }
 

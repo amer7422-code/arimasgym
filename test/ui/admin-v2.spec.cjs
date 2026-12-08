@@ -1390,6 +1390,10 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
       detail = { ...detail, unallocatedAmount: '0.00', allocations: [{ id: 'allocation-1', invoiceNo: 'INV-1', amount: '500.00', currency: 'SDG' }] };
       return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
     }
+    if (request.method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
+      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
     if (request.method() === 'POST' && url.pathname === '/payments/payment-1/refund') {
       detail = { ...detail, refunds: [{ receiptNo: 'RF-1', amount: request.postDataJSON().amount, currency: 'SDG' }] };
       return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
@@ -1418,10 +1422,24 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await page.getByRole('button', { name: 'تخصيص الدفعة' }).click();
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
+  await page.getByRole('button', { name: 'فك التخصيص' }).click();
+  await expect(page.getByText('INV-1 · 500.00 SDG')).toHaveCount(0);
+  expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
 
   await page.getByLabel('مبلغ الاسترداد').fill('100.00');
   await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
   await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
   await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
+});
+
+
+test('React cash navigation stays hidden without cash or payment read permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'trainer-1', fullName: 'مدرب تجريبي', phone: '+249955555555',
+    roles: ['TRAINER'], permissions: ['member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+  });
+  await login(page);
+  await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
 });

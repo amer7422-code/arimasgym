@@ -114,7 +114,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           <h1 className="mt-2 text-2xl font-black text-slate-950">{t.greeting}، {auth.user?.fullName || auth.user?.phone || ''}</h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><Building2 className="h-4 w-4" aria-hidden="true" />{activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" / >{today(branchTimeZone)}</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today(branchTimeZone)}</span>
       </header>
 
       <section className="space-y-4">

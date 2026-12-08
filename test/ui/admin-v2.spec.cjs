@@ -41,7 +41,7 @@ async function mockApi(page, user) {
 }
 
 async function login(page) {
-  await page.goto('/admin-v2/');
+  await page.goto('/admin/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
@@ -196,7 +196,7 @@ test('admin-v2 serves external assets under the strict same-origin CSP', async (
   page.on('console', (message) => {
     if (message.type() === 'error') violations.push(message.text());
   });
-  await page.goto('/admin-v2/');
+  await page.goto('/admin/');
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
   const documentPolicy = {
     direction: await page.locator('html').getAttribute('dir'),
@@ -1276,7 +1276,7 @@ test('legacy dashboard guides TRAINER with member.read only to the React dashboa
   await expect(page.getByRole('heading', { name: 'تم نقل شاشات حسابك إلى لوحة الموظفين الجديدة' })).toBeVisible();
   const dashboardLink = page.getByRole('link', { name: 'فتح لوحة الموظفين الجديدة' });
   await expect(dashboardLink).toBeVisible();
-  await expect(dashboardLink).toHaveAttribute('href', '/admin-v2/');
+  await expect(dashboardLink).toHaveAttribute('href', '/admin/');
 });
 
 test('React leads workspace creates enquiries, records follow-ups and converts with scoped permissions', async ({ page }) => {

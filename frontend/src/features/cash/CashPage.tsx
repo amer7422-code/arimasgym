@@ -74,7 +74,7 @@ export default function CashPage({ isArabic }: Props) {
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
   };
 
-  const load = useCallback(async (p = paymentPage, sp = sessionPage) => {
+  const load = useCallback(async (p = 1, sp = 1) => {
     if (!branchId) return;
     setLoading(true); setError(null);
     try {
@@ -92,7 +92,7 @@ export default function CashPage({ isArabic }: Props) {
     } catch (e) {
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الصندوق.' : 'Could not load cash data.'));
     } finally { setLoading(false); }
-  }, [branchId, canSession, canCollect, isArabic, paymentPage, sessionPage]);
+  }, [branchId, canSession, canCollect, isArabic]);
 
   useEffect(() => {
     setSession(null); setSessions(null); setPayments(null); setDetail(null);

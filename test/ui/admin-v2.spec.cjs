@@ -2040,7 +2040,7 @@ test('lead conversion control is hidden when member.write is absent while lead f
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
-  await expect(page.getByText('عميل محتمل')).toBeVisible();
+  await expect(page.getByText('عميل محتمل').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'تسجيل متابعة' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'مفقود' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'تحويل إلى عضو' })).toHaveCount(0);

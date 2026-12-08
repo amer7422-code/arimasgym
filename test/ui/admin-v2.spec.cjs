@@ -1969,6 +1969,11 @@ for (const scenario of roleNavigationScenarios) {
       branchPermissions: [{ branchId: null, permissions: scenario.permissions }],
     });
     await login(page);
+    if (scenario.role !== 'OWNER') {
+      await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+      await page.getByLabel('الفرع').selectOption('branch-1');
+      await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+    }
     const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
     for (const label of scenario.visible) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();

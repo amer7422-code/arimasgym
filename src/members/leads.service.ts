@@ -36,6 +36,10 @@ export class LeadsService {
         },
       });
       await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
+        branchId: lead.branchId, payload: { leadId: lead.id, branchId: lead.branchId, status: lead.status },
+      });
       return lead;
     });
   }
@@ -76,13 +80,21 @@ export class LeadsService {
         where: { id },
         data: { status: dto.status, notes: dto.notes, nextFollowUpAt: dto.nextFollowUpAt ? new Date(dto.nextFollowUpAt) : undefined },
       });
+      const changedFieldNames = Object.keys(dto);
       await this.audit.record({
         action: 'LEAD_UPDATED',
         entity: 'lead',
         entityId: id,
         branchId: lead.branchId,
-        data: { before: { status: lead.status, nextFollowUpAt: lead.nextFollowUpAt?.toISOString() ?? null }, after: { status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null }, changed: Object.keys(dto) },
+        data: { before: { status: lead.status, nextFollowUpAt: lead.nextFollowUpAt?.toISOString() ?? null }, after: { status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null }, changed: changedFieldNames },
       }, tx);
+      if (changedFieldNames.length > 0) {
+        await this.outbox.append(tx, {
+          eventType: 'crm.lead.updated', aggregateType: 'lead', aggregateId: id,
+          branchId: lead.branchId,
+          payload: { leadId: id, branchId: lead.branchId, previousStatus: lead.status, status: updated.status, changedFieldNames },
+        });
+      }
       return updated;
     });
   }
@@ -104,6 +116,15 @@ export class LeadsService {
         branchId: lead.branchId,
         data: { leadId: id, previousStatus: lead.status, status: updated.status, nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null },
       }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'crm.lead.follow_up_recorded', aggregateType: 'lead', aggregateId: id,
+        branchId: lead.branchId,
+        payload: {
+          leadId: id, followUpId: followUp.id, branchId: lead.branchId,
+          previousStatus: lead.status, status: updated.status,
+          nextFollowUpAt: updated.nextFollowUpAt?.toISOString() ?? null,
+        },
+      });
       return tx.lead.findUniqueOrThrow({ where: { id }, include: { followUps: { orderBy: { createdAt: 'desc' } } } });
     });
   }

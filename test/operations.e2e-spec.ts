@@ -290,7 +290,25 @@ describe('gym operations (e2e)', () => {
 
     it('leads are followed up and converted once', async () => {
       const lead = await as(tok.rec1).post('/leads', { branchId: ids.b1, fullName: 'زائر', phone: '+249913000001', source: 'facebook' }).expect(201);
+      const leadCreatedEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'crm.lead.created', aggregateId: lead.body.id },
+      });
+      expect(leadCreatedEvent.payload).toMatchObject({ leadId: lead.body.id, branchId: ids.b1, status: 'NEW' });
+      await as(tok.rec1).patch(`/leads/${lead.body.id}`, { status: 'TRIAL', notes: 'internal follow-up note' }).expect(200);
+      const leadUpdatedEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'crm.lead.updated', aggregateId: lead.body.id },
+      });
+      expect(leadUpdatedEvent.payload).toMatchObject({
+        leadId: lead.body.id, branchId: ids.b1, previousStatus: 'NEW', status: 'TRIAL',
+        changedFieldNames: expect.arrayContaining(['status', 'notes']),
+      });
       await as(tok.rec1).post(`/leads/${lead.body.id}/follow-ups`, { note: 'اتصلت، سيأتي غداً' }).expect(201);
+      const followUpEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'crm.lead.follow_up_recorded', aggregateId: lead.body.id },
+      });
+      expect(followUpEvent.payload).toMatchObject({
+        leadId: lead.body.id, branchId: ids.b1, previousStatus: 'TRIAL', status: 'TRIAL',
+      });
       const converted = await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(201);
       expect(converted.body.phone).toBe('+249913000001');
       const conversionEvent = await prisma.outboxEvent.findFirstOrThrow({
@@ -298,6 +316,12 @@ describe('gym operations (e2e)', () => {
       });
       expect(conversionEvent.branchId).toBe(ids.b1);
       expect(conversionEvent.payload).toMatchObject({ leadId: lead.body.id, memberId: converted.body.id, branchId: ids.b1 });
+      const leadEvents = await prisma.outboxEvent.findMany({ where: { aggregateType: 'lead', aggregateId: lead.body.id } });
+      const leadPayloads = JSON.stringify(leadEvents.map((event) => event.payload));
+      expect(leadPayloads).not.toContain('+249913000001');
+      expect(leadPayloads).not.toContain('زائر');
+      expect(leadPayloads).not.toContain('internal follow-up note');
+      expect(leadPayloads).not.toContain('اتصلت، سيأتي غداً');
       await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(409);
       const leads = await as(tok.rec2).get('/leads').expect(200);
       expect(leads.body.items).toHaveLength(0);
@@ -309,6 +333,12 @@ describe('gym operations (e2e)', () => {
       const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH' };
       await as(tok.manager).post('/plans', monthly).expect(403);
       ids.monthly = (await as(tok.owner).post('/plans', monthly).expect(201)).body.id;
+      const createdPlanEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.plan.created', aggregateId: ids.monthly },
+      });
+      expect(createdPlanEvent.payload).toMatchObject({
+        planId: ids.monthly, plan: { id: ids.monthly, name: 'شهري', price: '15000.00', currency: 'SDG' },
+      });
       ids.tenPack = (await as(tok.owner).post('/plans', { name: '10 جلسات', durationDays: 60, sessions: 10, price: '12000.00', access: 'ALL_BRANCHES' }).expect(201)).body.id;
       const sel = await as(tok.owner)
         .post('/plans', { name: 'فرعين', durationDays: 30, price: '20000.00', access: 'SELECTED_BRANCHES', allowedBranchIds: [ids.b1, ids.b2] })
@@ -320,6 +350,13 @@ describe('gym operations (e2e)', () => {
       const b2Only = await as(tok.owner).post('/plans', {
         branchId: ids.b2, name: 'خطة فرع بحري', durationDays: 30, price: '8000.00', access: 'HOME_BRANCH',
       }).expect(201);
+      await as(tok.owner).patch(`/plans/${b2Only.body.id}`, { name: 'خطة فرع بحري معدّلة' }).expect(200);
+      const updatedPlanEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.plan.updated', aggregateId: b2Only.body.id },
+      });
+      expect(updatedPlanEvent.payload).toMatchObject({
+        planId: b2Only.body.id, changedFieldNames: ['name'], plan: { name: 'خطة فرع بحري معدّلة' },
+      });
       const managerPlans = await as(tok.manager).get('/plans').expect(200);
       expect(managerPlans.body.some((plan: { id: string }) => plan.id === b2Only.body.id)).toBe(false);
       const ownerPlans = await as(tok.owner).get('/plans').expect(200);

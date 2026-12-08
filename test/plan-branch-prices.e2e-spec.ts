@@ -61,6 +61,11 @@ describe('plan prices per branch (e2e)', () => {
     const set = await as(tok.owner).put(`/plans/${ids.plan}/branch-prices/${ids.usd}`, { price: '20.00' }).expect(200);
     expect(set.body.branchPrices).toEqual([{ branchId: ids.usd, price: '20.00', currency: 'USD' }]);
     expect(set.body.priceAtBranch).toEqual({ branchId: ids.usd, price: '20.00', currency: 'USD' });
+    const priceSetEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'membership.plan.branch_price_set', aggregateId: ids.plan },
+    });
+    expect(priceSetEvent).toMatchObject({ branchId: ids.usd, currency: 'USD' });
+    expect(priceSetEvent.payload).toMatchObject({ planId: ids.plan, branchId: ids.usd, price: '20.00', currency: 'USD', previousPrice: null });
     expect((await planAt(tok.recUsd, ids.usd)).priceAtBranch).toEqual({ branchId: ids.usd, price: '20.00', currency: 'USD' });
     // The plan's own price is unchanged elsewhere.
     expect((await planAt(tok.owner, ids.sdg)).priceAtBranch).toEqual({ branchId: ids.sdg, price: '15000.00', currency: 'SDG' });
@@ -86,5 +91,10 @@ describe('plan prices per branch (e2e)', () => {
     await as(tok.owner).del(`/plans/${ids.plan}/branch-prices/${ids.usd}`).expect(404);
     expect((await planAt(tok.recUsd, ids.usd)).priceAtBranch).toBeNull();
     expect(await prisma.auditLog.count({ where: { action: 'PLAN_BRANCH_PRICE_REMOVED', entityId: ids.plan } })).toBe(1);
+    const removedEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'membership.plan.branch_price_removed', aggregateId: ids.plan },
+    });
+    expect(removedEvent).toMatchObject({ branchId: ids.usd, currency: 'USD' });
+    expect(removedEvent.payload).toMatchObject({ planId: ids.plan, branchId: ids.usd, removedPrice: '18.50', currency: 'USD' });
   });
 });

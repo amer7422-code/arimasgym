@@ -98,6 +98,11 @@ export class SubscriptionsService {
           include: PLAN_INCLUDE,
         });
         await this.audit.record({ action: 'PLAN_CREATED', entity: 'plan', entityId: plan.id, branchId: plan.branchId, data: planView(plan) as unknown as Prisma.InputJsonObject }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'membership.plan.created', aggregateType: 'plan', aggregateId: plan.id,
+          branchId: plan.branchId,
+          payload: { planId: plan.id, branchId: plan.branchId, plan: planView(plan) as unknown as Prisma.InputJsonObject },
+        });
         return planView(plan);
       });
     } catch (error) {
@@ -122,6 +127,17 @@ export class SubscriptionsService {
         branchId: after.branchId ?? before.branchId,
         data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject },
       }, tx);
+      const beforeView = planView(before);
+      const afterView = planView(after);
+      const changedFieldNames = (['name', 'price', 'isActive', 'maxFreezeDays'] as const)
+        .filter((field) => beforeView[field] !== afterView[field]);
+      if (changedFieldNames.length > 0) {
+        await this.outbox.append(tx, {
+          eventType: 'membership.plan.updated', aggregateType: 'plan', aggregateId: id,
+          branchId: after.branchId ?? before.branchId,
+          payload: { planId: id, branchId: after.branchId ?? before.branchId, changedFieldNames, plan: afterView as unknown as Prisma.InputJsonObject },
+        });
+      }
       return planView(after);
     });
   }
@@ -150,6 +166,14 @@ export class SubscriptionsService {
         branchId,
         data: { before: before ? { price: fmt(before.price), currency: before.currency } : null, after: { price: fmt(amount), currency: branch.currency } },
       }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'membership.plan.branch_price_set', aggregateType: 'plan', aggregateId: planId,
+        branchId, currency: branch.currency,
+        payload: {
+          planId, branchId, price: fmt(amount), currency: branch.currency,
+          previousPrice: before ? fmt(before.price) : null,
+        },
+      });
       const after = await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE });
       return planView(after, branch);
     });
@@ -163,6 +187,11 @@ export class SubscriptionsService {
       if (!row) throw new NotFoundException();
       await tx.planBranchPrice.delete({ where: { planId_branchId: { planId, branchId } } });
       await this.audit.record({ action: 'PLAN_BRANCH_PRICE_REMOVED', entity: 'plan', entityId: planId, branchId, data: { price: fmt(row.price), currency: row.currency } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'membership.plan.branch_price_removed', aggregateType: 'plan', aggregateId: planId,
+        branchId, currency: row.currency,
+        payload: { planId, branchId, removedPrice: fmt(row.price), currency: row.currency },
+      });
     });
   }
 

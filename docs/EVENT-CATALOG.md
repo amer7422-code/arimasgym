@@ -71,7 +71,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; LISTED TRANSACTIONAL PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -104,6 +104,13 @@ The following contracts describe approved event shapes. The following producer c
 | member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |
+| membership.plan.created | SubscriptionsService plan creation + audit | plan | planId, branchId, plan snapshot | Member app plan catalogue | eventId; per-plan sequence (enabled) |
+| membership.plan.updated | SubscriptionsService plan update + audit | plan | planId, branchId, changedFieldNames, plan snapshot | Member app plan catalogue | eventId; per-plan sequence (enabled) |
+| membership.plan.branch_price_set | SubscriptionsService branch price upsert + audit | plan | planId, branchId, price, currency, previousPrice | Branch plan catalogue | eventId; per-plan sequence (enabled) |
+| membership.plan.branch_price_removed | SubscriptionsService branch price removal + audit | plan | planId, branchId, removedPrice, currency | Branch plan catalogue | eventId; per-plan sequence (enabled) |
+| crm.lead.created | LeadsService create + audit | lead | leadId, branchId, status | CRM pipeline projection | eventId; per-lead sequence (enabled) |
+| crm.lead.updated | LeadsService update + audit | lead | leadId, branchId, previousStatus, status, changedFieldNames | CRM pipeline projection | eventId; per-lead sequence (enabled) |
+| crm.lead.follow_up_recorded | LeadsService follow-up + audit | lead | leadId, followUpId, branchId, status transition, nextFollowUpAt | CRM follow-up automation | eventId; per-lead sequence (enabled) |
 | crm.lead.converted | LeadsService.convert transaction | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
 | membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence (enabled) |
 | membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence (enabled) |
@@ -143,4 +150,3 @@ The following contracts describe approved event shapes. The following producer c
 
 Names and consumers above are contracts. Producer transactions listed in section 6 are persisted to the outbox and covered by domain acceptance tests; this does not mean they are externally published or delivered. No consumer may depend on an event until its consumer contract and delivery path are implemented and CI validates them.
 
-| Subscriptions | `PLAN_BRANCH_PRICE_SET` (before/after), `PLAN_BRANCH_PRICE_REMOVED` | plan | F-53 branch list prices |

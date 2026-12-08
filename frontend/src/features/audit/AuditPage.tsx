@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -15,6 +15,9 @@ const dateText = (value: string, isArabic: boolean) => new Date(value).toLocaleS
 export default function AuditPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [entity, setEntity] = useState('');
   const [entityId, setEntityId] = useState('');
@@ -48,19 +51,24 @@ export default function AuditPage({ isArabic }: Props) {
 
   const load = useCallback(async (nextPage = 1, filters = query) => {
     if (!branchId) return;
+    const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '25' });
       if (filters.entity.trim()) params.set('entity', filters.entity.trim());
       if (filters.entityId.trim()) params.set('entityId', filters.entityId.trim());
       const result = await apiRequest<Page<AuditRow>>(`/audit-logs?${params.toString()}`);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result); setPage(result.page);
     } catch (e) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل سجل التدقيق.' : 'Could not load audit log.'));
-    } finally { setLoading(false); }
+    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic, query]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    requestVersion.current += 1;
     setData(null); setSelected(null); setPage(1);
     void load(1, query);
   }, [branchId, load, query]);

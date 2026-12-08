@@ -51,6 +51,11 @@ const TEMPLATES: Record<string, Template> = {
     body: 'تم إصدار فاتورة جديدة على حسابك. يمكنك مراجعتها من حسابك.',
     entityType: 'invoice', memberIdField: 'memberId',
   },
+  'finance.credit_note.issued': {
+    category: 'FINANCE', severity: 'INFO', title: 'صدرت مذكرة دائنة',
+    body: 'تم تسجيل مذكرة دائنة على حسابك.',
+    entityType: 'credit_note', memberIdField: '',
+  },
 };
 
 function asRecord(value: Prisma.JsonValue): Record<string, unknown> {
@@ -81,12 +86,16 @@ export class NotificationConsumerService {
       if (!template) return { status: 'ignored' as const };
 
       const payload = asRecord(event.payload);
-      let memberId = requiredUuid(payload[template.memberIdField], template.memberIdField);
+      let memberId: string;
+      let creditNoteBranchId: string | null = null;
       if (event.eventType === 'finance.credit_note.issued') {
         const invoiceId = requiredUuid(payload.invoiceId, 'invoiceId');
         const invoice = await tx.invoice.findUnique({ where: { id: invoiceId }, select: { memberId: true, branchId: true } });
         if (!invoice) throw new Error('Notification invoice reference not found');
         memberId = invoice.memberId;
+        creditNoteBranchId = invoice.branchId;
+      } else {
+        memberId = requiredUuid(payload[template.memberIdField], template.memberIdField);
       }
 
       const member = await tx.member.findUnique({
@@ -107,7 +116,7 @@ export class NotificationConsumerService {
       const entityId = event.eventType === 'finance.credit_note.issued'
         ? event.aggregateId
         : requiredUuid(payload[template.entityType === 'payment' ? (event.eventType.endsWith('.refunded') ? 'refundPaymentId' : 'paymentId') : template.entityType === 'invoice' ? 'invoiceId' : 'subscriptionId'], 'entityId');
-      const branchId = event.branchId ?? member.homeBranchId;
+      const branchId = event.branchId ?? creditNoteBranchId ?? member.homeBranchId;
 
       await tx.notification.create({
         data: {

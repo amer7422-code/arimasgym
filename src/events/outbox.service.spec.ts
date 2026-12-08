@@ -4,7 +4,7 @@ import type { PrismaService } from '../prisma/prisma.service';
 describe('OutboxService contract safety', () => {
   const service = new OutboxService({} as PrismaService);
   it('rejects direct-contact and credential fields before database writes', async () => {
-    const tx = { $executeRawUnsafe: jest.fn(), outboxEvent: { findFirst: jest.fn(), create: jest.fn() } };
+    const tx = { $queryRawUnsafe: jest.fn(), outboxEvent: { findFirst: jest.fn(), create: jest.fn() } };
     await expect(service.append(tx as never, {
       eventType: 'member.created', aggregateType: 'member',
       aggregateId: '00000000-0000-4000-8000-000000000001',

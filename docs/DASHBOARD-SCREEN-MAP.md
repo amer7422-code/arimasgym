@@ -1,8 +1,8 @@
 # Dashboard Screen Map — Current Admin Console
 
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
-**Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
-**Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
+**Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
+**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; operational migration is incremental and tracked by the UI-04 through UI-09 PR sequence.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
 |---|---|---|---|---|---|
@@ -42,7 +42,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 
 ## Known gaps
 
-- React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
+- The legacy `/admin/` runtime remains plain JavaScript. The new React/Vite/Tailwind `/admin-v2/` runtime is being migrated module-by-module; do not cut over routes until all legacy actions have parity and retirement gates pass.
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.

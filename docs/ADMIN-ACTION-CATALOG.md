@@ -38,7 +38,7 @@
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
 | AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in main; CI run `47643521051` passed |
-| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
+| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI run 546 passed. Legacy remains active |\n| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
 | REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | Implemented in main by PR #41; full CI passed |
@@ -57,7 +57,16 @@
 | ADM-010 | Enable / disable staff | `staff.manage` | `POST /staff/:id/enable`, `POST /staff/:id/disable` | staff ID | Refresh admin list | Implemented |
 | ADM-011 | Reset staff password | `staff.manage` | `POST /staff/:id/password` | new temporary password | Must-change flag, session-version increment and refresh-session revocation; staff can only access `/auth/me` and `/auth/password` until changed | Implemented
 
-## Migration status\n\n- UI-07 Cash & payments is implemented in React on branch `feat/ui-07-cash-workspace-2026-12-08` and proposed in Draft PR #109. The legacy cash tab remains active until review, CI, permission/branch regression coverage, and explicit retirement approval.\n- Other legacy tabs (invoices, audit, reports, import, administration) remain in the old console until their own React parity work is completed.\n\n## Migration status\n\n- UI-08 Invoices: React list, detail and immutable print workflow are implemented on `feat/ui-08-invoices-workspace-2026-12-08`; browser regression and full CI are pending. The legacy invoices tab remains active. Invoice issuance and credit-note issuance are not implemented because no approved backend write contracts exist.\n\n## List pagination
+## Migration status
+
+- UI-06 Leads: React implementation in Draft PR #108; CI run 518 passed. Legacy tab remains active.
+- UI-07 Cash & payments: React implementation in Draft PR #109; CI run 544 passed. Legacy tab remains active.
+- UI-08 Invoices: React list, detail and immutable print workflow in Draft PR #110; latest CI rerun pending. Legacy tab remains active; issuance/credit-note issuance remain unavailable without backend write contracts.
+- UI-09 Audit log: React read-only viewer in Draft PR #111; CI run 546 passed. Legacy tab remains active.
+- UI-10 Reports, UI-11 Import and UI-12 Administration remain tracked in their own downstream Draft PRs.
+- No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
+
+## List pagination
 
 The member list already uses server pagination. Leads, payments, invoices, check-ins, cash sessions and audit logs use the shared `{items,total,page,pageSize}` contract with a maximum page size of 100. The Dashboard provides previous/next navigation for the interactive list screens, including the branch-scoped audit log viewer.
 

@@ -1503,3 +1503,41 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
   await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
   expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
+
+test('React audit workspace filters branch-scoped immutable entries and displays safe payload details', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['audit.read'],
+    branchPermissions: [{ branchId: null, permissions: ['audit.read'] }],
+  });
+  const queries = [];
+  const writes = [];
+  await page.route('**/audit-logs**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    queries.push(url.searchParams.toString());
+    if (request.method() !== 'GET') writes.push(request.method());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      items: [{
+        id: 'audit-1', createdAt: '2026-12-08T08:30:00.000Z', action: 'MEMBER_UPDATED',
+        entity: 'member', entityId: 'member-1', actorUserId: 'staff-1',
+        actorRoles: ['OWNER'], requestId: 'req-1001', data: { changedFields: ['phone'], source: 'admin' },
+      }],
+      total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 25,
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'سجل التدقيق' }).click();
+  await expect(page.getByText('MEMBER_UPDATED')).toBeVisible();
+  await page.getByLabel('نوع الكيان').fill('member');
+  await page.getByLabel('معرّف الكيان').fill('member-1');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await expect.poll(() => queries.some((query) => query.includes('entity=member') && query.includes('entityId=member-1') && query.includes('branchId=branch-1'))).toBe(true);
+  await page.getByRole('button', { name: 'عرض البيانات' }).click();
+  await expect(page.getByText('MEMBER_UPDATED', { exact: false }).last()).toBeVisible();
+  await expect(page.locator('pre')).toContainText('"changedFields"');
+  await expect(page.locator('pre')).toContainText('"phone"');
+  expect(writes).toEqual([]);
+  await expect(page.getByText(/لا يمكن تعديل سجلات التدقيق أو حذفها/)).toBeVisible();
+});

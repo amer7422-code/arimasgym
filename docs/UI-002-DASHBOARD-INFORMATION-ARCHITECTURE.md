@@ -3,7 +3,7 @@
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
 **Baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
-**Status:** Audit completed; target information architecture proposed; frontend implementation not started by this document.  
+**Status:** Architecture decision remains the approved target; React migration is now implemented in parallel at `/admin-v2/` (UI-04/05 merged; UI-06..UI-12 in stacked Draft PRs #107..#114). `main` and production `/admin/` remain unchanged until owner-approved cutover.  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.
 
@@ -20,6 +20,18 @@ The target experience follows:
 The dashboard must remain one coherent application over the existing NestJS API. The frontend must not duplicate business rules, money calculations, membership state, branch authorization, or access decisions.
 
 The target frontend direction remains React + TypeScript + Vite + Tailwind, with a gradual migration from the current console. The existing /admin/ application remains operational until feature parity, security, accessibility, responsive, browser, and rollback acceptance gates pass. The separate /admin-v2/ preview/output boundary from FRONTEND-DESIGN-SYSTEM.md must be preserved.
+
+## 1.1 Delivery status update — 2026-12-08
+
+The original baseline audit below remains a historical description of the audited `main` commit. The implementation has since advanced on the isolated React branch:
+
+- UI-04 Reception is merged and deployed in PR #96.
+- Member, subscription and payment workflows are merged in PRs #100 and #103.
+- PR #107 proposes retiring the legacy Members tab only after its React replacement is available; it remains Draft.
+- UI-06 Leads (#108), UI-07 Cash (#109), UI-08 Invoices (#110), UI-09 Audit (#111), UI-10 Reports (#112), UI-11 Import (#113) and UI-12 Administration (#114) are implemented in stacked Draft PRs.
+- Current UI-12 branch head passed full CI run **594**, including 56 Playwright browser tests and branch-switch stale-response regressions.
+- The React shell supports Arabic RTL and English LTR switching, but full accessibility, translation, viewport and role-state acceptance remains part of the cutover gate.
+- All remaining migration PRs are unmerged; no legacy workflow has been removed from production and no deployment/cutover is authorized.
 
 ## 2. Verified baseline
 

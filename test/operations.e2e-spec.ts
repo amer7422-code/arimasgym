@@ -304,6 +304,14 @@ describe('gym operations (e2e)', () => {
        expect(issued.body.items).toHaveLength(1);
       expect(issued.body.items[0]).toMatchObject({ source: 'SUBSCRIPTION_SALE', total: '15000.00', outstanding: '15000.00', currency: 'SDG' });
       ids.invoice1 = issued.body.items[0].id;
+      const saleEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'membership.subscription.sold', aggregateId: ids.sub1 },
+      });
+      expect(saleEvent.payload).toMatchObject({ subscriptionId: ids.sub1, memberId: ids.m1, branchId: ids.b1, invoiceId: ids.invoice1, amount: '15000.00', currency: 'SDG' });
+      const invoiceEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.invoice.issued', aggregateId: ids.invoice1 },
+      });
+      expect(invoiceEvent.payload).toMatchObject({ invoiceId: ids.invoice1, memberId: ids.m1, branchId: ids.b1, total: '15000.00', currency: 'SDG' });
       await as(tok.rec2).get(`/invoices/${ids.invoice1}`).expect(404);
       await expect(prisma.$executeRawUnsafe(`UPDATE invoices SET total = total WHERE id = '${ids.invoice1}'`)).rejects.toThrow(/immutable/);
       const again = await as(tok.rec1).post('/subscriptions', body, key).expect(201);
@@ -454,6 +462,14 @@ describe('gym operations (e2e)', () => {
       expect(paid.body).toMatchObject({ receiptNo: 'KRT1-000001', amount: '15000.00', memberBalance: '0.00', unallocatedAmount: '0.00' });
       expect(paid.body.allocations).toEqual([expect.objectContaining({ invoiceId: ids.invoice1, amount: '15000.00' })]);
       ids.pay1 = paid.body.id;
+      const paymentEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.collected', aggregateId: ids.pay1 },
+      });
+      expect(paymentEvent.payload).toMatchObject({ paymentId: ids.pay1, memberId: ids.m1, branchId: ids.b1, amount: '15000.00', currency: 'SDG', method: 'CASH' });
+      const allocationEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.allocation_created', aggregateId: ids.pay1 },
+      });
+      expect(allocationEvent.payload).toMatchObject({ paymentId: ids.pay1, invoiceId: ids.invoice1, amount: '15000.00', currency: 'SDG' });
       await as(tok.rec1).post('/payments', pay, key).expect(201);
       expect(await prisma.payment.count({ where: { memberId: ids.m1 } })).toBe(1);
       const card = await as(tok.manager).post('/payments', { memberId: ids.m2, branchId: ids.b1, amount: '10000.00', method: 'CARD' }, idem()).expect(201);
@@ -467,6 +483,10 @@ describe('gym operations (e2e)', () => {
     it('allows a paid member at the home branch, then treats a quick repeat as a duplicate', async () => {
       const ok = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberNo: Number(ids.m1No) }).expect(201);
       expect(ok.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: { id: ids.m1 } });
+      const accessEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'operations.access_decision.recorded', aggregateId: ok.body.decisionId },
+      });
+      expect(accessEvent.payload).toMatchObject({ decisionId: ok.body.decisionId, branchId: ids.b1, memberId: ids.m1, result: 'ALLOWED', reason: 'OK' });
       const dup = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.m1 }).expect(201);
       expect(dup.body.reason).toBe('DUPLICATE_RECENT');
       const firstPage = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=1`).expect(200);

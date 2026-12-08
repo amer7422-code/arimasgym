@@ -71,7 +71,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. `member.created`, `member.updated` and `member.transferred` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. `member.created`, `member.updated`, `member.transferred` and `crm.lead.converted` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -98,7 +98,7 @@ The following contracts describe approved event shapes. `member.created`, `membe
 | member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |
-| crm.lead.converted | LeadsService.convert transaction | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence |
+| crm.lead.converted | LeadsService.convert transaction | lead | leadId, memberId, branchId | CRM reporting, follow-up automation | eventId; per-lead sequence (enabled) |
 | membership.subscription.sold | SubscriptionsService sale + invoice/ledger effects + audit | subscription | subscriptionId, memberId, branchId, invoiceId, amount, currency | Member app, receipt/reminder workflow | eventId; per-subscription sequence |
 | membership.subscription.frozen | SubscriptionsService freeze + audit | subscription | subscriptionId, memberId, branchId, startDate, endDate | Member app, access projection | eventId; per-subscription sequence |
 | membership.subscription.unfrozen | SubscriptionsService unfreeze + audit | subscription | subscriptionId, memberId, branchId, effectiveEndDate | Member app, access projection | eventId; per-subscription sequence |

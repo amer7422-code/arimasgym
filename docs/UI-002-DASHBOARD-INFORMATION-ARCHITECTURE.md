@@ -29,7 +29,7 @@ The original baseline audit below remains a historical description of the audite
 - Member, subscription and payment workflows are merged in PRs #100 and #103.
 - PR #107 proposes retiring the legacy Members tab only after its React replacement is available; it remains Draft.
 - UI-06 Leads (#108), UI-07 Cash (#109), UI-08 Invoices (#110), UI-09 Audit (#111), UI-10 Reports (#112), UI-11 Import (#113) and UI-12 Administration (#114) are implemented in stacked Draft PRs.
-- Current UI-12 branch head passed full CI run **594**, including 56 Playwright browser tests and branch-switch stale-response regressions.
+- Current UI-12 branch head passed full CI run **604**, including 63 Playwright browser tests, all six staff-role navigation permission sets, branch-manager administration grant-limit checks and branch-switch stale-response regressions.
 - The React shell supports Arabic RTL and English LTR switching, but full accessibility, translation, viewport and role-state acceptance remains part of the cutover gate.
 - All remaining migration PRs are unmerged; no legacy workflow has been removed from production and no deployment/cutover is authorized.
 

@@ -97,5 +97,5 @@ A requirement is not DONE until all required layers are present and verified. An
 - `/admin/` remains the production console on `main`; no legacy tab has been removed and no cutover/deployment has been performed.
 - React UI-04 Reception is merged/deployed in PR #96. Member and subscription/payment workflows are merged in PRs #100 and #103.
 - Legacy Members-tab retirement is proposed in Draft PR #107. Leads, Cash, Invoices, Audit, Reports, Import and Administration are implemented in stacked Draft PRs #108–#114.
-- Current UI-12 branch head passed full CI in run **594**, including **56 Playwright browser tests**. The suite includes delayed-response branch-switch regressions for leads, invoices and reports.
+- Current UI-12 branch head passed full CI in run **604**, including **63 Playwright browser tests**. The suite covers all six staff-role navigation permission sets, branch-manager administration section/grant limits, and delayed-response branch-switch regressions for leads, invoices and reports.
 - Draft PRs are not production delivery. Final acceptance still requires stacked-PR review/merge order, owner approval, regression on the resulting main head, explicit rollback verification and a separate cutover decision.

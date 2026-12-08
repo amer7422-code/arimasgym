@@ -25,6 +25,7 @@ export default function AdministrationPage({ isArabic }: Props) {
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const scheduleRequestVersion = useRef(0);
   const canBranches = auth.hasPermission('branch.manage');
   const canPlans = auth.hasPermission('plan.manage');
   const canStaff = auth.hasPermission('staff.manage');
@@ -92,6 +93,7 @@ export default function AdministrationPage({ isArabic }: Props) {
   useEffect(() => {
     activeBranch.current = branchId;
     requestVersion.current += 1;
+    scheduleRequestVersion.current += 1;
     setExpandedBranch(null); setSchedule(null); setBranchEditor(null); setExpandedStaff(null);
     setCreateBranchId(branchId ?? ''); setAssignmentDrafts([]); setTemporaryPassword('');
     void load();
@@ -145,9 +147,12 @@ export default function AdministrationPage({ isArabic }: Props) {
   }
 
   async function toggleSchedule(branch: BranchRow) {
-    if (expandedBranch === branch.id) { setExpandedBranch(null); setSchedule(null); return; }
+    if (expandedBranch === branch.id) { scheduleRequestVersion.current += 1; setExpandedBranch(null); setSchedule(null); return; }
+    const version = ++scheduleRequestVersion.current;
+    const requestedBranch = branchId;
     await action(async () => {
       const result = await apiRequest<Schedule>(`/branches/${branch.id}/schedule`);
+      if (version !== scheduleRequestVersion.current || activeBranch.current !== requestedBranch) return;
       const next = Array.from({ length: 7 }, (_, day) => result.weeklyHours.filter((item) => item.weekday === day).map((item) => `${item.opens}-${item.closes}`).join(', '));
       setExpandedBranch(branch.id); setSchedule(result); setHours(next);
     });

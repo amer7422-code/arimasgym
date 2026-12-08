@@ -19,15 +19,14 @@
 - Event IDs remain stable through retry and replay. Claims enforce strict per-aggregate ordering: an earlier event in any state other than `DELIVERED` blocks later versions for that aggregate. A dead-letter therefore pauses that aggregate until an authorized replay/operator decision. No global order is promised.
 - A claim writes an explicit `lease_expires_at`. Acknowledge and failure transitions are accepted only while the matching lease token is still current and unexpired. Expired claims can be recovered; stale workers cannot acknowledge or reschedule an event after expiry/reclaim.
 - Consumer handlers use `processOnce` and keep database effects inside the supplied transaction. External side effects need a separate idempotent adapter and must not run inside a database transaction.
-- Replay is privileged and has no HTTP route until authorization and audit contracts exist.
+- Dead-letter inspection and replay are exposed only through owner-authorized routes. The list omits event payloads; replay accepts a controlled reason code and writes an immutable actor-attributed audit row in the same transaction as the state reset.
 - No tenant identifier is introduced.
 
 ## Remaining gates
 
 1. Review other audit-only actions only when a concrete downstream consumer needs an integration contract; do not mirror authentication or administrative audit traffic into the outbox by default.
-2. Implement a supervised dispatcher process with graceful shutdown, bounded concurrency, per-aggregate ordering policy, health checks and operational metrics/alerts.
+2. Implement a supervised PostgreSQL-polling dispatcher process (the outbox table is the queue; Redis/BullMQ is not required) with graceful shutdown, bounded concurrency, per-aggregate ordering, health checks and operational metrics/alerts.
 3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
-4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.
 5. Define retention/cleanup and production runbook.
 6. PostgreSQL integration coverage exercises source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, retry exhaustion, dead-letter blocking/replay and consumer deduplication. Domain E2E assertions now cover all producer event types in section 6; extend rollback/failure-path coverage when new producers are added.
 

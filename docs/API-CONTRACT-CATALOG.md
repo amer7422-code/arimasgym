@@ -32,11 +32,11 @@ This is an implementation-derived operational API contract. Typed response schem
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
 | Reports | summary, expiring, debtors and trial-balance response schemas |
-| Audit and imports | `AuditLogPageResponse`, `ImportMembersResponse` |
+| Audit and imports | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result |
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **63 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -60,6 +60,10 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `GET` | `/branches` | staff | — | — | 200 |
 | `POST` | `/branches` | staff | branch.manage | CreateBranchDto | 201 |
 | `PATCH` | `/branches/{id}` | staff | branch.manage | UpdateBranchDto | 200 |
+| `GET` | `/branches/{id}/schedule` | staff | staff authentication + branch scope | — | 200 |
+| `PUT` | `/branches/{id}/hours` | staff | branch.manage | SetBranchHoursDto | 200 |
+| `POST` | `/branches/{id}/closures` | staff | branch.manage | CreateBranchClosureDto | 201 |
+| `DELETE` | `/branches/{id}/closures/{closureId}` | staff | branch.manage | — | 204 |
 | `GET` | `/staff` | staff | staff.manage | — | 200 |
 | `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
 | `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |
@@ -70,6 +74,8 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `GET` | `/plans` | staff | — | — | 200 |
 | `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
+| `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
+| `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
@@ -105,6 +111,8 @@ The checked-in OpenAPI inventory currently contains **63 operations and zero JSO
 | `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |
 | `GET` | `/audit-logs` | staff | audit.read | — | 200 |
 | `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
+| `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
+| `POST` | `/outbox/dead-letters/{eventId}/replay` | staff | branch.manage (OWNER only) | ReplayDeadLetterDto | 200 |
 
 ## 3. Authentication and authorization
 

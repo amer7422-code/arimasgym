@@ -8,7 +8,7 @@
 - PostgreSQL outbox and consumer inbox persistence.
 - Versioned, namespaced event envelope with aggregate-local monotonic event versions.
 - Append requires the source Prisma transaction and allocates aggregate versions under a transaction-scoped advisory lock.
-- Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, persisted lease expiry, stale-lease fencing, bounded retry with jitter, dead-letter and event-ID-preserving replay.
+- Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, persisted lease expiry, stale-lease fencing, strict per-aggregate dispatch ordering, bounded retry with jitter, dead-letter and event-ID-preserving replay.
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
 - Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, invoice issued, credit note issued, cash session closed and access decision recorded.
 - Payload validation rejects credential and direct-contact/identity fields. Payloads contain IDs and transition metadata only.
@@ -16,7 +16,7 @@
 ## Guarantees and boundaries
 
 - Producers call `OutboxService.append(tx, ...)` with the exact transaction owning the business mutation and AuditLog write. Rollback removes all three writes.
-- Event IDs remain stable through retry and replay. Aggregate versions order emitted events per aggregate; no global order is promised.
+- Event IDs remain stable through retry and replay. Claims enforce strict per-aggregate ordering: an earlier event in any state other than `DELIVERED` blocks later versions for that aggregate. A dead-letter therefore pauses that aggregate until an authorized replay/operator decision. No global order is promised.
 - A claim writes an explicit `lease_expires_at`. Acknowledge and failure transitions are accepted only while the matching lease token is still current and unexpired. Expired claims can be recovered; stale workers cannot acknowledge or reschedule an event after expiry/reclaim.
 - Consumer handlers use `processOnce` and keep database effects inside the supplied transaction. External side effects need a separate idempotent adapter and must not run inside a database transaction.
 - Replay is privileged and has no HTTP route until authorization and audit contracts exist.

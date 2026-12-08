@@ -1385,15 +1385,6 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
     }
     return route.fulfill({ status: 404, body: '' });
   });
-  await page.route('**/payment-allocations/**', async (route) => {
-    const url = new URL(route.request().url());
-    requests.push({ method: route.request().method(), path: url.pathname, headers: route.request().headers() });
-    if (route.request().method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
-      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
-      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
-    }
-    return route.fulfill({ status: 404, body: '' });
-  });
   await page.route('**/payments**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -1439,16 +1430,19 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await expect(page.getByText('R-1001', { exact: false }).last()).toBeVisible();
   await page.getByRole('button', { name: 'تخصيص الدفعة' }).click();
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
   await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
+  await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
 
   await page.getByLabel('مبلغ الاسترداد').fill('100.00');
   await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
   await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
   await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تسجيل الاسترداد.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
 });
 
@@ -1462,7 +1456,6 @@ test('React cash navigation stays hidden without cash or payment read permission
   await login(page);
   await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
 });
-
 
 test('React invoices workspace lists, inspects and prints immutable issued invoices', async ({ page }) => {
   await mockApi(page, {
@@ -1500,7 +1493,7 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
   await page.evaluate(() => { globalThis.window.print = () => { globalThis.document.body.dataset.printCalled = 'yes'; }; });
   await page.getByRole('button', { name: 'الفواتير' }).click();
   await expect(page.getByText('INV-2026-001')).toBeVisible();
-  await expect(page.getByText('أحمد علي').first()).toBeVisible();
+  await expect(page.getByText('أحمد علي')).toBeVisible();
   await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
   await expect(page.getByRole('heading', { name: 'INV-2026-001' })).toBeVisible();
   await expect(page.getByText('اشتراك شهري').first()).toBeVisible();
@@ -1510,7 +1503,6 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
   await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
   expect(calls.every((call) => call.method === 'GET')).toBe(true);
 });
-
 
 test('React audit workspace filters branch-scoped immutable entries and displays safe payload details', async ({ page }) => {
   await mockApi(page, {
@@ -1549,7 +1541,6 @@ test('React audit workspace filters branch-scoped immutable entries and displays
   expect(writes).toEqual([]);
   await expect(page.getByText(/لا يمكن تعديل سجلات التدقيق أو حذفها/)).toBeVisible();
 });
-
 
 test('React reports workspace preserves per-currency totals and loads branch-scoped operational reports', async ({ page }) => {
   await mockApi(page, {
@@ -1599,7 +1590,6 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   await expect.poll(() => queries.some((item) => item.path === '/reports/summary' && item.query.includes('from=2026-12-01') && item.query.includes('to=2026-12-08') && item.query.includes('branchId=branch-1'))).toBe(true);
   expect(queries.every((item) => item.method === 'GET')).toBe(true);
 });
-
 
 test('React member import requires a successful dry run and commits the same validated CSV', async ({ page }) => {
   await mockApi(page, {
@@ -1652,7 +1642,6 @@ test('React member import requires a successful dry run and commits the same val
   expect(requests[1].csv).toBe(validCsv);
   expect(requests[2]).toEqual({ branchId: 'branch-1', dryRun: false, csv: validCsv });
 });
-
 
 test('React administration manages branch details, weekly hours and closure dates', async ({ page }) => {
   await mockApi(page, {

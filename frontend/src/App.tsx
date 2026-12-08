@@ -400,16 +400,21 @@ function DashboardShell() {
               <LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" />
               <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
             </button>
-            {visibleNavigationGroups.map((group) => (
+            {visibleNavigationGroups.map((group) => {
+              const GroupIcon = group.items[0].icon;
+              return (
               <section className="space-y-1" key={group.id}>
                 <button
+                  aria-label={group.label}
                   aria-controls={`navigation-group-${group.id}`}
                   aria-expanded={expandedNavigationGroups[group.id]}
                   className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-start text-xs font-extrabold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
                   onClick={() => setExpandedNavigationGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                  title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
                   <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{group.label}</span>
+                  <GroupIcon className={`hidden h-5 w-5 shrink-0 ${sidebarCollapsed ? 'lg:block' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${sidebarCollapsed ? 'lg:hidden' : ''} ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
                 <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
@@ -432,7 +437,8 @@ function DashboardShell() {
                   })}
                 </div>
               </section>
-            ))}
+              );
+            })}
           </nav>
         </div>
         <div className={`mt-auto rounded-2xl bg-slate-50 p-4 ${sidebarCollapsed ? 'lg:flex lg:justify-center lg:px-2' : ''}`}>

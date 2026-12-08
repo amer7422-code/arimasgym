@@ -383,25 +383,23 @@ function DashboardShell() {
                   <span>{group.label}</span>
                   <ChevronDown className={`h-4 w-4 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
-                {expandedNavigationGroups[group.id] && (
-                  <div className="space-y-1 ps-2" id={`navigation-group-${group.id}`}>
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      return (
-                        <button
-                          aria-current={activeSection === item.id ? 'page' : undefined}
-                          className={`nav-item w-full text-start ${activeSection === item.id ? 'nav-item-active' : ''}`}
-                          key={item.id}
-                          onClick={() => navigate(item.id)}
-                          type="button"
-                        >
-                          <Icon className="h-5 w-5" aria-hidden="true" />
-                          {item.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <button
+                        aria-current={activeSection === item.id ? 'page' : undefined}
+                        className={`nav-item w-full text-start ${activeSection === item.id ? 'nav-item-active' : ''}`}
+                        key={item.id}
+                        onClick={() => navigate(item.id)}
+                        type="button"
+                      >
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                        {item.label}
+                      </button>
+                    );
+                  })}
+                </div>
               </section>
             ))}
           </nav>

@@ -122,6 +122,29 @@ describe('audit and mutation atomicity (e2e)', () => {
     expect(handled).toBe(1);
   });
 
+  it('persists staff creation and assignment-change events with their audit transactions', async () => {
+    const created = await as().post('/staff', {
+      fullName: 'Outbox Staff', phone: '+249912000097', password: 'Temporary-Event-123',
+      assignments: [{ role: 'RECEPTIONIST', branchId }],
+    }).expect(201);
+    const createdEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'identity.staff.created', aggregateId: created.body.id },
+    });
+    expect(createdEvent.payload).toMatchObject({ userId: created.body.id, branchIds: [branchId] });
+
+    await as().put(`/staff/${created.body.id}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId }],
+    }).expect(200);
+    const changedEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'identity.staff.assignments_changed', aggregateId: created.body.id },
+    });
+    expect(changedEvent.payload).toMatchObject({
+      userId: created.body.id,
+      addedAssignments: [{ role: 'TRAINER', branchId }],
+      removedAssignments: [{ role: 'RECEPTIONIST', branchId }],
+    });
+  });
+
   it('rolls back plan creation when the audit write fails', async () => {
     await expectAuditFailureRollback(async () => {
       const response = await as().post('/plans', {

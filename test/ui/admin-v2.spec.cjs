@@ -2011,7 +2011,7 @@ test('lead conversion control is hidden when member.write is absent while lead f
 
 
 test('domain navigation groups collapse and reveal only permitted workspace links', async ({ page }) => {
-  await mockAuth(page, {
+  await mockApi(page, {
     id: 'owner-navigation',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
@@ -2052,7 +2052,7 @@ test('domain navigation groups collapse and reveal only permitted workspace link
 
 
 test('navigation hides empty domain groups for a kiosk role', async ({ page }) => {
-  await mockAuth(page, {
+  await mockApi(page, {
     id: 'kiosk-navigation',
     fullName: 'جهاز الاستقبال',
     phone: '+249922222222',

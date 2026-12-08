@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, AlertCircle, LoaderCircle, RefreshCw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 
@@ -35,11 +35,13 @@ function actionText(action: string, isArabic: boolean): string {
 }
 
 export default function MemberActivityTimeline({ memberId, branchId, isArabic }: Props) {
+  const requestVersion = useRef(0);
   const [items, setItems] = useState<AuditRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    const version = ++requestVersion.current;
     if (!branchId) {
       setItems([]);
       setLoading(false);
@@ -57,37 +59,18 @@ export default function MemberActivityTimeline({ memberId, branchId, isArabic }:
         pageSize: '10',
       });
       const result = await apiRequest<Page<AuditRow>>(`/audit-logs?${params.toString()}`);
-      setItems(result.items);
+      if (version === requestVersion.current) setItems(result.items);
     } catch (reason) {
-      setError(errorText(reason, isArabic ? 'تعذر تحميل سجل نشاط العضو.' : 'Could not load member activity.'));
+      if (version === requestVersion.current) setError(errorText(reason, isArabic ? 'تعذر تحميل سجل نشاط العضو.' : 'Could not load member activity.'));
     } finally {
-      setLoading(false);
+      if (version === requestVersion.current) setLoading(false);
     }
   }, [branchId, isArabic, memberId]);
 
   useEffect(() => {
-    let active = true;
-    if (!branchId) {
-      setItems([]);
-      setLoading(false);
-      setError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
-      return () => { active = false; };
-    }
-    setLoading(true);
-    setError(null);
-    const params = new URLSearchParams({
-      branchId,
-      entity: 'member',
-      entityId: memberId,
-      page: '1',
-      pageSize: '10',
-    });
-    apiRequest<Page<AuditRow>>(`/audit-logs?${params.toString()}`)
-      .then((result) => { if (active) setItems(result.items); })
-      .catch((reason: unknown) => { if (active) setError(errorText(reason, isArabic ? 'تعذر تحميل سجل نشاط العضو.' : 'Could not load member activity.')); })
-      .finally(() => { if (active) setLoading(false); });
-    return () => { active = false; };
-  }, [branchId, isArabic, memberId]);
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
 
   return (
     <section className="space-y-3 border-t border-slate-100 pt-4" aria-labelledby="member-activity-heading">

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, CalendarDays, ClipboardList, FileText, FileUp, Handshake, LoaderCircle, RefreshCw, ScanLine, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -36,31 +36,31 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const version = ++requestVersion.current;
+  const loadSummary = useCallback(async () => {
     if (!canViewReports || !branchId) {
       setSummary(null);
       setLoading(false);
       setError(null);
       return;
     }
+    const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
     const date = today();
-    void apiRequest<DashboardSummary>(`/reports/summary?from=${encodeURIComponent(date)}&to=${encodeURIComponent(date)}&branchId=${encodeURIComponent(branchId)}`)
-      .then((result) => {
-        if (version === requestVersion.current) setSummary(result);
-      })
-      .catch((reason: unknown) => {
-        if (version === requestVersion.current) setError(reason instanceof Error ? reason.message : (isArabic ? 'تعذر تحميل مؤشرات اليوم.' : "Today's indicators could not be loaded."));
-      })
-      .finally(() => {
-        if (version === requestVersion.current) setLoading(false);
-      });
-    return () => {
-      if (version === requestVersion.current) requestVersion.current += 1;
-    };
+    try {
+      const result = await apiRequest<DashboardSummary>(`/reports/summary?from=${encodeURIComponent(date)}&to=${encodeURIComponent(date)}&branchId=${encodeURIComponent(branchId)}`);
+      if (version === requestVersion.current) setSummary(result);
+    } catch (reason) {
+      if (version === requestVersion.current) setError(reason instanceof Error ? reason.message : (isArabic ? 'تعذر تحميل مؤشرات اليوم.' : "Today's indicators could not be loaded."));
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
   }, [branchId, canViewReports, isArabic]);
+
+  useEffect(() => {
+    void loadSummary();
+    return () => { requestVersion.current += 1; };
+  }, [loadSummary]);
 
   const t = {
     overview: isArabic ? 'نظرة عامة' : 'OVERVIEW',
@@ -119,7 +119,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-extrabold text-slate-950">{t.today}</h2><p className="mt-1 text-sm text-slate-500">{activeBranch?.name ?? ''}</p></div>
-          {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => { setSummary(null); setError(null); setLoading(true); const date = today(); void apiRequest<DashboardSummary>(`/reports/summary?from=${encodeURIComponent(date)}&to=${encodeURIComponent(date)}&branchId=${encodeURIComponent(branchId ?? '')}`).then(setSummary).catch((reason: unknown) => setError(reason instanceof Error ? reason.message : t.noData)).finally(() => setLoading(false)); }} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
+          {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
         </div>
         {!canViewReports ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">{t.noPermission}</p> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => window.location.reload()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
           {totals && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

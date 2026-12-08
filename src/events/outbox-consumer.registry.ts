@@ -14,7 +14,7 @@ export class OutboxConsumerRegistry {
   private readonly consumers = new Map<string, RegisteredOutboxConsumer>();
 
   register(consumer: RegisteredOutboxConsumer): void {
-    if (!/^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$/.test(consumer.eventType)) {
+    if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(consumer.eventType)) {
       throw new Error('Invalid namespaced outbox event type');
     }
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(consumer.consumerName)) {

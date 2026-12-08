@@ -1442,6 +1442,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
   await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
   await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تسجيل الاسترداد.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
 });
 

@@ -104,6 +104,8 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | `GET /reports/trial-balance` | `get_reports_trial_balance` | staff | `report.view` | Reports |
 | `GET /audit-logs` | `get_audit_logs` | staff | `audit.read` | Audit |
 | `POST /imports/members` | `post_imports_members` | staff | `import.run` | Imports |
+| `GET /outbox/dead-letters` | `list_outbox_dead_letters` | staff | `branch.manage` (OWNER only) | Outbox operations | 
+| `POST /outbox/dead-letters/:eventId/replay` | `replay_outbox_dead_letter` | staff | `branch.manage` (OWNER only) | Outbox operations |
 
 **Important contract limits:** response schemas are intentionally broad for several endpoints; do not infer a strict response DTO from a successful route registration. Pagination is `page/pageSize` (default 1/50, maximum 100) for high-volume lists and returns `items,total,page,pageSize`. Monetary API values are decimal strings. Error responses use the documented request-correlated envelope.
 
@@ -140,7 +142,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 
 ## 6. Events, queues and notifications
 
-**Current state:** PostgreSQL outbox/inbox persistence, the versioned event catalog, transactional producers and `OutboxService` claim/ack/retry/replay primitives are implemented. `OutboxService` is registered through the global `AuditModule` and is used by transaction-owning domain services. A supervised dispatcher, BullMQ/Redis worker, production notification provider and external consumers are not enabled.
+**Current state:** PostgreSQL outbox/inbox persistence, the versioned event catalog, transactional producers, `OutboxService` claim/ack/retry/replay primitives and owner-only dead-letter inspection/replay APIs with audit records are implemented. `OutboxService` is registered through the global `AuditModule` and is used by transaction-owning domain services. A supervised PostgreSQL-polling dispatcher, production notification provider and external consumers are not enabled. The outbox table is the queue; `claimBatch()` already uses `FOR UPDATE SKIP LOCKED` and persisted leases, so Redis/BullMQ is not a prerequisite.
 
 Therefore:
 - Treat an outbox row as a durable event awaiting delivery, not as proof that another service received it.

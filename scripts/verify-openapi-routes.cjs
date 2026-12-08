@@ -173,6 +173,8 @@ if (memberStatementSchema?.type !== 'array' || memberStatementSchema?.items?.$re
 const typedAuditImportResponses = [
  ['get','/audit-logs','200','AuditLogPageResponse'],
  ['post','/imports/members','200','ImportMembersResponse'],
+ ['get','/outbox/dead-letters','200','DeadLetterListResponse'],
+ ['post','/outbox/dead-letters/{eventId}/replay','200','ReplayDeadLetterResponse'],
 ];
 for(const [method,routePath,status,schemaName] of typedAuditImportResponses){
  const responseSchema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;

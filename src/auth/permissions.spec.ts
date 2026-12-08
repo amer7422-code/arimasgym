@@ -9,6 +9,7 @@ import { PERMISSIONS, ROLE_PERMISSIONS, permissionsFor } from '../common/permiss
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
 import { ImportsController } from '../imports/imports.controller';
+import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
@@ -19,7 +20,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -91,6 +92,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
   'AuditLogsController.list': { kind: 'permission', permissions: ['audit.read'] },
   'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
+  'OutboxDeadLettersController.list': { kind: 'permission', permissions: ['branch.manage'] },
+  'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

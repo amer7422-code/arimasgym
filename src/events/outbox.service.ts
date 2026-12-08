@@ -1,7 +1,8 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, type OutboxStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { currentStore } from '../common/request-context';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 type Db = Prisma.TransactionClient;
@@ -17,7 +18,7 @@ export interface DomainEventInput {
 export interface ClaimedOutboxEvent {
   id: string; eventType: string; schemaVersion: number; occurredAt: Date;
   aggregateType: string; aggregateId: string; aggregateVersion: number;
-  branchId: string | null; currency: string | null; payload: Prisma.JsonValue; attempts: number; leaseToken: string;
+  branchId: string | null; currency: string | null; payload: Prisma.JsonValue; attempts: number; leaseToken: string; leaseExpiresAt: Date;
 }
 const MAX_ATTEMPTS = 8;
 const MAX_BATCH_SIZE = 100;
@@ -39,7 +40,7 @@ function retryDelayMs(attempt: number): number {
 
 @Injectable()
 export class OutboxService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
   // Call only with the transaction that owns the source mutation and its audit row.
   async append(tx: Db, input: DomainEventInput): Promise<{ eventId: string; aggregateVersion: number }> {
@@ -133,13 +134,41 @@ export class OutboxService {
     return result.count === 1 ? (dead ? 'DEAD_LETTER' : 'PENDING') : null;
   }
 
-  // Operator tooling must authorize this call; deliberately no HTTP route exists yet.
-  async replayDeadLetter(eventId: string): Promise<boolean> {
-    const result = await this.prisma.outboxEvent.updateMany({
-      where: { id: eventId, status: 'DEAD_LETTER' },
-      data: { status: 'PENDING', attempts: 0, replayCount: { increment: 1 }, availableAt: new Date(), lastError: null },
+  // Dead-letter replay is owner-only and audited in the same transaction as the state change.
+  async replayDeadLetter(
+    eventId: string,
+    actor: { userId: string; roles: string[] },
+    reasonCode: 'PROVIDER_RECOVERED' | 'CONFIGURATION_FIXED' | 'OPERATOR_REVIEWED',
+  ): Promise<boolean> {
+    if (!actor.userId || !actor.roles.includes('OWNER')) throw new ForbiddenException('Only an owner may replay dead-letter events');
+    if (!['PROVIDER_RECOVERED', 'CONFIGURATION_FIXED', 'OPERATOR_REVIEWED'].includes(reasonCode)) {
+      throw new BadRequestException('A valid replay reason code is required');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const event = await tx.outboxEvent.findFirst({
+        where: { id: eventId, status: 'DEAD_LETTER' },
+        select: { eventType: true, aggregateType: true, aggregateId: true, branchId: true },
+      });
+      if (!event) return false;
+      const result = await tx.outboxEvent.updateMany({
+        where: { id: eventId, status: 'DEAD_LETTER' },
+        data: {
+          status: 'PENDING', attempts: 0, replayCount: { increment: 1 }, availableAt: new Date(),
+          lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: null,
+        },
+      });
+      if (result.count !== 1) return false;
+      await this.audit.record({
+        action: 'OUTBOX_DEAD_LETTER_REPLAYED',
+        entity: 'outbox_event',
+        entityId: eventId,
+        actorUserId: actor.userId,
+        actorRoles: actor.roles,
+        branchId: event.branchId,
+        data: { eventType: event.eventType, aggregateType: event.aggregateType, aggregateId: event.aggregateId, reasonCode },
+      }, tx);
+      return true;
     });
-    return result.count === 1;
   }
 
   // Inbox insert and consumer database effects must share this transaction.

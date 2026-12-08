@@ -1,8 +1,11 @@
 import { OutboxService } from './outbox.service';
+import type { AuditService } from '../audit/audit.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
+const audit = { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditService;
+
 describe('OutboxService contract safety', () => {
-  const service = new OutboxService({} as PrismaService);
+  const service = new OutboxService({} as PrismaService, audit);
   it('rejects direct-contact and credential fields before database writes', async () => {
     const tx = { $queryRawUnsafe: jest.fn(), outboxEvent: { findFirst: jest.fn(), create: jest.fn() } };
     await expect(service.append(tx as never, {
@@ -49,7 +52,7 @@ describe('OutboxService contract safety', () => {
 describe('OutboxService lease fencing', () => {
   it('refuses to acknowledge an event after its lease expires', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
-    const service = new OutboxService({ outboxEvent: { updateMany } } as unknown as PrismaService);
+    const service = new OutboxService({ outboxEvent: { updateMany } } as unknown as PrismaService, audit);
     const delivered = await service.markDelivered('event-id', 'worker:lease-token');
     expect(delivered).toBe(false);
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
@@ -67,7 +70,7 @@ describe('OutboxService lease fencing', () => {
     const updateMany = jest.fn();
     const service = new OutboxService({
       outboxEvent: { findFirst, updateMany },
-    } as unknown as PrismaService);
+    } as unknown as PrismaService, audit);
     await expect(service.markFailed('event-id', 'old-worker:token', new Error('late')))
       .resolves.toBeNull();
     expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
@@ -87,7 +90,7 @@ describe('OutboxService aggregate ordering', () => {
     const prisma = {
       $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
     };
-    const service = new OutboxService(prisma as unknown as PrismaService);
+    const service = new OutboxService(prisma as unknown as PrismaService, audit);
 
     await service.claimBatch('worker-order-test', 10, 60);
 

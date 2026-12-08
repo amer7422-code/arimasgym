@@ -1,10 +1,13 @@
 import { PrismaClient } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { OutboxService } from './outbox.service';
+import { AuditService } from '../audit/audit.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
 const prisma = new PrismaClient();
-const outbox = new OutboxService(prisma as unknown as PrismaService);
+const audit = new AuditService(prisma as unknown as PrismaService);
+const outbox = new OutboxService(prisma as unknown as PrismaService, audit);
+let operatorUserId = '';
 const aggregateIds: string[] = [];
 
 async function createEvent(aggregateId = randomUUID(), aggregateVersion = 1) {
@@ -27,6 +30,9 @@ describe('OutboxService PostgreSQL acceptance', () => {
   beforeAll(async () => {
     if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required for Outbox integration tests');
     await prisma.$connect();
+    const operatorPhone = '+1555' + randomUUID().replace(/-/g, '').slice(0, 10).split('').map((digit) => (parseInt(digit, 16) % 10).toString()).join('');
+    const operator = await prisma.user.create({ data: { phone: operatorPhone } });
+    operatorUserId = operator.id;
   });
 
   afterEach(async () => {
@@ -169,8 +175,23 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const whileDeadLettered = await outbox.claimBatch('blocked-aggregate-worker', 100, 60);
     expect(whileDeadLettered.map((item) => item.id)).not.toContain(second.id);
 
-    await expect(outbox.replayDeadLetter(first.id)).resolves.toBe(true);
-    await expect(outbox.replayDeadLetter(first.id)).resolves.toBe(false);
+    await expect(outbox.replayDeadLetter(first.id, { userId: operatorUserId, roles: ['BRANCH_MANAGER'] }, 'OPERATOR_REVIEWED'))
+      .rejects.toThrow('Only an owner may replay dead-letter events');
+    const auditSpy = jest.spyOn(audit, 'record').mockRejectedValueOnce(new Error('audit store unavailable'));
+    await expect(outbox.replayDeadLetter(first.id, { userId: operatorUserId, roles: ['OWNER'] }, 'OPERATOR_REVIEWED'))
+      .rejects.toThrow('audit store unavailable');
+    expect((await prisma.outboxEvent.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('DEAD_LETTER');
+    expect(await prisma.auditLog.count({ where: { action: 'OUTBOX_DEAD_LETTER_REPLAYED', entityId: first.id } })).toBe(0);
+    auditSpy.mockRestore();
+    const concurrentReplays = await Promise.all([
+      outbox.replayDeadLetter(first.id, { userId: operatorUserId, roles: ['OWNER'] }, 'OPERATOR_REVIEWED'),
+      outbox.replayDeadLetter(first.id, { userId: operatorUserId, roles: ['OWNER'] }, 'OPERATOR_REVIEWED'),
+    ]);
+    expect(concurrentReplays.filter(Boolean)).toHaveLength(1);
+    expect(await prisma.auditLog.count({ where: { action: 'OUTBOX_DEAD_LETTER_REPLAYED', entityId: first.id } })).toBe(1);
+    const replayAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'OUTBOX_DEAD_LETTER_REPLAYED', entityId: first.id } });
+    expect(replayAudit).toMatchObject({ actorUserId: operatorUserId, actorRoles: ['OWNER'], entity: 'outbox_event' });
+    expect(replayAudit.data).toMatchObject({ reasonCode: 'OPERATOR_REVIEWED', eventType: 'test.event.created', aggregateId });
 
     const replayClaims = await outbox.claimBatch('replay-worker', 100, 60);
     const replayClaim = replayClaims.find((item) => item.id === first.id);

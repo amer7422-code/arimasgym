@@ -92,6 +92,16 @@ describe('gym operations (e2e)', () => {
         .post('/staff', { fullName: 'موظف استقبال', phone: '+249911000001', password: PASSWORD, assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }] })
         .expect(201);
       ids.newRec = ok.body.id;
+      const staffCreatedEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'identity.staff.created', aggregateId: ids.newRec },
+      });
+      expect(staffCreatedEvent.payload).toMatchObject({
+        userId: ids.newRec,
+        assignments: [{ role: 'RECEPTIONIST', branchId: ids.b1 }],
+        branchIds: [ids.b1],
+      });
+      expect(JSON.stringify(staffCreatedEvent.payload)).not.toContain('+249911000001');
+      expect(JSON.stringify(staffCreatedEvent.payload)).not.toContain('موظف استقبال');
       await as(tok.manager)
         .post('/staff', { fullName: 'Test Name', phone: '+249911000002', password: PASSWORD, assignments: [{ role: 'ACCOUNTANT', branchId: ids.b1 }] })
         .expect(403);
@@ -123,6 +133,14 @@ describe('gym operations (e2e)', () => {
         ['RECEPTIONIST', ids.b1],
         ['TRAINER', ids.b2],
       ]);
+      const assignmentsEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'identity.staff.assignments_changed', aggregateId: crossBranch.body.id },
+      });
+      expect(assignmentsEvent.payload).toMatchObject({
+        userId: crossBranch.body.id,
+        addedAssignments: [{ role: 'TRAINER', branchId: ids.b2 }],
+        removedAssignments: [{ role: 'RECEPTIONIST', branchId: ids.b2 }],
+      });
       const list = await as(tok.manager).get('/staff').expect(200);
       const visible = list.body.find((user: { id: string }) => user.id === crossBranch.body.id);
       expect(visible).toBeDefined();
@@ -195,6 +213,14 @@ describe('gym operations (e2e)', () => {
       const m1 = await as(tok.rec1).post('/members', { fullName: 'أحمد علي', phone: '+249 912 000 001', homeBranchId: ids.b1 }).expect(201);
       ids.m1 = m1.body.id;
       ids.m1No = String(m1.body.memberNo);
+      const memberCreatedEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'member.created', aggregateId: ids.m1 },
+      });
+      expect(memberCreatedEvent.payload).toMatchObject({
+        memberId: ids.m1, branchId: ids.b1, memberNo: m1.body.memberNo,
+      });
+      expect(JSON.stringify(memberCreatedEvent.payload)).not.toContain('+249 912 000 001');
+      expect(JSON.stringify(memberCreatedEvent.payload)).not.toContain('أحمد علي');
       const m2 = await as(tok.rec1).post('/members', { fullName: 'سارة محمد', phone: '+249912000002', homeBranchId: ids.b1, gender: 'FEMALE' }).expect(201);
       ids.m2 = m2.body.id;
       const m3 = await as(tok.rec2).post('/members', { fullName: 'Omar Hassan', phone: '+249912000003', homeBranchId: ids.b2 }).expect(201);

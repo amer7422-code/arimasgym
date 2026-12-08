@@ -22,6 +22,7 @@ describe('audit and mutation atomicity (e2e)', () => {
     get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
     post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
     patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
   });
 
   async function expectAuditFailureRollback(action: () => Promise<unknown>) {

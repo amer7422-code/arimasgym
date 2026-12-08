@@ -1,7 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
+  BarChart3,
+  FileText,
+  FileUp,
   ArrowLeft,
+  Handshake,
   Building2,
   Globe2,
   LayoutDashboard,
@@ -11,7 +15,10 @@ import {
   Menu,
   ShieldCheck,
   ScanLine,
+  Settings,
+  ScrollText,
   Users,
+  Wallet,
   X,
 } from 'lucide-react';
 import {
@@ -20,6 +27,13 @@ import {
 } from './auth/AuthProvider';
 import ReceptionPage from './features/reception/ReceptionPage';
 import MembersPage from './features/members/MembersPage';
+import LeadsPage from './features/leads/LeadsPage';
+import CashPage from './features/cash/CashPage';
+import InvoicesPage from './features/invoices/InvoicesPage';
+import AuditPage from './features/audit/AuditPage';
+import ReportsPage from './features/reports/ReportsPage';
+import ImportPage from './features/imports/ImportPage';
+import AdministrationPage from './features/administration/AdministrationPage';
 
 function App() {
   return (
@@ -243,13 +257,27 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members'>('home');
+  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration'>('home');
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
   const canOpenMembers = auth.hasPermission('member.read');
+  const canOpenLeads = auth.hasPermission('lead.manage');
+  const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
+  const canOpenInvoices = auth.hasPermission('invoice.read');
+  const canOpenAudit = auth.hasPermission('audit.read');
+  const canOpenReports = auth.hasPermission('report.view');
+  const canOpenImport = auth.hasPermission('import.run');
+  const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage');
   const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
+  const showingLeads = activeSection === 'leads' && canOpenLeads;
+  const showingCash = activeSection === 'cash' && canOpenCash;
+  const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
+  const showingAudit = activeSection === 'audit' && canOpenAudit;
+  const showingReports = activeSection === 'reports' && canOpenReports;
+  const showingImport = activeSection === 'import' && canOpenImport;
+  const showingAdministration = activeSection === 'administration' && canOpenAdministration;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -260,13 +288,20 @@ function DashboardShell() {
   useEffect(() => {
     if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
     if (activeSection === 'members' && !canOpenMembers) setActiveSection('home');
-  }, [activeSection, canOpenReception, canOpenMembers]);
+    if (activeSection === 'leads' && !canOpenLeads) setActiveSection('home');
+    if (activeSection === 'cash' && !canOpenCash) setActiveSection('home');
+    if (activeSection === 'invoices' && !canOpenInvoices) setActiveSection('home');
+    if (activeSection === 'audit' && !canOpenAudit) setActiveSection('home');
+    if (activeSection === 'reports' && !canOpenReports) setActiveSection('home');
+    if (activeSection === 'import' && !canOpenImport) setActiveSection('home');
+    if (activeSection === 'administration' && !canOpenAdministration) setActiveSection('home');
+  }, [activeSection, canOpenReception, canOpenMembers, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
 
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
-  function navigate(section: 'home' | 'reception' | 'members') {
+  function navigate(section: 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration') {
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }
@@ -298,6 +333,48 @@ function DashboardShell() {
                 {isArabic ? 'الأعضاء' : 'Members'}
               </button>
             )}
+            {canOpenAdministration && (
+              <button aria-current={activeSection === 'administration' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'administration' ? 'nav-item-active' : ''}`} onClick={() => navigate('administration')} type="button">
+                <Settings className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'الإدارة والإعدادات' : 'Administration'}
+              </button>
+            )}
+            {canOpenImport && (
+              <button aria-current={activeSection === 'import' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'import' ? 'nav-item-active' : ''}`} onClick={() => navigate('import')} type="button">
+                <FileUp className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'استيراد الأعضاء' : 'Import members'}
+              </button>
+            )}
+            {canOpenReports && (
+              <button aria-current={activeSection === 'reports' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'reports' ? 'nav-item-active' : ''}`} onClick={() => navigate('reports')} type="button">
+                <BarChart3 className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'التقارير' : 'Reports'}
+              </button>
+            )}
+            {canOpenAudit && (
+              <button aria-current={activeSection === 'audit' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'audit' ? 'nav-item-active' : ''}`} onClick={() => navigate('audit')} type="button">
+                <ScrollText className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'سجل التدقيق' : 'Audit log'}
+              </button>
+            )}
+            {canOpenInvoices && (
+              <button aria-current={activeSection === 'invoices' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'invoices' ? 'nav-item-active' : ''}`} onClick={() => navigate('invoices')} type="button">
+                <FileText className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'الفواتير' : 'Invoices'}
+              </button>
+            )}
+            {canOpenCash && (
+              <button aria-current={activeSection === 'cash' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'cash' ? 'nav-item-active' : ''}`} onClick={() => navigate('cash')} type="button">
+                <Wallet className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments'}
+              </button>
+            )}
+            {canOpenLeads && (
+              <button aria-current={activeSection === 'leads' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'leads' ? 'nav-item-active' : ''}`} onClick={() => navigate('leads')} type="button">
+                <Handshake className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'العملاء المحتملون' : 'Leads'}
+              </button>
+            )}
           </nav>
         </div>
         <div className="mt-auto rounded-2xl bg-slate-50 p-4">
@@ -311,7 +388,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -336,6 +413,20 @@ function DashboardShell() {
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingMembers ? (
             <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingLeads ? (
+            <LeadsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingCash ? (
+            <CashPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingInvoices ? (
+            <InvoicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingAudit ? (
+            <AuditPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingReports ? (
+            <ReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingImport ? (
+            <ImportPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingAdministration ? (
+            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (
             <>
               <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

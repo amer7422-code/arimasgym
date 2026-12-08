@@ -42,7 +42,7 @@ function fixtures() {
   let failNextPath = null;
   let summaryResponse = null;
   let allowRefresh = false;
-  let delayNextBranch1Members = false;
+  let delayNextBranch1CashSessions = false;
   let authMe = {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions,
@@ -93,7 +93,7 @@ function fixtures() {
     set summaryResponse(value) { summaryResponse = value; },
     set authMe(value) { authMe = value; },
     set allowRefresh(value) { allowRefresh = value; },
-    set delayNextBranch1Members(value) { delayNextBranch1Members = value; },
+    set delayNextBranch1CashSessions(value) { delayNextBranch1CashSessions = value; },
     async route(route) {
       const request = route.request();
       const method = request.method();
@@ -138,10 +138,6 @@ function fixtures() {
       if (path === '/check-ins' && method === 'GET') return json({ items: [], total: 0, page: 1, pageSize: 50 });
       if (path === '/members' && method === 'GET') {
         const branchId = url.searchParams.get('branchId');
-        if (branchId === 'branch-1' && delayNextBranch1Members) {
-          delayNextBranch1Members = false;
-          await delay(350);
-        }
         const items = emptyMembers ? [] : [member, ...(createdMember ? [createdMember] : [])].map((m) => ({
           id: m.id, memberNo: m.memberNo, fullName: branchId === 'branch-2' ? 'عضو فرع أم درمان' : m.fullName,
           phone: m.phone, status: m.status, homeBranchId: m.homeBranchId,
@@ -232,17 +228,22 @@ function fixtures() {
         }]);
       }
       if (path === '/cash-sessions' && method === 'GET') {
+        const branchId = url.searchParams.get('branchId');
+        if (branchId === 'branch-1' && url.searchParams.get('pageSize') === '20' && delayNextBranch1CashSessions) {
+          delayNextBranch1CashSessions = false;
+          await delay(350);
+        }
         if (url.searchParams.get('open') === 'true') return json({ items: [], total: 0, page: 1, pageSize: 1 });
         cashSessionRequest = Object.fromEntries(url.searchParams.entries());
         const sessions = [
           {
-            id: 'session-1', isOpen: false, openingFloat: '1000.00',
+            id: 'session-1', isOpen: false, openingFloat: branchId === 'branch-2' ? '2000.00' : '1000.00',
             openedAt: '2026-12-05T07:00:00.000Z', expectedCash: '6000.00',
             countedCash: '5900.00', difference: '-100.00',
             closedAt: '2026-12-05T15:00:00.000Z',
           },
           {
-            id: 'session-2', isOpen: false, openingFloat: '500.00',
+            id: 'session-2', isOpen: false, openingFloat: branchId === 'branch-2' ? '1500.00' : '500.00',
             openedAt: '2026-12-04T07:00:00.000Z', expectedCash: '500.00',
             countedCash: '500.00', difference: '0.00',
             closedAt: '2026-12-04T15:00:00.000Z',
@@ -308,29 +309,6 @@ async function signIn(page, data, selectedBranchId = 'branch-1') {
 
 
 
-test('owner branch switching reloads the active screen with the newly selected branch', async ({ page }) => {
-  const data = fixtures();
-  await signIn(page, data);
-  await expect(page.locator('#branch-login-step')).toBeHidden();
-  await expect(page.locator('#branch-switcher')).toBeVisible();
-  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
-
-  const memberBranchRequests = [];
-  page.on('request', (request) => {
-    const url = new URL(request.url());
-    if (request.method() === 'GET' && url.pathname === '/members') {
-      memberBranchRequests.push(url.searchParams.get('branchId'));
-    }
-  });
-
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  await expect.poll(() => memberBranchRequests).toContain('branch-1');
-  await page.locator('#branch-select').selectOption('branch-2');
-  await expect(page.locator('#branch-context')).toContainText('أم درمان');
-  await expect(page.locator('#branch-select')).toHaveValue('branch-2');
-  await expect.poll(() => memberBranchRequests).toContain('branch-2');
-});
-
 test('non-owner selects a branch during login and cannot switch it inside the dashboard', async ({ page }) => {
   const data = fixtures();
   data.authMe = {
@@ -349,25 +327,6 @@ test('non-owner selects a branch during login and cannot switch it inside the da
   await expect(page.locator('#branch-select')).toBeHidden();
   await expect(page.locator('#branch-login-step')).toBeHidden();
   await expect(page.locator('#app-view')).toBeVisible();
-});
-
-test('late response from previous branch cannot overwrite the newly selected branch view', async ({ page }) => {
-  const data = fixtures();
-  await signIn(page, data);
-  data.delayNextBranch1Members = true;
-
-  const firstBranchRequest = page.waitForRequest((request) => {
-    const url = new URL(request.url());
-    return request.method() === 'GET' && url.pathname === '/members' && url.searchParams.get('branchId') === 'branch-1';
-  });
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  await firstBranchRequest;
-
-  await page.locator('#branch-select').selectOption('branch-2');
-  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
-  await page.waitForTimeout(450);
-  await expect(page.locator('#view')).toContainText('عضو فرع أم درمان');
-  await expect(page.locator('#view')).not.toContainText('عضو تجريبي');
 });
 
 test('non-owner branch choice survives session refresh and page reload', async ({ page }) => {
@@ -391,75 +350,6 @@ test('non-owner branch choice survives session refresh and page reload', async (
   await expect(page.locator('#branch-context')).toContainText('أم درمان');
   await expect(page.locator('#branch-switcher')).toBeHidden();
   await expect(page.locator('#branch-select')).toBeHidden();
-});
-
-test('plan prices per branch: owner sets one, and a sale offers only plans priced in the branch (F-53)', async ({ page }) => {
-  const data = fixtures();
-  await signIn(page, data);
-  const base = { durationDays: 30, sessions: null, access: 'HOME_BRANCH', allowedBranchIds: [], maxFreezeDays: 30, isActive: true };
-  const plans = [
-    { ...base, id: 'plan-org', branchId: null, name: 'شهري عام', price: '15000.00', currency: 'SDG', branchPrices: [] },
-    { ...base, id: 'plan-usd', branchId: null, name: 'دولاري', price: '20.00', currency: 'USD', branchPrices: [] },
-  ];
-  const puts = [];
-  await page.route(/\/plans(\?.*)?$/, (route) => {
-    const url = new URL(route.request().url());
-    const branchId = url.searchParams.get('branchId');
-    const at = (p) => (branchId && p.currency === 'SDG' ? { branchId, price: p.price, currency: 'SDG' } : null);
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans.map((p) => ({ ...p, priceAtBranch: at(p) }))) });
-  });
-  await page.route('**/plans/plan-org/branch-prices/branch-2', (route) => {
-    puts.push(route.request().postDataJSON());
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...plans[0], priceAtBranch: null }) });
-  });
-
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  await page.locator('input[name="q"]').fill('17');
-  await page.getByRole('button', { name: 'بحث' }).click();
-  await page.getByText('عضو تجريبي', { exact: true }).click();
-  const planSelect = page.locator('select[name="planId"]');
-  await expect(planSelect.locator('option')).toHaveCount(1);
-  await expect(planSelect.locator('option')).toHaveText('شهري عام — 15000.00 SDG');
-
-  await page.getByRole('tab', { name: 'الإدارة' }).click();
-  const planRow = page.locator('#view tr').filter({ hasText: 'شهري عام' }).first();
-  await planRow.getByRole('button', { name: 'أسعار الفروع' }).click();
-  const branchRow = page.locator('#view tr:not([hidden]) table tr').filter({ hasText: 'أم درمان' });
-  await branchRow.locator('input[name="price"]').fill('12000.00');
-  await branchRow.getByRole('button', { name: 'حفظ' }).click();
-  await expect(page.locator('#toast')).toContainText('12000.00');
-  expect(puts).toEqual([{ price: '12000.00' }]);
-});
-
-test('owner can edit and transfer a member within visible branches', async ({ page }) => {
-  const data = fixtures();
-  await signIn(page, data);
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  await page.locator('input[name="q"]').fill('17');
-  await page.getByRole('button', { name: 'بحث' }).click();
-  await page.getByText('عضو تجريبي', { exact: true }).click();
-
-  await page.getByRole('button', { name: 'تعديل بيانات العضو' }).click();
-  const edit = page.locator('form').filter({ has: page.getByRole('heading', { name: 'تعديل بيانات العضو' }) });
-  await edit.locator('input[name="fullName"]').fill('عضو بعد التعديل');
-  const patchResponse = page.waitForResponse((response) => response.url().endsWith('/members/member-1') && response.request().method() === 'PATCH');
-  await edit.getByRole('button', { name: 'حفظ التعديلات' }).click();
-  const saved = await patchResponse;
-  expect(saved.status()).toBe(200);
-  await expect(page.locator('#view')).toContainText('عضو بعد التعديل');
-
-  await page.getByRole('button', { name: 'كشف الحساب' }).click();
-  await expect(page.locator('#view table.member-statement')).toContainText('SDG');
-  await expect(page.locator('#view table.member-statement')).toContainText('USD');
-  await expect(page.locator('#view table.member-statement thead')).toContainText('العملة');
-
-  page.on('dialog', (dialog) => dialog.accept());
-  await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();
-  const transfer = page.locator('form').filter({ has: page.getByRole('heading', { name: 'نقل العضو إلى فرع آخر' }) });
-  await transfer.locator('select[name="homeBranchId"]').selectOption('branch-2');
-  await transfer.getByRole('button', { name: 'تأكيد النقل' }).click();
-  expect(data.member.homeBranch.name).toBe('أم درمان');
-  await expect(page.locator('#view')).toContainText('أم درمان');
 });
 
 test('owner sets branch opening hours and adds and removes a closure (F-52)', async ({ page }) => {
@@ -752,9 +642,6 @@ test('core lists show explicit empty states instead of blank tables', async ({ p
   await page.getByRole('tab', { name: 'الاستقبال' }).click();
   await expect(page.locator('#view')).toContainText('لا توجد حركات حضور لهذا الفرع اليوم');
 
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  await expect(page.locator('#view')).toContainText('لا يوجد أعضاء مسجلون في هذا الفرع بعد');
-
   await page.getByRole('tab', { name: 'العملاء المحتملون' }).click();
   await expect(page.locator('#view')).toContainText('لا يوجد عملاء محتملون مسجلون بعد');
 
@@ -773,35 +660,6 @@ test('dashboard retries a report after a server permission error', async ({ page
   await alert.getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.locator('#view')).toContainText('حسب الفرع');
   await expect(page.locator('#view')).toContainText('ميزان المراجعة');
-});
-
-
-test('owner can create a member and sees the server-created profile', async ({ page }) => {
-  const data = fixtures();
-  await signIn(page, data);
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  const form = page.locator('#view form').filter({ has: page.getByRole('heading', { name: 'عضو جديد' }) });
-  await form.locator('input[name="fullName"]').fill('عضو جديد من الاختبار');
-  await form.locator('input[name="phone"]').fill('+249911223344');
-  const created = page.waitForResponse((response) => response.url().endsWith('/members') && response.request().method() === 'POST');
-  await form.getByRole('button', { name: 'إضافة' }).click();
-  expect((await created).status()).toBe(201);
-  expect(data.memberCreateRequest).toMatchObject({ fullName: 'عضو جديد من الاختبار', phone: '+249911223344', homeBranchId: 'branch-1' });
-  await expect(page.locator('#view')).toContainText('18 — عضو جديد من الاختبار');
-});
-
-test('member duplicate-phone conflict is shown without a false success', async ({ page }) => {
-  const data = fixtures();
-  data.failMemberCreate = true;
-  await signIn(page, data);
-  await page.getByRole('tab', { name: 'الأعضاء' }).click();
-  const form = page.locator('#view form').filter({ has: page.getByRole('heading', { name: 'عضو جديد' }) });
-  await form.locator('input[name="fullName"]').fill('اسم مكرر');
-  await form.locator('input[name="phone"]').fill('+249912345678');
-  await form.getByRole('button', { name: 'إضافة' }).click();
-  await expect(page.locator('#toast')).toContainText('409: A member with this phone already exists');
-  await expect(page.locator('#view')).not.toContainText('أُضيف العضو رقم');
-  expect(data.createdMember).toBeNull();
 });
 
 
@@ -847,11 +705,101 @@ test('primary dashboard screens show accessible retryable errors on initial load
   };
 
   await retryScreen('الاستقبال', '/check-ins', 'لا توجد حركات حضور لهذا الفرع اليوم');
-  await retryScreen('الأعضاء', '/members', 'عضو تجريبي');
   await retryScreen('العملاء المحتملون', '/leads', 'لا يوجد عملاء محتملون مسجلون بعد');
   await retryScreen('الصندوق والمدفوعات', '/payments', 'الصندوق');
   await retryScreen('الفواتير', '/invoices', 'INV-KRT1-000001');
   await retryScreen('سجل التدقيق', '/audit-logs', 'MEMBER_UPDATED');
   await retryScreen('التقارير', '/reports/summary', 'حسب الفرع');
   await retryScreen('الإدارة', '/branches', 'الفروع');
+});
+
+
+test('legacy console no longer exposes the Members tab while retaining other permitted workflows', async ({ page }) => {
+  const data = fixtures();
+  data.authMe = {
+    id: 'manager-1',
+    fullName: 'مدير الفرع',
+    phone: '+249900000000',
+    roles: ['BRANCH_MANAGER'],
+    permissions: ['member.read', 'checkin.record'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read', 'checkin.record'] }],
+  };
+  await signIn(page, data);
+
+  await expect(page.getByRole('tab', { name: 'الاستقبال' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'الأعضاء' })).toHaveCount(0);
+  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(page.locator('#view')).toContainText('لا توجد حركات حضور لهذا الفرع اليوم');
+});
+
+
+test('owner branch switching reloads the active Cash screen for the newly selected branch', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  await expect(page.locator('#branch-context')).toContainText('الخرطوم');
+
+  const sessionBranches = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (request.method() === 'GET' && url.pathname === '/cash-sessions') sessionBranches.push(url.searchParams.get('branchId'));
+  });
+
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+  await expect(page.locator('#view')).toContainText('سجل جلسات الصندوق');
+  await expect.poll(() => sessionBranches).toContain('branch-1');
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#branch-context')).toContainText('أم درمان');
+  await expect(page.locator('#branch-select')).toHaveValue('branch-2');
+  await expect.poll(() => sessionBranches).toContain('branch-2');
+  await expect(page.locator('#view')).toContainText('2,000.00');
+});
+
+test('late Cash history response from the previous branch cannot overwrite the newly selected branch view', async ({ page }) => {
+  const data = fixtures();
+  data.delayNextBranch1CashSessions = true;
+  await signIn(page, data);
+
+  const firstBranchHistoryRequest = page.waitForRequest((request) => {
+    const url = new URL(request.url());
+    return request.method() === 'GET' && url.pathname === '/cash-sessions' &&
+      url.searchParams.get('branchId') === 'branch-1' && url.searchParams.get('pageSize') === '20';
+  });
+  await page.getByRole('tab', { name: 'الصندوق والمدفوعات' }).click();
+  await firstBranchHistoryRequest;
+
+  await page.locator('#branch-select').selectOption('branch-2');
+  await expect(page.locator('#view')).toContainText('2,000.00');
+  await page.waitForTimeout(450);
+  await expect(page.locator('#view')).toContainText('2,000.00');
+  await expect(page.locator('#view')).not.toContainText('1,000.00');
+});
+
+test('plan prices per branch (F-53): Administration can still set a branch price', async ({ page }) => {
+  const data = fixtures();
+  await signIn(page, data);
+  const base = { durationDays: 30, sessions: null, access: 'HOME_BRANCH', allowedBranchIds: [], maxFreezeDays: 30, isActive: true };
+  const plans = [
+    { ...base, id: 'plan-org', branchId: null, name: 'شهري عام', price: '15000.00', currency: 'SDG', branchPrices: [] },
+    { ...base, id: 'plan-usd', branchId: null, name: 'دولاري', price: '20.00', currency: 'USD', branchPrices: [] },
+  ];
+  const puts = [];
+  await page.route(/\/plans(\?.*)?$/, (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const at = (p) => (branchId && p.currency === 'SDG' ? { branchId, price: p.price, currency: 'SDG' } : null);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plans.map((p) => ({ ...p, priceAtBranch: at(p) }))) });
+  });
+  await page.route('**/plans/plan-org/branch-prices/branch-2', (route) => {
+    puts.push(route.request().postDataJSON());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...plans[0], priceAtBranch: null }) });
+  });
+
+  await page.getByRole('tab', { name: 'الإدارة' }).click();
+  const planRow = page.locator('#view tr').filter({ hasText: 'شهري عام' }).first();
+  await planRow.getByRole('button', { name: 'أسعار الفروع' }).click();
+  const branchRow = page.locator('#view tr:not([hidden]) table tr').filter({ hasText: 'أم درمان' });
+  await branchRow.locator('input[name="price"]').fill('12000.00');
+  await branchRow.getByRole('button', { name: 'حفظ' }).click();
+  await expect(page.locator('#toast')).toContainText('12000.00');
+  expect(puts).toEqual([{ price: '12000.00' }]);
 });

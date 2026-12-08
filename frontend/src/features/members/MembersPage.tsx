@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, ArrowLeftRight, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, Search, UserRound, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -112,6 +112,10 @@ function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'
 export default function MembersPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const listRequestVersion = useRef(0);
+  const detailRequestVersion = useRef(0);
   const canWrite = auth.hasPermission('member.write');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
@@ -194,22 +198,27 @@ export default function MembersPage({ isArabic }: Props) {
       setListError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
       return;
     }
+    const version = ++listRequestVersion.current;
     setLoading(true);
     setListError(null);
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
       if (nextQuery.trim()) params.set('q', nextQuery.trim());
       const result = await apiRequest<MemberPageResponse>(`/members?${params.toString()}`);
+      if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
       setPage(result.page);
     } catch (error) {
+      if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setListError(errorMessage(error, isArabic ? 'تعذر تحميل الأعضاء.' : 'Could not load members.'));
     } finally {
-      setLoading(false);
+      if (version === listRequestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
   }, [branchId, isArabic]);
 
   const loadMember = useCallback(async (id: string, quiet = false, propagateError = false) => {
+    const requestedBranch = branchId;
+    const version = ++detailRequestVersion.current;
     setSelectedId(id);
     if (!quiet) setDetailLoading(true);
     setDetailError(null);
@@ -217,19 +226,24 @@ export default function MembersPage({ isArabic }: Props) {
     setStatementOpen(false);
     try {
       const result = await apiRequest<MemberDetail>(`/members/${id}`);
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setDetail(result);
     } catch (error) {
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       if (!quiet) {
         setDetail(null);
         setDetailError(errorMessage(error, isArabic ? 'تعذر تحميل ملف العضو.' : 'Could not load member profile.'));
       }
       if (propagateError) throw error;
     } finally {
-      if (!quiet) setDetailLoading(false);
+      if (!quiet && version === detailRequestVersion.current && activeBranch.current === requestedBranch) setDetailLoading(false);
     }
-  }, [isArabic]);
+  }, [branchId, isArabic]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    listRequestVersion.current += 1;
+    detailRequestVersion.current += 1;
     setSelectedId(null);
     setDetail(null);
     setStatement(null);
@@ -346,11 +360,16 @@ export default function MembersPage({ isArabic }: Props) {
       return;
     }
     setActionError(null);
+    const requestedMemberId = detail.id;
+    const requestedBranch = branchId;
+    const version = detailRequestVersion.current;
     try {
-      const lines = await apiRequest<StatementLine[]>(`/members/${detail.id}/statement`);
+      const lines = await apiRequest<StatementLine[]>(`/members/${requestedMemberId}/statement`);
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setStatement(lines);
       setStatementOpen(true);
     } catch (error) {
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setActionError(errorMessage(error, isArabic ? 'تعذر تحميل كشف الحساب.' : 'Could not load account statement.'));
     }
   }

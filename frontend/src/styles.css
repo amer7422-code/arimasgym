@@ -122,3 +122,40 @@ select:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #invoice-print-view,
+  #invoice-print-view * {
+    visibility: visible !important;
+  }
+
+  #invoice-print-view {
+    position: absolute !important;
+    inset: 0 auto auto 0 !important;
+    display: block !important;
+    width: 100% !important;
+    color: #000 !important;
+    background: #fff !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+  }
+
+  #invoice-print-view table {
+    border-collapse: collapse !important;
+  }
+
+  #invoice-print-view th,
+  #invoice-print-view td {
+    border: 1px solid #999 !important;
+    padding: 6px !important;
+  }
+}

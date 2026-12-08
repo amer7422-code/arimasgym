@@ -191,7 +191,6 @@
 
   const TABS = [
     { id: 'reception', label: 'الاستقبال', perm: 'checkin.record', render: renderReception },
-    { id: 'members', label: 'الأعضاء', perm: 'member.read', render: renderMembers },
     { id: 'leads', label: 'العملاء المحتملون', perm: 'lead.manage', render: renderLeads },
     { id: 'cash', label: 'الصندوق والمدفوعات', perm: 'payment.collect', render: renderCash },
     { id: 'invoices', label: 'الفواتير', perm: 'invoice.read', render: renderInvoices },
@@ -200,6 +199,14 @@
     { id: 'import', label: 'استيراد', perm: 'import.run', render: renderImport },
     { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
   ];
+
+  function renderMovedDashboard() {
+    state.tab = null;
+    $('#view').replaceChildren(h('div', { class: 'card stack' },
+      h('h2', {}, 'تم نقل شاشات حسابك إلى لوحة الموظفين الجديدة'),
+      h('p', {}, 'لم تعد الشاشات المتاحة لهذا الحساب موجودة في لوحة الإدارة القديمة. يمكنك متابعة العمل من لوحة الموظفين الجديدة.'),
+      h('a', { href: '/admin-v2/' }, 'فتح لوحة الموظفين الجديدة')));
+  }
 
   async function start(options = {}) {
     state.me = await api('GET', '/auth/me');
@@ -248,7 +255,8 @@
       $('#view').replaceChildren(h('div', { class: 'card' }, 'لا يوجد فرع مفعّل لحسابك.'));
       return;
     }
-    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
+    if (tabs.length === 0) renderMovedDashboard();
+    else go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0].id);
   }
 
   $('#enter-dashboard').addEventListener('click', () => {
@@ -283,7 +291,8 @@
     const selected = state.branches.find((b) => b.id === state.branchId);
     $('#branch-context').textContent = selected ? `الفرع: ${selected.name}` : 'لا يوجد فرع محدد';
     const tabs = renderTabs();
-    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
+    if (tabs.length === 0) renderMovedDashboard();
+    else go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0].id);
   });
 
   async function go(tabId) {
@@ -378,182 +387,6 @@
     return h('div', { class: 'grid' },
       h('div', { class: 'card stack' }, h('h2', {}, `تسجيل الحضور — ${branch().name}`), form, result),
       h('div', { class: 'card' }, h('h2', {}, 'حضور اليوم'), list));
-  }
-
-  // ---------- Members ----------
-  async function renderMembers() {
-    const results = h('div');
-    const detail = h('div');
-    let currentQuery = '';
-    async function search(q, page = 1) {
-      currentQuery = q || '';
-      const data = await api('GET', `/members?branchId=${state.branchId}&page=${page}&pageSize=50&q=${encodeURIComponent(currentQuery)}`);
-      const pages = Math.max(1, Math.ceil(data.total / data.pageSize));
-      const table = data.items.length ? h('table', {},
-        h('thead', {}, h('tr', {}, h('th', {}, 'رقم'), h('th', {}, 'الاسم'), h('th', {}, 'الهاتف'), h('th', {}, 'الفرع'))),
-        h('tbody', {}, data.items.map((m) => h('tr', { class: 'clickable', tabindex: 0, onclick: () => showMember(m.id), onkeydown: (e) => e.key === 'Enter' && showMember(m.id) },
-          h('td', { class: 'num' }, m.memberNo), h('td', {}, m.fullName), h('td', { class: 'num' }, phoneText(m.phone)), h('td', {}, m.homeBranch.code)))))
-        : h('p', { class: 'muted' }, currentQuery ? 'لا توجد نتائج مطابقة للبحث' : 'لا يوجد أعضاء مسجلون في هذا الفرع بعد');
-      const pager = h('div', { class: 'row' },
-        h('span', { class: 'muted' }, `صفحة ${data.page} من ${pages}`),
-        data.page > 1 ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page - 1)) }, 'السابق') : null,
-        data.page < pages ? h('button', { type: 'button', class: 'ghost', onclick: (ev) => busy(ev.target, () => search(currentQuery, data.page + 1)) }, 'التالي') : null);
-      results.replaceChildren(h('p', { class: 'muted' }, `${data.total} عضو في هذا الفرع`), table, pager);
-    }
-
-    async function showMember(id) {
-      const m = await api('GET', `/members/${id}`);
-      const plans = can('subscription.sell') ? await api('GET', `/plans?branchId=${state.branchId}`) : [];
-      const subRows = m.subscriptions.map((s) => h('tr', {},
-        h('td', {}, s.planName), h('td', { class: 'num' }, `${s.startDate} ← ${s.endDate}`), h('td', {}, stateBadge(s.state)),
-        h('td', {}, s.remainingSessions ?? '—'), h('td', {}, money(s.price)),
-        h('td', {}, subActions(s, id))));
-      const sell = can('subscription.sell') && plans.length ? h('form', { class: 'row', onsubmit: (ev) => {
-        ev.preventDefault();
-        const f = formData(ev.target);
-        busy(ev.submitter, async () => {
-          await api('POST', '/subscriptions', { memberId: id, branchId: state.branchId, planId: f.planId, ...(f.price ? { price: f.price } : {}), ...(f.startDate ? { startDate: f.startDate } : {}) }, { idempotent: newKey() });
-          toast('تم بيع الاشتراك');
-          await showMember(id);
-        });
-      } },
-        // F-53: the price at this branch; plans with no price in the branch currency are not offered.
-        h('label', {}, 'الخطة', h('select', { name: 'planId', required: true }, plans.filter((p) => p.priceAtBranch).map((p) => h('option', { value: p.id }, `${p.name} — ${p.priceAtBranch.price} ${p.priceAtBranch.currency}`)))),
-        can('discount.apply') ? h('label', {}, 'سعر بعد الخصم (اختياري)', h('input', { name: 'price', inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?' })) : null,
-        h('label', {}, 'تاريخ البدء (اختياري)', h('input', { name: 'startDate', type: 'date' })),
-        h('button', { type: 'submit' }, 'بيع اشتراك')) : null;
-      const pay = can('payment.collect') ? h('form', { class: 'row', onsubmit: (ev) => {
-        ev.preventDefault();
-        const f = formData(ev.target);
-        busy(ev.submitter, async () => {
-          const p = await api('POST', '/payments', { memberId: id, branchId: state.branchId, amount: f.amount, method: f.method, ...(f.reference ? { reference: f.reference } : {}) }, { idempotent: newKey() });
-          toast(`تم الاستلام — إيصال ${p.receiptNo}`);
-          await showMember(id);
-        });
-      } },
-        h('label', {}, 'المبلغ', h('input', { name: 'amount', required: true, inputmode: 'decimal', pattern: '\\d+(\\.\\d{1,2})?' })),
-        h('label', {}, 'الطريقة', h('select', { name: 'method' },
-          h('option', { value: 'CASH' }, 'نقداً'), h('option', { value: 'CARD' }, 'بطاقة'), h('option', { value: 'BANK_TRANSFER' }, 'تحويل بنكي'), h('option', { value: 'MOBILE_WALLET' }, 'محفظة'))),
-        h('label', {}, 'مرجع (اختياري)', h('input', { name: 'reference' })),
-        h('button', { type: 'submit' }, 'استلام دفعة')) : null;
-      const statement = h('div');
-      detail.replaceChildren(h('div', { class: 'card stack' },
-        h('h2', {}, `${m.memberNo} — ${m.fullName}`),
-        h('p', {}, h('span', { class: 'num' }, phoneText(m.phone)), ' · ', m.homeBranch.name, ' · الرصيد المستحق: ', money(m.balance), ` ${m.balanceCurrency}`),
-        h('div', { class: 'row' },
-          can('member.write') ? h('button', { type: 'button', class: 'ghost', onclick: () => editMember(m) }, 'تعديل بيانات العضو') : null,
-          can('member.write') && state.branches.length > 1 ? h('button', { type: 'button', class: 'ghost', onclick: () => transferMember(m) }, 'نقل إلى فرع آخر') : null),
-        h('h3', {}, 'الاشتراكات'),
-        h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'الخطة'), h('th', {}, 'المدة'), h('th', {}, 'الحالة'), h('th', {}, 'جلسات'), h('th', {}, 'السعر'), h('th', {}, ''))), h('tbody', {}, subRows)),
-        sell, pay,
-        h('button', { class: 'ghost', type: 'button', onclick: async (ev) => busy(ev.target, async () => {
-          const lines = await api('GET', `/members/${id}/statement`);
-          statement.replaceChildren(h('table', { class: 'member-statement' },
-            h('thead', {}, h('tr', {}, h('th', {}, 'التاريخ'), h('th', {}, 'البيان'), h('th', {}, 'مدين'), h('th', {}, 'دائن'), h('th', {}, 'الرصيد'), h('th', {}, 'العملة'))),
-            h('tbody', {}, lines.map((l) => h('tr', {}, h('td', {}, fmtTime(l.postedAt)), h('td', {}, l.memo || l.sourceType), h('td', {}, money(l.charge)), h('td', {}, money(l.credit)), h('td', {}, money(l.balance)), h('td', { class: 'num' }, l.currency))))));
-        }) }, 'كشف الحساب'),
-        statement));
-      detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
-
-    function editMember(m) {
-      const form = h('form', { class: 'stack card', onsubmit: (ev) => {
-        ev.preventDefault();
-        const f = formData(ev.target);
-        busy(ev.submitter, async () => {
-          await api('PATCH', `/members/${m.id}`, f);
-          toast('تم تحديث بيانات العضو');
-          await showMember(m.id);
-        });
-      } },
-        h('h3', {}, 'تعديل بيانات العضو'),
-        h('label', {}, 'الاسم', h('input', { name: 'fullName', required: true, minlength: 2, value: m.fullName })),
-        h('label', {}, 'الهاتف', h('input', { name: 'phone', required: true, value: m.phone, dir: 'ltr' })),
-        h('label', {}, 'الجنس', h('select', { name: 'gender' },
-          h('option', { value: '', selected: !m.gender }, '—'),
-          h('option', { value: 'MALE', selected: m.gender === 'MALE' }, 'ذكر'),
-          h('option', { value: 'FEMALE', selected: m.gender === 'FEMALE' }, 'أنثى'))),
-        h('label', {}, 'تاريخ الميلاد', h('input', { name: 'birthDate', type: 'date', value: m.birthDate || '' })),
-        h('label', {}, 'جهة اتصال الطوارئ', h('input', { name: 'emergencyContactName', value: m.emergencyContactName || '' })),
-        h('label', {}, 'هاتف الطوارئ', h('input', { name: 'emergencyContactPhone', value: m.emergencyContactPhone || '', dir: 'ltr' })),
-        h('label', {}, 'ملاحظات', h('textarea', { name: 'notes', rows: 3 }, m.notes || '')),
-        h('label', {}, 'الحالة', h('select', { name: 'status' },
-          h('option', { value: 'ACTIVE', selected: m.status === 'ACTIVE' }, 'نشط'),
-          h('option', { value: 'INACTIVE', selected: m.status === 'INACTIVE' }, 'غير نشط'),
-          h('option', { value: 'BLOCKED', selected: m.status === 'BLOCKED' }, 'محظور'))),
-        h('div', { class: 'row' }, h('button', { type: 'submit' }, 'حفظ التعديلات'), h('button', { type: 'button', class: 'ghost', onclick: () => showMember(m.id) }, 'إلغاء')));
-      detail.replaceChildren(form);
-    }
-
-    function transferMember(m) {
-      const targets = state.branches.filter((b) => b.id !== m.homeBranchId);
-      if (!targets.length) { toast('لا يوجد فرع آخر ضمن صلاحياتك', true); return; }
-      const form = h('form', { class: 'stack card', onsubmit: (ev) => {
-        ev.preventDefault();
-        const f = formData(ev.target);
-        const target = targets.find((b) => b.id === f.homeBranchId);
-        if (!target || !confirm(`تأكيد نقل العضو إلى ${target.name}؟`)) return;
-        busy(ev.submitter, async () => {
-          await api('POST', `/members/${m.id}/transfer`, { homeBranchId: target.id });
-          toast('تم نقل العضو إلى الفرع الجديد');
-          await showMember(m.id);
-        });
-      } },
-        h('h3', {}, 'نقل العضو إلى فرع آخر'),
-        h('p', { class: 'muted' }, `الفرع الحالي: ${m.homeBranch.name}`),
-        h('label', {}, 'الفرع الجديد', h('select', { name: 'homeBranchId', required: true }, targets.map((b) => h('option', { value: b.id }, `${b.code} — ${b.name}`)))),
-        h('div', { class: 'row' }, h('button', { type: 'submit' }, 'تأكيد النقل'), h('button', { type: 'button', class: 'ghost', onclick: () => showMember(m.id) }, 'إلغاء')));
-      detail.replaceChildren(form);
-    }
-
-    function subActions(s, memberId) {
-      const out = [];
-      const act = (label, path, body, cls) => h('button', { type: 'button', class: cls || 'ghost', onclick: (ev) => busy(ev.target, async () => {
-        await api('POST', path, body);
-        await showMember(memberId);
-      }) }, label);
-      if (can('subscription.freeze') && s.state === 'ACTIVE') out.push(act('تجميد', `/subscriptions/${s.id}/freeze`, {}));
-      if (can('subscription.freeze') && s.state === 'FROZEN') out.push(act('إلغاء التجميد', `/subscriptions/${s.id}/unfreeze`, {}));
-      if (can('subscription.cancel') && s.state !== 'CANCELLED') {
-        out.push(h('button', { type: 'button', class: 'danger', onclick: (ev) => {
-          const reason = prompt('سبب الإلغاء');
-          if (!reason || reason.trim().length < 2) return;
-          busy(ev.target, async () => {
-            await api('POST', `/subscriptions/${s.id}/cancel`, { reason: reason.trim() });
-            await showMember(memberId);
-          });
-        } }, 'إلغاء'));
-      }
-      return out;
-    }
-
-    const create = can('member.write') ? h('form', { class: 'stack card', onsubmit: (ev) => {
-      ev.preventDefault();
-      const f = formData(ev.target);
-      busy(ev.submitter, async () => {
-        const m = await api('POST', '/members', { ...f, homeBranchId: state.branchId });
-        ev.target.reset();
-        toast(`أُضيف العضو رقم ${m.memberNo}`);
-        await search('');
-        await showMember(m.id);
-      });
-    } },
-      h('h2', {}, 'عضو جديد'),
-      h('label', {}, 'الاسم الكامل', h('input', { name: 'fullName', required: true, minlength: 2 })),
-      h('label', {}, 'الهاتف (بالصيغة الدولية)', h('input', { name: 'phone', required: true, placeholder: '+249912345678', inputmode: 'tel', dir: 'ltr' })),
-      h('label', {}, 'الجنس', h('select', { name: 'gender' }, h('option', { value: '' }, '—'), h('option', { value: 'MALE' }, 'ذكر'), h('option', { value: 'FEMALE' }, 'أنثى'))),
-      h('label', {}, 'جهة اتصال الطوارئ', h('input', { name: 'emergencyContactName' })),
-      h('label', {}, 'هاتف الطوارئ', h('input', { name: 'emergencyContactPhone', inputmode: 'tel', dir: 'ltr' })),
-      h('button', { type: 'submit' }, 'إضافة')) : null;
-
-    const searchForm = h('form', { class: 'row', onsubmit: (ev) => {
-      ev.preventDefault();
-      busy(ev.submitter, () => search(ev.target.elements.q.value));
-    } }, h('label', {}, 'بحث بالاسم أو الهاتف أو الرقم', h('input', { name: 'q' })), h('button', { type: 'submit' }, 'بحث'));
-    await search('');
-    return h('div', { class: 'stack' },
-      h('div', { class: 'grid' }, h('div', { class: 'card stack' }, h('h2', {}, 'الأعضاء'), searchForm, results), create),
-      detail);
   }
 
   // ---------- Leads ----------

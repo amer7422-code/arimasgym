@@ -1060,3 +1060,993 @@ test('React payment refresh failure retries data refresh without posting a secon
   await expect(page.locator('tbody').getByText('RCP-KRT1-000009')).toBeVisible();
   expect(paymentPosts).toBe(1);
 });
+
+
+
+test('React member profile edits a member and reloads the updated server profile', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let member = {
+    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+    status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+    balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  let patchBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: member.id, memberNo: member.memberNo, fullName: member.fullName, phone: member.phone, status: member.status, homeBranchId: member.homeBranchId, homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/member-1' && request.method() === 'PATCH') {
+      patchBody = request.postDataJSON();
+      member = { ...member, ...patchBody };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('button', { name: 'تعديل البيانات' }).click();
+  await page.getByLabel('الاسم *').fill('أحمد محمد');
+  await page.getByLabel('الهاتف *').fill('+249922222222');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+
+  await expect(page.getByRole('heading', { name: 'أحمد محمد' })).toBeVisible();
+  expect(patchBody).toMatchObject({ fullName: 'أحمد محمد', phone: '+249922222222', status: 'ACTIVE' });
+  await expect(page.getByRole('paragraph').filter({ hasText: '+249922222222' })).toBeVisible();
+});
+
+test('React member profile transfers a member to another branch and refreshes the profile', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let member = {
+    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+    status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+    homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+    balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+  };
+  let transferBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: member.id, memberNo: member.memberNo, fullName: member.fullName, phone: member.phone, status: member.status, homeBranchId: member.homeBranchId, homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/member-1/transfer' && request.method() === 'POST') {
+      transferBody = request.postDataJSON();
+      member = { ...member, homeBranchId: 'branch-2', homeBranch: { code: 'OMD1', name: 'أم درمان', currency: 'SDG' } };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();
+  await page.getByLabel('الفرع المستهدف').selectOption('branch-2');
+  await page.getByRole('button', { name: 'تأكيد النقل' }).click();
+
+  await expect(page.getByLabel('الفرع المستهدف')).toHaveCount(0);
+  expect(transferBody).toEqual({ homeBranchId: 'branch-2' });
+  await expect(page.getByRole('paragraph').filter({ hasText: 'أم درمان' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'أحمد علي' })).toBeVisible();
+});
+
+test('React member creation displays duplicate-phone conflict without a false success', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+  let createCalls = 0;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
+    if (url.pathname === '/members' && request.method() === 'POST') {
+      createCalls += 1;
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'A member with this phone already exists' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'إضافة عضو' }).click();
+  await page.getByLabel('الاسم *').fill('اسم مكرر');
+  await page.getByLabel('الهاتف *').fill('+249912345678');
+  await page.getByRole('button', { name: 'حفظ' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('A member with this phone already exists');
+  await expect(page.getByRole('heading', { name: 'تسجيل عضو جديد' })).toBeVisible();
+  await expect(page.getByText(/تم إنشاء العضو|تم تسجيل العضو/)).toHaveCount(0);
+  expect(createCalls).toBe(1);
+});
+
+test('React subscription sale excludes plans without a price in the active branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'subscription.sell'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.sell'] }],
+  });
+  let saleBody = null;
+  await page.route('**/members**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.pathname === '/members' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+      total: 1, page: 1, pageSize: 50,
+    }) });
+    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+      status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+      homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+      balance: '0.00', balanceCurrency: 'SDG', subscriptions: [], createdAt: '2026-01-01T00:00:00.000Z',
+    }) });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/plans**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify([
+      { id: 'plan-priced', name: 'شهري بسعر الفرع', durationDays: 30, sessions: null, isActive: true, priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } },
+      { id: 'plan-unpriced', name: 'خطة بلا سعر فرعي', durationDays: 30, sessions: null, isActive: true, priceAtBranch: null },
+    ]),
+  }));
+  await page.route('**/subscriptions', async (route) => {
+    saleBody = route.request().postDataJSON();
+    return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
+      id: 'sub-new', memberId: 'member-1', planId: 'plan-priced', soldAtBranchId: 'branch-1',
+      startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE',
+      listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
+      allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
+      balance: '1000.00', balanceCurrency: 'SDG',
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  const planSelect = page.getByLabel('الخطة');
+  await expect(planSelect.locator('option')).toHaveCount(2);
+  await expect(planSelect.locator('option').filter({ hasText: 'خطة بلا سعر فرعي' })).toHaveCount(0);
+  await expect(planSelect.locator('option').filter({ hasText: 'شهري بسعر الفرع' })).toHaveCount(1);
+  await planSelect.selectOption('plan-priced');
+  await page.getByRole('button', { name: 'تأكيد البيع' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
+  expect(saleBody).toEqual({ memberId: 'member-1', planId: 'plan-priced', branchId: 'branch-1' });
+});
+
+test('legacy dashboard guides TRAINER with member.read only to the React dashboard', async ({ page }) => {
+  await page.route('**/auth/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/staff/login') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'trainer-access', refreshToken: 'trainer-refresh' }) });
+    }
+    if (path === '/auth/refresh') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'trainer-access', refreshToken: 'trainer-refresh' }) });
+    }
+    if (path === '/auth/me') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'trainer-1',
+        fullName: 'مدرب تجريبي',
+        phone: '+249955555555',
+        roles: ['TRAINER'],
+        permissions: ['member.read'],
+        branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/branches', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', isActive: true }]),
+  }));
+
+  await page.goto('/admin/');
+  await page.getByLabel('الهاتف أو البريد').fill('+249955555555');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await expect(page.locator('#tabs [role="tab"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'تم نقل شاشات حسابك إلى لوحة الموظفين الجديدة' })).toBeVisible();
+  const dashboardLink = page.getByRole('link', { name: 'فتح لوحة الموظفين الجديدة' });
+  await expect(dashboardLink).toBeVisible();
+  await expect(dashboardLink).toHaveAttribute('href', '/admin-v2/');
+});
+
+test('React leads workspace creates enquiries, records follow-ups and converts with scoped permissions', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['lead.manage', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['lead.manage', 'member.write'] }],
+  });
+  let lead = {
+    id: 'lead-1', fullName: 'سارة محمد', phone: '+249911122233',
+    source: 'Instagram', status: 'NEW', nextFollowUpAt: null,
+  };
+  const requests = [];
+  await page.route('**/leads**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body: request.postDataJSON() });
+    if (url.pathname === '/leads' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [lead], total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/leads' && request.method() === 'POST') {
+      const body = request.postDataJSON();
+      lead = { ...lead, fullName: body.fullName, phone: body.phone, source: body.source, nextFollowUpAt: body.nextFollowUpAt ?? null };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(lead) });
+    }
+    if (url.pathname === '/leads/lead-1/follow-ups' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'follow-up-1', note: request.postDataJSON().note }) });
+    }
+    if (url.pathname === '/leads/lead-1/convert' && request.method() === 'POST') {
+      lead = { ...lead, status: 'CONVERTED' };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'member-1', memberNo: 1201 }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await expect(page.getByText('سارة محمد')).toBeVisible();
+  await page.getByRole('button', { name: 'مستحقة المتابعة' }).click();
+  await expect.poll(() => requests.some((item) => item.path === '/leads' && item.query.includes('due=true'))).toBe(true);
+
+  await page.getByLabel('الاسم').fill('سارة محمد');
+  await page.getByLabel('الهاتف').fill('+249911122233');
+  await page.getByLabel('المصدر').fill('Instagram');
+  await page.getByRole('button', { name: 'حفظ الاستفسار' }).click();
+  await expect(page.getByRole('status')).toContainText('تم تسجيل الاستفسار بنجاح');
+  expect(requests.find((item) => item.method === 'POST' && item.path === '/leads').body).toMatchObject({
+    fullName: 'سارة محمد', phone: '+249911122233', source: 'Instagram', branchId: 'branch-1',
+  });
+
+  await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
+  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل وتحديد موعد زيارة');
+  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
+  expect(requests.find((item) => item.path === '/leads/lead-1/follow-ups').body).toEqual({ note: 'تم التواصل وتحديد موعد زيارة' });
+
+  await page.getByRole('button', { name: 'تحويل إلى عضو' }).click();
+  await expect(page.getByRole('status')).toContainText('1201');
+  expect(requests.find((item) => item.path === '/leads/lead-1/convert').method).toBe('POST');
+  await expect(page.getByText('أصبح عضواً')).toBeVisible();
+});
+
+
+test('React cash workspace opens and reconciles sessions, reviews receipts, allocates credit and refunds', async ({ page }) => {
+  const permissions = ['cash.session', 'payment.collect', 'payment.refund', 'payment.allocate', 'invoice.read'];
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  let openSession = null;
+  const requests = [];
+  let detail = {
+    id: 'payment-1', receiptNo: 'R-1001', kind: 'PAYMENT', memberId: 'member-1',
+    amount: '1500.00', currency: 'SDG', method: 'CASH', unallocatedAmount: '500.00',
+    unallocatedCurrency: 'SDG', member: { memberNo: 1001, fullName: 'أحمد علي' },
+    branch: { name: 'الخرطوم' }, allocations: [], refunds: [],
+  };
+  await page.route('**/cash-sessions**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body: request.postDataJSON() });
+    if (request.method() === 'GET') {
+      const rows = url.searchParams.get('open') === 'true' ? (openSession?.isOpen ? [openSession] : []) : (openSession ? [openSession] : []);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rows, total: rows.length, page: Number(url.searchParams.get('page') || 1), pageSize: 20 }) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/cash-sessions/open') {
+      openSession = { id: 'cash-1', openedAt: '2026-12-08T08:00:00.000Z', closedAt: null, isOpen: true, openingFloat: request.postDataJSON().openingFloat, expectedCash: null, countedCash: null, difference: null };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(openSession) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/cash-sessions/cash-1/close') {
+      const body = request.postDataJSON();
+      openSession = { ...openSession, isOpen: false, closedAt: '2026-12-08T09:00:00.000Z', expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payment-allocations/**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push({ method: route.request().method(), path: url.pathname, headers: route.request().headers() });
+    if (route.request().method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
+      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payments**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, body: request.postDataJSON(), headers: request.headers() });
+    if (request.method() === 'GET' && url.pathname === '/payments') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ id: 'payment-1', receiptNo: 'R-1001', paidAt: '2026-12-08T08:30:00.000Z', kind: 'PAYMENT', amount: '1500.00', currency: 'SDG', method: 'CASH', member: { memberNo: 1001, fullName: 'أحمد علي' } }], total: 1, page: 1, pageSize: 20 }) });
+    }
+    if (request.method() === 'GET' && url.pathname === '/payments/payment-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/payments/payment-1/allocations') {
+      detail = { ...detail, unallocatedAmount: '0.00', allocations: [{ id: 'allocation-1', invoiceNo: 'INV-1', amount: '500.00', currency: 'SDG' }] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    if (request.method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
+      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    if (request.method() === 'POST' && url.pathname === '/payments/payment-1/refund') {
+      detail = { ...detail, refunds: [{ receiptNo: 'RF-1', amount: request.postDataJSON().amount, currency: 'SDG' }] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/invoices**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [{ id: 'invoice-1', invoiceNo: 'INV-1', outstanding: '500.00', currency: 'SDG' }], total: 1, page: 1, pageSize: 100 }),
+  }));
+
+  await login(page);
+  await page.getByRole('button', { name: 'الصندوق والمدفوعات' }).click();
+  await expect(page.getByRole('heading', { name: 'الصندوق والمدفوعات' })).toBeVisible();
+  await page.getByLabel(/رصيد البداية/).fill('700.00');
+  await page.getByRole('button', { name: 'فتح الصندوق' }).click();
+  await expect(page.getByText('الصندوق مفتوح')).toBeVisible();
+  await page.getByLabel(/النقد المعدود/).fill('1200.00');
+  await page.getByLabel('ملاحظة الإغلاق').fill('مطابقة نهاية الوردية');
+  await page.getByRole('button', { name: 'إغلاق وجرد الصندوق' }).click();
+  await expect(page.getByRole('status')).toContainText('أُغلقت الجلسة');
+  expect(requests.find((item) => item.path === '/cash-sessions/cash-1/close').body).toMatchObject({ countedCash: '1200.00', note: 'مطابقة نهاية الوردية' });
+
+  await page.getByRole('button', { name: 'تفاصيل' }).click();
+  await expect(page.getByText('R-1001', { exact: false }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'تخصيص الدفعة' }).click();
+  await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
+  expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'فك التخصيص' }).click();
+  await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
+  await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
+  expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
+
+  await page.getByLabel('مبلغ الاسترداد').fill('100.00');
+  await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
+  await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
+  await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تسجيل الاسترداد.')).toBeVisible();
+  expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
+});
+
+
+test('React cash navigation stays hidden without cash or payment read permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'trainer-1', fullName: 'مدرب تجريبي', phone: '+249955555555',
+    roles: ['TRAINER'], permissions: ['member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+  });
+  await login(page);
+  await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
+});
+
+test('React invoices workspace lists, inspects and prints immutable issued invoices', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['invoice.read'] }],
+  });
+  const calls = [];
+  await page.route('**/invoices**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    calls.push({ method: request.method(), path: url.pathname });
+    if (request.method() === 'GET' && url.pathname === '/invoices') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'invoice-1', invoiceNo: 'INV-2026-001', issueDate: '2026-12-08', total: '1200.00', outstanding: '200.00', currency: 'SDG', member: { memberNo: 1001, fullName: 'أحمد علي' } }],
+        total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 50,
+      }) });
+    }
+    if (request.method() === 'GET' && url.pathname === '/invoices/invoice-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'invoice-1', invoiceNo: 'INV-2026-001', issueDate: '2026-12-08', status: 'ISSUED', currency: 'SDG',
+        subtotal: '1000.00', discountTotal: '0.00', taxTotal: '200.00', total: '1200.00',
+        allocated: '1000.00', credited: '0.00', outstanding: '200.00',
+        member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+        branch: { name: 'الخرطوم', code: 'KRT1' },
+        lines: [{ lineNo: 1, description: 'اشتراك شهري', quantity: '1', unitPrice: '1000.00', discount: '0.00', lineTotal: '1000.00' }],
+        allocations: [{ receiptNo: 'R-1001', method: 'CASH', paidAt: '2026-12-08T08:30:00.000Z', amount: '1000.00' }],
+        creditNotes: [],
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.evaluate(() => { globalThis.window.print = () => { globalThis.document.body.dataset.printCalled = 'yes'; }; });
+  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await expect(page.getByText('INV-2026-001')).toBeVisible();
+  await expect(page.getByText('أحمد علي').first()).toBeVisible();
+  await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
+  await expect(page.getByRole('heading', { name: 'INV-2026-001' })).toBeVisible();
+  await expect(page.getByText('اشتراك شهري').first()).toBeVisible();
+  await expect(page.getByText(/R-1001/)).toBeVisible();
+  await expect(page.getByText(/200.00 SDG/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'طباعة الفاتورة' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
+});
+
+test('React audit workspace filters branch-scoped immutable entries and displays safe payload details', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['audit.read'],
+    branchPermissions: [{ branchId: null, permissions: ['audit.read'] }],
+  });
+  const queries = [];
+  const writes = [];
+  await page.route('**/audit-logs**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    queries.push(url.searchParams.toString());
+    if (request.method() !== 'GET') writes.push(request.method());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      items: [{
+        id: 'audit-1', createdAt: '2026-12-08T08:30:00.000Z', action: 'MEMBER_UPDATED',
+        entity: 'member', entityId: 'member-1', actorUserId: 'staff-1',
+        actorRoles: ['OWNER'], requestId: 'req-1001', data: { changedFields: ['phone'], source: 'admin' },
+      }],
+      total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 25,
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'سجل التدقيق' }).click();
+  await expect(page.getByText('MEMBER_UPDATED')).toBeVisible();
+  await page.getByLabel('نوع الكيان').fill('member');
+  await page.getByLabel('معرّف الكيان').fill('member-1');
+  await page.getByRole('button', { name: 'بحث' }).click();
+  await expect.poll(() => queries.some((query) => query.includes('entity=member') && query.includes('entityId=member-1') && query.includes('branchId=branch-1'))).toBe(true);
+  await page.getByRole('button', { name: 'عرض البيانات' }).click();
+  await expect(page.getByText('MEMBER_UPDATED', { exact: false }).last()).toBeVisible();
+  await expect(page.locator('pre')).toContainText('"changedFields"');
+  await expect(page.locator('pre')).toContainText('"phone"');
+  expect(writes).toEqual([]);
+  await expect(page.getByText(/لا يمكن تعديل سجلات التدقيق أو حذفها/)).toBeVisible();
+});
+
+test('React reports workspace preserves per-currency totals and loads branch-scoped operational reports', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['report.view'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view'] }],
+  });
+  const queries = [];
+  await page.route('**/reports/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/summary') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
+        branches: [
+          { branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG' }, revenueByCurrency: { SDG: '1000.00', EUR: '5.00' }, collectionsByCurrency: { SDG: { net: '900.00' }, EUR: { net: '4.00' } }, checkInsAllowed: 12, checkInsDenied: 2, newMembers: 3, newSubscriptions: 4 },
+          { branch: { id: 'branch-2', code: 'OMD1', name: 'أم درمان', currency: 'EUR' }, revenueByCurrency: { EUR: '25.00' }, collectionsByCurrency: { EUR: { net: '20.00' } }, checkInsAllowed: 5, checkInsDenied: 1, newMembers: 1, newSubscriptions: 2 },
+        ],
+      }) });
+    }
+    if (url.pathname === '/reports/expiring') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
+    }
+    if (url.pathname === '/reports/debtors') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', homeBranch: { code: 'KRT1' } }, currency: 'USD', balance: '30.00' }]) });
+    }
+    if (url.pathname === '/reports/trial-balance') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { branch: 'KRT1', currency: 'SDG', lines: [{ account: 'CASH', debit: '100.00', credit: '0.00' }], totalDebit: '100.00', totalCredit: '100.00', balanced: true },
+        { branch: 'KRT1', currency: 'EUR', lines: [{ account: 'REVENUE', debit: '0.00', credit: '25.00' }], totalDebit: '25.00', totalCredit: '25.00', balanced: true },
+      ]) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'التقارير' }).click();
+  await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
+  await expect(page.getByText('1000.00 SDG')).toBeVisible();
+  await expect(page.getByText('5.00 EUR').first()).toBeVisible();
+  await expect(page.getByText('30.00 USD')).toBeVisible();
+  await expect(page.getByText('EUR', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('أحمد علي').first()).toBeVisible();
+  await page.getByLabel('من تاريخ').fill('2026-12-01');
+  await page.getByLabel('إلى تاريخ').fill('2026-12-08');
+  await expect.poll(() => queries.some((item) => item.path === '/reports/summary' && item.query.includes('from=2026-12-01') && item.query.includes('to=2026-12-08') && item.query.includes('branchId=branch-1'))).toBe(true);
+  expect(queries.every((item) => item.method === 'GET')).toBe(true);
+});
+
+test('React member import requires a successful dry run and commits the same validated CSV', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['import.run'],
+    branchPermissions: [{ branchId: null, permissions: ['import.run'] }],
+  });
+  const requests = [];
+  await page.route('**/imports/members', async (route) => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (body.dryRun && body.csv.includes('BADPHONE')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        dryRun: true, ok: false, imported: 0,
+        summary: { rows: 1, withSubscription: 0, openingBalanceTotal: '0.00' },
+        errors: [{ row: 1, field: 'phone', message: 'must be in international format' }],
+      }) });
+    }
+    if (body.dryRun) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        dryRun: true, ok: true, imported: 0,
+        summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '1500.00' },
+        errors: [],
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      dryRun: false, ok: true, imported: 2,
+      summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '1500.00' },
+      errors: [],
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'استيراد الأعضاء' }).click();
+  const csvInput = page.getByLabel('محتوى CSV');
+  await csvInput.fill('full_name,phone\nاسم غير صالح,BADPHONE');
+  await page.getByRole('button', { name: 'فحص تجريبي' }).click();
+  await expect(page.getByText('أخطاء يجب إصلاحها')).toBeVisible();
+  await expect(page.getByText('must be in international format')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تأكيد الاستيراد' })).toBeDisabled();
+
+  const validCsv = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nأحمد علي,+249912345678,اشتراك شهري,2026-12-01,2026-12-30,1500.00\nسارة محمد,+249911122233,,,,';
+  await csvInput.fill(validCsv);
+  await page.getByRole('button', { name: 'فحص تجريبي' }).click();
+  await expect(page.getByRole('status').first()).toContainText('الفحص ناجح');
+  await expect(page.getByRole('button', { name: 'تأكيد الاستيراد' })).toBeEnabled();
+  await page.getByRole('button', { name: 'تأكيد الاستيراد' }).click();
+  await expect(page.getByRole('status').last()).toContainText('تم استيراد الأعضاء بنجاح');
+  expect(requests.map((item) => item.dryRun)).toEqual([true, true, false]);
+  expect(requests[1].csv).toBe(validCsv);
+  expect(requests[2]).toEqual({ branchId: 'branch-1', dryRun: false, csv: validCsv });
+});
+
+test('React administration manages branch details, weekly hours and closure dates', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['branch.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['branch.manage'] }],
+  });
+  let branch = { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: 'وسط الخرطوم', phone: '+249911111111', isActive: true };
+  let schedule = { branchId: 'branch-1', timezone: 'Africa/Khartoum', openNow: true, weeklyHours: [{ weekday: 0, opens: '08:00', closes: '22:00' }], closures: [] };
+  const calls = [];
+  await page.route('**/branches**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const body = request.postDataJSON();
+    calls.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body });
+    if (request.method() === 'GET' && url.pathname === '/branches') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([branch]) });
+    if (request.method() === 'GET' && url.pathname === '/branches/branch-1/schedule') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(schedule) });
+    if (request.method() === 'PUT' && url.pathname === '/branches/branch-1/hours') {
+      schedule = { ...schedule, weeklyHours: body.intervals };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(schedule) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/branches/branch-1/closures') {
+      schedule = { ...schedule, closures: [{ id: 'closure-1', startsOn: body.startsOn, endsOn: body.endsOn, reason: body.reason }] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(schedule.closures[0]) });
+    }
+    if (request.method() === 'DELETE' && url.pathname === '/branches/branch-1/closures/closure-1') {
+      schedule = { ...schedule, closures: [] };
+      return route.fulfill({ status: 204, body: '' });
+    }
+    if (request.method() === 'PATCH' && url.pathname === '/branches/branch-1') {
+      branch = { ...branch, ...body };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(branch) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/branches') {
+      branch = { ...branch, ...body, id: 'branch-2', code: body.code, isActive: true };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(branch) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/plans**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+
+  await login(page);
+  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await expect(page.getByText('KRT1 — الخرطوم')).toBeVisible();
+  await page.getByRole('button', { name: 'المواعيد والإغلاقات' }).click();
+  await expect(page.getByText('المواعيد الأسبوعية')).toBeVisible();
+  await page.getByLabel('الأحد').fill('06:00-14:00, 16:00-23:00');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/branches/branch-1/hours' && item.body.intervals.length === 2)).toBe(true);
+  await page.getByLabel('من', { exact: true }).fill('2026-12-24');
+  await page.getByLabel('إلى', { exact: true }).fill('2026-12-25');
+  await page.getByLabel('السبب').fill('عطلة');
+  await page.getByRole('button', { name: 'إضافة إغلاق' }).click();
+  await expect(page.getByText('2026-12-24 — 2026-12-25 · عطلة')).toBeVisible();
+
+  await page.getByRole('button', { name: 'تعديل' }).first().click();
+  await page.getByLabel('اسم الفرع').fill('الخرطوم الرئيسي');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/branches/branch-1' && item.body.name === 'الخرطوم الرئيسي')).toBe(true);
+
+  await page.getByLabel('الرمز').fill('OMD2');
+  await page.getByLabel('الاسم').last().fill('أم درمان الجديدة');
+  await page.getByLabel('العملة (ISO)').fill('SDG');
+  await page.getByRole('button', { name: 'إضافة الفرع' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/branches' && item.body.code === 'OMD2')).toBe(true);
+});
+
+test('React administration manages plan prices and staff lifecycle with scoped role assignments', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage'] }],
+  });
+  let plan = { id: 'plan-1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [] };
+  let staff = { id: 'staff-1', fullName: 'موظف تجريبي', phone: '+249922222222', email: null, status: 'ACTIVE', lastLoginAt: null, staffAssignments: [{ role: 'TRAINER', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } }] };
+  const calls = [];
+  await page.route('**/branches**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: null, phone: null, isActive: true }]) }));
+  await page.route('**/plans**', async (route) => {
+    const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
+    calls.push({ method: request.method(), path: url.pathname, body });
+    if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([plan]) });
+    if (request.method() === 'PUT' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
+      plan = { ...plan, branchPrices: [{ branchId: 'branch-1', price: body.price, currency: 'SDG' }] };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
+    }
+    if (request.method() === 'PATCH' && url.pathname === '/plans/plan-1') {
+      plan = { ...plan, ...body };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/plans') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...plan, id: 'plan-2', name: body.name }) });
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => {
+    const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
+    calls.push({ method: request.method(), path: url.pathname, body });
+    if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([staff]) });
+    if (request.method() === 'PATCH' && url.pathname === '/staff/staff-1') {
+      staff = { ...staff, ...body };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staff) });
+    }
+    if (request.method() === 'PUT' && url.pathname === '/staff/staff-1/assignments') {
+      staff = { ...staff, staffAssignments: body.assignments.map((item) => ({ ...item, branch: { code: 'KRT1', name: 'الخرطوم' } })) };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staff) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/staff/staff-1/password') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true }) });
+    if (request.method() === 'POST' && url.pathname === '/staff/staff-1/disable') {
+      staff = { ...staff, status: 'DISABLED' };
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(staff) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/staff') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(staff) });
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await expect(page.getByText('شهري')).toBeVisible();
+  await page.getByPlaceholder('1000.00').fill('1250.00');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/plans/plan-1/branch-prices/branch-1' && item.body.price === '1250.00')).toBe(true);
+
+  await page.getByRole('button', { name: 'تعديل' }).first().click();
+  await page.locator('input[name="name"]').first().fill('شهري بلس');
+  await page.locator('input[name="price"]').first().fill('1300.00');
+  await page.locator('input[name="maxFreezeDays"]').first().fill('20');
+  await page.locator('select[name="isActive"]').first().selectOption('false');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false)).toBe(true);
+
+  await page.getByLabel('اسم الخطة').fill('باقة تجريبية');
+  await page.getByLabel('المدة بالأيام').fill('45');
+  await page.getByLabel('السعر').last().fill('2500.00');
+  await page.getByRole('button', { name: 'إنشاء الخطة' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
+
+  await expect(page.getByText('موظف تجريبي')).toBeVisible();
+  await page.getByRole('button', { name: 'تعديل' }).last().click();
+  const profileForm = page.locator('form').filter({ has: page.locator('input[name="fullName"]') }).first();
+  await profileForm.locator('input[name="fullName"]').fill('موظف محدث');
+  await profileForm.getByRole('button', { name: 'حفظ' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/staff/staff-1' && item.body.fullName === 'موظف محدث')).toBe(true);
+  const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
+  page.on('dialog', (dialog) => dialog.accept());
+  await staffCard.locator('select').first().selectOption('RECEPTIONIST');
+  await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
+  await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
+  await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);
+  await page.getByRole('button', { name: 'تعطيل' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/disable')).toBe(true);
+  const createStaffForm = page.locator('form').filter({ has: page.locator('input[name="password"]') }).last();
+  await createStaffForm.locator('input[name="fullName"]').fill('موظف جديد');
+  await createStaffForm.locator('input[name="phone"]').fill('+249933333333');
+  await createStaffForm.locator('input[name="password"]').fill('NewTemporaryPass123');
+  await createStaffForm.getByRole('button', { name: 'إنشاء حساب الموظف' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff' && item.body.fullName === 'موظف جديد' && item.body.assignments[0].branchId === 'branch-1')).toBe(true);
+});
+
+
+test('late leads response from the previous branch cannot replace the active branch list', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['lead.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['lead.manage'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/leads?*', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const item = branchId === 'branch-1'
+      ? { id: 'lead-old', fullName: 'عميل الفرع القديم', phone: '+249900000001', source: null, status: 'NEW', nextFollowUpAt: null }
+      : { id: 'lead-new', fullName: 'عميل الفرع الحالي', phone: '+249900000002', source: null, status: 'NEW', nextFollowUpAt: null };
+    if (branchId === 'branch-1') {
+      oldStarted();
+      await new Promise((resolve) => { releaseOld = resolve; });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/leads' && url.searchParams.get('branchId') === 'branch-1';
+  });
+  releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
+  await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
+  await expect(page.getByText('عميل الفرع القديم')).toHaveCount(0);
+});
+
+test('late invoice list response from the previous branch cannot replace the active branch list', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['invoice.read'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/invoices?*', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const item = {
+      id: branchId === 'branch-1' ? 'invoice-old' : 'invoice-new',
+      invoiceNo: branchId === 'branch-1' ? 'OLD-BRANCH-INV' : 'ACTIVE-BRANCH-INV',
+      issueDate: '2026-12-08', total: '100.00', outstanding: '100.00', currency: 'SDG',
+      member: { memberNo: 1001, fullName: branchId === 'branch-1' ? 'عضو الفرع القديم' : 'عضو الفرع الحالي' },
+    };
+    if (branchId === 'branch-1') {
+      oldStarted();
+      await new Promise((resolve) => { releaseOld = resolve; });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/invoices' && url.searchParams.get('branchId') === 'branch-1';
+  });
+  releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
+  await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
+  await expect(page.getByText('OLD-BRANCH-INV')).toHaveCount(0);
+});
+
+test('late reports response from the previous branch cannot overwrite active branch totals', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['report.view'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/reports/**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    if (url.pathname === '/reports/summary') {
+      if (branchId === 'branch-1') {
+        oldStarted();
+        await new Promise((resolve) => { releaseOld = resolve; });
+      }
+      const currency = branchId === 'branch-1' ? 'SDG' : 'EUR';
+      const value = branchId === 'branch-1' ? '111.00' : '222.00';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        from: '2026-12-01', to: '2026-12-08', total: null,
+        branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'التقارير' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('222.00 EUR').first()).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/reports/summary' && url.searchParams.get('branchId') === 'branch-1';
+  });
+  releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
+  await expect(page.getByText('222.00 EUR').first()).toBeVisible();
+  await expect(page.getByText('111.00 SDG')).toHaveCount(0);
+});
+
+
+const roleNavigationScenarios = [
+  {
+    role: 'OWNER',
+    permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+  },
+  {
+    role: 'BRANCH_MANAGER',
+    permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+  },
+  {
+    role: 'RECEPTIONIST',
+    permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+  },
+  {
+    role: 'ACCOUNTANT',
+    permissions: ['member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
+    visible: ['الأعضاء', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
+  },
+  {
+    role: 'TRAINER',
+    permissions: ['member.read'],
+    visible: ['الأعضاء'],
+  },
+  {
+    role: 'KIOSK',
+    permissions: ['checkin.record'],
+    visible: ['الاستقبال والحضور'],
+  },
+];
+
+for (const scenario of roleNavigationScenarios) {
+  test(`navigation is restricted to backend permissions for ${scenario.role}`, async ({ page }) => {
+    await mockApi(page, {
+      id: `staff-${scenario.role.toLowerCase()}`,
+      fullName: 'موظف اختبار الصلاحيات',
+      phone: '+249900000000',
+      roles: [scenario.role],
+      permissions: scenario.permissions,
+      branchPermissions: [{ branchId: null, permissions: scenario.permissions }],
+    });
+    await login(page);
+    if (scenario.role !== 'OWNER') {
+      await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+      await page.getByLabel('الفرع').selectOption('branch-1');
+      await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+    }
+    const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
+    for (const label of scenario.visible) {
+      await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
+    }
+    const allWorkspaceLabels = ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
+      await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
+    }
+  });
+}
+
+
+test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
+  const permissions = ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
+  const requests = [];
+  await mockApi(page, {
+    id: 'manager-1', fullName: 'مدير فرع تجريبي', phone: '+249900000000',
+    roles: ['BRANCH_MANAGER'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  await page.route('**/staff', async (route) => {
+    requests.push({ method: route.request().method(), path: new URL(route.request().url()).pathname });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+  await expect(page.locator('select[name="role"] option')).toHaveCount(3);
+  expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
+  await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every((item) => item.method === 'GET' && item.path === '/staff')).toBe(true);
+});
+
+
+test('lead conversion control is hidden when member.write is absent while lead follow-up remains available', async ({ page }) => {
+  const permissions = ['lead.manage'];
+  const requests = [];
+  await mockApi(page, {
+    id: 'owner-leads-read', fullName: 'مالك بصلاحية العملاء المحتملين', phone: '+249900000000',
+    roles: ['RECEPTIONIST'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  await page.route('**/leads**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname });
+    if (url.pathname === '/leads' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'lead-read', fullName: 'عميل محتمل', phone: '+249911122233', source: 'Instagram', status: 'NEW', nextFollowUpAt: null }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/leads/lead-read/follow-ups' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'follow-up-read', note: request.postDataJSON().note }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await expect(page.getByText('عميل محتمل').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تسجيل متابعة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'مفقود' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تحويل إلى عضو' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
+  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل');
+  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
+  expect(requests.some((item) => item.path === '/leads/lead-read/convert')).toBe(false);
+});

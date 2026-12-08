@@ -833,8 +833,8 @@ model Notification {
   recipients  NotificationRecipient[]
 
   @@unique([sourceEventId, notificationType, locale], map: "notifications_event_type_locale_key")
-  @@index([branchId, createdAt], map: "notifications_branch_created_idx")
-  @@index([createdAt], map: "notifications_created_idx")
+  @@index([branchId, createdAt(sort: Desc)], map: "notifications_branch_created_idx")
+  @@index([createdAt(sort: Desc)], map: "notifications_created_idx")
   @@map("notifications")
 }
 
@@ -853,9 +853,9 @@ model NotificationRecipient {
   branch       Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "notification_recipients_branch_fkey")
 
   @@unique([notificationId, userId, audience], map: "notification_recipients_notification_user_audience_key")
-  @@index([userId, createdAt, id], map: "notification_recipients_user_created_idx")
-  @@index([userId, readAt, createdAt, id], map: "notification_recipients_user_read_created_idx")
-  @@index([branchId, createdAt], map: "notification_recipients_branch_created_idx")
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)], map: "notification_recipients_user_created_idx")
+  @@index([userId, readAt, createdAt(sort: Desc), id(sort: Desc)], map: "notification_recipients_user_read_created_idx")
+  @@index([branchId, createdAt(sort: Desc)], map: "notification_recipients_branch_created_idx")
   @@map("notification_recipients")
 }
 

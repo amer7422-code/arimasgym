@@ -1,15 +1,15 @@
 # Dashboard Screen Map — Current Admin Console
 
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
-**Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
-**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; operational migration is incremental and tracked by the UI-04 through UI-09 PR sequence.
+**Runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript)  
+**Target architecture:** React + TypeScript + Vite + Tailwind is documented in `docs/FRONTEND-DESIGN-SYSTEM.md`; it is not yet implemented.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
 |---|---|---|---|---|---|
 | ADM-LOGIN | Staff login | Public login route; authenticated staff audience | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout` | Sign in, refresh session, logout (local logout completes even if network is down) | Implemented |
 | ADM-RECEPTION | Reception / check-in | `checkin.record` | `GET /check-ins?branchId=...`, `POST /check-ins` | Scan/type member number or QR, record access decision, refresh today's list | Implemented |
 | ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | Implemented for current API surface |
-| ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | React UI-06 in Draft PR #108; CI run 518 passed. Legacy remains active |
+| ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | Implemented |
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation, refund payment | React UI-07 implemented on `feat/ui-07-cash-workspace-2026-12-08` and proposed in Draft PR #109; legacy tab remains active |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | React UI-08 in Draft PR #110; CI pending. Legacy remains active. Issue and credit-note issue remain unavailable because approved backend write contracts do not exist |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | React UI-09 in Draft PR #111; CI pending. Legacy remains active |
@@ -42,7 +42,7 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 
 ## Known gaps
 
-- The legacy `/admin/` runtime remains plain JavaScript. The new React/Vite/Tailwind `/admin-v2/` runtime is being migrated module-by-module; do not cut over routes until all legacy actions have parity and retirement gates pass.
+- React/Vite/Tailwind runtime migration is not implemented; the current admin remains plain JS.
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.

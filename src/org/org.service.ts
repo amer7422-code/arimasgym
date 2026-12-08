@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type StaffRole } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { hashPassword } from '../auth/password';
 import { canAccessBranch, type StaffContext } from '../auth/staff-scope';
@@ -32,6 +33,7 @@ export class OrgService {
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly tokens: TokensService,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ---------- Branches ----------
@@ -110,6 +112,11 @@ export class OrgService {
           select: STAFF_SELECT,
         });
         await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, branchId: auditBranchId(assignments), data: { assignments } }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'identity.staff.created', aggregateType: 'user', aggregateId: user.id,
+          branchId: auditBranchId(assignments),
+          payload: { userId: user.id, assignments, branchIds: [...new Set(assignments.map((a) => a.branchId).filter((id): id is string => id !== null))] },
+        });
         return user;
       });
     } catch (error) {
@@ -142,6 +149,19 @@ export class OrgService {
         branchId: auditBranchId(assignments) ?? auditBranchId(target.staffAssignments),
         data: { before: target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId })), after: assignments },
       }, tx);
+      const beforeAssignments = target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId }));
+      const key = (a: { role: string; branchId: string | null }) => a.role + ':' + (a.branchId ?? 'organization');
+      const beforeKeys = new Set(beforeAssignments.map(key));
+      const afterKeys = new Set(assignments.map(key));
+      await this.outbox.append(tx, {
+        eventType: 'identity.staff.assignments_changed', aggregateType: 'user', aggregateId: userId,
+        branchId: auditBranchId(assignments) ?? auditBranchId(target.staffAssignments),
+        payload: {
+          userId,
+          addedAssignments: assignments.filter((a) => !beforeKeys.has(key(a))),
+          removedAssignments: beforeAssignments.filter((a) => !afterKeys.has(key(a))),
+        },
+      });
       return updated;
     });
   }

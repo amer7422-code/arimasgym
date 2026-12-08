@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { CurrentMemberId, CurrentStaff, MemberRoute } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { ListNotificationsDto, NotificationPreferenceDto } from './notifications.dto';
@@ -19,11 +19,13 @@ export class StaffNotificationsController {
   }
 
   @Post(':id/read')
+  @HttpCode(HttpStatus.OK)
   markRead(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.markStaff(staff, id, 'read');
   }
 
   @Post(':id/archive')
+  @HttpCode(HttpStatus.OK)
   archive(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.markStaff(staff, id, 'archive');
   }

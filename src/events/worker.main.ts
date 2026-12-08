@@ -24,6 +24,6 @@ async function bootstrap(): Promise<void> {
 
 void bootstrap().catch((error: unknown) => {
   const logger = new Logger('OutboxWorkerBootstrap');
-  logger.error('Outbox worker failed to initialize; error=' + (error instanceof Error ? error.message : 'UnknownError'));
+  logger.error('Outbox worker failed to initialize; error=' + (error instanceof Error ? error.name : 'UnknownError'));
   process.exitCode = 1;
 });

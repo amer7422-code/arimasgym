@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   ArrowLeft,
+  Handshake,
   Building2,
   Globe2,
   LayoutDashboard,
@@ -20,6 +21,7 @@ import {
 } from './auth/AuthProvider';
 import ReceptionPage from './features/reception/ReceptionPage';
 import MembersPage from './features/members/MembersPage';
+import LeadsPage from './features/leads/LeadsPage';
 
 function App() {
   return (
@@ -243,13 +245,15 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members'>('home');
+  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members' | 'leads'>('home');
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
   const canOpenMembers = auth.hasPermission('member.read');
+  const canOpenLeads = auth.hasPermission('lead.manage');
   const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
+  const showingLeads = activeSection === 'leads' && canOpenLeads;
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -260,13 +264,14 @@ function DashboardShell() {
   useEffect(() => {
     if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
     if (activeSection === 'members' && !canOpenMembers) setActiveSection('home');
-  }, [activeSection, canOpenReception, canOpenMembers]);
+    if (activeSection === 'leads' && !canOpenLeads) setActiveSection('home');
+  }, [activeSection, canOpenReception, canOpenMembers, canOpenLeads]);
 
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
-  function navigate(section: 'home' | 'reception' | 'members') {
+  function navigate(section: 'home' | 'reception' | 'members' | 'leads') {
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }
@@ -298,6 +303,12 @@ function DashboardShell() {
                 {isArabic ? 'الأعضاء' : 'Members'}
               </button>
             )}
+            {canOpenLeads && (
+              <button aria-current={activeSection === 'leads' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'leads' ? 'nav-item-active' : ''}`} onClick={() => navigate('leads')} type="button">
+                <Handshake className="h-5 w-5" aria-hidden="true" />
+                {isArabic ? 'العملاء المحتملون' : 'Leads'}
+              </button>
+            )}
           </nav>
         </div>
         <div className="mt-auto rounded-2xl bg-slate-50 p-4">
@@ -311,7 +322,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -336,6 +347,8 @@ function DashboardShell() {
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingMembers ? (
             <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingLeads ? (
+            <LeadsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (
             <>
               <div className="mb-7 flex flex-wrap items-end justify-between gap-4">

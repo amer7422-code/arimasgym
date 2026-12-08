@@ -387,9 +387,10 @@ export class SubscriptionsService {
       await this.lockMember(tx, sub.memberId);
       const current = await tx.subscription.findUnique({ where: { id } });
       if (!current || current.status === 'CANCELLED') throw new ConflictException('Subscription is already cancelled');
+      const cancelledAt = new Date();
       const changed = await tx.subscription.updateMany({
         where: { id, status: { not: 'CANCELLED' } },
-        data: { status: 'CANCELLED', cancelledAt: new Date() },
+        data: { status: 'CANCELLED', cancelledAt },
       });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
       const creditNote = await this.invoices.creditSubscription(tx, { subscriptionId: id, reason, createdById: staff.userId });
@@ -401,7 +402,7 @@ export class SubscriptionsService {
       await this.outbox.append(tx, {
         eventType: 'membership.subscription.cancelled', aggregateType: 'subscription', aggregateId: id,
         branchId: current.soldAtBranchId,
-        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: updated.cancelledAt?.toISOString() ?? null },
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, cancelledAt: cancelledAt.toISOString() },
       });
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });

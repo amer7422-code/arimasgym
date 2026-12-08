@@ -1923,3 +1923,59 @@ test('late reports response from the previous branch cannot overwrite active bra
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
   await expect(page.getByText('111.00 SDG')).toHaveCount(0);
 });
+
+
+const roleNavigationScenarios = [
+  {
+    role: 'OWNER',
+    permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+  },
+  {
+    role: 'BRANCH_MANAGER',
+    permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+  },
+  {
+    role: 'RECEPTIONIST',
+    permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+  },
+  {
+    role: 'ACCOUNTANT',
+    permissions: ['member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
+    visible: ['الأعضاء', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
+  },
+  {
+    role: 'TRAINER',
+    permissions: ['member.read'],
+    visible: ['الأعضاء'],
+  },
+  {
+    role: 'KIOSK',
+    permissions: ['checkin.record'],
+    visible: ['الاستقبال والحضور'],
+  },
+];
+
+for (const scenario of roleNavigationScenarios) {
+  test(`navigation is restricted to backend permissions for ${scenario.role}`, async ({ page }) => {
+    await mockApi(page, {
+      id: `staff-${scenario.role.toLowerCase()}`,
+      fullName: 'موظف اختبار الصلاحيات',
+      phone: '+249900000000',
+      roles: [scenario.role],
+      permissions: scenario.permissions,
+      branchPermissions: [{ branchId: null, permissions: scenario.permissions }],
+    });
+    await login(page);
+    const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
+    for (const label of scenario.visible) {
+      await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
+    }
+    const allWorkspaceLabels = ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
+      await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
+    }
+  });
+}

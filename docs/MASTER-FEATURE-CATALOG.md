@@ -4,7 +4,7 @@
 **Baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (reviewed 2026-12-09)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Scope:** ARIMAS GYM operational system — one organization, multiple branches  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-09
 
 > This catalog distinguishes implemented backend capability, implemented Admin workflow, partial capability, and planned work. A database model, API route, or passing CI check alone does not establish end-to-end product completion. “Verified” means the specific evidence listed has been checked; it does not imply production deployment verification.
 

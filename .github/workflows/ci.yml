@@ -57,10 +57,12 @@ jobs:
       - run: npm run typecheck
       - name: Verify OpenAPI routes and authorization metadata
         run: npm run api:verify
-      # Root build runs build:frontend again; keep it a production React build (what Render ships).
+      # Root build runs build:frontend again (npm ci + vite build); keep it a production React build
+      # (what Render ships). npm_config_include=dev stops npm ci dropping vite/typescript under production.
       - run: npm run build
         env:
           NODE_ENV: production
+          npm_config_include: dev
       - run: npm test
       - run: npm run test:e2e
       - name: Install Chromium

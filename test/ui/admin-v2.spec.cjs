@@ -2037,7 +2037,9 @@ test('domain navigation groups collapse and reveal only permitted workspace link
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
   await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toHaveCount(0);
 
-  await clubGroup.click();
+  await page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ }).click();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
 
   const financeGroup = page.getByRole('button', { name: 'الإدارة المالية' });

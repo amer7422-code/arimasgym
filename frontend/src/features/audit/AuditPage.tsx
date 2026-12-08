@@ -63,7 +63,7 @@ export default function AuditPage({ isArabic }: Props) {
   useEffect(() => {
     setData(null); setSelected(null); setPage(1);
     void load(1, query);
-  }, [branchId, load]);
+  }, [branchId, load, query]);
 
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

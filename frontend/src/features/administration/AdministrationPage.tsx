@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Building2, CalendarClock, Check, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth, type Branch } from '../../auth/AuthProvider';
@@ -22,6 +22,9 @@ const errorText = (error: unknown, fallback: string) => error instanceof ApiErro
 export default function AdministrationPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const canBranches = auth.hasPermission('branch.manage');
   const canPlans = auth.hasPermission('plan.manage');
   const canStaff = auth.hasPermission('staff.manage');
@@ -70,6 +73,7 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   const load = useCallback(async () => {
     if (!canAdmin) { setLoading(false); return; }
+    const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
       const [branchRows, planRows, staffRows] = await Promise.all([
@@ -77,13 +81,21 @@ export default function AdministrationPage({ isArabic }: Props) {
         canPlans ? apiRequest<Plan[]>('/plans?includeInactive=true') : Promise.resolve([]),
         canStaff ? apiRequest<Staff[]>('/staff') : Promise.resolve([]),
       ]);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setBranches(branchRows); setPlans(planRows); setStaff(staffRows);
     } catch (e) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
-    } finally { setLoading(false); }
+    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [canAdmin, canBranches, canPlans, canStaff, auth.branches, isArabic]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    activeBranch.current = branchId;
+    requestVersion.current += 1;
+    setExpandedBranch(null); setSchedule(null); setBranchEditor(null); setExpandedStaff(null);
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [branchId, load]);
 
   async function action(fn: () => Promise<void>) {
     setBusy(true); setError(null); setNotice(null);

@@ -1340,3 +1340,90 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   expect(requests.find((item) => item.path === '/leads/lead-1/convert').method).toBe('POST');
   await expect(page.getByText('أصبح عضواً')).toBeVisible();
 });
+
+
+test('React cash workspace opens and reconciles sessions, reviews receipts, allocates credit and refunds', async ({ page }) => {
+  const permissions = ['cash.session', 'payment.collect', 'payment.refund', 'payment.allocate', 'invoice.read'];
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  let openSession = null;
+  const requests = [];
+  let detail = {
+    id: 'payment-1', receiptNo: 'R-1001', kind: 'PAYMENT', memberId: 'member-1',
+    amount: '1500.00', currency: 'SDG', method: 'CASH', unallocatedAmount: '500.00',
+    unallocatedCurrency: 'SDG', member: { memberNo: 1001, fullName: 'أحمد علي' },
+    branch: { name: 'الخرطوم' }, allocations: [], refunds: [],
+  };
+  await page.route('**/cash-sessions**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body: request.postDataJSON() });
+    if (request.method() === 'GET') {
+      const rows = url.searchParams.get('open') === 'true' ? (openSession ? [openSession] : []) : (openSession ? [openSession] : []);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rows, total: rows.length, page: Number(url.searchParams.get('page') || 1), pageSize: 20 }) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/cash-sessions/open') {
+      openSession = { id: 'cash-1', openedAt: '2026-12-08T08:00:00.000Z', closedAt: null, isOpen: true, openingFloat: request.postDataJSON().openingFloat, expectedCash: null, countedCash: null, difference: null };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(openSession) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/cash-sessions/cash-1/close') {
+      const body = request.postDataJSON();
+      openSession = { ...openSession, isOpen: false, closedAt: '2026-12-08T09:00:00.000Z', expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payments**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname, body: request.postDataJSON(), headers: request.headers() });
+    if (request.method() === 'GET' && url.pathname === '/payments') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ id: 'payment-1', receiptNo: 'R-1001', paidAt: '2026-12-08T08:30:00.000Z', kind: 'PAYMENT', amount: '1500.00', currency: 'SDG', method: 'CASH', member: { memberNo: 1001, fullName: 'أحمد علي' } }], total: 1, page: 1, pageSize: 20 }) });
+    }
+    if (request.method() === 'GET' && url.pathname === '/payments/payment-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) });
+    }
+    if (request.method() === 'POST' && url.pathname === '/payments/payment-1/allocations') {
+      detail = { ...detail, unallocatedAmount: '0.00', allocations: [{ id: 'allocation-1', invoiceNo: 'INV-1', amount: '500.00', currency: 'SDG' }] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    if (request.method() === 'POST' && url.pathname === '/payments/payment-1/refund') {
+      detail = { ...detail, refunds: [{ receiptNo: 'RF-1', amount: request.postDataJSON().amount, currency: 'SDG' }] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/invoices**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [{ id: 'invoice-1', invoiceNo: 'INV-1', outstanding: '500.00', currency: 'SDG' }], total: 1, page: 1, pageSize: 100 }),
+  }));
+
+  await login(page);
+  await page.getByRole('button', { name: 'الصندوق والمدفوعات' }).click();
+  await expect(page.getByRole('heading', { name: 'الصندوق والمدفوعات' })).toBeVisible();
+  await page.getByLabel('رصيد البداية (undefined)').fill('700.00').catch(async () => {
+    await page.getByLabel(/رصيد البداية/).fill('700.00');
+  });
+  await page.getByRole('button', { name: 'فتح الصندوق' }).click();
+  await expect(page.getByText('الصندوق مفتوح')).toBeVisible();
+  await page.getByLabel(/النقد المعدود/).fill('1200.00');
+  await page.getByLabel('ملاحظة الإغلاق').fill('مطابقة نهاية الوردية');
+  await page.getByRole('button', { name: 'إغلاق وجرد الصندوق' }).click();
+  await expect(page.getByRole('status')).toContainText('أُغلقت الجلسة');
+  expect(requests.find((item) => item.path === '/cash-sessions/cash-1/close').body).toMatchObject({ countedCash: '1200.00', note: 'مطابقة نهاية الوردية' });
+
+  await page.getByRole('button', { name: 'تفاصيل' }).click();
+  await expect(page.getByText('R-1001', { exact: false }).last()).toBeVisible();
+  await page.getByRole('button', { name: 'تخصيص الدفعة' }).click();
+  await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
+  expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
+
+  await page.getByLabel('مبلغ الاسترداد').fill('100.00');
+  await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
+  await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
+  await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
+  expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
+});

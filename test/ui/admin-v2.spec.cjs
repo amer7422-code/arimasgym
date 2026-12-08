@@ -2004,6 +2004,8 @@ test('branch manager sees only the administration sections granted to the role',
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+  await expect(page.locator('select[name="role"] option')).toHaveCount(3);
+  expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
   await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
   expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);

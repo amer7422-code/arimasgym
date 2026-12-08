@@ -1682,7 +1682,7 @@ test('React administration manages branch details, weekly hours and closure date
     return route.fulfill({ status: 404, body: '' });
   });
   await page.route('**/plans**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await page.route('**/staff**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+  await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 
   await login(page);
   await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
@@ -1692,8 +1692,8 @@ test('React administration manages branch details, weekly hours and closure date
   await page.getByLabel('الأحد').fill('06:00-14:00, 16:00-23:00');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/branches/branch-1/hours' && item.body.intervals.length === 2)).toBe(true);
-  await page.getByLabel('من').fill('2026-12-24');
-  await page.getByLabel('إلى').fill('2026-12-25');
+  await page.getByLabel('من', { exact: true }).fill('2026-12-24');
+  await page.getByLabel('إلى', { exact: true }).fill('2026-12-25');
   await page.getByLabel('السبب').fill('عطلة');
   await page.getByRole('button', { name: 'إضافة إغلاق' }).click();
   await expect(page.getByText('2026-12-24 — 2026-12-25 · عطلة')).toBeVisible();
@@ -1735,7 +1735,7 @@ test('React administration manages plan prices and staff lifecycle with scoped r
     if (request.method() === 'POST' && url.pathname === '/plans') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...plan, id: 'plan-2', name: body.name }) });
     return route.fulfill({ status: 404, body: '' });
   });
-  await page.route('**/staff**', async (route) => {
+  await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => {
     const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
     calls.push({ method: request.method(), path: url.pathname, body });
     if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([staff]) });

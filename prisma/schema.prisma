@@ -776,9 +776,9 @@ model OutboxEvent {
 
   inboxEntries ConsumerInbox[]
 
-  @@unique([aggregateType, aggregateId, aggregateVersion])
-  @@index([status, availableAt, createdAt])
-  @@index([branchId, createdAt])
+  @@unique([aggregateType, aggregateId, aggregateVersion], map: "outbox_events_aggregate_version_key")
+  @@index([status, availableAt, createdAt], map: "outbox_events_dispatch_idx")
+  @@index([branchId, createdAt], map: "outbox_events_branch_created_idx")
   @@map("outbox_events")
 }
 
@@ -790,7 +790,7 @@ model ConsumerInbox {
 
   event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
 
-  @@unique([consumerName, eventId])
-  @@index([eventId])
+  @@unique([consumerName, eventId], map: "consumer_inbox_consumer_event_key")
+  @@index([eventId], map: "consumer_inbox_event_idx")
   @@map("consumer_inbox")
 }

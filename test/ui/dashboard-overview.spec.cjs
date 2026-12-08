@@ -1,0 +1,134 @@
+'use strict';
+
+const { test, expect } = require('@playwright/test');
+
+const branches = [
+  { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', isActive: true },
+  { id: 'branch-2', code: 'OMD1', name: 'أم درمان', isActive: true },
+];
+
+async function mockAuth(page, user) {
+  await page.route('**/auth/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/staff/login') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'test-access', refreshToken: 'test-refresh' }) });
+    }
+    if (path === '/auth/refresh') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'renewed-access', refreshToken: 'renewed-refresh' }) });
+    }
+    if (path === '/auth/me') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(user) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+  await page.route('**/branches', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(branches),
+  }));
+}
+
+async function login(page) {
+  await page.goto('/admin-v2/');
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+}
+
+test('dashboard overview uses the selected branch summary and exposes only permitted quick actions', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'invoice.read'] }],
+  });
+  const requests = [];
+  await page.route('**/reports/summary**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push({ method: route.request().method(), branchId: url.searchParams.get('branchId') });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        from: url.searchParams.get('from'),
+        to: url.searchParams.get('to'),
+        total: {
+          revenueByCurrency: { SDG: '1500.00' },
+          collectionsByCurrency: { SDG: { net: '1200.00' } },
+          checkInsAllowed: 12,
+          checkInsDenied: 2,
+          newMembers: 3,
+          newSubscriptions: 4,
+        },
+        branches: [{
+          branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+          revenueByCurrency: { SDG: '1500.00' },
+          collectionsByCurrency: { SDG: { net: '1200.00' } },
+          checkInsAllowed: 12,
+          checkInsDenied: 2,
+          newMembers: 3,
+          newSubscriptions: 4,
+        }],
+      }),
+    });
+  });
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'ملخص اليوم' })).toBeVisible();
+  await expect(page.getByText('12', { exact: true })).toBeVisible();
+  await expect(page.getByText('2', { exact: true })).toBeVisible();
+  await expect(page.getByText('3', { exact: true })).toBeVisible();
+  await expect(page.getByText('4', { exact: true })).toBeVisible();
+  await expect(page.getByText('1500.00 SDG')).toBeVisible();
+  await expect(page.getByText('1200.00 SDG')).toBeVisible();
+  await expect(page.getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /العملاء المحتملون/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /الصندوق والمدفوعات/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /الفواتير/ })).toBeVisible();
+  await expect.poll(() => requests.length).toBe(1);
+  expect(requests).toEqual([{ method: 'GET', branchId: 'branch-1' }]);
+
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
+    }));
+    expect(dimensions.document, `document overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
+    expect(dimensions.body, `body overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
+  }
+
+  await page.getByRole('button', { name: /إدارة الأعضاء/ }).click();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+});
+
+test('dashboard does not request financial or operational KPIs without report.view', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'reception-1',
+    fullName: 'موظف استقبال',
+    phone: '+249911111111',
+    roles: ['RECEPTIONIST'],
+    permissions: ['checkin.record', 'member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
+  });
+  const summaryRequests = [];
+  await page.route('**/reports/summary**', async (route) => {
+    summaryRequests.push(route.request().url());
+    return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
+  });
+
+  await login(page);
+  await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
+  await expect(page.getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /التقارير والتحليلات/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
+  await page.waitForTimeout(100);
+  expect(summaryRequests).toEqual([]);
+});

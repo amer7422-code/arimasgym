@@ -55,7 +55,7 @@ export class NotificationsService {
     const where: Prisma.NotificationRecipientWhereInput = {
       userId: member.userId, audience: NotificationAudience.MEMBER, archivedAt: null,
       ...(query.unreadOnly ? { readAt: null } : {}),
-      ...(query.category ? { notification: { category: query.category } } : {}),
+      notification: { ...(query.category ? { category: query.category } : {}), OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     };
     const page = query.page ?? 1, pageSize = query.pageSize ?? 25;
     const [items, total] = await this.prisma.$transaction([

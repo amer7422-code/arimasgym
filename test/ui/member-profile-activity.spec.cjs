@@ -1,0 +1,122 @@
+'use strict';
+
+const { test, expect } = require('@playwright/test');
+
+const branches = [
+  { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', isActive: true },
+];
+
+const member = {
+  id: 'member-1',
+  memberNo: 1001,
+  fullName: 'عضو تجريبي',
+  phone: '+249900000001',
+  gender: 'MALE',
+  birthDate: null,
+  emergencyContactName: 'جهة طوارئ',
+  emergencyContactPhone: '+249900000002',
+  status: 'ACTIVE',
+  notes: null,
+  homeBranchId: 'branch-1',
+  homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+  balance: '0.00',
+  balanceCurrency: 'SDG',
+  subscriptions: [],
+  createdAt: '2026-12-01T10:00:00.000Z',
+};
+
+async function setup(page, permissions) {
+  await page.route('**/auth/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/staff/login') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'test-access', refreshToken: 'test-refresh' }) });
+    }
+    if (path === '/auth/refresh') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'renewed-access', refreshToken: 'renewed-refresh' }) });
+    }
+    if (path === '/auth/me') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'],
+        permissions, branchPermissions: [{ branchId: null, permissions }],
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '{}' });
+  });
+  await page.route('**/branches', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(branches) }));
+  await page.route('**/members?*', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [{ ...member, homeBranch: { code: 'KRT1', name: 'الخرطوم' } }], total: 1, page: 1, pageSize: 50 }),
+  }));
+  await page.route('**/members/member-1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) }));
+}
+
+async function enterMembers(page) {
+  await page.goto('/admin-v2/');
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+  await page.getByRole('button', { name: 'عضو تجريبي' }).click();
+  await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
+}
+
+test('member profile shows only its own branch-scoped audit activity when audit.read is granted', async ({ page }) => {
+  await setup(page, ['member.read', 'audit.read']);
+  const auditRequests = [];
+  await page.route('**/audit-logs**', async (route) => {
+    const url = new URL(route.request().url());
+    auditRequests.push({
+      method: route.request().method(),
+      branchId: url.searchParams.get('branchId'),
+      entity: url.searchParams.get('entity'),
+      entityId: url.searchParams.get('entityId'),
+      pageSize: url.searchParams.get('pageSize'),
+    });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [{
+          id: 'audit-1',
+          createdAt: '2026-12-08T03:00:00.000Z',
+          action: 'MEMBER_UPDATED',
+          entity: 'member',
+          entityId: 'member-1',
+          actorUserId: 'staff-1',
+          actorRoles: ['OWNER'],
+        }],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      }),
+    });
+  });
+
+  await enterMembers(page);
+  await expect(page.getByRole('heading', { name: 'سجل نشاط العضو' })).toBeVisible();
+  await expect(page.getByText('تم تحديث بيانات العضو')).toBeVisible();
+  await expect.poll(() => auditRequests.length).toBe(1);
+  expect(auditRequests).toEqual([{
+    method: 'GET',
+    branchId: 'branch-1',
+    entity: 'member',
+    entityId: 'member-1',
+    pageSize: '10',
+  }]);
+});
+
+test('member profile never requests or renders audit activity without audit.read', async ({ page }) => {
+  await setup(page, ['member.read']);
+  const auditRequests = [];
+  await page.route('**/audit-logs**', async (route) => {
+    auditRequests.push(route.request().url());
+    return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
+  });
+
+  await enterMembers(page);
+  await expect(page.getByRole('heading', { name: 'سجل نشاط العضو' })).toHaveCount(0);
+  await page.waitForTimeout(150);
+  expect(auditRequests).toEqual([]);
+});

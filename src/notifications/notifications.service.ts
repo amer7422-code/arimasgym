@@ -122,4 +122,16 @@ export class NotificationsService {
       select: { category: true, enabled: true, updatedAt: true },
     });
   }
+
+  async memberPreferences(memberId: string) {
+    const member = await this.prisma.member.findUnique({ where: { id: memberId }, select: { userId: true, status: true } });
+    if (!member || member.status !== 'ACTIVE' || !member.userId) throw new NotFoundException();
+    return this.preferences(member.userId);
+  }
+
+  async setMemberPreference(memberId: string, input: NotificationPreferenceInput) {
+    const member = await this.prisma.member.findUnique({ where: { id: memberId }, select: { userId: true, status: true } });
+    if (!member || member.status !== 'ACTIVE' || !member.userId) throw new NotFoundException();
+    return this.setPreference(member.userId, input);
+  }
 }

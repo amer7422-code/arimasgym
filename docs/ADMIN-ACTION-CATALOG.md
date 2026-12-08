@@ -51,8 +51,8 @@
 | ORG-006 | Staff roles and branch assignments | `staff.manage` | `PUT /staff/:id/assignments` | Multiple role/branch assignments | Replace-all confirmation; UI role choices respect owner/manager grant limits; backend authoritative | React UI-12 in Draft PR #114; CI pending. Legacy remains active |
 | ORG-007 | Staff activation and password reset | `staff.manage` | `POST /staff/:id/enable`, `POST /staff/:id/disable`, `POST /staff/:id/password` | Status action or temporary password (12+ chars) | Confirmation, session revocation, mandatory first-login password change; cannot disable/reset self | React UI-12 in Draft PR #114; CI pending. Legacy remains active |
 
-| IMP-001 | Validate member CSV | `import.run` | `POST /imports/members` with `dryRun=true` | Branch ID + CSV content | Server checks every row; display row/field errors and summary; no writes on failed validation | React UI-11 in Draft PR #113; CI pending. Legacy remains active |
-| IMP-002 | Commit validated member CSV | `import.run` | `POST /imports/members` with `dryRun=false` | Exact same CSV content and branch as successful preview | Commit enabled only while content exactly matches successful preview; server revalidates atomically; after ambiguous error inspect member list before retry | React UI-11 in Draft PR #113; CI pending. Legacy remains active |
+| IMP-001 | Validate member CSV | `import.run` | `POST /imports/members` with `dryRun=true` | Branch ID + CSV content | Server checks every row; display row/field errors and summary; no writes on failed validation | React UI-11 in Draft PR #113; CI run 572 passed. Legacy remains active |
+| IMP-002 | Commit validated member CSV | `import.run` | `POST /imports/members` with `dryRun=false` | Exact same CSV content and branch as successful preview | Commit enabled only while content exactly matches successful preview; server revalidates atomically; after ambiguous error inspect member list before retry | React UI-11 in Draft PR #113; CI run 572 passed. Legacy remains active |
 
 ## Migration status
 
@@ -63,7 +63,7 @@
 - UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active. Issuance and credit-note issuance remain unavailable without approved backend write contracts.
 - UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
 - UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
-- UI-11 Member import: Draft PR #113; CI pending.
+- UI-11 Member import: Draft PR #113; CI run 572 passed. Legacy tab remains active.
 - UI-12 Administration: Draft PR #114; CI pending.
 - No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
 

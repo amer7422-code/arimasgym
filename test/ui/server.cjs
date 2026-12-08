@@ -5,8 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const roots = [
-  { prefix: '/admin-v2/', root: path.resolve(__dirname, '../../admin-v2') },
-  { prefix: '/admin/', root: path.resolve(__dirname, '../../admin') },
+  { prefix: '/admin/', root: path.resolve(__dirname, '../../admin-v2') },
 ];
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -44,6 +43,10 @@ http.createServer((req, res) => {
     return;
   }
   if (pathname === '/admin') {
+    res.writeHead(301, { Location: '/admin/' }).end();
+    return;
+  }
+  if (pathname === '/admin-v2' || pathname.startsWith('/admin-v2/')) {
     res.writeHead(301, { Location: '/admin/' }).end();
     return;
   }

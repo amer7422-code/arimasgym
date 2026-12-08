@@ -40,10 +40,17 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
     if (env.nodeEnv === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
     next();
   });
-  // Staff web console: static files, same origin as the API.
-  express.useStaticAssets(join(__dirname, '..', 'admin'), { prefix: '/admin/', index: 'index.html' });
-  // Isolated React preview; it never replaces or mutates the legacy staff console.
-  express.useStaticAssets(join(__dirname, '..', 'admin-v2'), { prefix: '/admin-v2/', index: 'index.html' });
+  // Primary staff console: the React application is built into admin-v2/ and served at /admin/.
+  // The legacy plain-JavaScript console has been retired; keep business APIs and auth unchanged.
+  express.useStaticAssets(join(__dirname, '..', 'admin-v2'), { prefix: '/admin/', index: 'index.html' });
+  // Redirect the former preview URL to the canonical staff console.
+  express.use((req: { method: string; path: string }, res: { redirect(status: number, url: string): void }, next: () => void) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && (req.path === '/admin-v2' || req.path.startsWith('/admin-v2/'))) {
+      res.redirect(301, '/admin/');
+      return;
+    }
+    next();
+  });
   // The site root has no page of its own: send visitors to the staff console.
   express.use((req: { method: string; path: string }, res: { redirect(status: number, url: string): void }, next: () => void) => {
     if ((req.method === 'GET' || req.method === 'HEAD') && req.path === '/') {

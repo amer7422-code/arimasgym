@@ -15,7 +15,7 @@ if (outputDirectory !== expectedOutputDirectory) {
 
 export default defineConfig({
   root: frontendRoot,
-  base: '/admin-v2/',
+  base: '/admin/',
   plugins: [react(), tailwindcss()],
   build: {
     outDir: outputDirectory,

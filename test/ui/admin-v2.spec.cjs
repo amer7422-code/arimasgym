@@ -2051,6 +2051,38 @@ test('domain navigation groups collapse and reveal only permitted workspace link
 });
 
 
+
+test('grouped navigation labels and mobile drawer remain correct in RTL and LTR', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-navigation-locales',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'report.view'] }],
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(sidebar).not.toBeInViewport();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(sidebar.getByRole('button', { name: 'Club management' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'Club management' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toHaveCount(0);
+  await sidebar.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(sidebar).not.toBeInViewport();
+});
+
 test('navigation hides empty domain groups for a kiosk role', async ({ page }) => {
   await mockApi(page, {
     id: 'kiosk-navigation',

@@ -1804,4 +1804,10 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);
   await page.getByRole('button', { name: 'تعطيل' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/disable')).toBe(true);
+  const createStaffForm = page.locator('form').filter({ has: page.locator('input[name="password"]') }).last();
+  await createStaffForm.locator('input[name="fullName"]').fill('موظف جديد');
+  await createStaffForm.locator('input[name="phone"]').fill('+249933333333');
+  await createStaffForm.locator('input[name="password"]').fill('NewTemporaryPass123');
+  await createStaffForm.getByRole('button', { name: 'إنشاء حساب الموظف' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff' && item.body.fullName === 'موظف جديد' && item.body.assignments[0].branchId === 'branch-1')).toBe(true);
 });

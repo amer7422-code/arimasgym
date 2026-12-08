@@ -43,18 +43,6 @@
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
-| ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
-| ADM-002 | Create branch | `branch.manage` (owner only) | `POST /branches` | code, name, timezone, currency | Refresh administration | Implemented |
-| ADM-012 | Edit branch details and activation | `branch.manage` (owner only) | `PATCH /branches/:id` | name, address, phone, isActive; currency/timezone remain immutable | Explicit confirmation before deactivation; refresh branch selector and administration | Implemented in main by PR #34 |
-| ADM-003 | List plans | Authenticated staff; branch scoped | `GET /plans?includeInactive=true` | branch scope | Global + visible-branch plans | Implemented |
-| ADM-004 | Create plan | `plan.manage` (owner only) | `POST /plans` | name, duration, price, access, optional branch | Refresh administration | Implemented |
-| ADM-005 | Toggle plan active state | `plan.manage` | `PATCH /plans/:id` | isActive | Refresh administration | Implemented |
-| ADM-006 | List staff | `staff.manage` | `GET /staff` | branch scope | Nested assignments limited to caller's branches | Implemented |
-| ADM-007 | Create staff | `staff.manage` | `POST /staff` | name, phone, password, role, branch | Server validates grantable role/scope | Implemented |
-| ADM-008 | Edit staff profile | `staff.manage` | `PATCH /staff/:id` | name, phone, email | Refresh admin list | Implemented |
-| ADM-009 | Change staff assignments | `staff.manage` | `PUT /staff/:id/assignments` | one or more role/branch pairs; duplicate pairs rejected client-side and all scope/grantability revalidated server-side | Explicit confirmation; refresh staff list | Implemented — multi-assignment editor
-| ADM-010 | Enable / disable staff | `staff.manage` | `POST /staff/:id/enable`, `POST /staff/:id/disable` | staff ID | Refresh admin list | Implemented |
-| ADM-011 | Reset staff password | `staff.manage` | `POST /staff/:id/password` | new temporary password | Must-change flag, session-version increment and refresh-session revocation; staff can only access `/auth/me` and `/auth/password` until changed | Implemented
 
 ## Migration status
 
@@ -63,8 +51,8 @@
 - UI-08 Invoices: React list, detail and immutable print workflow in Draft PR #110; latest CI rerun pending. Legacy tab remains active; issuance/credit-note issuance remain unavailable without backend write contracts.
 - UI-09 Audit log: React read-only viewer in Draft PR #111; CI run 546 passed. Legacy tab remains active.
 - UI-10 Reports: React date-range reports and currency-separated financial displays in Draft PR #112; latest CI rerun pending.
-- UI-11 Member import: React CSV upload/paste, dry-run, row errors and exact-content commit gate in Draft PR #113; latest CI pending.
-- UI-12 Administration remains tracked in a downstream Draft PR.
+- UI-11 Member import: React CSV upload/paste, dry-run and exact-content commit gate in Draft PR #113; latest CI rerun pending.
+- UI-12 Administration: React branches, schedules/closures, plans/prices and staff lifecycle in Draft PR #114; latest CI pending.
 - No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
 
 ## List pagination

@@ -37,7 +37,8 @@
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | React UI-08 in Draft PR #110; CI rerun pending after selector correction. Legacy remains active |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
-| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI pending. Legacy remains active |\n| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
+| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in main; CI run `47643521051` passed |
+| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI run 546 passed. Legacy remains active |\n| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
 | REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | Implemented in main by PR #41; full CI passed |
@@ -60,8 +61,8 @@
 
 - UI-06 Leads: React implementation in Draft PR #108; CI run 518 passed. Legacy tab remains active.
 - UI-07 Cash & payments: React implementation in Draft PR #109; CI run 544 passed. Legacy tab remains active.
-- UI-08 Invoices: React list, detail and immutable print workflow in Draft PR #110; latest CI rerun pending. Invoice issuance and credit-note issuance remain unavailable because no approved backend write contracts exist.
-- UI-09 Audit log: React read-only list, entity filters, pagination and safe payload inspection in Draft PR #111; CI pending. Legacy tab remains active.
+- UI-08 Invoices: React list, detail and immutable print workflow in Draft PR #110; latest CI rerun pending. Legacy tab remains active; issuance/credit-note issuance remain unavailable without backend write contracts.
+- UI-09 Audit log: React read-only viewer in Draft PR #111; CI run 546 passed. Legacy tab remains active.
 - UI-10 Reports, UI-11 Import and UI-12 Administration remain tracked in their own downstream Draft PRs.
 - No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
 

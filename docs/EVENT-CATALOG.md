@@ -69,9 +69,9 @@ The outbox schema and append service implement the versioned envelope below:
 **Required guarantees:** outbox insert in the same transaction as source mutation; safe claim/dispatch; bounded retry/backoff; consumer idempotency; visible dead-letter and operator replay; retention/cleanup; metrics and alerting. Never treat notification delivery as proof of payment or access.
 
 
-## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
+## 6. Versioned domain-event contracts — DEFINED; LISTED TRANSACTIONAL PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -95,6 +95,12 @@ The following contracts describe approved event shapes. The following producer c
 |---|---|---|---|---|---|
 | identity.staff.created | OrgService staff creation + audit | user | userId, assignments, branchIds | Admin alerts, HR projection | eventId; per-user sequence (enabled) |
 | identity.staff.assignments_changed | OrgService assignment replacement + audit | user | userId, addedAssignments, removedAssignments | Permission cache invalidation, HR projection | eventId; per-user sequence (enabled) |
+| identity.staff.profile_updated | OrgService staff profile update + audit | user | userId, changedFieldNames | HR projection, profile cache invalidation | eventId; per-user sequence (enabled) |
+| organization.branch.created | OrgService branch creation + audit | branch | branchId, code, currency, timezone | Branch directory projection | eventId; per-branch sequence (enabled) |
+| organization.branch.updated | OrgService branch update + audit | branch | branchId, changedFieldNames | Branch directory/config projection | eventId; per-branch sequence (enabled) |
+| organization.branch.hours_updated | BranchScheduleService weekly hours replacement + audit | branch | branchId, intervals (weekday/open/close minutes) | Attendance/device schedule projection | eventId; per-branch sequence (enabled) |
+| organization.branch.closure_created | BranchScheduleService closure creation + audit | branch | branchId, closureId, startsOn, endsOn | Attendance/device schedule projection | eventId; per-branch sequence (enabled) |
+| organization.branch.closure_deleted | BranchScheduleService closure deletion + audit | branch | branchId, closureId, startsOn, endsOn | Attendance/device schedule projection | eventId; per-branch sequence (enabled) |
 | member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |

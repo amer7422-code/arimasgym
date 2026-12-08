@@ -77,6 +77,12 @@ describe('branch hours and closures (e2e)', () => {
     expect(saved.body.openNow).toBe(false);
     expect(saved.body.weeklyHours).toHaveLength(6);
     expect(await prisma.auditLog.count({ where: { action: 'BRANCH_HOURS_UPDATED', entityId: ids.b1 } })).toBe(1);
+    const hoursEvent = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'organization.branch.hours_updated', aggregateId: ids.b1 },
+      orderBy: { aggregateVersion: 'desc' },
+    });
+    expect(hoursEvent.payload).toMatchObject({ branchId: ids.b1 });
+    expect((hoursEvent.payload as { intervals: unknown[] }).intervals).toHaveLength(6);
 
     const before = await sessionsLeft();
     const d = await as(tok.rec1).post('/check-ins', { branchId: ids.b1, memberId: ids.member }).expect(201);
@@ -111,6 +117,15 @@ describe('branch hours and closures (e2e)', () => {
     await as(tok.owner).del(`/branches/${ids.b1}/closures/${closure.body.id}`).expect(204);
     expect((await as(tok.rec1).get(`/branches/${ids.b1}/schedule`).expect(200)).body.openNow).toBe(true);
     expect(await prisma.auditLog.count({ where: { action: { in: ['BRANCH_CLOSURE_CREATED', 'BRANCH_CLOSURE_DELETED'] } } })).toBe(2);
+    const closureCreated = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'organization.branch.closure_created', aggregateId: ids.b1 },
+    });
+    const closureDeleted = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'organization.branch.closure_deleted', aggregateId: ids.b1 },
+    });
+    expect(closureCreated.payload).toMatchObject({ branchId: ids.b1, closureId: closure.body.id, startsOn: today, endsOn: today });
+    expect(closureDeleted.payload).toMatchObject({ branchId: ids.b1, closureId: closure.body.id, startsOn: today, endsOn: today });
+    expect(JSON.stringify([closureCreated.payload, closureDeleted.payload])).not.toContain('صيانة');
   });
 
   it('an empty week restores always-open', async () => {

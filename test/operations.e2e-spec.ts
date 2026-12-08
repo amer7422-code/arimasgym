@@ -65,6 +65,19 @@ describe('gym operations (e2e)', () => {
         name: 'فرع أم درمان المعدّل', address: 'شارع النيل', phone: '+249900000099', isActive: false,
         currency: 'SDG', timezone: 'Africa/Khartoum',
       });
+      const createdBranchEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'organization.branch.created', aggregateId: ids.b1 },
+      });
+      expect(createdBranchEvent.payload).toMatchObject({ branchId: ids.b1, code: 'KRT1', currency: 'SDG' });
+      const updatedBranchEvents = await prisma.outboxEvent.findMany({
+        where: { eventType: 'organization.branch.updated', aggregateId: ids.b2 },
+        orderBy: { aggregateVersion: 'asc' },
+      });
+      expect(updatedBranchEvents.length).toBeGreaterThan(0);
+      expect(updatedBranchEvents[0].payload).toMatchObject({
+        branchId: ids.b2, changedFieldNames: expect.arrayContaining(['name', 'address', 'phone', 'isActive']),
+      });
+      expect(JSON.stringify(updatedBranchEvents[0].payload)).not.toContain('+249900000099');
       const activeBranches = await as(tok.owner).get('/branches').expect(200);
       expect(activeBranches.body.some((b: { id: string }) => b.id === ids.b2)).toBe(false);
       const allBranches = await as(tok.owner).get('/branches?includeInactive=true').expect(200);
@@ -142,6 +155,19 @@ describe('gym operations (e2e)', () => {
       expect(own.body.fullName).toBe('المالك');
       const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_UPDATED', entityId: ids.newRec }, orderBy: { createdAt: 'desc' } });
       expect(audit?.data).toEqual({ before: { email: 'rec@example.com' }, after: { email: null } });
+      const profileEvents = await prisma.outboxEvent.findMany({
+        where: { eventType: 'identity.staff.profile_updated', aggregateId: ids.newRec },
+        orderBy: { aggregateVersion: 'asc' },
+      });
+      expect(profileEvents).toHaveLength(2);
+      expect(profileEvents[0].payload).toMatchObject({
+        userId: ids.newRec, changedFieldNames: expect.arrayContaining(['fullName', 'phone', 'email']),
+      });
+      expect(profileEvents[1].payload).toMatchObject({ userId: ids.newRec, changedFieldNames: ['email'] });
+      const serializedProfileEvents = JSON.stringify(profileEvents.map((event) => event.payload));
+      expect(serializedProfileEvents).not.toContain('+249911000010');
+      expect(serializedProfileEvents).not.toContain('rec@example.com');
+      expect(serializedProfileEvents).not.toContain('اسم جديد');
     });
 
     it('a manager resets a staff password: old password and sessions stop working', async () => {

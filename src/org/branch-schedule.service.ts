@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { addDays, fromDbDate, isDateString, toDbDate, todayIn } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
@@ -17,6 +18,7 @@ export class BranchScheduleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async openState(branch: { id: string; timezone: string }, now: Date, db: Db = this.prisma): Promise<OpenState> {
@@ -70,6 +72,14 @@ export class BranchScheduleService {
       await tx.branchOpeningHours.deleteMany({ where: { branchId } });
       if (intervals.length) await tx.branchOpeningHours.createMany({ data: intervals.map((i) => ({ ...i, branchId })) });
       await this.audit.record({ action: 'BRANCH_HOURS_UPDATED', entity: 'branch', entityId: branchId, branchId, data: { before: before.map((i) => ({ ...i })), after: intervals.map((i) => ({ ...i })) } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'organization.branch.hours_updated', aggregateType: 'branch', aggregateId: branchId,
+        branchId, payload: {
+          branchId,
+          intervals: [...intervals].sort((a, b) => a.weekday - b.weekday || a.openMinute - b.openMinute)
+            .map((interval) => ({ weekday: interval.weekday, opensAtMinute: interval.openMinute, closesAtMinute: interval.closeMinute })),
+        },
+      });
     });
     return this.get(staff, branchId);
   }
@@ -89,6 +99,10 @@ export class BranchScheduleService {
       });
       const view = toClosureResponse(closure);
       await this.audit.record({ action: 'BRANCH_CLOSURE_CREATED', entity: 'branch_closure', entityId: closure.id, branchId, data: { ...view } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'organization.branch.closure_created', aggregateType: 'branch', aggregateId: branchId,
+        branchId, payload: { branchId, closureId: closure.id, startsOn: view.startsOn, endsOn: view.endsOn },
+      });
       return view;
     });
   }
@@ -100,6 +114,11 @@ export class BranchScheduleService {
       if (!closure) throw new NotFoundException();
       await tx.branchClosure.delete({ where: { id: closureId } });
       await this.audit.record({ action: 'BRANCH_CLOSURE_DELETED', entity: 'branch_closure', entityId: closureId, branchId, data: { ...toClosureResponse(closure) } }, tx);
+      const view = toClosureResponse(closure);
+      await this.outbox.append(tx, {
+        eventType: 'organization.branch.closure_deleted', aggregateType: 'branch', aggregateId: branchId,
+        branchId, payload: { branchId, closureId, startsOn: view.startsOn, endsOn: view.endsOn },
+      });
     });
   }
 }

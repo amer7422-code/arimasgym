@@ -72,7 +72,7 @@ export class OutboxService {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
-    const leaseToken = workerId + ':' + randomUUID();
+    const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
         where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, lockedAt: { lt: new Date(Date.now() - lease * 1000) } },

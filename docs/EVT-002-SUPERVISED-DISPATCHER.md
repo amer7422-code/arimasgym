@@ -12,7 +12,7 @@
 - Explicit event-type consumer registry. Duplicate handlers and invalid event contracts fail initialization.
 - Consumer-scoped SQL claiming: only event types with registered handlers can be claimed. Unknown/unregistered event types remain pending and do not block unrelated aggregates.
 - Existing `FOR UPDATE SKIP LOCKED`, aggregate ordering, lease expiry/fencing, bounded retries and dead-letter transitions remain the delivery-state authority.
-- Sequential bounded batch processing (25 events, 60-second lease) avoids uncontrolled fan-out.
+- Single-event claims (1 event, 300-second lease) avoid pre-expiring later events in a sequential batch. Consumer adapters must enforce a bounded operation timeout below the lease.
 - Retryable consumer errors flow through the existing bounded retry/dead-letter mechanism. Logs contain event IDs and error class/state, not event payloads or raw provider errors.
 - Graceful Nest shutdown hooks stop new polling and wait for the current polling cycle to finish.
 - Worker refuses startup unless `OUTBOX_WORKER_ENABLED=true` and at least one consumer is registered.

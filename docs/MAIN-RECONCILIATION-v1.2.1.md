@@ -192,7 +192,7 @@ CI run `47503250447` on current main: SUCCESS. Do not reimplement this correctio
 2. Reconcile PR #6 against current main; review P0 branch scope and real UI actions.
 3. Close the remaining branch-scope and UI verification gaps with tests.
 4. Diagnose PR #7's nine E2E failures; preserve its invoice schema/service work rather than rebuilding it.
-5. Reconcile PR #8's frontend decision; create an ADR before any React migration.
+5. Historical action completed: React frontend direction was implemented and cut over by PR #119 (canonical `/admin/`, `/admin-v2/` compatibility redirect). See UI-00 current-state audit.
 6. Add the 12 living architecture/product catalogs progressively from verified code.
 7. Continue with Member App, Staff App, scheduling and other domains in dependency order.
 8. Keep backup/restore as a mandatory production readiness gate.

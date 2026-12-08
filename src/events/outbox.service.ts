@@ -17,7 +17,7 @@ export interface DomainEventInput {
 export interface ClaimedOutboxEvent {
   id: string; eventType: string; schemaVersion: number; occurredAt: Date;
   aggregateType: string; aggregateId: string; aggregateVersion: number;
-  branchId: string | null; currency: string | null; payload: Prisma.JsonValue; attempts: number;
+  branchId: string | null; currency: string | null; payload: Prisma.JsonValue; attempts: number; leaseToken: string;
 }
 const MAX_ATTEMPTS = 8;
 const MAX_BATCH_SIZE = 100;
@@ -72,7 +72,13 @@ export class OutboxService {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
-    return this.prisma.$transaction((tx) => tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
+    const leaseToken = workerId + ':' + randomUUID();
+    return this.prisma.$transaction(async (tx) => {
+      await tx.outboxEvent.updateMany({
+        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, lockedAt: { lt: new Date(Date.now() - lease * 1000) } },
+        data: { status: 'DEAD_LETTER', lockedAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
+      });
+      return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
       `WITH candidates AS (
         SELECT id FROM outbox_events
         WHERE (status = 'PENDING' AND available_at <= NOW())
@@ -83,25 +89,26 @@ export class OutboxService {
       UPDATE outbox_events AS event
       SET status = 'PROCESSING', locked_at = NOW(), locked_by = $1, attempts = event.attempts + 1
       FROM candidates WHERE event.id = candidates.id
-      RETURNING event.id, event.event_type AS "eventType", event.schema_version AS "schemaVersion",
+      RETURNING event.id, event.locked_by AS "leaseToken", event.event_type AS "eventType", event.schema_version AS "schemaVersion",
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
         event.branch_id AS "branchId", event.currency, event.payload, event.attempts`,
-      workerId, lease, limit,
-    ));
+      leaseToken, lease, limit,
+      );
+    });
   }
 
-  async markDelivered(eventId: string, workerId: string): Promise<boolean> {
+  async markDelivered(eventId: string, leaseToken: string): Promise<boolean> {
     const result = await this.prisma.outboxEvent.updateMany({
-      where: { id: eventId, status: 'PROCESSING', lockedBy: workerId },
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
       data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
     });
     return result.count === 1;
   }
 
-  async markFailed(eventId: string, workerId: string, error: unknown): Promise<OutboxStatus | null> {
+  async markFailed(eventId: string, leaseToken: string, error: unknown): Promise<OutboxStatus | null> {
     const event = await this.prisma.outboxEvent.findFirst({
-      where: { id: eventId, status: 'PROCESSING', lockedBy: workerId }, select: { attempts: true },
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken }, select: { attempts: true },
     });
     if (!event) return null;
     const dead = event.attempts >= MAX_ATTEMPTS;

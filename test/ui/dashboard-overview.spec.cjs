@@ -34,7 +34,6 @@ async function login(page) {
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
-  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
 }
 
 test('dashboard overview uses the selected branch summary and exposes only permitted quick actions', async ({ page }) => {
@@ -47,6 +46,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
     branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'invoice.read'] }],
   });
   const requests = [];
+  await page.route('**/members**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
   await page.route('**/reports/summary**', async (route) => {
     const url = new URL(route.request().url());
     requests.push({ method: route.request().method(), branchId: url.searchParams.get('branchId') });
@@ -78,6 +78,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   });
 
   await login(page);
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'ملخص اليوم' })).toBeVisible();
   await expect(page.getByText('12', { exact: true })).toBeVisible();
   await expect(page.getByText('2', { exact: true })).toBeVisible();
@@ -124,6 +125,10 @@ test('dashboard does not request financial or operational KPIs without report.vi
   });
 
   await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
   await expect(page.getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();

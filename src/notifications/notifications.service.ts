@@ -73,7 +73,7 @@ export class NotificationsService {
 
   async unreadStaff(staff: StaffContext): Promise<{ count: number }> {
     const count = await this.prisma.notificationRecipient.count({ where: {
-      userId: staff.userId, audience: NotificationAudience.STAFF, archivedAt: null, readAt: null, ...this.staffScope(staff),
+      userId: staff.userId, audience: NotificationAudience.STAFF, archivedAt: null, readAt: null, ...this.staffScope(staff), notification: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     } });
     return { count };
   }
@@ -82,7 +82,7 @@ export class NotificationsService {
     const member = await this.prisma.member.findUnique({ where: { id: memberId }, select: { userId: true, status: true } });
     if (!member || member.status !== 'ACTIVE' || !member.userId) throw new NotFoundException();
     const count = await this.prisma.notificationRecipient.count({ where: {
-      userId: member.userId, audience: NotificationAudience.MEMBER, archivedAt: null, readAt: null,
+      userId: member.userId, audience: NotificationAudience.MEMBER, archivedAt: null, readAt: null, notification: { OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     } });
     return { count };
   }

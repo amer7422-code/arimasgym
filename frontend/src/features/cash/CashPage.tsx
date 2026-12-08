@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -55,6 +55,14 @@ export default function CashPage({ isArabic }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const idempotencyKeys = useRef(new Map<string, { fingerprint: string; key: string }>());
+  const stableKey = (scope: string, fingerprint: string) => {
+    const existing = idempotencyKeys.current.get(scope);
+    if (existing?.fingerprint === fingerprint) return existing.key;
+    const next = key();
+    idempotencyKeys.current.set(scope, { fingerprint, key: next });
+    return next;
+  };
 
   const t = {
     title: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
@@ -142,7 +150,8 @@ export default function CashPage({ isArabic }: Props) {
   async function allocate() {
     if (!detail || !selectedInvoice) return;
     await run(async () => {
-      await apiRequest(`/payments/${detail.id}/allocations`, { method: 'POST', body: { invoiceId: selectedInvoice }, headers: { 'Idempotency-Key': key() } });
+      await apiRequest(`/payments/${detail.id}/allocations`, { method: 'POST', body: { invoiceId: selectedInvoice }, headers: { 'Idempotency-Key': stableKey('allocate:' + detail.id, selectedInvoice) } });
+      idempotencyKeys.current.delete('allocate:' + detail.id);
       setNotice(isArabic ? 'تم تخصيص الدفعة.' : 'Payment allocated.');
       await openDetail(detail.id); await load(paymentPage, sessionPage);
     });
@@ -151,7 +160,8 @@ export default function CashPage({ isArabic }: Props) {
   async function reverseAllocation(allocation: Allocation) {
     if (!detail || !window.confirm(isArabic ? `فك تخصيص ${allocation.amount} ${allocation.currency} من ${allocation.invoiceNo}؟` : `Reverse ${allocation.amount} ${allocation.currency} from ${allocation.invoiceNo}?`)) return;
     await run(async () => {
-      await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': key() } });
+      await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': stableKey('reverse:' + allocation.id, allocation.id) } });
+      idempotencyKeys.current.delete('reverse:' + allocation.id);
       setNotice(isArabic ? 'تم فك التخصيص.' : 'Allocation reversed.');
       await openDetail(detail.id); await load(paymentPage, sessionPage);
     });
@@ -160,7 +170,8 @@ export default function CashPage({ isArabic }: Props) {
   async function refund() {
     if (!detail || !refundAmount.trim() || refundReason.trim().length < 2) return;
     await run(async () => {
-      await apiRequest(`/payments/${detail.id}/refund`, { method: 'POST', body: { amount: refundAmount, reason: refundReason.trim() }, headers: { 'Idempotency-Key': key() } });
+      await apiRequest(`/payments/${detail.id}/refund`, { method: 'POST', body: { amount: refundAmount, reason: refundReason.trim() }, headers: { 'Idempotency-Key': stableKey('refund:' + detail.id, JSON.stringify({ amount: refundAmount, reason: refundReason.trim() })) } });
+      idempotencyKeys.current.delete('refund:' + detail.id);
       setNotice(isArabic ? 'تم تسجيل الاسترداد.' : 'Refund recorded.');
       setRefundAmount(''); setRefundReason('');
       await openDetail(detail.id); await load(paymentPage, sessionPage);

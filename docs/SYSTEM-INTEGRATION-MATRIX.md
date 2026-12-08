@@ -17,7 +17,7 @@
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
 - Access is decided by the backend and recorded as an immutable access decision. QR nonce replay protection is not delegated to the client.
-- No outbox/event bus, BullMQ worker, device bridge, POS, inventory, booking or HR runtime module is present in the current module graph.
+- PostgreSQL outbox/inbox persistence and transactional event producers are present; the supervised dispatcher is proposed separately and is not merged or enabled in production. No BullMQ worker, device bridge, POS, inventory, booking or HR runtime module is present in the current module graph.
 - SaaS control-plane integration remains external/future; no operational tenant identifier is introduced.
 
 ## 2. Domain-to-layer integration
@@ -172,7 +172,7 @@ Therefore:
 2. **DOC-006 / DOC-007:** document end-to-end failure paths and requirement-to-test traceability.
 3. **API-002:** close response DTO/error/pagination contract gaps; keep OpenAPI and route metadata checks in CI.
 4. **FIN-INV-UI:** complete invoice issuance and credit-note issue workflows with immutable print/document rules.
-5. **EVT-001 / EVT-002:** define event taxonomy and transactional outbox before queues/notifications.
+5. **EVT-001 / EVT-002:** retain the documented event contracts and outbox guarantees; complete dispatcher supervision, acceptance evidence and operational runbook before any production consumer activation.
 6. **NOT-001:** implement the internal notification inbox, recipient-scoped persistence/APIs, allowlisted event consumer and staff UI. FCM/WhatsApp are deferred to a separately approved NOT-EXT phase; OTP provider readiness remains its own release dependency.
 7. **MOB-M / MOB-S:** build Flutter clients only against approved contracts and the existing authorization model.
 8. **OPS-BACKUP-001 / REL-001:** prove backup restore, production smoke, monitoring and rollback before production readiness claims.

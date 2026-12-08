@@ -2008,3 +2008,35 @@ test('lead conversion control is hidden when member.write is absent while lead f
   await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
   expect(requests.some((item) => item.path === '/leads/lead-read/convert')).toBe(false);
 });
+
+
+test('domain navigation groups collapse and reveal only permitted workspace links', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'owner-navigation',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'] }],
+  });
+
+  await login(page);
+
+  const clubGroup = page.getByRole('button', { name: 'إدارة النادي' });
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toHaveCount(0);
+
+  await clubGroup.click();
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  const financeGroup = page.getByRole('button', { name: 'الإدارة المالية' });
+  await expect(financeGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'الفواتير', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'التقارير والتحليلات' }).click();
+  await expect(page.getByRole('button', { name: 'التقارير', exact: true })).toHaveCount(0);
+});

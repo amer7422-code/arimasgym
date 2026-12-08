@@ -10,7 +10,7 @@
 - Append requires the source Prisma transaction and allocates aggregate versions under a transaction-scoped advisory lock.
 - Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, persisted lease expiry, stale-lease fencing, strict per-aggregate dispatch ordering, bounded retry with jitter, dead-letter and event-ID-preserving replay.
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
-- Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, automatic allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded.
+- Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, automatic allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and one batch-level member import event (no per-member welcome events).
 - Payload validation rejects credential and direct-contact/identity fields. Payloads contain IDs and transition metadata only.
 
 ## Guarantees and boundaries
@@ -24,7 +24,7 @@
 
 ## Remaining gates
 
-1. Review remaining audit-only workflows, especially bulk member imports, for a batch-level event contract; do not emit one welcome-notification event per imported member or mirror every audit action blindly.
+1. Review other audit-only actions only when a concrete downstream consumer needs an integration contract; do not mirror authentication or administrative audit traffic into the outbox by default.
 2. Implement a supervised dispatcher process with graceful shutdown, bounded concurrency, per-aggregate ordering policy, health checks and operational metrics/alerts.
 3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
 4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.

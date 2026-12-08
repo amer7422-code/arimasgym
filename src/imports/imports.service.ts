@@ -1,5 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { parseCsv } from '../common/csv';
@@ -30,6 +32,7 @@ export class ImportsService {
     private readonly prisma: PrismaService,
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   async importMembers(staff: StaffContext, branchId: string, csv: string, dryRun: boolean): Promise<ImportMembersResponse> {
@@ -108,6 +111,7 @@ export class ImportsService {
     if (errors.length > 0) return { dryRun, ok: false, imported: 0, summary, errors };
     if (dryRun) return { dryRun, ok: true, imported: 0, summary, errors };
 
+    const importId = randomUUID();
     await this.prisma.$transaction(
       async (tx) => {
         for (const v of valid) {
@@ -155,6 +159,16 @@ export class ImportsService {
           }
         }
         await this.audit.record({ action: 'MEMBERS_IMPORTED', entity: 'branch', entityId: branchId, branchId, data: summary }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'operations.members.imported', aggregateType: 'branch', aggregateId: branchId,
+          branchId, currency: branch.currency,
+          payload: {
+            importId, branchId, importedCount: valid.length,
+            withSubscription: summary.withSubscription,
+            openingBalanceTotal: summary.openingBalanceTotal,
+            currency: branch.currency,
+          },
+        });
       },
       { timeout: 120_000 },
     );

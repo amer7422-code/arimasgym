@@ -869,12 +869,26 @@ describe('gym operations (e2e)', () => {
       expect(res.body.ok).toBe(false);
       expect(res.body.errors.map((e: { row: number; field: string }) => `${e.row}:${e.field}`)).toEqual(['2:full_name', '2:phone']);
       expect(await prisma.member.count({ where: { phone: '+249914000001' } })).toBe(0);
+      expect(await prisma.outboxEvent.count({ where: { eventType: 'operations.members.imported', aggregateId: ids.b1 } })).toBe(0);
 
       const good = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nعلي,+249914000001,شهري,2026-12-01,2026-12-30,2500.00\nمنى,+249914000002,,,,\n';
       const dry = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: true, csv: good }).expect(200);
       expect(dry.body).toMatchObject({ ok: true, imported: 0, summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '2500.00' } });
+      expect(await prisma.outboxEvent.count({ where: { eventType: 'operations.members.imported', aggregateId: ids.b1 } })).toBe(0);
       const done = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: false, csv: good }).expect(200);
       expect(done.body.imported).toBe(2);
+      const importEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'operations.members.imported', aggregateId: ids.b1 },
+      });
+      expect(importEvent).toMatchObject({ aggregateType: 'branch', branchId: ids.b1, currency: 'SDG' });
+      expect(importEvent.payload).toMatchObject({
+        branchId: ids.b1, importedCount: 2, withSubscription: 1,
+        openingBalanceTotal: '2500.00', currency: 'SDG',
+      });
+      const serializedImportEvent = JSON.stringify(importEvent.payload);
+      expect(serializedImportEvent).not.toContain('+249914000001');
+      expect(serializedImportEvent).not.toContain('علي');
+      expect(serializedImportEvent).not.toContain('منى');
       const debtors = await as(tok.manager).get('/reports/debtors').expect(200);
       expect(debtors.body).toEqual([expect.objectContaining({ balance: '2500.00' })]);
       await as(tok.rec1).post('/imports/members', { branchId: ids.b1, dryRun: true, csv: good }).expect(403);

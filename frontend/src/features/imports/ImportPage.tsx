@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AlertCircle, CheckCircle2, FileUp, LoaderCircle, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -16,6 +16,9 @@ const errorText = (error: unknown, fallback: string) => error instanceof ApiErro
 export default function ImportPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [csv, setCsv] = useState('');
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -49,15 +52,23 @@ export default function ImportPage({ isArabic }: Props) {
     retry: isArabic ? 'لم يكتمل الطلب. افحص قائمة الأعضاء قبل إعادة المحاولة لتجنب تكرار العملية.' : 'The request did not complete. Check the member list before retrying to avoid repeating the operation.',
   };
 
+  useEffect(() => {
+    requestVersion.current += 1;
+    setResult(null); setValidatedCsv(null); setError(null); setNotice(null);
+  }, [branchId]);
+
   async function execute(dryRun: boolean) {
     if (!csv.trim()) { setError(t.required); return; }
     if (!dryRun && validatedCsv !== csv) { setError(t.changed); return; }
+    const submittedBranch = branchId;
+    const version = ++requestVersion.current;
     setBusy(true); setError(null); setNotice(null);
     try {
       const response = await apiRequest<ImportResult>('/imports/members', {
         method: 'POST',
         body: { branchId, dryRun, csv },
       });
+      if (version !== requestVersion.current || activeBranch.current !== submittedBranch) return;
       setResult(response);
       if (dryRun) {
         setValidatedCsv(response.ok ? csv : null);
@@ -69,9 +80,10 @@ export default function ImportPage({ isArabic }: Props) {
         setValidatedCsv(null);
       }
     } catch (e) {
+      if (version !== requestVersion.current || activeBranch.current !== submittedBranch) return;
       setError(errorText(e, t.retry));
       if (!dryRun) setValidatedCsv(null);
-    } finally { setBusy(false); }
+    } finally { if (version === requestVersion.current && activeBranch.current === submittedBranch) setBusy(false); }
   }
 
   function updateCsv(value: string) {

@@ -136,7 +136,13 @@ export default function CashPage({ isArabic }: Props) {
   }
 
   async function openDetail(id: string) {
-    await run(async () => {
+    await run(() => loadDetail(id));
+  }
+
+  // Refreshes the open payment without run(): run() clears the notice and busy state, which
+  // would hide the success message of the action that just committed.
+  async function loadDetail(id: string) {
+    {
       const result = await apiRequest<PaymentDetail>(`/payments/${id}`);
       setDetail(result); setInvoices([]); setSelectedInvoice('');
       if (result.kind === 'PAYMENT' && result.unallocatedAmount !== '0.00' && canAllocate) {
@@ -144,7 +150,7 @@ export default function CashPage({ isArabic }: Props) {
         const eligible = invoicePage.items.filter((invoice) => invoice.currency === result.currency && invoice.outstanding !== '0.00');
         setInvoices(eligible); setSelectedInvoice(eligible[0]?.id ?? '');
       }
-    });
+    }
   }
 
   async function allocate() {
@@ -153,7 +159,7 @@ export default function CashPage({ isArabic }: Props) {
       await apiRequest(`/payments/${detail.id}/allocations`, { method: 'POST', body: { invoiceId: selectedInvoice }, headers: { 'Idempotency-Key': stableKey('allocate:' + detail.id, selectedInvoice) } });
       idempotencyKeys.current.delete('allocate:' + detail.id);
       setNotice(isArabic ? 'تم تخصيص الدفعة.' : 'Payment allocated.');
-      await openDetail(detail.id); await load(paymentPage, sessionPage);
+      await loadDetail(detail.id); await load(paymentPage, sessionPage);
     });
   }
 
@@ -163,7 +169,7 @@ export default function CashPage({ isArabic }: Props) {
       await apiRequest(`/payment-allocations/${allocation.id}/reverse`, { method: 'POST', body: {}, headers: { 'Idempotency-Key': stableKey('reverse:' + allocation.id, allocation.id) } });
       idempotencyKeys.current.delete('reverse:' + allocation.id);
       setNotice(isArabic ? 'تم فك التخصيص.' : 'Allocation reversed.');
-      await openDetail(detail.id); await load(paymentPage, sessionPage);
+      await loadDetail(detail.id); await load(paymentPage, sessionPage);
     });
   }
 
@@ -174,7 +180,7 @@ export default function CashPage({ isArabic }: Props) {
       idempotencyKeys.current.delete('refund:' + detail.id);
       setNotice(isArabic ? 'تم تسجيل الاسترداد.' : 'Refund recorded.');
       setRefundAmount(''); setRefundReason('');
-      await openDetail(detail.id); await load(paymentPage, sessionPage);
+      await loadDetail(detail.id); await load(paymentPage, sessionPage);
     });
   }
 

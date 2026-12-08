@@ -95,7 +95,7 @@ describe('OutboxService aggregate ordering', () => {
     await service.claimBatch('worker-order-test', 10, 60, ['test.event.created']);
 
     const sql = queryRaw.mock.calls[0][0] as string;
-    expect(sql).toContain('event.event_type = ANY($4::text[])');
+    expect(sql).toContain("event.event_type = ANY(string_to_array($4::text, ','))");
     expect(queryRaw.mock.calls[0][4]).toBe('test.event.created');
     expect(sql).toContain('NOT EXISTS');
     expect(sql).toContain('prior.aggregate_type = event.aggregate_type');

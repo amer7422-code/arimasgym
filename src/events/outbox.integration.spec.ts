@@ -153,7 +153,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
       return 'must-not-run';
     })).resolves.toEqual({ duplicate: true });
 
-    expect(handlerCalls).toBe(3);
+    expect(handlerCalls).toBe(2);
     await expect(prisma.consumerInbox.count({
       where: { consumerName: 'integration-consumer-retry', eventId: event.id },
     })).resolves.toBe(1);

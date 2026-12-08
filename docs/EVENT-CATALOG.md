@@ -5,7 +5,7 @@
 ## 1. Audit records are not integration events
 
 - Current durable accountability records are stored in append-only `AuditLog` and written through `AuditService.record()` (owner bootstrap writes its row in the same transaction).
-- Current repository has no transactional outbox, event dispatcher, event bus, BullMQ worker or external event publisher.
+- EVT-002 now provides PostgreSQL outbox/inbox persistence and worker lifecycle primitives. A supervised dispatcher process, event bus, BullMQ/Redis worker and external publisher are not enabled.
 - Action codes below are audit records. They are not messages delivered to other modules or services.
 - Attendance attempts are persisted separately in immutable `AccessDecision`; QR nonce claims are persisted in `UsedQrNonce`.
 
@@ -50,16 +50,16 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Atomic audit writes | Implemented for sensitive mutations |
 | Append-only protection | SQL trigger |
 | Sensitive audit payload filter | Implemented in AuditService |
-| Outbox table | Absent |
-| Event publisher / dispatcher | Absent |
+| Outbox table | Implemented (`outbox_events`) |
+| Event publisher / dispatcher process | Not enabled; claim/ack/retry primitives exist |
 | Queue / worker | BullMQ/Redis not wired |
-| Consumer deduplication | No event consumer subsystem |
-| Retry / dead-letter / replay | Absent |
+| Consumer deduplication | Inbox uniqueness + transactional `processOnce` primitive; no production consumers |
+| Retry / dead-letter / replay | Bounded retry, dead-letter and replay primitives implemented; no operator API/runbook |
 | Production notifications | No SMS/WhatsApp/email provider verified |
 
-## 5. Proposed future event envelope — NOT IMPLEMENTED
+## 5. EVT-002 event envelope — FOUNDATION IMPLEMENTED
 
-When EVT-002 is approved, use a versioned envelope containing:
+The outbox schema and append service implement the versioned envelope below:
 - `eventId` (UUID), `eventType` (namespaced), `schemaVersion`, `occurredAt` (UTC);
 - `aggregateType`, `aggregateId`, optional `branchId`;
 - actor ID and role snapshot, `correlationId`, `causationId`, consumer idempotency key;
@@ -69,9 +69,9 @@ When EVT-002 is approved, use a versioned envelope containing:
 **Required guarantees:** outbox insert in the same transaction as source mutation; safe claim/dispatch; bounded retry/backoff; consumer idempotency; visible dead-letter and operator replay; retention/cleanup; metrics and alerting. Never treat notification delivery as proof of payment or access.
 
 
-## 6. Versioned domain-event contracts — DEFINED, NOT IMPLEMENTED
+## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
 
-The following are the approved candidate contracts for EVT-002 implementation. They describe the event that a future transactional outbox may publish; **none of these messages is currently emitted, queued or delivered**. Producer names refer to the existing transaction-owning service, not to an active event publisher.
+The following contracts describe approved event shapes. `member.created`, `member.updated` and `member.transferred` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -80,7 +80,7 @@ The following are the approved candidate contracts for EVT-002 implementation. T
 | eventId | UUID | Globally unique; immutable; primary delivery idempotency key |
 | eventType | namespaced string | Stable lowercase domain name from the catalog below |
 | schemaVersion | integer | Starts at 1; incompatible payload change requires a new version |
-| occurredAt | UTC timestamp | Time of source transaction commit, not dispatch time |
+| occurredAt | UTC timestamp | Event occurrence timestamp assigned inside the source transaction, not dispatch time |
 | aggregateType / aggregateId | string / UUID | Aggregate whose lifecycle changed |
 | aggregateVersion | integer | Monotonic per aggregate; enables stale/out-of-order detection |
 | branchId | UUID or null | Operational branch; null only for organization-wide events |
@@ -132,8 +132,8 @@ The following are the approved candidate contracts for EVT-002 implementation. T
 - AuditLog remains append-only accountability history and is not repurposed as an outbox.
 - Do not add tenant_id. SaaS control-plane events belong to a separate future integration boundary.
 
-## 7. Proposed event taxonomy — NOT PUBLISHED
+## 7. Proposed event taxonomy — PARTIALLY PERSISTED; NOT EXTERNALLY PUBLISHED
 
-Names and consumers above are contracts proposed for the future outbox, not currently published runtime events. No consumer may depend on them until EVT-002 implements the transactional guarantees and CI validates the payload schemas.
+Names and consumers above are contracts; only the three member lifecycle events listed above are currently persisted to the outbox. Nothing is externally published or delivered. No consumer may depend on other contracts until their producers, schema tests and delivery path are implemented and CI validates them.
 
 | Subscriptions | `PLAN_BRANCH_PRICE_SET` (before/after), `PLAN_BRANCH_PRICE_REMOVED` | plan | F-53 branch list prices |

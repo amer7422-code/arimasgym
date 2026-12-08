@@ -1699,7 +1699,7 @@ test('React administration manages branch details, weekly hours and closure date
   await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByText('KRT1 — الخرطوم')).toBeVisible();
   await page.getByRole('button', { name: 'المواعيد والإغلاقات' }).click();
-  await expect(page.getByText('مواعيد الفرع')).toBeVisible();
+  await expect(page.getByText('المواعيد الأسبوعية')).toBeVisible();
   await page.getByLabel('الأحد').fill('06:00-14:00, 16:00-23:00');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/branches/branch-1/hours' && item.body.intervals.length === 2)).toBe(true);
@@ -1771,16 +1771,14 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByText('شهري')).toBeVisible();
   await page.getByPlaceholder('1000.00').fill('1250.00');
-  await page.getByRole('button', { name: 'حفظ' }).filter({ has: page.locator('text=') }).first().click().catch(async () => {
-    await page.getByRole('button', { name: 'حفظ' }).first().click();
-  });
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/plans/plan-1/branch-prices/branch-1' && item.body.price === '1250.00')).toBe(true);
 
   await page.getByRole('button', { name: 'تعديل' }).first().click();
-  await page.getByLabel('الاسم').filter({ has: page.locator('input') }).last().fill('شهري بلس').catch(async () => {
-    await page.locator('form').filter({ has: page.locator('input[name="name"]') }).first().locator('input[name="name"]').fill('شهري بلس');
-  });
-  await page.locator('form').filter({ has: page.locator('input[name="isActive"]') }).locator('select[name="isActive"]').selectOption('false');
+  await page.locator('input[name="name"]').first().fill('شهري بلس');
+  await page.locator('input[name="price"]').first().fill('1300.00');
+  await page.locator('input[name="maxFreezeDays"]').first().fill('20');
+  await page.locator('select[name="isActive"]').first().selectOption('false');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false)).toBe(true);
 
@@ -1792,11 +1790,15 @@ test('React administration manages plan prices and staff lifecycle with scoped r
 
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
   await page.getByRole('button', { name: 'تعديل' }).last().click();
-  await page.locator('form').filter({ has: page.locator('input[name="fullName"]') }).last().locator('input[name="fullName"]').fill('موظف محدث');
-  await page.getByRole('button', { name: 'حفظ' }).filter({ has: page.locator('input[name="fullName"]') }).click().catch(async () => {
-    await page.locator('form').filter({ has: page.locator('input[name="fullName"]') }).last().getByRole('button', { name: 'حفظ' }).click();
-  });
+  const profileForm = page.locator('form').filter({ has: page.locator('input[name="fullName"]') }).first();
+  await profileForm.locator('input[name="fullName"]').fill('موظف محدث');
+  await profileForm.getByRole('button', { name: 'حفظ' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/staff/staff-1' && item.body.fullName === 'موظف محدث')).toBe(true);
+  const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
+  page.on('dialog', (dialog) => dialog.accept());
+  await staffCard.locator('select').first().selectOption('RECEPTIONIST');
+  await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
+  await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
   await page.getByRole('button', { name: 'إعادة تعيين كلمة المرور' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff/staff-1/password')).toBe(true);

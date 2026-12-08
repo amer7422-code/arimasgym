@@ -2020,6 +2020,13 @@ test('domain navigation groups collapse and reveal only permitted workspace link
     branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'] }],
   });
 
+  await page.route('**/reports/summary**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ from: '2026-12-09', to: '2026-12-09', branches: [], total: {
+      revenueByCurrency: {}, collectionsByCurrency: {}, checkInsAllowed: 0, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0,
+    } }),
+  }));
   await login(page);
 
   const clubGroup = page.getByRole('button', { name: 'إدارة النادي' });

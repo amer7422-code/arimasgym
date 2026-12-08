@@ -34,7 +34,7 @@ export class NotificationsService {
       archivedAt: null,
       ...this.staffScope(staff),
       ...(query.unreadOnly ? { readAt: null } : {}),
-      ...(query.category ? { notification: { category: query.category } } : {}),
+      notification: { ...(query.category ? { category: query.category } : {}), OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.notificationRecipient.findMany({

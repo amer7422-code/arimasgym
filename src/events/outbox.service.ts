@@ -76,7 +76,7 @@ export class OutboxService {
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
         where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } },
-        data: { status: 'DEAD_LETTER', lockedAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
+        data: { status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
       `WITH candidates AS (
@@ -115,7 +115,7 @@ export class OutboxService {
     const errorName = error instanceof Error ? error.name : 'Error';
     const message = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName + ': delivery failed' : 'Delivery failed';
     const result = await this.prisma.outboxEvent.updateMany({
-      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken, leaseExpiresAt: { gt: new Date() } },
       data: { status: dead ? 'DEAD_LETTER' : 'PENDING', availableAt: new Date(Date.now() + retryDelayMs(event.attempts)),
         lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: message },
     });

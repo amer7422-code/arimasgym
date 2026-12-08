@@ -57,11 +57,13 @@ export class MemberNotificationsController {
   }
 
   @Post(':id/read')
+  @HttpCode(HttpStatus.OK)
   markRead(@CurrentMemberId() memberId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.markMember(memberId, id, 'read');
   }
 
   @Post(':id/archive')
+  @HttpCode(HttpStatus.OK)
   archive(@CurrentMemberId() memberId: string, @Param('id', ParseUUIDPipe) id: string) {
     return this.notifications.markMember(memberId, id, 'archive');
   }

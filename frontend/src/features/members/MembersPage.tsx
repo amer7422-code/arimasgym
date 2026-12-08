@@ -360,11 +360,16 @@ export default function MembersPage({ isArabic }: Props) {
       return;
     }
     setActionError(null);
+    const requestedMemberId = detail.id;
+    const requestedBranch = branchId;
+    const version = detailRequestVersion.current;
     try {
-      const lines = await apiRequest<StatementLine[]>(`/members/${detail.id}/statement`);
+      const lines = await apiRequest<StatementLine[]>(`/members/${requestedMemberId}/statement`);
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setStatement(lines);
       setStatementOpen(true);
     } catch (error) {
+      if (version !== detailRequestVersion.current || activeBranch.current !== requestedBranch) return;
       setActionError(errorMessage(error, isArabic ? 'تعذر تحميل كشف الحساب.' : 'Could not load account statement.'));
     }
   }

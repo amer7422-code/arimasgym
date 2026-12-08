@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
-  Activity,
   BarChart3,
   FileText,
   FileUp,
@@ -34,6 +33,7 @@ import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
+import DashboardPage from './features/dashboard/DashboardPage';
 
 function App() {
   return (
@@ -388,7 +388,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة الإدارة' : 'Administration')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -428,34 +428,7 @@ function DashboardShell() {
           ) : showingAdministration ? (
             <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (
-            <>
-              <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'نظرة عامة' : 'Overview'}</p>
-                  <h1 className="mt-2 text-2xl font-black text-slate-950">{isArabic ? 'مرحبًا، ' + (auth.user?.fullName || auth.user?.phone || '') : 'Welcome, ' + (auth.user?.fullName || auth.user?.phone || '')}</h1>
-                  <p className="mt-2 text-sm text-slate-500">{activeBranch ? (isArabic ? 'الفرع النشط: ' : 'Active branch: ') + activeBranch.name : (isArabic ? 'لا يوجد فرع محدد' : 'No branch selected')}</p>
-                </div>
-                <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-800">{isArabic ? 'UI-04 · الاستقبال متاح' : 'UI-04 · Reception available'}</span>
-              </div>
-
-              <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-                <div className="flex items-start gap-4">
-                  <div className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-slate-100 text-slate-700"><Activity className="h-6 w-6" /></div>
-                  <div className="max-w-3xl">
-                    <h2 className="text-lg font-extrabold text-slate-950">{isArabic ? 'أول سير عمل تشغيلي نُقل إلى React' : 'The first operational workflow is now in React'}</h2>
-                    <p className="mt-3 text-sm leading-7 text-slate-600">
-                      {isArabic
-                        ? 'تم نقل الاستقبال وتسجيل الحضور مع استخدام واجهات API الحالية وقرار الدخول الصادر من الخادم. تبقى بقية الوظائف التشغيلية في /admin/ حتى اجتياز مراجعة التكافؤ الخاصة بها.'
-                        : 'Reception and check-in now use the existing API and server-issued access decisions. Other operational workflows remain in /admin/ until their own parity reviews pass.'}
-                    </p>
-                    {canOpenReception && <button className="primary-button mt-5" onClick={() => navigate('reception')} type="button">{isArabic ? 'فتح الاستقبال' : 'Open reception'} <ArrowLeft className="h-4 w-4" /></button>}
-                    <a className="mt-5 inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-bold text-slate-800 transition-colors hover:bg-slate-50" href="/admin/">
-                      {isArabic ? 'فتح لوحة الإدارة الحالية' : 'Open current admin console'} <ArrowLeft className="h-4 w-4" />
-                    </a>
-                  </div>
-                </div>
-              </section>
-            </>
+            <DashboardPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onNavigate={navigate} />
           )}
         </main>
       </div>

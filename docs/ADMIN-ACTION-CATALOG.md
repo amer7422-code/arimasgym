@@ -21,11 +21,11 @@
 | MEM-008 | Freeze / unfreeze subscription | `subscription.freeze` | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | subscription ID | Server state refresh | React UI-05B merged; legacy Members tab retired by UI-05D |
 | MEM-009 | Cancel subscription | `subscription.cancel` | `POST /subscriptions/:id/cancel` | reason prompted and length-checked | Credit note / ledger handled by backend; refresh profile | React UI-05B merged; legacy Members tab retired by UI-05D |
 | MEM-010 | Collect payment from profile | `payment.collect` | `POST /payments` | member, branch, amount, method, optional reference | Idempotency key; show receipt number | React UI-05C merged and deployed; legacy Members tab retired by UI-05D |
-| LEAD-001 | List leads / due follow-ups | `lead.manage` | `GET /leads?branchId=&due=` | selected branch + due filter | List refresh | Implemented |
-| LEAD-002 | Create lead | `lead.manage` | `POST /leads` | name, phone, source, next follow-up | Refresh list | Implemented |
-| LEAD-003 | Record follow-up | `lead.manage` | `POST /leads/:id/follow-ups` | note prompt | Refresh list | Implemented |
-| LEAD-004 | Convert lead to member | `lead.manage` + `member.write` | `POST /leads/:id/convert` | lead ID | Show generated member number | Implemented |
-| LEAD-005 | Mark lead lost | `lead.manage` | `PATCH /leads/:id` | status=LOST | Refresh list | Implemented |
+| LEAD-001 | List leads / due follow-ups | `lead.manage` | `GET /leads?branchId=&due=` | selected branch + due filter | Server pagination, due filter, loading/error/empty states | React UI-06 in Draft PR #108; CI pending. Legacy remains active. |
+| LEAD-002 | Create lead | `lead.manage` | `POST /leads` | name, phone, source, next follow-up | Validated form, server response, refresh list | React UI-06 in Draft PR #108; CI pending. Legacy remains active. |
+| LEAD-003 | Record follow-up | `lead.manage` | `POST /leads/:id/follow-ups` | required follow-up note | Inline form, server response, refresh list | React UI-06 in Draft PR #108; CI pending. Legacy remains active. |
+| LEAD-004 | Convert lead to member | `lead.manage` + `member.write` | `POST /leads/:id/convert` | lead ID | Permission-gated action; show server-generated member number | React UI-06 in Draft PR #108; CI pending. Legacy remains active. |
+| LEAD-005 | Mark lead lost | `lead.manage` | `PATCH /leads/:id` | status=LOST | Server response and refreshed status | React UI-06 in Draft PR #108; CI pending. Legacy remains active. |
 | CASH-001 | Open cash session | `cash.session` | `POST /cash-sessions/open` | branch + opening float | Refresh session state | Implemented |
 | CASH-002 | Close cash session | `cash.session` | `POST /cash-sessions/:id/close` | counted cash + note | Display server-calculated expected cash/difference | Implemented |
 | CASH-003 | List today's payments | `payment.collect` | `GET /payments?branchId=&from=&to=` | selected branch + date range | List refresh | Implemented |

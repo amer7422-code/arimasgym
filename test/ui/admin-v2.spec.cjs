@@ -2189,6 +2189,9 @@ test('administration and staff permissions workspace supports a collapsible desk
   await collapse.click();
   await expect(page.getByRole('button', { name: 'توسيع القائمة الجانبية' })).toBeVisible();
   await expect(sidebar).toHaveClass(/lg:w-20/);
+  const collapsedClubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
+  await expect(collapsedClubGroup.locator('svg').first()).toBeVisible();
+  await expect(collapsedClubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 

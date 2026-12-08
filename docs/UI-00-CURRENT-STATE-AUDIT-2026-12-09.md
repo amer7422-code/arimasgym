@@ -265,3 +265,45 @@ This operation map is based on the current React feature components and their `a
 ### 13.2 Evidence limits
 
 The crosswalk captures the API calls visible in the current React components. Before UI-00 can be marked fully accepted, the remaining review must inspect each request DTO and response contract, map every visible button/form to a specific operation, verify all error/loading/empty states, and link each action to its backend controller/service and positive/negative tests. This avoids treating an API family name as proof that every action in the target product tree is implemented.
+
+
+## 14. Existing automated acceptance coverage
+
+The current repository already contains broad browser and backend E2E coverage. This is evidence to reuse, not a substitute for rerunning the suite on the exact candidate commit.
+
+### 14.1 Playwright dashboard coverage — `test/ui/admin-v2.spec.cjs`
+
+The current suite includes named scenarios for:
+
+- Reception: existing API/server decision, previous-branch stale history, permission visibility.
+- Authentication and shell: CSP asset loading, OWNER branch switching on desktop/mobile, non-owner branch selection and fixed session scope, forced password change, branch context after reload, Arabic/English sidebar behavior.
+- Members: branch-scoped list/profile/statement, permission-gated create/edit/transfer, duplicate-phone conflict, member profile subscription lifecycle, plan eligibility by branch.
+- Subscription/payment: individual permission gates, idempotent sale/collection/refund, retry after failed refresh without repeating a financial write, receipt detail, cash session and invoice allocation.
+- Leads: create/follow-up/convert with scoped permissions.
+- Cash: open/close reconciliation, receipt inspection, allocation and refund.
+- Invoices: list/detail/immutable print.
+- Audit: branch filters, immutable entries and safe payload details.
+- Reports: per-currency totals and branch-scoped report reads.
+- Import: successful dry-run required before committing the same validated CSV.
+- Administration: branch details, weekly hours, closure dates, plans/prices and staff lifecycle/assignments.
+- Regression: late responses from previous branch cannot overwrite Leads, Invoice or Reports views; all six staff-role navigation sets; manager administration grant limits; lead conversion hidden without `member.write`.
+
+### 14.2 Backend operations coverage — `test/operations.e2e-spec.ts`
+
+The suite contains E2E groups for:
+
+- Branch and staff administration, assignment scope, staff disable/password reset and unique identity fields.
+- Member creation, cross-branch IDOR denial, owner transfer and lead conversion.
+- Plan ownership, idempotent subscription sale, sequential renewal, overlap/concurrency, discount authorization and debt/access policy.
+- Door/access decisions, branch eligibility, session packs, expired/frozen subscriptions and duplicate/replayed QR handling.
+- Refund authorization/limits, cancellation reversals, cash close, immutable posted payments/closed drawers and balanced ledger invariants.
+- Trial balance by branch/currency, reports, import all-rows validation, audit metadata and currency-separated member balances.
+- Invoice allocation, FIFO behavior, excess credit, same-subscription invoice constraints and cross-currency protection.
+
+### 14.3 Audit/event atomicity coverage — `test/audit.e2e-spec.ts`
+
+The suite checks transaction rollback when audit writes fail for branch, staff, member, plan, lead, cash session, login, password and logout operations. It also checks successful member/audit/outbox atomicity and outbox lease/consumer deduplication behavior.
+
+### 14.4 Remaining test-evidence gap
+
+The tests above cover many high-risk workflows, but UI-00 still needs a traceability pass that links each rendered form/button to its exact browser test and backend E2E assertion. A test name covering a workspace does not prove every visible control, every error state, keyboard interaction, screen-reader label, or all responsive states are covered. Record missing cases explicitly rather than inferring coverage from suite success.

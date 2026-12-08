@@ -1541,3 +1541,52 @@ test('React audit workspace filters branch-scoped immutable entries and displays
   expect(writes).toEqual([]);
   await expect(page.getByText(/لا يمكن تعديل سجلات التدقيق أو حذفها/)).toBeVisible();
 });
+
+test('React reports workspace preserves per-currency totals and loads branch-scoped operational reports', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['report.view'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view'] }],
+  });
+  const queries = [];
+  await page.route('**/reports/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    queries.push({ path: url.pathname, query: url.searchParams.toString(), method: request.method() });
+    if (url.pathname === '/reports/summary') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        from: url.searchParams.get('from'), to: url.searchParams.get('to'), total: null,
+        branches: [
+          { branch: { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG' }, revenueByCurrency: { SDG: '1000.00', EUR: '5.00' }, collectionsByCurrency: { SDG: { net: '900.00' }, EUR: { net: '4.00' } }, checkInsAllowed: 12, checkInsDenied: 2, newMembers: 3, newSubscriptions: 4 },
+          { branch: { id: 'branch-2', code: 'OMD1', name: 'أم درمان', currency: 'EUR' }, revenueByCurrency: { EUR: '25.00' }, collectionsByCurrency: { EUR: { net: '20.00' } }, checkInsAllowed: 5, checkInsDenied: 1, newMembers: 1, newSubscriptions: 2 },
+        ],
+      }) });
+    }
+    if (url.pathname === '/reports/expiring') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
+    }
+    if (url.pathname === '/reports/debtors') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', homeBranch: { code: 'KRT1' } }, currency: 'USD', balance: '30.00' }]) });
+    }
+    if (url.pathname === '/reports/trial-balance') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([
+        { branch: 'KRT1', currency: 'SDG', lines: [{ account: 'CASH', debit: '100.00', credit: '0.00' }], totalDebit: '100.00', totalCredit: '100.00', balanced: true },
+        { branch: 'KRT1', currency: 'EUR', lines: [{ account: 'REVENUE', debit: '0.00', credit: '25.00' }], totalDebit: '25.00', totalCredit: '25.00', balanced: true },
+      ]) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'التقارير' }).click();
+  await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
+  await expect(page.getByText('1000.00 SDG')).toBeVisible();
+  await expect(page.getByText('5.00 EUR').first()).toBeVisible();
+  await expect(page.getByText('30.00 USD')).toBeVisible();
+  await expect(page.getByText('EUR', { exact: true }).last()).toBeVisible();
+  await expect(page.getByText('أحمد علي')).toBeVisible();
+  await page.getByLabel('من تاريخ').fill('2026-12-01');
+  await page.getByLabel('إلى تاريخ').fill('2026-12-08');
+  await expect.poll(() => queries.some((item) => item.path === '/reports/summary' && item.query.includes('from=2026-12-01') && item.query.includes('to=2026-12-08') && item.query.includes('branchId=branch-1'))).toBe(true);
+  expect(queries.every((item) => item.method === 'GET')).toBe(true);
+});

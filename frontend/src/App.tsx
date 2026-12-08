@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   BarChart3,
+  ChevronDown,
   FileText,
   FileUp,
   ArrowLeft,
@@ -35,6 +36,11 @@ import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
+
+type DashboardSection = 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system';
+type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
+type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
 function App() {
   return (
@@ -255,7 +261,8 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration'>('home');
+  const [activeSection, setActiveSection] = useState<DashboardSection>('home');
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, operations: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
@@ -276,6 +283,51 @@ function DashboardShell() {
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
+  const navigationGroups: DashboardNavigationGroup[] = [
+    {
+      id: 'club',
+      label: isArabic ? 'إدارة النادي' : 'Club management',
+      items: [
+        { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
+        { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
+        { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
+      ],
+    },
+    {
+      id: 'operations',
+      label: isArabic ? 'التشغيل اليومي' : 'Daily operations',
+      items: [
+        { id: 'reception', label: isArabic ? 'الاستقبال والحضور' : 'Reception & attendance', icon: ScanLine, allowed: canOpenReception },
+      ],
+    },
+    {
+      id: 'finance',
+      label: isArabic ? 'الإدارة المالية' : 'Finance',
+      items: [
+        { id: 'cash', label: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments', icon: Wallet, allowed: canOpenCash },
+        { id: 'invoices', label: isArabic ? 'الفواتير' : 'Invoices', icon: FileText, allowed: canOpenInvoices },
+      ],
+    },
+    {
+      id: 'insights',
+      label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
+      items: [
+        { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: BarChart3, allowed: canOpenReports },
+      ],
+    },
+    {
+      id: 'system',
+      label: isArabic ? 'إدارة النظام والرقابة' : 'System & governance',
+      items: [
+        { id: 'audit', label: isArabic ? 'سجل التدقيق' : 'Audit log', icon: ScrollText, allowed: canOpenAudit },
+        { id: 'administration', label: isArabic ? 'الإدارة والإعدادات' : 'Administration', icon: Settings, allowed: canOpenAdministration },
+      ],
+    },
+  ];
+  const visibleNavigationGroups = navigationGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.allowed) }))
+    .filter((group) => group.items.length > 0);
+
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -299,7 +351,7 @@ function DashboardShell() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
 
-  function navigate(section: 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration') {
+  function navigate(section: DashboardSection) {
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }
@@ -312,67 +364,46 @@ function DashboardShell() {
           <Brand />
           <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button"><X className="h-5 w-5" /></button>
         </div>
-        <div className="mt-10">
+        <div className="mt-8 min-h-0 flex-1 overflow-y-auto">
           <p className="px-3 text-xs font-bold text-slate-400">{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
-          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-1">
+          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-3">
             <button aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'home' ? 'nav-item-active' : ''}`} onClick={() => navigate('home')} type="button">
               <LayoutDashboard className="h-5 w-5" aria-hidden="true" />
-              {isArabic ? 'الرئيسية' : 'Overview'}
+              {isArabic ? 'نظرة عامة' : 'Overview'}
             </button>
-            {canOpenReception && (
-              <button aria-current={activeSection === 'reception' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'reception' ? 'nav-item-active' : ''}`} onClick={() => navigate('reception')} type="button">
-                <ScanLine className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'الاستقبال والحضور' : 'Reception & attendance'}
-              </button>
-            )}
-            {canOpenMembers && (
-              <button aria-current={activeSection === 'members' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'members' ? 'nav-item-active' : ''}`} onClick={() => navigate('members')} type="button">
-                <Users className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'الأعضاء' : 'Members'}
-              </button>
-            )}
-            {canOpenAdministration && (
-              <button aria-current={activeSection === 'administration' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'administration' ? 'nav-item-active' : ''}`} onClick={() => navigate('administration')} type="button">
-                <Settings className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'الإدارة والإعدادات' : 'Administration'}
-              </button>
-            )}
-            {canOpenImport && (
-              <button aria-current={activeSection === 'import' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'import' ? 'nav-item-active' : ''}`} onClick={() => navigate('import')} type="button">
-                <FileUp className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'استيراد الأعضاء' : 'Import members'}
-              </button>
-            )}
-            {canOpenReports && (
-              <button aria-current={activeSection === 'reports' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'reports' ? 'nav-item-active' : ''}`} onClick={() => navigate('reports')} type="button">
-                <BarChart3 className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'التقارير' : 'Reports'}
-              </button>
-            )}
-            {canOpenAudit && (
-              <button aria-current={activeSection === 'audit' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'audit' ? 'nav-item-active' : ''}`} onClick={() => navigate('audit')} type="button">
-                <ScrollText className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'سجل التدقيق' : 'Audit log'}
-              </button>
-            )}
-            {canOpenInvoices && (
-              <button aria-current={activeSection === 'invoices' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'invoices' ? 'nav-item-active' : ''}`} onClick={() => navigate('invoices')} type="button">
-                <FileText className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'الفواتير' : 'Invoices'}
-              </button>
-            )}
-            {canOpenCash && (
-              <button aria-current={activeSection === 'cash' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'cash' ? 'nav-item-active' : ''}`} onClick={() => navigate('cash')} type="button">
-                <Wallet className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments'}
-              </button>
-            )}
-            {canOpenLeads && (
-              <button aria-current={activeSection === 'leads' ? 'page' : undefined} className={`nav-item w-full text-start ${activeSection === 'leads' ? 'nav-item-active' : ''}`} onClick={() => navigate('leads')} type="button">
-                <Handshake className="h-5 w-5" aria-hidden="true" />
-                {isArabic ? 'العملاء المحتملون' : 'Leads'}
-              </button>
-            )}
+            {visibleNavigationGroups.map((group) => (
+              <section className="space-y-1" key={group.id}>
+                <button
+                  aria-controls={`navigation-group-${group.id}`}
+                  aria-expanded={expandedNavigationGroups[group.id]}
+                  className="flex w-full items-center justify-between rounded-xl px-3 py-2 text-start text-xs font-extrabold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                  onClick={() => setExpandedNavigationGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                  type="button"
+                >
+                  <span>{group.label}</span>
+                  <ChevronDown className={`h-4 w-4 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
+                </button>
+                {expandedNavigationGroups[group.id] && (
+                  <div className="space-y-1 ps-2" id={`navigation-group-${group.id}`}>
+                    {group.items.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <button
+                          aria-current={activeSection === item.id ? 'page' : undefined}
+                          className={`nav-item w-full text-start ${activeSection === item.id ? 'nav-item-active' : ''}`}
+                          key={item.id}
+                          onClick={() => navigate(item.id)}
+                          type="button"
+                        >
+                          <Icon className="h-5 w-5" aria-hidden="true" />
+                          {item.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ))}
           </nav>
         </div>
         <div className="mt-auto rounded-2xl bg-slate-50 p-4">

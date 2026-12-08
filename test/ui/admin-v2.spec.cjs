@@ -2011,3 +2011,40 @@ test('branch manager sees only the administration sections granted to the role',
   expect(requests.length).toBeGreaterThan(0);
   expect(requests.every((item) => item.method === 'GET' && item.path === '/staff')).toBe(true);
 });
+
+
+test('lead conversion control is hidden when member.write is absent while lead follow-up remains available', async ({ page }) => {
+  const permissions = ['lead.manage'];
+  const requests = [];
+  await mockApi(page, {
+    id: 'owner-leads-read', fullName: 'مالك بصلاحية العملاء المحتملين', phone: '+249900000000',
+    roles: ['OWNER'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  await page.route('**/leads**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    requests.push({ method: request.method(), path: url.pathname });
+    if (url.pathname === '/leads' && request.method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'lead-read', fullName: 'عميل محتمل', phone: '+249911122233', source: 'Instagram', status: 'NEW', nextFollowUpAt: null }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/leads/lead-read/follow-ups' && request.method() === 'POST') {
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'follow-up-read', note: request.postDataJSON().note }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await expect(page.getByText('عميل محتمل')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تسجيل متابعة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'مفقود' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تحويل إلى عضو' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'تسجيل متابعة' }).click();
+  await page.getByLabel('ملاحظة المتابعة').fill('تم التواصل');
+  await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
+  await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
+  expect(requests.some((item) => item.path === '/leads/lead-read/convert')).toBe(false);
+});

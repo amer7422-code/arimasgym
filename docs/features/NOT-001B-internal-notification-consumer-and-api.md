@@ -35,7 +35,7 @@
 ## API contract
 
 Staff routes:
-- `GET /notifications`: cursor-paginated inbox, optional read-state/category filters.
+- `GET /notifications`: bounded page/pageSize inbox (stable descending createdAt/id ordering), optional unread/category filters.
 - `GET /notifications/unread-count`: unread count within current staff branch scope.
 - `POST /notifications/:recipientId/read`: idempotently mark one owned recipient row read.
 - `POST /notifications/:recipientId/archive`: idempotently archive one owned recipient row.
@@ -48,7 +48,7 @@ Member routes:
 - `POST /member/me/notifications/:recipientId/archive`
 - `GET /member/me/notifications/preferences` and `PUT /member/me/notifications/preferences`
 
-All list/count/mutation queries must bind `userId` and audience server-side. Mutations must use `updateMany` with the ownership/audience/branch predicate and return a consistent not-found response for rows outside the caller's scope. Use opaque recipient IDs, bounded page size, stable descending `createdAt,id` cursor order, and never return raw metadata without a strict allowlist.
+All list/count/mutation queries must bind `userId` and audience server-side. Mutations must use `updateMany` with the ownership/audience/branch predicate and return a consistent not-found response for rows outside the caller's scope. Use opaque recipient IDs, bounded page size, stable descending `createdAt,id` ordering, and never return raw metadata without a strict allowlist. Cursor pagination is deferred until the client contract and indexed cursor semantics are finalized.
 
 ## Security and correctness gates
 

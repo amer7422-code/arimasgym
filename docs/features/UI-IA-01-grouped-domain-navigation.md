@@ -1,6 +1,6 @@
 # UI-IA-01 — Grouped Domain Navigation
 
-**Status:** Implemented on isolated branch; full CI passed (28/28); final code review in progress.  
+**Status:** Implemented on isolated branch; RTL/LTR mobile navigation verified; full CI passed (28/28).  
 **Target:** React staff console at `/admin/`.  
 **Baseline:** `main` after PR #119 (2026-12-09).
 
@@ -27,7 +27,7 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - All groups start expanded to preserve discoverability for existing users.
 - Group controls and destination buttons are keyboard reachable and retain visible focus styling.
 - Active destination retains `aria-current="page"` and the existing active navigation styling.
-- Mobile drawer behavior and current locale direction remain owned by the existing shell.
+- Mobile drawer behavior and current locale direction remain owned by the existing shell; the drawer is verified independently in RTL and LTR at a 390×844 viewport.
 - Group visibility is derived from the same authenticated permission context as before; the backend remains the authorization boundary.
 
 ## Non-goals
@@ -45,4 +45,4 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - [x] Workspace links remain independently permission-filtered.
 - [x] Browser tests cover collapse/expand, destination visibility, active-group auto-expansion and empty-group hiding for KIOSK.
 - [x] Full CI passed on the PR head (28/28 steps; no failed steps).
-- [ ] Final review of RTL/LTR and mobile drawer behavior completed.
+- [x] RTL/LTR locale switching and mobile drawer open/close behavior verified in Playwright.

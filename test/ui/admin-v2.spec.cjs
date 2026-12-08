@@ -1147,8 +1147,9 @@ test('React member profile transfers a member to another branch and refreshes th
   await page.getByLabel('الفرع المستهدف').selectOption('branch-2');
   await page.getByRole('button', { name: 'تأكيد النقل' }).click();
 
-  await expect(page.getByLabel('الفرع المستهدف')).toHaveValue('branch-2');
+  await expect(page.getByLabel('الفرع المستهدف')).toHaveCount(0);
   expect(transferBody).toEqual({ homeBranchId: 'branch-2' });
+  await expect(page.getByRole('paragraph').filter({ hasText: 'أم درمان' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'أحمد علي' })).toBeVisible();
 });
 

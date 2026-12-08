@@ -61,8 +61,8 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const secondEvent = await createEvent();
 
     const [firstBatch, secondBatch] = await Promise.all([
-      outbox.claimBatch('integration-worker-a', 1, 60),
-      outbox.claimBatch('integration-worker-b', 1, 60),
+      outbox.claimBatch('integration-worker-a', 1, 60, ['test.event.created']),
+      outbox.claimBatch('integration-worker-b', 1, 60, ['test.event.created']),
     ]);
 
     const claimedIds = [...firstBatch, ...secondBatch].map((event) => event.id);
@@ -76,24 +76,24 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const earlier = await createEvent(aggregateId, 1);
     const later = await createEvent(aggregateId, 2);
 
-    const firstBatch = await outbox.claimBatch('ordering-worker-a', 10, 60);
+    const firstBatch = await outbox.claimBatch('ordering-worker-a', 10, 60, ['test.event.created']);
     expect(firstBatch.map((event) => event.id)).toContain(earlier.id);
     expect(firstBatch.map((event) => event.id)).not.toContain(later.id);
 
-    const secondWorkerBatch = await outbox.claimBatch('ordering-worker-b', 10, 60);
+    const secondWorkerBatch = await outbox.claimBatch('ordering-worker-b', 10, 60, ['test.event.created']);
     expect(secondWorkerBatch.map((event) => event.id)).not.toContain(later.id);
 
     const earlierClaim = firstBatch.find((event) => event.id === earlier.id);
     expect(earlierClaim).toBeDefined();
     await expect(outbox.markDelivered(earlier.id, earlierClaim!.leaseToken)).resolves.toBe(true);
 
-    const afterDelivery = await outbox.claimBatch('ordering-worker-c', 10, 60);
+    const afterDelivery = await outbox.claimBatch('ordering-worker-c', 10, 60, ['test.event.created']);
     expect(afterDelivery.map((event) => event.id)).toContain(later.id);
   });
 
   it('recovers an expired lease and fences the previous worker token', async () => {
     const event = await createEvent();
-    const oldClaims = await outbox.claimBatch('lease-worker-old', 100, 10);
+    const oldClaims = await outbox.claimBatch('lease-worker-old', 100, 10, ['test.event.created']);
     const oldClaim = oldClaims.find((claim) => claim.id === event.id);
     expect(oldClaim?.id).toBe(event.id);
     if (!oldClaim) throw new Error('Expected event to be claimed');
@@ -107,7 +107,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     await expect(outbox.markFailed(event.id, oldClaim.leaseToken, new Error('stale worker')))
       .resolves.toBeNull();
 
-    const newClaims = await outbox.claimBatch('lease-worker-new', 100, 60);
+    const newClaims = await outbox.claimBatch('lease-worker-new', 100, 60, ['test.event.created']);
     const newClaim = newClaims.find((claim) => claim.id === event.id);
     expect(newClaim?.id).toBe(event.id);
     if (!newClaim) throw new Error('Expected expired event to be reclaimed');
@@ -152,7 +152,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const second = await createEvent(aggregateId, 2);
 
     for (let attempt = 1; attempt <= 8; attempt += 1) {
-      const claims = await outbox.claimBatch('retry-exhaustion-worker', 100, 60);
+      const claims = await outbox.claimBatch('retry-exhaustion-worker', 100, 60, ['test.event.created']);
       const claim = claims.find((item) => item.id === first.id);
       expect(claim?.id).toBe(first.id);
       if (!claim) throw new Error('Expected retry event to be claimed');
@@ -172,7 +172,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(deadLetter.status).toBe('DEAD_LETTER');
     expect(deadLetter.attempts).toBe(8);
 
-    const whileDeadLettered = await outbox.claimBatch('blocked-aggregate-worker', 100, 60);
+    const whileDeadLettered = await outbox.claimBatch('blocked-aggregate-worker', 100, 60, ['test.event.created']);
     expect(whileDeadLettered.map((item) => item.id)).not.toContain(second.id);
 
     await expect(outbox.replayDeadLetter(first.id, { userId: operatorUserId, roles: ['BRANCH_MANAGER'] }, 'OPERATOR_REVIEWED'))
@@ -193,14 +193,14 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(replayAudit).toMatchObject({ actorUserId: operatorUserId, actorRoles: ['OWNER'], entity: 'outbox_event' });
     expect(replayAudit.data).toMatchObject({ reasonCode: 'OPERATOR_REVIEWED', eventType: 'test.event.created', aggregateId });
 
-    const replayClaims = await outbox.claimBatch('replay-worker', 100, 60);
+    const replayClaims = await outbox.claimBatch('replay-worker', 100, 60, ['test.event.created']);
     const replayClaim = replayClaims.find((item) => item.id === first.id);
     expect(replayClaim?.id).toBe(first.id);
     if (!replayClaim) throw new Error('Expected replayed event to be claimable');
     expect(replayClaim.attempts).toBe(1);
     await expect(outbox.markDelivered(first.id, replayClaim.leaseToken)).resolves.toBe(true);
 
-    const afterReplay = await outbox.claimBatch('after-replay-worker', 100, 60);
+    const afterReplay = await outbox.claimBatch('after-replay-worker', 100, 60, ['test.event.created']);
     expect(afterReplay.map((item) => item.id)).toContain(second.id);
   });
 

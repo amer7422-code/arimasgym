@@ -5,7 +5,7 @@
 ## 1. Audit records are not integration events
 
 - Current durable accountability records are stored in append-only `AuditLog` and written through `AuditService.record()` (owner bootstrap writes its row in the same transaction).
-- EVT-002 now provides PostgreSQL outbox/inbox persistence and worker lifecycle primitives. A supervised dispatcher process, event bus, BullMQ/Redis worker and external publisher are not enabled.
+- EVT-002 provides PostgreSQL outbox/inbox persistence and a supervised dispatcher runtime. Production dispatch remains disabled: no consumer adapters are registered, and the worker fails closed rather than claiming unsupported event types.
 - Action codes below are audit records. They are not messages delivered to other modules or services.
 - Attendance attempts are persisted separately in immutable `AccessDecision`; QR nonce claims are persisted in `UsedQrNonce`.
 
@@ -51,10 +51,10 @@ AuditService recursively rejects sensitive key names (password, passphrase, OTP,
 | Append-only protection | SQL trigger |
 | Sensitive audit payload filter | Implemented in AuditService |
 | Outbox table | Implemented (`outbox_events`) |
-| Event publisher / dispatcher process | Not enabled; claim/ack/retry primitives exist |
+| Dispatcher runtime | Implemented as a separate Nest application-context process; disabled by default and fails closed with an empty consumer registry |
 | Queue / worker | BullMQ/Redis not wired |
-| Consumer deduplication | Inbox uniqueness + transactional `processOnce` primitive; no production consumers |
-| Retry / dead-letter / replay | Bounded retry, dead-letter and replay primitives implemented; no operator API/runbook |
+| Consumer registration / deduplication | Explicit event-type registry gates claims; inbox uniqueness + transactional `processOnce` primitive; no production consumers registered |
+| Retry / dead-letter / replay | Bounded retry, dead-letter and owner-only replay primitives implemented; operational runbook added; no production consumer adapters |
 | Production notifications | No SMS/WhatsApp/email provider verified |
 
 ## 5. EVT-002 event envelope — FOUNDATION IMPLEMENTED
@@ -151,3 +151,13 @@ The following contracts describe approved event shapes. The following producer c
 
 Names and consumers above are contracts. Producer transactions listed in section 6 are persisted to the outbox and covered by domain acceptance tests; this does not mean they are externally published or delivered. No consumer may depend on an event until its consumer contract and delivery path are implemented and CI validates them.
 
+
+
+## 8. Supervised dispatcher runtime — IMPLEMENTED; NOT ENABLED IN PRODUCTION
+
+- The standalone command is npm run start:worker; it does not start an HTTP listener.
+- OUTBOX_WORKER_ENABLED must be exactly true; otherwise the process exits without connecting to PostgreSQL.
+- The dispatcher obtains the allowlist from OutboxConsumerRegistry and passes only those event types to the PostgreSQL claim query. An empty registry yields zero claims; explicit worker startup with an empty registry fails closed.
+- Handler concurrency is bounded, acknowledgements use the existing lease token, and SIGTERM/SIGINT stop polling before Prisma disconnects.
+- There are currently no registered production consumers. No worker service is configured on Render, no provider delivery is active, and no external delivery claim is permitted.
+- See EVT-002-DISPATCHER-RUNBOOK.md before implementing or enabling a consumer.

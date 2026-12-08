@@ -10,7 +10,7 @@ describe('OutboxService contract safety', () => {
       aggregateId: '00000000-0000-4000-8000-000000000001',
       payload: { memberId: 'id', phone: '+249900000000' },
     })).rejects.toThrow('Sensitive event field is prohibited');
-    expect(tx.$executeRawUnsafe).not.toHaveBeenCalled();
+    expect(tx.$queryRawUnsafe).not.toHaveBeenCalled();
     expect(tx.outboxEvent.create).not.toHaveBeenCalled();
   });
   it('rejects non-namespaced event types', async () => {

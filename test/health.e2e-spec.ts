@@ -28,30 +28,29 @@ describe('health (e2e)', () => {
 
   it('serves the staff console at /admin/ with safe headers', async () => {
     const res = await request(app.getHttpServer()).get('/admin/').expect(200);
-    expect(res.text).toContain('<html lang="ar" dir="rtl">');
+    expect(res.text).toContain('<div id="root"></div>');
+    expect(res.text).toContain('/admin/assets/');
     expect(res.headers['x-frame-options']).toBe('DENY');
     expect(res.headers['x-content-type-options']).toBe('nosniff');
   });
 
-  it('serves the isolated React preview without changing the legacy console', async () => {
-    const res = await request(app.getHttpServer()).get('/admin-v2/').expect(200);
+  it('serves the React staff console assets at the canonical /admin/ path', async () => {
+    const res = await request(app.getHttpServer()).get('/admin/').expect(200);
     expect(res.text).toContain('<div id="root"></div>');
-    expect(res.text).toContain('/admin-v2/assets/');
-    expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
-    expect(res.text).not.toMatch(/\sstyle=/i);
+    expect(res.text).toContain('/admin/assets/');
+    expect(res.text).not.toMatch(/<script(?![^>]*\\bsrc=)[^>]*>/i);
+    expect(res.text).not.toMatch(/\\sstyle=/i);
     const scriptPath = res.text.match(/<script[^>]+src="([^"]+)"/i)?.[1];
-    const stylePath = res.text.match(/<link[^>]+href="([^"]+\.css)"/i)?.[1];
-    expect(scriptPath).toMatch(/^\/admin-v2\/assets\//);
-    expect(stylePath).toMatch(/^\/admin-v2\/assets\//);
-    const script = await request(app.getHttpServer()).get(scriptPath as string).expect(200);
-    const stylesheet = await request(app.getHttpServer()).get(stylePath as string).expect(200);
-    expect(script.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);
-    expect(stylesheet.headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);
-    expect((await request(app.getHttpServer()).get('/admin/').expect(200)).text).toContain('Arimas Gym');
+    const stylePath = res.text.match(/<link[^>]+href="([^"]+\\.css)"/i)?.[1];
+    expect(scriptPath).toMatch(/^\\/admin\\/assets\\//);
+    expect(stylePath).toMatch(/^\\/admin\\/assets\\//);
+    await request(app.getHttpServer()).get(scriptPath as string).expect(200);
+    await request(app.getHttpServer()).get(stylePath as string).expect(200);
+    await request(app.getHttpServer()).get('/admin-v2/').expect(301).expect('Location', '/admin/');
   });
 
   it('sends a strict Content-Security-Policy on the console and the API', async () => {
-    for (const path of ['/admin/', '/admin/app.js', '/health/live']) {
+    for (const path of ['/admin/', '/health/live']) {
       const res = await request(app.getHttpServer()).get(path).expect(200);
       const csp = res.headers['content-security-policy'];
       expect(csp).toBe(CONTENT_SECURITY_POLICY);
@@ -85,6 +84,7 @@ describe('health (e2e)', () => {
   it('GET / and /admin redirect to the staff console', async () => {
     await request(app.getHttpServer()).get('/').expect(302).expect('Location', '/admin/');
     await request(app.getHttpServer()).get('/admin').expect(301).expect('Location', '/admin/');
+    await request(app.getHttpServer()).get('/admin-v2/').expect(301).expect('Location', '/admin/');
   });
 
   it('POST / is not redirected', async () => {

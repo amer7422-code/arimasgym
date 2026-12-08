@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { AlertCircle, Building2, CalendarClock, Check, ChevronDown, ChevronUp, LoaderCircle, Plus, RefreshCw, Shield, Users } from 'lucide-react';
+import { AlertCircle, Building2, CalendarClock, Check, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth, type Branch } from '../../auth/AuthProvider';
 
@@ -94,7 +94,8 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   async function createBranch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const body = {
       code: String(form.get('code') ?? '').trim().toUpperCase(),
       name: String(form.get('name') ?? '').trim(),
@@ -106,7 +107,7 @@ export default function AdministrationPage({ isArabic }: Props) {
     await action(async () => {
       await apiRequest('/branches', { method: 'POST', body });
       setNotice(isArabic ? 'تم إنشاء الفرع.' : 'Branch created.');
-      event.currentTarget.reset();
+      formElement.reset();
       await load();
     });
   }
@@ -179,7 +180,8 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const selectedBranch = String(form.get('branchId') ?? '');
     const access = String(form.get('access')) as Plan['access'];
     const allowedBranchIds = form.getAll('allowedBranchIds').map(String);
@@ -197,7 +199,7 @@ export default function AdministrationPage({ isArabic }: Props) {
     await action(async () => {
       await apiRequest('/plans', { method: 'POST', body });
       setNotice(isArabic ? 'تم إنشاء الخطة.' : 'Plan created.');
-      event.currentTarget.reset(); await load();
+      formElement.reset(); await load();
     });
   }
 
@@ -233,7 +235,8 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   async function createStaff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const selectedBranch = String(form.get('branchId') ?? '');
     const role = String(form.get('role') ?? roleOptions[0]);
     await action(async () => {
@@ -245,7 +248,7 @@ export default function AdministrationPage({ isArabic }: Props) {
         assignments: [{ role, branchId: selectedBranch === 'ALL' ? null : selectedBranch }],
       } });
       setNotice(isArabic ? 'تم إنشاء حساب الموظف. يجب عليه تغيير كلمة المرور عند أول دخول.' : 'Staff account created. They must change the temporary password at first login.');
-      event.currentTarget.reset(); await load();
+      formElement.reset(); await load();
     });
   }
 

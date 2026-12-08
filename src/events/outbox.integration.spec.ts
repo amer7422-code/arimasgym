@@ -29,18 +29,24 @@ describe('OutboxService PostgreSQL acceptance', () => {
     await prisma.$connect();
   });
 
-  afterAll(async () => {
-    if (aggregateIds.length) {
-      const events = await prisma.outboxEvent.findMany({
-        where: { aggregateId: { in: aggregateIds } },
-        select: { id: true },
-      });
-      const eventIds = events.map((event) => event.id);
-      if (eventIds.length) {
-        await prisma.consumerInbox.deleteMany({ where: { eventId: { in: eventIds } } });
-        await prisma.outboxEvent.deleteMany({ where: { id: { in: eventIds } } });
-      }
+  afterEach(async () => {
+    // Keep each acceptance test independent: no PROCESSING/PENDING rows may
+    // influence a later claimBatch() invocation in the same PostgreSQL schema.
+    if (!aggregateIds.length) return;
+    const ids = [...aggregateIds];
+    aggregateIds.length = 0;
+    const events = await prisma.outboxEvent.findMany({
+      where: { aggregateId: { in: ids } },
+      select: { id: true },
+    });
+    const eventIds = events.map((event) => event.id);
+    if (eventIds.length) {
+      await prisma.consumerInbox.deleteMany({ where: { eventId: { in: eventIds } } });
+      await prisma.outboxEvent.deleteMany({ where: { id: { in: eventIds } } });
     }
+  });
+
+  afterAll(async () => {
     await prisma.$disconnect();
   });
 

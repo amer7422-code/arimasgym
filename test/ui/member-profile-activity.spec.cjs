@@ -120,3 +120,50 @@ test('member profile never requests or renders audit activity without audit.read
   await page.waitForTimeout(150);
   expect(auditRequests).toEqual([]);
 });
+
+test('member activity exposes a retry after a failed audit request', async ({ page }) => {
+  await setup(page, ['member.read', 'audit.read']);
+  let attempts = 0;
+  await page.route('**/audit-logs**', async (route) => {
+    attempts += 1;
+    if (attempts === 1) {
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'Audit service temporarily unavailable' }) });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [{
+          id: 'audit-recovered',
+          createdAt: '2026-12-08T03:00:00.000Z',
+          action: 'MEMBER_CREATED',
+          entity: 'member',
+          entityId: 'member-1',
+          actorUserId: null,
+          actorRoles: ['OWNER'],
+        }],
+        total: 1,
+        page: 1,
+        pageSize: 10,
+      }),
+    });
+  });
+
+  await enterMembers(page);
+  await expect(page.getByRole('alert').filter({ hasText: 'Audit service temporarily unavailable' })).toBeVisible();
+  await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(page.getByText('تم إنشاء ملف العضو')).toBeVisible();
+  expect(attempts).toBe(2);
+});
+
+test('member activity displays an explicit empty state when no member events exist', async ({ page }) => {
+  await setup(page, ['member.read', 'audit.read']);
+  await page.route('**/audit-logs**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 10 }),
+  }));
+
+  await enterMembers(page);
+  await expect(page.getByText('لا توجد أحداث مسجلة لهذا العضو.')).toBeVisible();
+});

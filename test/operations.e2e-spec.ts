@@ -256,6 +256,11 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post(`/leads/${lead.body.id}/follow-ups`, { note: 'اتصلت، سيأتي غداً' }).expect(201);
       const converted = await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(201);
       expect(converted.body.phone).toBe('+249913000001');
+      const conversionEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'crm.lead.converted', aggregateId: lead.body.id },
+      });
+      expect(conversionEvent.branchId).toBe(ids.b1);
+      expect(conversionEvent.payload).toMatchObject({ leadId: lead.body.id, memberId: converted.body.id, branchId: ids.b1 });
       await as(tok.rec1).post(`/leads/${lead.body.id}/convert`, {}).expect(409);
       const leads = await as(tok.rec2).get('/leads').expect(200);
       expect(leads.body.items).toHaveLength(0);

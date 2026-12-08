@@ -1537,7 +1537,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   });
 
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير', exact: true }).click();
   await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
   await expect(page.getByText('1000.00 SDG')).toBeVisible();
   await expect(page.getByText('5.00 EUR').first()).toBeVisible();
@@ -1867,7 +1867,7 @@ test('late reports response from the previous branch cannot overwrite active bra
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير', exact: true }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
@@ -2067,7 +2067,7 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
 
   await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'الاستقبال والحضور' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);

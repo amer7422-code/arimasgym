@@ -37,7 +37,7 @@
 | INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
-| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI run 560 passed; merge-sync CI pending. Legacy remains active |
+| AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 in Draft PR #111; CI run 563 passed. Legacy remains active |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
@@ -61,7 +61,7 @@
 - UI-06 Leads: Draft PR #108; CI run 518 passed. Legacy tab remains active.
 - UI-07 Cash & payments: Draft PR #109; CI run 544 passed. Legacy tab remains active.
 - UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active. Issuance and credit-note issuance remain unavailable without approved backend write contracts.
-- UI-09 Audit log: Draft PR #111; CI run 560 passed, merge-sync CI pending. Legacy tab remains active.
+- UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
 - UI-10 Reports: Draft PR #112; CI pending.
 - UI-11 Member import: Draft PR #113; CI pending.
 - UI-12 Administration: Draft PR #114; CI pending.

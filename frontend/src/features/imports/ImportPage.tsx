@@ -54,7 +54,7 @@ export default function ImportPage({ isArabic }: Props) {
 
   useEffect(() => {
     requestVersion.current += 1;
-    setResult(null); setValidatedCsv(null); setError(null); setNotice(null);
+    setResult(null); setValidatedCsv(null); setError(null); setNotice(null); setBusy(false);
   }, [branchId]);
 
   async function execute(dryRun: boolean) {

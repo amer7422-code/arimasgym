@@ -80,11 +80,22 @@ export class OutboxService {
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
       `WITH candidates AS (
-        SELECT id FROM outbox_events
-        WHERE (status = 'PENDING' AND available_at <= NOW())
-           OR (status = 'PROCESSING' AND attempts < 8 AND lease_expires_at <= NOW())
-        ORDER BY available_at ASC, created_at ASC
-        LIMIT $3 FOR UPDATE SKIP LOCKED
+        SELECT event.id FROM outbox_events AS event
+        WHERE (
+          (event.status = 'PENDING' AND event.available_at <= NOW())
+          OR (event.status = 'PROCESSING' AND event.attempts < 8 AND event.lease_expires_at <= NOW())
+        )
+        -- Strict per-aggregate ordering: any earlier non-delivered event blocks this one.
+        -- A DEAD_LETTER therefore pauses later events for the same aggregate until replay/operator action.
+        AND NOT EXISTS (
+          SELECT 1 FROM outbox_events AS prior
+          WHERE prior.aggregate_type = event.aggregate_type
+            AND prior.aggregate_id = event.aggregate_id
+            AND prior.aggregate_version < event.aggregate_version
+            AND prior.status <> 'DELIVERED'
+        )
+        ORDER BY event.available_at ASC, event.created_at ASC
+        LIMIT $3 FOR UPDATE OF event SKIP LOCKED
       )
       UPDATE outbox_events AS event
       SET status = 'PROCESSING', locked_at = NOW(), lease_expires_at = NOW() + ($2 * INTERVAL '1 second'), locked_by = $1, attempts = event.attempts + 1

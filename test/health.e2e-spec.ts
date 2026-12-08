@@ -38,8 +38,8 @@ describe('health (e2e)', () => {
     const res = await request(app.getHttpServer()).get('/admin/').expect(200);
     expect(res.text).toContain('<div id="root"></div>');
     expect(res.text).toContain('/admin/assets/');
-    expect(res.text).not.toMatch(/<script(?![^>]*\${ch}src=)[^>]*>/i);
-    expect(res.text).not.toMatch(/\${ch}style=/i);
+    expect(res.text).not.toMatch(/<script(?![^>]*\bsrc=)[^>]*>/i);
+    expect(res.text).not.toMatch(/\sstyle=/i);
     const scriptPath = res.text.match(/<script[^>]+src="([^"]+)"/i)?.[1];
     const stylePath = res.text.match(/<link[^>]+href="([^"]+\.css)"/i)?.[1];
     expect(scriptPath).toMatch(/^\/admin\/assets\//);

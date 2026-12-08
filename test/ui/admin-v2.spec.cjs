@@ -1897,8 +1897,8 @@ test('late reports response from the previous branch cannot overwrite active bra
   await page.getByRole('button', { name: 'التقارير' }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
-  await expect(page.getByText('222.00 EUR')).toBeVisible();
+  await expect(page.getByText('222.00 EUR').first()).toBeVisible();
   releaseOld();
-  await expect(page.getByText('222.00 EUR')).toBeVisible();
+  await expect(page.getByText('222.00 EUR').first()).toBeVisible();
   await expect(page.getByText('111.00 SDG')).toHaveCount(0);
 });

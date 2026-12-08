@@ -1493,7 +1493,7 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
   await page.evaluate(() => { globalThis.window.print = () => { globalThis.document.body.dataset.printCalled = 'yes'; }; });
   await page.getByRole('button', { name: 'الفواتير' }).click();
   await expect(page.getByText('INV-2026-001')).toBeVisible();
-  await expect(page.getByText('أحمد علي')).toBeVisible();
+  await expect(page.getByText('أحمد علي').first()).toBeVisible();
   await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
   await expect(page.getByRole('heading', { name: 'INV-2026-001' })).toBeVisible();
   await expect(page.getByText('اشتراك شهري').first()).toBeVisible();
@@ -1584,7 +1584,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   await expect(page.getByText('5.00 EUR').first()).toBeVisible();
   await expect(page.getByText('30.00 USD')).toBeVisible();
   await expect(page.getByText('EUR', { exact: true }).last()).toBeVisible();
-  await expect(page.getByText('أحمد علي')).toBeVisible();
+  await expect(page.getByText('أحمد علي').first()).toBeVisible();
   await page.getByLabel('من تاريخ').fill('2026-12-01');
   await page.getByLabel('إلى تاريخ').fill('2026-12-08');
   await expect.poll(() => queries.some((item) => item.path === '/reports/summary' && item.query.includes('from=2026-12-01') && item.query.includes('to=2026-12-08') && item.query.includes('branchId=branch-1'))).toBe(true);

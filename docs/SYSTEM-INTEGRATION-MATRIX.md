@@ -140,13 +140,13 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 
 ## 6. Events, queues and notifications
 
-**Current state:** no transactional outbox, domain-event catalog, event dispatcher, BullMQ worker or production notification provider is wired in `src/domain.modules.ts`.
+**Current state:** PostgreSQL outbox/inbox persistence, the versioned event catalog, transactional producers and `OutboxService` claim/ack/retry/replay primitives are implemented. `OutboxService` is registered through the global `AuditModule` and is used by transaction-owning domain services. A supervised dispatcher, BullMQ/Redis worker, production notification provider and external consumers are not enabled.
 
 Therefore:
-- Do not describe a database mutation as an event delivered to another service.
+- Treat an outbox row as a durable event awaiting delivery, not as proof that another service received it.
 - Do not promise email/SMS/WhatsApp delivery from the current system.
 - OTP sender is an adapter selected by configuration (memory/log/disabled); production delivery is a release dependency, not verified by the API route.
-- When EVT-001/EVT-002 is implemented, events must be emitted transactionally with source writes through an outbox; consumers must be idempotent and delivery status observable.
+- Any future dispatcher/consumer must preserve source-transaction atomicity, consumer idempotency, bounded retry, aggregate ordering and observable delivery status.
 - Notification delivery must never be treated as proof of payment or access authorization.
 
 ## 7. External runtime integration and deployment

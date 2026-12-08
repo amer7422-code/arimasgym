@@ -71,7 +71,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. The following producer contracts are now appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, invoice issued, credit note issued, cash session closed and access decision recorded. Automatic allocation releases performed during credit-note processing still need their own allocation-level event/audit integration. No events are externally dispatched or delivered. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. The following producer contracts are appended transactionally to the outbox: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, all four subscription lifecycle events, payment collected/refunded, explicit payment allocation create/reversal, automatic payment allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -107,6 +107,7 @@ The following contracts describe approved event shapes. The following producer c
 | finance.payment.refunded | FinanceService refund + reversing journal + audit | payment | refundPaymentId, originalPaymentId, memberId, branchId, amount, currency | Receipt delivery, reconciliation | eventId; per-original-payment sequence (enabled) |
 | finance.payment.allocation_created | InvoicesService allocation + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence (enabled for explicit allocation flow) |
 | finance.payment.allocation_reversed | InvoicesService explicit allocation reversal + audit | payment | allocationId, paymentId, invoiceId, amount, currency | Invoice projection, member statement | eventId; per-payment sequence (enabled for explicit reversal flow) |
+| finance.payment.allocation_released | InvoicesService credit-note allocation release + audit | payment | allocationId, paymentId, invoiceId, creditNoteId, releasedAmount, currency | Invoice projection, member statement, reconciliation | eventId; per-payment sequence |
 | finance.invoice.issued | InvoicesService immutable invoice + journal + audit | invoice | invoiceId, invoiceNo, memberId, branchId, total, currency | Invoice delivery, reporting | eventId; per-invoice sequence (enabled) |
 | finance.credit_note.issued | InvoicesService credit note + reversing journal + audit | credit_note | creditNoteId, invoiceId, total, currency | Invoice delivery, reconciliation | eventId; per-credit-note sequence (enabled) |
 | operations.access_decision.recorded | AttendanceService persisted AccessDecision | access_decision | decisionId, branchId, memberId, subscriptionId, result, reason, method | Occupancy/device projection, access analytics | eventId; per-decision sequence (enabled); do not retry an access decision itself |
@@ -134,6 +135,6 @@ The following contracts describe approved event shapes. The following producer c
 
 ## 7. Proposed event taxonomy — PARTIALLY PERSISTED; NOT EXTERNALLY PUBLISHED
 
-Names and consumers above are contracts; only the three member lifecycle events listed above are currently persisted to the outbox. Nothing is externally published or delivered. No consumer may depend on other contracts until their producers, schema tests and delivery path are implemented and CI validates them.
+Names and consumers above are contracts. Producer transactions listed in section 6 are persisted to the outbox and covered by domain acceptance tests; this does not mean they are externally published or delivered. No consumer may depend on an event until its consumer contract and delivery path are implemented and CI validates them.
 
 | Subscriptions | `PLAN_BRANCH_PRICE_SET` (before/after), `PLAN_BRANCH_PRICE_REMOVED` | plan | F-53 branch list prices |

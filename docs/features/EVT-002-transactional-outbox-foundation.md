@@ -10,7 +10,7 @@
 - Append requires the source Prisma transaction and allocates aggregate versions under a transaction-scoped advisory lock.
 - Worker primitives: bounded batch claim with `FOR UPDATE SKIP LOCKED`, persisted lease expiry, stale-lease fencing, strict per-aggregate dispatch ordering, bounded retry with jitter, dead-letter and event-ID-preserving replay.
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
-- Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, invoice issued, credit note issued, cash session closed and access decision recorded.
+- Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, all three member lifecycle events, `crm.lead.converted`, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, automatic allocation release during credit-note processing, invoice issued, credit note issued, cash session closed and access decision recorded.
 - Payload validation rejects credential and direct-contact/identity fields. Payloads contain IDs and transition metadata only.
 
 ## Guarantees and boundaries
@@ -24,12 +24,11 @@
 
 ## Remaining gates
 
-1. Complete remaining organization events and emit allocation-level events for automatic allocation releases performed during credit-note processing.
+1. Complete remaining organization event producers and their transaction-level acceptance tests.
 2. Implement a supervised dispatcher process with graceful shutdown, bounded concurrency, per-aggregate ordering policy, health checks and operational metrics/alerts.
 3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
 4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.
 5. Define retention/cleanup and production runbook.
-6. Add PostgreSQL integration tests for transaction rollback, concurrent claims, lease expiry/reclaim, retry exhaustion, replay and consumer deduplication; add producer assertions for every event family.
-7. PostgreSQL acceptance tests cover source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, consumer deduplication, retry exhaustion to `DEAD_LETTER`, blocking later events in the same aggregate, one-time replay, and aggregate unblocking after successful delivery.
+6. PostgreSQL integration coverage exercises source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, retry exhaustion, dead-letter blocking/replay and consumer deduplication. Domain E2E assertions now cover all producer event types in section 6; extend rollback/failure-path coverage when new producers are added.
 
 Until those gates pass, this foundation is not a production notification or automation delivery service.

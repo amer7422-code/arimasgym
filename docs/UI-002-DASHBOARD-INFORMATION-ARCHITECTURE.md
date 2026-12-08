@@ -3,7 +3,7 @@
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
 **Baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
-**Status:** Architecture decision remains the approved target; React migration is now implemented in parallel at `/admin-v2/` (UI-04/05 merged; UI-06..UI-12 in stacked Draft PRs #107..#114). `main` and production `/admin/` remain unchanged until owner-approved cutover.  
+**Status:** Domain-oriented architecture remains the approved target. The React console became canonical at `/admin/` when PR #119 merged on 2026-12-08; `/admin-v2/` is now a compatibility redirect. This document's earlier pre-cutover baseline and migration steps are historical unless explicitly updated below.  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.
 
@@ -19,35 +19,34 @@ The target experience follows:
 
 The dashboard must remain one coherent application over the existing NestJS API. The frontend must not duplicate business rules, money calculations, membership state, branch authorization, or access decisions.
 
-The target frontend direction remains React + TypeScript + Vite + Tailwind, with a gradual migration from the current console. The existing /admin/ application remains operational until feature parity, security, accessibility, responsive, browser, and rollback acceptance gates pass. The separate /admin-v2/ preview/output boundary from FRONTEND-DESIGN-SYSTEM.md must be preserved.
+The React + TypeScript + Vite + Tailwind migration has since been cut over: React is canonical at `/admin/`, while `/admin-v2/` redirects to it (PR #119). The legacy plain-JavaScript console was removed after owner authorization. Preserve the existing feature, role, branch, security, accessibility, responsive, browser and rollback gates for all subsequent changes.
 
-## 1.1 Delivery status update — 2026-12-08
+## 1.1 Current delivery status — 2026-12-09
 
-The original baseline audit below remains a historical description of the audited `main` commit. The implementation has since advanced on the isolated React branch:
+The post-cutover mainline is materially newer than the historical baseline below:
 
-- UI-04 Reception is merged and deployed in PR #96.
-- Member, subscription and payment workflows are merged in PRs #100 and #103.
-- PR #107 proposes retiring the legacy Members tab only after its React replacement is available; it remains Draft.
-- UI-06 Leads (#108), UI-07 Cash (#109), UI-08 Invoices (#110), UI-09 Audit (#111), UI-10 Reports (#112), UI-11 Import (#113) and UI-12 Administration (#114) are implemented in stacked Draft PRs.
-- Current UI-12 branch head passed full CI run **611**, including 64 Playwright browser tests, all six staff-role navigation permission sets, branch-manager administration grant-limit checks, lead conversion gating without `member.write` and branch-switch stale-response regressions.
-- The React shell supports Arabic RTL and English LTR switching, but full accessibility, translation, viewport and role-state acceptance remains part of the cutover gate.
-- All remaining migration PRs are unmerged; no legacy workflow has been removed from production and no deployment/cutover is authorized.
+- PR #119 merged on 2026-12-08: React is now the canonical staff console at `/admin/`; `/admin-v2/` redirects to `/admin/`; the legacy plain-JavaScript source was removed.
+- The current `frontend/src/App.tsx` composes the dashboard overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration feature workspaces.
+- UI-13 dashboard overview and UI-14 member activity timeline were marked superseded into the merged UI release (PR #118); their standalone feature docs must not continue to say pending.
+- Current shell still has a flat permission-filtered navigation list and local `activeSection` state. Grouped domain navigation and URL-addressable workspaces remain future work.
+- PR #138 (NOT-001A) and PR #139 (NOT-001B) remain open Drafts; the notification schema/API is not part of current main and there is no inbox UI in the current shell.
+- Classes/scheduling, training/PT, retail/POS/inventory, HR, global search and production AI remain planned unless independently proven by current backend/API/UI evidence.
 
-## 2. Verified baseline
+## 2. Historical verified baseline (pre-React cutover)
 
-### 2.1 Repository and runtime
+### 2.1 Repository and runtime at the historical baseline
 
 - Repository: amer7422-code/arimasgym.
 - Default branch: main.
 - Audited commit: 0d97762c82b267ed5856670967ef17124a99d8d9.
-- Current staff UI: admin/index.html, admin/app.js, admin/styles.css.
-- Current UI is plain browser JavaScript, same-origin with the NestJS API.
-- Root package is the NestJS/API package; main does not contain a React/Vite frontend workspace.
-- Current UI is Arabic RTL.
+- At this historical baseline, the staff UI was admin/index.html, admin/app.js, admin/styles.css.
+- At this historical baseline, the UI was plain browser JavaScript, same-origin with the NestJS API.
+- At this historical baseline, main did not contain a React/Vite frontend workspace.
+- At this historical baseline, the current UI was Arabic RTL.
 - Branch selection is part of the current application state; available tabs are filtered using the authenticated staff context and selected-branch permissions.
 - The current app chooses the first permitted tab as its landing view. There is no dedicated owner/manager overview dashboard screen in the current tab registry.
 
-### 2.2 Existing navigation and screens
+### 2.2 Historical navigation and screens before React cutover
 
 The current TABS registry in admin/app.js defines nine top-level tabs:
 
@@ -72,11 +71,11 @@ Additional verified details:
 - The current Reports view contains the trial-balance capability; it is not a separate top-level tab.
 - The existing screen and action catalogs are more detailed than this summary and remain the source for individual current controls and endpoint mappings.
 
-### 2.3 Verified CI
+### 2.3 Historical CI evidence
 
 GitHub Actions run 47862772816 for the audited main commit completed with conclusion success. This confirms that run's configured CI checks passed; it does not prove production deployment health or exhaustive user acceptance.
 
-### 2.4 Known current-state limitations
+### 2.4 Known limitations at the historical baseline
 
 1. No dedicated role-aware home dashboard; first permitted tab is used.
 2. Navigation is a flat tab strip, not a grouped/collapsible domain sidebar.
@@ -321,7 +320,7 @@ Rules:
 - Do not render untrusted API text as HTML.
 - No API endpoint may be invented solely to satisfy a screen.
 - Do not add a second copy of member, subscription, payment or branch state as a separate source of truth.
-- Keep the legacy /admin/ intact while building and testing /admin-v2/.
+- Historical migration instruction superseded by PR #119: React is now canonical at `/admin/`; `/admin-v2/` redirects to it.
 - Do not perform route cutover until feature parity and rollback acceptance.
 
 ## 9. Delivery sequence
@@ -331,7 +330,7 @@ Rules:
 | UI-00 | Current-state audit | This baseline and evidence map | Main paths, screens, permissions, docs and known gaps recorded |
 | UI-01 | Information architecture approval | Navigation tree, role workspaces, current-to-target mapping | Owner accepts labels/grouping and scope |
 | UI-02 | Design system reconciliation | Tokens, RTL/LTR, component contracts and responsive rules | No conflict with existing design-system decision |
-| UI-03 | React foundation | frontend package, Vite, TS, Tailwind, test setup, /admin-v2/ preview | Reproducible install, typecheck, build, smoke route; legacy unaffected |
+| UI-03 | React foundation | frontend package, Vite, TS, Tailwind, test setup | Merged; React is served at canonical `/admin/` after PR #119 |
 | UI-04 | App shell | Auth adapter, sidebar, topbar, branch switcher, route permission visibility | Branch and permission regression tests pass |
 | UI-05 | Home dashboard | Role-aware overview using existing report contracts only | Currency and branch-scope correctness verified |
 | UI-06 | Core experience migration | Reception, members, leads, subscriptions | Browser and API regression parity |
@@ -390,7 +389,7 @@ This sequence is dependency-aware, not a commitment to build all planned domains
 The audit found existing dashboard documentation and frontend work on branches. They must not be blindly merged or cherry-picked:
 
 - docs/DASHBOARD-SCREEN-MAP.md and docs/ADMIN-ACTION-CATALOG.md already document current screens and actions; their content is useful, but their baseline headers are older than the audited main commit.
-- docs/FRONTEND-DESIGN-SYSTEM.md already records React + TypeScript + Vite + Tailwind as the approved direction, and explicitly requires gradual migration and /admin-v2/ isolation.
+- docs/FRONTEND-DESIGN-SYSTEM.md records the original isolated React migration plan; its route/legacy-fallback statements are superseded by the PR #119 cutover and should be read with the 2026-12-09 current-state addendum.
 - execution/frontend-react-foundation-2026-12-05 is 58 commits ahead and 176 behind main, with changes beyond frontend foundation including backend and documentation changes. Do not merge or cherry-pick it as a unit.
 - execution/ui-001-admin-console-2026-12-05 is 10 commits ahead and 160 behind main. Reconcile individual changes only if still missing and independently verified.
 - docs/ui-001-retry-coverage-reconciliation-2026-12-07 is 2 commits ahead and 10 behind main. Its changes touch existing screen-map/backlog docs; reconcile against current main before reuse.
@@ -424,7 +423,7 @@ These details do not block the information architecture and will be resolved dur
 - Home is the default for OWNER and BRANCH_MANAGER; reception/KIOSK roles may land directly in Reception when the server-authorized workspace requires it.
 - OWNER overview defaults to a consolidated view only where the backend supplies correctly scoped, currency-safe aggregates; otherwise it opens on the selected branch.
 - Finance is one grouped navigation domain with separate Cash, Payments and Invoices destinations.
-- The first React migration slice is App Shell + login/branch-selection flow + role-aware Home shell, followed by Reception parity. Backend contracts remain unchanged unless a separately approved feature requires them.
+- The App Shell, authentication/branch-selection flow, role-aware overview and operational workspaces are now present in the React console. Subsequent UI work should focus on grouped domain navigation, stable URL routes, shared page patterns and verified missing workflows; backend contracts remain authoritative.
 - Brand typography and color tokens must be reconciled with approved ARIMAS assets before visual polish.
 
 ## 13. Audit and implementation verdict

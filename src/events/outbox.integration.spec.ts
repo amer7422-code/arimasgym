@@ -134,4 +134,47 @@ describe('OutboxService PostgreSQL acceptance', () => {
 
     await expect(prisma.outboxEvent.count({ where: { aggregateId } })).resolves.toBe(0);
   });
+  it('exhausts retries into dead letter, blocks later aggregate events, and replays safely', async () => {
+    const aggregateId = randomUUID();
+    const first = await createEvent(aggregateId, 1);
+    const second = await createEvent(aggregateId, 2);
+
+    for (let attempt = 1; attempt <= 8; attempt += 1) {
+      const claims = await outbox.claimBatch('retry-exhaustion-worker', 100, 60);
+      const claim = claims.find((item) => item.id === first.id);
+      expect(claim?.id).toBe(first.id);
+      if (!claim) throw new Error('Expected retry event to be claimed');
+
+      const result = await outbox.markFailed(first.id, claim.leaseToken, new Error('provider unavailable'));
+      expect(result).toBe(attempt === 8 ? 'DEAD_LETTER' : 'PENDING');
+
+      if (attempt < 8) {
+        await prisma.outboxEvent.update({
+          where: { id: first.id },
+          data: { availableAt: new Date(Date.now() - 1_000) },
+        });
+      }
+    }
+
+    const deadLetter = await prisma.outboxEvent.findUniqueOrThrow({ where: { id: first.id } });
+    expect(deadLetter.status).toBe('DEAD_LETTER');
+    expect(deadLetter.attempts).toBe(8);
+
+    const whileDeadLettered = await outbox.claimBatch('blocked-aggregate-worker', 100, 60);
+    expect(whileDeadLettered.map((item) => item.id)).not.toContain(second.id);
+
+    await expect(outbox.replayDeadLetter(first.id)).resolves.toBe(true);
+    await expect(outbox.replayDeadLetter(first.id)).resolves.toBe(false);
+
+    const replayClaims = await outbox.claimBatch('replay-worker', 100, 60);
+    const replayClaim = replayClaims.find((item) => item.id === first.id);
+    expect(replayClaim?.id).toBe(first.id);
+    if (!replayClaim) throw new Error('Expected replayed event to be claimable');
+    expect(replayClaim.attempts).toBe(1);
+    await expect(outbox.markDelivered(first.id, replayClaim.leaseToken)).resolves.toBe(true);
+
+    const afterReplay = await outbox.claimBatch('after-replay-worker', 100, 60);
+    expect(afterReplay.map((item) => item.id)).toContain(second.id);
+  });
+
 });

@@ -38,7 +38,11 @@ jobs:
       - run: npm ci --prefix frontend
       - run: npm run typecheck --prefix frontend
       - run: npm run test --prefix frontend
+      # The job runs with NODE_ENV=test; without this override Vite builds React in development
+      # mode, so StrictMode double-runs effects and the browser tests do not exercise the shipped bundle.
       - run: npm run build --prefix frontend
+        env:
+          NODE_ENV: production
       - run: npx prisma validate
       - name: Apply migrations to an empty PostgreSQL 18
         run: npx prisma migrate deploy

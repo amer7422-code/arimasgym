@@ -2008,8 +2008,7 @@ test('branch manager sees only the administration sections granted to the role',
   expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
   await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
-  expect(requests.length).toBeGreaterThan(0);
-  expect(requests.every((item) => item.method === 'GET' && item.path === '/staff')).toBe(true);
+  expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);
 });
 
 

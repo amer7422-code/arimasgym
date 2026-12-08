@@ -1,6 +1,5 @@
 import { NotificationConsumerService } from './notification-consumer.service';
 import type { OutboxService } from '../events/outbox.service';
-import type { PrismaService } from '../prisma/prisma.service';
 
 const eventId = '10000000-0000-4000-8000-000000000001';
 const memberId = '20000000-0000-4000-8000-000000000002';
@@ -19,7 +18,7 @@ function setup(event: Record<string, unknown>, member: Record<string, unknown> |
   const processOnce = jest.fn(async (_name: string, _id: string, handler: (client: never) => Promise<unknown>) => ({
     duplicate: false, result: await handler(tx as never),
   }));
-  const service = new NotificationConsumerService({} as PrismaService, { processOnce } as unknown as OutboxService);
+  const service = new NotificationConsumerService({ processOnce } as unknown as OutboxService);
   return { service, processOnce, create, tx };
 }
 

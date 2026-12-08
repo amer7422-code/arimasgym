@@ -1430,16 +1430,19 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await expect(page.getByText('R-1001', { exact: false }).last()).toBeVisible();
   await page.getByRole('button', { name: 'تخصيص الدفعة' }).click();
   await expect(page.getByText('INV-1 · 500.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تخصيص الدفعة.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
   await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
+  await expect(page.getByText('تم فك التخصيص.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
 
   await page.getByLabel('مبلغ الاسترداد').fill('100.00');
   await page.getByLabel('سبب الاسترداد').fill('طلب العميل');
   await page.getByRole('button', { name: 'تسجيل الاسترداد' }).click();
   await expect(page.getByText('RF-1 — 100.00 SDG')).toBeVisible();
+  await expect(page.getByText('تم تسجيل الاسترداد.')).toBeVisible();
   expect(requests.find((item) => item.path === '/payments/payment-1/refund').body).toEqual({ amount: '100.00', reason: 'طلب العميل' });
 });
 
@@ -1453,7 +1456,6 @@ test('React cash navigation stays hidden without cash or payment read permission
   await login(page);
   await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
 });
-
 
 test('React invoices workspace lists, inspects and prints immutable issued invoices', async ({ page }) => {
   await mockApi(page, {

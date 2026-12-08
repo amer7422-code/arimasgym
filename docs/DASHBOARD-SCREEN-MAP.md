@@ -1,34 +1,34 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
-**Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
-**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental and tracked by UI-04 through UI-12.
+**Baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (audited 2026-12-09)  
+**Canonical runtime:** React + TypeScript + Vite + Tailwind at `/admin/` (PR #119 merged 2026-12-08); `/admin-v2/` is a compatibility redirect to `/admin/`. The legacy plain-JavaScript console was removed.  
+**Migration status:** React feature workspaces are part of the current canonical `/admin/` console. The legacy fallback no longer exists as a parallel runtime.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
 |---|---|---|---|---|---|
 | ADM-LOGIN | Staff login | Public login route; authenticated staff audience | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/logout` | Sign in, refresh session, logout (local logout completes even if network is down) | Implemented |
 | ADM-RECEPTION | Reception / check-in | `checkin.record` | `GET /check-ins?branchId=...`, `POST /check-ins` | Scan/type member number or QR, record access decision, refresh today's list | Implemented |
-| ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | React workflows merged in PRs #100 and #103; legacy Members tab retirement remains Draft PR #107. Production legacy tab remains active |
-| ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | React UI-06 in Draft PR #108; CI run 518 passed. Legacy remains active |
-| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation, refund payment | React UI-07 in Draft PR #109; CI run 544 passed. Legacy remains active |
-| ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active; invoice issue/credit-note issue remain unavailable without backend write contracts |
-| ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | React UI-09 in Draft PR #111; CI run 563 passed. Legacy remains active |
-| ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=7&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | Date-range summary, expiring subscriptions, debtors and per-currency trial balance; financial values remain separated by currency | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
-| ADM-IMPORT | Member import | `import.run` | `POST /imports/members` | CSV upload/paste, branch ID and dry-run flag; exact-content successful dry-run required before commit; server revalidates atomically | React UI-11 in Draft PR #113; CI run 572 passed. Legacy remains active |
-| ADM-ADMIN | Administration | `branch.manage`, `plan.manage`, `staff.manage` by action | Branch, schedule/closure, plan/branch-price and staff management APIs | Branch create/edit, hours/closures, plans/prices, staff profiles/assignments/status/password; owner/manager authority and confirmations enforced by server | React UI-12 in Draft PR #114; CI run 611 passed. Legacy remains active |
+| ADM-MEMBERS | Members | `member.read`; edit/transfer require `member.write` | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Branch-scoped search, server pagination, create, view, edit, transfer with confirmation, currency-labelled statement, sell subscription, collect payment | React Members workflow is present in the canonical `/admin/` console; the legacy console was removed by PR #119. |
+| ADM-LEADS | Leads | `lead.manage`; conversion also requires `member.write` | `GET /leads?branchId=`, `POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | Create, follow up, update status, convert to member | React UI-06 is present in the current canonical `/admin/` console. |
+| ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation, refund payment | React UI-07 is present in the current canonical `/admin/` console. |
+| ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | React UI-08 is present in the current canonical `/admin/` console; invoice issue/credit-note issue remain unavailable without backend write contracts. |
+| ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | React UI-09 is present in the current canonical `/admin/` console. |
+| ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=7&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | Date-range summary, expiring subscriptions, debtors and per-currency trial balance; financial values remain separated by currency | React UI-10 is present in the current canonical `/admin/` console. |
+| ADM-IMPORT | Member import | `import.run` | `POST /imports/members` | CSV upload/paste, branch ID and dry-run flag; exact-content successful dry-run required before commit; server revalidates atomically | React UI-11 is present in the current canonical `/admin/` console. |
+| ADM-ADMIN | Administration | `branch.manage`, `plan.manage`, `staff.manage` by action | Branch, schedule/closure, plan/branch-price and staff management APIs | Branch create/edit, hours/closures, plans/prices, staff profiles/assignments/status/password; owner/manager authority and confirmations enforced by server | React UI-12 is present in the current canonical `/admin/` console. |
 undefined
 
 ## React migration status
 
 - UI-04 Reception: React workspace merged and deployed in PR #96.
-- UI-05 Members, subscription lifecycle and payment collection: React workflows merged in PRs #100 and #103. The legacy Members tab retirement is still Draft PR #107; production fallback remains active.
-- UI-06 Leads: Draft PR #108; CI run 518 passed. Legacy tab remains active.
-- UI-07 Cash & payments: Draft PR #109; CI run 544 passed. Legacy tab remains active.
-- UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active; invoice issuance and credit-note issuance are not exposed without approved backend write contracts.
-- UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
-- UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
-- UI-11 Member import: Draft PR #113; CI run 572 passed. Legacy tab remains active.
-- UI-12 Administration: Draft PR #114; CI run 594 passed. Legacy administration tab remains active.
+- UI-05 Members, subscription lifecycle and payment collection: React workflows are present in the canonical `/admin/` console; the legacy console was removed by PR #119.
+- UI-06 Leads: React workspace is present in the canonical `/admin/` console.
+- UI-07 Cash & payments: React workspace is present in the canonical `/admin/` console.
+- UI-08 Invoices: React workspace is present in the canonical `/admin/` console; invoice issuance and credit-note issuance are not exposed without approved backend write contracts.
+- UI-09 Audit log: React workspace is present in the canonical `/admin/` console.
+- UI-10 Reports: React workspace is present in the canonical `/admin/` console.
+- UI-11 Member import: React workspace is present in the canonical `/admin/` console.
+- UI-12 Administration: React workspace is present in the canonical `/admin/` console.
 - All migration PRs remain Draft. No legacy screen has been removed from production. Cutover requires full CI, permission/branch regression, browser coverage and explicit approval.
 
 ## Pagination contract

@@ -30,6 +30,6 @@
 4. Add authorized operator APIs and audit trails for dead-letter inspection/replay.
 5. Define retention/cleanup and production runbook.
 6. Add PostgreSQL integration tests for transaction rollback, concurrent claims, lease expiry/reclaim, retry exhaustion, replay and consumer deduplication; add producer assertions for every event family.
-7. PostgreSQL acceptance tests now cover source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, and consumer deduplication.
+7. PostgreSQL acceptance tests cover source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, consumer deduplication, retry exhaustion to `DEAD_LETTER`, blocking later events in the same aggregate, one-time replay, and aggregate unblocking after successful delivery.
 
 Until those gates pass, this foundation is not a production notification or automation delivery service.

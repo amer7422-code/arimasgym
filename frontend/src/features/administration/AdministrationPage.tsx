@@ -93,6 +93,7 @@ export default function AdministrationPage({ isArabic }: Props) {
     activeBranch.current = branchId;
     requestVersion.current += 1;
     setExpandedBranch(null); setSchedule(null); setBranchEditor(null); setExpandedStaff(null);
+    setCreateBranchId(branchId ?? ''); setAssignmentDrafts([]); setTemporaryPassword('');
     void load();
     return () => { requestVersion.current += 1; };
   }, [branchId, load]);

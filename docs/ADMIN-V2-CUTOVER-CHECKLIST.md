@@ -32,9 +32,10 @@ The React replacements above use the existing backend APIs. They do not create a
 - [x] Backend lint, typecheck, build, unit tests and E2E pass in stacked UI-12 CI.
 - [x] Prisma schema validation, empty-database migration checks and schema/migration consistency pass.
 - [x] OpenAPI route and authorization metadata checks pass.
-- [x] Playwright dashboard suite passes **63/63** in CI run 604.
+- [x] Playwright dashboard suite passes **64/64** in CI run 611.
 - [x] Navigation visibility is tested for all six fixed staff roles: OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER and KIOSK.
 - [x] Branch-manager administration test verifies that only Staff & access is exposed and only RECEPTIONIST, TRAINER and KIOSK can be selected for assignment.
+- [x] Lead conversion is hidden without `member.write` while `lead.manage` still permits follow-up actions.
 - [x] Delayed responses from an old branch/record are ignored in Leads, Invoices, Reports, member statements and payment detail workflows.
 - [x] Arabic RTL and English LTR shell direction and desktop sidebar placement are tested; mobile navigation open/close is tested.
 - [x] Sensitive financial writes use server authority and idempotency keys where required; the browser does not calculate or post ledger decisions.

@@ -82,9 +82,9 @@ export class OutboxService {
       `WITH candidates AS (
         SELECT id FROM outbox_events
         WHERE (status = 'PENDING' AND available_at <= NOW())
-           OR (status = 'PROCESSING' AND locked_at < NOW() - ($2 * INTERVAL '1 second'))
+           OR (status = 'PROCESSING' AND attempts < 8 AND locked_at < NOW() - ($2 * INTERVAL '1 second'))
         ORDER BY available_at ASC, created_at ASC
-        FOR UPDATE SKIP LOCKED LIMIT $3
+        LIMIT $3 FOR UPDATE SKIP LOCKED
       )
       UPDATE outbox_events AS event
       SET status = 'PROCESSING', locked_at = NOW(), locked_by = $1, attempts = event.attempts + 1

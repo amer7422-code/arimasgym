@@ -2049,3 +2049,27 @@ test('domain navigation groups collapse and reveal only permitted workspace link
   await page.getByRole('button', { name: 'التقارير والتحليلات' }).click();
   await expect(page.getByRole('button', { name: 'التقارير', exact: true })).toHaveCount(0);
 });
+
+
+test('navigation hides empty domain groups for a kiosk role', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'kiosk-navigation',
+    fullName: 'جهاز الاستقبال',
+    phone: '+249922222222',
+    roles: ['KIOSK'],
+    permissions: ['checkin.record'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record'] }],
+  });
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'الاستقبال والحضور' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'إدارة النظام والرقابة' })).toHaveCount(0);
+});

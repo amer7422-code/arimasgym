@@ -1,6 +1,6 @@
 # UI-IA-01 — Grouped Domain Navigation
 
-**Status:** Implemented on isolated branch; CI and review pending.  
+**Status:** Implemented on isolated branch; full CI passed (28/28); final code review in progress.  
 **Target:** React staff console at `/admin/`.  
 **Baseline:** `main` after PR #119 (2026-12-09).
 
@@ -44,4 +44,5 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - [x] Group collapse/expand exposes `aria-expanded` and `aria-controls`.
 - [x] Workspace links remain independently permission-filtered.
 - [x] Browser tests cover collapse/expand, destination visibility, active-group auto-expansion and empty-group hiding for KIOSK.
-- [ ] Full CI and existing Playwright permission/branch/RTL/LTR regression pass on the PR head.
+- [x] Full CI passed on the PR head (28/28 steps; no failed steps).
+- [ ] Final review of RTL/LTR and mobile drawer behavior completed.

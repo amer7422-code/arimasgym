@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, Injectable, NotFoundException }
 import { Prisma, type Payment } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
@@ -43,6 +44,7 @@ export class FinanceService {
     private readonly ledger: LedgerService,
     private readonly invoices: InvoicesService,
     private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
   ) {}
 
   // ---------- Cash sessions (one open drawer per branch) ----------
@@ -105,6 +107,11 @@ export class FinanceService {
         { action: 'CASH_SESSION_CLOSED', entity: 'cash_session', entityId: id, branchId: session.branchId, data: { expected: fmt(expected), counted: fmt(counted), difference: fmt(difference) } },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: 'finance.cash_session.closed', aggregateType: 'cash_session', aggregateId: id,
+        branchId: session.branchId, currency: session.branch.currency,
+        payload: { cashSessionId: id, branchId: session.branchId, countedCash: fmt(counted), expectedCash: fmt(expected), difference: fmt(difference), currency: session.branch.currency },
+      });
       return this.sessionView(closed);
     });
   }
@@ -239,6 +246,11 @@ export class FinanceService {
         { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: branch.id, data: { amount: fmt(amount), method: dto.method, receiptNo: payment.receiptNo, invoiceId: targetInvoiceId ?? null } },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: 'finance.payment.collected', aggregateType: 'payment', aggregateId: payment.id,
+        branchId: branch.id, currency: branch.currency,
+        payload: { paymentId: payment.id, memberId: member.id, branchId: branch.id, amount: fmt(amount), currency: branch.currency, method: dto.method },
+      });
       return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
     });
   }
@@ -301,6 +313,11 @@ export class FinanceService {
         { action: 'PAYMENT_REFUNDED', entity: 'payment', entityId: refund.id, branchId: original.branchId, data: { of: original.id, amount: fmt(amount), reason: dto.reason } },
         tx,
       );
+      await this.outbox.append(tx, {
+        eventType: 'finance.payment.refunded', aggregateType: 'payment', aggregateId: original.id,
+        branchId: original.branchId, currency: original.currency,
+        payload: { refundPaymentId: refund.id, originalPaymentId: original.id, memberId: original.memberId, branchId: original.branchId, amount: fmt(amount), currency: original.currency },
+      });
       return { ...paymentView(refund), memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx)), memberBalanceCurrency: original.currency };
     });
   }

@@ -43,8 +43,6 @@
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
-| IMP-001 | Dry-run member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=true | Display preview/errors | Implemented |
-| IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
 | ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |
 | ADM-002 | Create branch | `branch.manage` (owner only) | `POST /branches` | code, name, timezone, currency | Refresh administration | Implemented |
 | ADM-012 | Edit branch details and activation | `branch.manage` (owner only) | `PATCH /branches/:id` | name, address, phone, isActive; currency/timezone remain immutable | Explicit confirmation before deactivation; refresh branch selector and administration | Implemented in main by PR #34 |
@@ -65,7 +63,8 @@
 - UI-08 Invoices: React list, detail and immutable print workflow in Draft PR #110; latest CI rerun pending. Legacy tab remains active; issuance/credit-note issuance remain unavailable without backend write contracts.
 - UI-09 Audit log: React read-only viewer in Draft PR #111; CI run 546 passed. Legacy tab remains active.
 - UI-10 Reports: React date-range reports and currency-separated financial displays in Draft PR #112; latest CI rerun pending.
-- UI-11 Import and UI-12 Administration remain tracked in downstream Draft PRs.
+- UI-11 Member import: React CSV upload/paste, dry-run, row errors and exact-content commit gate in Draft PR #113; latest CI pending.
+- UI-12 Administration remains tracked in a downstream Draft PR.
 - No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
 
 ## List pagination

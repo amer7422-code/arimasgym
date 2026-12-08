@@ -13,9 +13,13 @@
 | ADM-CASH | Cash & payments | `payment.collect`, `payment.refund`, `payment.allocate`, `cash.session` | `GET/POST /cash-sessions`, `POST /cash-sessions/:id/close`, `GET/POST /payments`, `GET /payments/:id`, `POST /payments/:id/refund`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | Open/close cash session, review paginated session history and close reconciliation, inspect receipt and active allocations, allocate same-member/same-currency credit, reverse an allocation, refund payment | React UI-07 implemented on `feat/ui-07-cash-workspace-2026-12-08` and proposed in Draft PR #109; legacy tab remains active |
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | React UI-08 in Draft PR #110; CI pending. Legacy remains active. Issue and credit-note issue remain unavailable because approved backend write contracts do not exist |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | React UI-09 in Draft PR #111; CI run 546 passed. Legacy remains active |
+undefined
 | ADM-ADMIN | Administration | `staff.manage`, `plan.manage`, `branch.manage` by action | `GET /branches`, `POST /branches`, `PATCH /branches/:id`, `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `GET/POST/PATCH /staff`, staff assignment/status/password routes | Create/edit branches, activate/deactivate, create/toggle plan, create/update/manage staff; edit multiple role/branch assignments; reset passwords with mandatory first-login change; role options respect owner/manager authority | Partial |
 
 ## React migration status
+
+- UI-11 Member import: React CSV upload, dry-run preview and exact-content commit gating are proposed in Draft PR #113. Legacy import tab remains active.
+
 
 - UI-10 Reports: React date-range reports and currency-separated financial displays are proposed in Draft PR #112. Legacy reports tab remains active.
 

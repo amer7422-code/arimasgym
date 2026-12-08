@@ -1,7 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { NotificationAudience, type NotificationCategory, type NotificationSeverity, type Prisma } from '@prisma/client';
 import { OutboxService } from '../events/outbox.service';
-import { PrismaService } from '../prisma/prisma.service';
 
 const CONSUMER_NAME = 'notification-inbox.v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -70,7 +69,7 @@ function requiredUuid(value: unknown, field: string): string {
 
 @Injectable()
 export class NotificationConsumerService {
-  constructor(private readonly prisma: PrismaService, private readonly outbox: OutboxService) {}
+  constructor(private readonly outbox: OutboxService) {}
 
   // Deliberately callable only by a future, separately approved dispatcher.
   // This service is registered for dependency injection but no worker invokes it in this phase.

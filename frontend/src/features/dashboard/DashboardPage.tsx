@@ -24,12 +24,13 @@ type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; t
 type Destination = 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 
-const today = () => new Date().toLocaleDateString('en-CA');
+const today = (timeZone?: string) => new Intl.DateTimeFormat('en-CA', timeZone ? { timeZone } : undefined).format(new Date());
 
 export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = auth.branches.find((item) => item.id === branchId);
+  const branchTimeZone = activeBranch?.timezone;
   const canViewReports = auth.hasPermission('report.view');
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
@@ -46,7 +47,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
-    const date = today();
+    const date = today(branchTimeZone);
     try {
       const result = await apiRequest<DashboardSummary>(`/reports/summary?from=${encodeURIComponent(date)}&to=${encodeURIComponent(date)}&branchId=${encodeURIComponent(branchId)}`);
       if (version === requestVersion.current) setSummary(result);
@@ -55,7 +56,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, [branchId, canViewReports, isArabic]);
+  }, [branchId, branchTimeZone, canViewReports, isArabic]);
 
   useEffect(() => {
     void loadSummary();
@@ -113,7 +114,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           <h1 className="mt-2 text-2xl font-black text-slate-950">{t.greeting}، {auth.user?.fullName || auth.user?.phone || ''}</h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><Building2 className="h-4 w-4" aria-hidden="true" />{activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today()}</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" / >{today(branchTimeZone)}</span>
       </header>
 
       <section className="space-y-4">

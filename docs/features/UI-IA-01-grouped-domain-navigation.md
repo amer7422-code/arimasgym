@@ -1,0 +1,47 @@
+# UI-IA-01 — Grouped Domain Navigation
+
+**Status:** Implemented on isolated branch; CI and review pending.  
+**Target:** React staff console at `/admin/`.  
+**Baseline:** `main` after PR #119 (2026-12-09).
+
+## Goal
+
+Replace the flat workspace list with a collapsible, permission-filtered navigation tree grouped by the employee's business domain, without changing existing feature ownership, API contracts, permissions or screen behavior.
+
+## Current groups
+
+| Group | Current destinations | Visibility rule |
+|---|---|---|
+| Overview | Overview | Always available after authentication |
+| Club management | Members, Leads, Import members | `member.read`, `lead.manage`, `import.run` independently |
+| Daily operations | Reception & attendance | `checkin.record` |
+| Finance | Cash & payments, Invoices | `cash.session` or `payment.collect`; `invoice.read` independently |
+| Reports & analytics | Reports | `report.view` |
+| System & governance | Audit log, Administration | `audit.read`; any of `branch.manage`, `plan.manage`, `staff.manage` for Administration |
+
+Only destinations with an implemented current workflow are rendered. Classes, training, retail, HR, notification center, AI and global search are not added as empty menu items.
+
+## Interaction and accessibility
+
+- Each group has an explicit expand/collapse button with `aria-expanded` and `aria-controls`.
+- All groups start expanded to preserve discoverability for existing users.
+- Group controls and destination buttons are keyboard reachable and retain visible focus styling.
+- Active destination retains `aria-current="page"` and the existing active navigation styling.
+- Mobile drawer behavior and current locale direction remain owned by the existing shell.
+- Group visibility is derived from the same authenticated permission context as before; the backend remains the authorization boundary.
+
+## Non-goals
+
+- No new route model, deep links, breadcrumbs or browser history behavior; these belong to UI-IA-02.
+- No new backend endpoint, permission, role or database model.
+- No changes to feature pages, API requests, financial logic or branch-scope enforcement.
+- No fabricated destinations for planned domains.
+
+## Acceptance
+
+- [x] Existing workspaces are grouped without removing or renaming their actions.
+- [x] Empty groups are hidden for roles with no permitted destinations.
+- [x] Group collapse/expand exposes `aria-expanded` and `aria-controls`.
+- [x] Workspace links remain independently permission-filtered.
+- [x] A browser test covers collapse/expand and destination visibility.
+- [ ] Full CI and existing Playwright permission/branch/RTL/LTR regression pass on the PR head.

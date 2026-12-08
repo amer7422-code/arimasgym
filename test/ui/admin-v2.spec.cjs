@@ -1590,3 +1590,55 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   await expect.poll(() => queries.some((item) => item.path === '/reports/summary' && item.query.includes('from=2026-12-01') && item.query.includes('to=2026-12-08') && item.query.includes('branchId=branch-1'))).toBe(true);
   expect(queries.every((item) => item.method === 'GET')).toBe(true);
 });
+
+test('React member import requires a successful dry run and commits the same validated CSV', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['import.run'],
+    branchPermissions: [{ branchId: null, permissions: ['import.run'] }],
+  });
+  const requests = [];
+  await page.route('**/imports/members', async (route) => {
+    const body = route.request().postDataJSON();
+    requests.push(body);
+    if (body.dryRun && body.csv.includes('BADPHONE')) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        dryRun: true, ok: false, imported: 0,
+        summary: { rows: 1, withSubscription: 0, openingBalanceTotal: '0.00' },
+        errors: [{ row: 1, field: 'phone', message: 'must be in international format' }],
+      }) });
+    }
+    if (body.dryRun) {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        dryRun: true, ok: true, imported: 0,
+        summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '1500.00' },
+        errors: [],
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      dryRun: false, ok: true, imported: 2,
+      summary: { rows: 2, withSubscription: 1, openingBalanceTotal: '1500.00' },
+      errors: [],
+    }) });
+  });
+
+  await login(page);
+  await page.getByRole('button', { name: 'استيراد الأعضاء' }).click();
+  const csvInput = page.getByLabel('محتوى CSV');
+  await csvInput.fill('full_name,phone\nاسم غير صالح,BADPHONE');
+  await page.getByRole('button', { name: 'فحص تجريبي' }).click();
+  await expect(page.getByText('أخطاء يجب إصلاحها')).toBeVisible();
+  await expect(page.getByText('must be in international format')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تأكيد الاستيراد' })).toBeDisabled();
+
+  const validCsv = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nأحمد علي,+249912345678,اشتراك شهري,2026-12-01,2026-12-30,1500.00\nسارة محمد,+249911122233,,,,';
+  await csvInput.fill(validCsv);
+  await page.getByRole('button', { name: 'فحص تجريبي' }).click();
+  await expect(page.getByRole('status').first()).toContainText('الفحص ناجح');
+  await expect(page.getByRole('button', { name: 'تأكيد الاستيراد' })).toBeEnabled();
+  await page.getByRole('button', { name: 'تأكيد الاستيراد' }).click();
+  await expect(page.getByRole('status').last()).toContainText('تم استيراد الأعضاء بنجاح');
+  expect(requests.map((item) => item.dryRun)).toEqual([true, true, false]);
+  expect(requests[1].csv).toBe(validCsv);
+  expect(requests[2]).toEqual({ branchId: 'branch-1', dryRun: false, csv: validCsv });
+});

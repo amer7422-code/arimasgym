@@ -33,6 +33,9 @@ const key = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.ran
 export default function CashPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const canSession = auth.hasPermission('cash.session');
   const canCollect = auth.hasPermission('payment.collect');
@@ -84,25 +87,35 @@ export default function CashPage({ isArabic }: Props) {
 
   const load = useCallback(async (p = 1, sp = 1) => {
     if (!branchId) return;
+    const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
       const jobs: Promise<unknown>[] = [];
       if (canSession) {
-        jobs.push(apiRequest<Page<CashSession>>(`/cash-sessions?branchId=${encodeURIComponent(branchId)}&open=true&page=1&pageSize=1`)
-          .then((result) => setSession(result.items[0] ?? null)));
-        jobs.push(apiRequest<Page<CashSession>>(`/cash-sessions?branchId=${encodeURIComponent(branchId)}&page=${sp}&pageSize=20`)
-          .then(setSessions));
+        jobs.push(apiRequest<Page<CashSession>>(`/cash-sessions?branchId=${encodeURIComponent(branchId)}&open=true&page=1&pageSize=1`));
+        jobs.push(apiRequest<Page<CashSession>>(`/cash-sessions?branchId=${encodeURIComponent(branchId)}&page=${sp}&pageSize=20`));
       }
-      if (canCollect) jobs.push(apiRequest<Page<Payment>>(`/payments?branchId=${encodeURIComponent(branchId)}&from=${today()}&to=${today()}&page=${p}&pageSize=20`)
-        .then(setPayments));
-      await Promise.all(jobs);
+      if (canCollect) jobs.push(apiRequest<Page<Payment>>(`/payments?branchId=${encodeURIComponent(branchId)}&from=${today()}&to=${today()}&page=${p}&pageSize=20`));
+      const results = await Promise.all(jobs);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
+      let index = 0;
+      if (canSession) {
+        const openPage = results[index++] as Page<CashSession>;
+        const historyPage = results[index++] as Page<CashSession>;
+        setSession(openPage.items[0] ?? null);
+        setSessions(historyPage);
+      }
+      if (canCollect) setPayments(results[index] as Page<Payment>);
       setPaymentPage(p); setSessionPage(sp);
     } catch (e) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الصندوق.' : 'Could not load cash data.'));
-    } finally { setLoading(false); }
+    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, canSession, canCollect, isArabic]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    requestVersion.current += 1;
     setSession(null); setSessions(null); setPayments(null); setDetail(null);
     void load(1, 1);
   }, [branchId, load]);

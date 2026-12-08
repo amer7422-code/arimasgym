@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import {
+  Activity,
   BarChart3,
   FileText,
   FileUp,

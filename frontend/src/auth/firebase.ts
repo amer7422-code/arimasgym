@@ -6,8 +6,12 @@
 //
 // Nothing imports this module yet, so the production bundle does not load Firebase. Wiring it into a
 // sign-in screen waits for the FB-001 spec approval (account linking, CSP and COOP changes).
-import { initializeApp, getApps, type FirebaseApp, type FirebaseOptions } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, type Auth } from 'firebase/auth';
+//
+// We depend on @firebase/app and @firebase/auth (the modules the `firebase` package re-exports) rather than
+// `firebase` itself: the umbrella package also installs Firestore, which pins a vulnerable @grpc/grpc-js and
+// fails the CI dependency audit. Keep both versions in step with one `firebase` release.
+import { initializeApp, getApps, type FirebaseApp, type FirebaseOptions } from '@firebase/app';
+import { getAuth, GoogleAuthProvider, type Auth } from '@firebase/auth';
 
 export const firebaseConfig: FirebaseOptions = {
   apiKey: "AIzaSyDMkzg8WPuoAmQ4i7DKeDmMhoBhlpFex44",

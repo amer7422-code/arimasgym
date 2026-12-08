@@ -20,8 +20,13 @@
 | Android app | «ARIMAS GYM Android», `1:1025143007691:android:32099b090a46508ccb6e4e`, package `com.arimasgym.app` |
 | iOS app | «ARIMAS GYM iOS», `1:1025143007691:ios:7fefd062df5fe475cb6e4e`, bundle `com.arimasgym.app` |
 | Sign-in providers | Email/password and Google, enabled with `firebase deploy --only auth` from `firebase.json` |
-| Web SDK | `firebase@13.4.0` in `frontend/`; `frontend/src/auth/firebase.ts` creates Auth on first use. Nothing imports it yet, so the production bundle does not contain Firebase. |
+| Web SDK | `@firebase/app@0.16.7` and `@firebase/auth@1.13.11` in `frontend/` (the versions `firebase@13.4.0` ships); `frontend/src/auth/firebase.ts` creates Auth on first use. Nothing imports it yet, so the production bundle does not contain Firebase. |
 | Mobile config | `mobile/firebase/android/google-services.json`, `mobile/firebase/ios/GoogleService-Info.plist` |
+
+Why not the `firebase` package: it also installs Firestore, which pins `@grpc/grpc-js ~1.9.0`. That version has
+two advisories fixed in 1.13.6 (GHSA-m9gg-hp2v-232j, high; GHSA-f596-whhp-79r4, low), so `npm audit --audit-level=moderate`
+fails in CI. Auth does not need Firestore. If Firestore comes into scope later, recheck whether a `firebase` release
+has moved to a fixed grpc-js before adding it; do not override the pin or weaken the audit step.
 
 The Firebase web config and the mobile config files identify the project; they are not secrets. Protection comes
 from the authorized-domain list, API key restrictions and server-side ID token verification below.

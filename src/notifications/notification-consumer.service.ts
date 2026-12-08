@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { NotificationAudience, NotificationCategory, NotificationSeverity, Prisma } from '@prisma/client';
+import { NotificationAudience, type NotificationCategory, type NotificationSeverity, type Prisma } from '@prisma/client';
 import { OutboxService } from '../events/outbox.service';
 import { PrismaService } from '../prisma/prisma.service';
 

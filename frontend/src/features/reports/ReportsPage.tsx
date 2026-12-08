@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertCircle, BarChart3, LoaderCircle, RefreshCw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -30,6 +30,9 @@ const collectionValues = (values: Record<string, CurrencyBucket> | undefined) =>
 export default function ReportsPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const activeBranch = useRef(branchId);
+  activeBranch.current = branchId;
+  const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [from, setFrom] = useState(initialDate);
   const [to, setTo] = useState(initialDate);
@@ -71,6 +74,7 @@ export default function ReportsPage({ isArabic }: Props) {
 
   const load = useCallback(async (startDate: string, endDate: string) => {
     if (!branchId) return;
+    const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
       const scope = `branchId=${encodeURIComponent(branchId)}`;
@@ -80,13 +84,17 @@ export default function ReportsPage({ isArabic }: Props) {
         apiRequest<Debtor[]>(`/reports/debtors?${scope}`),
         apiRequest<TrialBalance[]>(`/reports/trial-balance?${scope}`),
       ]);
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData({ summary, expiring, debtors, trialBalance });
     } catch (e) {
+      if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل التقارير.' : 'Could not load reports.'));
-    } finally { setLoading(false); }
+    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic]);
 
   useEffect(() => {
+    activeBranch.current = branchId;
+    requestVersion.current += 1;
     setData(null);
     void load(from, to);
   }, [branchId, from, to, load]);

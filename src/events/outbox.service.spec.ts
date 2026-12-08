@@ -78,3 +78,25 @@ describe('OutboxService lease fencing', () => {
     expect(updateMany).not.toHaveBeenCalled();
   });
 });
+
+describe('OutboxService aggregate ordering', () => {
+  it('does not claim a later aggregate version while any earlier event is not delivered', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const tx = { $queryRawUnsafe: queryRaw, outboxEvent: { updateMany } };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new OutboxService(prisma as unknown as PrismaService);
+
+    await service.claimBatch('worker-order-test', 10, 60);
+
+    const sql = queryRaw.mock.calls[0][0] as string;
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('prior.aggregate_type = event.aggregate_type');
+    expect(sql).toContain('prior.aggregate_id = event.aggregate_id');
+    expect(sql).toContain('prior.aggregate_version < event.aggregate_version');
+    expect(sql).toContain("prior.status <> 'DELIVERED'");
+    expect(sql).toContain('FOR UPDATE OF event SKIP LOCKED');
+  });
+});

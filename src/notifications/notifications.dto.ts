@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { IsBoolean, IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
 import type { NotificationCategory } from '@prisma/client';
 
@@ -7,7 +7,7 @@ const CATEGORIES: NotificationCategory[] = ['OPERATIONS', 'SECURITY', 'MEMBERSHI
 export class ListNotificationsDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1_000_000) page?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(100) pageSize?: number;
-  @IsOptional() @Type(() => Boolean) @IsBoolean() unreadOnly?: boolean;
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() unreadOnly?: boolean;
   @IsOptional() @IsIn(CATEGORIES) category?: NotificationCategory;
 }
 

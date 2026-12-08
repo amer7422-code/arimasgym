@@ -38,7 +38,7 @@ describe('OutboxDispatcher', () => {
     const dispatcher = new OutboxDispatcher(outbox, new OutboxConsumerRegistry([consumer]));
 
     await expect(dispatcher.runOnce()).resolves.toBe(1);
-    expect(outbox.claimBatch).toHaveBeenCalledWith(expect.any(String), 25, 60, ['member.created']);
+    expect(outbox.claimBatch).toHaveBeenCalledWith(expect.any(String), 1, 300, ['member.created']);
     expect(handle).toHaveBeenCalledWith(event);
     expect(outbox.markDelivered).toHaveBeenCalledWith(event.id, event.leaseToken);
     expect(outbox.markFailed).not.toHaveBeenCalled();

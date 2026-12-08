@@ -828,8 +828,8 @@ model Notification {
   createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   expiresAt        DateTime?             @map("expires_at") @db.Timestamptz(6)
 
-  sourceEvent OutboxEvent @relation(fields: [sourceEventId], references: [id], onDelete: Restrict)
-  branch      Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  sourceEvent OutboxEvent @relation(fields: [sourceEventId], references: [id], onDelete: Restrict, map: "notifications_source_event_fkey")
+  branch      Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "notifications_branch_fkey")
   recipients  NotificationRecipient[]
 
   @@unique([sourceEventId, notificationType, locale], map: "notifications_event_type_locale_key")
@@ -848,9 +848,9 @@ model NotificationRecipient {
   archivedAt     DateTime?            @map("archived_at") @db.Timestamptz(6)
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Restrict)
-  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict)
-  branch       Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Restrict, map: "notification_recipients_notification_fkey")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, map: "notification_recipients_user_fkey")
+  branch       Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "notification_recipients_branch_fkey")
 
   @@unique([notificationId, userId, audience], map: "notification_recipients_notification_user_audience_key")
   @@index([userId, createdAt, id], map: "notification_recipients_user_created_idx")
@@ -867,7 +867,7 @@ model NotificationPreference {
   enabled   Boolean             @default(true)
   updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, map: "notification_preferences_user_fkey")
 
   @@unique([userId, channel, category], map: "notification_preferences_user_channel_category_key")
   @@map("notification_preferences")

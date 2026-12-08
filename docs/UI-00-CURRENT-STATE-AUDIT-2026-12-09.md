@@ -226,3 +226,42 @@ This audit does not authorize:
 - `docs/openapi.json`
 - PR #118 (squash release including UI-13/UI-14) and PR #119 (React canonical route cutover)
 - PR #138/#139 (notification schema/API work still open at audit time)
+
+
+## 13. Screen → component → action → API crosswalk
+
+This operation map is based on the current React feature components and their `apiRequest` calls, cross-checked against `docs/openapi.json`. It records the present workflow surface; it does not replace DTO-level review or server-side authorization tests.
+
+| Screen / component | User action | API contract | Permission / scope rule |
+|---|---|---|---|
+| AuthProvider / Login | Sign in, refresh session, load identity, logout, change password | `POST /auth/staff/login`, `POST /auth/refresh`, `GET /auth/me`, `POST /auth/logout`, `POST /auth/password` | Staff authentication; branch context comes from authenticated `/auth/me` and authorized `/branches` |
+| AuthProvider / branch selection | Load authorized branches and select session branch | `GET /branches` | Server filters available branches; branch selection is not an authorization grant |
+| DashboardPage | Load/retry daily KPIs | `GET /reports/summary?from=&to=&branchId=` | Only request when `report.view` and a branch is selected; values/currencies are server-derived |
+| ReceptionPage | Load attendance history; submit member-number or QR check-in | `GET /check-ins?branchId=&page=&pageSize=`, `POST /check-ins` | `checkin.record`; server decides ALLOWED/DENIED and entitlement; UI must not implement access policy |
+| MembersPage | Search/list, open profile, create/edit member, transfer branch, view statement | `GET /members`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Read requires `member.read`; writes require `member.write`; branch/resource checks remain server-owned |
+| SubscriptionsPanel | Load eligible plans, sell subscription, freeze, unfreeze, cancel | `GET /plans?branchId=`, `POST /subscriptions`, `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze`, `POST /subscriptions/:id/cancel` | `plan.manage` for plan administration; `subscription.sell/freeze/cancel` per action; sale requires `Idempotency-Key` |
+| PaymentsPanel | Load member payments/invoices/open cash session, collect payment, inspect payment, refund | `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `POST /cash-sessions/open`, `GET /payments/:id`, `POST /payments`, `POST /payments/:id/refund` | `payment.collect`, `cash.session`, `invoice.read`, `payment.refund` as applicable; collect/refund require `Idempotency-Key` |
+| LeadsPage | List/create/update lead, add follow-up, convert lead | `GET/POST /leads`, `PATCH /leads/:id`, `POST /leads/:id/follow-ups`, `POST /leads/:id/convert` | `lead.manage`; conversion also requires `member.write` |
+| CashPage | Load cash sessions/payments, open/close session, inspect receipt, allocate/reverse allocation, refund | `GET /cash-sessions`, `POST /cash-sessions/open`, `POST /cash-sessions/:id/close`, `GET /payments`, `GET /payments/:id`, `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse`, `POST /payments/:id/refund` | `cash.session`, `payment.collect`, `payment.allocate`, `invoice.read`, `payment.refund`; allocation/reversal/refund require idempotency keys |
+| InvoicesPage | List and inspect invoice | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | `invoice.read`; read-only UI; no invoice issue/credit-note issue control |
+| AuditPage / MemberActivityTimeline | Filter and view audit/activity entries | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | `audit.read`; read-only, branch-scoped, safe payload rendering |
+| ReportsPage | Load summary, expiring subscriptions, debtors and trial balance | `GET /reports/summary`, `GET /reports/expiring`, `GET /reports/debtors`, `GET /reports/trial-balance` | `report.view`; explicit branch scope; currencies remain separate |
+| ImportPage | Preview/commit member import | `POST /imports/members` | `import.run`; server response is authoritative for preview/commit result |
+| AdministrationPage — branches | List/create/update branches | `GET /branches`, `POST /branches`, `PATCH /branches/:id` | `branch.manage`; owner policy and branch scope enforced server-side |
+| AdministrationPage — schedule | Read schedule, update hours, add/remove closure | `GET /branches/:id/schedule`, `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` | `branch.manage` for writes; branch-scoped |
+| AdministrationPage — plans | List/create/update plans and branch prices | `GET /plans`, `POST /plans`, `PATCH /plans/:id`, `PUT/DELETE /plans/:id/branch-prices/:branchId` | `plan.manage`; visible branch/global plan constraints enforced by API |
+| AdministrationPage — staff | List/create/update staff, replace assignments, reset password, enable/disable | `GET/POST /staff`, `PATCH /staff/:userId`, `PUT /staff/:userId/assignments`, `POST /staff/:userId/password`, `POST /staff/:userId/enable`, `POST /staff/:userId/disable` | `staff.manage`; OWNER-only role grants and manager branch limits are server-enforced |
+
+### 13.1 Cross-cutting API rules
+
+- `frontend/src/api/client.ts` centralizes same-origin requests, access-token attachment, refresh handling, unauthorized-session cleanup and request errors.
+- The UI must not infer permissions from role names. It consumes authenticated permission context and still expects the API to enforce every operation.
+- Branch-scoped screens are keyed/reset on branch change; asynchronous responses must remain bound to the branch context that initiated them.
+- Financial write requests use stable `Idempotency-Key` values where the OpenAPI contract requires them. Never retry a financial write with a new key for the same logical operation.
+- Monetary values remain decimal strings and are displayed with their currency. No client-side journal posting, FX conversion or cross-currency summation.
+- Check-in is a server-side access decision, not a client-side toggle.
+- The current invoice screen is read/detail/print. Permission codes such as `invoice.issue` or `credit_note.issue` do not prove that a corresponding UI/API workflow exists.
+
+### 13.2 Evidence limits
+
+The crosswalk captures the API calls visible in the current React components. Before UI-00 can be marked fully accepted, the remaining review must inspect each request DTO and response contract, map every visible button/form to a specific operation, verify all error/loading/empty states, and link each action to its backend controller/service and positive/negative tests. This avoids treating an API family name as proof that every action in the target product tree is implemented.

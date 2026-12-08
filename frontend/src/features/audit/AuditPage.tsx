@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Search, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -65,16 +65,14 @@ export default function AuditPage({ isArabic }: Props) {
     void load(1, query);
   }, [branchId, load]);
 
-  function submitFilters(event: React.FormEvent<HTMLFormElement>) {
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const next = { entity: entity.trim(), entityId: entityId.trim() };
     setQuery(next); setSelected(null);
-    void load(1, next);
   }
 
   function clearFilters() {
     setEntity(''); setEntityId(''); setQuery({ entity: '', entityId: '' }); setSelected(null);
-    void load(1, { entity: '', entityId: '' });
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;

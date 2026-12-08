@@ -111,10 +111,10 @@ function LoginScreen() {
           <p className="mb-4 text-sm font-semibold text-slate-300">ARIMAS GYM · ADMINISTRATION</p>
           <h1 className="text-4xl font-black leading-tight">إدارة أكثر وضوحًا. تشغيل أكثر انضباطًا.</h1>
           <p className="mt-5 max-w-lg leading-8 text-slate-300">
-            واجهة الإدارة الجديدة تعمل بالتوازي مع النظام الحالي، مع الحفاظ على صلاحيات المستخدمين ونطاق الفروع من الخادم.
+            واجهة الإدارة الموحدة لإدارة النادي، مع تطبيق صلاحيات المستخدمين ونطاق الفروع من الخادم.
           </p>
         </div>
-        <p className="text-xs text-slate-400">واجهة معاينة مستقلة — لا تستبدل لوحة /admin/ الحالية</p>
+        <p className="text-xs text-slate-400">لوحة الإدارة الرسمية لنظام ARIMAS GYM</p>
       </section>
 
       <section className="flex items-center justify-center px-5 py-12">
@@ -159,9 +159,6 @@ function LoginScreen() {
               دخول إلى النظام
             </button>
           </form>
-          <p className="mt-6 text-center text-xs leading-6 text-slate-500">
-            ما زالت لوحة الإدارة الحالية متاحة عبر <a className="font-bold text-slate-800 underline underline-offset-4" href="/admin/">/admin/</a>.
-          </p>
         </div>
       </section>
     </main>

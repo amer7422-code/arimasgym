@@ -111,7 +111,7 @@ describe('OutboxService supported consumer filtering', () => {
   it('does not query or claim events when no consumer event types are registered', async () => {
     const transaction = jest.fn();
     const service = new OutboxService({ $transaction: transaction } as unknown as PrismaService, audit);
-    await expect(service.claimBatch('worker-no-consumers')).resolves.toEqual([]);
+    await expect(service.claimBatch('worker-no-consumers', 25, 60, [])).resolves.toEqual([]);
     expect(transaction).not.toHaveBeenCalled();
   });
 

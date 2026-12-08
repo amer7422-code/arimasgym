@@ -1237,3 +1237,44 @@ test('React subscription sale excludes plans without a price in the active branc
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
   expect(saleBody).toEqual({ memberId: 'member-1', planId: 'plan-priced', branchId: 'branch-1' });
 });
+
+test('legacy dashboard guides TRAINER with member.read only to the React dashboard', async ({ page }) => {
+  await page.route('**/auth/**', async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/auth/staff/login') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'trainer-access', refreshToken: 'trainer-refresh' }) });
+    }
+    if (path === '/auth/refresh') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accessToken: 'trainer-access', refreshToken: 'trainer-refresh' }) });
+    }
+    if (path === '/auth/me') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'trainer-1',
+        fullName: 'مدرب تجريبي',
+        phone: '+249955555555',
+        roles: ['TRAINER'],
+        permissions: ['member.read'],
+        branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/branches', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', isActive: true }]),
+  }));
+
+  await page.goto('/admin/');
+  await page.getByLabel('الهاتف أو البريد').fill('+249955555555');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await expect(page.locator('#tabs [role="tab"]')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'تم نقل شاشات حسابك إلى لوحة الموظفين الجديدة' })).toBeVisible();
+  const dashboardLink = page.getByRole('link', { name: 'فتح لوحة الموظفين الجديدة' });
+  await expect(dashboardLink).toBeVisible();
+  await expect(dashboardLink).toHaveAttribute('href', '/admin-v2/');
+});

@@ -112,7 +112,8 @@ export class OutboxService {
     });
     if (!event) return null;
     const dead = event.attempts >= MAX_ATTEMPTS;
-    const message = (error instanceof Error ? error.message : 'Delivery failed').replace(/[\r\n\t]+/g, ' ').slice(0, 1000);
+    const errorName = error instanceof Error ? error.name : 'Error';
+    const message = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName + ': delivery failed' : 'Delivery failed';
     const result = await this.prisma.outboxEvent.updateMany({
       where: { id: eventId, status: 'PROCESSING', lockedBy: workerId },
       data: { status: dead ? 'DEAD_LETTER' : 'PENDING', availableAt: new Date(Date.now() + retryDelayMs(event.attempts)),

@@ -66,3 +66,8 @@ Browser tests are currently smoke/critical-flow coverage, not exhaustive accepta
 - Scheduling/classes, personal training, POS, inventory/procurement, HR/payroll and device management are not present.
 - Per-form validation, offline and responsive viewport coverage still need systematic verification; initial screen-load errors now expose an accessible retry action. Empty states are explicit for reception, members, leads, payments, invoices, cash-session history, audit logs and trial balance.
 
+
+
+## Cross-branch stale-response protection
+
+Branch-scoped React workspaces invalidate pending reads when the active branch, selected record, or request version changes. Import dry-run state is cleared on branch change. Browser regressions cover delayed previous-branch responses for leads, invoices and reports. Latest full CI: **run 594 passed**.

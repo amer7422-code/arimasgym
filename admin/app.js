@@ -200,6 +200,14 @@
     { id: 'admin', label: 'الإدارة', perm: 'staff.manage', render: renderAdmin },
   ];
 
+  function renderMovedDashboard() {
+    state.tab = null;
+    $('#view').replaceChildren(h('div', { class: 'card stack' },
+      h('h2', {}, 'تم نقل شاشات حسابك إلى لوحة الموظفين الجديدة'),
+      h('p', {}, 'لم تعد الشاشات المتاحة لهذا الحساب موجودة في لوحة الإدارة القديمة. يمكنك متابعة العمل من لوحة الموظفين الجديدة.'),
+      h('a', { href: '/admin-v2/' }, 'فتح لوحة الموظفين الجديدة')));
+  }
+
   async function start(options = {}) {
     state.me = await api('GET', '/auth/me');
     if (state.me.mustChangePassword) {
@@ -247,7 +255,8 @@
       $('#view').replaceChildren(h('div', { class: 'card' }, 'لا يوجد فرع مفعّل لحسابك.'));
       return;
     }
-    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
+    if (tabs.length === 0) renderMovedDashboard();
+    else go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0].id);
   }
 
   $('#enter-dashboard').addEventListener('click', () => {
@@ -282,7 +291,8 @@
     const selected = state.branches.find((b) => b.id === state.branchId);
     $('#branch-context').textContent = selected ? `الفرع: ${selected.name}` : 'لا يوجد فرع محدد';
     const tabs = renderTabs();
-    go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0] && tabs[0].id);
+    if (tabs.length === 0) renderMovedDashboard();
+    else go(tabs.some((t) => t.id === state.tab) ? state.tab : tabs[0].id);
   });
 
   async function go(tabId) {

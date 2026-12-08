@@ -788,7 +788,7 @@ model ConsumerInbox {
   eventId      String      @map("event_id") @db.Uuid
   processedAt  DateTime    @default(now()) @map("processed_at") @db.Timestamptz(6)
 
-  event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "consumer_inbox_event_fkey")
 
   @@unique([consumerName, eventId], map: "consumer_inbox_consumer_event_key")
   @@index([eventId], map: "consumer_inbox_event_idx")

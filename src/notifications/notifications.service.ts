@@ -1,5 +1,5 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { NotificationAudience, NotificationCategory, Prisma } from '@prisma/client';
+import { NotificationAudience, type NotificationCategory, type Prisma } from '@prisma/client';
 import type { StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 

@@ -1800,3 +1800,105 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   await createStaffForm.getByRole('button', { name: 'إنشاء حساب الموظف' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/staff' && item.body.fullName === 'موظف جديد' && item.body.assignments[0].branchId === 'branch-1')).toBe(true);
 });
+
+
+test('late leads response from the previous branch cannot replace the active branch list', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['lead.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['lead.manage'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/leads?*', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const item = branchId === 'branch-1'
+      ? { id: 'lead-old', fullName: 'عميل الفرع القديم', phone: '+249900000001', source: null, status: 'NEW', nextFollowUpAt: null }
+      : { id: 'lead-new', fullName: 'عميل الفرع الحالي', phone: '+249900000002', source: null, status: 'NEW', nextFollowUpAt: null };
+    if (branchId === 'branch-1') {
+      oldStarted();
+      await new Promise((resolve) => { releaseOld = resolve; });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
+  releaseOld();
+  await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
+  await expect(page.getByText('عميل الفرع القديم')).toHaveCount(0);
+});
+
+test('late invoice list response from the previous branch cannot replace the active branch list', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['invoice.read'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/invoices?*', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    const item = {
+      id: branchId === 'branch-1' ? 'invoice-old' : 'invoice-new',
+      invoiceNo: branchId === 'branch-1' ? 'OLD-BRANCH-INV' : 'ACTIVE-BRANCH-INV',
+      issueDate: '2026-12-08', total: '100.00', outstanding: '100.00', currency: 'SDG',
+      member: { memberNo: 1001, fullName: branchId === 'branch-1' ? 'عضو الفرع القديم' : 'عضو الفرع الحالي' },
+    };
+    if (branchId === 'branch-1') {
+      oldStarted();
+      await new Promise((resolve) => { releaseOld = resolve; });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
+  releaseOld();
+  await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
+  await expect(page.getByText('OLD-BRANCH-INV')).toHaveCount(0);
+});
+
+test('late reports response from the previous branch cannot overwrite active branch totals', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['report.view'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view'] }],
+  });
+  let releaseOld;
+  let oldStarted;
+  const oldRequestStarted = new Promise((resolve) => { oldStarted = resolve; });
+  await page.route('**/reports/**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    if (url.pathname === '/reports/summary') {
+      if (branchId === 'branch-1') {
+        oldStarted();
+        await new Promise((resolve) => { releaseOld = resolve; });
+      }
+      const currency = branchId === 'branch-1' ? 'SDG' : 'EUR';
+      const value = branchId === 'branch-1' ? '111.00' : '222.00';
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        from: '2026-12-01', to: '2026-12-08', total: null,
+        branches: [{ branch: { id: branchId, code: branchId === 'branch-1' ? 'KRT1' : 'OMD1', name: branchId === 'branch-1' ? 'الخرطوم' : 'أم درمان', currency }, revenueByCurrency: { [currency]: value }, collectionsByCurrency: { [currency]: { net: value } }, checkInsAllowed: 1, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0 }],
+      }) });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+  });
+  await login(page);
+  await page.getByRole('button', { name: 'التقارير' }).click();
+  await oldRequestStarted;
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect(page.getByText('222.00 EUR')).toBeVisible();
+  releaseOld();
+  await expect(page.getByText('222.00 EUR')).toBeVisible();
+  await expect(page.getByText('111.00 SDG')).toHaveCount(0);
+});

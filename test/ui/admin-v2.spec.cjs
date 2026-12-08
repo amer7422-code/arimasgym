@@ -1456,3 +1456,50 @@ test('React cash navigation stays hidden without cash or payment read permission
   await login(page);
   await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
 });
+
+test('React invoices workspace lists, inspects and prints immutable issued invoices', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['invoice.read'] }],
+  });
+  const calls = [];
+  await page.route('**/invoices**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    calls.push({ method: request.method(), path: url.pathname });
+    if (request.method() === 'GET' && url.pathname === '/invoices') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'invoice-1', invoiceNo: 'INV-2026-001', issueDate: '2026-12-08', total: '1200.00', outstanding: '200.00', currency: 'SDG', member: { memberNo: 1001, fullName: 'أحمد علي' } }],
+        total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 50,
+      }) });
+    }
+    if (request.method() === 'GET' && url.pathname === '/invoices/invoice-1') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'invoice-1', invoiceNo: 'INV-2026-001', issueDate: '2026-12-08', status: 'ISSUED', currency: 'SDG',
+        subtotal: '1000.00', discountTotal: '0.00', taxTotal: '200.00', total: '1200.00',
+        allocated: '1000.00', credited: '0.00', outstanding: '200.00',
+        member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+        branch: { name: 'الخرطوم', code: 'KRT1' },
+        lines: [{ lineNo: 1, description: 'اشتراك شهري', quantity: '1', unitPrice: '1000.00', discount: '0.00', lineTotal: '1000.00' }],
+        allocations: [{ receiptNo: 'R-1001', method: 'CASH', paidAt: '2026-12-08T08:30:00.000Z', amount: '1000.00' }],
+        creditNotes: [],
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+
+  await login(page);
+  await page.evaluate(() => { globalThis.window.print = () => { globalThis.document.body.dataset.printCalled = 'yes'; }; });
+  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await expect(page.getByText('INV-2026-001')).toBeVisible();
+  await expect(page.getByText('أحمد علي')).toBeVisible();
+  await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
+  await expect(page.getByRole('heading', { name: 'INV-2026-001' })).toBeVisible();
+  await expect(page.getByText('اشتراك شهري').first()).toBeVisible();
+  await expect(page.getByText(/R-1001/)).toBeVisible();
+  await expect(page.getByText(/200.00 SDG/).first()).toBeVisible();
+  await page.getByRole('button', { name: 'طباعة الفاتورة' }).click();
+  await expect(page.locator('body')).toHaveAttribute('data-print-called', 'yes');
+  expect(calls.every((call) => call.method === 'GET')).toBe(true);
+});

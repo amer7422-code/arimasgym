@@ -772,15 +772,6 @@ test('React member profile collects payment, opens receipt details and refunds w
     }
     return route.fulfill({ status: 404, body: '' });
   });
-  await page.route('**/payment-allocations/**', async (route) => {
-    const url = new URL(route.request().url());
-    requests.push({ method: route.request().method(), path: url.pathname, headers: route.request().headers() });
-    if (route.request().method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
-      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
-      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
-    }
-    return route.fulfill({ status: 404, body: '' });
-  });
   await page.route('**/payments**', async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -1382,6 +1373,15 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
       const body = request.postDataJSON();
       openSession = { ...openSession, isOpen: false, closedAt: '2026-12-08T09:00:00.000Z', expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' };
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ expectedCash: '1200.00', countedCash: body.countedCash, difference: '0.00' }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/payment-allocations/**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push({ method: route.request().method(), path: url.pathname, headers: route.request().headers() });
+    if (route.request().method() === 'POST' && url.pathname === '/payment-allocations/allocation-1/reverse') {
+      detail = { ...detail, unallocatedAmount: '500.00', allocations: [] };
+      return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
     }
     return route.fulfill({ status: 404, body: '' });
   });

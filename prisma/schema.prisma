@@ -769,6 +769,7 @@ model OutboxEvent {
   replayCount      Int          @default(0) @map("replay_count")
   availableAt      DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
   lockedAt         DateTime?    @map("locked_at") @db.Timestamptz(6)
+  leaseExpiresAt   DateTime?    @map("lease_expires_at") @db.Timestamptz(6)
   lockedBy         String?      @map("locked_by") @db.VarChar(120)
   deliveredAt      DateTime?    @map("delivered_at") @db.Timestamptz(6)
   lastError        String?      @map("last_error") @db.VarChar(1000)

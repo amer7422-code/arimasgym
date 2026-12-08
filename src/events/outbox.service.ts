@@ -83,7 +83,7 @@ export class OutboxService {
         data: { status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
-      \`WITH candidates AS (
+      `WITH candidates AS (
         SELECT event.id FROM outbox_events AS event
         WHERE (
           (event.status = 'PENDING' AND event.available_at <= NOW())
@@ -108,7 +108,7 @@ export class OutboxService {
       RETURNING event.id, event.locked_by AS "leaseToken", event.event_type AS "eventType", event.schema_version AS "schemaVersion",
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
-        event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"\`,
+        event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"`,
       leaseToken, lease, limit, eventTypes ? [...eventTypes] : null,
       );
     });

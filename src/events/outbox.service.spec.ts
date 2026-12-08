@@ -45,3 +45,58 @@ describe('OutboxService contract safety', () => {
     })).rejects.toThrow('currency must be an ISO 4217 code');
   });
 });
+
+describe('OutboxService lease fencing', () => {
+  it('refuses to acknowledge an event after its lease expires', async () => {
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const service = new OutboxService({ outboxEvent: { updateMany } } as unknown as PrismaService);
+    const delivered = await service.markDelivered('event-id', 'worker:lease-token');
+    expect(delivered).toBe(false);
+    expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        id: 'event-id',
+        status: 'PROCESSING',
+        lockedBy: 'worker:lease-token',
+        leaseExpiresAt: expect.objectContaining({ gt: expect.any(Date) }),
+      }),
+    }));
+  });
+
+  it('does not schedule a retry when the worker lease is stale', async () => {
+    const findFirst = jest.fn().mockResolvedValue(null);
+    const updateMany = jest.fn();
+    const service = new OutboxService({
+      outboxEvent: { findFirst, updateMany },
+    } as unknown as PrismaService);
+    await expect(service.markFailed('event-id', 'old-worker:token', new Error('late')))
+      .resolves.toBeNull();
+    expect(findFirst).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({
+        leaseExpiresAt: expect.objectContaining({ gt: expect.any(Date) }),
+      }),
+    }));
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('OutboxService aggregate ordering', () => {
+  it('does not claim a later aggregate version while any earlier event is not delivered', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const updateMany = jest.fn().mockResolvedValue({ count: 0 });
+    const tx = { $queryRawUnsafe: queryRaw, outboxEvent: { updateMany } };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new OutboxService(prisma as unknown as PrismaService);
+
+    await service.claimBatch('worker-order-test', 10, 60);
+
+    const sql = queryRaw.mock.calls[0][0] as string;
+    expect(sql).toContain('NOT EXISTS');
+    expect(sql).toContain('prior.aggregate_type = event.aggregate_type');
+    expect(sql).toContain('prior.aggregate_id = event.aggregate_id');
+    expect(sql).toContain('prior.aggregate_version < event.aggregate_version');
+    expect(sql).toContain("prior.status <> 'DELIVERED'");
+    expect(sql).toContain('FOR UPDATE OF event SKIP LOCKED');
+  });
+});

@@ -1424,7 +1424,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   expect(requests.find((item) => item.path === '/payments/payment-1/allocations').headers['idempotency-key']).toBeTruthy();
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'فك التخصيص' }).click();
-  await expect(page.getByText('INV-1 · 500.00 SDG')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'فك التخصيص' })).toHaveCount(0);
   expect(requests.find((item) => item.path === '/payment-allocations/allocation-1/reverse').headers['idempotency-key']).toBeTruthy();
 
   await page.getByLabel('مبلغ الاسترداد').fill('100.00');

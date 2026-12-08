@@ -86,26 +86,26 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(page.getByText('4', { exact: true })).toBeVisible();
   await expect(page.getByText('1500.00 SDG')).toBeVisible();
   await expect(page.getByText('1200.00 SDG')).toBeVisible();
-  await expect(page.getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /العملاء المحتملون/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /الصندوق والمدفوعات/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /الفواتير/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /العملاء المحتملون/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /الفواتير/ })).toBeVisible();
   await expect.poll(() => requests.length).toBe(1);
   expect(requests).toEqual([{ method: 'GET', branchId: 'branch-1' }]);
 
   for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
+      viewport: globalThis.document.documentElement.clientWidth,
+      document: globalThis.document.documentElement.scrollWidth,
+      body: globalThis.document.body.scrollWidth,
     }));
     expect(dimensions.document, `document overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
     expect(dimensions.body, `body overflow at ${width}px: ${JSON.stringify(dimensions)}`).toBeLessThanOrEqual(dimensions.viewport);
   }
 
-  await page.getByRole('button', { name: /إدارة الأعضاء/ }).click();
+  await page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ }).click();
   await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
 });
 
@@ -130,10 +130,10 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
-  await expect(page.getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
-  await expect(page.getByRole('button', { name: /التقارير والتحليلات/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /التقارير والتحليلات/ })).toHaveCount(0);
+  await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
   await page.waitForTimeout(100);
   expect(summaryRequests).toEqual([]);
 });

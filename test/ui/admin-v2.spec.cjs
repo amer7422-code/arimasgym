@@ -105,7 +105,7 @@ test('reception uses the existing branch-scoped API and displays the server deci
     });
   });
   await login(page);
-  await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' }).click();
   await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible({ timeout: 5000 });
   await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
 
@@ -162,7 +162,7 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
   await login(page);
-  await page.getByRole('button', { name: 'الاستقبال والحضور' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' }).click();
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
@@ -187,7 +187,7 @@ test('reception navigation respects permissions for the selected branch', async 
   await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await expect(page.getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 
@@ -414,8 +414,8 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
   });
 
   await login(page);
-  await expect(page.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
   await expect.poll(() => listQueries.length).toBeGreaterThan(0);
   expect(listQueries[0]).toMatchObject({ branchId: 'branch-1', page: '1', pageSize: '50' });
@@ -479,7 +479,7 @@ test('members creation is permission-gated and submits the selected home branch'
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'إضافة عضو' }).click();
   await page.getByLabel('الاسم *').fill('سارة محمد');
   await page.getByLabel('الهاتف *').fill('+249922222222');
@@ -518,7 +518,7 @@ test('members read-only role cannot create, edit or transfer member records', as
   await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await expect(page.getByRole('button', { name: 'إضافة عضو' })).toHaveCount(0);
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تعديل البيانات' })).toHaveCount(0);
@@ -605,7 +605,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('heading', { name: 'أحمد علي' })).toBeVisible();
 
@@ -672,7 +672,7 @@ test('React subscription actions are hidden without their individual permissions
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByText('بيع اشتراك / تجديد')).toBeVisible();
   await expect(page.getByLabel('سعر البيع بعد الخصم (اختياري)')).toHaveCount(0);
@@ -728,7 +728,7 @@ test('React subscription sale retries a failed profile refresh without posting a
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await page.getByLabel('الخطة').selectOption('plan-1');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
@@ -818,7 +818,7 @@ test('React member profile collects payment, opens receipt details and refunds w
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await page.getByRole('heading', { name: 'المدفوعات والتحصيل' }).waitFor();
   await page.getByLabel('المبلغ (SDG)').fill('500.00');
@@ -870,7 +870,7 @@ test('React member payment controls respect collect and refund permissions indep
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تأكيد استلام الدفعة' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'استرداد دفعة' })).toHaveCount(0);
@@ -968,7 +968,7 @@ test('React member profile opens a cash session and collects idempotent payments
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
 
   await expect(page.getByText('يلزم فتح وردية نقدية في هذا الفرع قبل استلام النقد.')).toBeVisible();
@@ -1047,7 +1047,7 @@ test('React payment refresh failure retries data refresh without posting a secon
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await page.getByLabel('طريقة الدفع').selectOption('CARD');
   await page.getByLabel('المبلغ').fill('100.00');
@@ -1096,7 +1096,7 @@ test('React member profile edits a member and reloads the updated server profile
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await page.getByRole('button', { name: 'تعديل البيانات' }).click();
   await page.getByLabel('الاسم *').fill('أحمد محمد');
@@ -1141,7 +1141,7 @@ test('React member profile transfers a member to another branch and refreshes th
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await page.getByRole('button', { name: 'نقل إلى فرع آخر' }).click();
   await page.getByLabel('الفرع المستهدف').selectOption('branch-2');
@@ -1172,7 +1172,7 @@ test('React member creation displays duplicate-phone conflict without a false su
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'إضافة عضو' }).click();
   await page.getByLabel('الاسم *').fill('اسم مكرر');
   await page.getByLabel('الهاتف *').fill('+249912345678');
@@ -1226,7 +1226,7 @@ test('React subscription sale excludes plans without a price in the active branc
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   const planSelect = page.getByLabel('الخطة');
   await expect(planSelect.locator('option')).toHaveCount(2);
@@ -1315,7 +1315,7 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'العملاء المحتملون' }).click();
   await expect(page.getByText('سارة محمد')).toBeVisible();
   await page.getByRole('button', { name: 'مستحقة المتابعة' }).click();
   await expect.poll(() => requests.some((item) => item.path === '/leads' && item.query.includes('due=true'))).toBe(true);
@@ -1415,7 +1415,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   }));
 
   await login(page);
-  await page.getByRole('button', { name: 'الصندوق والمدفوعات' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الصندوق والمدفوعات' }).click();
   await expect(page.getByRole('heading', { name: 'الصندوق والمدفوعات' })).toBeVisible();
   await page.getByLabel(/رصيد البداية/).fill('700.00');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
@@ -1454,7 +1454,7 @@ test('React cash navigation stays hidden without cash or payment read permission
     branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
   });
   await login(page);
-  await expect(page.getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الصندوق والمدفوعات' })).toHaveCount(0);
 });
 
 test('React invoices workspace lists, inspects and prints immutable issued invoices', async ({ page }) => {
@@ -1491,7 +1491,7 @@ test('React invoices workspace lists, inspects and prints immutable issued invoi
 
   await login(page);
   await page.evaluate(() => { globalThis.window.print = () => { globalThis.document.body.dataset.printCalled = 'yes'; }; });
-  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الفواتير' }).click();
   await expect(page.getByText('INV-2026-001')).toBeVisible();
   await expect(page.getByText('أحمد علي').first()).toBeVisible();
   await page.getByRole('button', { name: 'عرض التفاصيل' }).click();
@@ -1528,7 +1528,7 @@ test('React audit workspace filters branch-scoped immutable entries and displays
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'سجل التدقيق' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل التدقيق' }).click();
   await expect(page.getByText('MEMBER_UPDATED')).toBeVisible();
   await page.getByLabel('نوع الكيان').fill('member');
   await page.getByLabel('معرّف الكيان').fill('member-1');
@@ -1578,7 +1578,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
   await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
   await expect(page.getByText('1000.00 SDG')).toBeVisible();
   await expect(page.getByText('5.00 EUR').first()).toBeVisible();
@@ -1623,7 +1623,7 @@ test('React member import requires a successful dry run and commits the same val
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'استيراد الأعضاء' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'استيراد الأعضاء' }).click();
   const csvInput = page.getByLabel('محتوى CSV');
   await csvInput.fill('full_name,phone\nاسم غير صالح,BADPHONE');
   await page.getByRole('button', { name: 'فحص تجريبي' }).click();
@@ -1685,7 +1685,7 @@ test('React administration manages branch details, weekly hours and closure date
   await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 
   await login(page);
-  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByText('KRT1 — الخرطوم')).toBeVisible();
   await page.getByRole('button', { name: 'المواعيد والإغلاقات' }).click();
   await expect(page.getByText('المواعيد الأسبوعية')).toBeVisible();
@@ -1757,7 +1757,7 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   });
 
   await login(page);
-  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByText('شهري')).toBeVisible();
   await page.getByPlaceholder('1000.00').fill('1250.00');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
@@ -1824,7 +1824,7 @@ test('late leads response from the previous branch cannot replace the active bra
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
   });
   await login(page);
-  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'العملاء المحتملون' }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
@@ -1865,7 +1865,7 @@ test('late invoice list response from the previous branch cannot replace the act
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [item], total: 1, page: 1, pageSize: 50 }) });
   });
   await login(page);
-  await page.getByRole('button', { name: 'الفواتير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الفواتير' }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
@@ -1908,7 +1908,7 @@ test('late reports response from the previous branch cannot overwrite active bra
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   await login(page);
-  await page.getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
@@ -2002,7 +2002,7 @@ test('branch manager sees only the administration sections granted to the role',
   await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.locator('select[name="role"] option')).toHaveCount(3);
   expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
@@ -2039,7 +2039,7 @@ test('lead conversion control is hidden when member.write is absent while lead f
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await page.getByRole('button', { name: 'العملاء المحتملون' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'العملاء المحتملون' }).click();
   await expect(page.getByText('عميل محتمل').first()).toBeVisible();
   await expect(page.getByRole('button', { name: 'تسجيل متابعة' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'مفقود' })).toBeVisible();

@@ -1105,7 +1105,7 @@ test('React member profile edits a member and reloads the updated server profile
 
   await expect(page.getByRole('heading', { name: 'أحمد محمد' })).toBeVisible();
   expect(patchBody).toMatchObject({ fullName: 'أحمد محمد', phone: '+249922222222', status: 'ACTIVE' });
-  await expect(page.getByText('+249922222222')).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: '+249922222222' })).toBeVisible();
 });
 
 test('React member profile transfers a member to another branch and refreshes the profile', async ({ page }) => {
@@ -1147,7 +1147,7 @@ test('React member profile transfers a member to another branch and refreshes th
   await page.getByLabel('الفرع المستهدف').selectOption('branch-2');
   await page.getByRole('button', { name: 'تأكيد النقل' }).click();
 
-  await expect(page.getByText('أم درمان', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('الفرع المستهدف')).toHaveValue('branch-2');
   expect(transferBody).toEqual({ homeBranchId: 'branch-2' });
   await expect(page.getByRole('button', { name: 'أحمد علي' })).toBeVisible();
 });

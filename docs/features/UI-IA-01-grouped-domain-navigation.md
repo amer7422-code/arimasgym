@@ -27,7 +27,7 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - All groups start expanded to preserve discoverability for existing users.
 - Group controls and destination buttons are keyboard reachable and retain visible focus styling.
 - Active destination retains `aria-current="page"` and the existing active navigation styling.
-- Mobile drawer behavior and current locale direction remain owned by the existing shell; the drawer is verified independently in RTL and LTR at a 390×844 viewport.
+- Mobile/tablet drawer behavior and current locale direction remain owned by the existing shell; drawer open/close is verified in RTL and LTR at 390×844, and tablet drawer dismissal is verified at 820×900. On desktop (1440×900), the sidebar remains persistent and its domain groups expand/collapse.
 - Group visibility is derived from the same authenticated permission context as before; the backend remains the authorization boundary.
 
 ## Non-goals
@@ -46,3 +46,4 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - [x] Browser tests cover collapse/expand, destination visibility, active-group auto-expansion and empty-group hiding for KIOSK.
 - [x] Full CI passed on the PR head (28/28 steps; no failed steps).
 - [x] RTL/LTR locale switching and mobile drawer open/close behavior verified in Playwright.
+- [x] Desktop (1440×900) persistent sidebar group expand/collapse and tablet (820×900) drawer open/close via backdrop and close button verified in Playwright.

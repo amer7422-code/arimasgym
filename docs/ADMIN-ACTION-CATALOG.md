@@ -38,10 +38,10 @@
 | INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
 | INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI pending. Legacy remains active |
 | AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | Implemented in main; CI run `47643521051` passed |
-| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | Implemented |
-| REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | Implemented |
-| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | Implemented |
-| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | Implemented in main by PR #41; full CI passed |
+| REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
+| REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
+| REP-003 | Load debtors | `report.view` | `GET /reports/debtors?branchId=` | selected branch | Currency-aware rows | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
+| REP-004 | View trial balance | `report.view` | `GET /reports/trial-balance?branchId=` | selected branch | Per-account debit/credit totals, branch totals and balanced status | React UI-10 in Draft PR #112; CI pending. Legacy remains active |
 | IMP-001 | Dry-run member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=true | Display preview/errors | Implemented |
 | IMP-002 | Commit member import | `import.run` | `POST /imports/members` | branch + CSV + dryRun=false | Server result; no client-side success assumption | Implemented |
 | ADM-001 | List branches | Branch-scoped | `GET /branches?includeInactive=true` | authenticated staff scope | Visible branches only | Implemented |

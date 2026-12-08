@@ -1984,3 +1984,27 @@ for (const scenario of roleNavigationScenarios) {
     }
   });
 }
+
+
+test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
+  const permissions = ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
+  const requests = [];
+  await mockApi(page, {
+    id: 'manager-1', fullName: 'مدير فرع تجريبي', phone: '+249900000000',
+    roles: ['BRANCH_MANAGER'], permissions,
+    branchPermissions: [{ branchId: null, permissions }],
+  });
+  await page.route('**/staff', async (route) => {
+    requests.push({ method: route.request().method(), path: new URL(route.request().url()).pathname });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await expect(page.getByRole('heading', { name: 'الموظفون' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
+  expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);
+});

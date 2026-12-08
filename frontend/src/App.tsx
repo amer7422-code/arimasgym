@@ -352,6 +352,19 @@ function DashboardShell() {
   }
 
   function navigate(section: DashboardSection) {
+    const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
+      members: 'club',
+      leads: 'club',
+      import: 'club',
+      reception: 'operations',
+      cash: 'finance',
+      invoices: 'finance',
+      reports: 'insights',
+      audit: 'system',
+      administration: 'system',
+    };
+    const groupId = groupForSection[section];
+    if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
     setActiveSection(section);
     setMobileNavigationOpen(false);
   }

@@ -14,7 +14,7 @@
 | ADM-INVOICES | Invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=`, `GET /invoices/:id` | List and inspect issued invoices; print an immutable invoice copy with member, branch, line, discount, tax, total and currency details | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active; invoice issue/credit-note issue remain unavailable without backend write contracts |
 | ADM-AUDIT | Audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Branch-scoped read-only audit history, entity/entity ID filters, pagination and safe JSON detail viewer | React UI-09 in Draft PR #111; CI run 563 passed. Legacy remains active |
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=7&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | Date-range summary, expiring subscriptions, debtors and per-currency trial balance; financial values remain separated by currency | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
-| ADM-IMPORT | Member import | `import.run` | `POST /imports/members` | CSV upload/paste, branch ID and dry-run flag; exact-content successful dry-run required before commit; server revalidates atomically | React UI-11 in Draft PR #113; CI pending. Legacy remains active |
+| ADM-IMPORT | Member import | `import.run` | `POST /imports/members` | CSV upload/paste, branch ID and dry-run flag; exact-content successful dry-run required before commit; server revalidates atomically | React UI-11 in Draft PR #113; CI run 572 passed. Legacy remains active |
 | ADM-ADMIN | Administration | `branch.manage`, `plan.manage`, `staff.manage` by action | Branch, schedule/closure, plan/branch-price and staff management APIs | Branch create/edit, hours/closures, plans/prices, staff profiles/assignments/status/password; owner/manager authority and confirmations enforced by server | React UI-12 in Draft PR #114; CI pending. Legacy remains active |
 undefined
 
@@ -27,7 +27,7 @@ undefined
 - UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active; invoice issuance and credit-note issuance are not exposed without approved backend write contracts.
 - UI-09 Audit log: Draft PR #111; CI run 563 passed. Legacy tab remains active.
 - UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
-- UI-11 Member import: Draft PR #113; latest CI pending.
+- UI-11 Member import: Draft PR #113; CI run 572 passed. Legacy tab remains active.
 - UI-12 Administration: Draft PR #114; latest CI pending.
 - All migration PRs remain Draft. No legacy screen has been removed from production. Cutover requires full CI, permission/branch regression, browser coverage and explicit approval.
 

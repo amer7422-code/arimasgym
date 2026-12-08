@@ -401,7 +401,7 @@ function DashboardShell() {
               <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
             </button>
             {visibleNavigationGroups.map((group) => {
-              const GroupIcon = group.items[0].icon;
+              const GroupIcon = group.items[0]?.icon;
               return (
               <section className="space-y-1" key={group.id}>
                 <button
@@ -414,7 +414,7 @@ function DashboardShell() {
                   type="button"
                 >
                   <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{group.label}</span>
-                  <GroupIcon className={`hidden h-5 w-5 shrink-0 ${sidebarCollapsed ? 'lg:block' : ''}`} aria-hidden="true" />
+                  {GroupIcon && <GroupIcon className={`hidden h-5 w-5 shrink-0 ${sidebarCollapsed ? 'lg:block' : ''}`} aria-hidden="true" />}
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${sidebarCollapsed ? 'lg:hidden' : ''} ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
                 <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>

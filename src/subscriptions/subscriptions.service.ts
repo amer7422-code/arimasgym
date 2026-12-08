@@ -372,7 +372,7 @@ export class SubscriptionsService {
       await this.outbox.append(tx, {
         eventType: 'membership.subscription.unfrozen', aggregateType: 'subscription', aggregateId: id,
         branchId: current.soldAtBranchId,
-        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, effectiveEndDate: fromDbDate(proposedEndDate), creditedDays: credited },
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, effectiveEndDate: proposedEndDate, creditedDays: credited },
       });
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });

@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../src/audit/audit.service';
+import { OutboxService } from '../src/events/outbox.service';
 import { hashRefreshToken } from '../src/auth/tokens.service';
 import { hashPassword } from '../src/auth/password';
 import { MemoryOtpSender, OTP_SENDER } from '../src/member-app/otp-sender';
@@ -97,6 +98,28 @@ describe('audit and mutation atomicity (e2e)', () => {
       where: { action: 'MEMBER_CREATED', entityId: response.body.id },
     });
     expect(auditRow.branchId).toBe(branchId);
+  });
+
+  it('claims events with a fenced lease and processes a consumer only once', async () => {
+    const member = await as().post('/members', {
+      fullName: 'Outbox Delivery Test', phone: '+249912000098', homeBranchId: branchId,
+    }).expect(201);
+    const event = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'member.created', aggregateId: member.body.id },
+    });
+    const outbox = app.get(OutboxService);
+    const claimed = await outbox.claimBatch('e2e-worker', 100, 30);
+    const claim = claimed.find((item) => item.id === event.id);
+    expect(claim?.leaseToken).toMatch(/^e2e-worker:/);
+    expect(await outbox.markDelivered(event.id, claim!.leaseToken)).toBe(true);
+    expect(await outbox.markDelivered(event.id, claim!.leaseToken)).toBe(false);
+
+    let handled = 0;
+    const first = await outbox.processOnce('e2e.projection', event.id, async () => ++handled);
+    const duplicate = await outbox.processOnce('e2e.projection', event.id, async () => ++handled);
+    expect(first).toMatchObject({ duplicate: false, result: 1 });
+    expect(duplicate).toEqual({ duplicate: true });
+    expect(handled).toBe(1);
   });
 
   it('rolls back plan creation when the audit write fails', async () => {

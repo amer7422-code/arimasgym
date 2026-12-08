@@ -11,16 +11,16 @@
 | AUTH-003 | Logout | Authenticated staff | `POST /auth/logout` | refresh token | Local session clears even if network fails | Implemented |
 | REC-001 | Load today's check-ins | `checkin.record` | `GET /check-ins?branchId=...` | selected branch | Refresh list | Implemented |
 | REC-002 | Check in by member number / QR | `checkin.record` | `POST /check-ins` | branchId + memberNo or QR token | Show ALLOWED/DENIED response | Implemented |
-| MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; explicit empty state | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-002 | Create member | `member.write` | `POST /members` | name, phone, selected home branch | Server-generated member number; duplicate phone shows server conflict without false success | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-003 | Open member profile | `member.read` | `GET /members/:id` | member ID from result | Profile, subscriptions, balance | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-004 | Edit member | `member.write` | `PATCH /members/:id` | editable profile fields; server validates | Refresh profile from API | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-005 | Transfer member | `member.write` | `POST /members/:id/transfer` | target branch in caller's visible branch list | Explicit confirmation; refresh profile | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-006 | View member statement | `member.read` | `GET /members/:id/statement` | member ID | Statement rows show debit, credit, running balance and explicit currency per row; consolidated cross-branch policy is recorded in SEC-001 | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-007 | Sell subscription | `subscription.sell` | `POST /subscriptions` | member, branch, plan, optional approved price/start date | Idempotency key; refresh profile | React UI-05B merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-008 | Freeze / unfreeze subscription | `subscription.freeze` | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | subscription ID | Server state refresh | React UI-05B merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-009 | Cancel subscription | `subscription.cancel` | `POST /subscriptions/:id/cancel` | reason prompted and length-checked | Credit note / ledger handled by backend; refresh profile | React UI-05B merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
-| MEM-010 | Collect payment from profile | `payment.collect` | `POST /payments` | member, branch, amount, method, optional reference | Idempotency key; show receipt number | React UI-05C merged and deployed; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
+| MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; explicit empty state | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-002 | Create member | `member.write` | `POST /members` | name, phone, selected home branch | Server-generated member number; duplicate phone shows server conflict without false success | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-003 | Open member profile | `member.read` | `GET /members/:id` | member ID from result | Profile, subscriptions, balance | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-004 | Edit member | `member.write` | `PATCH /members/:id` | editable profile fields; server validates | Refresh profile from API | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-005 | Transfer member | `member.write` | `POST /members/:id/transfer` | target branch in caller's visible branch list | Explicit confirmation; refresh profile | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-006 | View member statement | `member.read` | `GET /members/:id/statement` | member ID | Statement rows show debit, credit, running balance and explicit currency per row; consolidated cross-branch policy is recorded in SEC-001 | React Members workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-007 | Sell subscription | `subscription.sell` | `POST /subscriptions` | member, branch, plan, optional approved price/start date | Idempotency key; refresh profile | React subscription lifecycle workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-008 | Freeze / unfreeze subscription | `subscription.freeze` | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | subscription ID | Server state refresh | React subscription lifecycle workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-009 | Cancel subscription | `subscription.cancel` | `POST /subscriptions/:id/cancel` | reason prompted and length-checked | Credit note / ledger handled by backend; refresh profile | React subscription lifecycle workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
+| MEM-010 | Collect payment from profile | `payment.collect` | `POST /payments` | member, branch, amount, method, optional reference | Idempotency key; show receipt number | React payment workflow is present in canonical `/admin/`; legacy console removed by PR #119 |
 | LEAD-001 | List leads / due follow-ups | `lead.manage` | `GET /leads?branchId=&due=` | selected branch + due filter | Server pagination, due filter, loading/error/empty states | React UI-06 is present in the current canonical `/admin/` console. |
 | LEAD-002 | Create lead | `lead.manage` | `POST /leads` | name, phone, source, next follow-up | Validated form, server response, refresh list | React UI-06 is present in the current canonical `/admin/` console. |
 | LEAD-003 | Record follow-up | `lead.manage` | `POST /leads/:id/follow-ups` | required follow-up note | Inline form, server response, refresh list | React UI-06 is present in the current canonical `/admin/` console. |
@@ -34,9 +34,9 @@
 | CASH-006 | Allocate unallocated payment credit to an invoice | `payment.allocate` + `invoice.read` | `GET /invoices?memberId=...`, `POST /payments/:id/allocations` | Select an open invoice for the same member and currency | Idempotency key; backend revalidates branch, member, currency and outstanding amount | React UI-07 is present in the current canonical `/admin/` console. |
 | CASH-007 | Reverse an active payment allocation | `payment.allocate` | `POST /payment-allocations/:id/reverse` | allocation ID | Confirmation; idempotency key; refresh payment detail and unallocated balance | React UI-07 is present in the current canonical `/admin/` console. |
 | CASH-008 | Review cash-session history and close reconciliation | `cash.session` | `GET /cash-sessions?branchId=&page=&pageSize=` | Selected branch | Server-paginated session history; opening float, expected cash, counted cash, difference and open/closed status; read-only | React UI-07 is present in the current canonical `/admin/` console. |
-| INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
-| INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
-| INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React UI-08 in Draft PR #110; CI run 561 passed. Legacy remains active |
+| INV-001 | List invoices | `invoice.read` | `GET /invoices?branchId=&page=&pageSize=` | selected branch | Server pagination; previous/next navigation and empty state | React invoice workflow is present in canonical `/admin/` |
+| INV-002 | View invoice detail | `invoice.read` | `GET /invoices/:id` | invoice ID | Lines, totals, allocations, credit notes | React invoice workflow is present in canonical `/admin/` |
+| INV-003 | Print issued invoice | `invoice.read` | `GET /invoices/:id` (existing detail contract) | Open invoice detail then select print | Browser print layout includes immutable source values and currency; no API mutation or new financial record | React invoice workflow is present in canonical `/admin/` |
 | AUD-UI-001 | Browse audit log | `audit.read` | `GET /audit-logs?branchId=&entity=&entityId=&page=&pageSize=` | Selected branch, optional entity and entity ID | Read-only list, server pagination, inspect safe JSON payload; no edit/delete/export action | React UI-09 is present in the current canonical `/admin/` console. |
 | REP-001 | Load summary | `report.view` | `GET /reports/summary?from=&to=&branchId=` | date range + selected branch | Server KPIs | React UI-10 is present in the current canonical `/admin/` console. |
 | REP-002 | Load expiring subscriptions | `report.view` | `GET /reports/expiring?days=7&branchId=` | selected branch | Server rows | React UI-10 is present in the current canonical `/admin/` console. |
@@ -57,15 +57,15 @@
 ## Migration status
 
 - UI-04 Reception: merged and deployed in PR #96.
-- UI-05 Members/subscription/payment workflows: React workspace merged in PRs #100 and #103. Retirement of the legacy Members tab remains Draft PR #107; legacy tab is still active in production.
+- UI-05 Members/subscription/payment workflows: React workspace is present in canonical `/admin/`; the legacy console was removed by PR #119.
 - UI-06 Leads: React workspace is present in the canonical `/admin/` console.
 - UI-07 Cash & payments: React workspace is present in the canonical `/admin/` console.
-- UI-08 Invoices: Draft PR #110; CI run 561 passed. Legacy tab remains active. Issuance and credit-note issuance remain unavailable without approved backend write contracts.
+- UI-08 Invoices: React workspace is present in canonical `/admin/`. Invoice issuance and credit-note issuance remain unavailable without approved backend write contracts.
 - UI-09 Audit log: React workspace is present in the canonical `/admin/` console.
 - UI-10 Reports: React workspace is present in the canonical `/admin/` console.
 - UI-11 Member import: React workspace is present in the canonical `/admin/` console.
-- UI-12 Administration: Draft PR #114; CI run 611 passed. Legacy tab remains active.
-- No legacy tab has been removed from production. All migration PRs remain Draft until reviewed, CI/browser regression passes, and retirement is explicitly approved.
+- UI-12 Administration: React workspace is present in canonical `/admin/`.
+- The legacy console was removed by PR #119 after owner authorization. The current canonical React route is `/admin/`; `/admin-v2/` redirects to it.
 
 ## List pagination
 

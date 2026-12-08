@@ -59,6 +59,11 @@ export class OrgService {
           select: BRANCH_SELECT,
         });
         await this.audit.record({ action: 'BRANCH_CREATED', entity: 'branch', entityId: branch.id, branchId: branch.id, data: { code: branch.code } }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'organization.branch.created', aggregateType: 'branch', aggregateId: branch.id,
+          branchId: branch.id,
+          payload: { branchId: branch.id, code: branch.code, currency: branch.currency, timezone: branch.timezone },
+        });
         return branch;
       });
     } catch (error) {
@@ -73,6 +78,13 @@ export class OrgService {
       if (!before) throw new NotFoundException();
       const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
       await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } }, tx);
+      const changedFieldNames = Object.keys(dto).filter((key) => before[key as keyof typeof before] !== after[key as keyof typeof after]);
+      if (changedFieldNames.length > 0) {
+        await this.outbox.append(tx, {
+          eventType: 'organization.branch.updated', aggregateType: 'branch', aggregateId: id,
+          branchId: id, payload: { branchId: id, changedFieldNames },
+        });
+      }
       return after;
     });
   }
@@ -183,7 +195,12 @@ export class OrgService {
       return await this.prisma.$transaction(async (tx) => {
         const updated = await tx.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
         const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
-        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments), data: { before: pick(target), after: pick(updated) } }, tx);
+        const branchId = auditBranchId(target.staffAssignments);
+        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, branchId, data: { before: pick(target), after: pick(updated) } }, tx);
+        await this.outbox.append(tx, {
+          eventType: 'identity.staff.profile_updated', aggregateType: 'user', aggregateId: userId,
+          branchId, payload: { userId, changedFieldNames: changed },
+        });
         return updated;
       });
     } catch (error) {

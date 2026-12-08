@@ -16,7 +16,7 @@ type SummaryTotal = {
   checkInsAllowed: number; checkInsDenied: number; newMembers: number; newSubscriptions: number;
 };
 type Summary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Expiring = { branch: string; member: { memberNo: number; fullName: string; phone: string }; plan: string; endDate: string; remainingSessions: number | null };
+type Expiring = { branch: string; member: { id: string; memberNo: number; fullName: string; phone: string }; plan: string; endDate: string; remainingSessions: number | null };
 type Debtor = { member: { memberNo: number; fullName: string; phone: string; homeBranch: { code: string } } | null; currency: string; balance: string };
 type TrialLine = { account: string; debit: string; credit: string };
 type TrialBalance = { branch: string; currency: string; lines: TrialLine[]; totalDebit: string; totalCredit: string; balanced: boolean };

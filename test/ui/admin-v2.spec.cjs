@@ -1362,7 +1362,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
     const url = new URL(request.url());
     requests.push({ method: request.method(), path: url.pathname, query: url.searchParams.toString(), body: request.postDataJSON() });
     if (request.method() === 'GET') {
-      const rows = url.searchParams.get('open') === 'true' ? (openSession ? [openSession] : []) : (openSession ? [openSession] : []);
+      const rows = url.searchParams.get('open') === 'true' ? (openSession?.isOpen ? [openSession] : []) : (openSession ? [openSession] : []);
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: rows, total: rows.length, page: Number(url.searchParams.get('page') || 1), pageSize: 20 }) });
     }
     if (request.method() === 'POST' && url.pathname === '/cash-sessions/open') {
@@ -1404,9 +1404,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await login(page);
   await page.getByRole('button', { name: 'الصندوق والمدفوعات' }).click();
   await expect(page.getByRole('heading', { name: 'الصندوق والمدفوعات' })).toBeVisible();
-  await page.getByLabel('رصيد البداية (undefined)').fill('700.00').catch(async () => {
-    await page.getByLabel(/رصيد البداية/).fill('700.00');
-  });
+  await page.getByLabel(/رصيد البداية/).fill('700.00');
   await page.getByRole('button', { name: 'فتح الصندوق' }).click();
   await expect(page.getByText('الصندوق مفتوح')).toBeVisible();
   await page.getByLabel(/النقد المعدود/).fill('1200.00');

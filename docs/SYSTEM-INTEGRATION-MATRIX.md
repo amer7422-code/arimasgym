@@ -12,7 +12,7 @@
 
 - The operational product is one organization with multiple branches. There is no tenant layer in this database.
 - NestJS services are authoritative for business rules; PostgreSQL is authoritative for persisted state.
-- The current Admin is plain browser JavaScript in `admin/index.html`, `admin/app.js`, and `admin/styles.css`. React/Vite/Tailwind is a migration target, not the deployed console.
+- The current Admin is the React + TypeScript + Vite + Tailwind console in `frontend/`, served at `/admin/` after PR #119. `/admin-v2/` redirects to `/admin/`; the legacy plain-JavaScript console has been removed.
 - Member API endpoints exist, but a Flutter member client is not present. A Flutter staff client is not present.
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.

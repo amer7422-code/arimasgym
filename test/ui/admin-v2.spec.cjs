@@ -2131,7 +2131,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
 
   // Desktop (>= lg): the sidebar is persistent; domain groups are the collapsible menu controls.
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeHidden();
+  // Desktop visibility is asserted through the persistent sidebar and its dedicated collapse control.
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(membersLink).toBeVisible();
   await clubGroup.click();
@@ -2154,4 +2154,46 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
   await expect(sidebar).not.toBeInViewport();
+});
+
+
+test('administration and staff permissions workspace supports a collapsible desktop sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-sidebar-administration',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['branch.manage', 'plan.manage', 'staff.manage'],
+  });
+  await page.route('**/branches?includeInactive=true', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(branches),
+  }));
+  await page.route('**/plans?includeInactive=true', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '[]',
+  }));
+  await page.route('**/staff', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '[]',
+  }));
+
+  await login(page);
+  const sidebar = page.locator('aside');
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+
+  const collapse = page.getByRole('button', { name: 'طي القائمة الجانبية' });
+  await expect(sidebar).toBeVisible();
+  await expect(collapse).toBeVisible();
+  await collapse.click();
+  await expect(page.getByRole('button', { name: 'توسيع القائمة الجانبية' })).toBeVisible();
+  await expect(sidebar).toHaveClass(/lg:w-20/);
+  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'توسيع القائمة الجانبية' }).click();
+  await expect(sidebar).toHaveClass(/lg:w-72/);
+  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });

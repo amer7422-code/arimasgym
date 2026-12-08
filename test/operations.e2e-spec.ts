@@ -249,6 +249,17 @@ describe('gym operations (e2e)', () => {
       ]);
       expect(audit[1]?.actorUserId).toBe(ids.owner);
       expect(audit[2]?.data).toMatchObject({ from: ids.b1, to: ids.b2 });
+      const updatedEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'member.updated', aggregateId: memberId },
+      });
+      expect(updatedEvent).toMatchObject({ aggregateVersion: 2, branchId: ids.b1 });
+      expect(updatedEvent.payload).toMatchObject({ memberId, branchId: ids.b1 });
+      expect((updatedEvent.payload as { changedFieldNames: string[] }).changedFieldNames).toContain('fullName');
+      const transferredEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'member.transferred', aggregateId: memberId },
+      });
+      expect(transferredEvent).toMatchObject({ aggregateVersion: 3, branchId: ids.b2 });
+      expect(transferredEvent.payload).toMatchObject({ memberId, fromBranchId: ids.b1, toBranchId: ids.b2 });
     });
 
     it('leads are followed up and converted once', async () => {
@@ -647,6 +658,20 @@ describe('gym operations (e2e)', () => {
         where: { eventType: 'finance.credit_note.issued', aggregateId: invoice.body.creditNotes[0].id },
       });
       expect(creditNoteEvent.payload).toMatchObject({ creditNoteId: invoice.body.creditNotes[0].id, invoiceId: ids.invoice1, total: '15000.00', currency: 'SDG' });
+      const releasedAllocation = await prisma.paymentAllocation.findFirstOrThrow({
+        where: { paymentId: ids.pay1, invoiceId: ids.invoice1, reversedAt: { not: null } },
+      });
+      const releaseEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.allocation_released', aggregateId: ids.pay1 },
+      });
+      expect(releaseEvent.payload).toMatchObject({
+        allocationId: releasedAllocation.id, paymentId: ids.pay1, invoiceId: ids.invoice1,
+        creditNoteId: invoice.body.creditNotes[0].id, releasedAmount: '15000.00', currency: 'SDG',
+      });
+      const releaseAudit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'PAYMENT_ALLOCATION_RELEASED', entityId: releasedAllocation.id },
+      });
+      expect(releaseAudit).toMatchObject({ branchId: ids.b1, entity: 'payment_allocation' });
       await expect(prisma.$executeRawUnsafe(`UPDATE credit_notes SET reason = reason WHERE id = '${invoice.body.creditNotes[0].id}'`)).rejects.toThrow(/immutable/);
       expect(invoice.body.allocations).toHaveLength(0);
       const payment = await as(tok.accountant).get(`/payments/${ids.pay1}`).expect(200);
@@ -894,6 +919,19 @@ describe('gym operations (e2e)', () => {
       expect(details.map((detail) => detail.body.outstanding)).toEqual(['0.00', '0.00']);
       await as(tok.rec1).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(403);
       await as(tok.accountant).post('/payments/' + paid.body.id + '/allocations', {}, idem()).expect(409);
+      const allocationId = paid.body.allocations[0].id;
+      await as(tok.accountant).post('/payment-allocations/' + allocationId + '/reverse', {}, idem()).expect(200);
+      const reversalEvent = await prisma.outboxEvent.findFirstOrThrow({
+        where: { eventType: 'finance.payment.allocation_reversed', aggregateId: paid.body.id },
+      });
+      expect(reversalEvent.payload).toMatchObject({
+        allocationId, paymentId: paid.body.id, invoiceId: paid.body.allocations[0].invoiceId,
+        amount: paid.body.allocations[0].amount, currency: 'SDG',
+      });
+      const reversalAudit = await prisma.auditLog.findFirstOrThrow({
+        where: { action: 'PAYMENT_ALLOCATION_REVERSED', entityId: allocationId },
+      });
+      expect(reversalAudit).toMatchObject({ entity: 'payment_allocation', branchId: ids.b1 });
     });
 
     it('subscription-linked payment allocates only to the matching subscription invoice', async () => {

@@ -292,7 +292,7 @@ export class InvoicesService {
 
     const allCredits = await tx.creditNote.aggregate({ where: { invoiceId: fresh.invoiceId }, _sum: { total: true } });
     const available = fresh.invoice.total.minus(allCredits._sum.total ?? ZERO);
-    await this.releaseExcessAllocations(tx, fresh.invoiceId, available, input.createdById);
+    await this.releaseExcessAllocations(tx, fresh.invoiceId, available, input.createdById, note.id);
     await this.audit.record({
       action: 'CREDIT_NOTE_ISSUED',
       entity: 'credit_note',
@@ -308,9 +308,10 @@ export class InvoicesService {
     return { id: note.id, creditNoteNo, invoiceId: fresh.invoiceId, amount: fmt(amount), currency: fresh.invoice.currency };
   }
 
-  private async releaseExcessAllocations(tx: Tx, invoiceId: string, available: Prisma.Decimal, actorId: string) {
+  private async releaseExcessAllocations(tx: Tx, invoiceId: string, available: Prisma.Decimal, actorId: string, creditNoteId: string) {
     const rows = await tx.paymentAllocation.findMany({
       where: { invoiceId, reversedAt: null },
+      include: { payment: { select: { branchId: true, currency: true } } },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
     let allocated = rows.reduce((sum, row) => sum.plus(row.amount), ZERO);
@@ -329,6 +330,18 @@ export class InvoicesService {
           data: { id: randomUUID(), paymentId: row.paymentId, invoiceId: row.invoiceId, amount: retained, createdById: actorId },
         });
       }
+      await this.audit.record({
+        action: 'PAYMENT_ALLOCATION_RELEASED',
+        entity: 'payment_allocation',
+        entityId: row.id,
+        branchId: row.payment.branchId,
+        data: { paymentId: row.paymentId, invoiceId, creditNoteId, releasedAmount: fmt(released) },
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'finance.payment.allocation_released', aggregateType: 'payment', aggregateId: row.paymentId,
+        branchId: row.payment.branchId, currency: row.payment.currency,
+        payload: { allocationId: row.id, paymentId: row.paymentId, invoiceId, creditNoteId, releasedAmount: fmt(released), currency: row.payment.currency },
+      });
       excess = excess.minus(released);
       allocated = allocated.minus(released);
     }

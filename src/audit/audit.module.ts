@@ -1,9 +1,10 @@
 import { Global, Module } from '@nestjs/common';
 import { AuditService } from './audit.service';
+import { OutboxService } from '../events/outbox.service';
 
 @Global()
 @Module({
-  providers: [AuditService],
-  exports: [AuditService],
+  providers: [AuditService, OutboxService],
+  exports: [AuditService, OutboxService],
 })
 export class AuditModule {}

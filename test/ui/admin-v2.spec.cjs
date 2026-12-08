@@ -1828,7 +1828,14 @@ test('late leads response from the previous branch cannot replace the active bra
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/leads' && url.searchParams.get('branchId') === 'branch-1';
+  });
   releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
   await expect(page.getByText('عميل الفرع الحالي')).toBeVisible();
   await expect(page.getByText('عميل الفرع القديم')).toHaveCount(0);
 });
@@ -1862,7 +1869,14 @@ test('late invoice list response from the previous branch cannot replace the act
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/invoices' && url.searchParams.get('branchId') === 'branch-1';
+  });
   releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
   await expect(page.getByText('ACTIVE-BRANCH-INV')).toBeVisible();
   await expect(page.getByText('OLD-BRANCH-INV')).toHaveCount(0);
 });
@@ -1898,7 +1912,14 @@ test('late reports response from the previous branch cannot overwrite active bra
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
+  const oldDelivered = page.waitForResponse((response) => {
+    const url = new URL(response.url());
+    return url.pathname === '/reports/summary' && url.searchParams.get('branchId') === 'branch-1';
+  });
   releaseOld();
+  await oldDelivered;
+  // Let React apply the late response if the stale guard were missing, then assert it was ignored.
+  await page.waitForTimeout(250);
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
   await expect(page.getByText('111.00 SDG')).toHaveCount(0);
 });

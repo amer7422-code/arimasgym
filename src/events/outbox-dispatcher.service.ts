@@ -5,8 +5,8 @@ import { OutboxService, type ClaimedOutboxEvent } from './outbox.service';
 
 const POLL_INTERVAL_MS = 1_000;
 const ERROR_BACKOFF_MS = 5_000;
-const BATCH_SIZE = 25;
-const LEASE_SECONDS = 60;
+const BATCH_SIZE = 1;
+const LEASE_SECONDS = 300;
 
 @Injectable()
 export class OutboxDispatcher implements OnModuleInit, OnModuleDestroy {

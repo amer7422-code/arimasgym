@@ -2111,3 +2111,47 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إدارة النظام والرقابة' })).toHaveCount(0);
 });
+
+
+test('desktop navigation groups expand and collapse while tablet drawer opens and closes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-desktop-tablet-navigation',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
+  const membersLink = sidebar.getByRole('button', { name: 'الأعضاء', exact: true });
+
+  // Desktop (>= lg): the sidebar is persistent; domain groups are the collapsible menu controls.
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeHidden();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(membersLink).toBeVisible();
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
+  await expect(membersLink).toHaveCount(0);
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(membersLink).toBeVisible();
+
+  // Tablet (< lg): the sidebar behaves as a drawer with both backdrop and close-button dismissal.
+  await page.setViewportSize({ width: 820, height: 900 });
+  await expect(sidebar).not.toBeInViewport();
+  await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeVisible();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await page.locator('button.fixed.inset-0').click({ position: { x: 400, y: 450 } });
+  await expect(sidebar).not.toBeInViewport();
+
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  await expect(sidebar).not.toBeInViewport();
+});

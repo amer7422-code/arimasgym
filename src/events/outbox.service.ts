@@ -75,24 +75,24 @@ export class OutboxService {
     const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
-        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, lockedAt: { lt: new Date(Date.now() - lease * 1000) } },
+        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } },
         data: { status: 'DEAD_LETTER', lockedAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
       `WITH candidates AS (
         SELECT id FROM outbox_events
         WHERE (status = 'PENDING' AND available_at <= NOW())
-           OR (status = 'PROCESSING' AND attempts < 8 AND locked_at < NOW() - ($2 * INTERVAL '1 second'))
+           OR (status = 'PROCESSING' AND attempts < 8 AND lease_expires_at <= NOW())
         ORDER BY available_at ASC, created_at ASC
         LIMIT $3 FOR UPDATE SKIP LOCKED
       )
       UPDATE outbox_events AS event
-      SET status = 'PROCESSING', locked_at = NOW(), locked_by = $1, attempts = event.attempts + 1
+      SET status = 'PROCESSING', locked_at = NOW(), lease_expires_at = NOW() + ($2 * INTERVAL '1 second'), locked_by = $1, attempts = event.attempts + 1
       FROM candidates WHERE event.id = candidates.id
       RETURNING event.id, event.locked_by AS "leaseToken", event.event_type AS "eventType", event.schema_version AS "schemaVersion",
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
-        event.branch_id AS "branchId", event.currency, event.payload, event.attempts`,
+        event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"`,
       leaseToken, lease, limit,
       );
     });
@@ -100,15 +100,15 @@ export class OutboxService {
 
   async markDelivered(eventId: string, leaseToken: string): Promise<boolean> {
     const result = await this.prisma.outboxEvent.updateMany({
-      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
-      data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, lockedBy: null, lastError: null },
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken, leaseExpiresAt: { gt: new Date() } },
+      data: { status: 'DELIVERED', deliveredAt: new Date(), lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: null },
     });
     return result.count === 1;
   }
 
   async markFailed(eventId: string, leaseToken: string, error: unknown): Promise<OutboxStatus | null> {
     const event = await this.prisma.outboxEvent.findFirst({
-      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken }, select: { attempts: true },
+      where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken, leaseExpiresAt: { gt: new Date() } }, select: { attempts: true },
     });
     if (!event) return null;
     const dead = event.attempts >= MAX_ATTEMPTS;
@@ -117,7 +117,7 @@ export class OutboxService {
     const result = await this.prisma.outboxEvent.updateMany({
       where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken },
       data: { status: dead ? 'DEAD_LETTER' : 'PENDING', availableAt: new Date(Date.now() + retryDelayMs(event.attempts)),
-        lockedAt: null, lockedBy: null, lastError: message },
+        lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: message },
     });
     return result.count === 1 ? (dead ? 'DEAD_LETTER' : 'PENDING') : null;
   }

@@ -69,11 +69,11 @@ export class OutboxService {
   }
 
   // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
-  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60): Promise<ClaimedOutboxEvent[]> {
+  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60, eventTypes: readonly string[] | null = null): Promise<ClaimedOutboxEvent[]> {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
-    const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
+    if (eventTypes && (eventTypes.length === 0 || eventTypes.some((type) => !/^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$/.test(type)))) {\n      throw new Error('eventTypes must contain valid namespaced event types');\n    }\n    const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
         where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } },

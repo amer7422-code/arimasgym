@@ -71,7 +71,7 @@ The outbox schema and append service implement the versioned envelope below:
 
 ## 6. Versioned domain-event contracts — DEFINED; MEMBER PRODUCERS ENABLED
 
-The following contracts describe approved event shapes. `member.created`, `member.updated`, `member.transferred` and `crm.lead.converted` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
+The following contracts describe approved event shapes. `identity.staff.created`, `identity.staff.assignments_changed`, `member.created`, `member.updated`, `member.transferred` and `crm.lead.converted` are now appended transactionally to the outbox. Other listed producer contracts remain defined but are not yet emitted. No events are externally dispatched or delivered. Producer names refer to the transaction-owning service.
 
 ### Common envelope (schema version 1)
 
@@ -93,8 +93,8 @@ The following contracts describe approved event shapes. `member.created`, `membe
 
 | Event type | Producer transaction | Aggregate | Minimal payload | Candidate consumers | Idempotency / ordering |
 |---|---|---|---|---|---|
-| identity.staff.created | OrgService staff creation + audit | user | userId, assignmentIds, branchIds | Admin alerts, HR projection | eventId; per-user sequence |
-| identity.staff.assignments_changed | OrgService assignment replacement + audit | user | userId, addedAssignments, removedAssignments | Permission cache invalidation, HR projection | eventId; per-user sequence |
+| identity.staff.created | OrgService staff creation + audit | user | userId, assignmentIds, branchIds | Admin alerts, HR projection | eventId; per-user sequence (enabled) |
+| identity.staff.assignments_changed | OrgService assignment replacement + audit | user | userId, addedAssignments, removedAssignments | Permission cache invalidation, HR projection | eventId; per-user sequence (enabled) |
 | member.created | MembersService.create + audit | member | memberId, branchId, memberNo | CRM projection, welcome notification | eventId; per-member sequence |
 | member.updated | MembersService.update + audit | member | memberId, branchId, changedFieldNames | CRM projection | eventId; per-member sequence |
 | member.transferred | MembersService.transfer + audit | member | memberId, fromBranchId, toBranchId | Branch projections, member notification | eventId; per-member sequence |

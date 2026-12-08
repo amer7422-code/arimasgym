@@ -82,6 +82,23 @@ describe('audit and mutation atomicity (e2e)', () => {
     expect(await prisma.outboxEvent.count({ where: { eventType: 'member.created' } })).toBe(beforeEvents);
   });
 
+  it('writes the member event and audit row in the same successful transaction', async () => {
+    const response = await as().post('/members', {
+      fullName: 'Outbox Atomicity', phone: '+249912000099', homeBranchId: branchId,
+    }).expect(201);
+    const event = await prisma.outboxEvent.findFirstOrThrow({
+      where: { eventType: 'member.created', aggregateId: response.body.id },
+    });
+    expect(event.aggregateVersion).toBe(1);
+    expect(event.branchId).toBe(branchId);
+    expect(event.payload).toMatchObject({ memberId: response.body.id, branchId });
+    expect(event.status).toBe('PENDING');
+    const auditRow = await prisma.auditLog.findFirstOrThrow({
+      where: { action: 'MEMBER_CREATED', entityId: response.body.id },
+    });
+    expect(auditRow.branchId).toBe(branchId);
+  });
+
   it('rolls back plan creation when the audit write fails', async () => {
     await expectAuditFailureRollback(async () => {
       const response = await as().post('/plans', {

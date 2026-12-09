@@ -1681,7 +1681,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.route('**/branches**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: null, phone: null, isActive: true }]) }));
   await page.route('**/plans**', async (route) => {
     const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
-    calls.push({ method: request.method(), path: url.pathname, body });
+    calls.push({ method: request.method(), path: url.pathname, query: Object.fromEntries(url.searchParams.entries()), body });
     if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([plan]) });
     if (request.method() === 'PUT' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
       plan = { ...plan, branchPrices: [{ branchId: 'branch-1', price: body.price, currency: 'SDG' }], priceAtBranch: { branchId: 'branch-1', price: body.price, currency: 'SDG' } };
@@ -1736,6 +1736,10 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.getByLabel('السعر الأساسي').last().fill('2500.00');
   await page.getByRole('button', { name: 'إنشاء خطة جديدة' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
+  expect(calls.find((item) => item.method === 'GET' && item.path === '/plans')?.query).toMatchObject({ branchId: 'branch-1', includeInactive: 'true' });
+  await page.goto('/admin/#/plans');
+  await expect(page).toHaveURL(/\\/admin\\/#\\/plans$/);
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
@@ -2541,4 +2545,94 @@ test('subscription register table stays inside the viewport on phone and tablet 
     expect(dimensions.tableWidth).toBeGreaterThan(dimensions.scrollerWidth);
     expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
   }
+});
+
+
+test('late plans response from the previous owner branch cannot replace the active branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-branch-switch',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage', 'branch.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'branch.manage'] }],
+  });
+
+  let releaseOldResponse;
+  let finishOldResponse;
+  const oldResponse = new Promise((resolve) => { releaseOldResponse = resolve; });
+  const oldFinished = new Promise((resolve) => { finishOldResponse = resolve; });
+  const requestedBranches = [];
+  const planFor = (branchId) => ({
+    id: `plan-${branchId}`,
+    branchId,
+    name: branchId === 'branch-1' ? 'خطة الفرع القديم' : 'خطة الفرع الجديد',
+    durationDays: 30,
+    sessions: null,
+    price: '1000.00',
+    currency: 'SDG',
+    access: 'HOME_BRANCH',
+    allowedBranchIds: [],
+    maxFreezeDays: 30,
+    isActive: true,
+    branchPrices: [],
+    priceAtBranch: { branchId, price: '1000.00', currency: 'SDG' },
+  });
+
+  await page.route('**/plans**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    requestedBranches.push(branchId);
+    if (branchId === 'branch-1') {
+      await oldResponse;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([planFor(branchId)]) });
+      finishOldResponse();
+      return;
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([planFor(branchId)]) });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect.poll(() => requestedBranches).toContain('branch-1');
+
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect.poll(() => requestedBranches).toContain('branch-2');
+  await expect(page.getByTestId('plan-card-plan-branch-2')).toBeVisible();
+  await expect(page.getByText('خطة الفرع الجديد')).toBeVisible();
+
+  releaseOldResponse();
+  await oldFinished;
+  await expect(page.getByTestId('plan-card-plan-branch-2')).toBeVisible();
+  await expect(page.getByText('خطة الفرع القديم')).toHaveCount(0);
+});
+
+test('plans workspace exposes retry and empty states without inventing plan records', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-empty',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
+  });
+  let requests = 0;
+  await page.route('**/plans**', async (route) => {
+    requests += 1;
+    if (requests === 1) return route.fulfill({
+      status: 503,
+      contentType: 'application/json',
+      body: JSON.stringify({ message: 'تعذر تحميل الخطط مؤقتًا' }),
+    });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('alert')).toContainText('تعذر تحميل الخطط مؤقتًا');
+  await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(page.getByText('لا توجد خطط متاحة لهذا الفرع.')).toBeVisible();
+  expect(requests).toBe(2);
 });

@@ -187,11 +187,11 @@ Where a specific legal obligation requires retaining data after the original pur
 9. Repeated read/archive requests are safe; they never change business state or delete inbox rows.
 10. Outbox row pruning cannot delete or mutate the notification; source-event identity remains available for the approved idempotency period.
 11. Member deletion cannot cause a blind cascade; the approved deletion/anonymization/legal-retention lifecycle is applied.
-10. Invalid/revoked push tokens are suppressed and do not block in-app persistence or another channel.
-11. Provider retries and webhooks are idempotent; transient and permanent failures are distinguished.
-12. Marketing and WhatsApp transactional consent are independently enforced; withdrawal prevents eligible pending sends according to approved policy.
-13. API DTOs, logs and lock-screen payloads contain no OTP, token, secret, full phone or unnecessary sensitive member data.
-14. Cursor pagination is stable under concurrent inserts and does not leak cross-recipient rows.
+12. Invalid/revoked push tokens are suppressed and do not block in-app persistence or another channel.
+13. Provider retries and webhooks are idempotent; transient and permanent failures are distinguished.
+14. Marketing and WhatsApp transactional consent are independently enforced; withdrawal prevents eligible pending sends according to approved policy.
+15. API DTOs, logs and lock-screen payloads contain no OTP, token, secret, full phone or unnecessary sensitive member data.
+16. Cursor pagination is stable under concurrent inserts and does not leak cross-recipient rows.
 
 ## 8. Decisions still requiring owner approval
 

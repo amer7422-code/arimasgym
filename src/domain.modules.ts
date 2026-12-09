@@ -12,6 +12,10 @@ import { LedgerService } from './finance/ledger.service';
 import { ImportsController } from './imports/imports.controller';
 import { ImportsService } from './imports/imports.service';
 import { MemberAppController } from './member-app/member-app.controller';
+import { MemberNotificationsController } from './member-app/member-notifications.controller';
+import { MemberNotificationsService } from './member-app/member-notifications.service';
+import { MemberSubscriptionSoldHandler } from './member-app/member-subscription-sold.handler';
+import { OutboxModule } from './events/outbox.module';
 import { MemberAppService } from './member-app/member-app.service';
 import { DisabledOtpSender, LogOtpSender, MemoryOtpSender, OTP_SENDER } from './member-app/otp-sender';
 import { LeadsService } from './members/leads.service';
@@ -66,10 +70,12 @@ export class SubscriptionsModule {}
 export class AttendanceModule {}
 
 @Module({
-  imports: [AuthModule, FinanceModule, AttendanceModule],
-  controllers: [MemberAppController],
+  imports: [AuthModule, FinanceModule, AttendanceModule, OutboxModule],
+  controllers: [MemberAppController, MemberNotificationsController],
   providers: [
     MemberAppService,
+    MemberNotificationsService,
+    MemberSubscriptionSoldHandler,
     {
       provide: OTP_SENDER,
       inject: [APP_ENV],

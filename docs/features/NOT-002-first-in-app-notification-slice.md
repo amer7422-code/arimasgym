@@ -1,7 +1,7 @@
 # NOT-002 — First In-App Notification Vertical Slice
 
 **Status:** Implementation-ready proposal pending explicit product/privacy approval. This document does not authorize schema, API, UI, worker activation or external delivery.
-**Depends on:** EVT-001 event contracts; EVT-002 dispatcher, consumer idempotency and production-operational gates; NOT-001 channel and persistence proposals.
+**Depends on:** EVT-001 event contracts; EVT-002 dispatcher, consumer idempotency and production-operational gates; companion NOT-001 proposals in PR #154 (currently a sibling review branch, not included in this PR base).
 **Proposed first use case:** one member-owned in-app notice after `membership.subscription.sold` commits successfully.
 **Scope:** In-App only. Push, WhatsApp, email, OTP and staff notifications are explicitly out of scope.
 
@@ -157,5 +157,7 @@ The in-app database consumer may be developed and tested without enabling the wo
 - No finance ledger, invoice, subscription or access mutation.
 - No generic event-to-notification router.
 - No notification UI, unread badge, API, Prisma model, migration or worker activation in this proposal.
+
+**Dependency note:** PR #154 (NOT-001) is a separate sibling proposal based on the EVT-002 foundation. This document does not copy or silently integrate its files; the NOT-001 architecture/data contract must be reviewed alongside this proposal before implementation.
 
 **Disposition:** a narrow first-slice recommendation for owner review. After the product decisions in section 8 are approved, implement the Member-owned in-app persistence/API and consumer in a separate reviewed change set; keep UI-15 and external channels blocked until their own acceptance gates pass.

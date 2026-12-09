@@ -63,7 +63,21 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   administration: '#/system/administration',
 };
 
+function memberIdFromHash(hash: string): string | null {
+  const prefix = '#/members/';
+  if (!hash.startsWith(prefix)) return null;
+  const encodedId = hash.slice(prefix.length);
+  if (!encodedId || encodedId.includes('/')) return null;
+  try {
+    const memberId = decodeURIComponent(encodedId).trim();
+    return memberId && !memberId.includes('/') ? memberId : null;
+  } catch {
+    return null;
+  }
+}
+
 function dashboardSectionFromHash(hash: string): DashboardSection {
+  if (memberIdFromHash(hash)) return 'members';
   const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
     .find(([, route]) => route === (hash || '#/'));
   return match?.[0] ?? 'home';
@@ -394,7 +408,8 @@ function DashboardShell() {
         import: canOpenImport,
         administration: canOpenAdministration,
       };
-      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash);
+      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
+        || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
       if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
         if (window.location.hash !== homeHash) {
@@ -542,7 +557,11 @@ function DashboardShell() {
           {showingReception ? (
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingMembers ? (
-            <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+            <MembersPage
+              key={auth.branchId ?? 'no-branch'}
+              isArabic={isArabic}
+              initialMemberId={memberIdFromHash(window.location.hash)}
+            />
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingPlans ? (

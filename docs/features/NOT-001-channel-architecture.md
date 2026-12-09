@@ -60,7 +60,7 @@ Policy boundaries:
 - Staff administrative or security alerts need a separately approved policy; do not send all operational alerts to WhatsApp by default.
 - Preference changes affect future sends. Any legally required withdrawal/opt-out behavior takes precedence and must be applied to pending sends according to the approved policy.
 
-The exact mandatory categories, retention period, consent evidence requirements and default preferences are product/privacy decisions still requiring owner approval. This document does not silently choose them.
+The owner has approved durable notification retention as the default: inbox records must not automatically expire or be deleted, and read/archive actions do not erase them. The exact retention duration, legally required purge handling, consent evidence requirements, mandatory categories and default preferences remain product/privacy decisions requiring separate approval. This document does not silently choose them.
 
 ## 5. Message classes and priority
 

@@ -47,7 +47,7 @@ This is a proposed pilot choice, not a claim that the event is already consumed 
 Proposed minimal record fields for this pilot:
 - immutable notification ID;
 - `memberId` owner (required);
-- source `eventId` (required);
+- immutable source `eventId` UUID scalar (required); it is not an owning FK to `OutboxEvent`, so outbox pruning cannot cascade-delete the inbox row;
 - allow-listed category `MEMBERSHIP`;
 - content key `membership.subscription.sold`;
 - constrained content parameters containing only the `subscriptionId` (and schema version if required);
@@ -114,7 +114,7 @@ No fallback is allowed. An in-app record does not imply push or WhatsApp consent
 
 The owner approves the durable-by-default behavior above. The following remain release gates rather than unresolved product preferences:
 
-The following must be approved before schema/API implementation:
+Before schema/API implementation, also approve:
 - whether this subscription notice is mandatory in-app or user-mutable;
 - whether it may be archived by the member and whether read-all is allowed;
 - the purpose-based retention period for this category, handling of valid erasure/withdrawal requests, member deletion/anonymization and any lawful retention exception;
@@ -160,7 +160,7 @@ A green unit/E2E suite does not approve worker production activation. Before ena
 - PostgreSQL/process/lease fault tests;
 - measured handler timeout shorter than lease or tested lease renewal;
 - dead-letter inspection/replay runbook, ownership and alert destination;
-- retention, rollback and explicit activation approval.
+- purpose-based retention schedule by data class, rollback and explicit activation approval.
 
 The in-app database consumer may be developed and tested without enabling the worker service. No Render worker service or `OUTBOX_WORKER_ENABLED=true` production setting is authorized here.
 

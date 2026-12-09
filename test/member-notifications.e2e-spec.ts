@@ -151,6 +151,7 @@ describe('member notifications (e2e)', () => {
       .set('Authorization', `Bearer ${memberBToken}`)
       .expect(200)
       .expect(({ body }) => expect(body).toEqual({ count: 1 }));
+  });
 
   it('creates one durable notice for a Member without a linked User when the sale event is dispatched', async () => {
     const member = await prisma.member.create({
@@ -215,6 +216,5 @@ describe('member notifications (e2e)', () => {
     expect(await prisma.memberNotification.count({
       where: { memberId: member.id, sourceEventId: event.id },
     })).toBe(1);
-  });
   });
 });

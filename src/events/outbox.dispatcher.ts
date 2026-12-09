@@ -10,6 +10,8 @@ export interface OutboxDispatchResult {
   unsupported: number;
 }
 
+const MAX_DISPATCH_CONCURRENCY = 25;
+
 @Injectable()
 export class OutboxDispatcher {
   constructor(
@@ -17,7 +19,16 @@ export class OutboxDispatcher {
     private readonly handlers: OutboxHandlerRegistry,
   ) {}
 
-  async dispatchOnce(workerId: string, batchSize = 25, leaseSeconds = 60): Promise<OutboxDispatchResult> {
+  async dispatchOnce(
+    workerId: string,
+    batchSize = 25,
+    leaseSeconds = 60,
+    concurrency = 5,
+  ): Promise<OutboxDispatchResult> {
+    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_DISPATCH_CONCURRENCY) {
+      throw new Error(`concurrency must be an integer between 1 and ${MAX_DISPATCH_CONCURRENCY}`);
+    }
+
     const eventTypes = this.handlers.eventTypes();
     // An empty registry is a safe idle state: do not claim events that cannot
     // be handled, and never acknowledge an event without a real consumer.
@@ -30,7 +41,7 @@ export class OutboxDispatcher {
       claimed: events.length, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0,
     };
 
-    const outcomes = await Promise.allSettled(events.map(async (event) => {
+    const processEvent = async (event: (typeof events)[number]): Promise<void> => {
       const handler = this.handlers.get(event.eventType);
       if (!handler) {
         // Defensive only: claimBatch is filtered to the registry snapshot.
@@ -58,14 +69,32 @@ export class OutboxDispatcher {
         if (failed) result.failed += 1;
         else result.leaseLost += 1;
       }
+    };
+
+    // Bound simultaneous provider work independently from the claim batch size.
+    // Continue through the whole claimed batch even if a state write fails, then
+    // surface the first infrastructure error so the worker backs off before polling.
+    let nextIndex = 0;
+    let hasInfrastructureError = false;
+    let infrastructureError: unknown;
+    const workerCount = Math.min(concurrency, events.length);
+    await Promise.all(Array.from({ length: workerCount }, async () => {
+      while (true) {
+        const index = nextIndex;
+        nextIndex += 1;
+        if (index >= events.length) return;
+        try {
+          await processEvent(events[index]);
+        } catch (error) {
+          if (!hasInfrastructureError) {
+            hasInfrastructureError = true;
+            infrastructureError = error;
+          }
+        }
+      }
     }));
 
-    // Wait for every event in the claimed batch before surfacing an
-    // infrastructure failure. The worker must never start another poll
-    // while handlers from this batch are still running.
-    const failedOutcome = outcomes.find((outcome) => outcome.status === 'rejected');
-    if (failedOutcome?.status === 'rejected') throw failedOutcome.reason;
-
+    if (hasInfrastructureError) throw infrastructureError;
     return result;
   }
 }

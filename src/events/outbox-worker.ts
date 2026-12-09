@@ -37,9 +37,11 @@ export async function runOutboxWorker(): Promise<void> {
   });
 
   let stopping = false;
+  let wakeSleep: (() => void) | undefined;
   const stop = (signal: string) => {
     if (stopping) return;
     stopping = true;
+    wakeSleep?.();
     logger.log(`Received ${signal}; finishing the current batch before shutdown`);
   };
   const onSigterm = () => stop('SIGTERM');
@@ -69,7 +71,17 @@ export async function runOutboxWorker(): Promise<void> {
       }
 
       if (!stopping) {
-        await new Promise<void>((resolve) => setTimeout(resolve, pollIntervalMs));
+        await new Promise<void>((resolve) => {
+          const timer = setTimeout(() => {
+            wakeSleep = undefined;
+            resolve();
+          }, pollIntervalMs);
+          wakeSleep = () => {
+            clearTimeout(timer);
+            wakeSleep = undefined;
+            resolve();
+          };
+        });
       }
     }
   } finally {

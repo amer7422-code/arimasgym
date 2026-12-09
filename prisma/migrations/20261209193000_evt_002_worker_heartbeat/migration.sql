@@ -21,5 +21,5 @@ CREATE TABLE "worker_heartbeats" (
     AND "last_batch_failed" >= 0 AND "last_batch_lease_lost" >= 0
   )
 );
-CREATE INDEX "worker_heartbeats_last_poll_idx" ON "worker_heartbeats" ("last_poll_at");
-CREATE INDEX "worker_heartbeats_last_success_idx" ON "worker_heartbeats" ("last_successful_poll_at");
+CREATE INDEX "worker_heartbeats_last_poll_at_idx" ON "worker_heartbeats" ("last_poll_at");
+CREATE INDEX "worker_heartbeats_last_successful_poll_at_idx" ON "worker_heartbeats" ("last_successful_poll_at");

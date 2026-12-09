@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';

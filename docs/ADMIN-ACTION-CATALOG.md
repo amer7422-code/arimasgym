@@ -1,6 +1,6 @@
 # Admin Action Catalog — Current Dashboard
 
-**Baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (audited 2026-12-09)  
+**Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (audited 2026-12-09)  
 **Companion:** `docs/DASHBOARD-SCREEN-MAP.md`  
 **Rule:** the Backend remains authoritative. The browser may validate for usability but cannot grant permission, decide branch access, or calculate financial truth.
 

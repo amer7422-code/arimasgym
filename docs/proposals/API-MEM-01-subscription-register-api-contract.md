@@ -43,7 +43,7 @@ Read-only. No request body. No new mutation route.
 | `startDateFrom/To` | No | Inclusive subscription start-date range. |
 | `endDateFrom/To` | No | Inclusive subscription end-date range. |
 
-Date ranges must reject malformed dates and inverted ranges. Do not promise diacritic folding or broader phone normalization: the current member search does not implement either. Any expansion requires a separately tested and approved search contract.
+Date ranges must reject malformed dates and inverted ranges. Do not promise diacritic folding or broader phone normalization: the current member search does not implement either. Any expansion requires a separately tested and approved search contract. The response's derived `state` is display data only in this proposal; do not add a state filter to the UI until its server-side query semantics are separately specified and tested. The `status` query filters only the persisted enum.
 
 ## 4. Proposed authorization and branch isolation
 

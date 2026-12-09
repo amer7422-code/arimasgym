@@ -23,7 +23,7 @@ interface NotificationCursor {
   id: string;
 }
 
-function encodeCursor(item: { createdAt: Date; id: string }): string {
+function encodeCursor(item: { id: string }): string {
   return Buffer.from(JSON.stringify({ v: 1, id: item.id })).toString('base64url');
 }
 

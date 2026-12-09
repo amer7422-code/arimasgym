@@ -20,12 +20,11 @@ export interface MemberNotificationsPage {
 }
 
 interface NotificationCursor {
-  createdAt: Date;
   id: string;
 }
 
 function encodeCursor(item: { createdAt: Date; id: string }): string {
-  return Buffer.from(JSON.stringify({ v: 1, createdAt: item.createdAt.toISOString(), id: item.id })).toString('base64url');
+  return Buffer.from(JSON.stringify({ v: 1, id: item.id })).toString('base64url');
 }
 
 function decodeCursor(value: string | undefined): NotificationCursor | undefined {
@@ -39,12 +38,10 @@ function decodeCursor(value: string | undefined): NotificationCursor | undefined
     const parsed: unknown = JSON.parse(decoded);
     if (!parsed || typeof parsed !== 'object') throw new Error('Invalid cursor');
     const cursor = parsed as Record<string, unknown>;
-    if (cursor.v !== 1 || typeof cursor.createdAt !== 'string' || typeof cursor.id !== 'string' || !UUID_PATTERN.test(cursor.id)) {
+    if (cursor.v !== 1 || typeof cursor.id !== 'string' || !UUID_PATTERN.test(cursor.id)) {
       throw new Error('Invalid cursor');
     }
-    const createdAt = new Date(cursor.createdAt);
-    if (!Number.isFinite(createdAt.getTime()) || createdAt.toISOString() !== cursor.createdAt) throw new Error('Invalid cursor date');
-    return { createdAt, id: cursor.id };
+    return { id: cursor.id };
   } catch {
     throw new BadRequestException('cursor is invalid');
   }
@@ -75,19 +72,23 @@ export class MemberNotificationsService {
     const cursor = decodeCursor(cursorValue);
     const limit = this.parseLimit(limitValue);
     const where: Prisma.MemberNotificationWhereInput = { memberId };
-    if (cursor) {
-      where.OR = [
-        { createdAt: { lt: cursor.createdAt } },
-        { createdAt: cursor.createdAt, id: { lt: cursor.id } },
-      ];
-    }
-
-    const rows = await this.prisma.memberNotification.findMany({
+    const query: Prisma.MemberNotificationFindManyArgs = {
       where,
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit + 1,
       select: { id: true, category: true, contentKey: true, createdAt: true, readAt: true },
-    });
+    };
+    if (cursor) {
+      const anchor = await this.prisma.memberNotification.findFirst({
+        where: { id: cursor.id, memberId },
+        select: { id: true },
+      });
+      if (!anchor) throw new BadRequestException('cursor is invalid');
+      query.cursor = { id: cursor.id };
+      query.skip = 1;
+    }
+
+    const rows = await this.prisma.memberNotification.findMany(query);
     const hasMore = rows.length > limit;
     const pageRows = hasMore ? rows.slice(0, limit) : rows;
     return {

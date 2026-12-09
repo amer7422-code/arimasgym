@@ -31,7 +31,7 @@ describe('OutboxDispatcher', () => {
     } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, handlers);
 
-    await expect(dispatcher.dispatchOnce('worker-a', 10, 30)).resolves.toMatchObject({
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 10)).resolves.toMatchObject({
       claimed: 1, delivered: 1, failed: 0, leaseLost: 0,
     });
     expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 10, 30, ['member.created']);
@@ -96,6 +96,73 @@ describe('OutboxDispatcher', () => {
     releaseSecond();
     await expect(dispatch).rejects.toThrow('database unavailable');
     expect(outbox.markDelivered).toHaveBeenCalledWith('event-2', second.leaseToken);
+  });
+
+  it('limits simultaneous handlers to the configured concurrency', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    let active = 0;
+    let maximumActive = 0;
+    const handle = jest.fn(async () => {
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      active -= 1;
+    });
+    handlers.register('member.created', { handle });
+    const events = Array.from({ length: 2 }, (_, index) => ({
+      ...event(),
+      id: `event-${index + 1}`,
+      aggregateId: `member-${index + 1}`,
+    }));
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue(events),
+      markDelivered: jest.fn().mockResolvedValue(true),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 100, 30, 2)).resolves.toMatchObject({
+      claimed: 2, delivered: 2, failed: 0,
+    });
+    expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 2, 30, ['member.created']);
+    expect(handle).toHaveBeenCalledTimes(2);
+    expect(maximumActive).toBe(2);
+  });
+
+  it('rejects invalid concurrency before claiming events', async () => {
+    const outbox = { claimBatch: jest.fn() } as unknown as OutboxService;
+    const handlers = new OutboxHandlerRegistry();
+    handlers.register('member.created', { handle: jest.fn() });
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 0)).rejects.toThrow(
+      'concurrency must be an integer between 1 and 25',
+    );
+    expect(outbox.claimBatch).not.toHaveBeenCalled();
+  });
+
+  it('continues the claimed batch after an infrastructure failure in one event', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    handlers.register('member.created', {
+      handle: jest.fn()
+        .mockRejectedValueOnce(new Error('provider failed'))
+        .mockResolvedValue(undefined),
+    });
+    const events = Array.from({ length: 2 }, (_, index) => ({
+      ...event(),
+      id: `event-${index + 1}`,
+      aggregateId: `member-${index + 1}`,
+    }));
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue(events),
+      markFailed: jest.fn().mockRejectedValueOnce(new Error('database unavailable')),
+      markDelivered: jest.fn().mockResolvedValue(true),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 2)).rejects.toThrow('database unavailable');
+    expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 2, 30, ['member.created']);
+    expect(handlers.get('member.created')?.handle).toHaveBeenCalledTimes(2);
+    expect(outbox.markDelivered).toHaveBeenCalledTimes(1);
   });
 
   it('rejects duplicate registrations', () => {

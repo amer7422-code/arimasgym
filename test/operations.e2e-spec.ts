@@ -423,8 +423,8 @@ describe('gym operations (e2e)', () => {
 
     it('lists subscriptions by member home branch, with isolated read permissions and filters', async () => {
       await http().get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(401);
-      await as(tok.kiosk1).get(\`/subscriptions?branchId=\${ids.b1}\`).expect(403);
-      await as(tok.rec2).get(\`/subscriptions?branchId=\${ids.b1}\`).expect(403);
+      await as(tok.kiosk1).get(`/subscriptions?branchId=${ids.b1}`).expect(403);
+      await as(tok.rec2).get(`/subscriptions?branchId=${ids.b1}`).expect(403);
       await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
       await as(tok.owner).get('/subscriptions?branchId=not-a-uuid').expect(400);
 
@@ -439,7 +439,7 @@ describe('gym operations (e2e)', () => {
         journals: await prisma.journalEntry.count(),
       };
 
-      const register = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}\`).expect(200);
+      const register = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}`).expect(200);
       expect(register.body).toMatchObject({ page: 1, pageSize: 50, total: 2 });
       expect(register.body.items).toHaveLength(2);
       const crossSold = register.body.items.find((row: { id: string }) => row.id === second.body.id);
@@ -452,29 +452,29 @@ describe('gym operations (e2e)', () => {
         currency: 'SDG',
       });
       expect(crossSold.state).toBe('UPCOMING');
-      const otherBranch = await as(tok.rec2).get(\`/subscriptions?branchId=\${ids.b2}\`).expect(200);
+      const otherBranch = await as(tok.rec2).get(`/subscriptions?branchId=${ids.b2}`).expect(200);
       expect(otherBranch.body.total).toBe(0);
       expect(otherBranch.body.items).toEqual([]);
 
-      const byName = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&q=\${encodeURIComponent('أحمد')}\`).expect(200);
+      const byName = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=${encodeURIComponent('أحمد')}`).expect(200);
       expect(byName.body.total).toBe(2);
-      const byPhone = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&q=%2B249%20912%20000%20001\`).expect(200);
+      const byPhone = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=%2B249%20912%20000%20001`).expect(200);
       expect(byPhone.body.total).toBe(2);
-      const byNumber = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&q=\${ids.m1No}\`).expect(200);
+      const byNumber = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=${ids.m1No}`).expect(200);
       expect(byNumber.body.total).toBe(2);
-      const byStatusAndPlan = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&status=ACTIVE&planId=\${ids.monthly}\`).expect(200);
+      const byStatusAndPlan = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&status=ACTIVE&planId=${ids.monthly}`).expect(200);
       expect(byStatusAndPlan.body.total).toBe(2);
-      const byStartDate = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&startDateFrom=\${today}&startDateTo=\${today}\`).expect(200);
+      const byStartDate = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&startDateFrom=${today}&startDateTo=${today}`).expect(200);
       expect(byStartDate.body.total).toBe(1);
 
-      const firstPage = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&page=1&pageSize=1\`).expect(200);
-      const secondPage = await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&page=2&pageSize=1\`).expect(200);
+      const firstPage = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&page=1&pageSize=1`).expect(200);
+      const secondPage = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&page=2&pageSize=1`).expect(200);
       expect(firstPage.body).toMatchObject({ page: 1, pageSize: 1, total: 2 });
       expect(secondPage.body).toMatchObject({ page: 2, pageSize: 1, total: 2 });
       expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
-      await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&pageSize=101\`).expect(400);
-      await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&startDateFrom=2026-02-30\`).expect(400);
-      await as(tok.rec1).get(\`/subscriptions?branchId=\${ids.b1}&endDateFrom=2026-12-20&endDateTo=2026-12-01\`).expect(400);
+      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&pageSize=101`).expect(400);
+      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&startDateFrom=2026-02-30`).expect(400);
+      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&endDateFrom=2026-12-20&endDateTo=2026-12-01`).expect(400);
       const after = {
         audits: await prisma.auditLog.count(),
         outbox: await prisma.outboxEvent.count(),

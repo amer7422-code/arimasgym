@@ -36,7 +36,10 @@ export class OutboxDispatcher {
       return { claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0 };
     }
 
-    const events = await this.outbox.claimBatch(workerId, batchSize, leaseSeconds, eventTypes);
+    // Do not lease more events than can start immediately: otherwise queued events
+    // may expire while waiting behind the in-process concurrency limit.
+    const claimLimit = Math.min(batchSize, concurrency);
+    const events = await this.outbox.claimBatch(workerId, claimLimit, leaseSeconds, eventTypes);
     const result: OutboxDispatchResult = {
       claimed: events.length, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0,
     };

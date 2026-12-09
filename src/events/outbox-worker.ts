@@ -18,11 +18,26 @@ function boundedInteger(name: string, fallback: number, min: number, max: number
   return value;
 }
 
+/** Bounded exponential backoff with jitter for consecutive poll-cycle failures. */
+export function calculatePollDelay(
+  pollIntervalMs: number,
+  consecutiveFailures: number,
+  maxBackoffMs: number,
+  random: () => number = Math.random,
+): number {
+  if (consecutiveFailures <= 0) return pollIntervalMs;
+  const exponent = Math.min(consecutiveFailures - 1, 20);
+  const ceiling = Math.min(maxBackoffMs, pollIntervalMs * 2 ** exponent);
+  const jitter = 0.8 + Math.max(0, Math.min(1, random())) * 0.4;
+  return Math.min(maxBackoffMs, Math.max(pollIntervalMs, Math.round(ceiling * jitter)));
+}
+
 /**
  * Dedicated process entrypoint. It is deliberately opt-in and refuses to run
  * until at least one real handler is registered in the application module.
- * Render/process supervision owns restart policy; this loop owns polling and
- * graceful SIGTERM/SIGINT shutdown. No HTTP listener is opened.
+ * Render/process supervision owns restart policy; this loop owns polling,
+ * bounded database/dispatch-failure backoff, and graceful signal shutdown.
+ * No HTTP listener is opened.
  */
 export async function runOutboxWorker(): Promise<void> {
   if (process.env.OUTBOX_WORKER_ENABLED !== 'true') {
@@ -32,10 +47,12 @@ export async function runOutboxWorker(): Promise<void> {
   const pollIntervalMs = boundedInteger('OUTBOX_POLL_INTERVAL_MS', 1_000, 250, 60_000);
   const batchSize = boundedInteger('OUTBOX_BATCH_SIZE', 25, 1, 100);
   const leaseSeconds = boundedInteger('OUTBOX_LEASE_SECONDS', 60, 10, 300);
+  const maxBackoffMs = boundedInteger('OUTBOX_MAX_BACKOFF_MS', Math.max(30_000, pollIntervalMs), pollIntervalMs, 300_000);
 
   let stopping = false;
   let wakeSleep: (() => void) | undefined;
   let app: INestApplicationContext | undefined;
+  let consecutiveFailures = 0;
   const stop = (signal: string) => {
     if (stopping) return;
     stopping = true;
@@ -45,8 +62,6 @@ export async function runOutboxWorker(): Promise<void> {
   const onSigterm = () => stop('SIGTERM');
   const onSigint = () => stop('SIGINT');
 
-  // Install handlers before Nest bootstrap so a termination signal during
-  // initialization is remembered and the context is closed after bootstrap.
   process.once('SIGTERM', onSigterm);
   process.once('SIGINT', onSigint);
 
@@ -67,13 +82,20 @@ export async function runOutboxWorker(): Promise<void> {
     logger.log(`Started worker ${workerId}; consumers: ${eventTypes.join(', ')}`);
 
     while (!stopping) {
+      let delayMs = pollIntervalMs;
       try {
         const result = await dispatcher.dispatchOnce(workerId, batchSize, leaseSeconds);
+        consecutiveFailures = 0;
         if (result.claimed > 0) {
           logger.log(`Batch complete: claimed=${result.claimed}, delivered=${result.delivered}, failed=${result.failed}, leaseLost=${result.leaseLost}`);
         }
       } catch (error) {
-        logger.error('Outbox polling/dispatch cycle failed', error instanceof Error ? error.stack : String(error));
+        consecutiveFailures += 1;
+        delayMs = calculatePollDelay(pollIntervalMs, consecutiveFailures, maxBackoffMs);
+        logger.error(
+          `Outbox polling/dispatch cycle failed; consecutiveFailures=${consecutiveFailures}, retryInMs=${delayMs}`,
+          error instanceof Error ? error.stack : String(error),
+        );
       }
 
       if (!stopping) {
@@ -81,7 +103,7 @@ export async function runOutboxWorker(): Promise<void> {
           const timer = setTimeout(() => {
             wakeSleep = undefined;
             resolve();
-          }, pollIntervalMs);
+          }, delayMs);
           wakeSleep = () => {
             clearTimeout(timer);
             wakeSleep = undefined;

@@ -68,6 +68,21 @@ describe('Outbox worker process lifecycle', () => {
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 
+  it('captures SIGTERM during Nest bootstrap and closes without starting a poll', async () => {
+    const registry = new OutboxHandlerRegistry();
+    registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
+    const dispatcher = { dispatchOnce: jest.fn() } as unknown as OutboxDispatcher;
+    const app = createApp(registry, dispatcher);
+    jest.mocked(NestFactory.createApplicationContext).mockImplementation(async () => {
+      process.emit('SIGTERM');
+      return app as never;
+    });
+
+    await expect(runOutboxWorker()).resolves.toBeUndefined();
+    expect(dispatcher.dispatchOnce).not.toHaveBeenCalled();
+    expect(app.close).toHaveBeenCalledTimes(1);
+  });
+
   it('continues polling after a transient database/dispatch failure', async () => {
     process.env.OUTBOX_POLL_INTERVAL_MS = '250';
     const registry = new OutboxHandlerRegistry();

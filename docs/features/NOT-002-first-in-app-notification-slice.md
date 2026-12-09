@@ -24,6 +24,8 @@ This is a proposed pilot choice, not a claim that the event is already consumed 
 - Subscribe only to `membership.subscription.sold`, schema version 1.
 - The source subscription-sale transaction remains authoritative. The event is written to the outbox in that same transaction; rollback means there is no event and no notification.
 - Treat the event as a signal that the subscription sale committed, not as an independent financial receipt or proof that an external payment method settled.
+- Verified source behavior: the event is appended for both zero-price and positive-price subscription sales. For a zero-price sale, the source flow skips ledger posting and invoice issuance, so `invoiceId` is null; the event name and its `amount` / `currency` fields must never be presented as proof of payment, a posted receipt or an issued invoice.
+- The source event payload currently contains `subscriptionId`, `memberId`, `branchId`, `invoiceId`, `amount` and `currency`. The first notification projection must explicitly allow-list only the approved safe parameters (currently proposed: `subscriptionId`); do not copy the full event payload into the inbox row or client DTO.
 - Validate the envelope and required identifiers before processing. Unsupported schema versions follow the existing dead-letter path; malformed or missing identifiers must not be guessed or recovered from client input.
 - Do not subscribe to `finance.payment.collected` for this pilot. That event may be evaluated later for a distinct receipt use case, but it must not create a duplicate subscription notice.
 - Do not subscribe to freeze, unfreeze, cancel, allocation, invoice, access-decision, import or audit events in this first slice.

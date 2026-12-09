@@ -9117,6 +9117,100 @@
           }
         ]
       }
+    },
+    "/outbox/workers": {
+      "get": {
+        "operationId": "list_outbox_workers",
+        "summary": "List recent background worker heartbeat metadata",
+        "tags": [
+          "Outbox"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "branch.manage"
+        ],
+        "x-branch-scope": "OWNER only; operational process metadata, no event or member data",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Recent worker heartbeat metadata",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkerHeartbeatListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Owner-only permission denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -13523,6 +13617,108 @@
           "replayed": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "WorkerHeartbeatSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "workerId",
+          "host",
+          "processId",
+          "startedAt",
+          "lastPollAt",
+          "lastSuccessfulPollAt",
+          "lastFailureAt",
+          "consecutiveFailures",
+          "lastBatchClaimed",
+          "lastBatchDelivered",
+          "lastBatchFailed",
+          "lastBatchLeaseLost",
+          "stoppedAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "workerId": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "processId": {
+            "type": "integer"
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastPollAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastSuccessfulPollAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "lastFailureAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "consecutiveFailures": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastBatchClaimed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastBatchDelivered": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastBatchFailed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "lastBatchLeaseLost": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stoppedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WorkerHeartbeatListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkerHeartbeatSummary"
+            }
           }
         }
       }

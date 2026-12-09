@@ -138,3 +138,13 @@ Maintenance rules:
 9. Add AI as a separate read-only management capability after its data-scope and evaluation gates are approved.
 
 **Conclusion:** The target dashboard is a reorganization and gradual extension of one operational system. The current API and domain ownership remain canonical; the React UI must consume them rather than create parallel business logic.
+
+
+## 10. Current-state reconciliation — 2026-12-09
+
+The sections above are a historical catalog snapshot from the stated 2026-12-07 baseline. They preserve the original workflow-first rationale, but their statements that the plain-JavaScript console is current and React is only a target are superseded.
+
+- PR #119 made the React + TypeScript + Vite + Tailwind application canonical at /admin/ and retired the legacy plain-JavaScript console. /admin-v2/ is a compatibility redirect.
+- PR #141 delivered grouped/collapsible domain navigation, desktop sidebar collapse and tablet drawer behavior.
+- PR #142 (URL-addressable workspaces) and PR #143 (shared interface primitives) are open, review-ready and CI-green; neither is merged or deployed.
+- The authoritative current screen, permission, API and domain status is in docs/UI-00-CURRENT-STATE-AUDIT-2026-12-09.md and docs/DASHBOARD-SCREEN-MAP.md. Planned domains remain planned until end-to-end evidence exists.

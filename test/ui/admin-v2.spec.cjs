@@ -2200,3 +2200,63 @@ test('administration and staff permissions workspace supports a collapsible desk
   await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });
+
+
+test('workspace URLs support direct entry, browser history, and reload', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-url-navigation',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'lead.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'lead.manage'] }],
+  });
+  await page.route('**/members**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
+  await page.route('**/leads**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
+
+  await login(page);
+  await page.goto('/admin/#/members');
+  await expect(page).toHaveURL(/\/admin\/#\/members$/);
+  await expect(page.locator('header').getByText('الأعضاء')).toBeVisible();
+
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'العملاء المحتملون', exact: true }).click();
+  await expect(page).toHaveURL(/\/admin\/#\/leads$/);
+  await expect(page.locator('header').getByText('العملاء المحتملون')).toBeVisible();
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/admin\/#\/members$/);
+  await expect(page.locator('header').getByText('الأعضاء')).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(/\/admin\/#\/leads$/);
+  await page.reload();
+  await expect(page).toHaveURL(/\/admin\/#\/leads$/);
+  await expect(page.locator('header').getByText('العملاء المحتملون')).toBeVisible();
+});
+
+test('direct workspace URLs fall back to overview when the user lacks permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'staff-url-navigation-restricted',
+    fullName: 'موظف استقبال',
+    phone: '+249900000000',
+    roles: ['RECEPTIONIST'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+  });
+
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await page.goto('/admin/#/system/administration');
+
+  await expect(page).toHaveURL(/\/admin\/#\/$/);
+  await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toHaveCount(0);
+});

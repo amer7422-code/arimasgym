@@ -366,7 +366,8 @@ function DashboardShell() {
 
   useEffect(() => {
     function syncSectionFromLocation() {
-      const requestedSection = dashboardSectionFromHash(window.location.hash);
+      const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
+      const requestedSection = dashboardSectionFromHash(requestedHash);
       const sectionAccess: Record<DashboardSection, boolean> = {
         home: true,
         reception: canOpenReception,
@@ -379,7 +380,8 @@ function DashboardShell() {
         import: canOpenImport,
         administration: canOpenAdministration,
       };
-      if (!canAccessDashboardSection(requestedSection, sectionAccess)) {
+      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash);
+      if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
         if (window.location.hash !== homeHash) {
           window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);

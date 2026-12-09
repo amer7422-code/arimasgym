@@ -1537,7 +1537,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
   });
 
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير', exact: true }).click();
   await expect(page.getByText('تختلف عملات الفروع')).toBeVisible();
   await expect(page.getByText('1000.00 SDG')).toBeVisible();
   await expect(page.getByText('5.00 EUR').first()).toBeVisible();
@@ -1867,7 +1867,7 @@ test('late reports response from the previous branch cannot overwrite active bra
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) });
   });
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'التقارير', exact: true }).click();
   await oldRequestStarted;
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('222.00 EUR').first()).toBeVisible();
@@ -2007,4 +2007,196 @@ test('lead conversion control is hidden when member.write is absent while lead f
   await page.getByRole('button', { name: 'حفظ المتابعة' }).click();
   await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
   expect(requests.some((item) => item.path === '/leads/lead-read/convert')).toBe(false);
+});
+
+
+test('domain navigation groups collapse and reveal only permitted workspace links', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-navigation',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'] }],
+  });
+
+  await page.route('**/reports/summary**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ from: '2026-12-09', to: '2026-12-09', branches: [], total: {
+      revenueByCurrency: {}, collectionsByCurrency: {}, checkInsAllowed: 0, checkInsDenied: 0, newMembers: 0, newSubscriptions: 0,
+    } }),
+  }));
+  await login(page);
+
+  const clubGroup = page.getByRole('button', { name: 'إدارة النادي' });
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toHaveCount(0);
+
+  await page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ }).click();
+  await expect(page.getByRole('heading', { name: 'الأعضاء' })).toBeVisible();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  const financeGroup = page.getByRole('button', { name: 'الإدارة المالية' });
+  await expect(financeGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: 'الفواتير', exact: true })).toBeVisible();
+
+  await page.getByRole('button', { name: 'التقارير والتحليلات' }).click();
+  await expect(page.getByRole('button', { name: 'التقارير', exact: true })).toHaveCount(0);
+});
+
+
+
+test('grouped navigation labels and mobile drawer remain correct in RTL and LTR', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-navigation-locales',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  // Match the established mobile navigation test: set the viewport before login.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+
+  const sidebar = page.locator('aside');
+  await expect(sidebar).not.toBeInViewport();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+
+  // Close the RTL drawer before changing direction, then verify the LTR drawer independently.
+  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  await expect(sidebar).not.toBeInViewport();
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await page.getByRole('button', { name: 'Open navigation' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'Club management' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toBeVisible();
+
+  await sidebar.getByRole('button', { name: 'Club management' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toHaveCount(0);
+  await sidebar.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(sidebar).not.toBeInViewport();
+});
+
+test('navigation hides empty domain groups for a kiosk role', async ({ page }) => {
+  await mockApi(page, {
+    id: 'kiosk-navigation',
+    fullName: 'جهاز الاستقبال',
+    phone: '+249922222222',
+    roles: ['KIOSK'],
+    permissions: ['checkin.record'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record'] }],
+  });
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'إدارة النظام والرقابة' })).toHaveCount(0);
+});
+
+
+test('desktop navigation groups expand and collapse while tablet drawer opens and closes', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-desktop-tablet-navigation',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
+  const membersLink = sidebar.getByRole('button', { name: 'الأعضاء', exact: true });
+
+  // Desktop (>= lg): the sidebar is persistent; domain groups are the collapsible menu controls.
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  // Desktop visibility is asserted through the persistent sidebar and its dedicated collapse control.
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(membersLink).toBeVisible();
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'false');
+  await expect(membersLink).toHaveCount(0);
+  await clubGroup.click();
+  await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(membersLink).toBeVisible();
+
+  // Tablet (< lg): the sidebar behaves as a drawer with both backdrop and close-button dismissal.
+  await page.setViewportSize({ width: 820, height: 900 });
+  await expect(sidebar).not.toBeInViewport();
+  await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeVisible();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await page.locator('button.fixed.inset-0').click({ position: { x: 400, y: 450 } });
+  await expect(sidebar).not.toBeInViewport();
+
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  await expect(sidebar).not.toBeInViewport();
+});
+
+
+test('administration and staff permissions workspace supports a collapsible desktop sidebar', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-sidebar-administration',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['branch.manage', 'plan.manage', 'staff.manage'],
+  });
+  await page.route('**/branches?includeInactive=true', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(branches),
+  }));
+  await page.route('**/plans?includeInactive=true', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '[]',
+  }));
+  await page.route('**/staff', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: '[]',
+  }));
+
+  await login(page);
+  const sidebar = page.locator('aside');
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+
+  const collapse = page.getByRole('button', { name: 'طي القائمة الجانبية' });
+  await expect(sidebar).toBeVisible();
+  await expect(collapse).toBeVisible();
+  await collapse.click();
+  await expect(page.getByRole('button', { name: 'توسيع القائمة الجانبية' })).toBeVisible();
+  await expect(sidebar).toHaveClass(/lg:w-20/);
+  const collapsedSystemGroup = sidebar.getByRole('button', { name: 'إدارة النظام والرقابة' });
+  await expect(collapsedSystemGroup.locator('svg').first()).toBeVisible();
+  await expect(collapsedSystemGroup).toHaveAttribute('aria-expanded', 'true');
+  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'توسيع القائمة الجانبية' }).click();
+  await expect(sidebar).toHaveClass(/lg:w-72/);
+  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });

@@ -252,8 +252,21 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     setFormMode(null);
     void loadMembers(1, '');
     setQuery('');
-    if (initialMemberId) void loadMember(initialMemberId);
-  }, [branchId, initialMemberId, loadMembers, loadMember]); // branch changes reset stale state before loading the URL-selected member
+  }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
+
+  useEffect(() => {
+    if (initialMemberId) {
+      void loadMember(initialMemberId);
+      return;
+    }
+    detailRequestVersion.current += 1;
+    setSelectedId(null);
+    setDetail(null);
+    setDetailError(null);
+    setDetailLoading(false);
+    setStatement(null);
+    setStatementOpen(false);
+  }, [initialMemberId, loadMember]);
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -423,8 +436,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                         <td className="px-3 py-3 font-bold tabular-nums">{formatNumber(member.memberNo, locale)}</td>
                         <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => {
                           const nextHash = `#/members/${encodeURIComponent(member.id)}`;
-                          if (window.location.hash !== nextHash) window.location.hash = nextHash;
-                          void loadMember(member.id);
+                          if (window.location.hash === nextHash) void loadMember(member.id);
+                          else window.location.hash = nextHash;
                         }} type="button">{member.fullName}</button></td>
                         <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone}</td>
                         <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>

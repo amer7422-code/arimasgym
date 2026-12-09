@@ -1,0 +1,163 @@
+# Subscription Register API Contract Proposal
+
+**Work item:** API-MEM-01  
+**Status:** Proposal only — requires product and backend approval  
+**Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c`  
+**Date:** 2026-12-09  
+**Related UI work:** UI-MEM-01 (PR #145)  
+**Scope:** Read-only, branch-scoped subscription register for the existing ARIMAS GYM organization.
+
+## 1. Why this proposal exists
+
+The current `SubscriptionsController` exposes `GET /subscriptions/:id`, sale, freeze, unfreeze and cancel operations. It does not expose a collection endpoint. The current `Subscription` model has indexes on `[memberId, status, endDate]` and `[soldAtBranchId]`. A frontend must not fan out one request per member to manufacture a register.
+
+This document proposes a read-only collection contract. It does not implement a controller, DTO, service, migration, index, UI, or permission change.
+
+## 2. Product semantics requiring confirmation
+
+**Proposed register meaning:** subscriptions sold by the selected branch, filtered by `soldAtBranchId`. This makes the workspace a branch sales/operations register and aligns its branch context with the subscription's immutable sale origin.
+
+This is deliberately distinct from:
+- the member's `homeBranchId` (member ownership);
+- branches where the subscription grants access (`allowedBranchIds` / `access`);
+- the branch currently selected by a staff member.
+
+If the intended business meaning is "members whose home branch is X", that is a different query and must not be silently mixed into this register.
+
+## 3. Proposed endpoint
+
+`GET /subscriptions?branchId={uuid}&page=1&pageSize=20&q={text}&status={status}&planId={uuid}&startDateFrom=YYYY-MM-DD&startDateTo=YYYY-MM-DD&endDateFrom=YYYY-MM-DD&endDateTo=YYYY-MM-DD`
+
+Read-only. No request body. No new mutation route.
+
+### Required and optional query parameters
+
+| Parameter | Required | Proposed behavior |
+|---|---:|---|
+| `branchId` | Yes | One explicit branch; validate with `assertBranch(staff, branchId)`. No implicit all-branch aggregation. |
+| `page` | No | Default 1; positive integer. |
+| `pageSize` | No | Default 20; clamp/reject above 100 (decision required). |
+| `q` | No | Search member number, member name and phone using documented normalized matching; cap length. |
+| `status` | No | Filter persisted subscription lifecycle status; computed date-relative state must be a separate field. |
+| `planId` | No | Exact plan filter. |
+| `startDateFrom/To` | No | Inclusive subscription start-date range. |
+| `endDateFrom/To` | No | Inclusive subscription end-date range. |
+
+Date ranges must reject malformed dates and inverted ranges. Search behavior, case/diacritic normalization and phone matching need a tested contract; do not promise unsupported search semantics.
+
+## 4. Proposed authorization and branch isolation
+
+- Require authenticated staff and `member.read`.
+- Validate the required `branchId` using the existing staff-scope helper before querying.
+- Restrict rows by `subscription.soldAtBranchId = branchId`.
+- Do not accept arbitrary branch arrays, branch scope overrides, member IDs from the client as authorization, or cross-branch totals.
+- Ensure joined member and plan data belong to the selected subscription; never use client-side filtering as a security boundary.
+- Preserve existing `GET /subscriptions/:id` resource-level not-found behavior for inaccessible records.
+- Add negative tests for a staff member outside the branch, missing permission, unknown/inactive branch (inactive behavior needs product decision), and attempts to broaden scope.
+- The endpoint is read-only and must not post ledger entries, create audit mutations, or emit lifecycle outbox events. Whether to record read audit events is a separate existing audit-policy decision.
+
+## 5. Proposed response
+
+Use a paginated envelope rather than an unbounded array:
+
+```ts
+type SubscriptionRegisterResponse = {
+  items: SubscriptionRegisterRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+};
+
+type SubscriptionRegisterRow = {
+  id: string;
+  member: {
+    id: string;
+    memberNo: string;
+    fullName: string;
+    phone: string | null;
+  };
+  plan: {
+    id: string;
+    name: string;
+  };
+  soldAtBranchId: string;
+  startDate: string; // YYYY-MM-DD
+  endDate: string;   // YYYY-MM-DD
+  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  state: string;     // exact existing subscriptionState vocabulary, to be typed
+  price: string;     // decimal string, never JS floating point
+  currency: string;
+  remainingSessions: number | null;
+  frozenDaysUsed: number;
+  maxFreezeDays: number;
+  createdAt: string; // ISO timestamp
+};
+```
+
+The exact member display fields must be checked against the existing `Member` model and member list response before implementation. Do not include financial balance, paid amount, debt, invoice status, or branch-converted totals in this endpoint. These belong to existing finance contracts and must not be inferred.
+
+## 6. Sorting and pagination
+
+- Default deterministic order: `createdAt DESC, id DESC` (or `startDate DESC, id DESC` if product prefers start-date chronology).
+- Sorting must be server-side and allowlisted; never interpolate user-provided order fields.
+- Offset pagination is acceptable for the first bounded operational register if count and page query are consistent enough for the UX. If expected data volume requires cursor pagination, decide before implementation.
+- Return `total` for the same filters and branch scope as `items`.
+- Define behavior for records changing between count and page query; a transaction or snapshot is not automatically required unless the product needs strict consistency.
+
+## 7. Data access and performance review
+
+Current Prisma schema facts:
+- `Subscription.soldAtBranchId` has a single-column index.
+- `Subscription(memberId, status, endDate)` has a compound index.
+- Member and plan relations are available from `Subscription`.
+- No dedicated compound index for branch + created/start/end date is currently declared in the inspected schema.
+
+Before adding an index:
+1. Implement and measure the actual query shape against representative data.
+2. Inspect PostgreSQL query plans and existing production volume.
+3. Choose the smallest index justified by measured filter/sort patterns.
+4. If a migration is proposed, provide a separate migration review and deployment/rollback plan. This proposal authorizes no migration.
+
+## 8. Acceptance tests required before UI adoption
+
+### Authorization and scope
+- [ ] Missing authentication is rejected.
+- [ ] Authenticated staff without `member.read` is forbidden.
+- [ ] Staff cannot query a branch outside their scope.
+- [ ] Results contain only subscriptions sold at the requested branch.
+- [ ] No records from another branch leak through joined member or plan data.
+- [ ] An inaccessible individual subscription remains inaccessible through the detail endpoint.
+
+### Query correctness
+- [ ] Empty branch register returns an empty page with `total: 0`.
+- [ ] Pagination boundaries, maximum page size and deterministic ordering are tested.
+- [ ] Search matches only the explicitly documented member fields.
+- [ ] Status, plan and date filters compose correctly.
+- [ ] Invalid UUIDs, statuses, dates and inverted date ranges return validation errors.
+- [ ] Count and item query apply identical filters.
+- [ ] Decimal prices serialize as strings and preserve currency; no client-side currency conversion.
+
+### Regression and invariants
+- [ ] Existing subscription sale/renewal idempotency is unchanged.
+- [ ] Freeze/unfreeze/cancel lifecycle and member-profile UI remain unchanged.
+- [ ] No LedgerService, payment, invoice or posting behavior is modified.
+- [ ] No frontend N+1 fan-out is introduced.
+- [ ] Browser tests cover permission denial, branch switch, search, pagination, loading, empty, error and retry states.
+
+## 9. Decisions required before implementation
+
+1. Confirm that the register is based on `soldAtBranchId`, not member `homeBranchId`.
+2. Confirm whether inactive branches remain queryable for historical records.
+3. Confirm default sort: sale/creation chronology or subscription start-date chronology.
+4. Confirm whether `pageSize` above 100 is rejected or clamped.
+5. Confirm search fields and normalization (member number, name, phone).
+6. Confirm whether a separate permission is needed; proposal defaults to existing `member.read`.
+
+## 10. Explicit non-goals and approval gate
+
+- No code/API/DTO/OpenAPI/database/migration changes are made by this proposal.
+- No changes to LedgerService, payments, invoices, collections or financial balances.
+- No bulk lifecycle operations, auto-renewal, forecasts, analytics, notifications or AI actions.
+- No duplicate member or subscription state in the frontend.
+- UI-MEM-01 register implementation remains blocked until this contract is approved, implemented and covered by API tests.
+- Any new index or migration requires its own evidence-based review and deployment approval.

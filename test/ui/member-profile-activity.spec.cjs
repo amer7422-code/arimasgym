@@ -167,3 +167,42 @@ test('member activity displays an explicit empty state when no member events exi
   await enterMembers(page);
   await expect(page.getByText('لا توجد أحداث مسجلة لهذا العضو.')).toBeVisible();
 });
+
+
+test('member profile deep link loads the requested member without selecting from the list', async ({ page }) => {
+  await setup(page, ['member.read']);
+  const detailRequests = [];
+  await page.route('**/members/member-1', async (route) => {
+    detailRequests.push(route.request().method());
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+  });
+
+  await page.goto('/admin-v2/#/members/member-1');
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+
+  await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
+  await expect.poll(() => detailRequests.length).toBe(1);
+  expect(detailRequests).toEqual(['GET']);
+  await expect(page).toHaveURL(/#\\/members\\/member-1$/);
+});
+
+test('member profile deep link is rejected before any profile request without member.read', async ({ page }) => {
+  await setup(page, []);
+  const detailRequests = [];
+  await page.route('**/members/member-1', async (route) => {
+    detailRequests.push(route.request().method());
+    return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
+  });
+
+  await page.goto('/admin-v2/#/members/member-1');
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\\/$/);
+  await page.waitForTimeout(150);
+  expect(detailRequests).toEqual([]);
+});

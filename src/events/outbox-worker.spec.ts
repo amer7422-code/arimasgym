@@ -71,7 +71,7 @@ describe('Outbox worker process lifecycle', () => {
   });
 
   it('rejects a max backoff below the polling interval', async () => {
-    process.env.OUTBOX_POLL_INTERVAL_MS = '2_000';
+    process.env.OUTBOX_POLL_INTERVAL_MS = '2000';
     process.env.OUTBOX_MAX_BACKOFF_MS = '1_000';
 
     await expect(runOutboxWorker()).rejects.toThrow('OUTBOX_MAX_BACKOFF_MS must be an integer between 2000 and 300000');

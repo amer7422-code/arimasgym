@@ -216,5 +216,20 @@ describe('member notifications (e2e)', () => {
     expect(await prisma.memberNotification.count({
       where: { memberId: member.id, sourceEventId: event.id },
     })).toBe(1);
+
+    const linkedUser = await prisma.user.create({
+      data: { phone: '+155500000104', fullName: 'Linked Member' },
+    });
+    await prisma.member.update({ where: { id: member.id }, data: { userId: linkedUser.id } });
+    const linkedToken = (await app.get(TokensService).issueForNewLogin(linkedUser.id, 'MEMBER')).accessToken;
+    const visibleAfterLink = await http()
+      .get('/member/notifications')
+      .set('Authorization', `Bearer ${linkedToken}`)
+      .expect(200);
+    expect(visibleAfterLink.body.items).toHaveLength(1);
+    expect(visibleAfterLink.body.items[0].id).toBe(notice.id);
+    expect(await prisma.memberNotification.count({
+      where: { memberId: member.id, sourceEventId: event.id },
+    })).toBe(1);
   });
 });

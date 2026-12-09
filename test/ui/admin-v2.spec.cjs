@@ -1908,22 +1908,22 @@ const roleNavigationScenarios = [
   {
     role: 'BRANCH_MANAGER',
     permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'RECEPTIONIST',
     permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
   },
   {
     role: 'ACCOUNTANT',
     permissions: ['member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
-    visible: ['الأعضاء', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
   },
   {
     role: 'TRAINER',
     permissions: ['member.read'],
-    visible: ['الأعضاء'],
+    visible: ['الأعضاء', 'سجل الاشتراكات'],
   },
   {
     role: 'KIOSK',

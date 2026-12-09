@@ -110,22 +110,26 @@ UI-15 remains blocked until these real APIs exist and pass isolation tests. Do n
 
 No fallback is allowed. An in-app record does not imply push or WhatsApp consent, device availability or delivery.
 
-## 8. Data lifecycle and unresolved owner decisions
+## 8. Data lifecycle and approved privacy baseline
+
+The owner approves the durable-by-default behavior above. The following remain release gates rather than unresolved product preferences:
 
 The following must be approved before schema/API implementation:
 - whether this subscription notice is mandatory in-app or user-mutable;
 - whether it may be archived by the member and whether read-all is allowed;
-- exact retention duration and deletion policy, including member deletion/account unlinking behavior;
+- the purpose-based retention period for this category, handling of valid erasure/withdrawal requests, member deletion/anonymization and any lawful retention exception;
 - the exact localized message wording and whether the subscription state supports “activated”;
 - whether a source subscription link is shown, and which member API provides its authorization;
 - the first release audience (all members or only members with an authenticated linked account; the proposed Member-owned persistence supports both, but read access requires the existing linked MEMBER account).
 
-**Owner decision recorded:** notifications must be retained as durable inbox records; they must not disappear merely because they were read or archived. Preserve records by default and do not add automatic expiry/deletion. The exact retention duration, any legally required purge process, and member-deletion handling remain unresolved and require a separate explicit policy decision. Account unlinking alone must not delete or reassign the Member-owned notification history.
+**Owner decision — durable by default, purpose-limited by law:** reading, archiving or unlinking an account must never itself delete a notification or erase its history. This is not a promise to retain personal data forever. Each notification category must have a documented purpose and retention period approved before production implementation. At the end of that period, or on a valid data-subject erasure/withdrawal request where no overriding lawful retention basis applies, personal data must be deleted or irreversibly anonymized. Any exception must identify its lawful basis, scope and duration and be auditable. Keep payloads minimal; do not retain source details merely for convenience. Account unlinking alone does not delete or reassign Member-owned notification history.
+
+For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor requirements and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Applicable jurisdictions must be confirmed by counsel for the operating entity, data subjects, hosting and processing locations before production processing.
 
 Implementation consequences:
 - Reading a notification changes only `readAt`; it must not delete the row or clear its source/idempotency identity.
 - If archive behavior is approved and implemented, it changes only `archivedAt`; archived rows remain retained and must not be treated as deleted.
-- Do not add `expiresAt`, TTL cleanup, scheduled purge or cascade deletion for ordinary read/archive/unlink actions. Any legally required purge must be a separately authorized, auditable policy and operation.
+- Do not add `expiresAt` or TTL cleanup to this first slice. Read/archive/unlink must not trigger deletion. Before production, approve a purpose-based retention schedule and an auditable workflow for valid erasure/withdrawal requests and lawful exceptions. Member deletion must not cause a blind cascade: delete or irreversibly anonymize personal data when required, or retain only the minimum data supported by a documented lawful basis and duration.
 - Removing or relinking `Member.userId` must leave all Member-owned notification rows attached to the same `Member.id`.
 
 ## 9. Acceptance tests required before implementation is accepted
@@ -142,7 +146,7 @@ Implementation consequences:
 10. Read/read-all are repeat-safe, update only notification read state, and leave the durable inbox row intact.
 11. If archive is approved, archiving updates only `archivedAt`; it never deletes the notification or its deduplication identity.
 12. Account unlink/relink does not delete, reassign or duplicate Member-owned notification history.
-13. No automatic expiry, TTL cleanup or cascade deletion is introduced for ordinary read/archive/unlink actions; any legally required purge needs a separately approved and audited policy.
+13. Read/archive/unlink never delete the record. No indefinite retention promise is made: production requires an approved purpose-based retention schedule and a controlled, auditable deletion/anonymization process for valid rights requests and lawful exceptions.
 14. DTOs, logs and content parameters contain no phone, email, OTP, token, payment credentials or unnecessary personal data.
 15. Unsupported schema version and invalid recipient references are observable and do not silently disappear.
 16. Cursor pagination remains stable with concurrent inserts and never returns another member's rows.

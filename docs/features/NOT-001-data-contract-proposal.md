@@ -1,0 +1,185 @@
+# NOT-001 — Notification Persistence and API Contract Proposal
+
+**Status:** Proposed contract only; not an implementation authorization.  
+**Depends on:** `NOT-001-channel-architecture.md`, EVT-001/EVT-002 and current authentication/branch-scope contracts.  
+**Repository baseline:** current `docs/not-001-channel-architecture` branch.
+
+## 1. Verified source facts
+
+The current implementation establishes these constraints:
+
+- `User` is the shared authenticated identity. A user may have staff assignments and/or one linked `Member`.
+- `Member.userId` is nullable and unique. A member is linked to a user during the member OTP login flow; therefore member-facing inbox ownership must not assume every member already has a user account.
+- Access tokens have distinct STAFF and MEMBER audiences. The global auth guard validates the audience and reloads current user/member status and staff assignments from PostgreSQL on every authenticated request.
+- Staff branch scope and permissions are resolved server-side from current `StaffAssignment` records. Client-supplied roles or branch IDs are not authoritative.
+- The current permission catalog has no notification-specific permission.
+- `OutboxEvent` and `ConsumerInbox` already provide event persistence and consumer/event deduplication primitives. They are not user-facing notification records.
+- `AuditLog` is append-only accountability history, not a notification inbox.
+- The member API uses `/member` routes guarded by `@MemberRoute()` and `@CurrentMemberId()`; staff routes use staff authentication and permission metadata.
+
+## 2. Proposed ownership model
+
+Do not use a generic `recipientId` without a foreign key, and do not make a notification owned only by a device token.
+
+Use an explicit recipient kind with nullable foreign keys and a database CHECK constraint enforcing exactly one owner:
+
+- Staff notification: `userId` set, `memberId` null.
+- Member notification: `memberId` set, `userId` null.
+
+The owner key is immutable after creation. A member inbox remains attached to `Member.id` even before the member completes OTP login and receives a linked `User`. Once linked, the member reads that same inbox through the authenticated MEMBER audience. Staff inbox records belong to `User.id`.
+
+A device registration is different: it belongs to an authenticated `User.id` plus a server-validated token audience (STAFF or MEMBER). The member audience must resolve to the active member linked to that user. Never accept a client-provided recipient ID to register a device for another person.
+
+Avoid a polymorphic `principalType + principalId` pair without referential integrity. If a future schema review prefers separate staff/member inbox tables, compare its query and migration costs before implementation; do not create both models pre-emptively.
+
+## 3. Proposed records and invariants
+
+### Notification (durable in-app inbox record)
+
+Required conceptual fields:
+
+- `id` UUID primary key.
+- Exactly one of `userId` or `memberId`, with real foreign keys.
+- `category` from a versioned allow-list; do not accept arbitrary client categories.
+- `contentKey` and constrained JSON `contentParams`; do not persist rendered HTML or untrusted markup.
+- `sourceEventId` referencing the originating outbox event where applicable.
+- `sourceType` and `sourceId` as a safe navigation reference, never as proof of authorization.
+- Optional `branchId` as origin/context only; it does not grant access to the branch or recipient.
+- `createdAt`, nullable `readAt`, nullable `archivedAt`, and optional `expiresAt` only after retention policy is approved.
+
+Idempotency:
+- Unique constraint on (recipient owner, sourceEventId, category) for event-derived records.
+- For records without a source event, require a separately generated stable idempotency key; do not silently allow duplicate POST creation.
+- A replayed event must not create a second inbox row.
+
+Read semantics:
+- Read/archive operations are recipient-owned state changes; they do not mutate source business state.
+- Read and archive timestamps are server-generated.
+- Archiving does not erase audit history or delivery-attempt history.
+- Do not add a general-purpose client endpoint to create arbitrary system notifications.
+
+### DeliveryAttempt (per-channel asynchronous attempt)
+
+Required conceptual fields:
+
+- `id`, `notificationId`, `channel` (PUSH or WHATSAPP; IN_APP is the durable inbox record, not an external provider attempt).
+- Provider adapter key and provider message reference, both non-secret.
+- State such as QUEUED, SENDING, ACCEPTED, DELIVERED, FAILED, SUPPRESSED; document provider mapping and do not equate ACCEPTED with DELIVERED.
+- Attempt number, `nextAttemptAt`, timestamps, safe error code and bounded retry metadata.
+- Stable idempotency key unique per logical delivery.
+- No raw provider credentials, OTP values, full phone numbers or device tokens in attempt logs.
+
+An attempt is not a payment, invoice, access decision or proof of delivery. Provider webhook updates must authenticate the provider and be idempotent.
+
+### PushDevice
+
+Required conceptual fields:
+
+- `id`, `userId`, `audience` (STAFF or MEMBER), platform, app identifier/version.
+- Encrypted token at rest plus a keyed token fingerprint for uniqueness/lookups; never log the raw token.
+- Permission/registration state, `lastSeenAt`, `createdAt`, `updatedAt`, `revokedAt`, and invalidation reason.
+- Unique active token fingerprint constraint; token rotation updates/revokes the prior registration safely.
+
+The registration endpoint derives `userId` and audience from the authenticated principal/token, not the request body. The branch and role are not stored as trusted device claims. Current staff assignments and member status are resolved by the server when authorizing content and sends.
+
+### NotificationPreference / ChannelConsent
+
+Separate operational preferences from legally/product-required consent:
+
+- Preference key: recipient, channel, category; enabled/muted state and updated source/time.
+- Consent evidence: recipient, channel, message purpose/category, state, source, timestamp, evidence reference and withdrawal timestamp.
+- Marketing consent is separate from transactional/service consent.
+- OS push permission is device/platform state, not WhatsApp consent and not a substitute for app-level preference.
+- No default mandatory categories, quiet hours, marketing consent or transactional WhatsApp opt-in is decided by this proposal.
+
+## 4. Authorization contract
+
+### Staff
+
+- Authenticate with STAFF audience.
+- Resolve current `StaffContext` and permission grants from the database for every request, as the existing guard does.
+- Introduce an explicit notification permission only after reviewing role needs; do not reuse `audit.read` as a shortcut.
+- List only records owned by the authenticated `userId`.
+- Apply branch visibility to branch-context notifications using current server-side scope. Organization-wide records require an explicit audience/permission policy; `branchId = null` must not automatically mean visible to every staff member.
+- Never allow query parameters to widen the caller's scope. A requested branch outside scope returns the existing forbidden behavior or is excluded according to the established API convention.
+
+### Member
+
+- Authenticate with MEMBER audience and derive `memberId` from `@CurrentMemberId()`.
+- List only records owned by that member ID.
+- Ignore any client-supplied member ID, user ID, role, branch or audience.
+- A member's home branch is not a blanket authorization grant to all branch-scoped content. The producer/consumer must determine recipient eligibility from authoritative domain state before creating the notification.
+
+### Push registration
+
+- Separate staff and member route audiences or use an explicit route that verifies the authenticated token audience.
+- Derive the owner from the authenticated token; validate the active account and current audience.
+- Never accept role or branch as registration authority.
+- On logout, account disable, member deactivation, token rotation or provider invalid-token response, revoke/invalidate the relevant registration according to an approved lifecycle policy. Logout should not automatically revoke all devices unless the product decision explicitly requires it.
+
+## 5. Proposed API surface (subject to route review)
+
+Staff API (STAFF audience):
+- `GET /notifications?cursor=...&limit=...`
+- `GET /notifications/unread-count`
+- `PATCH /notifications/:id/read`
+- `PATCH /notifications/read-all`
+- `PATCH /notifications/:id/archive`
+- `GET /notifications/preferences`
+- `PUT /notifications/preferences/:channel/:category`
+
+Member API (MEMBER audience):
+- `GET /member/notifications?cursor=...&limit=...`
+- `GET /member/notifications/unread-count`
+- `PATCH /member/notifications/:id/read`
+- `PATCH /member/notifications/read-all`
+- `PATCH /member/notifications/:id/archive`
+- `GET /member/notifications/preferences`
+- `PUT /member/notifications/preferences/:channel/:category`
+
+Push device operations should be audience-separated:
+- `POST /member/devices/push`, `DELETE /member/devices/push/:id` for MEMBER.
+- Staff equivalent under a staff-authenticated route only if staff push is approved.
+
+These paths are proposals, not current routes. Use cursor pagination with a stable (createdAt, id) ordering and a bounded page size. Mutations must be idempotent or naturally repeat-safe. Return DTOs with only safe content and source references; never return provider tokens, internal error details or raw webhook payloads.
+
+Do not expose a client-facing endpoint to replay dead letters or trigger arbitrary provider sends. Those are operator capabilities with separate authorization, audit and runbook requirements.
+
+## 6. Database and migration constraints
+
+- Keep the existing PostgreSQL + Prisma model and migration discipline.
+- Add real foreign keys and explicit CHECK/unique/index constraints in SQL migrations where Prisma cannot express the required invariant.
+- Use recipient-specific indexes supporting newest-first pagination and unread counts; validate query plans against realistic row counts.
+- Use bounded JSON payload schemas and allow-listed content keys; do not put rendered text containing secrets or unnecessary PII into event payloads.
+- Define retention, deletion, archive and provider-attempt retention separately. Do not cascade-delete financial, audit or outbox records when a notification is removed.
+- No tenant columns, tenant filters, second ledger, or reuse of AuditLog/ConsumerInbox as inbox storage.
+- No schema changes until the ownership, consent, retention and authorization contracts are approved.
+
+## 7. Required tests before implementation is accepted
+
+1. Staff A cannot read Staff B's inbox, including when both share a branch.
+2. Staff cannot read a branch-context record outside current branch scope; removing an assignment takes effect on the next request.
+3. Null-branch/organization-wide notifications require explicit eligibility and do not leak to all staff by default.
+4. Member A cannot read Member B's records, even by guessing notification IDs.
+5. A member without a linked User has no authenticated inbox access; after OTP account linking, the same Member-owned records are available.
+6. A STAFF token cannot access member routes and a MEMBER token cannot access staff routes.
+7. Client-supplied userId/memberId/branchId/role/audience cannot change the recipient or widen scope.
+8. Duplicate source events and consumer replays create one notification per recipient/category.
+9. Repeated read/archive requests are safe; they never change business state.
+10. Invalid/revoked push tokens are suppressed and do not block in-app persistence or another channel.
+11. Provider retries and webhooks are idempotent; transient and permanent failures are distinguished.
+12. Marketing and WhatsApp transactional consent are independently enforced; withdrawal prevents eligible pending sends according to approved policy.
+13. API DTOs, logs and lock-screen payloads contain no OTP, token, secret, full phone or unnecessary sensitive member data.
+14. Cursor pagination is stable under concurrent inserts and does not leak cross-recipient rows.
+
+## 8. Decisions still requiring owner approval
+
+- Mandatory vs user-mutable in-app categories and initial defaults.
+- Whether staff notifications are enabled for every role or only selected roles/categories.
+- WhatsApp transactional consent/opt-out policy distinct from marketing.
+- Quiet hours, per-category frequency caps and reminder scheduling rules.
+- Retention/deletion periods for inbox rows, device registrations, consent evidence and delivery attempts.
+- Whether staff push is in the first release or member push only.
+- Provider and supported-country selection, including webhook and idempotency capabilities.
+
+**Disposition:** use this document to review the proposed data/API boundary. It does not authorize Prisma schema, migrations, runtime services, UI, provider integration or external delivery.

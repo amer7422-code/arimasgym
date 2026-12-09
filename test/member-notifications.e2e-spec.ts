@@ -2,6 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TokensService } from '../src/auth/tokens.service';
+import { OutboxDispatcher } from '../src/events/outbox.dispatcher';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
@@ -11,6 +12,7 @@ describe('member notifications (e2e)', () => {
   let memberAToken: string;
   let memberBToken: string;
   let staffToken: string;
+  let branchId: string;
   let memberANotificationId: string;
   let memberBNotificationId: string;
 
@@ -21,6 +23,7 @@ describe('member notifications (e2e)', () => {
     await resetDatabase(prisma);
 
     const branch = await prisma.branch.create({ data: { code: 'NTF1', name: 'Notifications Test' } });
+    branchId = branch.id;
     const [userA, userB] = await Promise.all([
       prisma.user.create({ data: { phone: '+155500000101', fullName: 'Member A' } }),
       prisma.user.create({ data: { phone: '+155500000102', fullName: 'Member B' } }),
@@ -148,5 +151,70 @@ describe('member notifications (e2e)', () => {
       .set('Authorization', `Bearer ${memberBToken}`)
       .expect(200)
       .expect(({ body }) => expect(body).toEqual({ count: 1 }));
+
+  it('creates one durable notice for a Member without a linked User when the sale event is dispatched', async () => {
+    const member = await prisma.member.create({
+      data: { homeBranchId: branchId, fullName: 'Unlinked Member', phone: '+155500000104' },
+    });
+    expect(member.userId).toBeNull();
+
+    const subscriptionId = randomUUID();
+    const event = await prisma.outboxEvent.create({
+      data: {
+        eventType: 'membership.subscription.sold',
+        schemaVersion: 1,
+        occurredAt: new Date(),
+        aggregateType: 'subscription',
+        aggregateId: subscriptionId,
+        aggregateVersion: 1,
+        branchId,
+        currency: 'SDG',
+        payload: {
+          subscriptionId,
+          memberId: member.id,
+          branchId,
+          invoiceId: null,
+          amount: '0.00',
+          currency: 'SDG',
+        },
+      },
+    });
+
+    const dispatcher = app.get(OutboxDispatcher);
+    await expect(dispatcher.dispatchOnce('notifications-e2e-worker', 1, 60, 1)).resolves.toMatchObject({
+      claimed: 1,
+      delivered: 1,
+      failed: 0,
+    });
+
+    const notice = await prisma.memberNotification.findUniqueOrThrow({
+      where: {
+        memberId_sourceEventId_category: {
+          memberId: member.id,
+          sourceEventId: event.id,
+          category: 'MEMBERSHIP',
+        },
+      },
+    });
+    expect(notice).toMatchObject({
+      memberId: member.id,
+      sourceEventId: event.id,
+      category: 'MEMBERSHIP',
+      contentKey: 'membership.subscription.sold',
+      branchId,
+      readAt: null,
+    });
+    expect(await prisma.consumerInbox.count({
+      where: { consumerName: 'member-in-app-subscription-sold-v1', eventId: event.id },
+    })).toBe(1);
+
+    await expect(dispatcher.dispatchOnce('notifications-e2e-worker', 1, 60, 1)).resolves.toMatchObject({
+      claimed: 0,
+      delivered: 0,
+    });
+    expect(await prisma.memberNotification.count({
+      where: { memberId: member.id, sourceEventId: event.id },
+    })).toBe(1);
+  });
   });
 });

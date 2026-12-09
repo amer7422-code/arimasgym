@@ -126,6 +126,7 @@ const paginatedRoutes = [
   'get /cash-sessions',
   'get /check-ins',
   'get /audit-logs',
+  'get /subscriptions',
 ];
 for (const key of paginatedRoutes) {
   const operation = documented.get(key);
@@ -144,6 +145,7 @@ for (const key of paginatedRoutes) {
     'get /leads': 'LeadPageResponse',
     'get /check-ins': 'CheckInPageResponse',
     'get /audit-logs': 'AuditLogPageResponse',
+    'get /subscriptions': 'SubscriptionRegisterResponse',
   };
   const expectedPageSchema = expectedPageSchemas[key] || 'PageResult';
   if (operation.responses?.[success]?.content?.['application/json']?.schema?.$ref !== '#/components/schemas/' + expectedPageSchema) {
@@ -223,6 +225,7 @@ const typedSubscriptionResponses = [
   ['get', '/plans', '200', 'array', 'PlanResponse'],
   ['post', '/plans', '201', 'ref', 'PlanResponse'],
   ['patch', '/plans/{id}', '200', 'ref', 'PlanResponse'],
+  ['get', '/subscriptions', '200', 'ref', 'SubscriptionRegisterResponse'],
   ['post', '/subscriptions', '201', 'ref', 'SubscriptionSaleResponse'],
   ['get', '/subscriptions/{id}', '200', 'ref', 'SubscriptionResponse'],
   ['post', '/subscriptions/{id}/freeze', '200', 'ref', 'SubscriptionResponse'],

@@ -46,7 +46,7 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   const t = {
     title: isArabic ? 'الإدارة والإعدادات' : 'Administration',
-    description: isArabic ? 'إدارة الفروع والمواعيد والخطط وأسعارها والموظفين وصلاحياتهم.' : 'Manage branches, schedules, plans, branch prices, staff and assignments.',
+    description: isArabic ? 'إدارة الفروع ومواعيد العمل والموظفين وصلاحياتهم.' : 'Manage branches, opening hours, staff and assignments.',
     branches: isArabic ? 'الفروع' : 'Branches',
     staff: isArabic ? 'الموظفون والصلاحيات' : 'Staff & access',
     refresh: isArabic ? 'تحديث' : 'Refresh',

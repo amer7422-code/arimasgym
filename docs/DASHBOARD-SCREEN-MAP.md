@@ -1,6 +1,6 @@
 # Dashboard Screen Map — Current Admin Console
 
-**Baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (audited 2026-12-09)  
+**Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (audited 2026-12-09)  
 **Canonical runtime:** React + TypeScript + Vite + Tailwind at `/admin/` (PR #119 merged 2026-12-08); `/admin-v2/` is a compatibility redirect to `/admin/`. The legacy plain-JavaScript console was removed.  
 **Migration status:** React feature workspaces are part of the current canonical `/admin/` console. The legacy fallback no longer exists as a parallel runtime.
 

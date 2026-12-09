@@ -2299,10 +2299,12 @@ test('subscription register exposes loading, retry and empty states', async ({ p
     branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
   });
   let requests = 0;
+  let releaseFirstResponse;
+  const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
   await page.route('**/subscriptions**', async (route) => {
     requests += 1;
     if (requests === 1) {
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await firstResponse;
       return route.fulfill({
         status: 503,
         contentType: 'application/json',
@@ -2320,6 +2322,7 @@ test('subscription register exposes loading, retry and empty states', async ({ p
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByRole('status')).toContainText('جارٍ تحميل سجل الاشتراكات');
+  releaseFirstResponse();
   await expect(page.getByRole('alert')).toContainText('الخدمة غير متاحة مؤقتًا');
   await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.getByText('لا توجد اشتراكات لهذا الفرع.')).toBeVisible();

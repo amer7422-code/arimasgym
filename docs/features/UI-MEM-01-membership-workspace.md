@@ -104,8 +104,8 @@ The API contract is documented in #146 and implemented in #147. The register UI 
 - [x] Search, persisted-status/date filters and server pagination are covered.
 - [x] RTL labels and sale-origin metadata/original-currency display are covered by browser tests.
 - [x] URL direct entry, back/forward, reload and unauthorized fallback are covered in #149.
-- [ ] Add explicit browser coverage for branch switching while a register request is in flight.
-- [ ] Add phone/tablet viewport checks for the register's horizontally scrollable table.
+- [x] Browser coverage verifies that a late response from the previous branch cannot replace the newly selected branch's register.
+- [x] Phone/tablet viewport checks verify horizontal table scrolling without expanding the document viewport.
 - [ ] Add a canonical member deep link only after the shared member-route contract is designed and approved.
 
 ### Current CI evidence (2026-12-09)
@@ -113,16 +113,15 @@ The API contract is documented in #146 and implemented in #147. The register UI 
 - #146 API contract CI: run #842 succeeded.
 - #147 API implementation CI: run #841 succeeded.
 - #148 UI branch CI: run #848 succeeded.
-- #149 integrated UI + URL routing CI: run #857 succeeded on head `a7da647`; browser suite reported 61/61 passing, including the new late-response branch-switch and phone/tablet overflow checks.
+- #149 consolidated runtime integration CI: run #857 succeeded on head `a7da647`; browser suite reported 61/61 passing, including late-response branch-switch protection and phone/tablet overflow checks.
 - These are branch checks, not merge or deployment approvals.
 
 ## 8. Delivery sequence and release gates
 
-1. Review and merge the API contract (#146) and API implementation (#147) to `main` in dependency order, after explicit approval.
-2. Rebase/retarget the UI integration (#149) onto the resulting `main`; resolve any `App.tsx` or browser-test conflicts and rerun full CI on the exact head.
+1. Review the documentation records (#145 and #146) and the consolidated runtime integration (#149) as separate review units.
+2. Merge #149 as the single runtime integration after its review and required checks; its branch already contains the URL-routing, API and React register changes from source PRs #142, #147 and #148. Do not merge those source PRs separately into `main`.
 3. Reconcile the UI shared-primitives PR (#143) separately; do not silently mix unrelated UI changes into the membership release.
-4. Merge the UI only after its base-main checks pass and the open PR dependencies are resolved.
-5. Deploy separately after explicit release approval.
+4. Deploy separately only after explicit release approval.
 
 ## 9. Explicit non-goals
 

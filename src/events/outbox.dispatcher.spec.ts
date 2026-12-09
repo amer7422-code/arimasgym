@@ -11,7 +11,7 @@ const event = (eventType = 'member.created', schemaVersion = 1): ClaimedOutboxEv
 
 describe('OutboxDispatcher', () => {
   it('does not claim or acknowledge events when no consumer is registered', async () => {
-    const outbox = { claimBatch: jest.fn(), markDelivered: jest.fn(), markFailed: jest.fn() } as unknown as OutboxService;
+    const outbox = { claimBatch: jest.fn(), markDelivered: jest.fn(), markFailed: jest.fn(), markDeadLetter: jest.fn() } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, new OutboxHandlerRegistry());
     await expect(dispatcher.dispatchOnce('worker-a')).resolves.toEqual({
       claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0,
@@ -54,19 +54,22 @@ describe('OutboxDispatcher', () => {
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 
-  it('rejects unsupported schema versions through the retry path', async () => {
+  it('rejects unsupported schema versions directly to dead letter', async () => {
     const handlers = new OutboxHandlerRegistry();
     const handle = jest.fn();
     handlers.register('member.created', { handle });
     const outbox = {
       claimBatch: jest.fn().mockResolvedValue([event('member.created', 2)]),
       markDelivered: jest.fn(),
-      markFailed: jest.fn().mockResolvedValue('PENDING'),
+      markFailed: jest.fn(),
+      markDeadLetter: jest.fn().mockResolvedValue(true),
     } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, handlers);
 
-    await expect(dispatcher.dispatchOnce('worker-a')).resolves.toMatchObject({ failed: 1 });
+    await expect(dispatcher.dispatchOnce('worker-a')).resolves.toMatchObject({ failed: 1, unsupported: 1 });
     expect(handle).not.toHaveBeenCalled();
+    expect(outbox.markFailed).not.toHaveBeenCalled();
+    expect(outbox.markDeadLetter).toHaveBeenCalledWith('event-1', 'worker:lease');
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 

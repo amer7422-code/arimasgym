@@ -42,7 +42,13 @@ export class OutboxDispatcher {
         return;
       }
       try {
-        if (event.schemaVersion !== 1) throw new Error('UnsupportedSchemaVersion');
+        if (event.schemaVersion !== 1) {
+          result.unsupported += 1;
+          const deadLettered = await this.outbox.markDeadLetter(event.id, event.leaseToken);
+          if (deadLettered) result.failed += 1;
+          else result.leaseLost += 1;
+          return;
+        }
         await handler.handle(event);
         const acknowledged = await this.outbox.markDelivered(event.id, event.leaseToken);
         if (acknowledged) result.delivered += 1;

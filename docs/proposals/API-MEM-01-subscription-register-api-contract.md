@@ -165,14 +165,21 @@ Before adding an index:
 - [ ] No frontend N+1 fan-out is introduced.
 - [ ] Browser tests cover permission denial, branch switch, search, pagination, loading, empty, error and retry states.
 
-## 9. Decisions required before implementation
+## 9. Product decisions and recommended defaults
 
-1. Resolve the branch/privacy conflict in §4.1: member-ownership scope, sale-branch scope with explicit cross-branch member-read authorization, or their intersection.
-2. Confirm whether inactive branches remain queryable for historical records.
-3. Confirm default sort: sale/creation chronology or subscription start-date chronology.
-4. Confirm the default page size (proposal: 50, matching shared pagination) and reject values above 100.
-5. Confirm the mirrored member-search semantics: case-insensitive name contains, phone matching after stripping spaces/hyphens/parentheses, and exact numeric member-number match.
-6. Confirm whether a separate permission is needed; proposal defaults to existing `member.read`.
+These are proposed defaults for product approval, not implementation authorization:
+
+| Decision | Recommended default | Reason / boundary |
+|---|---|---|
+| Branch meaning | Member ownership: `member.homeBranchId = branchId` | Matches current member search/profile/detail authorization. Keep sale-origin reporting separate. |
+| Inactive branch | Allow read-only historical queries when the staff member still has `member.read` scope for that branch | Do not erase historical records when a branch is deactivated. Inactive branches remain unavailable for new sales, as enforced by existing workflows. |
+| Default sort | `createdAt DESC, id DESC` | Stable and reflects when the subscription record was sold/created. Keep sorting allowlisted. |
+| Pagination | `page=1`, `pageSize=50`, maximum 100; reject above max | Matches shared `PaginationDto` and bounded operational page sizes. |
+| Search | Mirror `MembersService.search`: case-insensitive name contains, phone contains after stripping spaces/hyphens/parentheses, exact member number for 1–9 digits | Avoids a second search language and unsupported normalization promises. |
+| Permission | Existing `member.read`; no new permission for a read-only member-owned register | The auth guard already narrows branch scope to branches where the caller holds the required permission. |
+
+A sale-branch register remains out of scope unless cross-branch member identity/profile visibility is explicitly approved as a separate security-policy change. A derived `state` filter is also out of scope for v1; the response may display derived state, while the `status` query filters only the persisted enum.
+
 
 ## 10. Explicit non-goals and approval gate
 

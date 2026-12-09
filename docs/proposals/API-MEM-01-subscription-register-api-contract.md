@@ -1,7 +1,7 @@
 # Subscription Register API Contract Proposal
 
 **Work item:** API-MEM-01  
-**Status:** Proposal only — requires product and backend approval  
+**Status:** Approved member-ownership contract; implementation delivered in PR #147  
 **Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c`  
 **Date:** 2026-12-09  
 **Related UI work:** UI-MEM-01 (PR #145)  
@@ -168,7 +168,7 @@ Before adding an index:
 
 ## 9. Product decisions and recommended defaults
 
-These are proposed defaults for product approval, not implementation authorization:
+The product-approved defaults for UI-MEM-01 are:
 
 | Decision | Recommended default | Reason / boundary |
 |---|---|---|
@@ -182,11 +182,11 @@ These are proposed defaults for product approval, not implementation authorizati
 A sale-branch register remains out of scope unless cross-branch member identity/profile visibility is explicitly approved as a separate security-policy change. A derived `state` filter is also out of scope for v1; the response may display derived state, while the `status` query filters only the persisted enum.
 
 
-## 10. Explicit non-goals and approval gate
+## 10. Explicit non-goals and release gate
 
 - No code/API/DTO/OpenAPI/database/migration changes are made by this proposal.
 - No changes to LedgerService, payments, invoices, collections or financial balances.
 - No bulk lifecycle operations, auto-renewal, forecasts, analytics, notifications or AI actions.
 - No duplicate member or subscription state in the frontend.
-- UI-MEM-01 register implementation remains blocked until this contract is approved, implemented and covered by API tests.
+- The read-only UI-MEM-01 register API is implemented in PR #147 and covered by API/E2E tests; merge and deployment remain separate release gates.
 - Any new index or migration requires its own evidence-based review and deployment approval.

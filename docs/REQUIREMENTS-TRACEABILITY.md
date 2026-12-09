@@ -1,4 +1,4 @@
-# ARIMAS GYM — Requirements Traceability Matrix
+| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, dashboard leads browser suite | Backend and React workflow implemented in the canonical `/admin/` console; conversion remains gated by `member.write` |
 
 **Document ID:** DOC-007  
 **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
@@ -92,10 +92,11 @@ Every implementation PR must update:
 A requirement is not DONE until all required layers are present and verified. An explicitly deferred or planned capability remains PLANNED and is not included in production feature claims.
 
 
-## Staff console migration status — 2026-12-08
+## Staff console migration status — 2026-12-09
 
-- `/admin/` remains the production console on `main`; no legacy tab has been removed and no cutover/deployment has been performed.
-- React UI-04 Reception is merged/deployed in PR #96. Member and subscription/payment workflows are merged in PRs #100 and #103.
-- Legacy Members-tab retirement is proposed in Draft PR #107. Leads, Cash, Invoices, Audit, Reports, Import and Administration are implemented in stacked Draft PRs #108–#114.
-- Current UI-12 branch head passed full CI in run **611**, including **64 Playwright browser tests**. The suite covers all six staff-role navigation permission sets, branch-manager administration section/grant limits, lead conversion gating without `member.write`, and delayed-response branch-switch regressions for leads, invoices and reports.
-- Draft PRs are not production delivery. Final acceptance still requires stacked-PR review/merge order, owner approval, regression on the resulting main head, explicit rollback verification and a separate cutover decision.
+- The React + TypeScript staff console is canonical at `/admin/`; PR #119 completed the route cutover and retired the legacy plain-JavaScript console. `/admin-v2/` is a compatibility redirect, not a second application.
+- Current mainline workspaces include Overview, Reception & Attendance, Members, Leads, Cash & Payments, Invoices, Audit, Reports, Import and Administration. Each remains limited to the API operations and permissions actually implemented; this is not a claim that all target domains are complete.
+- UI-13 dashboard overview and UI-14 member activity timeline are included in the merged UI release recorded by PR #118. UI-14 is permission-scoped to `audit.read` and reads only the selected member's branch-scoped audit events.
+- PR #141 is merged and deployed; it adds grouped navigation, collapsible groups/sidebar and tablet drawer behavior. PR #142 (URL-addressable workspaces) and PR #143 (shared interface primitives) are open, review-ready and CI-green, but are not merged or deployed.
+- PR #140 is a documentation-only reconciliation. CI run #813 passed 28/28 steps on its latest recorded update; the PR remains open for review.
+- The current UI release deployment was reported live and the NestJS process started. This is startup evidence only; a separate production HTTP readiness/smoke check is not claimed here.

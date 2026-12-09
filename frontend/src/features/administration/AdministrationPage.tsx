@@ -75,7 +75,7 @@ export default function AdministrationPage({ isArabic }: Props) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
     } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
-  }, [canAdmin, canBranches, canStaff, auth.branches, isArabic]);
+  }, [branchId, canAdmin, canBranches, canStaff, auth.branches, isArabic]);
 
   useEffect(() => {
     activeBranch.current = branchId;

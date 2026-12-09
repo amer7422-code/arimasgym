@@ -2251,7 +2251,7 @@ test('subscription register is permission-gated and reads the member-owned branc
   await expect(page.getByTestId('subscription-register-row-subscription-1')).toBeVisible();
   await expect(page.getByText('أحمد علي')).toBeVisible();
   await expect(page.getByText('الاشتراك الشهري')).toBeVisible();
-  await expect(page.getByText('أم درمان')).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'أم درمان' })).toBeVisible();
   await expect(page.getByText('15,000.00 SDG')).toBeVisible();
   await expect(page.getByText('عرض فقط — لا تُنفّذ هذه الشاشة عمليات بيع أو تعديل.')).toBeVisible();
 

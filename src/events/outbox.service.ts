@@ -123,12 +123,12 @@ export class OutboxService {
 
   // Permanent contract failures must not consume transient retry attempts.
   // Lease fencing still applies so an expired worker cannot dead-letter a reclaimed event.
-  async markDeadLetter(eventId: string, leaseToken: string, reason: 'UNSUPPORTED_SCHEMA_VERSION'): Promise<boolean> {
+  async markDeadLetter(eventId: string, leaseToken: string): Promise<boolean> {
     const result = await this.prisma.outboxEvent.updateMany({
       where: { id: eventId, status: 'PROCESSING', lockedBy: leaseToken, leaseExpiresAt: { gt: new Date() } },
       data: {
         status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null,
-        lastError: reason === 'UNSUPPORTED_SCHEMA_VERSION' ? 'UnsupportedSchemaVersion: manual review required' : 'Permanent delivery failure',
+        lastError: 'UnsupportedSchemaVersion: manual review required',
       },
     });
     return result.count === 1;

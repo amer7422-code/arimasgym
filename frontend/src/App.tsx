@@ -310,7 +310,7 @@ function DashboardShell() {
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenImport = auth.hasPermission('import.run');
-  const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage');
+  const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('staff.manage');
   const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
   const showingSubscriptions = activeSection === 'subscriptions' && canOpenSubscriptions;

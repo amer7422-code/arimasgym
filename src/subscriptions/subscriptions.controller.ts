@@ -52,6 +52,12 @@ export class PlansController {
 export class SubscriptionsController {
   constructor(private readonly subs: SubscriptionsService) {}
 
+  @Get()
+  @RequirePermission('member.read')
+  list(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto): Promise<SubscriptionRegisterResponse> {
+    return this.subs.listRegister(staff, query);
+  }
+
   @Post()
   @Idempotent()
   @RequirePermission('subscription.sell')

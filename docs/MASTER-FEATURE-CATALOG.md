@@ -1,7 +1,7 @@
 # ARIMAS GYM — Master Feature Catalog
 
 **Document ID:** DOC-002  
-**Baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (reviewed 2026-12-09)  
+**Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (reviewed 2026-12-09)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Scope:** ARIMAS GYM operational system — one organization, multiple branches  
 **Last reviewed:** 2026-12-09

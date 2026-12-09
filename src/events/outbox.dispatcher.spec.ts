@@ -139,6 +139,30 @@ describe('OutboxDispatcher', () => {
     expect(outbox.claimBatch).not.toHaveBeenCalled();
   });
 
+  it('continues the claimed batch after an infrastructure failure in one event', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    handlers.register('member.created', {
+      handle: jest.fn()
+        .mockRejectedValueOnce(new Error('provider failed'))
+        .mockResolvedValue(undefined),
+    });
+    const events = Array.from({ length: 3 }, (_, index) => ({
+      ...event(),
+      id: `event-${index + 1}`,
+      aggregateId: `member-${index + 1}`,
+    }));
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue(events),
+      markFailed: jest.fn().mockRejectedValueOnce(new Error('database unavailable')),
+      markDelivered: jest.fn().mockResolvedValue(true),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 1)).rejects.toThrow('database unavailable');
+    expect(handlers.get('member.created')?.handle).toHaveBeenCalledTimes(3);
+    expect(outbox.markDelivered).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects duplicate registrations', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = { handle: jest.fn() };

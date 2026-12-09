@@ -2224,22 +2224,22 @@ test('workspace URLs support direct entry, browser history, and reload', async (
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
   await page.goto('/admin/#/members');
   await expect(page).toHaveURL(/\/admin\/#\/members$/);
-  await expect(page.locator('header').getByText('الأعضاء')).toBeVisible();
+  await expect(page.locator('header').getByText('الأعضاء').first()).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'العملاء المحتملون', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
-  await expect(page.locator('header').getByText('العملاء المحتملون')).toBeVisible();
+  await expect(page.locator('header').getByText('العملاء المحتملون').first()).toBeVisible();
 
   await page.goBack();
   await expect(page).toHaveURL(/\/admin\/#\/members$/);
-  await expect(page.locator('header').getByText('الأعضاء')).toBeVisible();
+  await expect(page.locator('header').getByText('الأعضاء').first()).toBeVisible();
 
   await page.goForward();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
-  await expect(page.locator('header').getByText('العملاء المحتملون')).toBeVisible();
+  await expect(page.locator('header').getByText('العملاء المحتملون').first()).toBeVisible();
 });
 
 test('direct workspace URLs fall back to overview when the user lacks permission', async ({ page }) => {

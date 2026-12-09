@@ -2,9 +2,11 @@ import 'reflect-metadata';
 import { Logger, type INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { hostname } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { AppModule } from '../app.module';
 import { OutboxDispatcher } from './outbox.dispatcher';
 import { OutboxHandlerRegistry } from './outbox-handler.registry';
+import { WorkerHeartbeatService } from './worker-heartbeat.service';
 
 const logger = new Logger('OutboxWorker');
 
@@ -53,6 +55,8 @@ export async function runOutboxWorker(): Promise<void> {
   let stopping = false;
   let wakeSleep: (() => void) | undefined;
   let app: INestApplicationContext | undefined;
+  let heartbeat: WorkerHeartbeatService | undefined;
+  let workerId: string | undefined;
   let consecutiveFailures = 0;
   const stop = (signal: string) => {
     if (stopping) return;
@@ -79,19 +83,28 @@ export async function runOutboxWorker(): Promise<void> {
     }
 
     const dispatcher = app.get(OutboxDispatcher);
-    const workerId = `outbox-${hostname()}-${process.pid}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 120);
+    heartbeat = app.get(WorkerHeartbeatService);
+    workerId = `outbox-${hostname()}-${process.pid}-${randomUUID()}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 120);
+    await heartbeat.start(workerId, hostname().slice(0, 255), process.pid);
     logger.log(`Started worker ${workerId}; consumers: ${eventTypes.join(', ')}`);
 
     while (!stopping) {
       let delayMs = pollIntervalMs;
       try {
+        await heartbeat.pollStarted(workerId);
         const result = await dispatcher.dispatchOnce(workerId, batchSize, leaseSeconds, concurrency);
+        await heartbeat.pollSucceeded(workerId, result);
         consecutiveFailures = 0;
         if (result.claimed > 0) {
           logger.log(`Batch complete: claimed=${result.claimed}, delivered=${result.delivered}, failed=${result.failed}, leaseLost=${result.leaseLost}`);
         }
       } catch (error) {
         consecutiveFailures += 1;
+        try {
+          if (workerId) await heartbeat?.pollFailed(workerId);
+        } catch (heartbeatError) {
+          logger.error('Unable to persist worker failure heartbeat', heartbeatError instanceof Error ? heartbeatError.stack : String(heartbeatError));
+        }
         delayMs = calculatePollDelay(pollIntervalMs, consecutiveFailures, maxBackoffMs);
         logger.error(
           `Outbox polling/dispatch cycle failed; consecutiveFailures=${consecutiveFailures}, retryInMs=${delayMs}`,
@@ -117,6 +130,13 @@ export async function runOutboxWorker(): Promise<void> {
     process.removeListener('SIGTERM', onSigterm);
     process.removeListener('SIGINT', onSigint);
     if (app) {
+      if (workerId && heartbeat) {
+        try {
+          await heartbeat.stop(workerId);
+        } catch (heartbeatError) {
+          logger.error('Unable to persist worker shutdown heartbeat', heartbeatError instanceof Error ? heartbeatError.stack : String(heartbeatError));
+        }
+      }
       await app.close();
       logger.log('Outbox worker stopped cleanly');
     }

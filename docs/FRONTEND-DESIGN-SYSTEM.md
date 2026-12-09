@@ -36,7 +36,7 @@ Therefore this is an incremental migration, not a blind replacement:
 - `frontend/` is the source workspace. The generated asset output remains isolated under `admin-v2/`; Vite uses the canonical `/admin/` asset base.
 - The legacy `admin/index.html`, `admin/app.js` and `admin/styles.css` console was removed by PR #119 after owner authorization.
 - The current shell includes authentication, forced password change, branch selection/context, role-filtered navigation, Arabic RTL / English LTR switching and the current operational feature workspaces.
-- The current sidebar is still a flat permission-filtered workspace list. Grouped domain navigation and URL-addressable nested workspaces are follow-up work, not existing functionality.
+- PR #141 merged grouped, collapsible domain navigation, including desktop sidebar collapse and the tablet drawer. PR #142 adds URL-addressable hash workspaces and browser-history navigation; it is open and review-ready after CI #802 passed. See the current-state audit for exact merge/deployment status.
 - Continue to preserve the same-origin API, backend authorization, branch scope, request/idempotency semantics, currency handling and strict CSP.
 
 ## 3. Directory target

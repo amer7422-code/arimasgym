@@ -414,6 +414,7 @@ function DashboardShell() {
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
       if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
+        setCurrentHash(homeHash);
         if (window.location.hash !== homeHash) {
           window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);
         }

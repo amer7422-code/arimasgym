@@ -2274,7 +2274,7 @@ test('subscription register is permission-gated and reads the member-owned branc
   await expect(page.getByText('قادم')).toBeVisible();
 
   await page.goto('/admin/#/subscriptions');
-  await expect(page).toHaveURL(/\\/admin\\/#\\/subscriptions$/);
+  await expect(page).toHaveURL(/\/admin\/#\/subscriptions$/);
   await expect(page.getByRole('heading', { name: 'سجل الاشتراكات' })).toBeVisible();
   await expect.poll(() => requests.length).toBeGreaterThan(3);
 });
@@ -2291,7 +2291,7 @@ test('subscription register navigation is hidden without member.read', async ({ 
   await login(page);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل الاشتراكات' })).toHaveCount(0);
   await page.goto('/admin/#/subscriptions');
-  await expect(page).toHaveURL(/\\/admin\\/#\\/$/);
+  await expect(page).toHaveURL(/\/admin\/#\/$/);
   await expect(page.getByRole('heading', { name: 'سجل الاشتراكات' })).toHaveCount(0);
 });
 

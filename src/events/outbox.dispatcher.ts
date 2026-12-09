@@ -44,7 +44,7 @@ export class OutboxDispatcher {
       try {
         if (event.schemaVersion !== 1) {
           result.unsupported += 1;
-          const deadLettered = await this.outbox.markDeadLetter(event.id, event.leaseToken, 'UNSUPPORTED_SCHEMA_VERSION');
+          const deadLettered = await this.outbox.markDeadLetter(event.id, event.leaseToken);
           if (deadLettered) result.failed += 1;
           else result.leaseLost += 1;
           return;

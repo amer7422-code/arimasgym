@@ -1984,7 +1984,7 @@ test('branch manager sees only the administration sections granted to the role',
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
   expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);
   await page.goto('/admin/#/plans');
-  await expect(page).toHaveURL(/\\/admin\\/#\\/$/);
+  await expect(page).toHaveURL(/#\/$/);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toHaveCount(0);
 });
 

@@ -79,7 +79,9 @@ describe('MemberSubscriptionSoldHandler', () => {
       new OutboxHandlerRegistry(),
     );
     await expect(handler.handle(sourceEvent({ payload: { memberId: 'not-a-uuid' } })))
-      .rejects.toMatchObject({ constructor: OutboxPermanentError, code: 'InvalidSubscriptionSoldPayload' });
+      .rejects.toBeInstanceOf(OutboxPermanentError);
+    await expect(handler.handle(sourceEvent({ payload: { memberId: 'not-a-uuid' } })))
+      .rejects.toMatchObject({ code: 'InvalidSubscriptionSoldPayload' });
     expect(processOnce).not.toHaveBeenCalled();
   });
 

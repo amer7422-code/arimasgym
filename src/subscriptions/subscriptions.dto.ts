@@ -63,7 +63,7 @@ export class SetPlanBranchPriceDto {
 }
 
 
-const REGISTER_DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const REGISTER_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Read-only member-owned subscription register. Branch ownership is resolved
 // through Member.homeBranchId, never Subscription.soldAtBranchId.

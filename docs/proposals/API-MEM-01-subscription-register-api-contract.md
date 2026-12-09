@@ -36,14 +36,14 @@ Read-only. No request body. No new mutation route.
 |---|---:|---|
 | `branchId` | Yes | One explicit branch; validate with `assertBranch(staff, branchId)`. No implicit all-branch aggregation. |
 | `page` | No | Default 1; positive integer. |
-| `pageSize` | No | Default 20; clamp/reject above 100 (decision required). |
-| `q` | No | Search member number, member name and phone using documented normalized matching; cap length. |
+| `pageSize` | No | Default 50; reject values above 100, matching the shared `PaginationDto` contract (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`). |
+| `q` | No | Maximum 100 characters. Match member name with case-insensitive contains; match phone after removing spaces, hyphens and parentheses; match member number exactly only when `q` is 1–9 digits. This mirrors the current `MembersService.search` semantics and must be covered by API tests. |
 | `status` | No | Filter persisted subscription lifecycle status; computed date-relative state must be a separate field. |
 | `planId` | No | Exact plan filter. |
 | `startDateFrom/To` | No | Inclusive subscription start-date range. |
 | `endDateFrom/To` | No | Inclusive subscription end-date range. |
 
-Date ranges must reject malformed dates and inverted ranges. Search behavior, case/diacritic normalization and phone matching need a tested contract; do not promise unsupported search semantics.
+Date ranges must reject malformed dates and inverted ranges. Do not promise diacritic folding or broader phone normalization: the current member search does not implement either. Any expansion requires a separately tested and approved search contract.
 
 ## 4. Proposed authorization and branch isolation
 
@@ -84,7 +84,7 @@ type SubscriptionRegisterRow = {
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
   status: 'ACTIVE' | 'FROZEN' | 'CANCELLED'; // exact Prisma SubscriptionStatus enum
-  state: string;     // exact existing subscriptionState vocabulary, to be typed
+  state: 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED'; // existing SubscriptionState union
   price: string;     // decimal string, never JS floating point
   currency: string;
   remainingSessions: number | null;
@@ -149,8 +149,8 @@ Before adding an index:
 1. Confirm that the register is based on `soldAtBranchId`, not member `homeBranchId`.
 2. Confirm whether inactive branches remain queryable for historical records.
 3. Confirm default sort: sale/creation chronology or subscription start-date chronology.
-4. Confirm whether `pageSize` above 100 is rejected or clamped.
-5. Confirm search fields and normalization (member number, name, phone).
+4. Confirm the default page size (proposal: 50, matching shared pagination) and reject values above 100.
+5. Confirm the mirrored member-search semantics: case-insensitive name contains, phone matching after stripping spaces/hyphens/parentheses, and exact numeric member-number match.
 6. Confirm whether a separate permission is needed; proposal defaults to existing `member.read`.
 
 ## 10. Explicit non-goals and approval gate

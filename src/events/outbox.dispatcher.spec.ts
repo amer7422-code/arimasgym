@@ -31,7 +31,7 @@ describe('OutboxDispatcher', () => {
     } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, handlers);
 
-    await expect(dispatcher.dispatchOnce('worker-a', 10, 30)).resolves.toMatchObject({
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 10)).resolves.toMatchObject({
       claimed: 1, delivered: 1, failed: 0, leaseLost: 0,
     });
     expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 10, 30, ['member.created']);
@@ -109,7 +109,7 @@ describe('OutboxDispatcher', () => {
       active -= 1;
     });
     handlers.register('member.created', { handle });
-    const events = Array.from({ length: 5 }, (_, index) => ({
+    const events = Array.from({ length: 2 }, (_, index) => ({
       ...event(),
       id: `event-${index + 1}`,
       aggregateId: `member-${index + 1}`,
@@ -120,10 +120,11 @@ describe('OutboxDispatcher', () => {
     } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, handlers);
 
-    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 2)).resolves.toMatchObject({
-      claimed: 5, delivered: 5, failed: 0,
+    await expect(dispatcher.dispatchOnce('worker-a', 100, 30, 2)).resolves.toMatchObject({
+      claimed: 2, delivered: 2, failed: 0,
     });
-    expect(handle).toHaveBeenCalledTimes(5);
+    expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 2, 30, ['member.created']);
+    expect(handle).toHaveBeenCalledTimes(2);
     expect(maximumActive).toBe(2);
   });
 
@@ -146,7 +147,7 @@ describe('OutboxDispatcher', () => {
         .mockRejectedValueOnce(new Error('provider failed'))
         .mockResolvedValue(undefined),
     });
-    const events = Array.from({ length: 3 }, (_, index) => ({
+    const events = Array.from({ length: 2 }, (_, index) => ({
       ...event(),
       id: `event-${index + 1}`,
       aggregateId: `member-${index + 1}`,
@@ -158,9 +159,10 @@ describe('OutboxDispatcher', () => {
     } as unknown as OutboxService;
     const dispatcher = new OutboxDispatcher(outbox, handlers);
 
-    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 1)).rejects.toThrow('database unavailable');
-    expect(handlers.get('member.created')?.handle).toHaveBeenCalledTimes(3);
-    expect(outbox.markDelivered).toHaveBeenCalledTimes(2);
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 2)).rejects.toThrow('database unavailable');
+    expect(outbox.claimBatch).toHaveBeenCalledWith('worker-a', 2, 30, ['member.created']);
+    expect(handlers.get('member.created')?.handle).toHaveBeenCalledTimes(2);
+    expect(outbox.markDelivered).toHaveBeenCalledTimes(1);
   });
 
   it('rejects duplicate registrations', () => {

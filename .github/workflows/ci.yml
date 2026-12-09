@@ -8,6 +8,13 @@ on:
 permissions:
   contents: read
 
+# One run per pull request: a newer push cancels the run of the older commit, which will not be merged.
+# Pushes to main get a group per commit and are never cancelled, so every commit that reaches production
+# keeps its own complete run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build-test:
     runs-on: ubuntu-latest

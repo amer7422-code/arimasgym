@@ -2705,7 +2705,10 @@ test('late member list response from the previous owner branch cannot replace th
   });
 
   let releaseOldResponse;
+  let finishOldResponse;
+  let oldResponseFulfilled = false;
   const oldResponse = new Promise((resolve) => { releaseOldResponse = resolve; });
+  const oldResponseFinished = new Promise((resolve) => { finishOldResponse = resolve; });
   const requestedBranches = [];
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());
@@ -2716,14 +2719,20 @@ test('late member list response from the previous owner branch cannot replace th
     requestedBranches.push(branchId);
     if (branchId === 'branch-1') {
       await oldResponse;
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: [{ id: 'member-old', memberNo: 1001, fullName: 'عضو الفرع القديم', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الفرع الأول' } }],
-          total: 1, page: 1, pageSize: 50,
-        }),
-      });
+      try {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            items: [{ id: 'member-old', memberNo: 1001, fullName: 'عضو الفرع القديم', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الفرع الأول' } }],
+            total: 1, page: 1, pageSize: 50,
+          }),
+        });
+        oldResponseFulfilled = true;
+      } finally {
+        finishOldResponse();
+      }
+      return;
     }
     return route.fulfill({
       status: 200,
@@ -2745,6 +2754,8 @@ test('late member list response from the previous owner branch cannot replace th
   await expect(page.getByRole('button', { name: 'عضو الفرع الجديد' })).toBeVisible();
 
   releaseOldResponse();
+  await oldResponseFinished;
+  expect(oldResponseFulfilled).toBe(true);
   await expect(page.getByRole('button', { name: 'عضو الفرع القديم' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'عضو الفرع الجديد' })).toBeVisible();
 });

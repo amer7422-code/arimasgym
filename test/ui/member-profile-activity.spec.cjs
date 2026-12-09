@@ -217,6 +217,6 @@ test('member profile deep link follows browser back and forward navigation', asy
   await expect(page.getByText('اختر عضوًا لعرض ملفه.')).toBeVisible();
 
   await page.goForward();
-  await expect(page).toHaveURL(/#\\/members\\/member-1$/);
+  await expect(page).toHaveURL(/#\/members\/member-1$/);
   await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
 });

@@ -1,6 +1,6 @@
 # NOT-002 — First In-App Notification Vertical Slice
 
-**Status:** Design proposal pending explicit product/privacy approval; not yet implementation-ready. This document does not authorize schema, API, UI, worker activation or external delivery.
+**Status:** First-slice product and contract decisions approved; bounded implementation may proceed in a separate reviewed change set. Production activation remains gated by retention, legal and EVT-002 controls.  
 **Depends on:** EVT-001 event contracts; EVT-002 dispatcher, consumer idempotency and production-operational gates; companion NOT-001 proposals in PR #154 (currently a sibling review branch, not included in this PR base).
 **Proposed first use case:** one member-owned in-app notice after `membership.subscription.sold` commits successfully.
 **Scope:** In-App only. Push, WhatsApp, email, OTP and staff notifications are explicitly out of scope.
@@ -17,7 +17,7 @@ This is a narrower and safer first consumer than a generic event-to-message rout
 - no finance, subscription, access or ledger mutation;
 - no new scheduling or campaign behavior.
 
-This is a proposed pilot choice, not a claim that the event is already consumed or that the owner has approved the notice.
+This pilot choice has explicit owner approval recorded in section 12; the event is not yet consumed and no runtime implementation is implied.
 
 ## 2. Trigger and source-of-truth contract
 
@@ -116,7 +116,7 @@ No fallback is allowed. An in-app record does not imply push or WhatsApp consent
 
 The owner approves the durable-by-default behavior above. The following remain release gates rather than unresolved product preferences:
 
-### Recommended first-release defaults for owner review (not yet approved)
+### Approved first-release decisions (owner approval recorded in section 12)
 
 To keep the first slice narrow and avoid implying financial or access outcomes, the recommended decisions are:
 
@@ -128,15 +128,9 @@ To keep the first slice narrow and avoid implying financial or access outcomes, 
 - **Audience:** create the Member-owned record for every eligible committed sale, including members not yet linked to a User. Only an authenticated linked MEMBER account can read it; linking later reveals the same Member-owned record and must not generate a second notice.
 - **Retention:** do not choose a fixed duration in this proposal. Approve a category-specific period and rights-request workflow before production, with separate schedules for operational data classes as required by NOT-001.
 
-These are engineering/product recommendations for an explicit owner decision, not silently adopted policy. They do not authorize implementation.
+These six decisions are explicitly approved by the owner. The approval authorizes a bounded implementation PR, not production activation.
 
-Before schema/API implementation, also approve:
-- whether this subscription notice is mandatory in-app or user-mutable;
-- read-all behavior for the first slice; archive remains deferred and is not part of the first-slice schema or API;
-- the purpose-based retention period for this category, handling of valid erasure/withdrawal requests, member deletion/anonymization and any lawful retention exception;
-- the exact localized message wording and whether the subscription state supports “activated”;
-- whether a source subscription link is shown, and which member API provides its authorization;
-- the first release audience (all members or only members with an authenticated linked account; the proposed Member-owned persistence supports both, but read access requires the existing linked MEMBER account).
+Before production processing, approve the purpose-based retention period for this category, the valid erasure/withdrawal workflow, member deletion/anonymization and any lawful retention exception. The six product decisions listed above are approved; no source link or stronger “activated” wording is included in this first slice.
 
 **Owner decision — durable by default, purpose-limited by law:** reading, archiving or unlinking an account must never itself delete a notification or erase its history. This is not a promise to retain personal data forever. Each notification category must have a documented purpose and retention period approved before production implementation. At the end of that period, or on a valid data-subject erasure/withdrawal request where no overriding lawful retention basis applies, personal data must be deleted or irreversibly anonymized. Any exception must identify its lawful basis, scope and duration and be auditable. Keep payloads minimal; do not retain source details merely for convenience. Account unlinking alone does not delete or reassign Member-owned notification history.
 

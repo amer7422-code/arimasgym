@@ -161,7 +161,7 @@ Do not expose a client-facing endpoint to replay dead letters or trigger arbitra
 - Add real foreign keys and explicit CHECK/unique/index constraints in SQL migrations where Prisma cannot express the required invariant.
 - Use recipient-specific indexes supporting newest-first pagination and unread counts; validate query plans against realistic row counts.
 - Use bounded JSON payload schemas and allow-listed content keys; do not put rendered text containing secrets or unnecessary PII into event payloads.
-- Define retention, deletion, archive and provider-attempt retention separately. Do not cascade-delete financial, audit or outbox records when a notification is removed.
+- **Owner decision recorded:** notification inbox records are durable by default; do not automatically expire or delete them, and reading/archiving must not erase the record. Exact retention duration, legally required purge handling, member-deletion behavior and provider-attempt retention remain separate policy decisions. Do not cascade-delete financial, audit or outbox records when a notification is removed.
 - No tenant columns, tenant filters, second ledger, or reuse of AuditLog/ConsumerInbox as inbox storage.
 - No schema changes until the ownership, consent, retention and authorization contracts are approved.
 
@@ -188,7 +188,7 @@ Do not expose a client-facing endpoint to replay dead letters or trigger arbitra
 - Whether staff notifications are enabled for every role or only selected roles/categories.
 - WhatsApp transactional consent/opt-out policy distinct from marketing.
 - Quiet hours, per-category frequency caps and reminder scheduling rules.
-- Retention/deletion periods for inbox rows, device registrations, consent evidence and delivery attempts.
+- Exact retention/deletion periods and legally required purge handling for inbox rows, device registrations, consent evidence and delivery attempts; inbox records remain durable by default until an explicit policy is approved.
 - Whether staff push is in the first release or member push only.
 - Provider and supported-country selection, including webhook and idempotency capabilities.
 

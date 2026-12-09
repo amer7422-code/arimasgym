@@ -1,6 +1,6 @@
 # NOT-002 — First In-App Notification Vertical Slice
 
-**Status:** Implementation-ready proposal pending explicit product/privacy approval. This document does not authorize schema, API, UI, worker activation or external delivery.
+**Status:** Design proposal pending explicit product/privacy approval; not yet implementation-ready. This document does not authorize schema, API, UI, worker activation or external delivery.
 **Depends on:** EVT-001 event contracts; EVT-002 dispatcher, consumer idempotency and production-operational gates; companion NOT-001 proposals in PR #154 (currently a sibling review branch, not included in this PR base).
 **Proposed first use case:** one member-owned in-app notice after `membership.subscription.sold` commits successfully.
 **Scope:** In-App only. Push, WhatsApp, email, OTP and staff notifications are explicitly out of scope.
@@ -50,10 +50,12 @@ Proposed minimal record fields for this pilot:
 - immutable source `eventId` UUID scalar (required); it is not an owning FK to `OutboxEvent`, so outbox pruning cannot cascade-delete the inbox row;
 - allow-listed category `MEMBERSHIP`;
 - content key `membership.subscription.sold`;
-- constrained content parameters containing only the `subscriptionId` (and schema version if required);
+- no source identifier in user-visible content parameters for this first slice; add a constrained `subscriptionId` reference only if source navigation is separately approved;
 - optional `branchId` as origin context;
 - server-generated `createdAt`;
-- nullable server-generated `readAt` and `archivedAt`.
+- nullable server-generated `readAt`.
+
+`archivedAt` is deliberately excluded from the first-slice record/API because archive is deferred; any later archive capability requires a separate reviewed change.
 
 Content rules:
 - Do not copy amount, currency, payment method, invoice totals, member name, phone, or other personal data into the notification payload.
@@ -130,7 +132,7 @@ These are engineering/product recommendations for an explicit owner decision, no
 
 Before schema/API implementation, also approve:
 - whether this subscription notice is mandatory in-app or user-mutable;
-- whether it may be archived by the member and whether read-all is allowed;
+- read-all behavior for the first slice; archive remains deferred and is not part of the first-slice schema or API;
 - the purpose-based retention period for this category, handling of valid erasure/withdrawal requests, member deletion/anonymization and any lawful retention exception;
 - the exact localized message wording and whether the subscription state supports “activated”;
 - whether a source subscription link is shown, and which member API provides its authorization;
@@ -144,7 +146,7 @@ Where a specific legal obligation requires retaining data after the original pur
 
 Implementation consequences:
 - Reading a notification changes only `readAt`; it must not delete the row or clear its source/idempotency identity.
-- If archive behavior is approved and implemented, it changes only `archivedAt`; archived rows remain retained and must not be treated as deleted.
+- Archive is not implemented in this slice. If introduced later by a separately approved change, it may change only an archive timestamp; archived rows must remain retained and must not be treated as deleted.
 - Do not add `expiresAt` or TTL cleanup to this first slice. Read/archive/unlink must not trigger deletion. Before production, approve a purpose-based retention schedule and an auditable workflow for valid erasure/withdrawal requests and lawful exceptions. Member deletion must not cause a blind cascade: delete or irreversibly anonymize personal data when required, or retain only the minimum data supported by a documented lawful basis and duration.
 - Removing or relinking `Member.userId` must leave all Member-owned notification rows attached to the same `Member.id`.
 
@@ -160,7 +162,7 @@ Implementation consequences:
 8. `finance.payment.collected` and `membership.subscription.sold` do not create two notices for the same pilot use case.
 9. Notification persistence failure does not roll back or mutate the already committed subscription/ledger state; the outbox retries safely.
 10. Read/read-all are repeat-safe, update only notification read state, and leave the durable inbox row intact.
-11. If archive is approved, archiving updates only `archivedAt`; it never deletes the notification or its deduplication identity.
+11. Archive is absent from the first-slice schema and API; any later archive implementation must update only archive state and must never delete the notification or its deduplication identity.
 12. Account unlink/relink does not delete, reassign or duplicate Member-owned notification history.
 13. Read/archive/unlink never delete the record. No indefinite retention promise is made: production requires an approved purpose-based retention schedule and a controlled, auditable deletion/anonymization process for valid rights requests and lawful exceptions.
 14. DTOs, logs and content parameters contain no phone, email, OTP, token, payment credentials or unnecessary personal data.

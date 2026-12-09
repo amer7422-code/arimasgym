@@ -30,7 +30,7 @@ export class OutboxDispatcher {
       claimed: events.length, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0,
     };
 
-    await Promise.all(events.map(async (event) => {
+    const outcomes = await Promise.allSettled(events.map(async (event) => {
       const handler = this.handlers.get(event.eventType);
       if (!handler) {
         // Defensive only: claimBatch is filtered to the registry snapshot.
@@ -53,6 +53,13 @@ export class OutboxDispatcher {
         else result.leaseLost += 1;
       }
     }));
+
+    // Wait for every event in the claimed batch before surfacing an
+    // infrastructure failure. The worker must never start another poll
+    // while handlers from this batch are still running.
+    const failedOutcome = outcomes.find((outcome) => outcome.status === 'rejected');
+    if (failedOutcome?.status === 'rejected') throw failedOutcome.reason;
+
     return result;
   }
 }

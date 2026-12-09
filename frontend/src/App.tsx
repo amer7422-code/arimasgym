@@ -63,6 +63,13 @@ function dashboardSectionFromHash(hash: string): DashboardSection {
   return match?.[0] ?? 'home';
 }
 
+function canAccessDashboardSection(
+  section: DashboardSection,
+  access: Record<DashboardSection, boolean>,
+): boolean {
+  return access[section];
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -357,23 +364,22 @@ function DashboardShell() {
     localStorage.setItem('arimas.locale', locale);
   }, [isArabic, locale]);
 
-  function canAccessSection(section: DashboardSection): boolean {
-    if (section === 'home') return true;
-    if (section === 'reception') return canOpenReception;
-    if (section === 'members') return canOpenMembers;
-    if (section === 'leads') return canOpenLeads;
-    if (section === 'cash') return canOpenCash;
-    if (section === 'invoices') return canOpenInvoices;
-    if (section === 'audit') return canOpenAudit;
-    if (section === 'reports') return canOpenReports;
-    if (section === 'import') return canOpenImport;
-    return canOpenAdministration;
-  }
-
   useEffect(() => {
     function syncSectionFromLocation() {
       const requestedSection = dashboardSectionFromHash(window.location.hash);
-      if (!canAccessSection(requestedSection)) {
+      const sectionAccess: Record<DashboardSection, boolean> = {
+        home: true,
+        reception: canOpenReception,
+        members: canOpenMembers,
+        leads: canOpenLeads,
+        cash: canOpenCash,
+        invoices: canOpenInvoices,
+        audit: canOpenAudit,
+        reports: canOpenReports,
+        import: canOpenImport,
+        administration: canOpenAdministration,
+      };
+      if (!canAccessDashboardSection(requestedSection, sectionAccess)) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
         if (window.location.hash !== homeHash) {
           window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);

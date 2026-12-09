@@ -2200,3 +2200,89 @@ test('administration and staff permissions workspace supports a collapsible desk
   await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });
+
+
+
+test('subscription register is permission-gated and reads the member-owned branch register', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+
+  const requests = [];
+  await page.route('**/subscriptions**', async (route) => {
+    const url = new URL(route.request().url());
+    requests.push(Object.fromEntries(url.searchParams.entries()));
+    const currentPage = Number(url.searchParams.get('page') || 1);
+    const item = {
+      id: `subscription-${currentPage}`,
+      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+      plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+      soldAtBranchId: 'branch-2',
+      startDate: '2026-12-01',
+      endDate: '2026-12-31',
+      status: 'ACTIVE',
+      state: currentPage === 1 ? 'ACTIVE' : 'UPCOMING',
+      price: '15000.00',
+      currency: 'SDG',
+      remainingSessions: null,
+      frozenDaysUsed: 0,
+      maxFreezeDays: 7,
+      createdAt: '2026-12-01T08:00:00.000Z',
+    };
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [item], page: currentPage, pageSize: 50, total: 51 }),
+    });
+  });
+
+  await login(page);
+  const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
+  await expect(navigation.getByRole('button', { name: 'سجل الاشتراكات' })).toBeVisible();
+  await navigation.getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByRole('heading', { name: 'سجل الاشتراكات' })).toBeVisible();
+  await expect.poll(() => requests.length).toBeGreaterThan(0);
+  expect(requests[0]).toMatchObject({ branchId: 'branch-1', page: '1', pageSize: '50' });
+  await expect(page.getByTestId('subscription-register-row-subscription-1')).toBeVisible();
+  await expect(page.getByText('أحمد علي')).toBeVisible();
+  await expect(page.getByText('الاشتراك الشهري')).toBeVisible();
+  await expect(page.getByText('أم درمان')).toBeVisible();
+  await expect(page.getByText('15,000.00 SDG')).toBeVisible();
+  await expect(page.getByText('عرض فقط — لا تُنفّذ هذه الشاشة عمليات بيع أو تعديل.')).toBeVisible();
+
+  await page.getByLabel('ابحث بالاسم أو الهاتف أو رقم العضوية').fill('أحمد');
+  await page.getByLabel('الحالة المحفوظة').selectOption('ACTIVE');
+  await page.getByLabel('البداية من').fill('2026-12-01');
+  await page.getByRole('button', { name: 'تطبيق البحث' }).click();
+  await expect.poll(() => requests.length).toBeGreaterThan(1);
+  expect(requests.at(-1)).toMatchObject({
+    branchId: 'branch-1',
+    page: '1',
+    pageSize: '50',
+    q: 'أحمد',
+    status: 'ACTIVE',
+    startDateFrom: '2026-12-01',
+  });
+
+  await page.getByRole('button', { name: 'التالي' }).click();
+  await expect.poll(() => requests.at(-1)?.page).toBe('2');
+  await expect(page.getByText('قادم')).toBeVisible();
+});
+
+test('subscription register navigation is hidden without member.read', async ({ page }) => {
+  await mockApi(page, {
+    id: 'staff-1',
+    fullName: 'موظف استقبال',
+    phone: '+249900000001',
+    roles: ['RECEPTIONIST'],
+    permissions: ['checkin.record'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record'] }],
+  });
+  await login(page);
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل الاشتراكات' })).toHaveCount(0);
+});

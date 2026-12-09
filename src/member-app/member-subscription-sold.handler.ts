@@ -1,7 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
 import { OutboxHandlerRegistry, type OutboxEventHandler } from '../events/outbox-handler.registry';
-import type { ClaimedOutboxEvent, OutboxService } from '../events/outbox.service';
+import { OutboxService, type ClaimedOutboxEvent } from '../events/outbox.service';
 import { OutboxPermanentError } from '../events/outbox-handler.registry';
 
 export const MEMBER_SUBSCRIPTION_SOLD_EVENT = 'membership.subscription.sold';

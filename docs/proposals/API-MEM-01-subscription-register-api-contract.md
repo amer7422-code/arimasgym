@@ -94,7 +94,7 @@ type SubscriptionRegisterRow = {
 };
 ```
 
-Verified against `main`: `Member.memberNo` is a Prisma `Int` and the member list response exposes it as a number; the contract therefore uses `memberNo: number`, not a string. `fullName` and nullable `phone` also exist in the current member list projection. Do not include financial balance, paid amount, debt, invoice status, or branch-converted totals in this endpoint. These belong to existing finance contracts and must not be inferred.
+Verified against `main`: `Member.memberNo` is a Prisma `Int` and the member list response exposes it as a number; the contract therefore uses `memberNo: number`, not a string. `fullName` and nullable `phone` also exist in the current member list projection. `SubscriptionState` matches the exact union in `src/subscriptions/state.ts`. The current member detail computes date-relative state with `todayIn(member.homeBranch.timezone)`; the register should preserve that rule so the same subscription does not display conflicting states between the register and member profile. This requires joining the member's home-branch timezone for state calculation, but does not require exposing extra branch data in the response. Do not include financial balance, paid amount, debt, invoice status, or branch-converted totals in this endpoint. These belong to existing finance contracts and must not be inferred.
 
 ## 6. Sorting and pagination
 

@@ -1,6 +1,6 @@
 # NOT-001 — Notification Channels, Preferences and Delivery Boundaries
 
-**Status:** Architecture proposal for review; no notification runtime or provider is enabled.  
+**Status:** Architecture baseline approved for implementation planning; no notification runtime or provider is enabled. Broader channel use cases and external delivery remain separately gated.  
 **Depends on:** EVT-001 event contracts; EVT-002 dispatcher/consumer operational gates; explicit product, privacy and provider decisions.  
 **Scope:** One ARIMAS organization with multiple branches. This is not a multi-tenant design.
 

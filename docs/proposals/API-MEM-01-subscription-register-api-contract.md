@@ -26,7 +26,7 @@ If the intended business meaning is "members whose home branch is X", that is a 
 
 ## 3. Proposed endpoint
 
-`GET /subscriptions?branchId={uuid}&page=1&pageSize=20&q={text}&status={status}&planId={uuid}&startDateFrom=YYYY-MM-DD&startDateTo=YYYY-MM-DD&endDateFrom=YYYY-MM-DD&endDateTo=YYYY-MM-DD`
+`GET /subscriptions?branchId={uuid}&page=1&pageSize=50&q={text}&status={status}&planId={uuid}&startDateFrom=YYYY-MM-DD&startDateTo=YYYY-MM-DD&endDateFrom=YYYY-MM-DD&endDateTo=YYYY-MM-DD`
 
 Read-only. No request body. No new mutation route.
 
@@ -38,7 +38,7 @@ Read-only. No request body. No new mutation route.
 | `page` | No | Default 1; positive integer. |
 | `pageSize` | No | Default 50; reject values above 100, matching the shared `PaginationDto` contract (`DEFAULT_PAGE_SIZE = 50`, `MAX_PAGE_SIZE = 100`). |
 | `q` | No | Maximum 100 characters. Match member name with case-insensitive contains; match phone after removing spaces, hyphens and parentheses; match member number exactly only when `q` is 1–9 digits. This mirrors the current `MembersService.search` semantics and must be covered by API tests. |
-| `status` | No | Filter persisted subscription lifecycle status; computed date-relative state must be a separate field. |
+| `status` | No | Filter persisted status only: `ACTIVE`, `FROZEN`, or `CANCELLED` (exact Prisma `SubscriptionStatus` enum). Computed date-relative `state` must be a separate field. |
 | `planId` | No | Exact plan filter. |
 | `startDateFrom/To` | No | Inclusive subscription start-date range. |
 | `endDateFrom/To` | No | Inclusive subscription end-date range. |
@@ -55,6 +55,26 @@ Date ranges must reject malformed dates and inverted ranges. Do not promise diac
 - Preserve existing `GET /subscriptions/:id` resource-level not-found behavior for inaccessible records.
 - Add negative tests for a staff member outside the branch, missing permission, unknown/inactive branch (inactive behavior needs product decision), and attempts to broaden scope.
 - The endpoint is read-only and must not post ledger entries, create audit mutations, or emit lifecycle outbox events. Whether to record read audit events is a separate existing audit-policy decision.
+
+## 4.1 Critical compatibility issue: sale branch vs member ownership
+
+The existing authorization model creates a real conflict that must be resolved before implementation:
+
+- The proposed register is scoped by `Subscription.soldAtBranchId`.
+- The global auth guard narrows `staff.branchScope` to branches where the caller has `member.read`.
+- `SubscriptionsService.get()` currently authorizes a subscription through `member.homeBranchId`, not `soldAtBranchId`; an out-of-scope member is returned as not found.
+- `MembersService.get()` and the member search are also scoped by `member.homeBranchId`.
+- The UI-MEM-01 workflow expects a register row to open that canonical member profile.
+
+Therefore, a staff member who has `member.read` in the sale branch but not the member's home branch could potentially see the proposed register row but be unable to open its member profile. The list could also disclose member identity/phone outside the current member-ownership boundary if it returns such rows.
+
+This is not solved by client-side hiding or by checking only `soldAtBranchId`. Product and security approval must choose one coherent rule before coding:
+
+1. **Member-ownership register:** filter by `member.homeBranchId = branchId`; the register lists subscriptions belonging to members managed by the selected branch. Sale origin remains a displayed attribute, not the scope.
+2. **Sale-branch register:** filter by `soldAtBranchId = branchId`, but explicitly approve a corresponding server-side authorization model for reading the linked member identity/profile across branches. This would be a security-policy change and requires dedicated negative tests; do not silently broaden `MembersService.get()` or `member.read`.
+3. **Intersection:** show sale-branch subscriptions only when the caller is also authorized for the member's home branch. This preserves current privacy boundaries but intentionally means the register is not a complete list of all subscriptions sold by that branch.
+
+**Safe default recommendation:** do not implement or expose a sale-branch register until option 2 is explicitly approved. If no cross-branch member-read policy is intended, choose option 1 for a complete member-workspace register or option 3 for a restricted sales view. The UI must accurately label whichever meaning is approved.
 
 ## 5. Proposed response
 
@@ -123,7 +143,7 @@ Before adding an index:
 ### Authorization and scope
 - [ ] Missing authentication is rejected.
 - [ ] Authenticated staff without `member.read` is forbidden.
-- [ ] Staff cannot query a branch outside their scope.
+- [ ] Staff cannot query a branch outside their scope. If sale-branch scope is selected, verify member-identity disclosure and profile-opening authorization across different home branches.
 - [ ] Results contain only subscriptions sold at the requested branch.
 - [ ] No records from another branch leak through joined member or plan data.
 - [ ] An inaccessible individual subscription remains inaccessible through the detail endpoint.
@@ -146,7 +166,7 @@ Before adding an index:
 
 ## 9. Decisions required before implementation
 
-1. Confirm that the register is based on `soldAtBranchId`, not member `homeBranchId`.
+1. Resolve the branch/privacy conflict in §4.1: member-ownership scope, sale-branch scope with explicit cross-branch member-read authorization, or their intersection.
 2. Confirm whether inactive branches remain queryable for historical records.
 3. Confirm default sort: sale/creation chronology or subscription start-date chronology.
 4. Confirm the default page size (proposal: 50, matching shared pagination) and reject values above 100.

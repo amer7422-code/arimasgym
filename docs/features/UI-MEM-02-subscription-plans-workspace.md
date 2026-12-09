@@ -1,6 +1,6 @@
 # UI-MEM-02 — Subscription Plans & Pricing Workspace
 
-**Status:** Implemented in the feature branch; awaiting CI and review.  
+**Status:** Ready for review in PR #150; CI #864 passed all checks, including 64/64 dashboard browser tests.  
 **Domain:** Membership / Subscription products  
 **Route:** `#/plans`  
 **Navigation:** Club management → Plans & pricing  

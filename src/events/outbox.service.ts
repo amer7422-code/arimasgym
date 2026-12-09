@@ -78,7 +78,7 @@ export class OutboxService {
     const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
-        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } },
+        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() }, ...(eventTypes ? { eventType: { in: eventTypes } } : {}) },
         data: { status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(

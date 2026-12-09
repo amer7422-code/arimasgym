@@ -109,7 +109,8 @@ export default function SubscriptionPlansPage({ isArabic }: Props) {
   async function createPlan(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!branchId) return;
-    const form = new FormData(event.currentTarget);
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
     const selectedAccess = String(form.get('access')) as Plan['access'];
     const allowedBranchIds = form.getAll('allowedBranchIds').map(String);
     if (selectedAccess === 'SELECTED_BRANCHES' && allowedBranchIds.length === 0) {
@@ -131,7 +132,7 @@ export default function SubscriptionPlansPage({ isArabic }: Props) {
     await runAction(async () => {
       await apiRequest('/plans', { method: 'POST', body });
       setNotice(isArabic ? 'تم إنشاء الخطة.' : 'Plan created.');
-      (event.currentTarget as HTMLFormElement | null)?.reset();
+      formElement.reset();
       await load();
     });
   }

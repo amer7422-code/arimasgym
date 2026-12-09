@@ -48,11 +48,18 @@ Required conceptual fields:
 - `createdAt`, nullable `readAt`, nullable `archivedAt`, and optional `expiresAt` only after retention policy is approved.
 
 Idempotency:
-- For event-derived records, enforce uniqueness separately for each concrete owner because the other owner FK is NULL:
-  - member-owned: unique partial index on (memberId, sourceEventId, category) WHERE memberId IS NOT NULL AND sourceEventId IS NOT NULL;
-  - staff-owned: unique partial index on (userId, sourceEventId, category) WHERE userId IS NOT NULL AND sourceEventId IS NOT NULL.
-- Do not rely on one ordinary composite UNIQUE(userId, memberId, sourceEventId, category): PostgreSQL's default NULL-distinct behavior would not enforce the intended per-owner invariant.
-- For records without a source event, require a separately generated stable idempotency key with an explicit uniqueness scope; do not silently allow duplicate POST creation.
+- For event-derived records, enforce uniqueness separately for each concrete owner because the other owner FK is NULL. The migration should use two partial unique indexes (using the actual snake_case database column names):
+  ```sql
+  CREATE UNIQUE INDEX notifications_member_event_category_key
+    ON notifications (member_id, source_event_id, category)
+    WHERE member_id IS NOT NULL AND source_event_id IS NOT NULL;
+
+  CREATE UNIQUE INDEX notifications_staff_event_category_key
+    ON notifications (user_id, source_event_id, category)
+    WHERE user_id IS NOT NULL AND source_event_id IS NOT NULL;
+  ```
+- Do not rely on one ordinary composite UNIQUE(user_id, member_id, source_event_id, category): PostgreSQL's default NULL-distinct behavior would not enforce the intended per-owner invariant.
+- For records without a source event, require a separately generated stable idempotency key with an explicit uniqueness scope and a matching partial unique index; do not silently allow duplicate POST creation.
 - A replayed event must not create a second inbox row.
 
 Read semantics:

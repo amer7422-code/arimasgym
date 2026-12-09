@@ -15,7 +15,6 @@ describe('member notifications (e2e)', () => {
   let memberBNotificationId: string;
 
   const http = () => request(app.getHttpServer());
-  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());

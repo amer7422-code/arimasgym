@@ -70,6 +70,31 @@ describe('OutboxDispatcher', () => {
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 
+  it('waits for every claimed event before surfacing a failed failure-state write', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    let releaseSecond!: () => void;
+    const secondWork = new Promise<void>((resolve) => { releaseSecond = resolve; });
+    handlers.register('member.created', { handle: jest.fn().mockRejectedValue(new Error('handler failed')) });
+    handlers.register('member.updated', { handle: jest.fn().mockImplementation(() => secondWork) });
+    const first = event('member.created');
+    const second = { ...event('member.updated'), id: 'event-2' };
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue([first, second]),
+      markDelivered: jest.fn().mockResolvedValue(true),
+      markFailed: jest.fn().mockRejectedValue(new Error('database unavailable')),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    let settled = false;
+    const dispatch = dispatcher.dispatchOnce('worker-a').finally(() => { settled = true; });
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(settled).toBe(false);
+
+    releaseSecond();
+    await expect(dispatch).rejects.toThrow('database unavailable');
+    expect(outbox.markDelivered).toHaveBeenCalledWith('event-2', second.leaseToken);
+  });
+
   it('rejects duplicate registrations', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = { handle: jest.fn() };

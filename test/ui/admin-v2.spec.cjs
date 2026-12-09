@@ -2221,6 +2221,7 @@ test('workspace URLs support direct entry, browser history, and reload', async (
   }));
 
   await login(page);
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
   await page.goto('/admin/#/members');
   await expect(page).toHaveURL(/\/admin\/#\/members$/);
   await expect(page.locator('header').getByText('الأعضاء')).toBeVisible();

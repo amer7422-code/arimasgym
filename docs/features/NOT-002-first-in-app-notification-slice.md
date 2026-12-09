@@ -7,7 +7,7 @@
 
 ## 1. Why this is the first slice
 
-`membership.subscription.sold` is already emitted transactionally by the subscription sale flow after the source business transaction succeeds. The event identifies the subscription, member, branch and invoice. The eligibility analysis already classifies it as a strong member-notice candidate.
+`membership.subscription.sold` is already emitted transactionally by the subscription sale flow after the source business transaction succeeds. The event payload carries subscription, member and branch identifiers plus an `invoiceId` field; that field is null for zero-price sales and must not be treated as proof that an invoice exists. The eligibility analysis already classifies it as a strong member-notice candidate.
 
 This is a narrower and safer first consumer than a generic event-to-message router:
 - one existing event type;

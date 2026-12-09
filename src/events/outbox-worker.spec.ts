@@ -1,7 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { OutboxDispatcher } from './outbox.dispatcher';
 import { OutboxHandlerRegistry } from './outbox-handler.registry';
-import { runOutboxWorker } from './outbox-worker';
+import { calculatePollDelay, runOutboxWorker } from './outbox-worker';
 
 jest.mock('@nestjs/core', () => ({
   NestFactory: { createApplicationContext: jest.fn() },
@@ -23,6 +23,7 @@ describe('Outbox worker process lifecycle', () => {
     poll: process.env.OUTBOX_POLL_INTERVAL_MS,
     batch: process.env.OUTBOX_BATCH_SIZE,
     lease: process.env.OUTBOX_LEASE_SECONDS,
+    maxBackoff: process.env.OUTBOX_MAX_BACKOFF_MS,
   };
 
   beforeEach(() => {
@@ -31,6 +32,7 @@ describe('Outbox worker process lifecycle', () => {
     delete process.env.OUTBOX_POLL_INTERVAL_MS;
     delete process.env.OUTBOX_BATCH_SIZE;
     delete process.env.OUTBOX_LEASE_SECONDS;
+    delete process.env.OUTBOX_MAX_BACKOFF_MS;
   });
 
   afterAll(() => {
@@ -42,6 +44,16 @@ describe('Outbox worker process lifecycle', () => {
     restore('OUTBOX_POLL_INTERVAL_MS', originalEnv.poll);
     restore('OUTBOX_BATCH_SIZE', originalEnv.batch);
     restore('OUTBOX_LEASE_SECONDS', originalEnv.lease);
+    restore('OUTBOX_MAX_BACKOFF_MS', originalEnv.maxBackoff);
+  });
+
+  it('calculates bounded exponential delays with jitter', () => {
+    expect(calculatePollDelay(1_000, 0, 10_000, () => 0.5)).toBe(1_000);
+    expect(calculatePollDelay(1_000, 1, 10_000, () => 0.5)).toBe(1_000);
+    expect(calculatePollDelay(1_000, 2, 10_000, () => 0.5)).toBe(2_000);
+    expect(calculatePollDelay(1_000, 3, 10_000, () => 0.5)).toBe(4_000);
+    expect(calculatePollDelay(1_000, 20, 5_000, () => 1)).toBe(5_000);
+    expect(calculatePollDelay(1_000, 2, 10_000, () => 0)).toBe(1_600);
   });
 
   it('refuses to start unless explicitly enabled', async () => {
@@ -55,6 +67,14 @@ describe('Outbox worker process lifecycle', () => {
     process.env.OUTBOX_BATCH_SIZE = '0';
 
     await expect(runOutboxWorker()).rejects.toThrow('OUTBOX_BATCH_SIZE must be an integer');
+    expect(NestFactory.createApplicationContext).not.toHaveBeenCalled();
+  });
+
+  it('rejects a max backoff below the polling interval', async () => {
+    process.env.OUTBOX_POLL_INTERVAL_MS = '2_000';
+    process.env.OUTBOX_MAX_BACKOFF_MS = '1_000';
+
+    await expect(runOutboxWorker()).rejects.toThrow('OUTBOX_MAX_BACKOFF_MS must be an integer between 2000 and 300000');
     expect(NestFactory.createApplicationContext).not.toHaveBeenCalled();
   });
 

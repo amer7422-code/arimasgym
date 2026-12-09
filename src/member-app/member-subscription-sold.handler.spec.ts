@@ -104,6 +104,18 @@ describe('MemberSubscriptionSoldHandler', () => {
     expect(tx.memberNotification.create).not.toHaveBeenCalled();
   });
 
+  it('rejects a source envelope whose currency differs from the validated payload', async () => {
+    const processOnce = jest.fn();
+    const handler = new MemberSubscriptionSoldHandler(
+      { processOnce } as unknown as OutboxService,
+      new OutboxHandlerRegistry(),
+    );
+    await expect(handler.handle(sourceEvent({ currency: 'USD' }))).rejects.toMatchObject({
+      code: 'InvalidSubscriptionSoldEnvelope',
+    });
+    expect(processOnce).not.toHaveBeenCalled();
+  });
+
   it('rejects mismatched aggregate identity as a permanent envelope failure', async () => {
     const processOnce = jest.fn();
     const handler = new MemberSubscriptionSoldHandler(

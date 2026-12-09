@@ -1,6 +1,6 @@
 import { OutboxDispatcher } from './outbox.dispatcher';
 import type { ClaimedOutboxEvent, OutboxService } from './outbox.service';
-import { OutboxHandlerRegistry } from './outbox-handler.registry';
+import { OutboxHandlerRegistry, OutboxPermanentError } from './outbox-handler.registry';
 
 const event = (eventType = 'member.created', schemaVersion = 1): ClaimedOutboxEvent => ({
   id: 'event-1', eventType, schemaVersion, occurredAt: new Date(),
@@ -51,6 +51,25 @@ describe('OutboxDispatcher', () => {
 
     await expect(dispatcher.dispatchOnce('worker-a')).resolves.toMatchObject({ failed: 1, delivered: 0 });
     expect(outbox.markFailed).toHaveBeenCalledWith('event-1', 'worker:lease', expect.any(Error));
+    expect(outbox.markDelivered).not.toHaveBeenCalled();
+  });
+
+  it('dead-letters permanent notification contract failures without retrying', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    handlers.register('member.created', { handle: jest.fn().mockRejectedValue(new OutboxPermanentError('InvalidRecipient')) });
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue([event()]),
+      markDelivered: jest.fn(),
+      markFailed: jest.fn(),
+      markDeadLetter: jest.fn().mockResolvedValue(true),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a')).resolves.toMatchObject({
+      claimed: 1, delivered: 0, failed: 1, unsupported: 1,
+    });
+    expect(outbox.markDeadLetter).toHaveBeenCalledWith('event-1', 'worker:lease', 'InvalidRecipient');
+    expect(outbox.markFailed).not.toHaveBeenCalled();
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 

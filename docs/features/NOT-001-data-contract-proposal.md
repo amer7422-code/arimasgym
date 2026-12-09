@@ -42,7 +42,7 @@ Required conceptual fields:
 - Exactly one of `userId` or `memberId`, with real foreign keys.
 - `category` from a versioned allow-list; do not accept arbitrary client categories.
 - `contentKey` and constrained JSON `contentParams`; do not persist rendered HTML or untrusted markup.
-- `sourceEventId` referencing the originating outbox event where applicable.
+- `sourceEventId` as the immutable source-event UUID scalar where applicable; it is a historical/idempotency reference, not an owning foreign-key relationship to `OutboxEvent`. Pruning an outbox row must not delete or mutate the notification. Do not copy the source event payload into the inbox.
 - `sourceType` and `sourceId` as a safe navigation reference, never as proof of authorization.
 - Optional `branchId` as origin/context only; it does not grant access to the branch or recipient.
 - `createdAt`, nullable `readAt`, nullable `archivedAt`.
@@ -62,9 +62,11 @@ Idempotency:
 - Do not rely on one ordinary composite UNIQUE(user_id, member_id, source_event_id, category): PostgreSQL's default NULL-distinct behavior would not enforce the intended per-owner invariant.
 - For records without a source event, require a separately generated stable idempotency key with an explicit uniqueness scope and a matching partial unique index; do not silently allow duplicate POST creation.
 - A replayed event must not create a second inbox row.
+- Preserve the source-event identity independently of OutboxEvent row retention; do not use `ON DELETE CASCADE` or make inbox lifetime depend on outbox cleanup.
 
 Read semantics:
 - Read/archive operations are recipient-owned state changes; they do not mutate source business state.
+- Read/archive/unlink do not trigger retention deletion. A separately approved, purpose-based lifecycle governs expiry, valid erasure requests and lawful retention exceptions.
 - Read and archive timestamps are server-generated.
 - Archiving does not erase audit history or delivery-attempt history.
 - Do not add a general-purpose client endpoint to create arbitrary system notifications.
@@ -165,7 +167,8 @@ Do not expose a client-facing endpoint to replay dead letters or trigger arbitra
 - **Owner decision — durable by default, purpose-limited by law:** reading, archiving or unlinking an account must never itself delete a notification or erase its history. This is not a promise to retain personal data forever. Each notification category must have a documented purpose and retention period approved before production implementation. At the end of that period, or on a valid data-subject erasure/withdrawal request where no overriding lawful retention basis applies, personal data must be deleted or irreversibly anonymized. Any exception must identify its lawful basis, scope and duration and be auditable. Keep payloads minimal; do not retain source details merely for convenience. Account unlinking alone does not delete or reassign Member-owned notification history.
 
 For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor requirements and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Applicable jurisdictions must be confirmed by counsel for the operating entity, data subjects, hosting and processing locations before production processing.
-- Read/archive/unlink are not deletion triggers. Outbox cleanup must not cascade-delete inbox rows; source-event references are non-owning and safely nullable/non-cascading. Member deletion must follow the approved delete/anonymize/lawfully-retain lifecycle, not a blind cascade.
+- Read/archive/unlink are not deletion triggers. Store `sourceEventId` as a non-owning scalar identifier, not a cascading FK; Outbox cleanup must not cascade-delete inbox rows or erase their deduplication identity. Member deletion must follow the approved delete/anonymize/lawfully-retain lifecycle, not a blind cascade.
+- Define separate purpose-based retention schedules for inbox content, delivery attempts, push-device registrations, consent evidence and operational logs; these data classes must not inherit one another's retention period.
 - No tenant columns, tenant filters, second ledger, or reuse of AuditLog/ConsumerInbox as inbox storage.
 - No schema changes until the ownership, consent, retention and authorization contracts are approved.
 
@@ -179,7 +182,9 @@ For processing within or otherwise subject to Egyptian law, assess Law No. 151 o
 6. A STAFF token cannot access member routes and a MEMBER token cannot access staff routes.
 7. Client-supplied userId/memberId/branchId/role/audience cannot change the recipient or widen scope.
 8. Duplicate source events and consumer replays create one notification per recipient/category.
-9. Repeated read/archive requests are safe; they never change business state.
+9. Repeated read/archive requests are safe; they never change business state or delete inbox rows.
+10. Outbox row pruning cannot delete or mutate the notification; source-event identity remains available for the approved idempotency period.
+11. Member deletion cannot cause a blind cascade; the approved deletion/anonymization/legal-retention lifecycle is applied.
 10. Invalid/revoked push tokens are suppressed and do not block in-app persistence or another channel.
 11. Provider retries and webhooks are idempotent; transient and permanent failures are distinguished.
 12. Marketing and WhatsApp transactional consent are independently enforced; withdrawal prevents eligible pending sends according to approved policy.

@@ -60,7 +60,9 @@ Policy boundaries:
 - Staff administrative or security alerts need a separately approved policy; do not send all operational alerts to WhatsApp by default.
 - Preference changes affect future sends. Any legally required withdrawal/opt-out behavior takes precedence and must be applied to pending sends according to the approved policy.
 
-The owner has approved durable notification retention as the default: inbox records must not automatically expire or be deleted, and read/archive actions do not erase them. The exact retention duration, legally required purge handling, consent evidence requirements, mandatory categories and default preferences remain product/privacy decisions requiring separate approval. This document does not silently choose them.
+The owner approves durable-by-default behavior: reading, archiving or unlinking an account must not itself delete a notification or erase its history. This is not indefinite retention. Each category requires a documented purpose-based retention period before production. At the end of that period, or on a valid erasure/withdrawal request where no overriding lawful retention basis applies, personal data must be deleted or irreversibly anonymized. Any exception must have a documented lawful basis, scope and duration and be auditable. Member deletion must not trigger a blind cascade; apply the approved delete/anonymize/lawfully-retain lifecycle. Outbox cleanup must not cascade-delete inbox records; source-event references are non-owning and safely nullable/non-cascading. Minimize payloads and retain no unnecessary source data.
+
+For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor obligations and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Confirm applicable jurisdictions with counsel before production processing.
 
 ## 5. Message classes and priority
 

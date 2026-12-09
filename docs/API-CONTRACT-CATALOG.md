@@ -28,7 +28,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Branches and staff | `BranchResponse[]`, `BranchResponse`, `StaffResponse[]`, `StaffResponse`, `ResetStaffPasswordResponse` |
 | Members | `MemberPageResponse`, `MemberListItem`, `MemberDetailResponse`, `MemberStatementLine[]` |
 | Leads and CRM | `LeadPageResponse`, `LeadResponse`, `LeadWithFollowUpsResponse`, `MemberListItem` for conversion |
-| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse` |
+| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
 | Reports | summary, expiring, debtors and trial-balance response schemas |
@@ -36,7 +36,7 @@ This is an implementation-derived operational API contract. Typed response schem
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **72 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -76,6 +76,7 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
+| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |

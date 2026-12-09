@@ -13,6 +13,7 @@ interface SubscriptionSoldPayload {
   subscriptionId: string;
   memberId: string;
   branchId: string;
+  currency: string;
 }
 
 function invalidPayload(): never {
@@ -36,7 +37,7 @@ function parsePayload(value: Prisma.JsonValue): SubscriptionSoldPayload {
     typeof amount !== 'string' || !AMOUNT_PATTERN.test(amount) ||
     typeof currency !== 'string' || !/^[A-Z]{3}$/.test(currency)
   ) return invalidPayload();
-  return { subscriptionId, memberId, branchId };
+  return { subscriptionId, memberId, branchId, currency };
 }
 
 @Injectable()
@@ -58,7 +59,7 @@ export class MemberSubscriptionSoldHandler implements OutboxEventHandler, OnModu
     ) throw new OutboxPermanentError('InvalidSubscriptionSoldEnvelope');
 
     const payload = parsePayload(event.payload);
-    if (event.aggregateId !== payload.subscriptionId || event.branchId !== payload.branchId) {
+    if (event.aggregateId !== payload.subscriptionId || event.branchId !== payload.branchId || event.currency !== payload.currency) {
       throw new OutboxPermanentError('InvalidSubscriptionSoldEnvelope');
     }
 

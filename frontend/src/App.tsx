@@ -46,6 +46,33 @@ type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
+const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
+  home: '#/',
+  reception: '#/reception',
+  members: '#/members',
+  subscriptions: '#/subscriptions',
+  leads: '#/leads',
+  cash: '#/finance/cash',
+  invoices: '#/finance/invoices',
+  audit: '#/system/audit',
+  reports: '#/reports',
+  import: '#/club/import',
+  administration: '#/system/administration',
+};
+
+function dashboardSectionFromHash(hash: string): DashboardSection {
+  const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
+    .find(([, route]) => route === (hash || '#/'));
+  return match?.[0] ?? 'home';
+}
+
+function canAccessDashboardSection(
+  section: DashboardSection,
+  access: Record<DashboardSection, boolean>,
+): boolean {
+  return access[section];
+}
+
 function App() {
   return (
     <AuthProvider>
@@ -266,7 +293,7 @@ function DashboardShell() {
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
-  const [activeSection, setActiveSection] = useState<DashboardSection>('home');
+  const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, operations: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
@@ -344,17 +371,38 @@ function DashboardShell() {
   }, [isArabic, locale]);
 
   useEffect(() => {
-    if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
-    if (activeSection === 'members' && !canOpenMembers) setActiveSection('home');
-    if (activeSection === 'subscriptions' && !canOpenSubscriptions) setActiveSection('home');
-    if (activeSection === 'leads' && !canOpenLeads) setActiveSection('home');
-    if (activeSection === 'cash' && !canOpenCash) setActiveSection('home');
-    if (activeSection === 'invoices' && !canOpenInvoices) setActiveSection('home');
-    if (activeSection === 'audit' && !canOpenAudit) setActiveSection('home');
-    if (activeSection === 'reports' && !canOpenReports) setActiveSection('home');
-    if (activeSection === 'import' && !canOpenImport) setActiveSection('home');
-    if (activeSection === 'administration' && !canOpenAdministration) setActiveSection('home');
-  }, [activeSection, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
+    function syncSectionFromLocation() {
+      const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
+      const requestedSection = dashboardSectionFromHash(requestedHash);
+      const sectionAccess: Record<DashboardSection, boolean> = {
+        home: true,
+        reception: canOpenReception,
+        members: canOpenMembers,
+        subscriptions: canOpenSubscriptions,
+        leads: canOpenLeads,
+        cash: canOpenCash,
+        invoices: canOpenInvoices,
+        audit: canOpenAudit,
+        reports: canOpenReports,
+        import: canOpenImport,
+        administration: canOpenAdministration,
+      };
+      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash);
+      if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
+        const homeHash = DASHBOARD_SECTION_HASHES.home;
+        if (window.location.hash !== homeHash) {
+          window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);
+        }
+        setActiveSection('home');
+        return;
+      }
+      setActiveSection(requestedSection);
+    }
+
+    window.addEventListener('hashchange', syncSectionFromLocation);
+    syncSectionFromLocation();
+    return () => window.removeEventListener('hashchange', syncSectionFromLocation);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
 
   function toggleSidebar() {
     setSidebarCollapsed((current) => {
@@ -384,6 +432,8 @@ function DashboardShell() {
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
     setActiveSection(section);
+    const nextHash = DASHBOARD_SECTION_HASHES[section];
+    if (window.location.hash !== nextHash) window.location.hash = nextHash;
     setMobileNavigationOpen(false);
   }
 

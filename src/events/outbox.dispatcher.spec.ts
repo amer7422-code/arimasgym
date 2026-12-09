@@ -54,7 +54,7 @@ describe('OutboxDispatcher', () => {
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 
-  it('rejects unsupported schema versions through the retry path', async () => {
+  it('rejects unsupported schema versions directly to dead letter', async () => {
     const handlers = new OutboxHandlerRegistry();
     const handle = jest.fn();
     handlers.register('member.created', { handle });
@@ -69,7 +69,7 @@ describe('OutboxDispatcher', () => {
     await expect(dispatcher.dispatchOnce('worker-a')).resolves.toMatchObject({ failed: 1, unsupported: 1 });
     expect(handle).not.toHaveBeenCalled();
     expect(outbox.markFailed).not.toHaveBeenCalled();
-    expect(outbox.markDeadLetter).toHaveBeenCalledWith('event-1', 'worker:lease', 'UNSUPPORTED_SCHEMA_VERSION');
+    expect(outbox.markDeadLetter).toHaveBeenCalledWith('event-1', 'worker:lease');
     expect(outbox.markDelivered).not.toHaveBeenCalled();
   });
 

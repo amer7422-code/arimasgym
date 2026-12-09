@@ -67,7 +67,7 @@ type StatementLine = {
   currency: string;
 };
 
-type Props = { isArabic: boolean };
+type Props = { isArabic: boolean; initialMemberId?: string | null };
 
 type MemberForm = {
   fullName: string;
@@ -110,7 +110,7 @@ function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'
   return pair[isArabic ? 0 : 1];
 }
 
-export default function MembersPage({ isArabic }: Props) {
+export default function MembersPage({ isArabic, initialMemberId = null }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
@@ -252,7 +252,8 @@ export default function MembersPage({ isArabic }: Props) {
     setFormMode(null);
     void loadMembers(1, '');
     setQuery('');
-  }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
+    if (initialMemberId) void loadMember(initialMemberId);
+  }, [branchId, initialMemberId, loadMembers, loadMember]); // branch changes reset stale state before loading the URL-selected member
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -420,7 +421,11 @@ export default function MembersPage({ isArabic }: Props) {
                     {data.items.map((member) => (
                       <tr key={member.id}>
                         <td className="px-3 py-3 font-bold tabular-nums">{formatNumber(member.memberNo, locale)}</td>
-                        <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => void loadMember(member.id)} type="button">{member.fullName}</button></td>
+                        <td className="px-3 py-3"><button className="text-start font-semibold text-slate-900 underline-offset-4 hover:underline" onClick={() => {
+                          const nextHash = `#/members/${encodeURIComponent(member.id)}`;
+                          if (window.location.hash !== nextHash) window.location.hash = nextHash;
+                          void loadMember(member.id);
+                        }} type="button">{member.fullName}</button></td>
                         <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone}</td>
                         <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>
                       </tr>

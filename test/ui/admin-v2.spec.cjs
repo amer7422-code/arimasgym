@@ -2261,4 +2261,8 @@ test('direct workspace URLs fall back to overview when the user lacks permission
   await expect(page).toHaveURL(/\/admin\/#\/$/);
   await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toHaveCount(0);
+
+  await page.goto('/admin/#/unknown-workspace');
+  await expect(page).toHaveURL(/\\/admin\\/#\\/$/);
+  await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
 });

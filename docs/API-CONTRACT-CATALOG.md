@@ -113,6 +113,7 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
 | `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
 | `POST` | `/outbox/dead-letters/{eventId}/replay` | staff | branch.manage (OWNER only) | ReplayDeadLetterDto | 200 |
+| `GET` | `/outbox/workers` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
 
 ## 3. Authentication and authorization
 

@@ -78,7 +78,7 @@ The member list already uses server pagination. Leads, payments, invoices, check
 3. Sensitive operations require explicit confirmation or reason capture (member transfer, subscription cancellation, refund).
 4. A denied permission or out-of-scope resource must display the server error; hiding a button is not authorization.
 5. Empty, loading, validation, network, unauthorized and server-error states must be added to the browser suite as each screen is completed.
-6. Payment detail, manual allocation and allocation reversal were merged in PR #37. The audit log viewer is read-only and uses the backend's existing `audit.read` permission and branch filter. Invoice printing is implemented in main using the existing immutable invoice read API; manual invoice issue and credit-note issue remain unimplemented because their backend contracts are absent. The trial-balance UI is added in the current PR using the existing branch-scoped report API. Branch edit and activate/deactivate controls are now implemented and covered by a browser flow; backend remains authoritative for active-branch validation.
+6. Payment detail, manual allocation and allocation reversal are implemented. The audit log viewer is read-only and uses the backend's existing `audit.read` permission and branch filter. Invoice printing uses the existing immutable invoice read API; manual invoice issue and credit-note issue remain unimplemented because their backend write contracts are absent. The trial-balance UI uses the existing branch-scoped report API. Branch edit and activate/deactivate controls are implemented; backend remains authoritative for active-branch validation.
 
 
 ## Cross-branch stale-response protection
@@ -87,7 +87,7 @@ The member list already uses server pagination. Leads, payments, invoices, check
 - Payment details and member statements also ignore late responses after a different record or branch is selected.
 - Member CSV validation state is invalidated on branch change; an old dry-run result cannot authorize a commit under a different branch.
 - Browser regression tests deliberately delay the previous branch response for leads, invoices and reports, then verify that the newly selected branch remains visible.
-- Verification: full CI run **611 passed** on the current UI-12 branch head, including **64 Playwright browser tests**.
+- Verification history: full UI-12 CI run **611 passed** on its feature branch, including **64 Playwright browser tests**. Current mainline and subsequent UI changes are validated by their own PR CI runs; see the current-state audit.
 
 
 ## Role and permission regression

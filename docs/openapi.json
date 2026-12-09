@@ -9211,6 +9211,193 @@
           }
         ]
       }
+    },
+    "/member/notifications": {
+      "get": {
+        "operationId": "list_member_notifications",
+        "summary": "List the authenticated member's in-app notifications",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 512
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member notification page",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationsPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid cursor or page size",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/member/notifications/unread-count": {
+      "get": {
+        "operationId": "get_member_notification_unread_count",
+        "summary": "Get the authenticated member's unread notification count",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Unread notification count",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationUnreadCount"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/member/notifications/read-all": {
+      "patch": {
+        "operationId": "mark_all_member_notifications_read",
+        "summary": "Mark all of the authenticated member's notifications as read",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Number of notifications changed to read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationReadAllResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/member/notifications/{id}/read": {
+      "patch": {
+        "operationId": "mark_member_notification_read",
+        "summary": "Mark one of the authenticated member's notifications as read",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Updated member notification",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberNotificationItem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid MEMBER token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Notification not found for this member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -13719,6 +13906,94 @@
             "items": {
               "$ref": "#/components/schemas/WorkerHeartbeatSummary"
             }
+          }
+        }
+      },
+      "MemberNotificationItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "category",
+          "contentKey",
+          "createdAt",
+          "readAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "MEMBERSHIP"
+            ]
+          },
+          "contentKey": {
+            "type": "string",
+            "enum": [
+              "membership.subscription.sold"
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "readAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "MemberNotificationsPage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "nextCursor"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MemberNotificationItem"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "MemberNotificationUnreadCount": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "count"
+        ],
+        "properties": {
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "MemberNotificationReadAllResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "updated"
+        ],
+        "properties": {
+          "updated": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

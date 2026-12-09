@@ -46,6 +46,7 @@ export async function runOutboxWorker(): Promise<void> {
 
   const pollIntervalMs = boundedInteger('OUTBOX_POLL_INTERVAL_MS', 1_000, 250, 60_000);
   const batchSize = boundedInteger('OUTBOX_BATCH_SIZE', 25, 1, 100);
+  const concurrency = boundedInteger('OUTBOX_CONCURRENCY', 5, 1, 25);
   const leaseSeconds = boundedInteger('OUTBOX_LEASE_SECONDS', 60, 10, 300);
   const maxBackoffMs = boundedInteger('OUTBOX_MAX_BACKOFF_MS', Math.max(30_000, pollIntervalMs), pollIntervalMs, 300_000);
 
@@ -84,7 +85,7 @@ export async function runOutboxWorker(): Promise<void> {
     while (!stopping) {
       let delayMs = pollIntervalMs;
       try {
-        const result = await dispatcher.dispatchOnce(workerId, batchSize, leaseSeconds);
+        const result = await dispatcher.dispatchOnce(workerId, batchSize, leaseSeconds, concurrency);
         consecutiveFailures = 0;
         if (result.claimed > 0) {
           logger.log(`Batch complete: claimed=${result.claimed}, delivered=${result.delivered}, failed=${result.failed}, leaseLost=${result.leaseLost}`);

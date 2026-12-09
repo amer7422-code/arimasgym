@@ -2524,11 +2524,11 @@ test('subscription register table stays inside the viewport on phone and tablet 
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;
       return {
-        overflowX: getComputedStyle(scroller).overflowX,
+        overflowX: globalThis.getComputedStyle(scroller).overflowX,
         scrollerWidth: scroller.clientWidth,
         tableWidth: table.scrollWidth,
-        documentWidth: document.documentElement.scrollWidth,
-        viewportWidth: window.innerWidth,
+        documentWidth: globalThis.document.documentElement.scrollWidth,
+        viewportWidth: globalThis.innerWidth,
       };
     });
     expect(dimensions.overflowX).toBe('auto');

@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
+import { Logger, type INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { hostname } from 'node:os';
 import { AppModule } from '../app.module';
@@ -32,12 +32,10 @@ export async function runOutboxWorker(): Promise<void> {
   const pollIntervalMs = boundedInteger('OUTBOX_POLL_INTERVAL_MS', 1_000, 250, 60_000);
   const batchSize = boundedInteger('OUTBOX_BATCH_SIZE', 25, 1, 100);
   const leaseSeconds = boundedInteger('OUTBOX_LEASE_SECONDS', 60, 10, 300);
-  const app = await NestFactory.createApplicationContext(AppModule, {
-    logger: ['error', 'warn', 'log'],
-  });
 
   let stopping = false;
   let wakeSleep: (() => void) | undefined;
+  let app: INestApplicationContext | undefined;
   const stop = (signal: string) => {
     if (stopping) return;
     stopping = true;
@@ -46,10 +44,18 @@ export async function runOutboxWorker(): Promise<void> {
   };
   const onSigterm = () => stop('SIGTERM');
   const onSigint = () => stop('SIGINT');
+
+  // Install handlers before Nest bootstrap so a termination signal during
+  // initialization is remembered and the context is closed after bootstrap.
   process.once('SIGTERM', onSigterm);
   process.once('SIGINT', onSigint);
 
   try {
+    app = await NestFactory.createApplicationContext(AppModule, {
+      logger: ['error', 'warn', 'log'],
+    });
+    if (stopping) return;
+
     const registry = app.get(OutboxHandlerRegistry);
     const eventTypes = registry.eventTypes();
     if (eventTypes.length === 0) {
@@ -87,8 +93,10 @@ export async function runOutboxWorker(): Promise<void> {
   } finally {
     process.removeListener('SIGTERM', onSigterm);
     process.removeListener('SIGINT', onSigint);
-    await app.close();
-    logger.log('Outbox worker stopped cleanly');
+    if (app) {
+      await app.close();
+      logger.log('Outbox worker stopped cleanly');
+    }
   }
 }
 

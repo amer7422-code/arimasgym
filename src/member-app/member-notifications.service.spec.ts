@@ -44,13 +44,25 @@ describe('MemberNotificationsService', () => {
     expect(first.items).toHaveLength(1);
     expect(first.nextCursor).toBeTruthy();
     await service.list(memberId, first.nextCursor!, '1');
-    expect(prisma.memberNotification.findMany.mock.calls[1][0].where).toEqual({
-      memberId,
-      OR: [
-        { createdAt: { lt: createdAt } },
-        { createdAt, id: notificationId },
-      ].map((condition) => 'id' in condition ? { createdAt, id: { lt: notificationId } } : condition),
+    expect(prisma.memberNotification.findFirst).toHaveBeenCalledWith({
+      where: { id: notificationId, memberId },
+      select: { id: true },
     });
+    expect(prisma.memberNotification.findMany.mock.calls[1][0]).toEqual(expect.objectContaining({
+      where: { memberId },
+      cursor: { id: notificationId },
+      skip: 1,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 2,
+    }));
+  });
+
+  it('rejects a cursor anchor that is not owned by the authenticated member', async () => {
+    const { prisma, service } = setup();
+    const cursor = Buffer.from(JSON.stringify({ v: 1, id: notificationId })).toString('base64url');
+    prisma.memberNotification.findFirst.mockResolvedValue(null);
+    await expect(service.list(memberId, cursor, '1')).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.memberNotification.findMany).not.toHaveBeenCalled();
   });
 
   it('rejects malformed cursors and out-of-range page sizes', async () => {

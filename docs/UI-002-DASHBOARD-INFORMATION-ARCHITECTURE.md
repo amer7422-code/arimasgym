@@ -426,15 +426,16 @@ These details do not block the information architecture and will be resolved dur
 - The App Shell, authentication/branch-selection flow, role-aware overview and operational workspaces are now present in the React console. Subsequent UI work should focus on grouped domain navigation, stable URL routes, shared page patterns and verified missing workflows; backend contracts remain authoritative.
 - Brand typography and color tokens must be reconciled with approved ARIMAS assets before visual polish.
 
-## 13. Audit and implementation verdict
+## 13. Audit and implementation verdict — reconciled 2026-12-09
 
-**UI-00: COMPLETE for repository/documentation audit at the stated main SHA.**
+**UI-00:** Repository/dashboard audit complete for the audited main baseline recorded in docs/UI-00-CURRENT-STATE-AUDIT-2026-12-09.md. This does not mean every target domain is implemented.
 
-**UI-01: OWNER-APPROVED; navigation and branch-context decisions are recorded above.**
+**UI-01 / navigation:** Approved core decisions are in effect. PR #141 delivered grouped/collapsible navigation and desktop sidebar collapse; tablet drawer behavior remains. URL-addressable workspaces are in PR #142, open and CI-green but not merged.
 
-**UI-01 branch-selection compatibility implementation: in progress on a separate feature branch; not merged.**
+**React implementation:** Delivered and canonical at /admin/ after PR #119. /admin-v2/ is a compatibility redirect. The legacy plain-JavaScript console was removed. UI-13 dashboard overview and UI-14 member activity timeline are included in merged UI release PR #118.
 
-**React implementation: not started.**
+**Shared interface primitives:** PR #143 is open and CI-green; do not describe it as merged or deployed.
 
-**Production UI status: unchanged.**
+**Production status:** PR #141 deployment was reported live and the NestJS process started. This is process-start evidence only; a separate HTTP readiness/smoke verification is not claimed.
 
+**Remaining work:** Build on the current modular React console without rebuilding the foundation. Prioritize feature-level acceptance and missing operational workflows only where backend contracts, permissions, branch scope and tests support them. Keep classes/scheduling, training, retail/inventory, HR/payroll, device management, global search, production AI and mobile apps labelled planned or partial until end-to-end evidence exists.

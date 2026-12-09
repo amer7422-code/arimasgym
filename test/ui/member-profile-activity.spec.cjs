@@ -206,3 +206,17 @@ test('member profile deep link is rejected before any profile request without me
   await page.waitForTimeout(150);
   expect(detailRequests).toEqual([]);
 });
+
+
+test('member profile deep link follows browser back and forward navigation', async ({ page }) => {
+  await setup(page, ['member.read']);
+  await enterMembers(page);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/#\\/$/);
+  await expect(page.getByText('اختر عضوًا لعرض ملفه.')).toBeVisible();
+
+  await page.goForward();
+  await expect(page).toHaveURL(/#\\/members\\/member-1$/);
+  await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
+});

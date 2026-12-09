@@ -126,6 +126,8 @@ Before schema/API implementation, also approve:
 
 For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor requirements and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Applicable jurisdictions must be confirmed by counsel for the operating entity, data subjects, hosting and processing locations before production processing.
 
+Where a specific legal obligation requires retaining data after the original purpose ends, retain only the minimum legally required material in a restricted form that does not identify the data subject where the law requires this, record the exception in a secured retention register, and erase it when that legal basis ends.
+
 Implementation consequences:
 - Reading a notification changes only `readAt`; it must not delete the row or clear its source/idempotency identity.
 - If archive behavior is approved and implemented, it changes only `archivedAt`; archived rows remain retained and must not be treated as deleted.

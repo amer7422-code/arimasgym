@@ -114,6 +114,20 @@ No fallback is allowed. An in-app record does not imply push or WhatsApp consent
 
 The owner approves the durable-by-default behavior above. The following remain release gates rather than unresolved product preferences:
 
+### Recommended first-release defaults for owner review (not yet approved)
+
+To keep the first slice narrow and avoid implying financial or access outcomes, the recommended decisions are:
+
+- **Category mutability:** treat this as a transactional service notice, not marketing. Do not offer a category opt-out toggle in the first slice; keep channel/marketing preferences separate. This recommendation does not remove any applicable legal rights or replace jurisdiction-specific review.
+- **Read-all:** allow it as a repeat-safe convenience that updates only `readAt` for the authenticated member's own records.
+- **Archive:** defer it from the first slice. The proposed first-slice API does not need an archive endpoint; retaining one unambiguous durable inbox state reduces lifecycle complexity.
+- **Wording:** use neutral wording equivalent to “Your subscription was recorded” / “تم تسجيل اشتراكك” unless the authoritative subscription contract proves a stronger state. Never imply payment settlement, invoice issuance or access activation.
+- **Source navigation:** defer a clickable subscription link until the member-facing subscription read endpoint and its authorization behavior are verified. Keep `subscriptionId` as a constrained internal reference only if needed; re-authorize every source read.
+- **Audience:** create the Member-owned record for every eligible committed sale, including members not yet linked to a User. Only an authenticated linked MEMBER account can read it; linking later reveals the same Member-owned record and must not generate a second notice.
+- **Retention:** do not choose a fixed duration in this proposal. Approve a category-specific period and rights-request workflow before production, with separate schedules for operational data classes as required by NOT-001.
+
+These are engineering/product recommendations for an explicit owner decision, not silently adopted policy. They do not authorize implementation.
+
 Before schema/API implementation, also approve:
 - whether this subscription notice is mandatory in-app or user-mutable;
 - whether it may be archived by the member and whether read-all is allowed;

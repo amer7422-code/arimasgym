@@ -174,7 +174,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   }
 
   const pages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
-  const branchNames = new Map(auth.branches.map((branch) => [branch.id, branch.name]));
+  const branchNames = new Map(auth.branches.map((branch) => [branch.id, branch.name] as const));
 
   return (
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>

@@ -72,7 +72,7 @@ type SubscriptionRegisterRow = {
   id: string;
   member: {
     id: string;
-    memberNo: string;
+    memberNo: number; // Prisma Member.memberNo is Int
     fullName: string;
     phone: string | null;
   };
@@ -83,7 +83,7 @@ type SubscriptionRegisterRow = {
   soldAtBranchId: string;
   startDate: string; // YYYY-MM-DD
   endDate: string;   // YYYY-MM-DD
-  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED'; // exact Prisma SubscriptionStatus enum
   state: string;     // exact existing subscriptionState vocabulary, to be typed
   price: string;     // decimal string, never JS floating point
   currency: string;
@@ -94,7 +94,7 @@ type SubscriptionRegisterRow = {
 };
 ```
 
-The exact member display fields must be checked against the existing `Member` model and member list response before implementation. Do not include financial balance, paid amount, debt, invoice status, or branch-converted totals in this endpoint. These belong to existing finance contracts and must not be inferred.
+Verified against `main`: `Member.memberNo` is a Prisma `Int` and the member list response exposes it as a number; the contract therefore uses `memberNo: number`, not a string. `fullName` and nullable `phone` also exist in the current member list projection. Do not include financial balance, paid amount, debt, invoice status, or branch-converted totals in this endpoint. These belong to existing finance contracts and must not be inferred.
 
 ## 6. Sorting and pagination
 

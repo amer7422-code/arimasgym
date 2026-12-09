@@ -45,7 +45,8 @@ Required conceptual fields:
 - `sourceEventId` referencing the originating outbox event where applicable.
 - `sourceType` and `sourceId` as a safe navigation reference, never as proof of authorization.
 - Optional `branchId` as origin/context only; it does not grant access to the branch or recipient.
-- `createdAt`, nullable `readAt`, nullable `archivedAt`, and optional `expiresAt` only after retention policy is approved.
+- `createdAt`, nullable `readAt`, nullable `archivedAt`.
+- Do not add `expiresAt` to the first slice. Any future per-record expiry must follow an approved purpose-based retention schedule.
 
 Idempotency:
 - For event-derived records, enforce uniqueness separately for each concrete owner because the other owner FK is NULL. The migration should use two partial unique indexes (using the actual snake_case database column names):
@@ -161,7 +162,10 @@ Do not expose a client-facing endpoint to replay dead letters or trigger arbitra
 - Add real foreign keys and explicit CHECK/unique/index constraints in SQL migrations where Prisma cannot express the required invariant.
 - Use recipient-specific indexes supporting newest-first pagination and unread counts; validate query plans against realistic row counts.
 - Use bounded JSON payload schemas and allow-listed content keys; do not put rendered text containing secrets or unnecessary PII into event payloads.
-- **Owner decision recorded:** notification inbox records are durable by default; do not automatically expire or delete them, and reading/archiving must not erase the record. Exact retention duration, legally required purge handling, member-deletion behavior and provider-attempt retention remain separate policy decisions. Do not cascade-delete financial, audit or outbox records when a notification is removed.
+- **Owner decision — durable by default, purpose-limited by law:** reading, archiving or unlinking an account must never itself delete a notification or erase its history. This is not a promise to retain personal data forever. Each notification category must have a documented purpose and retention period approved before production implementation. At the end of that period, or on a valid data-subject erasure/withdrawal request where no overriding lawful retention basis applies, personal data must be deleted or irreversibly anonymized. Any exception must identify its lawful basis, scope and duration and be auditable. Keep payloads minimal; do not retain source details merely for convenience. Account unlinking alone does not delete or reassign Member-owned notification history.
+
+For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor requirements and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Applicable jurisdictions must be confirmed by counsel for the operating entity, data subjects, hosting and processing locations before production processing.
+- Read/archive/unlink are not deletion triggers. Outbox cleanup must not cascade-delete inbox rows; source-event references are non-owning and safely nullable/non-cascading. Member deletion must follow the approved delete/anonymize/lawfully-retain lifecycle, not a blind cascade.
 - No tenant columns, tenant filters, second ledger, or reuse of AuditLog/ConsumerInbox as inbox storage.
 - No schema changes until the ownership, consent, retention and authorization contracts are approved.
 
@@ -188,7 +192,7 @@ Do not expose a client-facing endpoint to replay dead letters or trigger arbitra
 - Whether staff notifications are enabled for every role or only selected roles/categories.
 - WhatsApp transactional consent/opt-out policy distinct from marketing.
 - Quiet hours, per-category frequency caps and reminder scheduling rules.
-- Exact retention/deletion periods and legally required purge handling for inbox rows, device registrations, consent evidence and delivery attempts; inbox records remain durable by default until an explicit policy is approved.
+- A purpose-based retention schedule and deletion/anonymization rules for inbox rows, device registrations, consent evidence, delivery attempts and source-event references. Read/archive/unlink must not delete inbox rows, but personal data must not be retained indefinitely without a documented lawful purpose. Confirm applicable jurisdictions and cross-border processing before production.
 - Whether staff push is in the first release or member push only.
 - Provider and supported-country selection, including webhook and idempotency capabilities.
 

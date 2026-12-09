@@ -1,6 +1,6 @@
 # UI-MEM-03 — Member Workspace Branch-Isolation Regression
 
-**Status:** Regression coverage added; CI pending.  
+**Status:** Regression coverage added; exact-head CI status is tracked by the pull request checks.  
 **Domain:** Members  
 **Surface:** React Members workspace  
 **Scope:** Browser-level verification only; no runtime or API change.
@@ -29,4 +29,4 @@ The member list and selected member profile are branch-scoped. A request started
 
 ## Validation
 
-CI must pass on the exact PR head. This test is additive to existing member CRUD, profile, subscription, payment, transfer and statement browser coverage.
+The pull request checks must pass on the exact current head before this regression is considered validated. This test is additive to existing member CRUD, profile, subscription, payment, transfer and statement browser coverage.

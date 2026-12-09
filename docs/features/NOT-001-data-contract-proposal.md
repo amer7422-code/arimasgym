@@ -1,6 +1,6 @@
 # NOT-001 — Notification Persistence and API Contract Proposal
 
-**Status:** Proposed contract only; not an implementation authorization.  
+**Status:** Contract baseline approved for implementation review; no schema, API or runtime is implemented by this document.  
 **Depends on:** `NOT-001-channel-architecture.md`, EVT-001/EVT-002 and current authentication/branch-scope contracts.  
 **Repository baseline:** current `docs/not-001-channel-architecture` branch.
 

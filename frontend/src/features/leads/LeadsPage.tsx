@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, UserRoundPlus, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
+import { PageHeader } from '../../shared/ui/Primitives';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
 
@@ -226,16 +227,7 @@ export default function LeadsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">CRM</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
-          <p className="mt-2 text-sm text-slate-500">{text.description}</p>
-        </div>
-        <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">
-          {data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}
-        </span>
-      </header>
+      <PageHeader eyebrow="CRM" title={text.title} description={text.description} actions={<span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600">{data?.total ?? '—'} {isArabic ? 'استفسار' : 'leads'}</span>} />
 
       {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{actionError}</p>}

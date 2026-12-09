@@ -1,7 +1,7 @@
 # UI-00 — Current Dashboard & Feature Architecture Audit
 
 **Audit date:** 2026-12-09  
-**Audited ref:** `main` (repository state inspected on 2026-12-09)  
+**Audited ref:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (PR #141 merged; inspected 2026-12-09)  
 **Scope:** ARIMAS GYM single-organization, multi-branch staff dashboard and its authoritative backend contracts.  
 **Purpose:** Current-state evidence and reconciliation addendum. This is not a claim that every target domain is implemented.
 
@@ -9,10 +9,19 @@
 
 1. The React + TypeScript + Vite dashboard is now the canonical staff console at `/admin/`. PR #119 merged on 2026-12-08, removed the legacy plain-JavaScript console, and made `/admin-v2/` a compatibility redirect to `/admin/`. Any older document that describes React as a preview or `/admin-v2/` as the final canonical route is stale and must be reconciled.
 2. The current React application is a working operational dashboard, not an empty shell. Its root composition is in `frontend/src/App.tsx`; feature screens are separated under `frontend/src/features/`.
-3. The current navigation is still a **flat list** inside one “Workspace” group. It is permission-filtered, but it is not yet the target grouped/collapsible domain navigation. Navigation state is held in React component state rather than a route-per-workspace URL map.
+3. PR #141 is merged: navigation is now grouped by operational domain, supports collapsible groups and a collapsible desktop sidebar, and retains the tablet navigation drawer. PR #142 adds URL-addressable workspaces with deep links, browser back/forward, reload support and permission-aware fallback; it is CI-green but not yet merged.
 4. The current dashboard overview (UI-13) and permission-scoped member activity timeline (UI-14) were included in squash PR #118 and are part of the inspected mainline. The standalone feature docs that still say “isolated branch / pending” are stale.
 5. Backend capabilities and UI workspaces are not equivalent. Some domains are implemented only in part; other target domains have no verified API/schema/UI foundation. The target tree must label these honestly.
 6. The existing screen map, action catalog, RBAC matrix, feature catalog and integration matrix remain useful references, but their baseline/status statements must be updated against this post-cutover mainline before being treated as release evidence.
+
+
+
+## 1.1 Delivery status snapshot — 2026-12-09
+
+- PR #141 (UI-IA-01) is merged to `main` at `d2a983b697b856258085cda7325f71b6ee9ece4c`; Render reported the resulting deployment `live` and the NestJS application started successfully. This confirms service startup, not a separately verified HTTP readiness probe.
+- PR #142 (UI-IA-02) remains open and review-ready; CI run #802 passed all 24 checks on head `ddd4375584ae61d5e709418c019c6ae7c01ec969`. It is not merged or deployed.
+- PR #143 (UI-DS-01) remains Draft on head `d687482cf1fcfc3b12f9f18802c376fd3ef06a9f`; CI run #807 is in progress. The install, dependency audits, typechecks, frontend tests/build, Prisma validation/migration checks, lint, OpenAPI authorization checks, backend build and unit/PostgreSQL integration tests have passed; E2E and browser checks are still pending/running. It is not ready for review until the complete latest-head workflow passes.
+- PR #140 is a documentation-only reconciliation and must be reviewed against the current mainline plus the open #142/#143 state. None of #140, #142 or #143 is merged by this audit update.
 
 ## 2. Current runtime and application shell
 
@@ -25,13 +34,13 @@
 | Authentication states | Session check, anonymous/login, forced password change, branch selection, authenticated shell | `frontend/src/App.tsx`, `frontend/src/auth/AuthProvider.tsx` |
 | Branch context | Branch list and permissions come from authenticated API context; OWNER can switch branch in shell; non-owner selects an authorized branch before entry | `frontend/src/App.tsx`, auth provider, RBAC policy |
 | Locale/direction | Arabic RTL default; English LTR switch in shell | `frontend/src/App.tsx`, `frontend/src/styles.css` |
-| Navigation | Flat permission-filtered items: Overview, Reception, Members, Administration, Import, Reports, Audit, Invoices, Cash, Leads | `frontend/src/App.tsx` |
-| Page switching | Local `activeSection` state; feature components mounted conditionally and keyed by branch | `frontend/src/App.tsx` |
+| Navigation | Permission-filtered domain groups with collapsible groups/sidebar; tablet drawer retained | PR #141; `frontend/src/App.tsx` |
+| Page switching | Stable hash routes/deep links; browser history and reload; unauthorized/unknown destinations canonicalize to home | PR #142 (open, CI run #802 passed); `frontend/src/App.tsx` |
 | Top bar | Current branch context, OWNER branch selector, locale toggle, logout | `frontend/src/App.tsx` |
 | Global search / notification bell | Not present in the inspected shell | `frontend/src/App.tsx` |
 | Production fallback | Legacy plain-JS console was removed by PR #119; rollback is a code revert to the parent commit, not a parallel legacy route | PR #119 |
 
-**Implication:** The shell is established, but it still needs a navigation architecture evolution (domain groups, nested destinations, breadcrumbs/URL state, and global utilities) as a deliberate UI phase. Do not describe this as already implemented.
+**Implication:** Domain grouping and URL-addressable workspace navigation are implemented in merged #141 and review-ready #142 respectively. Remaining shell work should focus on validated usability/accessibility, breadcrumbs and global utilities; do not imply those remaining items are already shipped.
 
 ## 3. Current UI workflow inventory
 
@@ -146,13 +155,13 @@ Required UI policy:
 
 | Gap | Current evidence | Recommended work item |
 |---|---|---|
-| Grouped domain navigation | One flat workspace list in `App.tsx` | UI-IA-01: navigation registry and grouped sidebar, permission-filtered |
-| URL-addressable workspaces | Local `activeSection` state | UI-IA-02: stable routes/deep links, back/forward and refresh behavior |
+| Grouped domain navigation | Implemented and merged in PR #141: domain groups, collapse behavior, desktop sidebar and tablet drawer | Completed; retain role/permission regression coverage |
+| URL-addressable workspaces | Implemented in open PR #142; latest-head CI run #802 passed (24/24 checks) | Review/merge gate remains; not yet part of main |
 | Dedicated membership workspace | Subscription actions distributed across member and administration workflows | UI-MEM-01: unify navigation over existing APIs without duplicating state |
 | Unified member detail/activity | Member profile and UI-14 timeline exist; verify all related records and permission gates | UI-MEM-02: canonical profile tabs and related-record contracts |
 | Notification center | No current UI; schema/API PRs pending | UI-NOT-01: inbox UI only after NOT-001A/B accepted and safely integrated |
 | Global search | No verified global search contract | UI-CORE-SEARCH-01: define searchable resources, permissions, branch scope and API first |
-| Page-level action/related-record consistency | Patterns vary by feature component | UI-DS-01: shared page header, toolbar, table, detail, timeline and action contracts |
+| Page-level action/related-record consistency | Shared header, panel, alert, loading and empty-state primitives are under implementation in PR #143; latest-head CI #807 is still running | Complete CI and review the incremental adoption before marking done |
 | Classes, training, retail, HR | No complete backend capability | Domain discovery/design before any navigation route or screen |
 | AI | No production implementation | AI governance/data-scope/evaluation first; read-only initial capability |
 

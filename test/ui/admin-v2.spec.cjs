@@ -1738,9 +1738,10 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false)).toBe(true);
 
-  await page.getByLabel('اسم الخطة').fill('باقة تجريبية');
-  await page.getByLabel('المدة بالأيام').fill('45');
-  await page.getByLabel('السعر الأساسي').last().fill('2500.00');
+  const createPlanForm = page.locator('form').last();
+  await createPlanForm.getByLabel('اسم الخطة').fill('باقة تجريبية');
+  await createPlanForm.getByLabel('المدة بالأيام').fill('45');
+  await createPlanForm.getByLabel('السعر الأساسي').fill('2500.00');
   await page.getByRole('button', { name: 'إنشاء خطة جديدة' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
   await expect(page.getByText('تم إنشاء الخطة.')).toBeVisible();

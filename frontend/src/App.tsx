@@ -311,6 +311,7 @@ function DashboardShell() {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
+  const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, operations: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
@@ -393,6 +394,7 @@ function DashboardShell() {
   useEffect(() => {
     function syncSectionFromLocation() {
       const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
+      setCurrentHash(requestedHash);
       const requestedSection = dashboardSectionFromHash(requestedHash);
       const sectionAccess: Record<DashboardSection, boolean> = {
         home: true,
@@ -560,7 +562,7 @@ function DashboardShell() {
             <MembersPage
               key={auth.branchId ?? 'no-branch'}
               isArabic={isArabic}
-              initialMemberId={memberIdFromHash(window.location.hash)}
+              initialMemberId={memberIdFromHash(currentHash)}
             />
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />

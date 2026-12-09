@@ -231,7 +231,7 @@ Responsive acceptance must include at least 360px, 390px, 768px, 1024px and 1440
 - The generated React bundle remains isolated under `admin-v2/`; Vite uses `/admin/` as its canonical asset base.
 - PR #119 made React canonical at `/admin/` and changed `/admin-v2/` to a compatibility redirect; the legacy plain-JavaScript console was removed.
 - The current React application includes Overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration workspaces.
-- This is not proof that every design-system deliverable or accessibility criterion is complete. Continue with grouped navigation, URL-addressable workspaces, shared component consistency and full RTL/LTR/accessibility acceptance.
+- This is not proof that every design-system deliverable or accessibility criterion is complete. Grouped navigation is merged in PR #141; URL-addressable workspaces are implemented in open PR #142 (CI #802 passed); shared page primitives are implemented in open PR #143 (CI #807 passed). Continue with incremental component adoption and full RTL/LTR, keyboard, responsive and accessibility acceptance.
 - Do not create a second frontend runtime or duplicate backend business logic.
 
 ### Dependencies

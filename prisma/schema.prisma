@@ -329,10 +329,31 @@ model Member {
   journalLines    JournalLine[]
   convertedLead   Lead?
   invoices        Invoice[]
+  notifications   MemberNotification[]
 
   @@index([homeBranchId])
   @@index([fullName])
   @@map("members")
+}
+
+// Durable, Member-owned in-app service notices. Source event identity is scalar,
+// deliberately not an FK, so outbox retention cannot own or cascade-delete this row.
+model MemberNotification {
+  id            String   @id @default(uuid()) @db.Uuid
+  memberId      String   @map("member_id") @db.Uuid
+  sourceEventId String   @map("source_event_id") @db.Uuid
+  category      String   @db.VarChar(32)
+  contentKey    String   @map("content_key") @db.VarChar(120)
+  branchId      String?  @map("branch_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt        DateTime? @map("read_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([memberId, sourceEventId, category], map: "member_notifications_member_event_category_key")
+  @@index([memberId, createdAt, id], map: "member_notifications_member_created_idx")
+  @@index([memberId, readAt, createdAt], map: "member_notifications_member_read_idx")
+  @@map("member_notifications")
 }
 
 model Lead {

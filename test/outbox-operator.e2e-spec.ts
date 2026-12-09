@@ -12,6 +12,7 @@ describe('outbox dead-letter operator API (e2e)', () => {
   let managerToken = '';
   let branchId = '';
   let eventId = '';
+  const workerId = 'outbox-e2e-worker-001';
   const http = () => request(app.getHttpServer());
   const as = (token: string) => ({
     get: (path: string) => http().get(path).set('Authorization', `Bearer ${token}`),
@@ -44,6 +45,18 @@ describe('outbox dead-letter operator API (e2e)', () => {
         lastError: 'Error: delivery failed',
       },
     });
+    await prisma.workerHeartbeat.create({
+      data: {
+        workerId,
+        host: 'test-host',
+        processId: 123,
+        startedAt: new Date(),
+        lastPollAt: new Date(),
+        lastSuccessfulPollAt: new Date(),
+        lastBatchClaimed: 2,
+        lastBatchDelivered: 2,
+      },
+    });
   });
 
   afterAll(async () => {
@@ -60,6 +73,20 @@ describe('outbox dead-letter operator API (e2e)', () => {
     });
     expect(listed.body.items[0]).not.toHaveProperty('payload');
     await as(ownerToken).get('/outbox/dead-letters?limit=101').expect(400);
+  });
+
+  it('restricts worker heartbeat inspection to the owner and returns only operational metadata', async () => {
+    await as(managerToken).get('/outbox/workers').expect(403);
+
+    const listed = await as(ownerToken).get('/outbox/workers').expect(200);
+    expect(listed.body.items).toHaveLength(1);
+    expect(listed.body.items[0]).toMatchObject({
+      workerId, host: 'test-host', processId: 123,
+      lastBatchClaimed: 2, lastBatchDelivered: 2,
+    });
+    expect(listed.body.items[0]).not.toHaveProperty('payload');
+    expect(listed.body.items[0]).not.toHaveProperty('event');
+    await as(ownerToken).get('/outbox/workers?limit=101').expect(400);
   });
 
   it('replays once and writes an immutable actor-attributed audit record', async () => {

@@ -17,7 +17,7 @@
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
 - Access is decided by the backend and recorded as an immutable access decision. QR nonce replay protection is not delegated to the client.
-- No outbox/event bus, BullMQ worker, device bridge, POS, inventory, booking or HR runtime module is present in the current module graph.
+- The PostgreSQL outbox/inbox and opt-in dispatcher foundation are present; a production-supervised worker, notification providers/consumers, device bridge, POS, inventory, booking and HR runtime modules are not enabled/present.
 - SaaS control-plane integration remains external/future; no operational tenant identifier is introduced.
 
 ## 2. Domain-to-layer integration
@@ -106,6 +106,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | `POST /imports/members` | `post_imports_members` | staff | `import.run` | Imports |
 | `GET /outbox/dead-letters` | `list_outbox_dead_letters` | staff | `branch.manage` (OWNER only) | Outbox operations | 
 | `POST /outbox/dead-letters/:eventId/replay` | `replay_outbox_dead_letter` | staff | `branch.manage` (OWNER only) | Outbox operations |
+| `GET /outbox/workers` | `list_outbox_workers` | staff | `branch.manage` (OWNER only) | Outbox operations |
 
 **Important contract limits:** response schemas are intentionally broad for several endpoints; do not infer a strict response DTO from a successful route registration. Pagination is `page/pageSize` (default 1/50, maximum 100) for high-volume lists and returns `items,total,page,pageSize`. Monetary API values are decimal strings. Error responses use the documented request-correlated envelope.
 
@@ -142,7 +143,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 
 ## 6. Events, queues and notifications
 
-**Current state:** PostgreSQL outbox/inbox persistence, the versioned event catalog, transactional producers, `OutboxService` claim/ack/retry/replay primitives and owner-only dead-letter inspection/replay APIs with audit records are implemented. `OutboxService` is registered through the global `AuditModule` and is used by transaction-owning domain services. A supervised PostgreSQL-polling dispatcher, production notification provider and external consumers are not enabled. The outbox table is the queue; `claimBatch()` already uses `FOR UPDATE SKIP LOCKED` and persisted leases, so Redis/BullMQ is not a prerequisite.
+**Current state:** PostgreSQL outbox/inbox persistence, the versioned event catalog, transactional producers, `OutboxService` claim/ack/retry/replay primitives, owner-only dead-letter inspection/replay APIs with audit records, and an owner-only worker heartbeat read API are implemented. `OutboxService` is registered through the global `AuditModule` and is used by transaction-owning domain services. A supervised PostgreSQL-polling dispatcher, production notification provider and external consumers are not enabled. The outbox table is the queue; `claimBatch()` already uses `FOR UPDATE SKIP LOCKED` and persisted leases, so Redis/BullMQ is not a prerequisite.
 
 Therefore:
 - Treat an outbox row as a durable event awaiting delivery, not as proof that another service received it.

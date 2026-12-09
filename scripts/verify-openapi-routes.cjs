@@ -175,6 +175,7 @@ const typedAuditImportResponses = [
  ['post','/imports/members','200','ImportMembersResponse'],
  ['get','/outbox/dead-letters','200','DeadLetterListResponse'],
  ['post','/outbox/dead-letters/{eventId}/replay','200','ReplayDeadLetterResponse'],
+ ['get','/outbox/workers','200','WorkerHeartbeatListResponse'],
 ];
 for(const [method,routePath,status,schemaName] of typedAuditImportResponses){
  const responseSchema=spec.paths?.[routePath]?.[method]?.responses?.[status]?.content?.['application/json']?.schema;

@@ -2,7 +2,7 @@
 
 **Status:** Proposal / production gate; no worker service is enabled by this document.
 **Scope:** Dedicated Outbox worker process only. This is not a notification-channel implementation.
-**Baseline reviewed:** PR #153 → #155 → #156 → #157; exact dispatcher head `9df63b9020214ba323c76927e966c1d70013d085`.
+**Baseline reviewed:** PR #153 → #159; dispatcher foundation head `9df63b9020214ba323c76927e966c1d70013d085`; heartbeat implementation head `b3400b36f677760c4ab33ca43d36f48617ed13be`.
 
 ## 1. Verified implementation boundary
 
@@ -10,7 +10,7 @@ The current worker is an opt-in Nest application-context process. It opens no HT
 
 The dispatcher claims at most `min(batchSize, concurrency)` events so a claimed event does not wait in a local queue while its lease expires. The current default concurrency is 5 (range 1–25). Unsupported schema versions are dead-lettered with lease fencing. Transient handler failures use retry/backoff; a dead-letter blocks later events for the same aggregate until operator action.
 
-The existing HTTP `/health/live` and `/health/ready` endpoints belong to the web process. They do **not** prove that a separate worker process is alive or making progress. The current worker emits process logs and per-nonempty-batch summaries; it has no durable heartbeat, dedicated worker readiness signal, metrics exporter, alert rules, or worker runbook. The current Render Blueprint describes only the web service.
+The existing HTTP `/health/live` and `/health/ready` endpoints belong to the web process. They do **not** prove that a separate worker process is alive or making progress. The worker now persists process identity, start/stop timestamps, poll outcomes, consecutive failures, and batch counters in `worker_heartbeats`; `GET /outbox/workers` exposes a bounded metadata projection to OWNER only. This heartbeat shares the outbox PostgreSQL dependency, so it is not independent proof of process health. There is still no dedicated worker readiness signal, metrics exporter, alert rules, external monitor, or worker Render service. The current Render Blueprint describes only the web service.
 
 ## 2. Required lifecycle contract
 
@@ -24,7 +24,7 @@ A worker deployment must be a separately supervised process with:
 
 ## 3. Health and progress signals
 
-Because the worker has no HTTP listener, do not point an HTTP health probe at it. Before production activation, choose and implement one durable, independently observable heartbeat mechanism (for example, a worker heartbeat record with worker ID, process start, last poll, last successful poll, and lease expiry). The heartbeat must be written by the worker and read by an authorized operational monitor; it must not contain event payloads or member data.
+Because the worker has no HTTP listener, do not point an HTTP health probe at it. A durable PostgreSQL heartbeat record is implemented with worker ID, process start, last poll, last successful poll, last failure, counters, and stop timestamp; an OWNER-only read API returns a bounded operational projection. The record contains no event payloads or member data. Before production activation, add an independently observable monitor/alert path: because heartbeat writes use the same PostgreSQL dependency as the outbox, database failure can make the heartbeat stale and cannot independently prove process liveness.
 
 Required signals:
 

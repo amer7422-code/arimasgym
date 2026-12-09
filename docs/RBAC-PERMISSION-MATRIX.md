@@ -69,6 +69,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
+| `GET /outbox/workers` | `branch.manage` (OWNER only); bounded heartbeat metadata projection, no event payloads or member data |
 
 The executable route-metadata test verifies that every registered controller handler is classified as public, member-audience, staff-auth-only (explicit allowlist), or permission-protected. A newly added handler cannot silently inherit an undocumented access policy.
 

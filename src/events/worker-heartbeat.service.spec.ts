@@ -5,12 +5,30 @@ describe('WorkerHeartbeatService', () => {
   const workerHeartbeat = {
     upsert: jest.fn(),
     update: jest.fn(),
+    findMany: jest.fn(),
   };
   let service: WorkerHeartbeatService;
 
   beforeEach(() => {
     jest.clearAllMocks();
     service = new WorkerHeartbeatService({ workerHeartbeat } as unknown as PrismaService);
+  });
+
+  it('returns a bounded, newest-first operational heartbeat projection without payload data', async () => {
+    workerHeartbeat.findMany.mockResolvedValue([]);
+    await service.listRecent(25);
+
+    expect(workerHeartbeat.findMany).toHaveBeenCalledWith({
+      orderBy: [{ startedAt: 'desc' }, { workerId: 'desc' }],
+      take: 25,
+      select: {
+        workerId: true, host: true, processId: true, startedAt: true,
+        lastPollAt: true, lastSuccessfulPollAt: true, lastFailureAt: true,
+        consecutiveFailures: true, lastBatchClaimed: true,
+        lastBatchDelivered: true, lastBatchFailed: true,
+        lastBatchLeaseLost: true, stoppedAt: true, updatedAt: true,
+      },
+    });
   });
 
   it('creates a fresh process heartbeat and resets stale lifecycle state on the unique worker id', async () => {

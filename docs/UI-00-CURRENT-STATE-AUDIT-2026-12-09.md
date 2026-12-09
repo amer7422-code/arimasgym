@@ -156,7 +156,7 @@ Required UI policy:
 | Gap | Current evidence | Recommended work item |
 |---|---|---|
 | Grouped domain navigation | Implemented and merged in PR #141: domain groups, collapse behavior, desktop sidebar and tablet drawer | Completed; retain role/permission regression coverage |
-| URL-addressable workspaces | Implemented in open PR #142; latest-head CI run #802 passed (24/24 checks) | Review/merge gate remains; not yet part of main |
+| URL-addressable workspaces | Implemented in open, review-ready PR #142; latest-head CI run #802 passed (24/24 checks) | Merge gate remains; not yet part of main |
 | Dedicated membership workspace | Subscription actions distributed across member and administration workflows | UI-MEM-01: unify navigation over existing APIs without duplicating state |
 | Unified member detail/activity | Member profile and UI-14 timeline exist; verify all related records and permission gates | UI-MEM-02: canonical profile tabs and related-record contracts |
 | Notification center | No current UI; schema/API PRs pending | UI-NOT-01: inbox UI only after NOT-001A/B accepted and safely integrated |
@@ -165,9 +165,9 @@ Required UI policy:
 | Classes, training, retail, HR | No complete backend capability | Domain discovery/design before any navigation route or screen |
 | AI | No production implementation | AI governance/data-scope/evaluation first; read-only initial capability |
 
-## 9. Navigation target proposal (not yet implemented)
+## 9. Navigation architecture and remaining target
 
-Use a registry-driven, grouped sidebar. This is a product information architecture, not a claim about current routes:
+The grouped, collapsible sidebar is implemented by merged PR #141. PR #142 adds URL-addressable workspace hashes, browser back/forward and reload behavior, plus permission-aware fallback; it remains open and review-ready. The broader destination tree below remains a product target, not a claim that every listed workflow exists:
 
 - **Overview:** Home, daily KPIs, alerts, tasks (only when real task/notification sources exist).
 - **Club operations:** Members, Leads, Memberships, Plans & pricing, Sales/registration.
@@ -195,9 +195,9 @@ UI-00 is not closed merely because this addendum exists. Complete the following 
 
 ### Ordered implementation after UI-00
 
-- UI-IA-01: grouped navigation registry and domain sidebar (no backend changes).
-- UI-IA-02: URL-addressable routes and breadcrumbs with role/branch guard parity.
-- UI-DS-01: shared page composition patterns and component consistency.
+- UI-IA-01: completed and merged in PR #141 (grouped navigation, collapsible sidebar and tablet drawer).
+- UI-IA-02: implemented in open PR #142; latest-head CI #802 passed. Stable URL-addressable hashes, browser history/reload and permission-aware fallback are covered; breadcrumbs remain a separate follow-up if required.
+- UI-DS-01: implemented in open PR #143; latest-head CI #807 passed all 28 steps. Incremental adoption and broader design-system/accessibility acceptance remain.
 - UI-MEM-01: consolidate membership workflows into a dedicated workspace using existing subscription APIs.
 - UI-NOT-01: notification inbox UI after NOT-001A/B integration and security review.
 - UI-CORE-SEARCH-01: global search contract and permission/branch-scoped implementation.

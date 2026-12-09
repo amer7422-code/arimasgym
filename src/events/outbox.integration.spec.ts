@@ -130,23 +130,56 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(handlerCalls).toBe(1);
   });
 
-  it('rolls back the inbox marker when a consumer database effect fails, then permits retry', async () => {
+  it('rolls back the inbox marker and consumer database effect on failure, then permits retry', async () => {
     const event = await createEvent();
     const consumerName = 'integration-rollback-consumer';
+    const sideEffectAggregateId = randomUUID();
+    aggregateIds.push(sideEffectAggregateId);
 
-    await expect(outbox.processOnce(consumerName, event.id, async () => {
-      throw new Error('notification insert failed');
-    })).rejects.toThrow('notification insert failed');
+    await expect(outbox.processOnce(consumerName, event.id, async (tx) => {
+      await tx.outboxEvent.create({
+        data: {
+          id: randomUUID(),
+          eventType: 'test.consumer_effect.created',
+          schemaVersion: 1,
+          occurredAt: new Date(),
+          aggregateType: 'test_consumer_effect',
+          aggregateId: sideEffectAggregateId,
+          aggregateVersion: 1,
+          payload: { aggregateId: sideEffectAggregateId },
+        },
+      });
+      throw new Error('consumer database effect failed');
+    })).rejects.toThrow('consumer database effect failed');
 
     await expect(prisma.consumerInbox.count({
       where: { consumerName, eventId: event.id },
     })).resolves.toBe(0);
+    await expect(prisma.outboxEvent.count({
+      where: { aggregateId: sideEffectAggregateId },
+    })).resolves.toBe(0);
 
-    await expect(outbox.processOnce(consumerName, event.id, async () => 'retried'))
-      .resolves.toEqual({ duplicate: false, result: 'retried' });
+    await expect(outbox.processOnce(consumerName, event.id, async (tx) => {
+      await tx.outboxEvent.create({
+        data: {
+          id: randomUUID(),
+          eventType: 'test.consumer_effect.created',
+          schemaVersion: 1,
+          occurredAt: new Date(),
+          aggregateType: 'test_consumer_effect',
+          aggregateId: sideEffectAggregateId,
+          aggregateVersion: 1,
+          payload: { aggregateId: sideEffectAggregateId },
+        },
+      });
+      return 'retried';
+    })).resolves.toEqual({ duplicate: false, result: 'retried' });
 
     await expect(prisma.consumerInbox.count({
       where: { consumerName, eventId: event.id },
+    })).resolves.toBe(1);
+    await expect(prisma.outboxEvent.count({
+      where: { aggregateId: sideEffectAggregateId },
     })).resolves.toBe(1);
   });
 

@@ -5,19 +5,17 @@ type PageHeaderProps = {
   title: string;
   description?: string;
   actions?: ReactNode;
-  meta?: ReactNode;
 };
 
-export function PageHeader({ eyebrow, title, description, actions, meta }: PageHeaderProps) {
+export function PageHeader({ eyebrow, title, description, actions }: PageHeaderProps) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
         {eyebrow && <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{eyebrow}</p>}
         <h1 className="mt-2 text-2xl font-black text-slate-950">{title}</h1>
         {description && <p className="mt-2 text-sm text-slate-500">{description}</p>}
-        {meta && <div className="mt-1 text-sm text-slate-500">{meta}</div>}
       </div>
-      {(actions || meta) && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+      {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
   );
 }

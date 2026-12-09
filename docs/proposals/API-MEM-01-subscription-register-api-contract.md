@@ -1,10 +1,10 @@
 # Subscription Register API Contract Proposal
 
 **Work item:** API-MEM-01  
-**Status:** Approved member-ownership contract; implementation delivered in PR #147  
+**Status:** Approved member-ownership contract; implementation included in consolidated runtime PR #149 (source API PR #147)  
 **Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c`  
 **Date:** 2026-12-09  
-**Related UI work:** UI-MEM-01 (PR #145)  
+**Related UI work:** UI-MEM-01 specification (PR #145); consolidated runtime integration (PR #149)  
 **Scope:** Read-only, branch-scoped subscription register for the existing ARIMAS GYM organization.
 
 ## 1. Why this proposal exists
@@ -188,5 +188,5 @@ A sale-branch register remains out of scope unless cross-branch member identity/
 - No changes to LedgerService, payments, invoices, collections or financial balances.
 - No bulk lifecycle operations, auto-renewal, forecasts, analytics, notifications or AI actions.
 - No duplicate member or subscription state in the frontend.
-- The read-only UI-MEM-01 register API is implemented in PR #147 and covered by API/E2E tests; merge and deployment remain separate release gates.
+- The read-only UI-MEM-01 register API is implemented in the consolidated runtime integration PR #149 (original API source PR #147) and covered by API/E2E tests; merge and deployment remain separate release gates.
 - Any new index or migration requires its own evidence-based review and deployment approval.

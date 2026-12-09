@@ -177,7 +177,7 @@ test('member profile deep link loads the requested member without selecting from
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
   });
 
-  await page.goto('/admin-v2/#/members/member-1');
+  await page.goto('/admin/#/members/member-1');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
@@ -196,7 +196,7 @@ test('member profile deep link is rejected before any profile request without me
     return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
   });
 
-  await page.goto('/admin-v2/#/members/member-1');
+  await page.goto('/admin/#/members/member-1');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();

@@ -2692,3 +2692,59 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
   await expect(page.getByRole('heading', { name: 'Subscription plans & pricing' })).toBeVisible();
 });
+
+
+test('late member list response from the previous owner branch cannot replace the active branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-members-branch-switch',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'member.write'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+  });
+
+  let releaseOldResponse;
+  const oldResponse = new Promise((resolve) => { releaseOldResponse = resolve; });
+  const requestedBranches = [];
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== '/members' || route.request().method() !== 'GET') {
+      return route.fulfill({ status: 404, body: '' });
+    }
+    const branchId = url.searchParams.get('branchId');
+    requestedBranches.push(branchId);
+    if (branchId === 'branch-1') {
+      await oldResponse;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [{ id: 'member-old', memberNo: 1001, fullName: 'عضو الفرع القديم', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الفرع الأول' } }],
+          total: 1, page: 1, pageSize: 50,
+        }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [{ id: 'member-new', memberNo: 2001, fullName: 'عضو الفرع الجديد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-2', homeBranch: { code: 'ATB1', name: 'الفرع الثاني' } }],
+        total: 1, page: 1, pageSize: 50,
+      }),
+    });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'الأعضاء' }).click();
+  await expect.poll(() => requestedBranches).toContain('branch-1');
+
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect.poll(() => requestedBranches).toContain('branch-2');
+  await expect(page.getByRole('button', { name: 'عضو الفرع الجديد' })).toBeVisible();
+
+  releaseOldResponse();
+  await expect(page.getByRole('button', { name: 'عضو الفرع القديم' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'عضو الفرع الجديد' })).toBeVisible();
+});

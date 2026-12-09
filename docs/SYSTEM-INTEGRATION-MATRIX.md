@@ -17,7 +17,7 @@
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
 - Access is decided by the backend and recorded as an immutable access decision. QR nonce replay protection is not delegated to the client.
-- No outbox/event bus, BullMQ worker, device bridge, POS, inventory, booking or HR runtime module is present in the current module graph.
+- The PostgreSQL outbox/inbox and opt-in dispatcher foundation are present; a production-supervised worker, notification providers/consumers, device bridge, POS, inventory, booking and HR runtime modules are not enabled/present.
 - SaaS control-plane integration remains external/future; no operational tenant identifier is introduced.
 
 ## 2. Domain-to-layer integration

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, RefreshCw, Wallet } from 'lucide-react';
+import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -213,13 +214,15 @@ export default function CashPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">FINANCE</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {branch?.currency}</p></div>
-        <button className="secondary-button" disabled={loading || busy} onClick={() => void load(paymentPage, sessionPage)} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>
-      </header>
-      {error && <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><div className="min-w-0 flex-1">{error}<button className="ms-3 font-bold underline" onClick={() => void load(paymentPage, sessionPage)} type="button">{t.retry}</button></div></div>}
+      <PageHeader
+        eyebrow="FINANCE"
+        title={t.title}
+        description={\`${branch?.name ?? ''} · ${branch?.currency ?? ''}\`}
+        actions={<button className="secondary-button" disabled={loading || busy} onClick={() => void load(paymentPage, sessionPage)} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
+      />
+      {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(paymentPage, sessionPage)} type="button">{t.retry}</button>} />}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
-      {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</div>}
+      {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 
       {canSession && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Wallet className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.session}</h2></div>
@@ -238,7 +241,7 @@ export default function CashPage({ isArabic }: Props) {
         <h2 className="font-extrabold">{t.history}</h2>
         <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{isArabic ? 'وقت الفتح' : 'Opened'}</th><th className="p-2">{isArabic ? 'الحالة' : 'Status'}</th><th className="p-2">{t.float}</th><th className="p-2">{isArabic ? 'المتوقع' : 'Expected'}</th><th className="p-2">{isArabic ? 'المعدود' : 'Counted'}</th><th className="p-2">{isArabic ? 'الفرق' : 'Difference'}</th></tr></thead>
         <tbody>{sessions?.items.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-2">{time(item.openedAt)}</td><td className="p-2">{item.isOpen ? (isArabic ? 'مفتوح' : 'Open') : (isArabic ? 'مغلق' : 'Closed')}</td><td className="p-2" dir="ltr">{money(item.openingFloat, branch?.currency)}</td><td className="p-2" dir="ltr">{money(item.expectedCash, branch?.currency)}</td><td className="p-2" dir="ltr">{money(item.countedCash, branch?.currency)}</td><td className="p-2" dir="ltr">{money(item.difference, branch?.currency)}</td></tr>)}</tbody></table></div>
-        {!sessions?.items.length && !loading && <p className="text-sm text-slate-500">{t.empty}</p>}
+        {!sessions?.items.length && !loading && <EmptyState>{t.empty}</EmptyState>}
         {pager(sessions, (value) => void load(paymentPage, value))}
       </section>}
 
@@ -246,7 +249,7 @@ export default function CashPage({ isArabic }: Props) {
         <h2 className="font-extrabold">{t.payments}</h2>
         <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{isArabic ? 'الإيصال' : 'Receipt'}</th><th className="p-2">{isArabic ? 'الوقت' : 'Time'}</th><th className="p-2">{isArabic ? 'العضو' : 'Member'}</th><th className="p-2">{isArabic ? 'النوع' : 'Type'}</th><th className="p-2">{isArabic ? 'الطريقة' : 'Method'}</th><th className="p-2">{isArabic ? 'المبلغ' : 'Amount'}</th><th className="p-2"></th></tr></thead>
         <tbody>{payments?.items.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-2" dir="ltr">{item.receiptNo}</td><td className="p-2">{time(item.paidAt)}</td><td className="p-2">{item.member ? `${item.member.memberNo} — ${item.member.fullName}` : '—'}</td><td className="p-2">{item.kind === 'REFUND' ? (isArabic ? 'استرداد' : 'Refund') : (isArabic ? 'دفعة' : 'Payment')}</td><td className="p-2">{item.method}</td><td className="p-2" dir="ltr">{money(item.amount, item.currency)}</td><td className="p-2"><button className="secondary-button" disabled={busy} onClick={() => void openDetail(item.id)} type="button">{isArabic ? 'تفاصيل' : 'Details'}</button></td></tr>)}</tbody></table></div>
-        {!payments?.items.length && !loading && <p className="text-sm text-slate-500">{t.empty}</p>}
+        {!payments?.items.length && !loading && <EmptyState>{t.empty}</EmptyState>}
         {pager(payments, (value) => void load(value, sessionPage))}
       </section>}
 

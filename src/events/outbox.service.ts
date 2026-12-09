@@ -70,7 +70,7 @@ export class OutboxService {
 
   // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
   async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60, eventTypes?: string[]): Promise<ClaimedOutboxEvent[]> {
-    if (eventTypes !== undefined && eventTypes.some((type) => !/^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
+    if (eventTypes !== undefined && eventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
     if (eventTypes !== undefined && eventTypes.length === 0) return [];
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));

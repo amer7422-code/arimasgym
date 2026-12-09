@@ -161,7 +161,7 @@ Required UI policy:
 | Unified member detail/activity | Member profile and UI-14 timeline exist; verify all related records and permission gates | UI-MEM-02: canonical profile tabs and related-record contracts |
 | Notification center | No current UI; schema/API PRs pending | UI-NOT-01: inbox UI only after NOT-001A/B accepted and safely integrated |
 | Global search | No verified global search contract | UI-CORE-SEARCH-01: define searchable resources, permissions, branch scope and API first |
-| Page-level action/related-record consistency | Shared header, panel, alert, loading and empty-state primitives are under implementation in PR #143; latest-head CI #807 is still running | Complete CI and review the incremental adoption before marking done |
+| Page-level action/related-record consistency | Shared `PageHeader`, `InlineAlert`, `LoadingState`, `EmptyState` and `Panel` primitives are implemented and adopted incrementally by Leads, Invoices, Reports, Cash and Audit; PR #143 CI #807 passed all 28 steps and the PR is Ready for review | Continue adoption screen-by-screen and retain accessibility/component tests |
 | Classes, training, retail, HR | No complete backend capability | Domain discovery/design before any navigation route or screen |
 | AI | No production implementation | AI governance/data-scope/evaluation first; read-only initial capability |
 

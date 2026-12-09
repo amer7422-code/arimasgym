@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { OutboxDispatcher } from './outbox.dispatcher';
 import { OutboxHandlerRegistry } from './outbox-handler.registry';
+import { WorkerHeartbeatService } from './worker-heartbeat.service';
 import { calculatePollDelay, runOutboxWorker } from './outbox-worker';
 
 jest.mock('@nestjs/core', () => ({
@@ -8,14 +9,25 @@ jest.mock('@nestjs/core', () => ({
 }));
 jest.mock('../app.module', () => ({ AppModule: class AppModule {} }));
 
-const createApp = (registry: OutboxHandlerRegistry, dispatcher: OutboxDispatcher) => ({
+const createApp = (registry: OutboxHandlerRegistry, dispatcher: OutboxDispatcher) => {
+  const heartbeat = {
+    start: jest.fn().mockResolvedValue(undefined),
+    pollStarted: jest.fn().mockResolvedValue(undefined),
+    pollSucceeded: jest.fn().mockResolvedValue(undefined),
+    pollFailed: jest.fn().mockResolvedValue(undefined),
+    stop: jest.fn().mockResolvedValue(undefined),
+  };
+  return {
+  heartbeat,
   get: jest.fn((token: unknown) => {
     if (token === OutboxHandlerRegistry) return registry;
     if (token === OutboxDispatcher) return dispatcher;
+    if (token === WorkerHeartbeatService) return heartbeat;
     throw new Error('Unexpected provider lookup');
   }),
   close: jest.fn().mockResolvedValue(undefined),
-});
+  };
+};
 
 describe('Outbox worker process lifecycle', () => {
   const originalEnv = {

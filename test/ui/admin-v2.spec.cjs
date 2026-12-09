@@ -2286,3 +2286,42 @@ test('subscription register navigation is hidden without member.read', async ({ 
   await login(page);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل الاشتراكات' })).toHaveCount(0);
 });
+
+
+
+test('subscription register exposes loading, retry and empty states', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  let requests = 0;
+  await page.route('**/subscriptions**', async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'الخدمة غير متاحة مؤقتًا' }),
+      });
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [], page: 1, pageSize: 50, total: 0 }),
+    });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByRole('status')).toContainText('جارٍ تحميل سجل الاشتراكات');
+  await expect(page.getByRole('alert')).toContainText('الخدمة غير متاحة مؤقتًا');
+  await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(page.getByText('لا توجد اشتراكات لهذا الفرع.')).toBeVisible();
+  expect(requests).toBe(2);
+});

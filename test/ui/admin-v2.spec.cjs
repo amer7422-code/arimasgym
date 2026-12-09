@@ -2289,6 +2289,9 @@ test('subscription register navigation is hidden without member.read', async ({ 
     branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record'] }],
   });
   await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل الاشتراكات' })).toHaveCount(0);
   await page.goto('/admin/#/subscriptions');
   await expect(page).toHaveURL(/\/admin\/#\/$/);

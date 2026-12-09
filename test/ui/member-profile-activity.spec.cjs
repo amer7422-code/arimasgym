@@ -213,7 +213,7 @@ test('member profile deep link follows browser back and forward navigation', asy
   await enterMembers(page);
 
   await page.goBack();
-  await expect(page).toHaveURL(/#\\/$/);
+  await expect(page).toHaveURL(/#\/members$/);
   await expect(page.getByText('اختر عضوًا لعرض ملفه.')).toBeVisible();
 
   await page.goForward();

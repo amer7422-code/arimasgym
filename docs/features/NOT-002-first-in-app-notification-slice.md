@@ -122,6 +122,12 @@ The following must be approved before schema/API implementation:
 
 **Owner decision recorded:** notifications must be retained as durable inbox records; they must not disappear merely because they were read or archived. Preserve records by default and do not add automatic expiry/deletion. The exact retention duration, any legally required purge process, and member-deletion handling remain unresolved and require a separate explicit policy decision. Account unlinking alone must not delete or reassign the Member-owned notification history.
 
+Implementation consequences:
+- Reading a notification changes only `readAt`; it must not delete the row or clear its source/idempotency identity.
+- If archive behavior is approved and implemented, it changes only `archivedAt`; archived rows remain retained and must not be treated as deleted.
+- Do not add `expiresAt`, TTL cleanup, scheduled purge or cascade deletion for ordinary read/archive/unlink actions. Any legally required purge must be a separately authorized, auditable policy and operation.
+- Removing or relinking `Member.userId` must leave all Member-owned notification rows attached to the same `Member.id`.
+
 ## 9. Acceptance tests required before implementation is accepted
 
 1. A rolled-back subscription sale produces no outbox event and no notification.
@@ -133,11 +139,14 @@ The following must be approved before schema/API implementation:
 7. Event actor, actorRoles, branchId and client-provided IDs cannot redirect or widen recipient scope.
 8. `finance.payment.collected` and `membership.subscription.sold` do not create two notices for the same pilot use case.
 9. Notification persistence failure does not roll back or mutate the already committed subscription/ledger state; the outbox retries safely.
-10. Read/read-all are repeat-safe and only update notification read state.
-11. DTOs, logs and content parameters contain no phone, email, OTP, token, payment credentials or unnecessary personal data.
-12. Unsupported schema version and invalid recipient references are observable and do not silently disappear.
-13. Cursor pagination remains stable with concurrent inserts and never returns another member's rows.
-14. No push, WhatsApp, provider or staff notification attempt is created by this handler.
+10. Read/read-all are repeat-safe, update only notification read state, and leave the durable inbox row intact.
+11. If archive is approved, archiving updates only `archivedAt`; it never deletes the notification or its deduplication identity.
+12. Account unlink/relink does not delete, reassign or duplicate Member-owned notification history.
+13. No automatic expiry, TTL cleanup or cascade deletion is introduced for ordinary read/archive/unlink actions; any legally required purge needs a separately approved and audited policy.
+14. DTOs, logs and content parameters contain no phone, email, OTP, token, payment credentials or unnecessary personal data.
+15. Unsupported schema version and invalid recipient references are observable and do not silently disappear.
+16. Cursor pagination remains stable with concurrent inserts and never returns another member's rows.
+17. No push, WhatsApp, provider or staff notification attempt is created by this handler.
 
 ## 10. EVT-002 production gate remains separate
 

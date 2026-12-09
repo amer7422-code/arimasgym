@@ -6,6 +6,29 @@ import type { OutboxDispatchResult } from './outbox.dispatcher';
 export class WorkerHeartbeatService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listRecent(limit = 50) {
+    return this.prisma.workerHeartbeat.findMany({
+      orderBy: [{ startedAt: 'desc' }, { workerId: 'desc' }],
+      take: limit,
+      select: {
+        workerId: true,
+        host: true,
+        processId: true,
+        startedAt: true,
+        lastPollAt: true,
+        lastSuccessfulPollAt: true,
+        lastFailureAt: true,
+        consecutiveFailures: true,
+        lastBatchClaimed: true,
+        lastBatchDelivered: true,
+        lastBatchFailed: true,
+        lastBatchLeaseLost: true,
+        stoppedAt: true,
+        updatedAt: true,
+      },
+    });
+  }
+
   async start(workerId: string, host: string, processId: number): Promise<void> {
     const now = new Date();
     await this.prisma.workerHeartbeat.upsert({

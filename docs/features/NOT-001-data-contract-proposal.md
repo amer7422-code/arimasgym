@@ -204,3 +204,19 @@ Where a specific legal obligation requires retaining data after the original pur
 - Provider and supported-country selection, including webhook and idempotency capabilities.
 
 **Disposition:** use this document to review the proposed data/API boundary. It does not authorize Prisma schema, migrations, runtime services, UI, provider integration or external delivery.
+
+## 9. Owner approval record — 2026-12-09
+
+The owner explicitly approves this persistence/API contract as the baseline for subsequent implementation review:
+
+- Staff notifications are owned by `User.id`; member notifications are owned by `Member.id`, with exactly one owner and real foreign-key integrity.
+- Member notification ownership remains stable before and after OTP account linking/unlinking.
+- `sourceEventId` is an immutable, non-owning scalar; Outbox pruning must not cascade-delete notifications or erase the identity needed for deduplication.
+- `ConsumerInbox` remains the event-consumer deduplication primitive, not the user inbox; `AuditLog` remains audit history, not the inbox.
+- Recipient, audience, branch visibility and permissions are derived and enforced server-side. Client-supplied identity, role, audience or branch values cannot widen access.
+- Safe content keys/parameters, recipient-specific uniqueness, stable bounded cursor pagination, repeat-safe read operations and separation of notification records from provider delivery attempts are approved design constraints.
+- No `tenantId`, second ledger, or reuse of finance/audit tables as notification storage.
+
+This approval is for the contract baseline, not blanket approval of every proposed route or every future channel. API paths and concrete schema details still require implementation-level review and tests. The purpose-based retention schedule, category-specific periods, rights-request workflow and lawful exceptions remain production gates. No blind cascade on member deletion is permitted.
+
+**Disposition:** approved as the implementation design baseline; each implementation PR must prove the constraints with migrations, authorization tests, idempotency tests and operational evidence.

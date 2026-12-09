@@ -1,42 +1,32 @@
 # UI-14 — Member Profile Activity Timeline
 
-**Status:** Implemented on a stacked feature branch; CI and review pending.  
-**Depends on:** UI-13 dashboard overview branch.  
-**Target:** React member profile in `/admin-v2/`.
+**Status:** Implemented in the canonical React staff console at `/admin/` and included in the merged UI release (PR #118, followed by the canonical route cutover in PR #119).  
+**Target:** Member profile in the canonical `/admin/` React console.  
+**Implementation:** `frontend/src/features/members/MemberActivityTimeline.tsx`, mounted by `frontend/src/features/members/MembersPage.tsx`.
 
-## Existing-system audit
+## Behavior delivered
 
-The member profile already reads the canonical member record, subscriptions, payments, and account statement. The backend already exposes the append-only `GET /audit-logs` endpoint with `audit.read` authorization and branch filtering. This phase reuses those existing contracts; it does not add a second member history store.
-
-## Scope
-
-- Add a read-only activity timeline to the selected member profile.
-- Query only `entity=member`, the selected member ID, the active branch, and the first 10 newest records.
-- Display safe event metadata: localized action label, timestamp, actor roles and actor user ID.
-- Show the timeline only when the current branch grants `audit.read`.
-- Do not request audit data for users without `audit.read`.
-- Handle loading, empty, error, and explicit retry states.
-- Reset timeline state when member or branch context changes.
+- Read-only activity timeline for the selected member profile.
+- Requests only `GET /audit-logs` with `entity=member`, the selected `entityId`, active `branchId`, page 1 and page size 10.
+- The timeline is rendered only when the authenticated staff member has `audit.read`; users without that permission do not trigger an audit request.
+- Displays localized action labels for member creation, update and transfer, event time, actor roles and actor user ID.
+- Handles loading, empty, error and retry states.
+- The member/branch keyed component lifecycle prevents activity from a previous profile or branch being retained when context changes.
 
 ## Security and data rules
 
 - Backend remains authoritative for `audit.read` and branch scope.
-- No client-side broad audit query and no attempt to read all branches.
-- Do not display arbitrary audit payload JSON in the member profile.
+- No broad client-side audit query and no attempt to read all branches.
+- Arbitrary audit payload JSON is not rendered in the member profile.
 - No mutation, new endpoint, schema change, migration, financial write, or change to audit immutability.
-- Member profile and legacy `/admin/` behavior remain intact.
 
-## Acceptance
+## Verification
 
-- [ ] Authorized user receives only the selected member's activity query scoped to active branch.
-- [ ] User without `audit.read` sees no timeline and triggers no `/audit-logs` request.
-- [ ] Empty and failed requests have clear states and retry.
-- [ ] Member and branch changes cannot leak prior profile activity.
-- [ ] Frontend typecheck, unit tests, production build, lint, backend checks and Playwright suite pass.
-- [ ] No changes to backend routes, Prisma schema, migrations, or legacy UI.
+The Playwright coverage in `test/ui/member-profile-activity.spec.cjs` verifies:
 
-## Files
+- Authorized users receive only the selected member's active-branch audit query.
+- Users without `audit.read` see no timeline and make no audit request.
+- A failed audit request exposes retry and can recover.
+- An empty activity response displays an explicit empty state.
 
-- `frontend/src/features/members/MemberActivityTimeline.tsx`
-- `frontend/src/features/members/MembersPage.tsx`
-- `test/ui/member-profile-activity.spec.cjs`
+The feature is part of the canonical dashboard codebase; references to a pending stacked branch, the former `/admin-v2/` target, or legacy-console preservation are historical and superseded by PRs #118 and #119.

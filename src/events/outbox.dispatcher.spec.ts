@@ -98,6 +98,47 @@ describe('OutboxDispatcher', () => {
     expect(outbox.markDelivered).toHaveBeenCalledWith('event-2', second.leaseToken);
   });
 
+  it('limits simultaneous handlers to the configured concurrency', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    let active = 0;
+    let maximumActive = 0;
+    const handle = jest.fn(async () => {
+      active += 1;
+      maximumActive = Math.max(maximumActive, active);
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      active -= 1;
+    });
+    handlers.register('member.created', { handle });
+    const events = Array.from({ length: 5 }, (_, index) => ({
+      ...event(),
+      id: `event-${index + 1}`,
+      aggregateId: `member-${index + 1}`,
+    }));
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue(events),
+      markDelivered: jest.fn().mockResolvedValue(true),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 2)).resolves.toMatchObject({
+      claimed: 5, delivered: 5, failed: 0,
+    });
+    expect(handle).toHaveBeenCalledTimes(5);
+    expect(maximumActive).toBe(2);
+  });
+
+  it('rejects invalid concurrency before claiming events', async () => {
+    const outbox = { claimBatch: jest.fn() } as unknown as OutboxService;
+    const handlers = new OutboxHandlerRegistry();
+    handlers.register('member.created', { handle: jest.fn() });
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchOnce('worker-a', 10, 30, 0)).rejects.toThrow(
+      'concurrency must be an integer between 1 and 25',
+    );
+    expect(outbox.claimBatch).not.toHaveBeenCalled();
+  });
+
   it('rejects duplicate registrations', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = { handle: jest.fn() };

@@ -15,14 +15,14 @@ This document proposes a read-only collection contract. It does not implement a 
 
 ## 2. Product semantics requiring confirmation
 
-**Proposed register meaning:** subscriptions sold by the selected branch, filtered by `soldAtBranchId`. This makes the workspace a branch sales/operations register and aligns its branch context with the subscription's immutable sale origin.
+**Preferred safe register meaning:** subscriptions belonging to members whose `homeBranchId` is the selected branch. This aligns the workspace with the existing member-management boundary: member search, member profile, and subscription detail access are all authorized through the member's home branch. The subscription's `soldAtBranchId` remains available as a displayed fact, but it is not the authorization boundary for member identity.
 
 This is deliberately distinct from:
-- the member's `homeBranchId` (member ownership);
+- the subscription's `soldAtBranchId` (where the sale was recorded);
 - branches where the subscription grants access (`allowedBranchIds` / `access`);
 - the branch currently selected by a staff member.
 
-If the intended business meaning is "members whose home branch is X", that is a different query and must not be silently mixed into this register.
+A sales-origin register filtered by `soldAtBranchId` is a different product/security capability. It must not be implemented by silently widening member visibility.
 
 ## 3. Proposed endpoint
 
@@ -49,7 +49,7 @@ Date ranges must reject malformed dates and inverted ranges. Do not promise diac
 
 - Require authenticated staff and `member.read`.
 - Validate the required `branchId` using the existing staff-scope helper before querying.
-- Restrict rows by `subscription.soldAtBranchId = branchId`.
+- Restrict rows by the related member's `homeBranchId = branchId`. Keep `soldAtBranchId` as returned row metadata only.
 - Do not accept arbitrary branch arrays, branch scope overrides, member IDs from the client as authorization, or cross-branch totals.
 - Ensure joined member and plan data belong to the selected subscription; never use client-side filtering as a security boundary.
 - Preserve existing `GET /subscriptions/:id` resource-level not-found behavior for inaccessible records.
@@ -60,7 +60,7 @@ Date ranges must reject malformed dates and inverted ranges. Do not promise diac
 
 The existing authorization model creates a real conflict that must be resolved before implementation:
 
-- The proposed register is scoped by `Subscription.soldAtBranchId`.
+- The earlier sales-origin proposal would scope by `Subscription.soldAtBranchId`; the preferred safe scope in §2 is the related member's `homeBranchId`.
 - The global auth guard narrows `staff.branchScope` to branches where the caller has `member.read`.
 - `SubscriptionsService.get()` currently authorizes a subscription through `member.homeBranchId`, not `soldAtBranchId`; an out-of-scope member is returned as not found.
 - `MembersService.get()` and the member search are also scoped by `member.homeBranchId`.
@@ -70,11 +70,11 @@ Therefore, a staff member who has `member.read` in the sale branch but not the m
 
 This is not solved by client-side hiding or by checking only `soldAtBranchId`. Product and security approval must choose one coherent rule before coding:
 
-1. **Member-ownership register:** filter by `member.homeBranchId = branchId`; the register lists subscriptions belonging to members managed by the selected branch. Sale origin remains a displayed attribute, not the scope.
+1. **Member-ownership register (preferred):** filter by `member.homeBranchId = branchId`; the register lists subscriptions belonging to members managed by the selected branch. Sale origin remains a displayed attribute, not the scope. This preserves current member-read and profile-navigation authorization.
 2. **Sale-branch register:** filter by `soldAtBranchId = branchId`, but explicitly approve a corresponding server-side authorization model for reading the linked member identity/profile across branches. This would be a security-policy change and requires dedicated negative tests; do not silently broaden `MembersService.get()` or `member.read`.
 3. **Intersection:** show sale-branch subscriptions only when the caller is also authorized for the member's home branch. This preserves current privacy boundaries but intentionally means the register is not a complete list of all subscriptions sold by that branch.
 
-**Safe default recommendation:** do not implement or expose a sale-branch register until option 2 is explicitly approved. If no cross-branch member-read policy is intended, choose option 1 for a complete member-workspace register or option 3 for a restricted sales view. The UI must accurately label whichever meaning is approved.
+**Safe default recommendation:** use option 1 for UI-MEM-01. Keep option 2 out of scope unless cross-branch member-read access is explicitly approved as a separate security-policy change. Option 3 is a possible restricted sales view but is not a complete sales register. The UI must accurately label whichever meaning is approved.
 
 ## 5. Proposed response
 
@@ -127,10 +127,11 @@ Verified against `main`: `Member.memberNo` is a Prisma `Int` and the member list
 ## 7. Data access and performance review
 
 Current Prisma schema facts:
-- `Subscription.soldAtBranchId` has a single-column index.
+- `Member.homeBranchId` has a single-column index, supporting the preferred member-ownership scope.
+- `Subscription.soldAtBranchId` has a single-column index, supporting a separately approved sales-origin query.
 - `Subscription(memberId, status, endDate)` has a compound index.
 - Member and plan relations are available from `Subscription`.
-- No dedicated compound index for branch + created/start/end date is currently declared in the inspected schema.
+- No dedicated compound index for member home branch + subscription created/start/end date is currently declared in the inspected schema.
 
 Before adding an index:
 1. Implement and measure the actual query shape against representative data.
@@ -144,7 +145,7 @@ Before adding an index:
 - [ ] Missing authentication is rejected.
 - [ ] Authenticated staff without `member.read` is forbidden.
 - [ ] Staff cannot query a branch outside their scope. If sale-branch scope is selected, verify member-identity disclosure and profile-opening authorization across different home branches.
-- [ ] Results contain only subscriptions sold at the requested branch.
+- [ ] Results contain only subscriptions whose member home branch is the requested branch; `soldAtBranchId` may differ and is display metadata only.
 - [ ] No records from another branch leak through joined member or plan data.
 - [ ] An inaccessible individual subscription remains inaccessible through the detail endpoint.
 

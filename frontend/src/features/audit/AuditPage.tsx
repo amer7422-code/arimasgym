@@ -91,7 +91,7 @@ export default function AuditPage({ isArabic }: Props) {
       <PageHeader
         eyebrow="SECURITY"
         title={t.title}
-        description={\`${branch?.name ?? ''} · ${t.description}\`}
+        description={(branch?.name ?? '') + ' · ' + t.description}
         actions={<button className="secondary-button" disabled={loading} onClick={() => void load(page)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
       />
       <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />{isArabic ? 'هذه الشاشة للقراءة فقط. لا يمكن تعديل سجلات التدقيق أو حذفها، ويحدد الخادم نطاق الفروع المسموح.' : 'This screen is read-only. Audit entries cannot be edited or deleted; the server enforces branch scope.'}</div>

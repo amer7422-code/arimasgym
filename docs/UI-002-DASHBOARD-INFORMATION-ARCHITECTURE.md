@@ -28,7 +28,7 @@ The post-cutover mainline is materially newer than the historical baseline below
 - PR #119 merged on 2026-12-08: React is now the canonical staff console at `/admin/`; `/admin-v2/` redirects to `/admin/`; the legacy plain-JavaScript source was removed.
 - The current `frontend/src/App.tsx` composes the dashboard overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration feature workspaces.
 - UI-13 dashboard overview and UI-14 member activity timeline were marked superseded into the merged UI release (PR #118); their standalone feature docs must not continue to say pending.
-- Current shell still has a flat permission-filtered navigation list and local `activeSection` state. Grouped domain navigation and URL-addressable workspaces remain future work.
+- PR #141 has merged grouped, collapsible domain navigation and a collapsible desktop sidebar, with the tablet drawer retained. PR #142 adds URL-addressable workspaces, browser history and permission-aware fallback; it remains open and review-ready after CI #802 passed. PR #143 adds shared UI primitives; it remains open and review-ready after CI #807 passed.
 - PR #138 (NOT-001A) and PR #139 (NOT-001B) remain open Drafts; the notification schema/API is not part of current main and there is no inbox UI in the current shell.
 - Classes/scheduling, training/PT, retail/POS/inventory, HR, global search and production AI remain planned unless independently proven by current backend/API/UI evidence.
 

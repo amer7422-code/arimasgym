@@ -1687,6 +1687,10 @@ test('subscription plans workspace manages plan prices while administration mana
       plan = { ...plan, branchPrices: [{ branchId: 'branch-1', price: body.price, currency: 'SDG' }], priceAtBranch: { branchId: 'branch-1', price: body.price, currency: 'SDG' } };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
     }
+    if (request.method() === 'DELETE' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
+      plan = { ...plan, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: plan.price, currency: plan.currency } };
+      return route.fulfill({ status: 204, body: '' });
+    }
     if (request.method() === 'PATCH' && url.pathname === '/plans/plan-1') {
       plan = { ...plan, ...body };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
@@ -1722,6 +1726,9 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.getByLabel('شهري — الخرطوم price').fill('1250.00');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/plans/plan-1/branch-prices/branch-1' && item.body.price === '1250.00')).toBe(true);
+  await page.getByLabel('شهري — الخرطوم price').fill('');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'DELETE' && item.path === '/plans/plan-1/branch-prices/branch-1')).toBe(true);
 
   await page.getByRole('button', { name: 'تعديل' }).first().click();
   await page.locator('input[name="name"]').first().fill('شهري بلس');
@@ -1736,9 +1743,10 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.getByLabel('السعر الأساسي').last().fill('2500.00');
   await page.getByRole('button', { name: 'إنشاء خطة جديدة' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
+  await expect(page.getByText('تم إنشاء الخطة.')).toBeVisible();
   expect(calls.find((item) => item.method === 'GET' && item.path === '/plans')?.query).toMatchObject({ branchId: 'branch-1', includeInactive: 'true' });
   await page.goto('/admin/#/plans');
-  await expect(page).toHaveURL(/\\/admin\\/#\\/plans$/);
+  await expect(page).toHaveURL(/\/admin\/#\/plans$/);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
@@ -2618,21 +2626,68 @@ test('plans workspace exposes retry and empty states without inventing plan reco
     branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
   });
   let requests = 0;
+  let releaseFirstResponse;
+  const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
   await page.route('**/plans**', async (route) => {
     requests += 1;
-    if (requests === 1) return route.fulfill({
-      status: 503,
-      contentType: 'application/json',
-      body: JSON.stringify({ message: 'تعذر تحميل الخطط مؤقتًا' }),
-    });
+    if (requests === 1) {
+      await firstResponse;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'تعذر تحميل الخطط مؤقتًا' }),
+      });
+    }
     return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
   });
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('status')).toContainText('جارٍ تحميل الخطط');
+  releaseFirstResponse();
   await expect(page.getByRole('alert')).toContainText('تعذر تحميل الخطط مؤقتًا');
   await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
   await expect(page.getByText('لا توجد خطط متاحة لهذا الفرع.')).toBeVisible();
   expect(requests).toBe(2);
+});
+
+
+test('plans workspace remains responsive and switches Arabic RTL and English LTR', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-responsive',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
+  });
+  await page.route('**/plans**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'plan-responsive', branchId: null, name: 'الخطة الشهرية', durationDays: 30,
+      sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES',
+      allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
+      priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' },
+    }]),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
+
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      documentWidth: globalThis.document.documentElement.scrollWidth,
+      viewportWidth: globalThis.innerWidth,
+    }));
+    expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+  }
+
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('heading', { name: 'Subscription plans & pricing' })).toBeVisible();
 });

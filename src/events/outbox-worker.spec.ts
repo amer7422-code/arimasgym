@@ -1,5 +1,4 @@
 import { NestFactory } from '@nestjs/core';
-import { AppModule } from '../app.module';
 import { OutboxDispatcher } from './outbox.dispatcher';
 import { OutboxHandlerRegistry } from './outbox-handler.registry';
 import { runOutboxWorker } from './outbox-worker';

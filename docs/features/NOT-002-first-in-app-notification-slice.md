@@ -115,12 +115,12 @@ No fallback is allowed. An in-app record does not imply push or WhatsApp consent
 The following must be approved before schema/API implementation:
 - whether this subscription notice is mandatory in-app or user-mutable;
 - whether it may be archived by the member and whether read-all is allowed;
-- inbox retention and deletion policy, including member deletion/account unlinking behavior;
+- exact retention duration and deletion policy, including member deletion/account unlinking behavior;
 - the exact localized message wording and whether the subscription state supports “activated”;
 - whether a source subscription link is shown, and which member API provides its authorization;
 - the first release audience (all members or only members with an authenticated linked account; the proposed Member-owned persistence supports both, but read access requires the existing linked MEMBER account).
 
-Do not invent retention periods or add automatic cleanup. Until approved, preserve records and do not expire/delete them automatically.
+**Owner decision recorded:** notifications must be retained as durable inbox records; they must not disappear merely because they were read or archived. Preserve records by default and do not add automatic expiry/deletion. The exact retention duration, any legally required purge process, and member-deletion handling remain unresolved and require a separate explicit policy decision. Account unlinking alone must not delete or reassign the Member-owned notification history.
 
 ## 9. Acceptance tests required before implementation is accepted
 

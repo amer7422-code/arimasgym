@@ -185,7 +185,7 @@ test('member profile deep link loads the requested member without selecting from
   await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
   await expect.poll(() => detailRequests.length).toBe(1);
   expect(detailRequests).toEqual(['GET']);
-  await expect(page).toHaveURL(/#\\/members\\/member-1$/);
+  await expect(page).toHaveURL(/#\/members\/member-1$/);
 });
 
 test('member profile deep link is rejected before any profile request without member.read', async ({ page }) => {
@@ -202,7 +202,7 @@ test('member profile deep link is rejected before any profile request without me
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
 
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
-  await expect(page).toHaveURL(/#\\/$/);
+  await expect(page).toHaveURL(/#\$/);
   await page.waitForTimeout(150);
   expect(detailRequests).toEqual([]);
 });

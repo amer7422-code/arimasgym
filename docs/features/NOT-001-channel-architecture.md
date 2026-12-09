@@ -130,3 +130,18 @@ Push is generally not billed per notification by the core platform, but still ha
 - No claim that UI-15, NOT-001 or production delivery is complete.
 
 **Current disposition:** architecture proposal only. Review and owner decisions are required before schema/API/runtime implementation.
+
+## 11. Owner approval record — 2026-12-09
+
+The owner has explicitly approved the NOT-001 channel architecture as the governing design baseline for ARIMAS notification work, within the scope below:
+
+- Keep In-App/System, Push, WhatsApp and OTP as distinct channels with independent authorization, consent/preferences, persistence and failure handling.
+- Keep OTP isolated from the general notification inbox and dispatcher.
+- Keep provider strategy agnostic; no provider is selected or enabled by this approval.
+- Preserve one ARIMAS organization with multiple branches; no tenant model.
+- Preserve durable-by-default inbox behavior subject to purpose-based retention, valid rights requests and documented lawful exceptions.
+- Preserve the data-minimization, non-cascading source-event identity, member/staff audience separation and no-blind-member-deletion principles in the companion data contract.
+
+This approval does not approve staff notification use cases, WhatsApp or Push activation, provider selection, marketing, quiet hours, frequency caps, or any external delivery. Those remain separate decisions. A category-specific retention schedule and deletion/anonymization workflow remain mandatory before production processing. Counsel must confirm applicable jurisdictions and cross-border requirements before production.
+
+**Disposition:** architecture baseline approved for implementation planning and bounded in-app work; no schema, migration, runtime, UI, provider or production activation is approved by this document alone.

@@ -2,7 +2,7 @@
 
 **Status:** approved design system; React implementation is canonical at `/admin/` after the PR #119 cutover.  
 **Target repository:** `amer7422-code/arimasgym`  
-**Canonical baseline:** `main @ 60cf74a084c05fb8c31c617d61c1a68b184a2819` (reviewed 2026-12-09)  
+**Canonical baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (reviewed 2026-12-09)  
 **Implementation status:** React + TypeScript + Vite + Tailwind is implemented in `frontend/`; `/admin/` is the canonical route and `/admin-v2/` redirects to it. This document's original migration constraints are retained as historical rationale where applicable.
 
 ## 1. Decision

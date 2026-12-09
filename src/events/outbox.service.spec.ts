@@ -127,6 +127,9 @@ describe('OutboxService consumer-scoped claims', () => {
 
     expect(queryRaw.mock.calls[0][0]).toContain('event.event_type = ANY($4::text[])');
     expect(queryRaw.mock.calls[0][4]).toEqual(['member.created']);
+    expect(tx.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ eventType: { in: ['member.created'] } }),
+    }));
   });
 
   it('rejects invalid event-type filters before opening a transaction', async () => {

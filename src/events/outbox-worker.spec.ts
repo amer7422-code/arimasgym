@@ -22,6 +22,7 @@ describe('Outbox worker process lifecycle', () => {
     enabled: process.env.OUTBOX_WORKER_ENABLED,
     poll: process.env.OUTBOX_POLL_INTERVAL_MS,
     batch: process.env.OUTBOX_BATCH_SIZE,
+    concurrency: process.env.OUTBOX_CONCURRENCY,
     lease: process.env.OUTBOX_LEASE_SECONDS,
     maxBackoff: process.env.OUTBOX_MAX_BACKOFF_MS,
   };
@@ -31,6 +32,7 @@ describe('Outbox worker process lifecycle', () => {
     process.env.OUTBOX_WORKER_ENABLED = 'true';
     delete process.env.OUTBOX_POLL_INTERVAL_MS;
     delete process.env.OUTBOX_BATCH_SIZE;
+    delete process.env.OUTBOX_CONCURRENCY;
     delete process.env.OUTBOX_LEASE_SECONDS;
     delete process.env.OUTBOX_MAX_BACKOFF_MS;
   });
@@ -43,6 +45,7 @@ describe('Outbox worker process lifecycle', () => {
     restore('OUTBOX_WORKER_ENABLED', originalEnv.enabled);
     restore('OUTBOX_POLL_INTERVAL_MS', originalEnv.poll);
     restore('OUTBOX_BATCH_SIZE', originalEnv.batch);
+    restore('OUTBOX_CONCURRENCY', originalEnv.concurrency);
     restore('OUTBOX_LEASE_SECONDS', originalEnv.lease);
     restore('OUTBOX_MAX_BACKOFF_MS', originalEnv.maxBackoff);
   });
@@ -67,6 +70,13 @@ describe('Outbox worker process lifecycle', () => {
     process.env.OUTBOX_BATCH_SIZE = '0';
 
     await expect(runOutboxWorker()).rejects.toThrow('OUTBOX_BATCH_SIZE must be an integer');
+    expect(NestFactory.createApplicationContext).not.toHaveBeenCalled();
+  });
+
+  it('rejects invalid dispatch concurrency before creating the application context', async () => {
+    process.env.OUTBOX_CONCURRENCY = '26';
+
+    await expect(runOutboxWorker()).rejects.toThrow('OUTBOX_CONCURRENCY must be an integer between 1 and 25');
     expect(NestFactory.createApplicationContext).not.toHaveBeenCalled();
   });
 
@@ -105,6 +115,7 @@ describe('Outbox worker process lifecycle', () => {
 
   it('continues polling after a transient database/dispatch failure', async () => {
     process.env.OUTBOX_POLL_INTERVAL_MS = '250';
+    process.env.OUTBOX_CONCURRENCY = '3';
     const registry = new OutboxHandlerRegistry();
     registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = {
@@ -120,6 +131,8 @@ describe('Outbox worker process lifecycle', () => {
 
     await expect(runOutboxWorker()).resolves.toBeUndefined();
     expect(dispatcher.dispatchOnce).toHaveBeenCalledTimes(2);
+    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(1, expect.any(String), 25, 60, 3);
+    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(2, expect.any(String), 25, 60, 3);
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 

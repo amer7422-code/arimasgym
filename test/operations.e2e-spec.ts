@@ -1098,65 +1098,97 @@ describe('gym operations (e2e)', () => {
 
 
   it('lists subscriptions by member home branch, with isolated read permissions and filters', async () => {
-      await http().get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(401);
-      await as(tok.kiosk1).get(`/subscriptions?branchId=${ids.b1}`).expect(403);
-      await as(tok.rec2).get(`/subscriptions?branchId=${ids.b1}`).expect(403);
-      await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
-      await as(tok.owner).get('/subscriptions?branchId=not-a-uuid').expect(400);
+    const registerBranch = await as(tok.owner).post('/branches', { code: 'REG1', name: 'فرع سجل الاشتراكات' }).expect(201);
+    const registerStaff = await staffWithToken(app, prisma, '+249900009991', [
+      { role: 'RECEPTIONIST', branchId: registerBranch.body.id },
+    ]);
+    const registerPhone = '+249916000099';
+    const registerMember = await as(registerStaff.token).post('/members', {
+      fullName: 'عضو سجل الاشتراكات',
+      phone: registerPhone,
+      homeBranchId: registerBranch.body.id,
+    }).expect(201);
 
-      // The member belongs to branch 1, but this renewal is sold at branch 2.
-      // It must remain in branch 1's member-owned register, not branch 2's register.
-      const second = await as(tok.owner).post('/subscriptions', {
-        memberId: ids.m1, planId: ids.monthly, branchId: ids.b2, startDate: addDays(today, 30),
-      }, idem()).expect(201);
-      const before = {
-        audits: await prisma.auditLog.count(),
-        outbox: await prisma.outboxEvent.count(),
-        journals: await prisma.journalEntry.count(),
-      };
+    const first = await as(tok.owner).post('/subscriptions', {
+      memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: today,
+    }, idem()).expect(201);
+    const second = await as(tok.owner).post('/subscriptions', {
+      memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: addDays(first.body.endDate, 1),
+    }, idem()).expect(201);
 
-      const register = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}`).expect(200);
-      expect(register.body).toMatchObject({ page: 1, pageSize: 50, total: 2 });
-      expect(register.body.items).toHaveLength(2);
-      const crossSold = register.body.items.find((row: { id: string }) => row.id === second.body.id);
-      expect(crossSold).toMatchObject({
-        member: { id: ids.m1, memberNo: Number(ids.m1No), fullName: 'أحمد علي' },
-        plan: { id: ids.monthly, name: 'شهري' },
-        soldAtBranchId: ids.b2,
-        status: 'ACTIVE',
-        price: '15000.00',
-        currency: 'SDG',
-      });
-      expect(crossSold.state).toBe('UPCOMING');
-      const otherBranch = await as(tok.rec2).get(`/subscriptions?branchId=${ids.b2}`).expect(200);
-      expect(otherBranch.body.total).toBe(0);
-      expect(otherBranch.body.items).toEqual([]);
+    await http().get('/subscriptions?branchId=' + registerBranch.body.id).expect(401);
+    await as(tok.rec2).get('/subscriptions?branchId=' + registerBranch.body.id).expect(403);
+    await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
+    await as(tok.owner).get('/subscriptions?branchId=not-a-uuid').expect(400);
 
-      const byName = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=${encodeURIComponent('أحمد')}`).expect(200);
-      expect(byName.body.total).toBe(2);
-      const byPhone = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=%2B249%20912%20000%20001`).expect(200);
-      expect(byPhone.body.total).toBe(2);
-      const byNumber = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&q=${ids.m1No}`).expect(200);
-      expect(byNumber.body.total).toBe(2);
-      const byStatusAndPlan = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&status=ACTIVE&planId=${ids.monthly}`).expect(200);
-      expect(byStatusAndPlan.body.total).toBe(1); // the original subscription is cancelled by the lifecycle regression later in this suite
-      const byStartDate = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&startDateFrom=${today}&startDateTo=${today}`).expect(200);
-      expect(byStartDate.body.total).toBe(1);
-
-      const firstPage = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&page=1&pageSize=1`).expect(200);
-      const secondPage = await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&page=2&pageSize=1`).expect(200);
-      expect(firstPage.body).toMatchObject({ page: 1, pageSize: 1, total: 2 });
-      expect(secondPage.body).toMatchObject({ page: 2, pageSize: 1, total: 2 });
-      expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
-      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&pageSize=101`).expect(400);
-      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&startDateFrom=2026-02-30`).expect(400);
-      await as(tok.rec1).get(`/subscriptions?branchId=${ids.b1}&endDateFrom=2026-12-20&endDateTo=2026-12-01`).expect(400);
-      const after = {
-        audits: await prisma.auditLog.count(),
-        outbox: await prisma.outboxEvent.count(),
-        journals: await prisma.journalEntry.count(),
-      };
-      expect(after).toEqual(before); // register reads never write audit, outbox or ledger rows
+    const before = {
+      audits: await prisma.auditLog.count(),
+      outbox: await prisma.outboxEvent.count(),
+      journals: await prisma.journalEntry.count(),
+    };
+    const registerUrl = '/subscriptions?branchId=' + registerBranch.body.id;
+    const register = await as(registerStaff.token).get(registerUrl).expect(200);
+    expect(register.body).toMatchObject({ page: 1, pageSize: 50, total: 2 });
+    expect(register.body.items).toHaveLength(2);
+    const crossSold = register.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(crossSold).toMatchObject({
+      member: {
+        id: registerMember.body.id,
+        memberNo: registerMember.body.memberNo,
+        fullName: 'عضو سجل الاشتراكات',
+        phone: registerPhone,
+      },
+      plan: { id: ids.monthly, name: 'شهري' },
+      soldAtBranchId: ids.b2,
+      status: 'ACTIVE',
+      price: '15000.00',
+      currency: 'SDG',
     });
+    expect(crossSold.state).toBe('UPCOMING');
+
+    const otherBranch = await as(tok.rec2).get(
+      '/subscriptions?branchId=' + ids.b2 + '&q=' + encodeURIComponent(registerPhone),
+    ).expect(200);
+    expect(otherBranch.body.total).toBe(0);
+    expect(otherBranch.body.items).toEqual([]);
+
+    const byName = await as(registerStaff.token).get(
+      registerUrl + '&q=' + encodeURIComponent('عضو سجل الاشتراكات'),
+    ).expect(200);
+    expect(byName.body.total).toBe(2);
+    const byPhone = await as(registerStaff.token).get(
+      registerUrl + '&q=' + encodeURIComponent(registerPhone),
+    ).expect(200);
+    expect(byPhone.body.total).toBe(2);
+    const byNumber = await as(registerStaff.token).get(
+      registerUrl + '&q=' + registerMember.body.memberNo,
+    ).expect(200);
+    expect(byNumber.body.total).toBe(2);
+    const byStatusAndPlan = await as(registerStaff.token).get(
+      registerUrl + '&status=ACTIVE&planId=' + ids.monthly,
+    ).expect(200);
+    expect(byStatusAndPlan.body.total).toBe(2);
+    const byStartDate = await as(registerStaff.token).get(
+      registerUrl + '&startDateFrom=' + today + '&startDateTo=' + today,
+    ).expect(200);
+    expect(byStartDate.body.total).toBe(1);
+
+    const firstPage = await as(registerStaff.token).get(registerUrl + '&page=1&pageSize=1').expect(200);
+    const secondPage = await as(registerStaff.token).get(registerUrl + '&page=2&pageSize=1').expect(200);
+    expect(firstPage.body).toMatchObject({ page: 1, pageSize: 1, total: 2 });
+    expect(secondPage.body).toMatchObject({ page: 2, pageSize: 1, total: 2 });
+    expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
+    await as(registerStaff.token).get(registerUrl + '&pageSize=101').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&status=INVALID').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&startDateFrom=2026-02-30').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&endDateFrom=2026-12-20&endDateTo=2026-12-01').expect(400);
+
+    const after = {
+      audits: await prisma.auditLog.count(),
+      outbox: await prisma.outboxEvent.count(),
+      journals: await prisma.journalEntry.count(),
+    };
+    expect(after).toEqual(before); // register reads never write audit, outbox or ledger rows
+  });
 
 });

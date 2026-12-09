@@ -2403,3 +2403,136 @@ test('direct workspace URLs fall back to overview when the user lacks permission
   await expect(page).toHaveURL(/\/admin\/#\/$/);
   await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
 });
+
+
+test('late subscription register response from a previous owner branch cannot replace the new branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-subscription-branch-switch',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'branch.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'branch.manage'] }],
+  });
+
+  let releaseFirstResponse;
+  let finishFirstResponse;
+  const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
+  const firstFinished = new Promise((resolve) => { finishFirstResponse = resolve; });
+  const requestedBranches = [];
+  const registerRow = (branchId) => ({
+    id: `subscription-${branchId}`,
+    member: {
+      id: `member-${branchId}`,
+      memberNo: branchId === 'branch-1' ? 1001 : 2002,
+      fullName: branchId === 'branch-1' ? 'عضو الفرع القديم' : 'عضو الفرع الجديد',
+      phone: branchId === 'branch-1' ? '+249911111111' : '+249922222222',
+    },
+    plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+    soldAtBranchId: branchId,
+    startDate: '2026-12-01',
+    endDate: '2026-12-31',
+    status: 'ACTIVE',
+    state: 'ACTIVE',
+    price: '15000.00',
+    currency: 'SDG',
+    remainingSessions: null,
+    frozenDaysUsed: 0,
+    maxFreezeDays: 7,
+    createdAt: '2026-12-01T08:00:00.000Z',
+  });
+
+  await page.route('**/subscriptions**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    requestedBranches.push(branchId);
+    if (branchId === 'branch-1') {
+      await firstResponse;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ items: [registerRow(branchId)], page: 1, pageSize: 50, total: 1 }),
+      });
+      finishFirstResponse();
+      return;
+    }
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ items: [registerRow(branchId)], page: 1, pageSize: 50, total: 1 }),
+    });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect.poll(() => requestedBranches).toContain('branch-1');
+
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect.poll(() => requestedBranches).toContain('branch-2');
+  await expect(page.getByTestId('subscription-register-row-subscription-branch-2')).toBeVisible();
+  await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
+
+  releaseFirstResponse();
+  await firstFinished;
+  await expect(page.getByTestId('subscription-register-row-subscription-branch-2')).toBeVisible();
+  await expect(page.getByText('عضو الفرع القديم')).toHaveCount(0);
+});
+
+test('subscription register table stays inside the viewport on phone and tablet widths', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-subscription-responsive',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  await page.route('**/subscriptions**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        id: 'subscription-responsive',
+        member: { id: 'member-responsive', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+        plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+        soldAtBranchId: 'branch-1',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        status: 'ACTIVE',
+        state: 'ACTIVE',
+        price: '15000.00',
+        currency: 'SDG',
+        remainingSessions: null,
+        frozenDaysUsed: 0,
+        maxFreezeDays: 7,
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    }),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
+
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.locator('table').evaluate((table) => {
+      const scroller = table.parentElement;
+      return {
+        overflowX: getComputedStyle(scroller).overflowX,
+        scrollerWidth: scroller.clientWidth,
+        tableWidth: table.scrollWidth,
+        documentWidth: document.documentElement.scrollWidth,
+        viewportWidth: window.innerWidth,
+      };
+    });
+    expect(dimensions.overflowX).toBe('auto');
+    expect(dimensions.tableWidth).toBeGreaterThan(dimensions.scrollerWidth);
+    expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+  }
+});

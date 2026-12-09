@@ -15,7 +15,7 @@ This document proposes a read-only collection contract. It does not implement a 
 
 ## 2. Product semantics requiring confirmation
 
-**Preferred safe register meaning:** subscriptions belonging to members whose `homeBranchId` is the selected branch. This aligns the workspace with the existing member-management boundary: member search, member profile, and subscription detail access are all authorized through the member's home branch. The subscription's `soldAtBranchId` remains available as a displayed fact, but it is not the authorization boundary for member identity.
+**Selected register meaning for UI-MEM-01:** subscriptions belonging to members whose `homeBranchId` is the selected branch. This aligns the workspace with the existing member-management boundary: member search, member profile, and subscription detail access are all authorized through the member's home branch. The subscription's `soldAtBranchId` remains available as a displayed fact, but it is not the authorization boundary for member identity.
 
 This is deliberately distinct from:
 - the subscription's `soldAtBranchId` (where the sale was recorded);
@@ -53,7 +53,7 @@ Date ranges must reject malformed dates and inverted ranges. Do not promise diac
 - Do not accept arbitrary branch arrays, branch scope overrides, member IDs from the client as authorization, or cross-branch totals.
 - Ensure joined member and plan data belong to the selected subscription; never use client-side filtering as a security boundary.
 - Preserve existing `GET /subscriptions/:id` resource-level not-found behavior for inaccessible records.
-- Add negative tests for a staff member outside the branch, missing permission, unknown/inactive branch (inactive behavior needs product decision), and attempts to broaden scope.
+- Add negative tests for a staff member outside the branch, missing permission, an unknown branch ID, and attempts to broaden scope. Inactive branches remain readable for historical records when the caller retains `member.read` scope; no active-branch gate is added to this read-only endpoint.
 - The endpoint is read-only and must not post ledger entries, create audit mutations, or emit lifecycle outbox events. Whether to record read audit events is a separate existing audit-policy decision.
 
 ## 4.1 Security boundary: member ownership vs sale origin

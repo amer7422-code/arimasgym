@@ -83,17 +83,19 @@ export async function runOutboxWorker(): Promise<void> {
     }
 
     const dispatcher = app.get(OutboxDispatcher);
-    heartbeat = app.get(WorkerHeartbeatService);
-    workerId = `outbox-${hostname()}-${process.pid}-${randomUUID()}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 120);
-    await heartbeat.start(workerId, hostname().slice(0, 255), process.pid);
-    logger.log(`Started worker ${workerId}; consumers: ${eventTypes.join(', ')}`);
+    const heartbeatService = app.get(WorkerHeartbeatService);
+    heartbeat = heartbeatService;
+    const activeWorkerId = `outbox-${hostname()}-${process.pid}-${randomUUID()}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 120);
+    workerId = activeWorkerId;
+    await heartbeatService.start(activeWorkerId, hostname().slice(0, 255), process.pid);
+    logger.log(`Started worker ${activeWorkerId}; consumers: ${eventTypes.join(', ')}`);
 
     while (!stopping) {
       let delayMs = pollIntervalMs;
       try {
-        await heartbeat.pollStarted(workerId);
-        const result = await dispatcher.dispatchOnce(workerId, batchSize, leaseSeconds, concurrency);
-        await heartbeat.pollSucceeded(workerId, result);
+        await heartbeatService.pollStarted(activeWorkerId);
+        const result = await dispatcher.dispatchOnce(activeWorkerId, batchSize, leaseSeconds, concurrency);
+        await heartbeatService.pollSucceeded(activeWorkerId, result);
         consecutiveFailures = 0;
         if (result.claimed > 0) {
           logger.log(`Batch complete: claimed=${result.claimed}, delivered=${result.delivered}, failed=${result.failed}, leaseLost=${result.leaseLost}`);
@@ -101,7 +103,7 @@ export async function runOutboxWorker(): Promise<void> {
       } catch (error) {
         consecutiveFailures += 1;
         try {
-          if (workerId) await heartbeat?.pollFailed(workerId);
+          await heartbeatService.pollFailed(activeWorkerId);
         } catch (heartbeatError) {
           logger.error('Unable to persist worker failure heartbeat', heartbeatError instanceof Error ? heartbeatError.stack : String(heartbeatError));
         }

@@ -29,7 +29,7 @@ undefined
 - UI-10 Reports: React workspace is present in the canonical `/admin/` console.
 - UI-11 Member import: React workspace is present in the canonical `/admin/` console.
 - UI-12 Administration: React workspace is present in the canonical `/admin/` console.
-- All migration PRs remain Draft. No legacy screen has been removed from production. Cutover requires full CI, permission/branch regression, browser coverage and explicit approval.
+- The React migration and canonical `/admin/` cutover were completed through the previously merged UI release and PR #119. PR #141 subsequently delivered grouped navigation. PRs #142 (URL-addressable workspaces) and #143 (shared UI primitives) are open and review-ready with their latest CI runs passing; neither is merged or deployed.
 
 ## Pagination contract
 
@@ -49,15 +49,15 @@ Members, leads, payments, invoices, check-ins, cash sessions and audit logs use 
 ## UI verification
 
 The CI workflow runs:
-1. `node --check admin/app.js`
-2. Playwright Chromium tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal.
-3. Existing backend unit and E2E tests.
+1. Frontend TypeScript typecheck, unit tests and production build.
+2. Backend lint, typecheck, build, unit/integration and E2E tests.
+3. Dashboard Playwright browser tests, including route/navigation and critical operational flows.
 
 Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main includes accessible retryable initial-load errors; PR #72 adds a Playwright regression verifying a 403 load failure can be retried across reception, members, leads, payments, invoices, audit, reports and administration.
 
 ## Known gaps
 
-- The legacy `/admin/` runtime remains plain JavaScript; the new `/admin-v2/` React runtime is in active migration.
+- `/admin/` is the canonical React console; `/admin-v2/` is a compatibility redirect. The legacy plain-JavaScript console was removed by PR #119.
 - Manual invoice issue and credit-note issue remain unavailable because no approved backend write contracts exist. Invoice printing from the immutable invoice detail API is implemented in main; server-generated PDF and date filters remain missing.
 - Payment detail displays active allocations and unallocated balance, with allocation/reversal actions; a separate cash-session allocation reconciliation view remains missing.
 - Branch edit/activate/deactivate controls are implemented; automated browser coverage verifies details, active filtering and reactivation. Multi-assignment staff editing is implemented and covered by Playwright.

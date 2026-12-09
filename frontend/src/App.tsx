@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   BarChart3,
@@ -370,7 +370,7 @@ function DashboardShell() {
     localStorage.setItem('arimas.locale', locale);
   }, [isArabic, locale]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     function syncSectionFromLocation() {
       const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
       const requestedSection = dashboardSectionFromHash(requestedHash);
@@ -404,28 +404,6 @@ function DashboardShell() {
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
   }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
 
-  useEffect(() => {
-    const sectionAccess: Record<DashboardSection, boolean> = {
-      home: true,
-      reception: canOpenReception,
-      members: canOpenMembers,
-      subscriptions: canOpenSubscriptions,
-      leads: canOpenLeads,
-      cash: canOpenCash,
-      invoices: canOpenInvoices,
-      audit: canOpenAudit,
-      reports: canOpenReports,
-      import: canOpenImport,
-      administration: canOpenAdministration,
-    };
-    if (canAccessDashboardSection(activeSection, sectionAccess)) return;
-
-    setActiveSection('home');
-    const homeHash = DASHBOARD_SECTION_HASHES.home;
-    if (window.location.hash !== homeHash) {
-      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);
-    }
-  }, [activeSection, canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
 
   function toggleSidebar() {
     setSidebarCollapsed((current) => {

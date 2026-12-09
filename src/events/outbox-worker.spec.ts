@@ -68,6 +68,26 @@ describe('Outbox worker process lifecycle', () => {
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 
+  it('continues polling after a transient database/dispatch failure', async () => {
+    process.env.OUTBOX_POLL_INTERVAL_MS = '250';
+    const registry = new OutboxHandlerRegistry();
+    registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
+    const dispatcher = {
+      dispatchOnce: jest.fn()
+        .mockRejectedValueOnce(new Error('database unavailable'))
+        .mockImplementationOnce(async () => {
+          process.emit('SIGTERM');
+          return { claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0 };
+        }),
+    } as unknown as OutboxDispatcher;
+    const app = createApp(registry, dispatcher);
+    jest.mocked(NestFactory.createApplicationContext).mockResolvedValue(app as never);
+
+    await expect(runOutboxWorker()).resolves.toBeUndefined();
+    expect(dispatcher.dispatchOnce).toHaveBeenCalledTimes(2);
+    expect(app.close).toHaveBeenCalledTimes(1);
+  });
+
   it('finishes the active dispatch and closes cleanly after SIGTERM without another poll', async () => {
     const registry = new OutboxHandlerRegistry();
     registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });

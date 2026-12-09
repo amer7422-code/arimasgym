@@ -202,7 +202,7 @@ test('member profile deep link is rejected before any profile request without me
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
 
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
-  await expect(page).toHaveURL(/#\$/);
+  await expect(page).toHaveURL(/#\/$/);
   await page.waitForTimeout(150);
   expect(detailRequests).toEqual([]);
 });

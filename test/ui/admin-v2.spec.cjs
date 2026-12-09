@@ -1382,7 +1382,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await page.getByLabel(/النقد المعدود/).fill('1200.00');
   await page.getByLabel('ملاحظة الإغلاق').fill('مطابقة نهاية الوردية');
   await page.getByRole('button', { name: 'إغلاق وجرد الصندوق' }).click();
-  await expect(page.getByRole('status')).toContainText('أُغلقت الجلسة');
+  await expect(page.getByRole('status').filter({ hasText: 'أُغلقت الجلسة' })).toContainText('أُغلقت الجلسة');
   expect(requests.find((item) => item.path === '/cash-sessions/cash-1/close').body).toMatchObject({ countedCash: '1200.00', note: 'مطابقة نهاية الوردية' });
 
   await page.getByRole('button', { name: 'تفاصيل' }).click();

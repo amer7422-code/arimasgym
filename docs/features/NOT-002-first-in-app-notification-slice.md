@@ -194,3 +194,24 @@ The in-app database consumer may be developed and tested without enabling the wo
 **Dependency note:** PR #154 (NOT-001) is a separate sibling proposal based on the EVT-002 foundation. This document does not copy or silently integrate its files; the NOT-001 architecture/data contract must be reviewed alongside this proposal before implementation.
 
 **Disposition:** a narrow first-slice recommendation for owner review. After the product decisions in section 8 are approved, implement the Member-owned in-app persistence/API and consumer in a separate reviewed change set; keep UI-15 and external channels blocked until their own acceptance gates pass.
+
+## 12. Owner approval record — 2026-12-09
+
+The owner explicitly approves the following six product decisions for this first member In-App slice:
+
+1. **Category mutability:** this transactional service notice is not marketing and has no user mute toggle in the first slice. This does not waive applicable statutory rights or future legally required controls.
+2. **Read-all:** provide a repeat-safe read-all operation scoped exclusively to the authenticated member; it changes only `readAt`.
+3. **Archive:** defer archive from this first slice. Do not add `archivedAt` or an archive endpoint to its schema/API.
+4. **Wording:** use the neutral localized meaning “Your subscription was recorded” / “تم تسجيل اشتراكك”. Do not imply payment settlement, invoice issuance or access activation.
+5. **Source navigation:** no clickable subscription link and no `subscriptionId` in user-visible content parameters in this first slice. Reconsider only after the member subscription read API and authorization are verified and separately approved.
+6. **Audience:** create one Member-owned notification for every eligible committed `membership.subscription.sold` event, including a member not yet linked to a User. Only the authenticated linked MEMBER account can read it; later linking reveals the same record and must not create another notice.
+
+The owner also approves the NOT-002 first-slice event, recipient, content-minimization, idempotency, API-security and acceptance-test contracts, subject to the companion NOT-001 baseline.
+
+**Still explicitly not approved / mandatory gates:**
+- No fixed retention duration has been selected. Before production, approve a purpose-based retention schedule for each data class and the category-specific period, plus an auditable erasure/anonymization and lawful-exception workflow.
+- Applicable jurisdictions, controller/processor roles and cross-border processing must be confirmed with counsel before production processing.
+- EVT-002 independent supervision, monitoring/alerts, fault testing, handler timeout/lease safety, dead-letter runbook and explicit production activation remain separate gates.
+- This approval does not authorize Push, WhatsApp, email, staff notifications, a provider, a Render worker, production secrets/settings, or production activation.
+
+**Disposition:** NOT-002 is approved to proceed into a separate, bounded implementation PR for the Member-owned in-app persistence/API and its event consumer, with UI-15 still blocked until the real API and authorization tests pass. Production activation remains prohibited until all applicable retention, legal and EVT-002 gates are closed.

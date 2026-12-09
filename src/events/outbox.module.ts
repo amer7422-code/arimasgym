@@ -4,11 +4,12 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { OutboxDeadLettersController } from './outbox.controller';
 import { OutboxDispatcher } from './outbox.dispatcher';
 import { OutboxHandlerRegistry } from './outbox-handler.registry';
+import { WorkerHeartbeatService } from './worker-heartbeat.service';
 
 @Module({
   imports: [AuditModule, PrismaModule],
   controllers: [OutboxDeadLettersController],
-  providers: [OutboxHandlerRegistry, OutboxDispatcher],
-  exports: [OutboxHandlerRegistry, OutboxDispatcher],
+  providers: [OutboxHandlerRegistry, OutboxDispatcher, WorkerHeartbeatService],
+  exports: [OutboxHandlerRegistry, OutboxDispatcher, WorkerHeartbeatService],
 })
 export class OutboxModule {}

@@ -795,3 +795,25 @@ model ConsumerInbox {
   @@index([eventId], map: "consumer_inbox_event_idx")
   @@map("consumer_inbox")
 }
+
+// Operational heartbeat for a dedicated background process; contains no domain or member data.
+model WorkerHeartbeat {
+  workerId               String    @id @map("worker_id") @db.VarChar(120)
+  host                   String    @db.VarChar(255)
+  processId              Int       @map("process_id")
+  startedAt              DateTime  @map("started_at") @db.Timestamptz(6)
+  lastPollAt             DateTime? @map("last_poll_at") @db.Timestamptz(6)
+  lastSuccessfulPollAt   DateTime? @map("last_successful_poll_at") @db.Timestamptz(6)
+  lastFailureAt          DateTime? @map("last_failure_at") @db.Timestamptz(6)
+  consecutiveFailures    Int       @default(0) @map("consecutive_failures")
+  lastBatchClaimed       Int       @default(0) @map("last_batch_claimed")
+  lastBatchDelivered     Int       @default(0) @map("last_batch_delivered")
+  lastBatchFailed        Int       @default(0) @map("last_batch_failed")
+  lastBatchLeaseLost     Int       @default(0) @map("last_batch_lease_lost")
+  stoppedAt              DateTime? @map("stopped_at") @db.Timestamptz(6)
+  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([lastPollAt])
+  @@index([lastSuccessfulPollAt])
+  @@map("worker_heartbeats")
+}

@@ -1,7 +1,7 @@
 # EVT-002 — Transactional Outbox Foundation
 
-**Status:** Partially implemented; external delivery is not enabled.
-**Last reviewed:** 2026-12-08
+**Status:** Partially implemented; dispatcher contract added, no consumer or external delivery is enabled.
+**Last reviewed:** 2026-12-09
 
 ## Delivered
 
@@ -12,6 +12,7 @@
 - Consumer inbox idempotency primitive; inbox insert and consumer database effects share one transaction.
 - Transactional producers: `identity.staff.created`, `identity.staff.assignments_changed`, `identity.staff.profile_updated`, `organization.branch.created`, `organization.branch.updated`, `organization.branch.hours_updated`, `organization.branch.closure_created`, `organization.branch.closure_deleted`, all three member lifecycle events, `crm.lead.created`, `crm.lead.updated`, `crm.lead.follow_up_recorded`, `crm.lead.converted`, plan create/update/branch-price events, subscription sold/frozen/unfrozen/cancelled, payment collected/refunded, explicit allocation create/reversal, automatic allocation release during credit-note processing, invoice issued, credit note issued, cash session closed, access decision recorded and one batch-level member import event (no per-member welcome events).
 - Payload validation rejects credential and direct-contact/identity fields. Payloads contain IDs and transition metadata only.
+- A provider-neutral handler registry and one-batch dispatcher contract now exist. Claims can be filtered to explicitly registered event types; an empty registry performs no claim, and unsupported schema versions or handler failures follow the retry path. A successful handler acknowledgement is the only path to `DELIVERED`.
 
 ## Guarantees and boundaries
 
@@ -25,9 +26,9 @@
 ## Remaining gates
 
 1. Review other audit-only actions only when a concrete downstream consumer needs an integration contract; do not mirror authentication or administrative audit traffic into the outbox by default.
-2. Implement a supervised PostgreSQL-polling dispatcher process (the outbox table is the queue; Redis/BullMQ is not required) with graceful shutdown, bounded concurrency, per-aggregate ordering, health checks and operational metrics/alerts.
-3. Define provider-independent adapters, timeout semantics and external-side-effect idempotency.
-5. Define retention/cleanup and production runbook.
+2. Implement and operate a supervised PostgreSQL-polling worker process (the outbox table is the queue; Redis/BullMQ is not required) with graceful shutdown, bounded concurrency, per-aggregate ordering, health checks and operational metrics/alerts. The current dispatcher is a callable one-batch service, not a running worker.
+3. Register at least one real consumer and define provider-independent adapters, timeout semantics and external-side-effect idempotency. External adapters must pass the immutable event ID as the provider idempotency key; delivery is at-least-once.
+5. Define retention/cleanup and production runbook. Do not add a Render worker service or activate delivery until a real consumer, its credentials, monitoring and operator runbook are reviewed.
 6. PostgreSQL integration coverage exercises source-transaction rollback, concurrent `SKIP LOCKED` claims, strict aggregate ordering, lease expiry/reclaim with stale-token fencing, retry exhaustion, dead-letter blocking/replay and consumer deduplication. Domain E2E assertions now cover all producer event types in section 6; extend rollback/failure-path coverage when new producers are added.
 
 Until those gates pass, this foundation is not a production notification or automation delivery service.

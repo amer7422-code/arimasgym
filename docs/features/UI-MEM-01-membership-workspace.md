@@ -113,7 +113,7 @@ The API contract is documented in #146 and implemented in #147. The register UI 
 - #146 API contract CI: run #842 succeeded.
 - #147 API implementation CI: run #841 succeeded.
 - #148 UI branch CI: run #848 succeeded.
-- #149 integrated UI + URL routing CI: run #854 succeeded; browser suite reported 59/59 passing.
+- #149 integrated UI + URL routing CI: run #857 succeeded on head `a7da647`; browser suite reported 61/61 passing, including the new late-response branch-switch and phone/tablet overflow checks.
 - These are branch checks, not merge or deployment approvals.
 
 ## 8. Delivery sequence and release gates

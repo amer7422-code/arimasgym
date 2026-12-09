@@ -133,6 +133,7 @@ export default function SubscriptionPlansPage({ isArabic }: Props) {
       await apiRequest('/plans', { method: 'POST', body });
       setNotice(isArabic ? 'تم إنشاء الخطة.' : 'Plan created.');
       formElement.reset();
+      setAccess('HOME_BRANCH');
       await load();
     });
   }
@@ -250,7 +251,7 @@ export default function SubscriptionPlansPage({ isArabic }: Props) {
           <label className="space-y-1 text-sm"><span>{isArabic ? 'عدد الجلسات (اختياري)' : 'Sessions (optional)'}</span><input className="form-control" max="10000" min="1" name="sessions" type="number" /></label>
           <label className="space-y-1 text-sm"><span>{isArabic ? 'السعر الأساسي' : 'Base price'}</span><input className="form-control" inputMode="decimal" name="price" pattern="^\d+(\.\d{1,2})?$" placeholder="1500.00" required /></label>
           <label className="space-y-1 text-sm"><span>{isArabic ? 'العملة' : 'Currency'}</span><input className="form-control" defaultValue={branch?.currency ?? 'SDG'} maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label>
-          <label className="space-y-1 text-sm"><span>{isArabic ? 'ملكية الخطة' : 'Plan ownership'}</span><select className="form-control" defaultValue={auth.isOwner ? '' : (branchId ?? '')} name="branchId" disabled={!auth.isOwner}>{auth.isOwner && <option value="">{isArabic ? 'خطة عامة للمؤسسة' : 'Organization-wide plan'}</option>}{branch && <option value={branch.id}>{branch.name}</option>}</select></label>
+          <label className="space-y-1 text-sm"><span>{isArabic ? 'ملكية الخطة' : 'Plan ownership'}</span><select className="form-control" defaultValue={auth.isOwner ? '' : (branchId ?? '')} name="branchId" disabled={!auth.isOwner}>{auth.isOwner && <option value="">{isArabic ? 'خطة عامة للمؤسسة' : 'Organization-wide plan'}</option>}{branch && <option value={branch.id}>{branch.name}</option>}</select>{!auth.isOwner && <input type="hidden" name="branchId" value={branchId ?? ''} />}</label>
           <label className="space-y-1 text-sm"><span>{isArabic ? 'نطاق الوصول' : 'Access scope'}</span><select className="form-control" name="access" value={access} onChange={(event) => setAccess(event.target.value as Plan['access'])}><option value="HOME_BRANCH">{isArabic ? 'الفرع الأساسي للعضو' : 'Member home branch'}</option>{auth.isOwner && <><option value="SELECTED_BRANCHES">{isArabic ? 'فروع محددة' : 'Selected branches'}</option><option value="ALL_BRANCHES">{isArabic ? 'كل الفروع' : 'All branches'}</option></>}</select></label>
           <label className="space-y-1 text-sm"><span>{isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days'}</span><input className="form-control" defaultValue="30" max="365" min="0" name="maxFreezeDays" type="number" /></label>
           {access === 'SELECTED_BRANCHES' && auth.isOwner && <fieldset className="rounded-lg border border-slate-200 p-3 sm:col-span-2"><legend className="px-1 text-sm font-semibold">{isArabic ? 'الفروع المسموحة' : 'Allowed branches'}</legend><div className="grid gap-2 sm:grid-cols-2">{auth.branches.map((item) => <label className="flex items-center gap-2 text-sm" key={item.id}><input name="allowedBranchIds" type="checkbox" value={item.id} />{item.name}</label>)}</div></fieldset>}

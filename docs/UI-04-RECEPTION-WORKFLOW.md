@@ -1,7 +1,7 @@
 # ARIMAS GYM — UI-04 Reception Workflow Migration
 
 **Work item:** UI-04  
-**Status:** Implemented in isolated React branch; final verification is tracked in PR #96.  
+**Status:** Implemented and merged/deployed (PR #96); subsequently included in the canonical React staff console at `/admin/` by cutover PR #119.  
 **Depends on:** UI-03 React Foundation merged to main (cf9e74897378fb2c42af2e37ae031be06ad4c460).  
 **Workflow:** Reception / Check-in.  
 **Product boundary:** One organization, multiple branches; NestJS remains authoritative.
@@ -57,4 +57,6 @@ The UI does not infer member identity from the typed input or history. It render
 
 ## 6. Cutover boundary
 
-UI-04 makes Reception available at `/admin-v2/` only. It does not redirect `/admin/`, remove legacy files, or change the root route. Continue to use the legacy console for all other operational workflows until each has its own parity, permission, branch-scope, responsive, accessibility, regression and rollback evidence.
+> Historical implementation boundary: when UI-04 was first delivered, Reception was exposed at the then-preview route `/admin-v2/` while the existing `/admin/` console remained unchanged. This described the UI-04 delivery stage, not the current route state.
+
+**Current route status (2026-12-09):** PR #119 subsequently made the React console canonical at `/admin/` and changed `/admin-v2/` into a compatibility redirect. The legacy plain-JavaScript console has been retired. The Reception workflow remains part of the canonical React application; this historical document does not describe a currently separate preview app.

@@ -44,7 +44,7 @@ The API remains authoritative for permission, branch/resource scope, eligibility
 Introduce a dedicated **Memberships** workspace as a navigation-level operational entry point, while retaining the member profile as the canonical place for member-specific actions.
 
 The workspace should initially be a *membership operations register*, not a new independent subscription-management engine:
-1. Present a branch-scoped register of memberships using only a verified existing read API.
+1. Present a branch-scoped register of memberships using only a verified read API. Preferred branch meaning is member ownership (`member.homeBranchId`); `soldAtBranchId` is displayed as sale-origin metadata, not used to widen member visibility.
 2. Allow staff to open the canonical member profile for member-specific lifecycle actions.
 3. Provide a permission-gated link to existing Plans & Pricing administration where `plan.manage` is present.
 4. Keep sell/renew/freeze/unfreeze/cancel actions on the member profile for the first release unless an existing supported list/detail API can prove a safe direct action flow.
@@ -67,8 +67,8 @@ No new menu entry should be added until the workspace has a real data source and
 
 If a verified subscription collection API exists, the screen may contain:
 - Page header: Memberships, active branch context, concise explanation.
-- Search/filter row: only filters supported by the API (e.g. member name/number, state, plan, date range); do not add client-only filters that imply full result coverage.
-- Results table: member identity, plan, start/end dates, state, branch, currency and amount only where returned by the authoritative API.
+- Search/filter row: only filters supported by the API (member name/number, persisted lifecycle status, plan, date range); derived subscription state may be displayed but is not a filter in v1 unless server-side semantics are separately approved. Do not add client-only filters that imply full result coverage.
+- Results table: member identity, plan, start/end dates, derived state, member home branch, sale-origin branch, currency and amount only where returned by the authoritative API. Do not imply that sale-origin branch controls member visibility.
 - Row action: open canonical member profile; no direct mutation in the register for v1.
 - Standard loading, empty, error and retry states using UI-DS-01 primitives.
 - Clear branch context and responsive mobile/tablet layout.

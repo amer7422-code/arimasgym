@@ -2276,7 +2276,7 @@ test('subscription register is permission-gated and reads the member-owned branc
   await page.goto('/admin/#/subscriptions');
   await expect(page).toHaveURL(/\/admin\/#\/subscriptions$/);
   await expect(page.getByRole('heading', { name: 'سجل الاشتراكات' })).toBeVisible();
-  await expect.poll(() => requests.length).toBeGreaterThan(3);
+  await expect.poll(() => requests.at(-1)?.page).toBe('2');
 });
 
 test('subscription register navigation is hidden without member.read', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import {
   Activity,
   BarChart3,
@@ -370,7 +370,7 @@ function DashboardShell() {
     localStorage.setItem('arimas.locale', locale);
   }, [isArabic, locale]);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     function syncSectionFromLocation() {
       const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
       const requestedSection = dashboardSectionFromHash(requestedHash);

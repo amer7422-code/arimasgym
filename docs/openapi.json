@@ -9376,6 +9376,16 @@
               }
             }
           },
+          "400": {
+            "description": "Invalid notification UUID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Missing or invalid MEMBER token",
             "content": {

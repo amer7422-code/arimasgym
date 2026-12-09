@@ -217,7 +217,7 @@ export default function CashPage({ isArabic }: Props) {
       <PageHeader
         eyebrow="FINANCE"
         title={t.title}
-        description={\`${branch?.name ?? ''} · ${branch?.currency ?? ''}\`}
+        description={(branch?.name ?? '') + ' · ' + (branch?.currency ?? '')}
         actions={<button className="secondary-button" disabled={loading || busy} onClick={() => void load(paymentPage, sessionPage)} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
       />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(paymentPage, sessionPage)} type="button">{t.retry}</button>} />}

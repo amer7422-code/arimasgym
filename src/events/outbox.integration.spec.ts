@@ -130,6 +130,52 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(handlerCalls).toBe(1);
   });
 
+  it('rolls back the inbox marker when a consumer database effect fails, then permits retry', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-rollback-consumer';
+
+    await expect(outbox.processOnce(consumerName, event.id, async () => {
+      throw new Error('notification insert failed');
+    })).rejects.toThrow('notification insert failed');
+
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(0);
+
+    await expect(outbox.processOnce(consumerName, event.id, async () => 'retried'))
+      .resolves.toEqual({ duplicate: false, result: 'retried' });
+
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(1);
+  });
+
+  it('serializes concurrent processing of the same consumer and event to one handler execution', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-concurrent-consumer';
+    let handlerCalls = 0;
+
+    const handler = async () => {
+      handlerCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return 'processed';
+    };
+
+    const results = await Promise.all([
+      outbox.processOnce(consumerName, event.id, handler),
+      outbox.processOnce(consumerName, event.id, handler),
+    ]);
+
+    expect(handlerCalls).toBe(1);
+    expect(results.filter((result) => result.duplicate)).toHaveLength(1);
+    expect(results.filter((result) => !result.duplicate)).toEqual([
+      { duplicate: false, result: 'processed' },
+    ]);
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(1);
+  });
+
   it('rolls back an appended event with its source transaction', async () => {
     const aggregateId = randomUUID();
     aggregateIds.push(aggregateId);

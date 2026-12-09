@@ -30,7 +30,7 @@ const member = {
   createdAt: '2026-12-01T10:00:00.000Z',
 };
 
-async function signInToDeepLink(page, permissions) {
+async function signInToDeepLink(page, permissions, auditHandler) {
   await page.route('**/auth/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/staff/login') {
@@ -79,6 +79,7 @@ async function signInToDeepLink(page, permissions) {
     contentType: 'application/json',
     body: JSON.stringify(member),
   }));
+  if (auditHandler) await page.route('**/audit-logs**', auditHandler);
 
   await page.goto('/admin/#/members/member-1');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
@@ -88,10 +89,8 @@ async function signInToDeepLink(page, permissions) {
 }
 
 test('direct member deep link loads only that member activity when audit.read is granted', async ({ page }) => {
-  await signInToDeepLink(page, ['member.read', 'audit.read']);
-
   const requests = [];
-  await page.route('**/audit-logs**', async (route) => {
+  await signInToDeepLink(page, ['member.read', 'audit.read'], async (route) => {
     const url = new URL(route.request().url());
     requests.push({
       method: route.request().method(),
@@ -133,10 +132,8 @@ test('direct member deep link loads only that member activity when audit.read is
 });
 
 test('direct member deep link does not request audit data without audit.read', async ({ page }) => {
-  await signInToDeepLink(page, ['member.read']);
-
   const requests = [];
-  await page.route('**/audit-logs**', async (route) => {
+  await signInToDeepLink(page, ['member.read'], async (route) => {
     requests.push(route.request().url());
     return route.fulfill({
       status: 403,
@@ -146,6 +143,5 @@ test('direct member deep link does not request audit data without audit.read', a
   });
 
   await expect(page.getByRole('heading', { name: 'سجل نشاط العضو' })).toHaveCount(0);
-  await page.waitForTimeout(150);
   expect(requests).toEqual([]);
 });

@@ -1,7 +1,7 @@
 # UI-MEM-01 — Membership Workspace Specification
 
 **Work item:** UI-MEM-01  
-**Status:** Implementation evidence and acceptance record; related code remains in open PRs #147–#149  
+**Status:** Implementation evidence and acceptance record; subscription register runtime is in PR #149 and plans/pricing workspace is in PR #150  
 **Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c`  
 **Date:** 2026-12-09  
 **Depends on:** UI-IA-02 URL-addressable workspaces (#142) for canonical deep links. UI-DS-01 (#143) is a design-system alignment opportunity, not a data/API dependency.  
@@ -23,7 +23,7 @@ This is a discoverability and workflow-organization gap, not evidence that the u
 - It loads branch-scoped member lists using `GET /members?branchId=&page=&pageSize=&q=`, and the selected member using `GET /members/:id`.
 - The member profile composes `SubscriptionsPanel`, `PaymentsPanel` and `MemberActivityTimeline`.
 - `SubscriptionsPanel` loads sellable plans for the active branch and supports subscription sale/renewal, freeze, unfreeze and cancel.
-- `AdministrationPage` owns plan create/update and branch-price management. Do not copy that state into a second plan editor.
+- The plans/pricing workspace is being separated from `AdministrationPage` in UI-MEM-02 (PR #150), using the same existing plan APIs. Do not copy plan state into a second editor.
 - The first register release is read-only. `MembersPage` currently selects a member locally and has no member-ID deep-link contract; therefore the register does not claim to open a selected member profile directly. Staff can use the existing Members workspace and its search to reach the canonical profile. A member deep link is a separate navigation enhancement.
 
 ### 2.2 API ownership and permission gates
@@ -32,8 +32,8 @@ This is a discoverability and workflow-organization gap, not evidence that the u
 |---|---|---|---|
 | Read register | `GET /subscriptions?branchId=&page=&pageSize=&q=&status=&planId=&date ranges` | `member.read` | Implemented in #147; read-only; rows scoped by member home branch |
 | Read plans for branch | `GET /plans?branchId=` | Authenticated staff; branch scope enforced by service | Inactive plans are not included by default |
-| Create/update plan | `POST /plans`, `PATCH /plans/:id` | `plan.manage` | Plan catalogue remains in Administration |
-| Set/remove branch price | `PUT /plans/:id/branch-prices/:branchId`, `DELETE /plans/:id/branch-prices/:branchId` | `plan.manage` | Branch and currency constraints remain server-owned |
+| Create/update plan | `POST /plans`, `PATCH /plans/:id` | `plan.manage` | Dedicated Membership → Plans & pricing workspace in UI-MEM-02 (PR #150); Administration remains for branches and staff |
+| Set/remove branch price | `PUT /plans/:id/branch-prices/:branchId`, `DELETE /plans/:id/branch-prices/:branchId` | `plan.manage` | Dedicated UI-MEM-02 workspace; branch and currency constraints remain server-owned |
 | Sell/renew subscription | `POST /subscriptions` | `subscription.sell` | Idempotent; preserve stable `Idempotency-Key` behavior |
 | Read subscription | `GET /subscriptions/:id` | `member.read` | Resource visibility remains server-owned |
 | Freeze/unfreeze | `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze` | `subscription.freeze` | Freeze reason is optional |
@@ -52,7 +52,7 @@ The first release is a read-only, server-paginated register, not a new subscript
 4. Do not invent bulk operations, renewal queues, KPIs, arrears totals, forecasts, or client-side full-register filtering.
 5. Do not add a member profile deep link until the shared route contract supports selecting a member by ID.
 
-The API contract is documented in #146 and implemented in #147. The register UI is implemented in #148 and integrated with URL-addressable workspaces in #149. These PRs remain separate review/merge gates; references here do not imply they are already part of `main`.
+The API contract is documented in #146 and its implementation and register UI are integrated in #149. UI-MEM-02 adds the separate plan/pricing workspace in #150. These are distinct review units; #150 is stacked on #149 and none of these references imply the changes are already part of `main`.
 
 ## 4. Navigation and route
 
@@ -120,8 +120,9 @@ The API contract is documented in #146 and implemented in #147. The register UI 
 
 1. Review the documentation records (#145 and #146) and the consolidated runtime integration (#149) as separate review units.
 2. Merge #149 as the single runtime integration after its review and required checks; its branch already contains the URL-routing, API and React register changes from source PRs #142, #147 and #148. Do not merge those source PRs separately into `main`.
-3. Reconcile the UI shared-primitives PR (#143) separately; do not silently mix unrelated UI changes into the membership release.
-4. Deploy separately only after explicit release approval.
+3. Rebase/retarget #150 after #149 is integrated, then merge the Plans & pricing workspace only after its refreshed main-based checks pass.
+4. Reconcile the UI shared-primitives PR (#143) separately; do not silently mix unrelated UI changes into the membership release.
+5. Deploy separately only after explicit release approval.
 
 ## 9. Explicit non-goals
 

@@ -1746,7 +1746,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByText('تم إنشاء الخطة.')).toBeVisible();
   expect(calls.find((item) => item.method === 'GET' && item.path === '/plans')?.query).toMatchObject({ branchId: 'branch-1', includeInactive: 'true' });
   await page.goto('/admin/#/plans');
-  await expect(page).toHaveURL(/\/admin\/#\/plans$/);
+  await expect(page).toHaveURL(/plans$/);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();

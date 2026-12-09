@@ -64,6 +64,8 @@ The owner approves durable-by-default behavior: reading, archiving or unlinking 
 
 For processing within or otherwise subject to Egyptian law, assess Law No. 151 of 2020 and its Executive Regulations issued by Decree No. 816 of 2025, including purpose-specific retention, data-subject rights, controller/processor obligations and cross-border processing/transfer requirements. This is a privacy-by-design baseline, not a legal-compliance certification. Confirm applicable jurisdictions with counsel before production processing.
 
+Where a specific legal obligation requires retaining data after the original purpose ends, retain only the minimum legally required material in a restricted form that does not identify the data subject where the law requires this, record the exception in a secured retention register, and erase it when that legal basis ends.
+
 ## 5. Message classes and priority
 
 Separate business urgency from channel priority:

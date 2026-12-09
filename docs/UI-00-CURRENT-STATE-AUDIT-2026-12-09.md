@@ -20,7 +20,7 @@
 
 - PR #141 (UI-IA-01) is merged to `main` at `d2a983b697b856258085cda7325f71b6ee9ece4c`; Render reported the resulting deployment `live` and the NestJS application started successfully. This confirms service startup, not a separately verified HTTP readiness probe.
 - PR #142 (UI-IA-02) remains open and review-ready; CI run #802 passed all 24 checks on head `ddd4375584ae61d5e709418c019c6ae7c01ec969`. It is not merged or deployed.
-- PR #143 (UI-DS-01) remains Draft on head `d687482cf1fcfc3b12f9f18802c376fd3ef06a9f`; CI run #807 is in progress. The install, dependency audits, typechecks, frontend tests/build, Prisma validation/migration checks, lint, OpenAPI authorization checks, backend build and unit/PostgreSQL integration tests have passed; E2E and browser checks are still pending/running. It is not ready for review until the complete latest-head workflow passes.
+- PR #143 (UI-DS-01) is Ready for review on head `d687482cf1fcfc3b12f9f18802c376fd3ef06a9f`; CI run #807 passed all 28 steps, including E2E and dashboard browser tests. It remains unmerged and undeployed.
 - PR #140 is a documentation-only reconciliation and must be reviewed against the current mainline plus the open #142/#143 state. None of #140, #142 or #143 is merged by this audit update.
 
 ## 2. Current runtime and application shell

@@ -68,7 +68,7 @@ describe('OutboxService lease fencing', () => {
   it('moves unsupported schema events directly to dead letter without retry scheduling', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const service = new OutboxService({ outboxEvent: { updateMany } } as unknown as PrismaService, audit);
-    await expect(service.markDeadLetter('event-id', 'worker:lease-token', 'UNSUPPORTED_SCHEMA_VERSION')).resolves.toBe(true);
+    await expect(service.markDeadLetter('event-id', 'worker:lease-token')).resolves.toBe(true);
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id: 'event-id', status: 'PROCESSING', lockedBy: 'worker:lease-token' }),
       data: expect.objectContaining({ status: 'DEAD_LETTER', lastError: 'UnsupportedSchemaVersion: manual review required' }),
@@ -78,7 +78,7 @@ describe('OutboxService lease fencing', () => {
   it('does not dead-letter an event after its lease is stale', async () => {
     const updateMany = jest.fn().mockResolvedValue({ count: 0 });
     const service = new OutboxService({ outboxEvent: { updateMany } } as unknown as PrismaService, audit);
-    await expect(service.markDeadLetter('event-id', 'stale:lease', 'UNSUPPORTED_SCHEMA_VERSION')).resolves.toBe(false);
+    await expect(service.markDeadLetter('event-id', 'stale:lease')).resolves.toBe(false);
     expect(updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ leaseExpiresAt: expect.objectContaining({ gt: expect.any(Date) }) }),
     }));

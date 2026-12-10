@@ -344,6 +344,7 @@ model MemberNotification {
   sourceEventId String   @map("source_event_id") @db.Uuid
   category      String   @db.VarChar(32)
   contentKey    String   @map("content_key") @db.VarChar(120)
+  // Nullable event-time branch context; scalar by design, not a lifecycle FK.
   branchId      String?  @map("branch_id") @db.Uuid
   createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   readAt        DateTime? @map("read_at") @db.Timestamptz(6)

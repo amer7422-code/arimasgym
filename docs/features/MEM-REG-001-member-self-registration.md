@@ -45,7 +45,7 @@ reception resets it (to the last six digits again, with S2 applying) until OTP o
 | Field | Rule |
 |---|---|
 | Full name | Required; at least three name parts; letters only (Arabic or Latin); 2–40 characters per part |
-| Date of birth | Required; minimum age is an open decision (D3) |
+| Date of birth | Required; checked against the age rules of the chosen plan (D3) |
 | Phone | Required; E.164; allowed country codes are an open decision (D4) |
 | Branch | Required; active branches only |
 | Plan | Required; plans sold at that branch, with the branch price and currency |
@@ -54,8 +54,8 @@ reception resets it (to the last six digits again, with S2 applying) until OTP o
 | Terms | Required checkbox; the app shows the current terms version; the server stores version, time, IP and app version |
 
 The app shows the gym's bank account (holder name and number, with a copy button) for the chosen branch. The account
-details come from a setting that only OWNER can change; every change is audited, because a changed account number
-diverts members' money.
+details are set by the gym manager or anyone whose role holds the new `payment_settings.manage` permission (D5).
+Every change is audited and the owner is notified, because a changed account number diverts members' money.
 
 After submission the server answers the same way whether or not the phone already belongs to a member, so the form
 cannot be used to find out who is a member. The app receives a request reference and a private status token, stored
@@ -73,8 +73,8 @@ on the device, to show «قيد المراجعة» / «مقبول» / «مرفو
   the existing subscription and finance services, with ledger entries, audit and the existing
   `membership.subscription.sold` event. No second path for money.
 - **Reject:** reason required (for example: transfer not received, wrong amount, unreadable notice).
-- Permission: new `registration.review`; approval also needs the existing permissions for selling a subscription and
-  collecting a payment at that branch.
+- Permission: new `registration.review`, given to roles in the administration screen (D8); approval also needs the
+  existing permissions for selling a subscription and collecting a payment at that branch.
 
 ## Data (proposal)
 
@@ -82,7 +82,9 @@ on the device, to show «قيد المراجعة» / «مقبول» / «مرفو
   submission, terms version and acceptance time, client IP and app version, receipt file key, type, size and SHA-256,
   reviewer, review time, decision reason, resulting member id. One additive migration.
 - `terms_versions`: version, Arabic and English text, published time and publisher.
-- Bank account per branch: holder name and account number, OWNER-only, audited.
+- Bank account per branch: holder name and account number, changed only with `payment_settings.manage`, audited.
+- Plan eligibility: optional minimum and maximum age, and whether a guardian is required, on each plan (D3). The
+  server enforces them at registration and at every sale.
 - `members.app_password_hash`, `members.app_password_must_change`, failed-attempt counter and lock time (S1–S3).
 
 ## File storage (blocking decision D1)
@@ -103,18 +105,26 @@ The request holds a name, date of birth, phone number and a payment notice that 
 Proposed retention: notices of rejected requests deleted after 90 days; approved notices kept with the payment record
 for as long as financial records are kept. The terms and privacy text must come from the owner.
 
-## Open decisions
+## Decisions
+
+Decided by the owner on 2026-12-10 (07:01):
+
+| ID | Decision | Ruling |
+|---|---|---|
+| D2 | S2 forced password change at first sign-in | **Yes** |
+| D3 | Minimum age and minors | **Per plan:** each plan type carries its own age eligibility, set through plans and permissions |
+| D5 | Who sets the bank account | **The gym manager or anyone whose role holds the permission** |
+| D6 | Terms text | **Gym rules draft v1.0 prepared as a designed PDF (2026-12-10); waiting for owner review** |
+| D8 | Who approves registration requests | **Anyone whose role holds the permission** |
+
+Still open:
 
 | ID | Decision | Recommendation |
 |---|---|---|
-| D1 | Where payment notices are stored | An S3-compatible private bucket |
-| D2 | S2 forced password change at first sign-in | Yes |
-| D3 | Minimum age, and whether minors may register | Follow the gym's rules; minors need a guardian |
+| D1 | Where payment notices are stored | Cloudflare R2 (S3-compatible, private bucket) |
 | D4 | Allowed phone country codes | Those of the countries where the branches are |
-| D5 | One bank account for all branches, or one per branch | Per branch, with a default |
-| D6 | Terms and privacy text | Owner provides |
 | D7 | Retention of rejected notices | 90 days |
-| D8 | Who approves (reception, branch manager or both) | Branch manager, or reception with payment permission |
+| D9 | One bank account for all branches, or one per branch | Per branch, with a default |
 
 ## Dependencies and order
 

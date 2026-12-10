@@ -153,6 +153,27 @@ describe('member notifications (e2e)', () => {
       .expect(({ body }) => expect(body).toEqual({ count: 1 }));
   });
 
+  it('rejects member tokens immediately when the Member or linked User is disabled', async () => {
+    const user = await prisma.user.create({
+      data: { phone: '+155500000105', fullName: 'Status Test Member' },
+    });
+    const member = await prisma.member.create({
+      data: { userId: user.id, homeBranchId: branchId, fullName: 'Status Test Member', phone: '+155500000105' },
+    });
+    const token = (await app.get(TokensService).issueForNewLogin(user.id, 'MEMBER')).accessToken;
+
+    await http().get('/member/notifications').set('Authorization', 'Bearer ' + token).expect(200);
+
+    await prisma.member.update({ where: { id: member.id }, data: { status: 'INACTIVE' } });
+    await http().get('/member/notifications').set('Authorization', 'Bearer ' + token).expect(401);
+
+    await prisma.member.update({ where: { id: member.id }, data: { status: 'ACTIVE' } });
+    await http().get('/member/notifications').set('Authorization', 'Bearer ' + token).expect(200);
+
+    await prisma.user.update({ where: { id: user.id }, data: { status: 'DISABLED' } });
+    await http().get('/member/notifications').set('Authorization', 'Bearer ' + token).expect(401);
+  });
+
   it('creates one durable notice for a Member without a linked User when the sale event is dispatched', async () => {
     const member = await prisma.member.create({
       data: { homeBranchId: branchId, fullName: 'Unlinked Member', phone: '+155500000104' },

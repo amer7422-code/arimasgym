@@ -46,7 +46,7 @@ reception resets it (to the last six digits again, with S2 applying) until OTP o
 |---|---|
 | Full name | Required; at least three name parts; letters only (Arabic or Latin); 2–40 characters per part |
 | Date of birth | Required; checked against the age rules of the chosen plan (D3) |
-| Phone | Required; E.164; allowed country codes are an open decision (D4) |
+| Phone | Required; E.164; country codes of the countries where the branches are (D4) |
 | Branch | Required; active branches only |
 | Plan | Required; plans sold at that branch, with the branch price and currency |
 | Transfer reference | Optional; the number printed on the bank notice |
@@ -54,7 +54,7 @@ reception resets it (to the last six digits again, with S2 applying) until OTP o
 | Terms | Required checkbox; the app shows the current terms version; the server stores version, time, IP and app version |
 
 The app shows the gym's bank account (holder name and number, with a copy button) for the chosen branch. The account
-details are set by the gym manager or anyone whose role holds the new `payment_settings.manage` permission (D5).
+details are set by the owner or anyone whose role holds the new `payment_settings.manage` permission (D5).
 Every change is audited and the owner is notified, because a changed account number diverts members' money.
 
 After submission the server answers the same way whether or not the phone already belongs to a member, so the form
@@ -87,12 +87,24 @@ on the device, to show «قيد المراجعة» / «مقبول» / «مرفو
   server enforces them at registration and at every sale.
 - `members.app_password_hash`, `members.app_password_must_change`, failed-attempt counter and lock time (S1–S3).
 
-## File storage (blocking decision D1)
+## File storage (D1: Cloud Storage for Firebase)
 
-The project has no file storage today, and Render's disk is wiped on every deploy. Payment notices need a private
-bucket that only the API can read. Options: an S3-compatible service (for example Cloudflare R2 or AWS S3), or
-Firebase Storage in the existing `arimasgym` project. Files are stored under random keys, served only through an
-authorised API call, and never under a public URL.
+The project has no file storage today, and Render's disk is wiped on every deploy. The owner chose Cloud Storage for
+Firebase in the existing `arimasgym` project.
+
+- **Prerequisite (owner):** Cloud Storage for Firebase requires the project to be on the pay-as-you-go Blaze plan,
+  linked to a Cloud Billing account; no-cost usage still applies. The default bucket is
+  `arimasgym.firebasestorage.app`. Its location is chosen once when it is created; the Google Cloud "Always Free"
+  tier covers buckets in US-CENTRAL1, US-EAST1 and US-WEST1.
+- **Upload path:** the member app sends the notice to the NestJS API. The API checks it and writes it to the bucket
+  with `firebase-admin` and a service account, under `registration-receipts/{requestId}/{random}.{ext}`. The app
+  never talks to Storage directly, because members do not sign in with Firebase yet.
+- **Security rules:** `storage.rules` denies every client read and write; only the server's service account reaches
+  the files. Deployed with `npx -y firebase-tools@latest deploy --only storage`.
+- **Viewing:** staff see a notice only through an API call that checks `registration.review` and the branch; the API
+  streams the file or returns a signed URL that expires within 5 minutes. No public URLs.
+- **Credentials:** the owner stores the service account key as a Render secret; never in the repository or in chat.
+- **Retention:** notices of rejected requests are deleted 90 days after rejection by a scheduled job (D7).
 
 ## Abuse controls on the public form
 
@@ -113,18 +125,20 @@ Decided by the owner on 2026-12-10 (07:01):
 |---|---|---|
 | D2 | S2 forced password change at first sign-in | **Yes** |
 | D3 | Minimum age and minors | **Per plan:** each plan type carries its own age eligibility, set through plans and permissions |
-| D5 | Who sets the bank account | **The gym manager or anyone whose role holds the permission** |
+| D5 | Who sets the bank account | **The owner or anyone whose role holds the permission** (restated 07:10) |
 | D6 | Terms text | **Gym rules draft v1.0 prepared as a designed PDF (2026-12-10); waiting for owner review** |
 | D8 | Who approves registration requests | **Anyone whose role holds the permission** |
 
-Still open:
+Decided by the owner on 2026-12-10 (07:10):
 
-| ID | Decision | Recommendation |
+| ID | Decision | Ruling |
 |---|---|---|
-| D1 | Where payment notices are stored | Cloudflare R2 (S3-compatible, private bucket) |
-| D4 | Allowed phone country codes | Those of the countries where the branches are |
-| D7 | Retention of rejected notices | 90 days |
-| D9 | One bank account for all branches, or one per branch | Per branch, with a default |
+| D1 | Where payment notices are stored | **Cloud Storage for Firebase** (see File storage) |
+| D4 | Allowed phone country codes | **Those of the countries where the branches are** |
+| D7 | Retention of rejected notices | **90 days** |
+
+Design choice, open to change: D9 one default bank account, with an optional account per branch that overrides it.
+With only the default filled in, every branch shows the same account.
 
 ## Dependencies and order
 

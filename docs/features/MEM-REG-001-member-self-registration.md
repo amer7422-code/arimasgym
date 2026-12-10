@@ -1,0 +1,129 @@
+# MEM-REG-001 — Member self-registration and temporary app sign-in
+
+**Status:** Draft spec. No code. Waiting for owner approval at G0 (scope) and G3 (security, privacy, money).
+**Last reviewed:** 2026-12-10
+
+## Owner decisions (2026-12-10, recorded as given)
+
+1. Member app sign-in for now: the phone number registered in the system, and a password equal to the **last six
+   digits of that phone number**. Phone OTP and Firebase Authentication (FB-001) are to be added later.
+2. Members can register from the app: full three-part name (required), date of birth, phone number, read and accept
+   the terms and conditions, upload a photo of the bank-transfer notice.
+3. The gym's bank account number is shown in the app with a copy button, together with the account holder name.
+4. Each submission appears in the staff dashboard under a new sidebar item, «طلبات التسجيل» (registration requests),
+   with its details.
+
+## Accepted risk (decision 1)
+
+Stated to the owner before the decision (2026-12-10, 06:45–06:52):
+
+- The password can be derived from the user name. Anyone who knows a member's phone number can sign in as that
+  member, see their data and show their QR entry pass at the door.
+- Forcing a password change at first sign-in does not remove this: whoever signs in first sets the password and can
+  lock the real member out.
+
+The owner adopted decision 1 after this explanation. The safeguards below keep the decision and limit the damage.
+
+## Safeguards (proposed, G3)
+
+| ID | Safeguard | Why |
+|---|---|---|
+| S1 | **The member password is stored apart from the staff password** (`members.app_password_hash`, not `users.password_hash`). Member tokens carry the member audience only. | Staff and members share one `users` row per phone. Without S1, a staff member who is also a gym member would get a password equal to the last six digits of their phone, and anyone knowing that phone could open the staff console. **This one is not optional.** |
+| S2 | Force a password change at the first app sign-in (minimum 8 characters, not the phone digits). | Shrinks the window to the time between approval and the member's first sign-in. |
+| S3 | Lock the member account for 15 minutes after 5 failed sign-ins, on top of the existing IP throttle. | Stops guessing across many phone numbers. |
+| S4 | One active app device per member: a new sign-in ends the other member sessions. The app shows the last sign-in time. | A member who is pushed out notices and can go to reception. |
+| S5 | The QR entry pass is shown only after S2 is done. | Someone signing in with the derived password before the member cannot enter the gym with it. |
+| S6 | Audit events for sign-in success and failure, password change, lockout and reset at reception. | Investigations. |
+
+Password change from the app: current password plus new password; it ends the other sessions. Forgotten password:
+reception resets it (to the last six digits again, with S2 applying) until OTP or Firebase allows self-service reset.
+
+## Registration flow
+
+### In the member app (public, no sign-in)
+
+| Field | Rule |
+|---|---|
+| Full name | Required; at least three name parts; letters only (Arabic or Latin); 2–40 characters per part |
+| Date of birth | Required; minimum age is an open decision (D3) |
+| Phone | Required; E.164; allowed country codes are an open decision (D4) |
+| Branch | Required; active branches only |
+| Plan | Required; plans sold at that branch, with the branch price and currency |
+| Transfer reference | Optional; the number printed on the bank notice |
+| Payment notice | Required; JPEG, PNG or PDF; at most 5 MB; type checked from the file content, not the name |
+| Terms | Required checkbox; the app shows the current terms version; the server stores version, time, IP and app version |
+
+The app shows the gym's bank account (holder name and number, with a copy button) for the chosen branch. The account
+details come from a setting that only OWNER can change; every change is audited, because a changed account number
+diverts members' money.
+
+After submission the server answers the same way whether or not the phone already belongs to a member, so the form
+cannot be used to find out who is a member. The app receives a request reference and a private status token, stored
+on the device, to show «قيد المراجعة» / «مقبول» / «مرفوض» later. No SMS is sent.
+
+### In the dashboard
+
+- Sidebar item «طلبات التسجيل» with the number of pending requests, under the members group.
+- List: date, name, phone, branch, plan, amount, status; filters by status and branch. Branch-scoped like every
+  other screen.
+- Detail: all fields, the payment notice (shown through the API to authorised staff only; never a public link), a
+  warning when the phone or name matches an existing member.
+- **Approve:** staff confirm that the transfer reached the gym's account. In one transaction the server then creates
+  the member (or links the existing one), sells the subscription and records the payment as a bank transfer through
+  the existing subscription and finance services, with ledger entries, audit and the existing
+  `membership.subscription.sold` event. No second path for money.
+- **Reject:** reason required (for example: transfer not received, wrong amount, unreadable notice).
+- Permission: new `registration.review`; approval also needs the existing permissions for selling a subscription and
+  collecting a payment at that branch.
+
+## Data (proposal)
+
+- `registration_requests`: status (`PENDING`, `APPROVED`, `REJECTED`), the fields above, quoted price and currency at
+  submission, terms version and acceptance time, client IP and app version, receipt file key, type, size and SHA-256,
+  reviewer, review time, decision reason, resulting member id. One additive migration.
+- `terms_versions`: version, Arabic and English text, published time and publisher.
+- Bank account per branch: holder name and account number, OWNER-only, audited.
+- `members.app_password_hash`, `members.app_password_must_change`, failed-attempt counter and lock time (S1–S3).
+
+## File storage (blocking decision D1)
+
+The project has no file storage today, and Render's disk is wiped on every deploy. Payment notices need a private
+bucket that only the API can read. Options: an S3-compatible service (for example Cloudflare R2 or AWS S3), or
+Firebase Storage in the existing `arimasgym` project. Files are stored under random keys, served only through an
+authorised API call, and never under a public URL.
+
+## Abuse controls on the public form
+
+Rate limits per IP (5 per hour) and per phone (3 per day); file type checked by content; image metadata removed;
+size limit; no request is created without all required fields; free-text fields have length limits.
+
+## Privacy
+
+The request holds a name, date of birth, phone number and a payment notice that can show the payer's bank details.
+Proposed retention: notices of rejected requests deleted after 90 days; approved notices kept with the payment record
+for as long as financial records are kept. The terms and privacy text must come from the owner.
+
+## Open decisions
+
+| ID | Decision | Recommendation |
+|---|---|---|
+| D1 | Where payment notices are stored | An S3-compatible private bucket |
+| D2 | S2 forced password change at first sign-in | Yes |
+| D3 | Minimum age, and whether minors may register | Follow the gym's rules; minors need a guardian |
+| D4 | Allowed phone country codes | Those of the countries where the branches are |
+| D5 | One bank account for all branches, or one per branch | Per branch, with a default |
+| D6 | Terms and privacy text | Owner provides |
+| D7 | Retention of rejected notices | 90 days |
+| D8 | Who approves (reception, branch manager or both) | Branch manager, or reception with payment permission |
+
+## Dependencies and order
+
+1. The member app does not exist yet; its technology needs confirming (Flutter was chosen on 2026-12-02 for the
+   platform project).
+2. CI is blocked by GitHub billing, and merging and deploying are frozen until the owner approves.
+3. Build order after approval: storage and settings, then the registration API and dashboard screen, then member
+   sign-in with S1–S6, then the member app screens.
+
+## Out of scope
+
+Online payment gateways, phone OTP, Firebase sign-in, push notifications, SMS or WhatsApp to the applicant.

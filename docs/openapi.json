@@ -9274,7 +9274,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
       }
     },
     "/member/notifications/unread-count": {
@@ -9308,7 +9313,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
       }
     },
     "/member/notifications/read-all": {
@@ -9342,7 +9352,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
       }
     },
     "/member/notifications/{id}/read": {
@@ -9406,7 +9421,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "MemberBearer": []
+          }
+        ]
       }
     }
   },

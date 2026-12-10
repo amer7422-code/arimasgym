@@ -130,6 +130,85 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(handlerCalls).toBe(1);
   });
 
+  it('rolls back the inbox marker and consumer database effect on failure, then permits retry', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-rollback-consumer';
+    const sideEffectAggregateId = randomUUID();
+    aggregateIds.push(sideEffectAggregateId);
+
+    await expect(outbox.processOnce(consumerName, event.id, async (tx) => {
+      await tx.outboxEvent.create({
+        data: {
+          id: randomUUID(),
+          eventType: 'test.consumer_effect.created',
+          schemaVersion: 1,
+          occurredAt: new Date(),
+          aggregateType: 'test_consumer_effect',
+          aggregateId: sideEffectAggregateId,
+          aggregateVersion: 1,
+          payload: { aggregateId: sideEffectAggregateId },
+        },
+      });
+      throw new Error('consumer database effect failed');
+    })).rejects.toThrow('consumer database effect failed');
+
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(0);
+    await expect(prisma.outboxEvent.count({
+      where: { aggregateId: sideEffectAggregateId },
+    })).resolves.toBe(0);
+
+    await expect(outbox.processOnce(consumerName, event.id, async (tx) => {
+      await tx.outboxEvent.create({
+        data: {
+          id: randomUUID(),
+          eventType: 'test.consumer_effect.created',
+          schemaVersion: 1,
+          occurredAt: new Date(),
+          aggregateType: 'test_consumer_effect',
+          aggregateId: sideEffectAggregateId,
+          aggregateVersion: 1,
+          payload: { aggregateId: sideEffectAggregateId },
+        },
+      });
+      return 'retried';
+    })).resolves.toEqual({ duplicate: false, result: 'retried' });
+
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(1);
+    await expect(prisma.outboxEvent.count({
+      where: { aggregateId: sideEffectAggregateId },
+    })).resolves.toBe(1);
+  });
+
+  it('serializes concurrent processing of the same consumer and event to one handler execution', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-concurrent-consumer';
+    let handlerCalls = 0;
+
+    const handler = async () => {
+      handlerCalls += 1;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return 'processed';
+    };
+
+    const results = await Promise.all([
+      outbox.processOnce(consumerName, event.id, handler),
+      outbox.processOnce(consumerName, event.id, handler),
+    ]);
+
+    expect(handlerCalls).toBe(1);
+    expect(results.filter((result) => result.duplicate)).toHaveLength(1);
+    expect(results.filter((result) => !result.duplicate)).toEqual([
+      { duplicate: false, result: 'processed' },
+    ]);
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName, eventId: event.id },
+    })).resolves.toBe(1);
+  });
+
   it('rolls back an appended event with its source transaction', async () => {
     const aggregateId = randomUUID();
     aggregateIds.push(aggregateId);

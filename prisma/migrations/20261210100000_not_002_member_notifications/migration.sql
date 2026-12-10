@@ -6,6 +6,7 @@ CREATE TABLE "member_notifications" (
   "source_event_id" UUID NOT NULL,
   "category" VARCHAR(32) NOT NULL,
   "content_key" VARCHAR(120) NOT NULL,
+  -- Nullable event-time branch context; deliberately not coupled to branch-row lifecycle.
   "branch_id" UUID,
   "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "read_at" TIMESTAMPTZ(6),

@@ -1,4 +1,3 @@
-| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, dashboard leads browser suite | Backend and React workflow implemented in the canonical `/admin/` console; conversion remains gated by `member.write` |
 
 **Document ID:** DOC-007  
 **Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
@@ -49,7 +48,7 @@
 | F-29 | Shared class scheduling | No scheduling API | Booking permission not defined | No class/session/booking model | No schedule UI | No scheduling tests | PLANNED |
 | F-30 | Waitlist and automatic promotion | No waitlist API | No waitlist permission | No waitlist model | No waitlist UI | No waitlist tests | PLANNED |
 | F-31 | Class packs / session bundles | Subscription remaining-session field exists; no standalone class-pack API | Current subscription permissions only | Subscription; no class-pack model | Existing subscription screens only | Subscription E2E only | PARTIAL; standalone pack lifecycle absent |
-| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin-v2.spec.cjs` | Backend and React workflow implemented in the canonical `/admin/` console; legacy plain-JavaScript console retired by PR #119 |
+| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin-v2.spec.cjs` | Backend and React workflow implemented in the canonical `/admin/` console; the legacy plain-JavaScript console was retired by PR #119 |
 | F-33 | Expense management | No expense API | No expense permission | No expense model | No expense screen | No expense tests | PLANNED |
 | F-34 | Employee attendance | Member check-in API only; no employee timekeeping API | No HR attendance permission | No employee timecard model | No employee attendance screen | No employee attendance tests | PLANNED |
 | F-35 | Message templates and automation rules | No template/automation API | No messaging permission | No template/outbox model | No template/rule screen | No delivery/retry tests | PLANNED |

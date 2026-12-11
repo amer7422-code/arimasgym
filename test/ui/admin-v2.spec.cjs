@@ -1522,7 +1522,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
       }) });
     }
     if (url.pathname === '/reports/expiring') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
     }
     if (url.pathname === '/reports/debtors') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', homeBranch: { code: 'KRT1' } }, currency: 'USD', balance: '30.00' }]) });
@@ -2209,8 +2209,8 @@ test('subscription register is permission-gated and reads the member-owned branc
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['member.read'],
-    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+    permissions: ['member.read', 'invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'invoice.read'] }],
   });
 
   const requests = [];
@@ -2535,4 +2535,47 @@ test('subscription register table stays inside the viewport on phone and tablet 
     expect(dimensions.tableWidth).toBeGreaterThan(dimensions.scrollerWidth);
     expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
   }
+});
+
+
+test('subscription register never renders phone and explains omitted financial fields', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-register-limited',
+    fullName: 'مالك بصلاحية تشغيلية',
+    phone: '+249900000010',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  await page.route('**/subscriptions**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        id: 'subscription-limited',
+        member: { id: 'member-limited', memberNo: 1002, fullName: 'عضو دون كشف مالي' },
+        plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+        soldAtBranchId: 'branch-2',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        status: 'ACTIVE',
+        state: 'ACTIVE',
+        remainingSessions: null,
+        frozenDaysUsed: 0,
+        maxFreezeDays: 7,
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    }),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByText('عضو دون كشف مالي')).toBeVisible();
+  await expect(page.getByText('غير متاح حسب الصلاحيات')).toBeVisible();
+  await expect(page.getByText('+249911111111')).toHaveCount(0);
+  await expect(page.getByText('15,000.00 SDG')).toHaveCount(0);
 });

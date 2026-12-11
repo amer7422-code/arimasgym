@@ -34,7 +34,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Reports | summary, expiring, debtors and trial-balance response schemas |
 | Audit and imports | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result |
 
-`MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
+`MemberDetailResponse` always returns operational member/subscription data. Balance and subscription price/currency fields are conditionally included only when the caller has both `member.read` and `invoice.read` in the relevant branch scope; the balance is aggregated only across branches in that combined scope. Member list responses omit phone numbers (phone remains searchable); an authorized individual member profile includes the phone. `GET /subscriptions/{id}` similarly omits price/currency when the caller lacks combined permission in the subscription's sold-at branch. The statement endpoint requires both `member.read` and `invoice.read`, and its rows and running balances are branch-scoped.
 
 The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
@@ -83,10 +83,10 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `POST` | `/subscriptions/{id}/cancel` | staff | subscription.cancel | CancelDto | 200 |
 | `GET` | `/members` | staff | member.read | — | 200 |
 | `POST` | `/members` | staff | member.write | CreateMemberDto | 201 |
-| `GET` | `/members/{id}` | staff | member.read | — | 200 |
+| `GET` | `/members/{id}` | staff | member.read | — | 200 (financial fields permission-filtered) |
 | `PATCH` | `/members/{id}` | staff | member.write | UpdateMemberDto | 200 |
 | `POST` | `/members/{id}/transfer` | staff | member.write | TransferMemberDto | 201 |
-| `GET` | `/members/{id}/statement` | staff | member.read | — | 200 |
+| `GET` | `/members/{id}/statement` | staff | member.read + invoice.read | — | 200 |
 | `GET` | `/leads` | staff | lead.manage | — | 200 |
 | `POST` | `/leads` | staff | lead.manage | CreateLeadDto | 201 |
 | `PATCH` | `/leads/{id}` | staff | lead.manage | UpdateLeadDto | 200 |

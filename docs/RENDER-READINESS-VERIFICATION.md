@@ -1,5 +1,7 @@
 # Database and Render Readiness Verification
 
+> **Evidence age:** The live endpoint probe below was completed on 2026-12-07. It is a historical successful probe, not a fresh 2026-12-11 production verification. Do not infer current service health, current Render dashboard settings, or migration compatibility from it. The Render service was originally created in the dashboard; `render.yaml` mirrors the configuration and does not by itself prove or mutate live service settings. `start:prod` applies pending Prisma migrations before starting the server, so production deployment remains a separately approved, migration-reviewed action.
+
 ## Production endpoints (verified 2026-12-07)
 
 | Item | Value |

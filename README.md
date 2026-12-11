@@ -12,6 +12,8 @@
 > - [مطابقة المواصفة مع main](docs/MAIN-RECONCILIATION-v1.2.1.md)
 > - [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md)
 
+- [UI-00B — مصالحة طلبات الدمج والأساس المرجعي](docs/UI-00B-PULL-REQUEST-AND-BASELINE-RECONCILIATION-2026-12-11.md) — يمنع تكرار تدقيق اللوحة وخلط الوثائق التاريخية بالحالة الحالية.
+
 ## الوثائق
 
 | الملف | المحتوى |

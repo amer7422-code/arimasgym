@@ -343,7 +343,7 @@ export class SubscriptionsService {
 
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
-    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
+    const phoneQuery = q?.replace(/[\s\-()]/g, '');
     const financialScope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
     const where: Prisma.SubscriptionWhereInput = {
       member: { homeBranchId: dto.branchId },
@@ -358,7 +358,7 @@ export class SubscriptionsService {
       ...(q
         ? { member: { homeBranchId: dto.branchId, OR: [
             { fullName: { contains: q, mode: 'insensitive' } },
-            { phone: { contains: q.replace(/[\s\-()]/g, '') } },
+            ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
             ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
           ] } }
         : {}),

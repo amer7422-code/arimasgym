@@ -63,14 +63,16 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   administration: '#/system/administration',
 };
 
+const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function memberIdFromHash(hash: string): string | null {
   const prefix = '#/members/';
   if (!hash.startsWith(prefix)) return null;
   const encodedId = hash.slice(prefix.length);
   if (!encodedId || encodedId.includes('/')) return null;
   try {
-    const memberId = decodeURIComponent(encodedId).trim();
-    return memberId && !memberId.includes('/') ? memberId : null;
+    const memberId = decodeURIComponent(encodedId);
+    return MEMBER_ID_UUID_PATTERN.test(memberId) ? memberId : null;
   } catch {
     return null;
   }

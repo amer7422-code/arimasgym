@@ -24,7 +24,7 @@ The member list and selected member profile are branch-scoped. A request started
 ## Boundaries
 
 - No API, DTO, OpenAPI, permission, database, migration, finance or subscription lifecycle changes.
-- No new member profile deep-link contract; that work remains deferred until the shared member-ID route contract is approved.
+- This document covers UI-MEM-03 branch-isolation regression coverage only. The consolidated PR also delivers the separately scoped UI-MEM-04 member-profile deep-link behavior; see the UI-MEM-04 feature specification and acceptance tests for that contract.
 - No production deployment.
 
 ## Validation

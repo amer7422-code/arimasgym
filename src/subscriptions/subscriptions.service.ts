@@ -374,8 +374,8 @@ export class SubscriptionsService {
       ...(q
         ? { member: { homeBranchId: dto.branchId, OR: [
             { fullName: { contains: q, mode: 'insensitive' } },
-            { phone: { contains: q.replace(/[\\s\\-()]/g, '') } },
-            ...(/^\\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+            { phone: { contains: q.replace(/[\s\\-()]/g, '') } },
+            ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
           ] } }
         : {}),
     };

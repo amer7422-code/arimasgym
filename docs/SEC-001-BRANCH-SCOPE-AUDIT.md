@@ -80,6 +80,7 @@ The earlier branch-scope audit verified resource and journal-entry visibility, b
 3. Each subscription summary includes price/currency only when both permissions are held in its `soldAtBranchId`. `GET /subscriptions/:id` applies the same rule to its financial fields while preserving operational status/date/access fields for member readers.
 4. `GET /members/:id/statement` requires both `member.read` and `invoice.read`; the guard narrows the branch scope to branches where both are held, and the service limits ledger rows and running balances to that scope.
 5. UI hiding is supplementary only. API response projection and route authorization are the security boundary.
+6. Check-in decisions continue to use the member balance server-side, but the response includes balance/currency only when the staff member also holds `invoice.read` in the check-in branch. A KIOSK with `checkin.record` alone receives the access decision and required door identity, not the member's financial balance.
 
 **Open review dependency:** PRs #146/#147/#149 propose a subscription register response containing member phone and subscription price/currency under `member.read`. That contract must be revised before merge: omit phone from the bulk register response, and return price/currency only under the combined `member.read` + `invoice.read` branch permission. Do not treat an open PR's draft contract as an approved exception to this policy.
 

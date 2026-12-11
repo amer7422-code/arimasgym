@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, type Subscription } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
-import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
@@ -326,7 +326,8 @@ export class SubscriptionsService {
   async get(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
     const view = this.view(sub, todayIn(tz));
-    if (hasPermission(staff, 'invoice.read', sub.soldAtBranchId)) return view;
+    const financialScope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
+    if (financialScope.kind === 'all' || financialScope.branchIds.includes(sub.soldAtBranchId)) return view;
     const { listPrice: _listPrice, price: _price, currency: _currency, ...operationalView } = view;
     return operationalView;
   }

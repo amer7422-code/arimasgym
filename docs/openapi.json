@@ -7342,7 +7342,8 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "report.view"
+          "report.view",
+          "invoice.read"
         ],
         "parameters": [
           {
@@ -7482,7 +7483,8 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "report.view"
+          "report.view",
+          "member.read"
         ],
         "parameters": [
           {
@@ -7616,7 +7618,9 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "report.view"
+          "report.view",
+          "member.read",
+          "invoice.read"
         ],
         "parameters": [
           {
@@ -7741,7 +7745,8 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "report.view"
+          "report.view",
+          "invoice.read"
         ],
         "parameters": [
           {
@@ -11097,18 +11102,17 @@
           },
           {
             "type": "object",
-            "required": [
-              "memberBalance",
-              "memberBalanceCurrency"
-            ],
+            "required": [],
             "properties": {
               "memberBalance": {
                 "type": "string",
-                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "memberBalanceCurrency": {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "pattern": "^[A-Z]{3}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               }
             }
           }
@@ -11191,18 +11195,17 @@
           },
           {
             "type": "object",
-            "required": [
-              "memberBalance",
-              "memberBalanceCurrency"
-            ],
+            "required": [],
             "properties": {
               "memberBalance": {
                 "type": "string",
-                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "memberBalanceCurrency": {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "pattern": "^[A-Z]{3}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               }
             }
           }
@@ -12024,21 +12027,17 @@
           },
           {
             "type": "object",
-            "required": [
-              "balance",
-              "balanceCurrency",
-              "listPrice",
-              "price",
-              "currency"
-            ],
+            "required": [],
             "properties": {
               "balance": {
                 "type": "string",
-                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "balanceCurrency": {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "pattern": "^[A-Z]{3}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "listPrice": {
                 "type": "string",
@@ -12066,21 +12065,17 @@
           },
           {
             "type": "object",
-            "required": [
-              "balance",
-              "balanceCurrency",
-              "listPrice",
-              "price",
-              "currency"
-            ],
+            "required": [],
             "properties": {
               "balance": {
                 "type": "string",
-                "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "balanceCurrency": {
                 "type": "string",
-                "pattern": "^[A-Z]{3}$"
+                "pattern": "^[A-Z]{3}$",
+                "description": "Returned only when invoice.read is held in the relevant branch scope."
               },
               "listPrice": {
                 "type": "string",

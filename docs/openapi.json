@@ -11102,7 +11102,6 @@
           },
           {
             "type": "object",
-            "required": [],
             "properties": {
               "memberBalance": {
                 "type": "string",
@@ -11195,7 +11194,6 @@
           },
           {
             "type": "object",
-            "required": [],
             "properties": {
               "memberBalance": {
                 "type": "string",
@@ -12027,7 +12025,6 @@
           },
           {
             "type": "object",
-            "required": [],
             "properties": {
               "balance": {
                 "type": "string",
@@ -12065,7 +12062,6 @@
           },
           {
             "type": "object",
-            "required": [],
             "properties": {
               "balance": {
                 "type": "string",

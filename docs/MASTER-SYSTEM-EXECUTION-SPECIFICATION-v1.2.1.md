@@ -83,7 +83,7 @@ A capability may be planned, partial, implemented, integrated, tested or verifie
 
 # PART 4 — SYSTEM ARCHITECTURE
 
-Use a modular monolith with explicit domain boundaries. Current stack baseline is NestJS/TypeScript, Prisma, PostgreSQL and Node 22 as pinned by the repository. The existing Admin UI is currently vanilla JavaScript/HTML/CSS; React + TypeScript + Tailwind is a proposed target/migration, not an already deployed frontend. Flutter applications are future deliverables, not current repository capabilities.
+Use a modular monolith with explicit domain boundaries. Current stack baseline is NestJS/TypeScript, Prisma, PostgreSQL and Node 22 as pinned by the repository. The canonical Admin UI is React + TypeScript + Vite + Tailwind, served by NestJS from the same origin at `/admin/`; the generated bundle is written to `admin-v2/`, and `/admin-v2/` redirects to `/admin/`. The former vanilla JavaScript console is retired. Flutter Member and Staff applications remain future deliverables, not current repository capabilities.
 
 Backend layers:
 1. Transport/controller.

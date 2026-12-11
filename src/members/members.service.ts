@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
-import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
 import { LedgerService } from '../finance/ledger.service';
@@ -115,8 +115,10 @@ export class MembersService {
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
-    const canReadHomeFinancials = hasPermission(staff, 'invoice.read', member.homeBranchId);
-    const balance = canReadHomeFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : undefined;
+    const financialScope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
+    const canReadHomeFinancials = financialScope.kind === 'all' || financialScope.branchIds.includes(member.homeBranchId);
+    const visibleFinancialBranches = financialScope.kind === 'all' ? undefined : financialScope.branchIds;
+    const balance = canReadHomeFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency, this.prisma, visibleFinancialBranches) : undefined;
     return {
       id: member.id,
       memberNo: member.memberNo,
@@ -137,7 +139,7 @@ export class MembersService {
         startDate: fromDbDate(s.startDate),
         endDate: fromDbDate(s.endDate),
         state: subscriptionState(s, today),
-        ...(hasPermission(staff, 'invoice.read', s.soldAtBranchId) ? { price: fmt(s.price), currency: s.currency } : {}),
+        ...((financialScope.kind === 'all' || financialScope.branchIds.includes(s.soldAtBranchId)) ? { price: fmt(s.price), currency: s.currency } : {}),
         access: s.access,
         remainingSessions: s.remainingSessions,
       })),

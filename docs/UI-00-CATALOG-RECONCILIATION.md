@@ -116,7 +116,7 @@ A current workflow is not considered migrated until all applicable evidence exis
 
 ## 6. Catalog maintenance findings
 
-The existing `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` contain useful current workflow detail but carry older main baseline metadata (`1e44a71...`). `RBAC-PERMISSION-MATRIX.md` records the current fixed role and branch-permission model, but should be treated as a backend policy reference rather than a UI route list.
+The `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` baseline headers were refreshed to the post-cutover audit baseline `d2a983b697b856258085cda7325f71b6ee9ece4c` in this reconciliation. `RBAC-PERMISSION-MATRIX.md` remains the backend role/permission policy reference, not a UI route list. Recheck its permission codes against controller metadata and tests whenever an authorization contract changes.
 
 Maintenance rules:
 1. Update each catalog baseline SHA/date when its evidence is re-audited.

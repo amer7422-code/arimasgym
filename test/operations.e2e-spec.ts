@@ -1158,6 +1158,9 @@ describe('gym operations (e2e)', () => {
     expect(subscription).toBeDefined();
     expect(subscription).not.toHaveProperty('price');
     expect(subscription).not.toHaveProperty('currency');
+    const subscriptionDetail = await as(splitScope.token).get(`/subscriptions/${sale.body.id}`).expect(200);
+    expect(subscriptionDetail).not.toHaveProperty('price');
+    expect(subscriptionDetail).not.toHaveProperty('currency');
 
     const authorizedProfile = await as(tok.accountant).get(`/members/${member.body.id}`).expect(200);
     const authorizedSubscription = authorizedProfile.body.subscriptions.find((item: { id: string }) => item.id === sale.body.id);

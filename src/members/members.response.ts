@@ -5,7 +5,6 @@ export interface MemberListItem {
   id: string;
   memberNo: number;
   fullName: string;
-  phone: string;
   status: MemberStatus;
   homeBranchId: string;
   homeBranch: { code: string; name: string };
@@ -24,8 +23,8 @@ export interface MemberSubscriptionSummary {
   startDate: string;
   endDate: string;
   state: SubscriptionState;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   access: BranchAccess;
   remainingSessions: number | null;
 }
@@ -42,9 +41,9 @@ export interface MemberDetailResponse {
   status: MemberStatus;
   notes: string | null;
   homeBranchId: string;
-  homeBranch: { code: string; name: string; currency: string };
-  balance: string;
-  balanceCurrency: string;
+  homeBranch: { code: string; name: string; currency?: string };
+  balance?: string;
+  balanceCurrency?: string;
   subscriptions: MemberSubscriptionSummary[];
   createdAt: Date;
 }

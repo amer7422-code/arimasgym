@@ -32,6 +32,7 @@ The following open PRs still declare `d2a983b697b856258085cda7325f71b6ee9ece4c` 
 PRs #150–#152 are stacked on the #149 → #150 → #151 dependency chain, not independent main-based candidates. They must not be treated as ready for direct merge. A green/mergeable flag against an old base does not establish current-head correctness.
 
 No open PR branch was pushed, rebased, retargeted, merged or closed during this review. This catalog remains the current maintenance-branch reference; the open PR documents are candidates until reconciled and explicitly approved.
+One source-note discrepancy was also checked: the #140 audit text says `UI-002-DASHBOARD-INFORMATION-ARCHITECTURE.md` still labels `60cf74a` as its current audit baseline, but the actual #140 branch version of that file labels `d2a983b` as the current audit baseline and identifies the older baseline as historical. The maintenance version now preserves its original `0d97762` as historical and explicitly points to current UI-00 baseline `327a9e3`; this avoids mistaking a historical IA snapshot for current runtime evidence.
 
 ### Verified current product shape
 

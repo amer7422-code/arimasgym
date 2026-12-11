@@ -38,17 +38,17 @@ export interface SubscriptionResponse {
 }
 
 export interface SubscriptionSaleResponse extends SubscriptionResponse {
-  listPrice: string;
-  price: string;
-  currency: string;
+  listPrice?: string;
+  price?: string;
+  currency?: string;
   balance?: string;
   balanceCurrency?: string;
 }
 
 export interface SubscriptionCancelResponse extends SubscriptionResponse {
-  listPrice: string;
-  price: string;
-  currency: string;
-  balance: string;
-  balanceCurrency: string;
+  listPrice?: string;
+  price?: string;
+  currency?: string;
+  balance?: string;
+  balanceCurrency?: string;
 }

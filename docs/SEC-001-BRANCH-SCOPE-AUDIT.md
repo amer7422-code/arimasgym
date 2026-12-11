@@ -82,6 +82,9 @@ The earlier branch-scope audit verified resource and journal-entry visibility, b
 4. `GET /members/:id/statement` requires both `member.read` and `invoice.read`; the guard narrows the branch scope to branches where both are held, and the service limits ledger rows and running balances to that scope.
 5. UI hiding is supplementary only. API response projection and route authorization are the security boundary.
 6. Check-in decisions continue to use the member balance server-side, but the response includes balance/currency only when the staff member also holds `invoice.read` in the check-in branch. A KIOSK with `checkin.record` alone receives the access decision and required door identity, not the member's financial balance.
+7. Payment collection/refund responses expose the payment record under their payment-specific permissions, but the member-wide aggregate balance is returned only when `invoice.read` is held in the payment branch.
+8. Subscription sale, freeze, unfreeze and cancellation responses retain operational status/date/access fields for permitted operators, but omit price/listPrice/currency and member balance unless both `member.read` and `invoice.read` are held in the subscription's sold-at branch.
+9. Report summary and trial balance require `report.view` + `invoice.read`; debtors additionally requires `member.read`; expiring reports require `report.view` + `member.read`. The permission guard narrows branch scope to the intersection of those permissions.
 
 **Open review dependency:** PRs #146/#147/#149 propose a subscription register response containing member phone and subscription price/currency under `member.read`. That contract must be revised before merge: omit phone from the bulk register response, and return price/currency only under the combined `member.read` + `invoice.read` branch permission. Do not treat an open PR's draft contract as an approved exception to this policy.
 

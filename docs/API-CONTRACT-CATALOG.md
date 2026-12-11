@@ -34,7 +34,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Reports | summary, expiring, debtors and trial-balance response schemas |
 | Audit and imports | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result |
 
-`MemberDetailResponse` always returns operational member/subscription data. Balance and subscription price/currency fields are conditionally included only when the caller has both `member.read` and `invoice.read` in the relevant branch scope; the balance is aggregated only across branches in that combined scope. Member list responses omit phone numbers (phone remains searchable); an authorized individual member profile includes the phone. `GET /subscriptions/{id}` similarly omits price/currency when the caller lacks combined permission in the subscription's sold-at branch. The statement endpoint requires both `member.read` and `invoice.read`, and its rows and running balances are branch-scoped.
+`MemberDetailResponse` always returns operational member/subscription data. Balance and subscription price/currency fields are conditionally included only when the caller has both `member.read` and `invoice.read` in the relevant branch scope; the balance is aggregated only across branches in that combined scope. Member list responses omit phone numbers (phone remains searchable); an authorized individual member profile includes the phone. Plan list price/currency fields are also omitted unless `invoice.read` is held in the selected branch; without a selected branch, branch-scoped staff receive no financial plan projection. `GET /subscriptions/{id}` similarly omits price/currency when the caller lacks combined permission in the subscription's sold-at branch. The statement endpoint requires both `member.read` and `invoice.read`, and its rows and running balances are branch-scoped.
 
 The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
@@ -71,7 +71,7 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `PUT` | `/staff/{userId}/assignments` | staff | staff.manage | SetAssignmentsDto | 200 |
 | `POST` | `/staff/{userId}/disable` | staff | staff.manage | — | 200 |
 | `POST` | `/staff/{userId}/enable` | staff | staff.manage | — | 200 |
-| `GET` | `/plans` | staff | — | — | 200 |
+| `GET` | `/plans` | staff | — | — | 200 (price fields permission-filtered) |
 | `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |

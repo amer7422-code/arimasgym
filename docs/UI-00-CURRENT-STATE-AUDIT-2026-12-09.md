@@ -42,6 +42,23 @@
 
 **Implication:** Domain grouping and URL-addressable workspace navigation are implemented in merged #141 and review-ready #142 respectively. Remaining shell work should focus on validated usability/accessibility, breadcrumbs and global utilities; do not imply those remaining items are already shipped.
 
+
+### 2.1 Verified shell behavior and utility gaps
+
+The following details were checked directly against the current `main` frontend source during this reconciliation. They describe the current implementation, not the future target:
+
+| Concern | Verified current behavior | Consequence for follow-on work |
+|---|---|---|
+| Workspace navigation | `DashboardShell` keeps `activeSection` in React state and switches among the ten current workspaces. The navigation is grouped and permission-filtered. | Do not describe URL-addressable workspaces, deep links, or browser back/forward as merged current behavior; PR #142 remains separate until merged. |
+| Global search | No global search field, search overlay, or floating quick-search control exists in `App.tsx`. Member search is inside the Members workspace. | The approved dashboard-only global search and compact in-page quick-search remain future work, not existing functionality. |
+| Barcode / QR input | The Reception workspace has an auto-focused input and `parseCheckInInput` accepts a positive member number or a QR token; it submits to `POST /check-ins`. | Keyboard-wedge scanners can populate that focused field while Reception is active. There is no verified application-wide scanner listener or scan action available from every page. Do not claim global barcode scanning. |
+| Dashboard attendance | Dashboard overview requests `/reports/summary` and shows summary metrics plus permission-filtered quick-navigation cards. It does not render the live check-in list or an attendance registration control. | The requested attendance list/card below the dashboard metrics remains a UI proposal until implemented against the check-in API and permissions. |
+| Notifications and tasks | No notification center, notification bell, task center, or operational task inbox is present in the inspected shell. | Keep these out of the live navigation until the owning backend/API, permission and delivery contracts are ready. |
+| Branch context | Non-owner users see the active branch label. OWNER sees a branch selector in the shell. Branch selection for users without an active branch occurs before entering the shell. | UI branch controls remain convenience only; every backend operation must enforce branch scope. |
+| Locale and sidebar | Arabic RTL / English LTR switch, collapsible desktop sidebar, grouped navigation and mobile drawer are present. | These are current shell capabilities and should be reused rather than rebuilt in parallel. |
+
+**Source evidence:** `frontend/src/App.tsx`, `frontend/src/features/dashboard/DashboardPage.tsx`, `frontend/src/features/reception/ReceptionPage.tsx`, and `frontend/src/features/reception/parse-check-in.ts` on `main @ d2a983b697b856258085cda7325f71b6ee9ece4c`.
+
 ## 3. Current UI workflow inventory
 
 The following are current React workspaces visible in `frontend/src/App.tsx`. Permission codes are enforced by the backend; UI visibility is only a usability layer.

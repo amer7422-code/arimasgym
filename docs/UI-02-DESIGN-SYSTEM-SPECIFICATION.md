@@ -6,7 +6,7 @@
 **Status:** Design specification; no runtime implementation is claimed.  
 **Product boundary:** One organization with multiple branches. Existing NestJS API and current `/admin/` console remain authoritative and operational.
 
-> This document defines implementable contracts for the first React experience. It does not assert that React, Vite, Tailwind, or these components already exist in the repository.
+> This document defines design and component contracts. React/Vite/Tailwind are implemented; this specification is not a current-state inventory. Use the current UI-00 audit and source code to verify which individual components and workflows exist.
 
 ## 1. Objectives and non-goals
 
@@ -22,7 +22,7 @@
 - No backend rewrite or new endpoint solely for frontend convenience.
 - No new permissions or client-side authorization model.
 - No visual-only placeholder pages for planned domains.
-- No replacement or deletion of `/admin/`.
+- No removal or renaming of the canonical `/admin/` route.
 - No brand color/font guesses where approved brand assets have not been verified.
 - No adoption of old React branches or unreviewed component libraries.
 
@@ -30,12 +30,12 @@
 
 The existing `docs/FRONTEND-DESIGN-SYSTEM.md` records React + TypeScript + Vite + Tailwind and Lucide React as the target direction, with a separate `frontend/` source and `admin-v2/` build output. Although Framer Motion was considered in an earlier draft, the first release uses CSS transitions/animations only: the current Content-Security-Policy allows same-origin styles but not inline style attributes. Do not add an animation runtime or weaken CSP; reconsider a library only after a CSP-compatible implementation is demonstrated and security-reviewed.
 
-The current UI is served from `admin/` as browser JavaScript. The current root package is the NestJS API package and does not yet define a React/Vite workspace. Therefore:
-1. Keep current `/admin/` routes and assets intact.
-2. Build new source only under `frontend/`.
-3. Build output only to `admin-v2/`; verify the bundler cannot clean `admin/`.
-4. Serve preview on the same origin at `/admin-v2/`.
-5. Do not switch the default route until feature parity, security, browser, accessibility, responsive and rollback gates pass.
+The original design specification was written before the React cutover. Current runtime facts:
+1. React source lives under `frontend/`; the generated build output is `admin-v2/`.
+2. Vite uses `base: '/admin/'`; NestJS serves the generated React bundle at `/admin/`.
+3. `/admin-v2/` redirects to `/admin/`; the root route also redirects to `/admin/`.
+4. The old browser-JavaScript console is retired; do not restore it as a parallel operational UI.
+5. Apply the remaining design, accessibility, responsive, security and workflow acceptance requirements to each feature. A shared component or route does not prove that its business workflow is complete.
 
 ## 3. Design principles
 

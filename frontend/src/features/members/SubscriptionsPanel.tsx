@@ -21,7 +21,7 @@ type Plan = {
   durationDays: number;
   sessions: number | null;
   isActive: boolean;
-  priceAtBranch: { branchId: string; price: string; currency: string } | null;
+  priceAtBranch?: { branchId: string; price: string; currency: string } | null;
 };
 
 type Props = {

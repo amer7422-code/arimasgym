@@ -63,7 +63,7 @@ export class SetPlanBranchPriceDto {
 }
 
 
-const REGISTER_DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const REGISTER_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 // Read-only register. Ownership is always Member.homeBranchId, never soldAtBranchId.
 export class SubscriptionRegisterQueryDto extends PaginationDto {

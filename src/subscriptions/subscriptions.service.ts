@@ -403,7 +403,7 @@ export class SubscriptionsService {
 
     const items = rows.map((sub) => {
       const financialBranches = subscriptionFinancialBranchIds(staff, sub.member.homeBranchId, sub.soldAtBranchId);
-      const canReadFinancials = financialBranches === undefined || financialBranches.length > 0;
+      const canReadFinancials = financialBranches !== null;
       return {
         id: sub.id,
         member: { id: sub.member.id, memberNo: sub.member.memberNo, fullName: sub.member.fullName },

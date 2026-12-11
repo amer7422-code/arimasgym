@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, ArrowRight, ChevronLeft, ChevronRight, LoaderCircle, Printer, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Printer, RefreshCw } from 'lucide-react';
+import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -113,19 +114,16 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">BILLING</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name}</p><p className="mt-1 text-sm text-slate-500">{t.description}</p></div>
-        <button className="secondary-button" disabled={loading} onClick={() => void load(page)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>
-      </header>
-      {error && <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><div className="min-w-0 flex-1">{error}<button className="ms-3 font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button></div></div>}
-      {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</div>}
+      <PageHeader eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} actions={<button className="secondary-button" disabled={loading} onClick={() => void load(page)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>} />
+      {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button>} />}
+      {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 
-      {!invoice ? <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {!invoice ? <Panel className="space-y-4">
         <div className="overflow-x-auto"><table className="w-full min-w-[700px] text-start text-sm"><thead className="text-xs text-slate-500"><tr><th className="p-2">{t.invoiceNo}</th><th className="p-2">{t.member}</th><th className="p-2">{t.date}</th><th className="p-2">{t.total}</th><th className="p-2">{t.outstanding}</th><th className="p-2">{t.currency}</th><th className="p-2">{t.actions}</th></tr></thead>
           <tbody>{data?.items.map((item) => <tr className="border-t border-slate-100" key={item.id}><td className="p-2 font-semibold" dir="ltr">{item.invoiceNo}</td><td className="p-2">{item.member.memberNo} — {item.member.fullName}</td><td className="p-2">{dateText(item.issueDate)}</td><td className="p-2" dir="ltr">{amount(item.total, item.currency)}</td><td className="p-2" dir="ltr">{amount(item.outstanding, item.currency)}</td><td className="p-2">{item.currency}</td><td className="p-2"><button className="secondary-button" disabled={detailLoading} onClick={() => void showInvoice(item.id)} type="button">{t.detail}</button></td></tr>)}</tbody></table></div>
-        {!data?.items.length && !loading && <p className="text-sm text-slate-500">{t.empty}</p>}
+        {!data?.items.length && !loading && <EmptyState>{t.empty}</EmptyState>}
         {data && <div className="flex items-center justify-between gap-3 text-xs text-slate-500"><span>{isArabic ? `صفحة ${data.page} من ${pages} · ${data.total} فاتورة` : `Page ${data.page} of ${pages} · ${data.total} invoices`}</span><div className="flex gap-2"><button className="secondary-button" disabled={page <= 1 || loading} onClick={() => void load(page - 1)} type="button"><ChevronRight className="h-4 w-4" />{t.previous}</button><button className="secondary-button" disabled={page >= pages || loading} onClick={() => void load(page + 1)} type="button">{t.next}<ChevronLeft className="h-4 w-4" /></button></div></div>}
-      </section> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      </Panel> : <section className="space-y-5 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="no-print flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.detail}</p><h2 className="mt-1 text-xl font-black" dir="ltr">{invoice.invoiceNo}</h2></div><div className="flex gap-2"><button className="secondary-button" onClick={() => window.print()} type="button"><Printer className="h-4 w-4" />{t.print}</button><button className="secondary-button" onClick={() => setInvoice(null)} type="button"><ArrowRight className="h-4 w-4" />{t.back}</button></div></div>
         <div className="no-print grid gap-3 sm:grid-cols-4">{[[t.total, amount(invoice.total, invoice.currency)],[t.allocated, amount(invoice.allocated, invoice.currency)],[t.credited, amount(invoice.credited, invoice.currency)],[t.outstanding, amount(invoice.outstanding, invoice.currency)]].map(([label,value]) => <div className="rounded-xl bg-slate-50 p-4" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-2 font-extrabold" dir="ltr">{value}</p></div>)}</div>
         <div className="no-print grid gap-3 sm:grid-cols-2"><div className="rounded-xl border border-slate-100 p-4"><h3 className="font-bold">{t.customer}</h3><p className="mt-2 text-sm">{invoice.member.memberNo} — {invoice.member.fullName}</p><p className="mt-1 text-sm" dir="ltr">{invoice.member.phone}</p></div><div className="rounded-xl border border-slate-100 p-4"><h3 className="font-bold">{invoice.branch.name} · {invoice.branch.code}</h3><p className="mt-2 text-sm">{t.issued}: {invoice.issueDate}</p><p className="mt-1 text-sm">{t.status}: {invoice.status}</p></div></div>

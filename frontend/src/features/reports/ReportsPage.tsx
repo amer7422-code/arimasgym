@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AlertCircle, BarChart3, LoaderCircle, RefreshCw } from 'lucide-react';
+import { BarChart3, RefreshCw } from 'lucide-react';
+import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 
@@ -103,17 +104,14 @@ export default function ReportsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ANALYTICS</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{branch?.name} · {t.description}</p></div>
-        <button className="secondary-button" disabled={loading} onClick={() => void load(from,to)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>
-      </header>
-      <section className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-5 sm:grid-cols-2">
+      <PageHeader eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} actions={<button className="secondary-button" disabled={loading} onClick={() => void load(from,to)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>} />
+      <Panel className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm"><span>{t.from}</span><input className="form-control" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.to}</span><input className="form-control" type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>
-      </section>
-      {error && <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><div className="min-w-0 flex-1">{error}<button className="ms-3 font-bold underline" onClick={() => void load(from,to)} type="button">{t.retry}</button></div></div>}
-      {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل التقارير…' : 'Loading reports…'}</div>}
-      {!loading && !error && !hasRows && <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p>}
+      </Panel>
+      {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(from,to)} type="button">{t.retry}</button>} />}
+      {loading && <LoadingState label={isArabic ? 'جارٍ تحميل التقارير…' : 'Loading reports…'} />}
+      {!loading && !error && !hasRows && <EmptyState>{t.noData}</EmptyState>}
 
       {data && <>
         {data.summary.total && <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

@@ -27,9 +27,9 @@ export interface SubscriptionResponse {
   startDate: string;
   endDate: string;
   state: SubscriptionState;
-  listPrice: string;
-  price: string;
-  currency: string;
+  listPrice?: string;
+  price?: string;
+  currency?: string;
   access: BranchAccess;
   allowedBranchIds: string[];
   remainingSessions: number | null;

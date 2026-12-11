@@ -52,8 +52,8 @@ type PaymentResult = {
   method: string;
   allocations: { id: string; invoiceId: string; amount: string }[];
   unallocatedAmount: string;
-  memberBalance: string;
-  memberBalanceCurrency: string;
+  memberBalance?: string;
+  memberBalanceCurrency?: string;
 };
 
 type Props = {
@@ -460,7 +460,7 @@ export default function PaymentsPanel(props: Props) {
           <p className="text-sm">{words.receipt}: <strong>{result.receiptNo}</strong> · {formatCurrency(result.amount, result.currency, locale)} · {methodName(result.method, isArabic)}</p>
           {result.allocations.length > 0 && <p className="text-xs text-emerald-900">{words.allocated}: {result.allocations.map((allocation) => formatCurrency(allocation.amount, result.currency, locale)).join('، ')}</p>}
           <p className="text-xs text-emerald-900">{words.unallocated}: {formatCurrency(result.unallocatedAmount, result.currency, locale)}</p>
-          <p className="text-xs text-emerald-900">{words.balance}: {formatCurrency(result.memberBalance, result.memberBalanceCurrency, locale)}</p>
+          {result.memberBalance !== undefined && result.memberBalanceCurrency && <p className="text-xs text-emerald-900">{words.balance}: {formatCurrency(result.memberBalance, result.memberBalanceCurrency, locale)}</p>}
         </div>
       )}
 

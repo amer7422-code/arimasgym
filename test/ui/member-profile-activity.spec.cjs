@@ -236,7 +236,7 @@ test('member profile deep link rejects non-UUID identifiers before any profile r
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
 
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
-  await expect(page).toHaveURL(/#\\/$/);
+  await expect(page).toHaveURL(/#\/$/);
   await page.waitForTimeout(150);
   expect(detailRequests).toEqual([]);
 });

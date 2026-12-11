@@ -268,3 +268,55 @@ The review must produce one concise, evidence-based execution map. It must not t
 ---
 
 **Final rule:** Keep ARIMAS GYM understandable, secure and useful. Build the smallest correct version first, preserve what already works, and expand only when a real business need and an approved contract justify it.
+
+
+## 12. One-team engineering and collaboration protocol
+
+**Owner-approved direction — 11 December 2026.** ARIMAS GYM must be developed as one coordinated engineering team. Contributors may work in parallel, discuss ideas openly and challenge designs, but they must integrate their work against shared decisions and shared contracts. No developer should become isolated from the work of the others or unknowingly create a competing implementation.
+
+### 12.1 One shared source of truth
+
+- The current repository baseline, accepted architecture decisions, canonical domain maps, UI screen map, action catalog, API contracts and permission matrix are the shared references.
+- Extend or correct the existing canonical documents; do not create parallel maps for the same subject.
+- Every reference must clearly distinguish current verified implementation from approved target design and unapproved proposals.
+- Before starting a task, each contributor checks the latest main baseline, relevant open PRs, linked issues and files already being changed by teammates.
+- A PR or draft document is not part of the product baseline until it is merged; a merged change is not automatically proof of production deployment.
+
+### 12.2 Parallel work without collisions
+
+- Split work by bounded domain, feature or file ownership, with an identified integration owner for cross-domain work.
+- Record the task, owner, branch, files/contracts affected, dependencies and acceptance criteria in the existing GitHub issue/PR workflow.
+- Before editing shared files, announce the intended change and check whether another contributor is editing the same area. Prefer separate files or sequential integration when overlap is unavoidable.
+- Do not independently redefine shared entities, endpoint names, permission codes, event payloads, navigation IDs or financial rules.
+- Each contributor must keep their branch current with the agreed base using the repository's approved integration procedure; resolve conflicts with the owners of the affected domain rather than silently choosing one side.
+- Keep PRs focused and reviewable. Describe what changed, what did not change, evidence, dependencies and any follow-up work.
+
+### 12.3 Discuss, agree, then execute promptly
+
+Use a short decision cycle rather than endless discussion:
+
+1. **Idea:** state the user/business problem and the proposed outcome.
+2. **Shared review:** relevant developers inspect the current code, data model, API, permissions, UI and dependencies; offer alternatives and identify risks.
+3. **Agreement:** record the chosen option, rejected alternatives when material, owner approval where required, and acceptance criteria in the existing decision/issue/PR record. Use an ADR only when an architectural decision changes or establishes a lasting invariant.
+4. **Immediate execution:** once the required agreement and approvals exist, the assigned contributor starts implementation without reopening settled questions. If new evidence invalidates the decision, pause only the affected part, explain the evidence and reconvene the relevant owners.
+5. **Integration:** review the actual diff, verify contracts and permissions, resolve conflicts, run only authorized checks, and update the canonical status/evidence.
+
+Agreement means the team has one explicit implementation direction; it does not remove the owner's approval rights for product scope, sensitive business rules, architecture invariants or operational actions.
+
+### 12.4 Contract-first coordination
+
+Before parallel frontend/backend work, agree the API request/response, error behavior, permission, branch scope, data ownership, side effects and acceptance tests. Backend remains authoritative. Frontend developers consume the agreed contract and must not invent endpoints or permission behavior. Cross-domain writes go through the owning domain's service/API rather than direct database manipulation.
+
+### 12.5 Shared status and handoff
+
+Every task/PR must communicate one clear status: `Proposed`, `Agreed`, `In progress`, `Blocked`, `In review`, `Verified`, or `Merged`. A handoff must state the last completed step, exact branch/PR/commit, files changed, unresolved decisions, blockers and the next action. Do not label work `Verified` without evidence or `Merged` before the merge exists.
+
+### 12.6 Integration and release discipline
+
+- A designated integrator/reviewer coordinates cross-domain changes and confirms that the combined result is coherent.
+- Reviewers check both local correctness and compatibility with the shared system: contracts, permissions, branch scope, migrations, audit, financial invariants, UI navigation and tests.
+- Do not merge conflicting PRs merely because each is individually mergeable. Reconcile overlapping files and dependencies first.
+- Do not deploy, run cost-bearing workflows or change production state without the required explicit authorization.
+- After integration, update the existing canonical maps and implementation status once, avoiding duplicate records and stale parallel documentation.
+
+**Practical rule:** developers may think and build in parallel, but they must decide together at shared boundaries, communicate continuously, and integrate into one coherent ARIMAS product.

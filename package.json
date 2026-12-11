@@ -10,7 +10,7 @@
   "scripts": {
     "api:verify": "node scripts/verify-openapi-routes.cjs",
     "build": "npm run build:frontend && rm -rf dist && tsc -p tsconfig.build.json",
-    "build:frontend": "npm ci --prefix frontend && npm run build --prefix frontend",
+    "build:frontend": "npm ci --include=dev --prefix frontend && npm run build --prefix frontend",
     "lint": "eslint .",
     "owner:create": "node dist/cli/create-owner.js",
     "postinstall": "prisma generate",

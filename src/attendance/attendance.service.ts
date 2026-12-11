@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
-import { assertBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
@@ -153,8 +153,8 @@ export class AttendanceService {
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';
       return this.view(d, mayDiscloseMember ? {
         member,
-        balance: fmt(balance),
-        balanceCurrency: branch.currency,
+        balance: hasPermission(staff, 'invoice.read', branch.id) ? fmt(balance) : null,
+        balanceCurrency: hasPermission(staff, 'invoice.read', branch.id) ? branch.currency : null,
         subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
       } : null);
     });
@@ -197,8 +197,8 @@ export class AttendanceService {
     d: { id: string; result: AccessResult; reason: AccessReason; decidedAt: Date },
     extra: {
       member: { id: string; memberNo: number; fullName: string };
-      balance: string;
-      balanceCurrency: string;
+      balance: string | null;
+      balanceCurrency: string | null;
       subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
     } | null,
   ): CheckInResponse {

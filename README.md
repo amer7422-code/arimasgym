@@ -11,6 +11,7 @@
 >
 > - [مطابقة المواصفة مع main](docs/MAIN-RECONCILIATION-v1.2.1.md)
 > - [Execution Backlog v1.2.1](docs/EXECUTION-BACKLOG-v1.2.1.md)
+> - [توجيهات المالك وملحق تصميم HR — 11 ديسمبر 2026](docs/OWNER-DIRECTION-AND-HR-DESIGN-ADDENDUM-2026-12-11.md) — يوضح المبادئ والقرارات المقبولة والمقترحات المستقبلية، ولا يعتبر المقترح منفذاً.
 
 ## الوثائق
 

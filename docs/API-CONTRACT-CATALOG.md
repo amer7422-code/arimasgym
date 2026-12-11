@@ -230,7 +230,7 @@ High-volume list endpoints now share the response shape:
 
 - Query parameters: `page` (1-based, default 1, maximum 1,000,000) and `pageSize` (default 50, maximum 100).
 - Stable default ordering is defined by each service; arbitrary client-supplied sort fields are intentionally not accepted.
-- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`.
+- Paginated routes: `GET /members`, `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, `GET /audit-logs`, and `GET /subscriptions`.
 - Every paginated query applies branch filters before counting and slicing. A page outside the result range returns an empty `items` array and the correct `total`.
 - Smaller reference lists (branches, plans, staff assignments) and bounded report endpoints remain unpaginated for now; they have separate limits/consumers.
 

@@ -1,6 +1,6 @@
 # UI-MEM-02 — Subscription Plans & Pricing Workspace
 
-**Status:** Ready for review in PR #150; CI #864 passed all checks, including 64/64 dashboard browser tests.  
+**Status:** Ready for independent review in PR #150. CI evidence is tied to the exact commit recorded in the PR validation section; rerun CI after every subsequent code change.  
 **Domain:** Membership / Subscription products  
 **Route:** `#/plans`  
 **Navigation:** Club management → Plans & pricing  

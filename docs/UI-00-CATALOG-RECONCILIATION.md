@@ -144,6 +144,6 @@ Maintenance rules:
 - Member balance calculations are limited to journal-entry branches in the combined `member.read` + `invoice.read` scope.
 - Member statement reads require both permissions and expose only ledger rows in that combined scope.
 - The API response is the security boundary; hiding fields in React is supplementary.
-- Open PRs #146/#147/#149 proposing a subscription register must be reconciled with this policy: bulk register rows must not return member phone under `member.read`, and price/currency must be permission-filtered by branch. These PRs remain open and are not treated as approved implementation.
+- Open PRs #146/#147/#149 proposing a subscription register remain pending and are not current implementation. Their contract must omit phone from bulk rows (phone search may remain server-side without echoing the value); price/currency must be optional and appear only when `member.read` + `invoice.read` are both held in the member home branch and the subscription sold-at branch. The UI must handle missing financial fields, with negative and positive API tests for the two permission cases.
 
 PR #141 delivered grouped navigation; PR #143 delivered shared UI primitives; PR #144 fixed recovery after subscription actions when profile refresh fails; PR #170 established the shared coding-agent working agreement. PR #142 (URL-addressable workspaces) remains open. The original sections above are retained as the historical product rationale; current route/runtime facts and the refreshed catalogs take precedence where older statements conflict.

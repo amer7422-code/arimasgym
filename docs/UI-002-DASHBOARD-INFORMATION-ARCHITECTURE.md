@@ -3,7 +3,8 @@
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
 **Historical baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
-**Status:** The domain-oriented IA remains a design reference. React is now the canonical dashboard served at `/admin/`; `/admin-v2/` redirects to `/admin/`, and the legacy JavaScript console is retired. The dated runtime audit below is historical and must not be used as current implementation evidence.  
+**Current UI-00 reference:** main @ 327a9e3290843458a27e431969d8ffdc08c9a29a (2026-12-11; see `UI-00-CATALOG-RECONCILIATION.md`)  
+**Status:** The domain-oriented IA remains a design reference. React is the canonical dashboard served at `/admin/`; `/admin-v2/` redirects to `/admin/`, and the legacy JavaScript console is retired. The dated runtime audit below is historical and must not be used as current implementation evidence; use the current UI-00 reference and live source for implementation claims.  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.
 

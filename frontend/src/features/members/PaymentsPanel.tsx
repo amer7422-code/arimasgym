@@ -7,7 +7,7 @@ type SubscriptionOption = {
   id: string;
   planName: string;
   state: string;
-  currency: string;
+  currency?: string;
 };
 
 type InvoiceOption = {
@@ -377,7 +377,7 @@ export default function PaymentsPanel(props: Props) {
   }
 
   const matchingSubscriptions = subscriptions.filter((subscription) => subscription.currency === branchCurrency);
-  const mismatchedSubscriptions = subscriptions.some((subscription) => subscription.currency !== branchCurrency);
+  const mismatchedSubscriptions = subscriptions.some((subscription) => subscription.currency !== undefined && subscription.currency !== branchCurrency);
 
   if (!canCollect) return null;
 

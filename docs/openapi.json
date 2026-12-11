@@ -3379,6 +3379,207 @@
       }
     },
     "/subscriptions": {
+      "get": {
+        "operationId": "get_subscriptions",
+        "summary": "List the selected branch's member-owned subscriptions",
+        "description": "Read-only register scoped by Member.homeBranchId = branchId. Requires member.read in the selected branch. Member phone is never returned; q may search by normalized phone server-side. Price and currency are omitted unless the caller has both member.read and invoice.read in both the member home branch and subscription sold-at branch. soldAtBranchId is display-only metadata. Derived state uses the member home branch timezone. No balances, payments, invoice totals or ledger data are returned.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "x-branch-scope": "Rows are restricted to subscriptions whose related member.homeBranchId equals branchId. Price/currency additionally require member.read and invoice.read in both the member home branch and soldAtBranchId; sale branch alone never grants member identity visibility.",
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Selected member home branch UUID; staff must hold member.read in this branch.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "1-based page number; default 1; maximum 1,000,000.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 1000000,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "description": "Rows per page; default 50; maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "description": "Member name contains, normalized phone contains, or exact member number (1–9 digits).",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Persisted subscription status only; does not filter the derived state.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "FROZEN",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "required": false,
+            "description": "Exact plan UUID.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "startDateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive start date lower bound.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "startDateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive start date upper bound.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDateFrom",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive end date lower bound.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDateTo",
+            "in": "query",
+            "required": false,
+            "description": "Inclusive end date upper bound.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Paginated member-owned subscription register.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionRegisterResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query parameter, date, or date range.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid staff token.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The caller lacks member.read in the selected branch.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The selected branch does not exist.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-idempotency": "not-applicable"
+      },
       "post": {
         "operationId": "post_subscriptions",
         "summary": "Sell or renew a membership subscription and create its invoice/financial effects",
@@ -13523,6 +13724,171 @@
           "replayed": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "SubscriptionRegisterRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "member",
+          "plan",
+          "soldAtBranchId",
+          "startDate",
+          "endDate",
+          "status",
+          "state",
+          "remainingSessions",
+          "frozenDaysUsed",
+          "maxFreezeDays",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member": {
+            "$ref": "#/components/schemas/SubscriptionRegisterMember"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/SubscriptionRegisterPlan"
+          },
+          "soldAtBranchId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Branch where the sale was recorded; display metadata only."
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "FROZEN",
+              "CANCELLED"
+            ],
+            "description": "Persisted subscription status."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "UPCOMING",
+              "ACTIVE",
+              "FROZEN",
+              "EXPIRED",
+              "CANCELLED"
+            ],
+            "description": "Date-derived state computed using the member home branch timezone."
+          },
+          "price": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Original subscription price; omitted unless member.read and invoice.read are both held in the member home branch and sold-at branch."
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "Original sale currency; omitted unless member.read and invoice.read are both held in the member home branch and sold-at branch."
+          },
+          "remainingSessions": {
+            "oneOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "frozenDaysUsed": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "maxFreezeDays": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SubscriptionRegisterMember": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "memberNo",
+          "fullName"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "SubscriptionRegisterPlan": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SubscriptionRegisterResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SubscriptionRegisterRow"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

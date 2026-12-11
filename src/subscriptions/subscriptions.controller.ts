@@ -2,9 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPi
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CancelDto, CreatePlanDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, UpdatePlanDto } from './subscriptions.dto';
+import { CancelDto, CreatePlanDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
-import type { PlanResponse, SubscriptionCancelResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 
 @Controller('plans')
 export class PlansController {
@@ -51,6 +51,12 @@ export class PlansController {
 @Controller('subscriptions')
 export class SubscriptionsController {
   constructor(private readonly subs: SubscriptionsService) {}
+
+  @Get()
+  @RequirePermission('member.read')
+  list(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto): Promise<SubscriptionRegisterResponse> {
+    return this.subs.listRegister(staff, query);
+  }
 
   @Post()
   @Idempotent()

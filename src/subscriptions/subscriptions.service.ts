@@ -2,15 +2,16 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, type Subscription } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
-import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
-import type { PlanResponse, SubscriptionCancelResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
-import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscriptions.dto';
+import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { CreatePlanDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
 
 const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true } as const;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
@@ -321,6 +322,89 @@ export class SubscriptionsService {
       });
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     });
+  }
+
+  // Read-only register: staff may see subscriptions only for members managed by
+  // the selected home branch. Sale origin is metadata, never the privacy boundary.
+  async listRegister(staff: StaffContext, dto: SubscriptionRegisterQueryDto): Promise<SubscriptionRegisterResponse> {
+    assertBranch(staff, dto.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId }, select: { id: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+
+    const ranges = [
+      ['startDateFrom', 'startDateTo', dto.startDateFrom, dto.startDateTo],
+      ['endDateFrom', 'endDateTo', dto.endDateFrom, dto.endDateTo],
+    ] as const;
+    for (const [fromName, toName, from, to] of ranges) {
+      if (from && !isDateString(from)) throw new BadRequestException(`${fromName} must be a valid YYYY-MM-DD date`);
+      if (to && !isDateString(to)) throw new BadRequestException(`${toName} must be a valid YYYY-MM-DD date`);
+      if (from && to && from > to) throw new BadRequestException(`${fromName} must not be after ${toName}`);
+    }
+
+    const { page, pageSize, skip, take } = pageWindow(dto);
+    const q = dto.q?.trim();
+    const phoneQuery = q?.replace(/[\s\-()]/g, '');
+    const financialScope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
+    const where: Prisma.SubscriptionWhereInput = {
+      member: { homeBranchId: dto.branchId },
+      ...(dto.status ? { status: dto.status } : {}),
+      ...(dto.planId ? { planId: dto.planId } : {}),
+      ...(dto.startDateFrom || dto.startDateTo
+        ? { startDate: { ...(dto.startDateFrom ? { gte: toDbDate(dto.startDateFrom) } : {}), ...(dto.startDateTo ? { lte: toDbDate(dto.startDateTo) } : {}) } }
+        : {}),
+      ...(dto.endDateFrom || dto.endDateTo
+        ? { endDate: { ...(dto.endDateFrom ? { gte: toDbDate(dto.endDateFrom) } : {}), ...(dto.endDateTo ? { lte: toDbDate(dto.endDateTo) } : {}) } }
+        : {}),
+      ...(q
+        ? { member: { homeBranchId: dto.branchId, OR: [
+            { fullName: { contains: q, mode: 'insensitive' } },
+            ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
+            ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+          ] } }
+        : {}),
+    };
+
+    const [total, rows] = await Promise.all([
+      this.prisma.subscription.count({ where }),
+      this.prisma.subscription.findMany({
+        where,
+        select: {
+          id: true, soldAtBranchId: true, startDate: true, endDate: true, status: true,
+          price: true, currency: true, remainingSessions: true, frozenDaysUsed: true,
+          maxFreezeDays: true, createdAt: true,
+          member: { select: {
+            id: true, memberNo: true, fullName: true, homeBranchId: true,
+            homeBranch: { select: { timezone: true } },
+          } },
+          plan: { select: { id: true, name: true } },
+        },
+        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+        skip,
+        take,
+      }),
+    ]);
+
+    const items = rows.map((sub) => {
+      const canReadFinancials = financialScope.kind === 'all' ||
+        (financialScope.branchIds.includes(sub.member.homeBranchId) &&
+          financialScope.branchIds.includes(sub.soldAtBranchId));
+      return {
+        id: sub.id,
+        member: { id: sub.member.id, memberNo: sub.member.memberNo, fullName: sub.member.fullName },
+        plan: sub.plan,
+        soldAtBranchId: sub.soldAtBranchId,
+        startDate: fromDbDate(sub.startDate),
+        endDate: fromDbDate(sub.endDate),
+        status: sub.status,
+        state: subscriptionState(sub, todayIn(sub.member.homeBranch.timezone)),
+        ...(canReadFinancials ? { price: fmt(sub.price), currency: sub.currency } : {}),
+        remainingSessions: sub.remainingSessions,
+        frozenDaysUsed: sub.frozenDaysUsed,
+        maxFreezeDays: sub.maxFreezeDays,
+        createdAt: sub.createdAt.toISOString(),
+      };
+    });
+    return pageResult(items, total, page, pageSize);
   }
 
   async get(staff: StaffContext, id: string): Promise<SubscriptionResponse> {

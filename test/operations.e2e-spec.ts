@@ -1096,4 +1096,120 @@ describe('gym operations (e2e)', () => {
   });
 
 
+
+  it('lists subscriptions by member home branch, with isolated read permissions and filters', async () => {
+    const registerBranch = await as(tok.owner).post('/branches', { code: 'REG1', name: 'فرع سجل الاشتراكات' }).expect(201);
+    const registerStaff = await staffWithToken(app, prisma, '+249900009991', [
+      { role: 'RECEPTIONIST', branchId: registerBranch.body.id },
+    ]);
+    const registerPhone = '+249916000099';
+    const registerMember = await as(registerStaff.token).post('/members', {
+      fullName: 'عضو سجل الاشتراكات',
+      phone: registerPhone,
+      homeBranchId: registerBranch.body.id,
+    }).expect(201);
+
+    const first = await as(tok.owner).post('/subscriptions', {
+      memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: today,
+    }, idem()).expect(201);
+    const second = await as(tok.owner).post('/subscriptions', {
+      memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: addDays(first.body.endDate, 1),
+    }, idem()).expect(201);
+
+    const bothBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009994', [
+      { role: 'ACCOUNTANT', branchId: registerBranch.body.id },
+      { role: 'ACCOUNTANT', branchId: ids.b2 },
+    ]);
+    const splitBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009995', [
+      { role: 'TRAINER', branchId: registerBranch.body.id },
+      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+    ]);
+
+    await http().get('/subscriptions?branchId=' + registerBranch.body.id).expect(401);
+    await as(tok.rec2).get('/subscriptions?branchId=' + registerBranch.body.id).expect(403);
+    await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
+    await as(tok.owner).get('/subscriptions?branchId=not-a-uuid').expect(400);
+
+    const before = {
+      audits: await prisma.auditLog.count(),
+      outbox: await prisma.outboxEvent.count(),
+      journals: await prisma.journalEntry.count(),
+    };
+    const registerUrl = '/subscriptions?branchId=' + registerBranch.body.id;
+    const register = await as(registerStaff.token).get(registerUrl).expect(200);
+    expect(register.body).toMatchObject({ page: 1, pageSize: 50, total: 2 });
+    expect(register.body.items).toHaveLength(2);
+    const crossSold = register.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(crossSold).toMatchObject({
+      member: {
+        id: registerMember.body.id,
+        memberNo: registerMember.body.memberNo,
+        fullName: 'عضو سجل الاشتراكات',
+      },
+      plan: { id: ids.monthly, name: 'شهري' },
+      soldAtBranchId: ids.b2,
+      status: 'ACTIVE',
+    });
+    expect(crossSold.member).not.toHaveProperty('phone');
+    expect(crossSold).not.toHaveProperty('price');
+    expect(crossSold).not.toHaveProperty('currency');
+    expect(crossSold.state).toBe('UPCOMING');
+
+    const financiallyAuthorized = await as(bothBranchFinanceStaff.token).get(registerUrl).expect(200);
+    const authorizedCrossSold = financiallyAuthorized.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(authorizedCrossSold).toMatchObject({ price: second.body.price, currency: second.body.currency });
+    expect(authorizedCrossSold.member).not.toHaveProperty('phone');
+
+    const splitFinancialScope = await as(splitBranchFinanceStaff.token).get(registerUrl).expect(200);
+    const splitCrossSold = splitFinancialScope.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(splitCrossSold).toBeDefined();
+    expect(splitCrossSold).not.toHaveProperty('price');
+    expect(splitCrossSold).not.toHaveProperty('currency');
+    expect(splitCrossSold.member).not.toHaveProperty('phone');
+
+    const otherBranch = await as(tok.rec2).get(
+      '/subscriptions?branchId=' + ids.b2 + '&q=' + encodeURIComponent(registerPhone),
+    ).expect(200);
+    expect(otherBranch.body.total).toBe(0);
+    expect(otherBranch.body.items).toEqual([]);
+
+    const byName = await as(registerStaff.token).get(
+      registerUrl + '&q=' + encodeURIComponent('عضو سجل الاشتراكات'),
+    ).expect(200);
+    expect(byName.body.total).toBe(2);
+    const byPhone = await as(registerStaff.token).get(
+      registerUrl + '&q=' + encodeURIComponent(registerPhone),
+    ).expect(200);
+    expect(byPhone.body.total).toBe(2);
+    const byNumber = await as(registerStaff.token).get(
+      registerUrl + '&q=' + registerMember.body.memberNo,
+    ).expect(200);
+    expect(byNumber.body.total).toBe(2);
+    const byStatusAndPlan = await as(registerStaff.token).get(
+      registerUrl + '&status=ACTIVE&planId=' + ids.monthly,
+    ).expect(200);
+    expect(byStatusAndPlan.body.total).toBe(2);
+    const byStartDate = await as(registerStaff.token).get(
+      registerUrl + '&startDateFrom=' + today + '&startDateTo=' + today,
+    ).expect(200);
+    expect(byStartDate.body.total).toBe(1);
+
+    const firstPage = await as(registerStaff.token).get(registerUrl + '&page=1&pageSize=1').expect(200);
+    const secondPage = await as(registerStaff.token).get(registerUrl + '&page=2&pageSize=1').expect(200);
+    expect(firstPage.body).toMatchObject({ page: 1, pageSize: 1, total: 2 });
+    expect(secondPage.body).toMatchObject({ page: 2, pageSize: 1, total: 2 });
+    expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
+    await as(registerStaff.token).get(registerUrl + '&pageSize=101').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&status=INVALID').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&startDateFrom=2026-02-30').expect(400);
+    await as(registerStaff.token).get(registerUrl + '&endDateFrom=2026-12-20&endDateTo=2026-12-01').expect(400);
+
+    const after = {
+      audits: await prisma.auditLog.count(),
+      outbox: await prisma.outboxEvent.count(),
+      journals: await prisma.journalEntry.count(),
+    };
+    expect(after).toEqual(before); // register reads never write audit, outbox or ledger rows
+  });
+
 });

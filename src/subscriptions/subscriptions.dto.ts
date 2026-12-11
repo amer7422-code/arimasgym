@@ -16,6 +16,7 @@ import {
 } from 'class-validator';
 import type { BranchAccess } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
+import { PaginationDto } from '../common/pagination';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -59,4 +60,20 @@ export class CancelDto {
 // F-53: a non-negative amount with up to two decimals, in the branch's currency.
 export class SetPlanBranchPriceDto {
   @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "15000.00"' }) price!: string;
+}
+
+
+const REGISTER_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Read-only member-owned subscription register. Branch ownership is resolved
+// through Member.homeBranchId, never Subscription.soldAtBranchId.
+export class SubscriptionRegisterQueryDto extends PaginationDto {
+  @IsUUID() branchId!: string;
+  @IsOptional() @IsString() @MaxLength(100) q?: string;
+  @IsOptional() @IsIn(['ACTIVE', 'FROZEN', 'CANCELLED']) status?: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  @IsOptional() @IsUUID() planId?: string;
+  @IsOptional() @Matches(REGISTER_DATE) startDateFrom?: string;
+  @IsOptional() @Matches(REGISTER_DATE) startDateTo?: string;
+  @IsOptional() @Matches(REGISTER_DATE) endDateFrom?: string;
+  @IsOptional() @Matches(REGISTER_DATE) endDateTo?: string;
 }

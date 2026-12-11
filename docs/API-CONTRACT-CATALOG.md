@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 63-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 72-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage
@@ -28,7 +28,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Branches and staff | `BranchResponse[]`, `BranchResponse`, `StaffResponse[]`, `StaffResponse`, `ResetStaffPasswordResponse` |
 | Members | `MemberPageResponse`, `MemberListItem`, `MemberDetailResponse`, `MemberStatementLine[]` |
 | Leads and CRM | `LeadPageResponse`, `LeadResponse`, `LeadWithFollowUpsResponse`, `MemberListItem` for conversion |
-| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse` |
+| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
 | Reports | summary, expiring, debtors and trial-balance response schemas |
@@ -36,7 +36,7 @@ This is an implementation-derived operational API contract. Typed response schem
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **72 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -76,6 +76,7 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
+| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
@@ -229,7 +230,7 @@ High-volume list endpoints now share the response shape:
 
 - Query parameters: `page` (1-based, default 1, maximum 1,000,000) and `pageSize` (default 50, maximum 100).
 - Stable default ordering is defined by each service; arbitrary client-supplied sort fields are intentionally not accepted.
-- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`.
+- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`, and `GET /subscriptions`.
 - Every paginated query applies branch filters before counting and slicing. A page outside the result range returns an empty `items` array and the correct `total`.
 - Smaller reference lists (branches, plans, staff assignments) and bounded report endpoints remain unpaginated for now; they have separate limits/consumers.
 

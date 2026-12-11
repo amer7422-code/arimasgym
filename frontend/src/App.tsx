@@ -10,6 +10,7 @@ import {
   ArrowLeft,
   Handshake,
   Building2,
+  ClipboardList,
   Globe2,
   LayoutDashboard,
   LoaderCircle,
@@ -30,6 +31,7 @@ import {
 } from './auth/AuthProvider';
 import ReceptionPage from './features/reception/ReceptionPage';
 import MembersPage from './features/members/MembersPage';
+import SubscriptionsRegisterPage from './features/subscriptions/SubscriptionsRegisterPage';
 import LeadsPage from './features/leads/LeadsPage';
 import CashPage from './features/cash/CashPage';
 import InvoicesPage from './features/invoices/InvoicesPage';
@@ -39,10 +41,37 @@ import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
 type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
+
+const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
+  home: '#/',
+  reception: '#/reception',
+  members: '#/members',
+  subscriptions: '#/subscriptions',
+  leads: '#/leads',
+  cash: '#/finance/cash',
+  invoices: '#/finance/invoices',
+  audit: '#/system/audit',
+  reports: '#/reports',
+  import: '#/club/import',
+  administration: '#/system/administration',
+};
+
+function dashboardSectionFromHash(hash: string): DashboardSection {
+  const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
+    .find(([, route]) => route === (hash || '#/'));
+  return match?.[0] ?? 'home';
+}
+
+function canAccessDashboardSection(
+  section: DashboardSection,
+  access: Record<DashboardSection, boolean>,
+): boolean {
+  return access[section];
+}
 
 function App() {
   return (
@@ -264,12 +293,13 @@ function DashboardShell() {
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
-  const [activeSection, setActiveSection] = useState<DashboardSection>('home');
+  const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, operations: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
   const canOpenMembers = auth.hasPermission('member.read');
+  const canOpenSubscriptions = auth.hasPermission('member.read');
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
@@ -279,6 +309,7 @@ function DashboardShell() {
   const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage');
   const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
+  const showingSubscriptions = activeSection === 'subscriptions' && canOpenSubscriptions;
   const showingLeads = activeSection === 'leads' && canOpenLeads;
   const showingCash = activeSection === 'cash' && canOpenCash;
   const showingInvoices = activeSection === 'invoices' && canOpenInvoices;
@@ -292,6 +323,7 @@ function DashboardShell() {
       label: isArabic ? 'إدارة النادي' : 'Club management',
       items: [
         { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
+        { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: ClipboardList, allowed: canOpenSubscriptions },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
       ],
@@ -339,16 +371,39 @@ function DashboardShell() {
   }, [isArabic, locale]);
 
   useEffect(() => {
-    if (activeSection === 'reception' && !canOpenReception) setActiveSection('home');
-    if (activeSection === 'members' && !canOpenMembers) setActiveSection('home');
-    if (activeSection === 'leads' && !canOpenLeads) setActiveSection('home');
-    if (activeSection === 'cash' && !canOpenCash) setActiveSection('home');
-    if (activeSection === 'invoices' && !canOpenInvoices) setActiveSection('home');
-    if (activeSection === 'audit' && !canOpenAudit) setActiveSection('home');
-    if (activeSection === 'reports' && !canOpenReports) setActiveSection('home');
-    if (activeSection === 'import' && !canOpenImport) setActiveSection('home');
-    if (activeSection === 'administration' && !canOpenAdministration) setActiveSection('home');
-  }, [activeSection, canOpenReception, canOpenMembers, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
+    function syncSectionFromLocation() {
+      const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
+      const requestedSection = dashboardSectionFromHash(requestedHash);
+      const sectionAccess: Record<DashboardSection, boolean> = {
+        home: true,
+        reception: canOpenReception,
+        members: canOpenMembers,
+        subscriptions: canOpenSubscriptions,
+        leads: canOpenLeads,
+        cash: canOpenCash,
+        invoices: canOpenInvoices,
+        audit: canOpenAudit,
+        reports: canOpenReports,
+        import: canOpenImport,
+        administration: canOpenAdministration,
+      };
+      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash);
+      if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
+        const homeHash = DASHBOARD_SECTION_HASHES.home;
+        if (window.location.hash !== homeHash) {
+          window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);
+        }
+        setActiveSection('home');
+        return;
+      }
+      setActiveSection(requestedSection);
+    }
+
+    window.addEventListener('hashchange', syncSectionFromLocation);
+    syncSectionFromLocation();
+    return () => window.removeEventListener('hashchange', syncSectionFromLocation);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration]);
+
 
   function toggleSidebar() {
     setSidebarCollapsed((current) => {
@@ -365,6 +420,7 @@ function DashboardShell() {
   function navigate(section: DashboardSection) {
     const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
       members: 'club',
+      subscriptions: 'club',
       leads: 'club',
       import: 'club',
       reception: 'operations',
@@ -377,6 +433,8 @@ function DashboardShell() {
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
     setActiveSection(section);
+    const nextHash = DASHBOARD_SECTION_HASHES[section];
+    if (window.location.hash !== nextHash) window.location.hash = nextHash;
     setMobileNavigationOpen(false);
   }
 
@@ -452,7 +510,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
+              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -477,6 +535,8 @@ function DashboardShell() {
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingMembers ? (
             <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingSubscriptions ? (
+            <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingLeads ? (
             <LeadsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingCash ? (

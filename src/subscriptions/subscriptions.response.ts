@@ -46,3 +46,28 @@ export interface SubscriptionCancelResponse extends SubscriptionResponse {
   balance: string;
   balanceCurrency: string;
 }
+
+
+export interface SubscriptionRegisterRow {
+  id: string;
+  member: { id: string; memberNo: number; fullName: string };
+  plan: { id: string; name: string };
+  soldAtBranchId: string;
+  startDate: string;
+  endDate: string;
+  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  state: SubscriptionState;
+  price?: string;
+  currency?: string;
+  remainingSessions: number | null;
+  frozenDaysUsed: number;
+  maxFreezeDays: number;
+  createdAt: string;
+}
+
+export interface SubscriptionRegisterResponse {
+  items: SubscriptionRegisterRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+}

@@ -4699,7 +4699,8 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "member.read"
+          "member.read",
+          "invoice.read"
         ],
         "parameters": [
           {
@@ -4812,7 +4813,8 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Member home branch must be in caller scope; returned receivable ledger rows are additionally filtered to journal-entry branches visible to caller. OWNER sees all branches."
+        "x-branch-scope": "Member home branch must be in caller scope; returned receivable ledger rows are additionally filtered to journal-entry branches visible to caller. OWNER sees all branches.",
+        "description": "Returns the member receivable statement. Requires member.read and invoice.read in the combined branch scope; ledger rows and running balances are limited to journal-entry branches where both permissions are held."
       }
     },
     "/leads": {

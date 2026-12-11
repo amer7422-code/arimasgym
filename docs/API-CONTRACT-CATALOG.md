@@ -76,7 +76,8 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
-| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in home and sale branches) |\n| `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
+| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in home and sale branches) |
+| `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
 | `POST` | `/subscriptions/{id}/unfreeze` | staff | subscription.freeze | — | 200 |

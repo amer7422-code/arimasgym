@@ -53,7 +53,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
 | `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |
 | `POST /subscriptions` | `subscription.sell`; additionally `discount.apply` when the requested price is below the branch's list price (checked in `SubscriptionsService`) |
-| `GET /subscriptions/:id` | `member.read` |
+| `GET /subscriptions/:id` | `member.read`; price/listPrice/currency are omitted unless `invoice.read` is also held in the subscription sold-at branch |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
 | `GET /members`, `GET /members/:id` | `member.read`; financial fields are included only with `invoice.read` in the applicable branch scope |
@@ -66,7 +66,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |
 | All `/invoices/*` reads | `invoice.read` |
-| All `/check-ins/*` operations | `checkin.record` |
+| All `/check-ins/*` operations | `checkin.record`; balance/currency are returned only with `invoice.read` in the check-in branch (access decision still evaluates balance server-side) |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |

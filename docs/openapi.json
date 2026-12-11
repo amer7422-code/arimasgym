@@ -12432,7 +12432,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Server-side balance-based access decision remains authoritative; balance is returned only when the caller has invoice.read in the check-in branch, otherwise null."
           },
           "balanceCurrency": {
             "oneOf": [
@@ -12443,7 +12444,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Returned only when the caller has invoice.read in the check-in branch; otherwise null."
           },
           "subscription": {
             "oneOf": [

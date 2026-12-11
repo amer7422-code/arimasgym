@@ -1,9 +1,9 @@
 # ARIMAS GYM — Frontend Design System and React Migration
 
-**Status:** approved architectural direction; implementation is staged behind the existing staff console.  
+**Status:** approved design principles; the original migration plan below is historical and has been superseded by the React cutover.  
 **Target repository:** `amer7422-code/arimasgym`  
-**Canonical baseline:** `main @ 7ed843d9957d1002ac9af485b94188a5d65a9c73`  
-**Status:** architectural decision only; no React application or runtime changes are included in this document.
+**Historical design baseline:** `main @ 7ed843d9957d1002ac9af485b94188a5d65a9c73`  
+**Runtime reference:** `frontend/README.md`, `docs/UI-03-REACT-FOUNDATION.md`, `src/app.setup.ts`, and `frontend/vite.config.ts` describe the current implementation. This document remains a design-principles reference, not a current-state inventory.
 
 ## 1. Decision
 
@@ -17,18 +17,18 @@ The target frontend stack is:
 
 Do not replace NestJS, Prisma, PostgreSQL, or the existing API contract as part of this UI migration. The backend remains the source of truth for business rules, authorization, money, membership state, and branch scope.
 
-## 2. Current-state constraint
+## 2. Current-state boundary
 
-The current staff console is a plain browser-JavaScript application in `admin/`, served by NestJS from the same origin at `/admin/`. The root route redirects to that console. The root package is currently a NestJS/API package and has no React, Vite, Tailwind, Framer Motion, or Lucide React dependencies.
+The original staged-migration assumptions in this document are historical. The current application uses React as the canonical staff dashboard:
 
-Therefore this is an incremental migration, not a blind replacement:
+- React source is under `frontend/`.
+- Vite builds into the generated repository-root `admin-v2/` directory.
+- Vite's public base path is `/admin/`.
+- NestJS serves the React bundle at `/admin/`; `/admin-v2/` redirects to `/admin/`, and `/` redirects to `/admin/`.
+- The legacy plain-JavaScript console is retired; do not use it as a fallback or restore it as a competing UI.
+- The backend remains NestJS + Prisma + PostgreSQL and owns business rules, authorization, money, membership state, and branch scope.
 
-1. Keep `/admin/` operational as the fallback while the React app is built and verified.
-2. Build the React app in a separate `frontend/` source directory.
-3. Emit production assets to a separate `admin-v2/` output directory; never let a Vite clean build delete `admin/`.
-4. Serve the preview at `/admin-v2/` on the same API origin to avoid unnecessary CORS and cookie/token transport changes.
-5. Complete feature parity, accessibility, API-contract, browser, and mobile viewport checks before switching the default `/admin/` route.
-6. Retain a documented rollback path to the legacy console until the React console has passed production acceptance.
+Do not follow the historical steps below as a pending cutover plan. Use the current-state audit and the per-feature acceptance gates to determine which workflows are actually operational. A React route or component alone is not proof that its business workflow is complete.
 
 ## 3. Directory target
 

@@ -38,7 +38,7 @@ The current policy remains authoritative:
 - Server text is rendered as React text, not HTML.
 - No secrets or database credentials are exposed through Vite environment variables.
 
-The first release uses CSS transitions only. Do not introduce an animation runtime unless it is demonstrated to work under the current CSP and receives security review.
+The initial foundation release used CSS transitions only; keep motion restrained and CSP-compatible. Do not introduce an animation runtime unless it is demonstrated to work under the current CSP and receives security review.
 
 ## 4. Authentication and branch context
 
@@ -64,7 +64,7 @@ Session behavior:
 
 No frontend branch selection grants access or changes backend authorization.
 
-## 5. Initial shell scope
+## 5. Initial shell scope at foundation release (historical)
 
 Implemented:
 - Arabic-first RTL and English LTR direction switching.
@@ -74,16 +74,16 @@ Implemented:
 - Same-origin API client, refresh retry, logout and unauthorized-session handling.
 - A clearly marked foundation-only home view.
 
-Not migrated:
-- Member, subscription, attendance, finance, reports, staff or audit workflows.
-- No financial actions, business calculations, fake KPIs, or new backend endpoints.
-- Continue using `/admin/` for all operational work until each React workflow passes its own parity and security acceptance gate.
+At the initial foundation release, the following workflows had not yet migrated. This is historical scope, not current main status. The current React application now contains feature workspaces for Members, Leads, Reception, Cash, Invoices, Audit, Reports, Imports and Administration; each workflow remains limited to its implemented API contracts and acceptance evidence.
+
+- No financial actions, business calculations, fake KPIs, or new backend endpoints were included in the foundation-only shell.
+- Future HR, POS/Inventory, Classes, Training, Flutter clients, device integration and AI remain separate work items.
 
 ## 6. Verification gates
 
 CI must prove all of the following on the committed lockfile:
 
-- `npm ci --prefix frontend`
+- `npm ci --include=dev --prefix frontend`
 - Frontend TypeScript typecheck and unit tests
 - Root build invokes the frontend production build and NestJS build
 - Existing backend lint, typecheck, API verification, build, unit tests and E2E tests

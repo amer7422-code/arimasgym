@@ -49,3 +49,6 @@ It does not run migrations, issue SQL from GitHub Actions, read or print secrets
 Official references:
 - [Render Web Services](https://render.com/docs/web-services)
 - [Render Custom Domains](https://render.com/docs/custom-domains)
+
+
+**Workflow caveat (2026-12-11):** The presence of `.github/workflows/render-readiness-smoke.yml` is not evidence that GitHub Actions is currently enabled or that the workflow has run. Verify account/workflow availability before relying on it. No fresh production smoke check was run as part of this documentation/build-readiness work.

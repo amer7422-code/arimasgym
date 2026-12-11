@@ -67,6 +67,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [startDate, setStartDate] = useState('');
   const [salePrice, setSalePrice] = useState('');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
+  const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -102,6 +103,8 @@ export default function SubscriptionsPanel(props: Props) {
     retry: isArabic ? 'إعادة تحميل الخطط' : 'Reload plans',
     refreshFailed: isArabic ? 'تم تسجيل البيع، لكن تعذر تحديث ملف العضو. أعد المحاولة لتحديث البيانات دون تسجيل بيع جديد.' : 'The sale was recorded, but the member profile could not be refreshed. Retry the refresh without creating another sale.',
     retryProfile: isArabic ? 'إعادة تحديث ملف العضو' : 'Retry member profile refresh',
+    actionRefreshFailed: isArabic ? 'تم تنفيذ الإجراء، لكن تعذر تحديث ملف العضو. أعد المحاولة دون تكرار الإجراء.' : 'The subscription action was completed, but the member profile could not be refreshed. Retry the refresh without repeating the action.',
+    retryActionRefresh: isArabic ? 'إعادة تحديث ملف العضو' : 'Retry member profile',
   };
 
   useEffect(() => {
@@ -130,7 +133,7 @@ export default function SubscriptionsPanel(props: Props) {
 
   async function sell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!branchId || !planId || memberStatus !== 'ACTIVE' || saleNeedsRefresh) return;
+    if (!branchId || !planId || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh) return;
     setBusy(true);
     setError(null);
     setNotice(null);
@@ -179,6 +182,7 @@ export default function SubscriptionsPanel(props: Props) {
   }
 
   async function freeze(subscriptionId: string) {
+    if (actionNeedsRefresh) return;
     setBusy(true);
     setError(null);
     try {
@@ -186,26 +190,43 @@ export default function SubscriptionsPanel(props: Props) {
         method: 'POST',
         body: freezeReason.trim() ? { reason: freezeReason.trim() } : {},
       });
-      setFreezeTarget(null);
-      setFreezeReason('');
-      setNotice(words.actionDone);
-      await onChanged();
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر تجميد الاشتراك.' : 'Could not freeze subscription.'));
+      setBusy(false);
+      return;
+    }
+    setFreezeTarget(null);
+    setFreezeReason('');
+    setActionNeedsRefresh(true);
+    setNotice(words.actionDone);
+    try {
+      await onChanged();
+      setActionNeedsRefresh(false);
+    } catch {
+      setError(words.actionRefreshFailed);
     } finally {
       setBusy(false);
     }
   }
 
   async function unfreeze(subscriptionId: string) {
+    if (actionNeedsRefresh) return;
     setBusy(true);
     setError(null);
     try {
       await apiRequest(`/subscriptions/${subscriptionId}/unfreeze`, { method: 'POST', body: {} });
-      setNotice(words.actionDone);
-      await onChanged();
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر فك تجميد الاشتراك.' : 'Could not unfreeze subscription.'));
+      setBusy(false);
+      return;
+    }
+    setActionNeedsRefresh(true);
+    setNotice(words.actionDone);
+    try {
+      await onChanged();
+      setActionNeedsRefresh(false);
+    } catch {
+      setError(words.actionRefreshFailed);
     } finally {
       setBusy(false);
     }
@@ -213,7 +234,7 @@ export default function SubscriptionsPanel(props: Props) {
 
   async function cancelSubscription(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!cancelTarget || cancelReason.trim().length < 2 || cancelReason.trim().length > 500) return;
+    if (!cancelTarget || cancelReason.trim().length < 2 || cancelReason.trim().length > 500 || actionNeedsRefresh) return;
     setBusy(true);
     setError(null);
     try {
@@ -221,12 +242,34 @@ export default function SubscriptionsPanel(props: Props) {
         method: 'POST',
         body: { reason: cancelReason.trim() },
       });
-      setCancelTarget(null);
-      setCancelReason('');
-      setNotice(words.actionDone);
-      await onChanged();
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر إلغاء الاشتراك.' : 'Could not cancel subscription.'));
+      setBusy(false);
+      return;
+    }
+    setCancelTarget(null);
+    setCancelReason('');
+    setActionNeedsRefresh(true);
+    setNotice(words.actionDone);
+    try {
+      await onChanged();
+      setActionNeedsRefresh(false);
+    } catch {
+      setError(words.actionRefreshFailed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function retryActionProfileRefresh() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onChanged();
+      setActionNeedsRefresh(false);
+      setNotice(words.actionDone);
+    } catch {
+      setError(words.actionRefreshFailed);
     } finally {
       setBusy(false);
     }
@@ -251,7 +294,7 @@ export default function SubscriptionsPanel(props: Props) {
             <>
               <label className="block space-y-1.5">
                 <span className="text-sm font-semibold">{words.plan}</span>
-                <select className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => { setPlanId(event.target.value); setSalePrice(''); }} required value={planId}>
+                <select className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} onChange={(event) => { setPlanId(event.target.value); setSalePrice(''); }} required value={planId}>
                   <option value="">{words.choosePlan}</option>
                   {plans.map((plan) => <option key={plan.id} value={plan.id}>{plan.name} — {formatCurrency(plan.priceAtBranch!.price, plan.priceAtBranch!.currency, locale)}</option>)}
                 </select>
@@ -260,10 +303,10 @@ export default function SubscriptionsPanel(props: Props) {
                 <span className="text-sm font-semibold">{words.startDate}</span>
                 <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
-              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {saleNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryProfileRefresh()} type="button">{words.retryProfile}</button>}
-              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
           )}
         </form>
@@ -283,25 +326,25 @@ export default function SubscriptionsPanel(props: Props) {
               <p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, subscription.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
-                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
                 )}
                 {canFreeze && subscription.state === 'FROZEN' && (
-                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
                 )}
                 {canCancel && subscription.state !== 'CANCELLED' && (
-                  <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
+                  <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
               {freezeTarget === subscription.id && (
                 <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void freeze(subscription.id); }}>
                   <label className="block space-y-1"><span className="text-xs font-bold">{words.optionalReason}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeReason(event.target.value)} value={freezeReason} /></label>
-                  <div className="flex gap-2"><button className="primary-button" disabled={busy} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
+                  <div className="flex gap-2"><button className="primary-button" disabled={busy || actionNeedsRefresh} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
                 </form>
               )}
               {cancelTarget === subscription.id && (
                 <form className="mt-3 space-y-2 rounded-xl bg-rose-50 p-3" onSubmit={cancelSubscription}>
                   <label className="block space-y-1"><span className="text-xs font-bold">{words.cancelReason}</span><textarea className="form-control min-h-20" maxLength={500} minLength={2} onChange={(event) => setCancelReason(event.target.value)} required value={cancelReason} /></label>
-                  <div className="flex gap-2"><button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || cancelReason.trim().length < 2} type="submit">{words.confirmCancel}</button><button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" onClick={() => setCancelTarget(null)} type="button">{words.dismiss}</button></div>
+                  <div className="flex gap-2"><button className="rounded-xl bg-rose-700 px-4 py-2 text-xs font-bold text-white" disabled={busy || actionNeedsRefresh || cancelReason.trim().length < 2} type="submit">{words.confirmCancel}</button><button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold" onClick={() => setCancelTarget(null)} type="button">{words.dismiss}</button></div>
                 </form>
               )}
             </article>
@@ -311,6 +354,7 @@ export default function SubscriptionsPanel(props: Props) {
 
       {error && <p className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />{error}</p>}
       {notice && <p className="flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status"><RefreshCw className="mt-0.5 h-4 w-4 shrink-0" />{notice}</p>}
+      {actionNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryActionProfileRefresh()} type="button">{words.retryActionRefresh}</button>}
     </section>
   );
 }

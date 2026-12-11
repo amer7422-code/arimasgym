@@ -8,7 +8,7 @@
 ## 1. Why this addendum exists
 
 The repository already contains substantial UI-00 work:
-- PR #140 provides the post-cutover current-state audit, including current screens, backend ownership, authorization, gaps, source evidence and screen/action/API crosswalk.
+- PR #140 is an open, unmerged candidate containing the post-cutover current-state audit, including current screens, backend ownership, authorization, gaps, source evidence and screen/action/API crosswalk. It is not part of main yet.
 - PR #98 contains an earlier dashboard blueprint and legacy retirement plan, but its baseline and route assumptions predate the React cutover to `/admin/`.
 - PR #91 records the original owner direction and an earlier audit baseline.
 
@@ -204,7 +204,7 @@ Before a screen or feature is accepted:
 
 ## 11. Relationship to UI-00 and next step
 
-Use PR #140 as the starting source for the current-state audit and its screen/action/API evidence. Use this addendum for the latest owner-directed target requirements. Reconcile PR #98's useful blueprint content only after correcting its pre-cutover `/admin-v2/` assumptions and stale baseline. PR #91 remains historical source material for the original product direction.
+After review and merge approval, use PR #140 as the canonical current-state audit and its screen/action/API evidence. Until then, treat it as an open candidate, not as mainline documentation. Use this addendum for the latest owner-directed target requirements. Reconcile PR #98's useful blueprint content only after correcting its pre-cutover `/admin-v2/` assumptions and stale baseline. PR #91 remains historical source material for the original product direction.
 
 Next UI step: produce one reviewed UI-01 Information Architecture that combines the verified current-state map with this target tree. Do not create routes or implement a visual redesign before the UI-01 navigation and role-workspace decisions are approved.
 

@@ -17,7 +17,7 @@ The generated bundle directory name remains an implementation detail: Vite serve
 - Change Vite's asset base to `/admin/` while keeping its generated output isolated in `admin-v2/`.
 - Remove the legacy plain-JavaScript UI files under `admin/`.
 - Remove the legacy-only Playwright suite and run the React suite at `/admin/`.
-- Keep `/admin-v2/` as a temporary compatibility redirect to `/admin/`.
+- Keep `/admin-v2/` as a compatibility redirect to `/admin/`.
 - Preserve NestJS API routes, authentication, session handling, permissions, branch scope, database schema and business services.
 
 ## Release gates (historical checklist; results are recorded by the merged release)

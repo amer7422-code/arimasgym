@@ -49,7 +49,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
 | `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
 | All `/staff/*` operations | `staff.manage` |
-| `GET /plans` | Staff authentication; global + visible-branch plans only |
+| `GET /plans` | Staff authentication; global + visible-branch plans only; price/currency/branch-price fields are included only for a selected branch where `invoice.read` is held (owner may see all) |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
 | `POST /subscriptions` | `subscription.sell` |
 | `GET /subscriptions/:id` | `member.read` |

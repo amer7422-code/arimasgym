@@ -105,6 +105,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     state: isArabic ? 'الحالة الحالية' : 'Current state',
     saleBranch: isArabic ? 'فرع البيع' : 'Sold at',
     price: isArabic ? 'القيمة' : 'Price',
+    financialUnavailable: isArabic ? 'غير متاح حسب الصلاحيات' : 'Not available for this permission scope',
     empty: isArabic ? 'لا توجد اشتراكات لهذا الفرع.' : 'No subscriptions found for this branch.',
     noResults: isArabic ? 'لا توجد اشتراكات تطابق عوامل البحث.' : 'No subscriptions match these filters.',
     loading: isArabic ? 'جارٍ تحميل سجل الاشتراكات…' : 'Loading subscription register…',

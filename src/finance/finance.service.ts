@@ -3,7 +3,7 @@ import { Prisma, type Payment } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
-import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
@@ -14,6 +14,12 @@ import { ACCOUNTS, LedgerService, METHOD_ACCOUNT } from './ledger.service';
 import type { CashSessionPageResponse, CashSessionResponse, PaymentCollectionResponse, PaymentDetailResponse, PaymentPageResponse, PaymentRefundResponse, PaymentAllocationResult, PaymentBaseResponse } from './finance.response';
 
 const DAY_MS = 86_400_000;
+
+function memberFinancialBranchIds(staff: StaffContext, homeBranchId: string, transactionBranchId: string): string[] | undefined | null {
+  const scope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
+  if (scope.kind === 'all') return undefined;
+  return scope.branchIds.includes(homeBranchId) && scope.branchIds.includes(transactionBranchId) ? scope.branchIds : null;
+}
 
 function paymentView(p: Payment & { member?: { fullName: string; memberNo: number } | null; branch?: { code: string; name: string } | null }): PaymentBaseResponse {
   return {
@@ -252,8 +258,9 @@ export class FinanceService {
         payload: { paymentId: payment.id, memberId: member.id, branchId: branch.id, amount: fmt(amount), currency: branch.currency, method: dto.method },
       });
       const response = { ...paymentView(payment), ...allocation };
-      if (!hasPermission(staff, 'invoice.read', branch.id)) return response;
-      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
+      const financialBranchIds = memberFinancialBranchIds(staff, member.homeBranchId, branch.id);
+      if (financialBranchIds === null) return response;
+      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx, financialBranchIds)), memberBalanceCurrency: branch.currency };
     });
   }
 
@@ -261,7 +268,7 @@ export class FinanceService {
   async refund(staff: StaffContext, paymentId: string, dto: RefundDto): Promise<PaymentRefundResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
-      const original = await tx.payment.findUnique({ where: { id: paymentId }, include: { branch: true } });
+      const original = await tx.payment.findUnique({ where: { id: paymentId }, include: { branch: true, member: { select: { homeBranchId: true } } } });
       if (!original || !canAccessBranch(staff, original.branchId)) throw new NotFoundException();
       if (original.kind !== 'PAYMENT') throw new BadRequestException('Only a payment can be refunded');
 
@@ -321,8 +328,9 @@ export class FinanceService {
         payload: { refundPaymentId: refund.id, originalPaymentId: original.id, memberId: original.memberId, branchId: original.branchId, amount: fmt(amount), currency: original.currency },
       });
       const response = paymentView(refund);
-      if (!hasPermission(staff, 'invoice.read', original.branchId)) return response;
-      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx)), memberBalanceCurrency: original.currency };
+      const financialBranchIds = memberFinancialBranchIds(staff, original.member.homeBranchId, original.branchId);
+      if (financialBranchIds === null) return response;
+      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx, financialBranchIds)), memberBalanceCurrency: original.currency };
     });
   }
 

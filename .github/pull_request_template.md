@@ -1,29 +1,51 @@
-## Task
+## Task and ownership
 
-- Task ID: <!-- from docs/EXECUTION-BACKLOG-v1.2.1.md or docs/features/ -->
-- Implementing agent: <!-- ChatGPT/Codex or Claude -->
-- Depends on: <!-- PR numbers, or "main" -->
-- Supersedes: <!-- PR numbers, or "none" -->
+- Task / feature ID:
+- Driver (implementing agent):
+- Independent reviewer:
+- Depends on:
+- Related or superseded PRs (with reason):
+- Canonical feature spec / map:
 
-## What changes
+## Outcome
 
-<!-- The outcome in a few lines. -->
+<!-- User or operational problem solved; keep scope specific. -->
 
-## Risk flags
+## Acceptance criteria
 
-- [ ] Database migration
-- [ ] Money, invoices, payments or ledger
-- [ ] Authentication, permissions or personal data
-- [ ] Production configuration or external services
+- [ ] User-visible behavior and edge cases are defined.
+- [ ] API contract, validation and error behavior are documented (or marked not applicable).
+- [ ] Required permissions and branch/data scope are enforced (or marked not applicable).
+- [ ] Data ownership and cross-domain effects are reviewed.
+- [ ] Financial, audit, event and idempotency effects are documented where applicable.
+- [ ] UI states (loading, empty, error, retry, success) and accessibility/localization are covered where applicable.
+- [ ] Tests and evidence required for this change are identified.
 
-## Evidence
+## Risk and authorization
 
-- CI: run <!-- id --> on <!-- head sha -->, <!-- conclusion -->, <!-- passed / failed / skipped -->
-- Local (LOCAL ONLY, not CI): <!-- what ran, or "none" -->
-- Not verified: <!-- what was not checked -->
+- [ ] Database schema / migration
+- [ ] Money, invoice, payment, payroll or ledger
+- [ ] Authentication, authorization, personal or biometric data
+- [ ] Branch isolation or cross-domain data
+- [ ] Production configuration, secrets or external services
+- Owner decision / approval required:
+
+## Evidence and verification
+
+- CI: run ID / exact head SHA / conclusion / counts, or **NOT RUN** with reason.
+- Local checks (**LOCAL ONLY**): commands and results, or none.
+- Not verified / verification pending:
+
+## Review
+
+- Reviewed head SHA:
+- Findings by severity (blocker / should-fix / nit):
+- What was checked:
+- What was not checked:
 
 ## Handoff
 
-- Left to do:
-- Next step:
-- Questions for the owner:
+- Implemented:
+- Remaining work / dependencies:
+- Next action:
+- Questions or decisions for the owner:

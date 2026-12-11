@@ -237,7 +237,12 @@ describe('gym operations (e2e)', () => {
       expect(found.body.total).toBe(0);
       const mine = await as(tok.rec1).get('/members?q=أحمد').expect(200);
       expect(mine.body.items.map((m: { id: string }) => m.id)).toEqual([ids.m1]);
-      await as(tok.trainer1).get(`/members/${ids.m1}`).expect(200);
+      expect(mine.body.items[0]).not.toHaveProperty('phone');
+      const trainerProfile = await as(tok.trainer1).get(`/members/${ids.m1}`).expect(200);
+      expect(trainerProfile.body).not.toHaveProperty('balance');
+      expect(trainerProfile.body).not.toHaveProperty('balanceCurrency');
+      expect(trainerProfile.body.homeBranch).not.toHaveProperty('currency');
+      await as(tok.trainer1).get(`/members/${ids.m1}/statement`).expect(403);
       await as(tok.trainer1).patch(`/members/${ids.m1}`, { notes: 'x' }).expect(403);
     });
 
@@ -398,6 +403,10 @@ describe('gym operations (e2e)', () => {
       ids.sub1 = first.body.id;
       const memberProfile = await as(tok.rec1).get(`/members/${ids.m1}`).expect(200);
       expect(memberProfile.body.subscriptions.find((subscription: { id: string }) => subscription.id === ids.sub1)).toMatchObject({ currency: 'SDG' });
+      const trainerProfile = await as(tok.trainer1).get(`/members/${ids.m1}`).expect(200);
+      const trainerSubscription = trainerProfile.body.subscriptions.find((subscription: { id: string }) => subscription.id === ids.sub1);
+      expect(trainerSubscription).not.toHaveProperty('price');
+      expect(trainerSubscription).not.toHaveProperty('currency');
       await as(tok.rec2).get(`/subscriptions/${ids.sub1}`).expect(404); // subscription belongs to another branch's member
       const issued = await as(tok.rec1).get(`/invoices?memberId=${ids.m1}&page=1&pageSize=1`).expect(200);
       expect(issued.body).toMatchObject({ total: 1, page: 1, pageSize: 1 });

@@ -731,6 +731,19 @@ describe('gym operations (e2e)', () => {
       );
       const denied = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, qrToken: expired.token }).expect(201);
       expect(denied.body).toMatchObject({ result: 'DENIED', reason: 'QR_EXPIRED' });
+
+      const kioskMember = await as(tok.owner).post('/members', {
+        fullName: 'Kiosk balance privacy', phone: '+249919000001', homeBranchId: ids.b1,
+      }).expect(201);
+      const kioskSale = await as(tok.owner).post('/subscriptions', {
+        memberId: kioskMember.body.id, planId: ids.monthly, branchId: ids.b1,
+      }, idem()).expect(201);
+      await as(tok.owner).post('/payments', {
+        memberId: kioskMember.body.id, branchId: ids.b1, amount: kioskSale.body.price, method: 'CARD', subscriptionId: kioskSale.body.id,
+      }, idem()).expect(201);
+      const kioskAllowed = await as(tok.kiosk1).post('/check-ins', { branchId: ids.b1, memberId: kioskMember.body.id }).expect(201);
+      expect(kioskAllowed.body).toMatchObject({ result: 'ALLOWED', balance: null, balanceCurrency: null });
+
       const history = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&page=1&pageSize=100`).expect(200);
       expect(history.body.items.some((row: { id: string; reason: string }) => row.id === denied.body.decisionId && row.reason === 'QR_EXPIRED')).toBe(true);
     });
@@ -976,6 +989,8 @@ describe('gym operations (e2e)', () => {
       expect(managerStatement.body.length).toBeGreaterThan(0);
       expect(managerStatement.body.every((row: { branchId: string; currency: string }) =>
         row.branchId === ids.b1 && row.currency === 'SDG')).toBe(true);
+      const managerProfile = await as(tok.manager).get(`/members/${member.body.id}`).expect(200);
+      expect(managerProfile.body).toMatchObject({ balance: '15000.00', balanceCurrency: 'SDG' });
 
       const invoices = await as(tok.owner).get(`/invoices?memberId=${member.body.id}&page=1&pageSize=50`).expect(200);
       const usdInvoice = invoices.body.items.find((invoice: { currency: string }) => invoice.currency === 'USD');

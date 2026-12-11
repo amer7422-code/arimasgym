@@ -55,7 +55,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /subscriptions/:id` | `member.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
-| `GET /members`, `GET /members/:id`, `GET /members/:id/statement` | `member.read` |
+| `GET /members`, `GET /members/:id` | `member.read`; profile financial fields are included only where `invoice.read` is also held in the relevant branch scope |
+| `GET /members/:id/statement` | `member.read` + `invoice.read` |
 | `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
@@ -80,7 +81,7 @@ The executable route-metadata test verifies that every registered controller han
 3. Named-branch writes use `assertBranch`; branch-owned list queries use `branchFilter` or a domain-specific equivalent before count/pagination.
 4. Resource reads and mutations must verify the resource's branch and all linked resources (member home branch, subscription sold-at branch, invoice/payment branch) before exposing data or writing.
 5. A manager's nested staff assignments are filtered to visible branches. Unfiltered plan lists include global plans and plans for visible branches only.
-6. Member statements include only ledger rows whose journal-entry branch is visible to the caller. OWNER retains consolidated visibility. Running balances are recomputed over the visible rows and separately per currency.
+6. Member statements require both `member.read` and `invoice.read`; they include only ledger rows whose journal-entry branch is within the caller's combined permission scope. OWNER retains consolidated visibility. Running balances are recomputed over the visible rows and separately per currency. Member profile balance and subscription price/currency fields are omitted unless the caller has both permissions in the relevant branch scope. Member list results do not return phone numbers; phone remains a searchable key and is available on an authorized individual profile.
 7. Payment collection checks the selected collecting branch, member home branch, linked subscription branch, currency equality and optional invoice/member/subscription relationship before financial writes. No FX conversion is inferred.
 8. Attendance may evaluate an out-of-home-branch member for an access decision only through the authorized check-in workflow; the response remains minimal and does not authorize general cross-branch profile access.
 9. Member routes use the member JWT audience and derive member identity from the token. A caller-supplied member ID is not accepted as identity.

@@ -1,7 +1,7 @@
 # UI-00 — Dashboard Catalog Reconciliation
 
-**Date:** 2026-12-07  
-**Audited application baseline:** `main @ 0d97762c82b267ed5856670967ef17124a99d8d9`  
+**Date:** 2026-12-11  
+**Audited application baseline:** `main @ 327a9e3290843458a27e431969d8ffdc08c9a29a` (re-audited 2026-12-11)  
 **Related work:** UI-002 / PR #89, UI-01 / PR #90, UI-02 / PR #92  
 **Status:** Current-state catalog reconciliation; documentation only.  
 **Product boundary:** One organization, multiple branches. NestJS/PostgreSQL remain authoritative.
@@ -10,25 +10,26 @@
 
 ## 1. Executive result
 
-The existing dashboard is a working operational console, not an empty shell. Its current capabilities should be migrated by preserving backend contracts and verified workflows, then reorganized into the target domain navigation.
+The current dashboard is a working React operational console, not an empty shell. Preserve its verified workflows and backend contracts while expanding the approved domain navigation. Do not treat the React cutover as a future migration.
 
 The correct migration unit is a **workflow slice** (screen + actions + API + permissions + branch scope + tests), not an isolated visual page.
 
 ### Verified current product shape
 
-- Current staff UI: `admin/index.html`, `admin/app.js`, `admin/styles.css`.
-- Backend: NestJS with Prisma/PostgreSQL; same-origin API.
-- Current UI uses plain browser JavaScript; React/Vite/Tailwind are a target, not present in the audited main baseline.
+- Canonical staff UI: React + TypeScript + Vite + Tailwind under `frontend/`, served by NestJS at `/admin/` on the same origin.
+- `admin-v2/` is generated build output, not a source directory or a separate application route; `/admin-v2/` redirects to `/admin/`.
+- The former plain-JavaScript console has been retired; do not restore it as a parallel fallback.
+- Backend: NestJS with Prisma/PostgreSQL; backend permissions and branch scope remain authoritative.
 - Current screen catalog has nine operational top-level areas: Reception, Members, Leads, Cash & Payments, Invoices, Audit, Reports, Import, Administration.
 - Some workflows are embedded inside another screen: subscription sale/freeze/cancel in member detail; plans, branch schedule/closures and staff management in Administration; trial balance inside Reports.
 - The UI-002 target navigation reorganizes these capabilities but does not create new backend ownership or duplicate records.
-- The UI-01 branch-context change is a separate open PR. It is not part of the audited main baseline and must not be described as merged behavior.
+- Branch context is implemented: non-owner staff select an authorized branch after login; OWNER may change branch inside the dashboard. The backend revalidates permission and branch scope on every request.
 
 ## 2. Current screen-to-domain crosswalk
 
 | Current screen / workflow | Target domain and destination | Existing API surface | Current state / migration rule |
 |---|---|---|---|
-| Staff login and password change | Core / Sign-in and branch context | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/password`, `POST /auth/logout`, `GET /branches` | Implemented in legacy console. UI-01 proposes authenticated branch selection and owner-only in-app switching; keep as a separate pending change until PR #90 is accepted. |
+| Staff login and password change | Core / Sign-in and branch context | `POST /auth/staff/login`, `GET /auth/me`, `POST /auth/refresh`, `POST /auth/password`, `POST /auth/logout`, `GET /branches` | Implemented in the canonical React console. Non-owner staff select an authorized branch after login; OWNER may change branch inside the dashboard. |
 | Reception / check-in | Front Desk / Reception | `GET /check-ins?branchId=&page=&pageSize=`, `POST /check-ins` | Implemented. Preserve the server access decision; never reproduce entitlement/access rules in React. |
 | Member list and profile | Members / Members | `GET /members?branchId=&page=&pageSize=&q=`, `GET /members/:id`, `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer`, `GET /members/:id/statement` | Implemented for current API surface. Preserve one canonical member record and branch-scoped profile/statement behavior. |
 | Subscription lifecycle embedded in member profile | Memberships / Subscription operations | `POST /subscriptions`, `POST /subscriptions/:id/freeze`, `POST /subscriptions/:id/unfreeze`, `POST /subscriptions/:id/cancel`, `GET /subscriptions/:id` | Core actions exist but are not a separate subscription workspace. Do not create duplicate subscription state or claim recurring billing/proration exists. |
@@ -85,9 +86,9 @@ The following classification prevents the navigation tree from overstating curre
 
 Roles are fixed in the current code. Custom roles are not part of the current implementation.
 
-### 4.3 UI-01 branch selection behavior — pending PR #90
+### 4.3 Current branch selection behavior
 
-The proposed compatibility behavior is:
+The implemented behavior is:
 1. Authenticate staff first.
 2. Complete forced password change before branch selection.
 3. Retrieve authorized branches from the authenticated API.
@@ -97,7 +98,7 @@ The proposed compatibility behavior is:
 7. On owner branch change, invalidate/reload all branch-dependent data before allowing further interactions.
 8. Revalidate actor, branch, resource and permission on every API request.
 
-This is a pending UI implementation until PR #90 is merged; it does not modify backend permission semantics.
+This is current application behavior, subject to backend authorization on every request. It does not modify backend permission semantics.
 
 ## 5. Screen migration acceptance contract
 
@@ -112,11 +113,11 @@ A current workflow is not considered migrated until all applicable evidence exis
 - [ ] Direct API authorization and cross-branch negative tests pass.
 - [ ] Browser tests cover the real workflow and regression of the legacy console.
 - [ ] RTL/LTR, keyboard, responsive viewport and accessibility requirements pass.
-- [ ] Rollback to `/admin/` is documented and verified.
+- [ ] Route, browser and readiness checks pass on the resulting main head; the retired legacy console is not a rollback target.
 
 ## 6. Catalog maintenance findings
 
-The existing `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` contain useful current workflow detail but carry older main baseline metadata (`1e44a71...`). `RBAC-PERMISSION-MATRIX.md` records the current fixed role and branch-permission model, but should be treated as a backend policy reference rather than a UI route list.
+`DASHBOARD-SCREEN-MAP.md`, `ADMIN-ACTION-CATALOG.md`, `RBAC-PERMISSION-MATRIX.md`, `REQUIREMENTS-TRACEABILITY.md`, and `SYSTEM-INTEGRATION-MATRIX.md` were refreshed against the 2026-12-11 maintenance baseline. The screen map describes screens/APIs; the action catalog describes controls; the RBAC matrix remains the backend policy reference.
 
 Maintenance rules:
 1. Update each catalog baseline SHA/date when its evidence is re-audited.
@@ -125,16 +126,24 @@ Maintenance rules:
 4. Mark planned features explicitly; never add a planned menu destination as an active route.
 5. Record open PR behavior as pending until merged and retested on the resulting main commit.
 
-## 7. Findings and next implementation order
+## 7. Historical migration order (superseded by the completed React cutover)
 
-1. Finish UI-01 branch-context compatibility review and its browser CI.
-2. Complete UI-02 Design System approval and inspect actual brand assets before hard-coding palette/font choices.
-3. Build isolated React/Vite foundation in `frontend/`, outputting only to `admin-v2/`; verify the build cannot remove or mutate `admin/`.
-4. Implement AppShell, session/branch context, route authorization visibility and RTL/LTR shell tests.
-5. Migrate Reception and Members as first workflow slices only after branch context and API client tests pass.
-6. Migrate embedded subscription actions without duplicating member/subscription data.
-7. Migrate finance only after preserving currency, idempotency, ledger and immutable correction behavior.
-8. Continue planned domains only after backend/API/permission contracts exist.
-9. Add AI as a separate read-only management capability after its data-scope and evaluation gates are approved.
+1. UI-01 branch context and React route cutover are complete in current main.
+2. React feature workspaces are present for Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration; presence of a screen does not prove every proposed domain workflow is complete.
+3. Preserve the shared navigation and UI primitives; do not create competing component systems.
+4. Continue missing domains only after data model, API contract, permission matrix, lifecycle and acceptance tests are approved.
+5. Keep AI contextual, permission-aware and read/analyze first; do not authorize autonomous finance or access actions.
 
 **Conclusion:** The target dashboard is a reorganization and gradual extension of one operational system. The current API and domain ownership remain canonical; the React UI must consume them rather than create parallel business logic.
+
+
+## 8. Financial field privacy and current open dependencies — 2026-12-11
+
+- Member list responses omit phone numbers; phone remains a search key and is available in an authorized individual profile.
+- Member balances, subscription prices/currencies and plan prices/currencies are returned only when the caller has the required `invoice.read` permission in the relevant branch scope.
+- Member balance calculations are limited to journal-entry branches in the combined `member.read` + `invoice.read` scope.
+- Member statement reads require both permissions and expose only ledger rows in that combined scope.
+- The API response is the security boundary; hiding fields in React is supplementary.
+- Open PRs #146/#147/#149 proposing a subscription register must be reconciled with this policy: bulk register rows must not return member phone under `member.read`, and price/currency must be permission-filtered by branch. These PRs remain open and are not treated as approved implementation.
+
+The original sections above are retained as the historical product rationale; current route/runtime facts and the refreshed catalogs take precedence where older statements conflict.

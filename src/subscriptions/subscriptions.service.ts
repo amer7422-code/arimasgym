@@ -15,9 +15,10 @@ import type { CreatePlanDto, SellSubscriptionDto, UpdatePlanDto } from './subscr
 const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true } as const;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
-function canReadSubscriptionFinancials(staff: StaffContext, branchId: string): boolean {
+function subscriptionFinancialBranchIds(staff: StaffContext, branchId: string): string[] | undefined | null {
   const scope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
-  return scope.kind === 'all' || scope.branchIds.includes(branchId);
+  if (scope.kind === 'all') return undefined;
+  return scope.branchIds.includes(branchId) ? scope.branchIds : null;
 }
 
 function operationalSubscriptionView(view: SubscriptionResponse): SubscriptionResponse {
@@ -334,15 +335,16 @@ export class SubscriptionsService {
         payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
       });
       const view = this.view(sub, today);
-      if (!canReadSubscriptionFinancials(staff, branch.id)) return operationalSubscriptionView(view);
-      return { ...view, balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
+      const financialBranchIds = subscriptionFinancialBranchIds(staff, branch.id);
+      if (financialBranchIds === null) return operationalSubscriptionView(view);
+      return { ...view, balance: fmt(await this.ledger.memberBalance(member.id, currency, tx, financialBranchIds)), balanceCurrency: currency };
     });
   }
 
   async get(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
     const view = this.view(sub, todayIn(tz));
-    return canReadSubscriptionFinancials(staff, sub.soldAtBranchId) ? view : operationalSubscriptionView(view);
+    return subscriptionFinancialBranchIds(staff, sub.soldAtBranchId) === null ? operationalSubscriptionView(view) : view;
   }
 
   async freeze(staff: StaffContext, id: string, reason?: string): Promise<SubscriptionResponse> {
@@ -376,7 +378,7 @@ export class SubscriptionsService {
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     const view = this.view(updated, todayIn(tz));
-    return canReadSubscriptionFinancials(staff, updated.soldAtBranchId) ? view : operationalSubscriptionView(view);
+    return subscriptionFinancialBranchIds(staff, updated.soldAtBranchId) === null ? operationalSubscriptionView(view) : view;
   }
 
   // The end date moves by the frozen days, capped at the subscription's remaining allowance.
@@ -424,7 +426,7 @@ export class SubscriptionsService {
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     const view = this.view(updated, todayIn(tz));
-    return canReadSubscriptionFinancials(staff, updated.soldAtBranchId) ? view : operationalSubscriptionView(view);
+    return subscriptionFinancialBranchIds(staff, updated.soldAtBranchId) === null ? operationalSubscriptionView(view) : view;
   }
 
   // Cancelling reverses the sale charge. Money already paid stays as member credit
@@ -455,8 +457,9 @@ export class SubscriptionsService {
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     const view = this.view(updated, todayIn(tz));
-    if (!canReadSubscriptionFinancials(staff, updated.soldAtBranchId)) return operationalSubscriptionView(view);
-    return { ...view, balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };
+    const financialBranchIds = subscriptionFinancialBranchIds(staff, updated.soldAtBranchId);
+    if (financialBranchIds === null) return operationalSubscriptionView(view);
+    return { ...view, balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency, this.prisma, financialBranchIds)), balanceCurrency: sub.currency };
   }
 
   private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {

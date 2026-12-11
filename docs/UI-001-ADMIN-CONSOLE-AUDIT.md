@@ -1,6 +1,6 @@
 # UI-001 — Admin Console Reconciliation
 
-**Date:** 2026-12-06  
+**Date:** 2026-12-06 (historical audit snapshot)  
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Original PR:** [#19](https://github.com/amer7422-code/arimasgym/pull/19)  
 **Latest follow-ups:** [#37](https://github.com/amer7422-code/arimasgym/pull/37), [#38](https://github.com/amer7422-code/arimasgym/pull/38), [#41](https://github.com/amer7422-code/arimasgym/pull/41), [#42](https://github.com/amer7422-code/arimasgym/pull/42); audit log viewer merged in `2b31395`, trial balance merged in `8aa499b`  
@@ -37,7 +37,7 @@ PR #19 CI run `47511868997` passed; the latest main head including the audit vie
 
 ## Deferred work
 
-See `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md` for the current screen/action/API evidence. UI-001 remains **PARTIAL**: React migration is now implemented in `/admin-v2/` across merged UI-04/05 work and stacked Draft PRs #107–#114, but those draft workflows are not yet part of `main` and do not authorize production cutover. Manual invoice/credit-note issue workflows remain unavailable because backend write contracts are absent; server-generated PDF, comprehensive accessibility/responsive acceptance, exhaustive role/state coverage and cutover/rollback rehearsal remain open. The current UI-12 branch passed full CI run 611, including 64 Playwright browser tests, six-role navigation permission coverage, branch-manager administration grant-limit checks and lead conversion gating without `member.write`; this is branch evidence, not a production release.
+See `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md` for the refreshed screen/action/API evidence. UI-001 is a historical audit and must not be read as a pending migration. React is canonical at `/admin/`; the legacy console was retired by PR #119. Current main includes Overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration. Manual invoice/credit-note issue workflows remain unavailable because backend write contracts are absent; server-generated PDF, comprehensive accessibility/responsive acceptance and exhaustive role/state coverage remain open. Historical CI run 611 is branch evidence, not a current-main verification claim.
 
 ## Architecture boundary
 

@@ -41,4 +41,4 @@ See `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md` for the re
 
 ## Architecture boundary
 
-The current `/admin/` console on `main` remains operational and unchanged. React/Vite/Tailwind is implemented in parallel at `/admin-v2/` through merged UI-04/05 work and Draft PRs #107–#114. The remaining stacked PRs have not been merged; do not describe the migration as released or remove the existing console before feature parity, security/browser acceptance, explicit owner approval and a verified rollback.
+The original `/admin/` vanilla console described by this audit was retired by PR #119. The current React + TypeScript + Vite + Tailwind dashboard is canonical at `/admin/`; `/admin-v2/` redirects to `/admin/`. PR #141 merged grouped navigation; PR #143 merged shared UI primitives; PR #144 merged subscription-action recovery; PR #170 established the shared working agreement. PR #142 (URL-addressable workspaces) remains open. Do not use this historical audit as current implementation evidence; consult the 2026-12-11 catalogs and source.

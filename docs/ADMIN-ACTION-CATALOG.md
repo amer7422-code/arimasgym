@@ -106,4 +106,4 @@ The member list already uses server pagination. Leads, payments, invoices, check
 
 ## Financial field privacy
 
-Member list responses omit phone numbers. Individual profiles may return phone; balances, subscription prices/currencies and plan prices/currencies are permission-filtered by branch. The account statement requires both `member.read` and `invoice.read` and is limited to the combined permission scope.
+Member list responses omit phone numbers. Individual profiles may return phone. Member balance requires `member.read` + `invoice.read` in the home branch; subscription prices/currencies require both permissions in the member home and subscription sold-at branches; plan prices/currencies require `invoice.read` in the relevant branch. The account statement requires both `member.read` and `invoice.read` and is limited to the combined permission scope.

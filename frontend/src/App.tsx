@@ -582,7 +582,7 @@ function DashboardShell() {
             <MembersPage
               key={auth.branchId ?? 'no-branch'}
               isArabic={isArabic}
-              initialMemberId={memberIdFromHash(currentHash)}
+              initialMemberId={previousBranchId.current === auth.branchId ? memberIdFromHash(currentHash) : null}
             />
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />

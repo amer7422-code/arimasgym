@@ -20,7 +20,7 @@ The correct migration unit is a **workflow slice** (screen + actions + API + per
 - `admin-v2/` is generated build output, not a source directory or a separate application route; `/admin-v2/` redirects to `/admin/`.
 - The former plain-JavaScript console has been retired; do not restore it as a parallel fallback.
 - Backend: NestJS with Prisma/PostgreSQL; backend permissions and branch scope remain authoritative.
-- Current screen catalog has nine operational top-level areas: Reception, Members, Leads, Cash & Payments, Invoices, Audit, Reports, Import, Administration.
+- Current operational workspaces include Overview plus Reception, Members, Leads, Cash & Payments, Invoices, Audit, Reports, Import and Administration.
 - Some workflows are embedded inside another screen: subscription sale/freeze/cancel in member detail; plans, branch schedule/closures and staff management in Administration; trial balance inside Reports.
 - The UI-002 target navigation reorganizes these capabilities but does not create new backend ownership or duplicate records.
 - Branch context is implemented: non-owner staff select an authorized branch after login; OWNER may change branch inside the dashboard. The backend revalidates permission and branch scope on every request.

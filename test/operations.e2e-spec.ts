@@ -1168,4 +1168,47 @@ describe('gym operations (e2e)', () => {
   });
 
 
+  it('returns a privacy-safe subscription register and gates money by both home and sale branch scopes', async () => {
+    const member = await as(tok.owner).post('/members', {
+      fullName: 'Subscription register privacy',
+      phone: '+249919000013',
+      homeBranchId: ids.b1,
+    }).expect(201);
+    const sale = await as(tok.owner).post('/subscriptions', {
+      memberId: member.body.id,
+      planId: ids.monthly,
+      branchId: ids.b2,
+    }, idem()).expect(201);
+
+    const ownerRows = await as(tok.owner).get('/subscriptions?branchId=' + ids.b1).expect(200);
+    const ownerRow = ownerRows.body.items.find((row: { id: string }) => row.id === sale.body.id);
+    expect(ownerRow).toMatchObject({
+      member: { id: member.body.id, memberNo: member.body.memberNo, fullName: 'Subscription register privacy' },
+      price: sale.body.price,
+      currency: sale.body.currency,
+      soldAtBranchId: ids.b2,
+    });
+    expect(ownerRow.member).not.toHaveProperty('phone');
+
+    // member.read is held in the home branch and financial permission only in the sale branch.
+    // Both permissions must overlap in both branches before financial fields can be projected.
+    const splitScope = await staffWithToken(app, prisma, '+249900009993', [
+      { role: 'TRAINER', branchId: ids.b1 },
+      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+    ]);
+    const splitRows = await as(splitScope.token).get('/subscriptions?branchId=' + ids.b1).expect(200);
+    const splitRow = splitRows.body.items.find((row: { id: string }) => row.id === sale.body.id);
+    expect(splitRow).toBeDefined();
+    expect(splitRow.member).not.toHaveProperty('phone');
+    expect(splitRow).not.toHaveProperty('price');
+    expect(splitRow).not.toHaveProperty('currency');
+
+    const byPhone = await as(splitScope.token).get(
+      '/subscriptions?branchId=' + ids.b1 + '&q=' + encodeURIComponent('+249919000013'),
+    ).expect(200);
+    expect(byPhone.body.total).toBe(1);
+    expect(byPhone.body.items[0].member).not.toHaveProperty('phone');
+  });
+
+
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   Activity,
   BarChart3,
@@ -63,7 +63,23 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   administration: '#/system/administration',
 };
 
+const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function memberIdFromHash(hash: string): string | null {
+  const prefix = '#/members/';
+  if (!hash.startsWith(prefix)) return null;
+  const encodedId = hash.slice(prefix.length);
+  if (!encodedId || encodedId.includes('/')) return null;
+  try {
+    const memberId = decodeURIComponent(encodedId);
+    return MEMBER_ID_UUID_PATTERN.test(memberId) ? memberId : null;
+  } catch {
+    return null;
+  }
+}
+
 function dashboardSectionFromHash(hash: string): DashboardSection {
+  if (memberIdFromHash(hash)) return 'members';
   const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
     .find(([, route]) => route === (hash || '#/'));
   return match?.[0] ?? 'home';
@@ -297,6 +313,8 @@ function DashboardShell() {
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
+  const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
+  const previousBranchId = useRef(auth.branchId);
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, operations: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
@@ -377,8 +395,25 @@ function DashboardShell() {
   }, [isArabic, locale]);
 
   useEffect(() => {
+    if (previousBranchId.current === auth.branchId) return;
+    previousBranchId.current = auth.branchId;
+
+    // A member deep link is scoped to the branch in which it was opened.
+    // Never keep the previous branch's member profile selected after switching.
+    if (!memberIdFromHash(window.location.hash)) return;
+    const membersHash = DASHBOARD_SECTION_HASHES.members;
+    window.history.replaceState(
+      window.history.state,
+      '',
+      `${window.location.pathname}${window.location.search}${membersHash}`,
+    );
+    setCurrentHash(membersHash);
+  }, [auth.branchId]);
+
+  useEffect(() => {
     function syncSectionFromLocation() {
       const requestedHash = window.location.hash || DASHBOARD_SECTION_HASHES.home;
+      setCurrentHash(requestedHash);
       const requestedSection = dashboardSectionFromHash(requestedHash);
       const sectionAccess: Record<DashboardSection, boolean> = {
         home: true,
@@ -394,9 +429,11 @@ function DashboardShell() {
         import: canOpenImport,
         administration: canOpenAdministration,
       };
-      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash);
+      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
+        || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
       if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
+        setCurrentHash(homeHash);
         if (window.location.hash !== homeHash) {
           window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${homeHash}`);
         }
@@ -542,7 +579,11 @@ function DashboardShell() {
           {showingReception ? (
             <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingMembers ? (
-            <MembersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+            <MembersPage
+              key={auth.branchId ?? 'no-branch'}
+              isArabic={isArabic}
+              initialMemberId={memberIdFromHash(currentHash)}
+            />
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingPlans ? (

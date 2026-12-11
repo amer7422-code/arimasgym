@@ -19,15 +19,18 @@ Both agents may implement and review. Neither agent owns a whole domain permanen
 
 ## 2. Owner authority and approval gates
 
-The owner sets priorities and approves product decisions. Only the owner authorizes:
+The owner sets priorities and approves product decisions. The following actions and decisions require the owner's explicit approval:
 - PR merges and releases;
 - deployments and production configuration changes;
-- production migrations or production data changes;
-- changes to financial policy or other sensitive product decisions requiring owner judgment;
-- paid services, new cost-bearing infrastructure, and other actions that incur charges;
-- manual execution of backup/deploy workflows or any operation that reads or writes production data.
+- production migrations and production data changes;
+- any change affecting money, invoices, payments, collections, refunds, payroll, financial records, ledger entries or financial policy;
+- sensitive decisions or changes involving authentication, login, authorization, access control, security, privacy, personal data or biometric data;
+- changes to credentials, secrets, or production access;
+- paid services, new cost-bearing infrastructure, and any other action that incurs charges;
+- manual execution of backup or deployment workflows;
+- any operation that reads from or writes to production data.
 
-Agents may research, design, document, implement in isolated branches and prepare reviews within the already approved scope. A design decision is not production authorization. No agent may infer merge, deployment, migration, production-data or cost-bearing authorization from “continue”, a green CI run, or another agent's suggestion.
+This approval boundary applies to design decisions and implementation changes in these sensitive areas, not only to production execution. Agents may research, document and prepare proposals, but must not implement an owner-controlled sensitive decision until the owner approves its scope and intended behavior. A design decision is not production authorization. No agent may infer approval from “continue”, a green CI run, or another agent's suggestion, except where the owner's instruction clearly authorizes the specific action.
 
 Do not use unexplained gate labels. State the actual approval needed in plain language: scope approval, sensitive-domain decision, or release/production approval.
 
@@ -88,9 +91,10 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 
 ## 7. Verification and cost controls
 
-- Local verification is part of normal development and does not require separate owner approval: run relevant lint, formatting, type checks, unit tests, integration tests, and end-to-end tests against local or disposable/scratch test resources. Do not point tests at production data.
-- CI that is configured to run automatically on a PR or branch push is allowed and needs no separate owner approval. Ordinary manual CI/test runs that do not incur charges or touch production are also allowed.
-- Owner approval is required before actions that incur cost or touch production: paid services, creating cost-bearing infrastructure, deployments, production configuration changes, manual runs of backup or deployment workflows, and any read/write operation against production data.
+- Do not run local lint, formatting, type checks, unit tests, integration tests, end-to-end tests, or other verification commands unless the owner has explicitly authorized that run. The agent must ask first; the owner's confirmation is the authorization. Use only local or disposable/scratch test resources when authorized; never point tests at production data.
+- Do not manually trigger CI, GitHub Actions workflows, or other test/verification workflows unless the owner has explicitly authorized that run.
+- Because a push to a PR branch automatically triggers CI in this repository, obtain the owner's explicit approval before pushing a commit that will trigger that CI. A general instruction to continue work is not by itself approval to start tests or CI.
+- Owner approval is separately required before actions that incur cost or touch production: paid services, creating cost-bearing infrastructure, deployments, production configuration changes, manual runs of backup or deployment workflows, and any read/write operation against production data.
 - Inspect existing CI evidence by default. When CI runs, report the run ID, exact head SHA, conclusion and available passed/failed/skipped counts.
 - Local checks are labelled **LOCAL ONLY** and are never represented as CI. Report the commands and outcomes actually observed.
 - If checks were not run or could not start, say **verification pending** and explain why. Do not invent counts or claim success.
@@ -101,9 +105,11 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 
 - No direct cross-domain database writes. Respect domain ownership and approved API/event contracts.
 - Money uses exact decimal values and the existing central finance/LedgerService path. Do not create a second ledger or payment path.
-- Financial policy decisions, refunds, payroll rules, sensitive authentication/privacy/biometric design and production data operations require appropriate design review and owner approval where they affect owner-controlled policy or production.
-- A migration PR must document schema impact, compatibility, rollback/recovery, backup and rehearsal requirements. Production migration still requires separate owner authorization.
-- Never expose secrets in source, commits, PRs, logs or chat.
+- Any design or implementation change affecting money, invoices, payments, collections, refunds, payroll, financial records, ledger entries or financial policy requires the owner's explicit approval before implementation.
+- Sensitive decisions and changes involving authentication, login, authorization, access control, security, privacy, personal data, biometric data or credentials require the owner's explicit approval before implementation.
+- Changes to financial records, credentials, production access, or other sensitive data handling must not be treated as routine implementation details; obtain the owner's approval for the intended change.
+- A migration PR must document schema impact, compatibility, rollback/recovery, backup and rehearsal requirements. Any migration requires the owner's explicit approval before implementation; production migration additionally requires separate explicit production authorization.
+- Never expose secrets in source, commits, PRs, logs or chat. Any change to secret handling or credential policy requires owner approval.
 - UI visibility is not authorization. APIs must enforce permission and branch scope.
 
 ## 9. Handoff and session closure

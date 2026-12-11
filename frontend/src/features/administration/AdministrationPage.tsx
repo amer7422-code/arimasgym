@@ -1,15 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Building2, CalendarClock, Check, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
+import { AlertCircle, Building2, CalendarClock, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth, type Branch } from '../../auth/AuthProvider';
 
 type BranchRow = Branch & { timezone: string; currency: string; address: string | null; phone: string | null; isActive: boolean };
-type Plan = {
-  id: string; branchId: string | null; name: string; durationDays: number; sessions: number | null;
-  price: string; currency: string; access: 'HOME_BRANCH' | 'SELECTED_BRANCHES' | 'ALL_BRANCHES';
-  allowedBranchIds: string[]; maxFreezeDays: number; isActive: boolean;
-  branchPrices?: { branchId: string; price: string; currency: string }[];
-};
 type Assignment = { role: string; branchId: string | null; branch: { code: string; name: string } | null };
 type Staff = { id: string; fullName: string | null; phone: string; email: string | null; status: string; lastLoginAt: string | null; staffAssignments: Assignment[] };
 type Schedule = { branchId: string; timezone: string; openNow: boolean; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { id: string; startsOn: string; endsOn: string; reason: string }[] };
@@ -27,13 +21,11 @@ export default function AdministrationPage({ isArabic }: Props) {
   const requestVersion = useRef(0);
   const scheduleRequestVersion = useRef(0);
   const canBranches = auth.hasPermission('branch.manage');
-  const canPlans = auth.hasPermission('plan.manage');
   const canStaff = auth.hasPermission('staff.manage');
-  const canAdmin = canBranches || canPlans || canStaff;
+  const canAdmin = canBranches || canStaff;
   const roleOptions = auth.isOwner ? rolesForOwner : rolesForManager;
 
   const [branches, setBranches] = useState<BranchRow[]>([]);
-  const [plans, setPlans] = useState<Plan[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -46,9 +38,6 @@ export default function AdministrationPage({ isArabic }: Props) {
   const [closureStart, setClosureStart] = useState('');
   const [closureEnd, setClosureEnd] = useState('');
   const [closureReason, setClosureReason] = useState('');
-  const [editingPlan, setEditingPlan] = useState<string | null>(null);
-  const [planDraft, setPlanDraft] = useState({ name: '', price: '', maxFreezeDays: '30' });
-  const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const [expandedStaff, setExpandedStaff] = useState<string | null>(null);
   const [assignmentDrafts, setAssignmentDrafts] = useState<{ role: string; branchId: string }[]>([]);
   const [temporaryPassword, setTemporaryPassword] = useState('');
@@ -57,9 +46,8 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   const t = {
     title: isArabic ? 'الإدارة والإعدادات' : 'Administration',
-    description: isArabic ? 'إدارة الفروع والمواعيد والخطط وأسعارها والموظفين وصلاحياتهم.' : 'Manage branches, schedules, plans, branch prices, staff and assignments.',
+    description: isArabic ? 'إدارة الفروع ومواعيد العمل والموظفين وصلاحياتهم.' : 'Manage branches, opening hours, staff and assignments.',
     branches: isArabic ? 'الفروع' : 'Branches',
-    plans: isArabic ? 'خطط الاشتراك' : 'Subscription plans',
     staff: isArabic ? 'الموظفون والصلاحيات' : 'Staff & access',
     refresh: isArabic ? 'تحديث' : 'Refresh',
     noPermission: isArabic ? 'لا تملك صلاحية لأي من أقسام الإدارة.' : 'You do not have access to administration sections.',
@@ -77,18 +65,17 @@ export default function AdministrationPage({ isArabic }: Props) {
     const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
-      const [branchRows, planRows, staffRows] = await Promise.all([
+      const [branchRows, staffRows] = await Promise.all([
         canBranches ? apiRequest<BranchRow[]>('/branches?includeInactive=true') : Promise.resolve(auth.branches as BranchRow[]),
-        canPlans ? apiRequest<Plan[]>('/plans?includeInactive=true') : Promise.resolve([]),
         canStaff ? apiRequest<Staff[]>('/staff') : Promise.resolve([]),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
-      setBranches(branchRows); setPlans(planRows); setStaff(staffRows);
+      setBranches(branchRows); setStaff(staffRows);
     } catch (e) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
     } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
-  }, [canAdmin, canBranches, canPlans, canStaff, auth.branches, isArabic]);
+  }, [branchId, canAdmin, canBranches, canStaff, auth.branches, isArabic]);
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -196,61 +183,6 @@ export default function AdministrationPage({ isArabic }: Props) {
     });
   }
 
-  async function createPlan(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formElement = event.currentTarget;
-    const form = new FormData(formElement);
-    const selectedBranch = String(form.get('branchId') ?? '');
-    const access = String(form.get('access')) as Plan['access'];
-    const allowedBranchIds = form.getAll('allowedBranchIds').map(String);
-    const body: Record<string, unknown> = {
-      name: String(form.get('name') ?? '').trim(),
-      durationDays: Number(form.get('durationDays')),
-      price: String(form.get('price') ?? '').trim(),
-      currency: String(form.get('currency') ?? '').trim().toUpperCase(),
-      access,
-      maxFreezeDays: Number(form.get('maxFreezeDays') || 30),
-      ...(selectedBranch ? { branchId: selectedBranch } : {}),
-      ...(String(form.get('sessions') ?? '').trim() ? { sessions: Number(form.get('sessions')) } : {}),
-      ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds } : {}),
-    };
-    await action(async () => {
-      await apiRequest('/plans', { method: 'POST', body });
-      setNotice(isArabic ? 'تم إنشاء الخطة.' : 'Plan created.');
-      formElement.reset(); await load();
-    });
-  }
-
-  async function updatePlan(event: FormEvent<HTMLFormElement>, plan: Plan) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const body = {
-      name: String(form.get('name') ?? '').trim(),
-      price: String(form.get('price') ?? '').trim(),
-      maxFreezeDays: Number(form.get('maxFreezeDays')),
-      isActive: String(form.get('isActive')) === 'true',
-    };
-    await action(async () => {
-      await apiRequest(`/plans/${plan.id}`, { method: 'PATCH', body });
-      setEditingPlan(null); setNotice(isArabic ? 'تم تحديث الخطة.' : 'Plan updated.'); await load();
-    });
-  }
-
-  async function saveBranchPrice(plan: Plan, branch: Branch) {
-    const key = `${plan.id}:${branch.id}`;
-    const value = (priceDrafts[key] ?? plan.branchPrices?.find((item) => item.branchId === branch.id)?.price ?? '').trim();
-    await action(async () => {
-      if (value) {
-        await apiRequest(`/plans/${plan.id}/branch-prices/${branch.id}`, { method: 'PUT', body: { price: value } });
-        setNotice(isArabic ? 'تم حفظ سعر الفرع.' : 'Branch price saved.');
-      } else if (plan.branchPrices?.some((item) => item.branchId === branch.id)) {
-        await apiRequest(`/plans/${plan.id}/branch-prices/${branch.id}`, { method: 'DELETE' });
-        setNotice(isArabic ? 'تم حذف السعر الخاص؛ سيعود الفرع لسعر الخطة.' : 'Branch override removed; branch falls back to plan price.');
-      }
-      await load();
-    });
-  }
-
   async function createStaff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -344,17 +276,6 @@ export default function AdministrationPage({ isArabic }: Props) {
         </article>)}
         {!branches.length && <p className="text-sm text-slate-500">{t.empty}</p>}
         {auth.isOwner && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createBranch(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إنشاء فرع جديد' : 'Create branch'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الرمز' : 'Code'}</span><input className="form-control" maxLength={10} minLength={2} name="code" pattern="[A-Za-z0-9]{2,10}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="name" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العملة (ISO)' : 'Currency (ISO)'}</span><input className="form-control" defaultValue="SDG" maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'المنطقة الزمنية' : 'Time zone'}</span><input className="form-control" defaultValue="Africa/Khartoum" name="timezone" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العنوان' : 'Address'}</span><input className="form-control" name="address" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" name="phone" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit"><Plus className="h-4 w-4" />{isArabic ? 'إضافة الفرع' : 'Create branch'}</button></form>}
-      </section>}
-
-      {canPlans && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2"><Check className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.plans}</h2></div>
-        {plans.map((plan) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={plan.id}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{plan.name}</h3><p className="text-xs text-slate-500">{plan.durationDays} {isArabic ? 'يوم' : 'days'} · {plan.sessions ?? (isArabic ? 'غير محدود' : 'Unlimited')} · {plan.price} {plan.currency} · {plan.access} · {plan.isActive ? t.active : t.inactive}</p></div><div className="flex gap-2">{(auth.isOwner || plan.branchId === branchId) && <button className="secondary-button" onClick={() => { setEditingPlan(editingPlan === plan.id ? null : plan.id); setPlanDraft({ name: plan.name, price: plan.price, maxFreezeDays: String(plan.maxFreezeDays) }); }} type="button">{t.edit}</button>}</div></div>
-          {editingPlan === plan.id && <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => void updatePlan(event,plan)}><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" name="name" required value={planDraft.name} onChange={(event) => setPlanDraft((v) => ({ ...v, name: event.target.value }))} /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'السعر' : 'Price'} ({plan.currency})</span><input className="form-control" inputMode="decimal" name="price" required value={planDraft.price} onChange={(event) => setPlanDraft((v) => ({ ...v, price: event.target.value }))} /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days'}</span><input className="form-control" max="365" min="0" name="maxFreezeDays" required type="number" value={planDraft.maxFreezeDays} onChange={(event) => setPlanDraft((v) => ({ ...v, maxFreezeDays: event.target.value }))} /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الحالة' : 'Status'}</span><select className="form-control" defaultValue={String(plan.isActive)} name="isActive"><option value="true">{t.active}</option><option value="false">{t.inactive}</option></select></label><div className="flex gap-2 sm:col-span-2"><button className="primary-button" disabled={busy} type="submit">{t.save}</button><button className="secondary-button" onClick={() => setEditingPlan(null)} type="button">{t.cancel}</button></div></form>}
-          {!plan.branchId && <div className="space-y-2 rounded-lg bg-slate-50 p-3"><h4 className="text-sm font-bold">{isArabic ? 'أسعار الخطة حسب الفرع' : 'Branch-specific prices'}</h4><p className="text-xs text-slate-500">{isArabic ? 'كل سعر يُحفظ بعملة الفرع. اترك السعر فارغاً لإزالة السعر الخاص والعودة لسعر الخطة الأساسي.' : 'Each override uses the branch currency. Clear the input to remove an override and fall back to the base plan price.'}</p>{auth.branches.map((branch) => <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_auto]" key={branch.id}><span className="text-sm">{branch.name} · {branch.currency}</span><input className="form-control" inputMode="decimal" placeholder={plan.currency === branch.currency ? plan.price : (isArabic ? 'غير متاح دون سعر خاص' : 'No price override')} value={priceDrafts[`${plan.id}:${branch.id}`] ?? plan.branchPrices?.find((item) => item.branchId === branch.id)?.price ?? ''} onChange={(event) => setPriceDrafts((current) => ({ ...current, [`${plan.id}:${branch.id}`]: event.target.value }))} /><button className="secondary-button" disabled={busy} onClick={() => void saveBranchPrice(plan,branch)} type="button">{t.save}</button></div>)}</div>}
-        </article>)}
-        {!plans.length && <p className="text-sm text-slate-500">{t.empty}</p>}
-        <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createPlan(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إنشاء خطة' : 'Create plan'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'اسم الخطة' : 'Plan name'}</span><input className="form-control" maxLength={100} minLength={2} name="name" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'المدة بالأيام' : 'Duration in days'}</span><input className="form-control" defaultValue="30" max="3660" min="1" name="durationDays" required type="number" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'عدد الجلسات (اختياري)' : 'Sessions (optional)'}</span><input className="form-control" max="10000" min="1" name="sessions" type="number" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'السعر' : 'Price'}</span><input className="form-control" inputMode="decimal" name="price" placeholder="1500.00" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العملة' : 'Currency'}</span><input className="form-control" defaultValue={auth.branches.find((b) => b.id === branchId)?.currency ?? 'SDG'} maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الخطة خاصة بفرع؟' : 'Branch-specific plan?'}</span><select className="form-control" defaultValue={auth.isOwner ? '' : (branchId ?? auth.branches[0]?.id ?? '')} name="branchId">{auth.isOwner && <option value="">{isArabic ? 'عامة لكل الفروع' : 'Organization-wide'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><label className="space-y-1 text-sm"><span>{isArabic ? 'نطاق الوصول' : 'Access scope'}</span><select className="form-control" name="access"><option value="HOME_BRANCH">{isArabic ? 'الفرع الأساسي' : 'Home branch'}</option><option value="SELECTED_BRANCHES">{isArabic ? 'فروع محددة' : 'Selected branches'}</option>{auth.isOwner && <option value="ALL_BRANCHES">{isArabic ? 'كل الفروع' : 'All branches'}</option>}</select></label><label className="space-y-1 text-sm"><span>{isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days'}</span><input className="form-control" defaultValue="30" max="365" min="0" name="maxFreezeDays" type="number" /></label><fieldset className="rounded-lg border border-slate-200 p-3 sm:col-span-2"><legend className="px-1 text-sm font-semibold">{isArabic ? 'الفروع المسموحة عند اختيار فروع محددة' : 'Allowed branches for selected-branch access'}</legend><div className="grid gap-2 sm:grid-cols-2">{auth.branches.map((branch) => <label className="flex items-center gap-2 text-sm" key={branch.id}><input name="allowedBranchIds" type="checkbox" value={branch.id} />{branch.name}</label>)}</div></fieldset><button className="primary-button sm:col-span-2" disabled={busy} type="submit"><Plus className="h-4 w-4" />{isArabic ? 'إنشاء الخطة' : 'Create plan'}</button></form>
       </section>}
 
       {canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

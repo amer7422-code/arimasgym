@@ -1724,23 +1724,27 @@ test('React administration manages branch details, weekly hours and closure date
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/branches' && item.body.code === 'OMD2')).toBe(true);
 });
 
-test('React administration manages plan prices and staff lifecycle with scoped role assignments', async ({ page }) => {
+test('subscription plans workspace manages plan prices while administration manages staff', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage'],
     branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage'] }],
   });
-  let plan = { id: 'plan-1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [] };
+  let plan = { id: 'plan-1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
   let staff = { id: 'staff-1', fullName: 'موظف تجريبي', phone: '+249922222222', email: null, status: 'ACTIVE', lastLoginAt: null, staffAssignments: [{ role: 'TRAINER', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } }] };
   const calls = [];
   await page.route('**/branches**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: null, phone: null, isActive: true }]) }));
   await page.route('**/plans**', async (route) => {
     const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
-    calls.push({ method: request.method(), path: url.pathname, body });
+    calls.push({ method: request.method(), path: url.pathname, query: Object.fromEntries(url.searchParams.entries()), body });
     if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([plan]) });
     if (request.method() === 'PUT' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
-      plan = { ...plan, branchPrices: [{ branchId: 'branch-1', price: body.price, currency: 'SDG' }] };
+      plan = { ...plan, branchPrices: [{ branchId: 'branch-1', price: body.price, currency: 'SDG' }], priceAtBranch: { branchId: 'branch-1', price: body.price, currency: 'SDG' } };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
+    }
+    if (request.method() === 'DELETE' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
+      plan = { ...plan, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: plan.price, currency: plan.currency } };
+      return route.fulfill({ status: 204, body: '' });
     }
     if (request.method() === 'PATCH' && url.pathname === '/plans/plan-1') {
       plan = { ...plan, ...body };
@@ -1771,11 +1775,15 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   });
 
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
-  await page.getByPlaceholder('1000.00').fill('1250.00');
+  await page.getByLabel('شهري — الخرطوم price').fill('1250.00');
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/plans/plan-1/branch-prices/branch-1' && item.body.price === '1250.00')).toBe(true);
+  await page.getByLabel('شهري — الخرطوم price').fill('');
+  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await expect.poll(() => calls.some((item) => item.method === 'DELETE' && item.path === '/plans/plan-1/branch-prices/branch-1')).toBe(true);
 
   await page.getByRole('button', { name: 'تعديل' }).first().click();
   await page.locator('input[name="name"]').first().fill('شهري بلس');
@@ -1785,12 +1793,20 @@ test('React administration manages plan prices and staff lifecycle with scoped r
   await page.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false)).toBe(true);
 
-  await page.getByLabel('اسم الخطة').fill('باقة تجريبية');
-  await page.getByLabel('المدة بالأيام').fill('45');
-  await page.getByLabel('السعر').last().fill('2500.00');
-  await page.getByRole('button', { name: 'إنشاء الخطة' }).click();
+  const createPlanForm = page.locator('form').last();
+  await createPlanForm.getByLabel('اسم الخطة').fill('باقة تجريبية');
+  await createPlanForm.getByLabel('المدة بالأيام').fill('45');
+  await createPlanForm.getByLabel('السعر الأساسي').fill('2500.00');
+  await page.getByRole('button', { name: 'إنشاء خطة جديدة' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
+  await expect(page.getByText('تم إنشاء الخطة.')).toBeVisible();
+  expect(calls.find((item) => item.method === 'GET' && item.path === '/plans')?.query).toMatchObject({ branchId: 'branch-1', includeInactive: 'true' });
+  await page.goto('/admin/#/plans');
+  await expect(page).toHaveURL(/plans$/);
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
 
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
   await page.getByRole('button', { name: 'تعديل' }).last().click();
   const profileForm = page.locator('form').filter({ has: page.locator('input[name="fullName"]') }).first();
@@ -1943,27 +1959,27 @@ const roleNavigationScenarios = [
   {
     role: 'OWNER',
     permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'BRANCH_MANAGER',
     permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'RECEPTIONIST',
     permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
   },
   {
     role: 'ACCOUNTANT',
     permissions: ['member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
-    visible: ['الأعضاء', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
   },
   {
     role: 'TRAINER',
     permissions: ['member.read'],
-    visible: ['الأعضاء'],
+    visible: ['الأعضاء', 'سجل الاشتراكات'],
   },
   {
     role: 'KIOSK',
@@ -1992,7 +2008,7 @@ for (const scenario of roleNavigationScenarios) {
     for (const label of scenario.visible) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
     }
-    const allWorkspaceLabels = ['الاستقبال والحضور', 'الأعضاء', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    const allWorkspaceLabels = ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
     for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
@@ -2023,6 +2039,9 @@ test('branch manager sees only the administration sections granted to the role',
   await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
   expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);
+  await page.goto('/admin/#/plans');
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toHaveCount(0);
 });
 
 
@@ -2633,4 +2652,141 @@ test('subscription register never renders phone and explains omitted financial f
   await expect(page.getByText('غير متاح حسب الصلاحيات')).toBeVisible();
   await expect(page.getByText('+249911111111')).toHaveCount(0);
   await expect(page.getByText('15,000.00 SDG')).toHaveCount(0);
+});
+
+
+test('late plans response from the previous owner branch cannot replace the active branch', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-branch-switch',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage', 'branch.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'branch.manage'] }],
+  });
+
+  let releaseOldResponse;
+  let finishOldResponse;
+  const oldResponse = new Promise((resolve) => { releaseOldResponse = resolve; });
+  const oldFinished = new Promise((resolve) => { finishOldResponse = resolve; });
+  const requestedBranches = [];
+  const planFor = (branchId) => ({
+    id: `plan-${branchId}`,
+    branchId,
+    name: branchId === 'branch-1' ? 'خطة الفرع القديم' : 'خطة الفرع الجديد',
+    durationDays: 30,
+    sessions: null,
+    price: '1000.00',
+    currency: 'SDG',
+    access: 'HOME_BRANCH',
+    allowedBranchIds: [],
+    maxFreezeDays: 30,
+    isActive: true,
+    branchPrices: [],
+    priceAtBranch: { branchId, price: '1000.00', currency: 'SDG' },
+  });
+
+  await page.route('**/plans**', async (route) => {
+    const url = new URL(route.request().url());
+    const branchId = url.searchParams.get('branchId');
+    requestedBranches.push(branchId);
+    if (branchId === 'branch-1') {
+      await oldResponse;
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([planFor(branchId)]) });
+      finishOldResponse();
+      return;
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([planFor(branchId)]) });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect.poll(() => requestedBranches).toContain('branch-1');
+
+  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
+  await expect.poll(() => requestedBranches).toContain('branch-2');
+  await expect(page.getByTestId('plan-card-plan-branch-2')).toBeVisible();
+  await expect(page.getByText('خطة الفرع الجديد')).toBeVisible();
+
+  releaseOldResponse();
+  await oldFinished;
+  await expect(page.getByTestId('plan-card-plan-branch-2')).toBeVisible();
+  await expect(page.getByText('خطة الفرع القديم')).toHaveCount(0);
+});
+
+test('plans workspace exposes retry and empty states without inventing plan records', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-empty',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
+  });
+  let requests = 0;
+  let releaseFirstResponse;
+  const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
+  await page.route('**/plans**', async (route) => {
+    requests += 1;
+    if (requests === 1) {
+      await firstResponse;
+      return route.fulfill({
+        status: 503,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'تعذر تحميل الخطط مؤقتًا' }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('status')).toContainText('جارٍ تحميل الخطط');
+  releaseFirstResponse();
+  await expect(page.getByRole('alert')).toContainText('تعذر تحميل الخطط مؤقتًا');
+  await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
+  await expect(page.getByText('لا توجد خطط متاحة لهذا الفرع.')).toBeVisible();
+  expect(requests).toBe(2);
+});
+
+
+test('plans workspace remains responsive and switches Arabic RTL and English LTR', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-plans-responsive',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['plan.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
+  });
+  await page.route('**/plans**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([{
+      id: 'plan-responsive', branchId: null, name: 'الخطة الشهرية', durationDays: 30,
+      sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES',
+      allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
+      priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' },
+    }]),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
+
+  for (const width of [320, 390, 768]) {
+    await page.setViewportSize({ width, height: 900 });
+    const dimensions = await page.evaluate(() => ({
+      documentWidth: globalThis.document.documentElement.scrollWidth,
+      viewportWidth: globalThis.innerWidth,
+    }));
+    expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
+  }
+
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+  await expect(page.getByRole('heading', { name: 'Subscription plans & pricing' })).toBeVisible();
 });

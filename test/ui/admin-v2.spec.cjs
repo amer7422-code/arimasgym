@@ -695,15 +695,15 @@ test('React subscription action retries a failed profile refresh without repeati
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       detailReads += 1;
       if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary profile read failure' }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },

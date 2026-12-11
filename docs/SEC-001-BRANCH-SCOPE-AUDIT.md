@@ -1,7 +1,8 @@
 # SEC-001 — Branch-Scope Audit
 
-**Date:** 2026-12-05  
-**Current baseline:** `main @ e2c699f6fb5435e2e207f6eb5d2832ac50ad8b5d`  
+**Original audit date:** 2026-12-05  
+**Original audit baseline:** `main @ e2c699f6fb5435e2e207f6eb5d2832ac50ad8b5d`  
+**Latest security supplement:** `main @ 327a9e3290843458a27e431969d8ffdc08c9a29a` (2026-12-11; field-level privacy changes on maintenance branch)  
 **Architecture:** one gym organization, multiple branches; no tenant_id and no RLS. Branch isolation is enforced in NestJS services and tested at the API boundary.
 
 ## 1. Executive result

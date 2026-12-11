@@ -97,7 +97,7 @@ test('reception uses the existing branch-scoped API and displays the server deci
         reason: 'NO_VALID_SUBSCRIPTION',
         reasonText: 'لا يوجد اشتراك ساري',
         decidedAt: '2026-12-07T10:31:00.000Z',
-        member: { id: 'member-120', memberNo: 120, fullName: 'عضو تجريبي' },
+        member: { id: '12000000-0000-4000-8000-000000000120', memberNo: 120, fullName: 'عضو تجريبي' },
         balance: null,
         balanceCurrency: null,
         subscription: null,
@@ -382,19 +382,19 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+          items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
           total: 1,
           page: Number(url.searchParams.get('page') || 1),
           pageSize: Number(url.searchParams.get('pageSize') || 50),
         }),
       });
     }
-    if (path === '/members/member-1' && route.request().method() === 'GET') {
+    if (path === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103' && route.request().method() === 'GET') {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+          id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
           gender: 'MALE', birthDate: '1995-05-10', emergencyContactName: null, emergencyContactPhone: null,
           status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
           homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -403,7 +403,7 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
         }),
       });
     }
-    if (path === '/members/member-1/statement') {
+    if (path === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103/statement') {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -452,7 +452,7 @@ test('members creation is permission-gated and submits the selected home branch'
       return route.fulfill({
         status: 201,
         contentType: 'application/json',
-        body: JSON.stringify({ id: 'member-2', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }),
+        body: JSON.stringify({ id: '2a4d6f80-1357-4b9c-8d20-2468ace01357', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }),
       });
     }
     if (url.pathname === '/members' && request.method() === 'GET') {
@@ -462,12 +462,12 @@ test('members creation is permission-gated and submits the selected home branch'
         body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
       });
     }
-    if (url.pathname === '/members/member-2') {
+    if (url.pathname === '/members/2a4d6f80-1357-4b9c-8d20-2468ace01357') {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({
-          id: 'member-2', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222',
+          id: '2a4d6f80-1357-4b9c-8d20-2468ace01357', memberNo: 1002, fullName: 'سارة محمد', phone: '+249922222222',
           gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
           status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
           homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -502,12 +502,12 @@ test('members read-only role cannot create, edit or transfer member records', as
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
       gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
       status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
       homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -545,13 +545,13 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
     const url = new URL(request.url());
     if (url.pathname === '/members' && request.method() === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -582,7 +582,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
     if (path === '/subscriptions' && request.method() === 'POST') {
       saleCreated = true;
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-        id: 'sub-new', memberId: 'member-1', planId: 'plan-1', soldAtBranchId: 'branch-1',
+        id: 'sub-new', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', planId: 'plan-1', soldAtBranchId: 'branch-1',
         startDate: '2026-12-31', endDate: '2027-01-29', state: 'UPCOMING',
         listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
         allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
@@ -621,7 +621,7 @@ test('React member profile sells, freezes, unfreezes and cancels subscriptions t
   await expect(page.locator('[data-testid^="subscription-card-"]')).toHaveCount(2);
   expect(calls.filter((call) => call.path === '/subscriptions' && call.method === 'POST')).toHaveLength(1);
   const sale = calls.find((call) => call.path === '/subscriptions' && call.method === 'POST');
-  expect(sale.body).toEqual({ memberId: 'member-1', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
+  expect(sale.body).toEqual({ memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', planId: 'plan-1', branchId: 'branch-1', price: '900.00' });
   expect(sale.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
   await page.getByRole('button', { name: 'تجميد الاشتراك' }).click();
@@ -654,12 +654,12 @@ test('React subscription actions are hidden without their individual permissions
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
       gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
       status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
       homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -693,15 +693,15 @@ test('React subscription sale retries a failed profile refresh without posting a
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       detailReads += 1;
       if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary profile read failure' }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -719,7 +719,7 @@ test('React subscription sale retries a failed profile refresh without posting a
   await page.route('**/subscriptions', async (route) => {
     salePosts += 1;
     return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-      id: 'sub-new', memberId: 'member-1', planId: 'plan-1', soldAtBranchId: 'branch-1',
+      id: 'sub-new', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', planId: 'plan-1', soldAtBranchId: 'branch-1',
       startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE',
       listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
       allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
@@ -755,13 +755,13 @@ test('React member profile collects payment, opens receipt details and refunds w
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -779,11 +779,11 @@ test('React member profile collects payment, opens receipt details and refunds w
     calls.push({ method: request.method(), path, body: request.postDataJSON(), key: request.headers()['idempotency-key'] });
     if (path === '/payments' && request.method() === 'GET') {
       const items = [{
-        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
         method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
       }, ...(refundMade ? [{
-        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: 'member-1',
+        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
         method: 'BANK_TRANSFER', reference: null, note: 'استرداد تجريبي', paidAt: '2026-12-07T11:00:00.000Z',
       }] : [])];
@@ -791,7 +791,7 @@ test('React member profile collects payment, opens receipt details and refunds w
     }
     if (path === '/payments' && request.method() === 'POST') {
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
         method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
         allocations: [], unallocatedAmount: '500.00', memberBalance: '500.00', memberBalanceCurrency: 'SDG',
@@ -799,7 +799,7 @@ test('React member profile collects payment, opens receipt details and refunds w
     }
     if (path === '/payments/payment-1' && request.method() === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: 'member-1',
+        id: 'payment-1', kind: 'PAYMENT', receiptNo: 'RCP-KRT1-000001', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
         method: 'BANK_TRANSFER', reference: 'TRX-01', note: null, paidAt: '2026-12-07T10:00:00.000Z',
         unallocatedAmount: '500.00', unallocatedCurrency: 'SDG', refunds: [], allocations: [],
@@ -808,7 +808,7 @@ test('React member profile collects payment, opens receipt details and refunds w
     if (path === '/payments/payment-1/refund' && request.method() === 'POST') {
       refundMade = true;
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: 'member-1',
+        id: 'refund-1', kind: 'REFUND', receiptNo: 'RCP-KRT1-000002', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: null, branchId: 'branch-1', amount: '500.00', currency: 'SDG',
         method: 'BANK_TRANSFER', reference: null, note: 'استرداد تجريبي', paidAt: '2026-12-07T11:00:00.000Z',
         memberBalance: '0.00', memberBalanceCurrency: 'SDG',
@@ -827,7 +827,7 @@ test('React member profile collects payment, opens receipt details and refunds w
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الدفعة بنجاح' })).toBeVisible();
   const collectCall = calls.find((call) => call.path === '/payments' && call.method === 'POST');
-  expect(collectCall.body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '500.00', method: 'BANK_TRANSFER', reference: 'TRX-01' });
+  expect(collectCall.body).toEqual({ memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', branchId: 'branch-1', amount: '500.00', method: 'BANK_TRANSFER', reference: 'TRX-01' });
   expect(collectCall.key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
   await page.getByRole('button', { name: 'تفاصيل' }).first().click();
@@ -852,11 +852,11 @@ test('React member payment controls respect collect and refund permissions indep
   await page.route('**/members**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname === '/members') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+      items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
       total: 1, page: 1, pageSize: 50,
     }) });
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+      id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
       gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
       status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
       homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -895,13 +895,13 @@ test('React member profile opens a cash session and collects idempotent payments
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -955,7 +955,7 @@ test('React member profile opens a cash session and collects idempotent payments
       const receiptNo = `RCP-KRT1-${String(paymentCount).padStart(6, '0')}`;
       history.unshift({ id: `payment-${paymentCount}`, kind: 'PAYMENT', receiptNo, amount: body.amount, currency: 'SDG', method: body.method, paidAt: '2026-12-08T00:00:00.000Z' });
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-        id: `payment-${paymentCount}`, kind: 'PAYMENT', receiptNo, memberId: 'member-1',
+        id: `payment-${paymentCount}`, kind: 'PAYMENT', receiptNo, memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
         subscriptionId: body.subscriptionId ?? null, branchId: 'branch-1', cashSessionId: body.method === 'CASH' ? 'cash-1' : null,
         refundOfId: null, amount: body.amount, currency: 'SDG', method: body.method,
         reference: body.reference ?? null, note: body.note ?? null, receivedById: 'owner-1',
@@ -982,7 +982,7 @@ test('React member profile opens a cash session and collects idempotent payments
   await page.getByLabel('المبلغ').fill('500.00');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000001' })).toBeVisible();
-  expect(paymentCalls[0].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '500.00', method: 'CASH', subscriptionId: 'sub-1' });
+  expect(paymentCalls[0].body).toEqual({ memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', branchId: 'branch-1', amount: '500.00', method: 'CASH', subscriptionId: 'sub-1' });
   expect(paymentCalls[0].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
 
   await page.getByLabel('طريقة الدفع').selectOption('CARD');
@@ -992,7 +992,7 @@ test('React member profile opens a cash session and collects idempotent payments
   await page.getByLabel('المبلغ').fill('250.00');
   await page.getByRole('button', { name: 'تأكيد استلام الدفعة' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'RCP-KRT1-000002' })).toBeVisible();
-  expect(paymentCalls[1].body).toEqual({ memberId: 'member-1', branchId: 'branch-1', amount: '250.00', method: 'CARD', invoiceId: 'invoice-1' });
+  expect(paymentCalls[1].body).toEqual({ memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', branchId: 'branch-1', amount: '250.00', method: 'CARD', invoiceId: 'invoice-1' });
   expect(paymentCalls[1].key).toMatch(/^[A-Za-z0-9_-]{8,100}$/);
   expect(paymentCalls[1].key).not.toBe(paymentCalls[0].key);
   await expect(page.locator('tbody').getByText('RCP-KRT1-000001')).toBeVisible();
@@ -1014,15 +1014,15 @@ test('React payment refresh failure retries data refresh without posting a secon
     const url = new URL(route.request().url());
     if (url.pathname === '/members') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') {
       detailReads += 1;
       if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary member profile failure' }) });
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
         gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
         status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
         homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -1070,7 +1070,7 @@ test('React member profile edits a member and reloads the updated server profile
     branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
   });
   let member = {
-    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
     gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
     status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
     homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -1086,8 +1086,8 @@ test('React member profile edits a member and reloads the updated server profile
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
-    if (url.pathname === '/members/member-1' && request.method() === 'PATCH') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103' && request.method() === 'PATCH') {
       patchBody = request.postDataJSON();
       member = { ...member, ...patchBody };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
@@ -1115,7 +1115,7 @@ test('React member profile transfers a member to another branch and refreshes th
     branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
   });
   let member = {
-    id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
     gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
     status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
     homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -1131,8 +1131,8 @@ test('React member profile transfers a member to another branch and refreshes th
         total: 1, page: 1, pageSize: 50,
       }) });
     }
-    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
-    if (url.pathname === '/members/member-1/transfer' && request.method() === 'POST') {
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103/transfer' && request.method() === 'POST') {
       transferBody = request.postDataJSON();
       member = { ...member, homeBranchId: 'branch-2', homeBranch: { code: 'OMD1', name: 'أم درمان', currency: 'SDG' } };
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
@@ -1195,11 +1195,11 @@ test('React subscription sale excludes plans without a price in the active branc
     const request = route.request();
     const url = new URL(request.url());
     if (url.pathname === '/members' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+      items: [{ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
       total: 1, page: 1, pageSize: 50,
     }) });
-    if (url.pathname === '/members/member-1' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
-      id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+    if (url.pathname === '/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103' && request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+      id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
       gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
       status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
       homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
@@ -1217,7 +1217,7 @@ test('React subscription sale excludes plans without a price in the active branc
   await page.route('**/subscriptions', async (route) => {
     saleBody = route.request().postDataJSON();
     return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({
-      id: 'sub-new', memberId: 'member-1', planId: 'plan-priced', soldAtBranchId: 'branch-1',
+      id: 'sub-new', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', planId: 'plan-priced', soldAtBranchId: 'branch-1',
       startDate: '2026-12-08', endDate: '2027-01-06', state: 'ACTIVE',
       listPrice: '1000.00', price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH',
       allowedBranchIds: ['branch-1'], remainingSessions: null, frozenDaysUsed: 0, maxFreezeDays: 30,
@@ -1235,7 +1235,7 @@ test('React subscription sale excludes plans without a price in the active branc
   await planSelect.selectOption('plan-priced');
   await page.getByRole('button', { name: 'تأكيد البيع' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'تم تسجيل الاشتراك' })).toBeVisible();
-  expect(saleBody).toEqual({ memberId: 'member-1', planId: 'plan-priced', branchId: 'branch-1' });
+  expect(saleBody).toEqual({ memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', planId: 'plan-priced', branchId: 'branch-1' });
 });
 
 test('React leads workspace creates enquiries, records follow-ups and converts with scoped permissions', async ({ page }) => {
@@ -1268,7 +1268,7 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
     }
     if (url.pathname === '/leads/lead-1/convert' && request.method() === 'POST') {
       lead = { ...lead, status: 'CONVERTED' };
-      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'member-1', memberNo: 1201 }) });
+      return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1201 }) });
     }
     return route.fulfill({ status: 404, body: '' });
   });
@@ -1311,7 +1311,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   let openSession = null;
   const requests = [];
   let detail = {
-    id: 'payment-1', receiptNo: 'R-1001', kind: 'PAYMENT', memberId: 'member-1',
+    id: 'payment-1', receiptNo: 'R-1001', kind: 'PAYMENT', memberId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
     amount: '1500.00', currency: 'SDG', method: 'CASH', unallocatedAmount: '500.00',
     unallocatedCurrency: 'SDG', member: { memberNo: 1001, fullName: 'أحمد علي' },
     branch: { name: 'الخرطوم' }, allocations: [], refunds: [],
@@ -1479,7 +1479,7 @@ test('React audit workspace filters branch-scoped immutable entries and displays
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
       items: [{
         id: 'audit-1', createdAt: '2026-12-08T08:30:00.000Z', action: 'MEMBER_UPDATED',
-        entity: 'member', entityId: 'member-1', actorUserId: 'staff-1',
+        entity: 'member', entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', actorUserId: 'staff-1',
         actorRoles: ['OWNER'], requestId: 'req-1001', data: { changedFields: ['phone'], source: 'admin' },
       }],
       total: 1, page: Number(url.searchParams.get('page') || 1), pageSize: 25,
@@ -1490,9 +1490,9 @@ test('React audit workspace filters branch-scoped immutable entries and displays
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'سجل التدقيق' }).click();
   await expect(page.getByText('MEMBER_UPDATED')).toBeVisible();
   await page.getByLabel('نوع الكيان').fill('member');
-  await page.getByLabel('معرّف الكيان').fill('member-1');
+  await page.getByLabel('معرّف الكيان').fill('8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103');
   await page.getByRole('button', { name: 'بحث' }).click();
-  await expect.poll(() => queries.some((query) => query.includes('entity=member') && query.includes('entityId=member-1') && query.includes('branchId=branch-1'))).toBe(true);
+  await expect.poll(() => queries.some((query) => query.includes('entity=member') && query.includes('entityId=8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103') && query.includes('branchId=branch-1'))).toBe(true);
   await page.getByRole('button', { name: 'عرض البيانات' }).click();
   await expect(page.getByText('MEMBER_UPDATED', { exact: false }).last()).toBeVisible();
   await expect(page.locator('pre')).toContainText('"changedFields"');
@@ -1522,7 +1522,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
       }) });
     }
     if (url.pathname === '/reports/expiring') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
     }
     if (url.pathname === '/reports/debtors') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', homeBranch: { code: 'KRT1' } }, currency: 'USD', balance: '30.00' }]) });
@@ -2239,7 +2239,7 @@ test('subscription register is permission-gated and reads the member-owned branc
     const currentPage = Number(url.searchParams.get('page') || 1);
     const item = {
       id: `subscription-${currentPage}`,
-      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+      member: { id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
       plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
       soldAtBranchId: 'branch-2',
       startDate: '2026-12-01',
@@ -2513,7 +2513,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     body: JSON.stringify({
       items: [{
         id: 'subscription-responsive',
-        member: { id: 'member-responsive', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+        member: { id: 'c0ffee00-0000-4000-8000-000000000001', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
         plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
         soldAtBranchId: 'branch-1',
         startDate: '2026-12-01',
@@ -2724,7 +2724,7 @@ test('late member list response from the previous owner branch cannot replace th
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            items: [{ id: 'member-old', memberNo: 1001, fullName: 'عضو الفرع القديم', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الفرع الأول' } }],
+            items: [{ id: '0ddba110-0000-4000-8000-000000000001', memberNo: 1001, fullName: 'عضو الفرع القديم', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الفرع الأول' } }],
             total: 1, page: 1, pageSize: 50,
           }),
         });
@@ -2738,7 +2738,7 @@ test('late member list response from the previous owner branch cannot replace th
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        items: [{ id: 'member-new', memberNo: 2001, fullName: 'عضو الفرع الجديد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-2', homeBranch: { code: 'ATB1', name: 'الفرع الثاني' } }],
+        items: [{ id: 'a11ce000-0000-4000-8000-000000000001', memberNo: 2001, fullName: 'عضو الفرع الجديد', phone: '+249922222222', status: 'ACTIVE', homeBranchId: 'branch-2', homeBranch: { code: 'ATB1', name: 'الفرع الثاني' } }],
         total: 1, page: 1, pageSize: 50,
       }),
     });

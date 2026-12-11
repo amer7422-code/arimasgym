@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services. Financial response projections (member/subscription balances and prices) are gated by `invoice.read` in the relevant branch; reports containing money require `report.view` + `invoice.read`, while reports exposing member contact data also require `member.read`. Check-in responses return balance/currency only when `invoice.read` is held in the check-in branch; the server still evaluates balance for the access decision.
-- **Responses:** all JSON success responses across the 71-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 72-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage
@@ -76,7 +76,7 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
-| `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
+| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in home and sale branches) |\n| `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
 | `POST` | `/subscriptions/{id}/unfreeze` | staff | subscription.freeze | — | 200 |
@@ -142,7 +142,7 @@ Important implementation facts:
 
 ### Branch scope
 
-The `x-branch-scope` extension on each OpenAPI operation records the expected current scope. The core rule is that a requested branch must be within the authenticated staff member's assigned branch scope. OWNER or a global assignment has all-branch scope. Member statements are filtered to journal-entry branches visible to the caller (OWNER sees all). Subscription-linked payments must match the collecting branch currency and the subscription's sold branch must be within caller scope; if an invoice is also specified, it must be linked to that subscription. See `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`.
+The `x-branch-scope` extension on each OpenAPI operation records the expected current scope. The core rule is that a requested branch must be within the authenticated staff member's assigned branch scope. The subscription register is owned by Member.homeBranchId; it never returns phone, and it returns price/currency only when member.read + invoice.read overlap in both the member home branch and subscription sold-at branch. OWNER or a global assignment has all-branch scope. Member statements are filtered to journal-entry branches visible to the caller (OWNER sees all). Subscription-linked payments must match the collecting branch currency and the subscription's sold branch must be within caller scope; if an invoice is also specified, it must be linked to that subscription. See `docs/SEC-001-BRANCH-SCOPE-AUDIT.md`.
 
 ## 4. Request and validation rules
 

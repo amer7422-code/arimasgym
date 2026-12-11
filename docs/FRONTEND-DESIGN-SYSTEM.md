@@ -83,8 +83,7 @@ frontend/
   tsconfig.json
   tailwind.config.ts
   postcss.config.js
-admin/                 # current fallback until parity is accepted
-admin-v2/              # generated production output; not hand-edited
+admin-v2/              # generated production output; not hand-edited (served at /admin/)
 ```
 
 The actual module and route names must follow existing backend endpoints and permissions; do not invent endpoints to make a screen easier to build.
@@ -175,7 +174,7 @@ Use `lucide-react` consistently. Typical mappings include `Users`, `ShoppingBag`
 
 ## 10. Quality gates
 
-The React frontend is not ready to replace the current console until all gates pass:
+Each React workflow is considered operational only when the applicable gates below pass; the canonical React shell is already served at `/admin/`:
 
 1. Reproducible dependency installation with committed lockfile and pinned direct dependencies.
 2. TypeScript strict typecheck and production Vite build.
@@ -186,16 +185,16 @@ The React frontend is not ready to replace the current console until all gates p
 7. Keyboard-only navigation, visible focus, accessible labels, contrast checks, and reduced-motion verification.
 8. Bundle-size and loading performance budget.
 9. Security review of session handling, XSS surfaces, and branch-scoped requests.
-10. A rollback test confirming the legacy `/admin/` console remains deployable until cutover.
+10. Routing and deployment checks confirming `/admin/` serves the React build and `/admin-v2/` redirects to the canonical route.
 
-## 11. Implementation phases
+## 11. Historical implementation phases
 
 - **F0 — Foundation:** establish frontend package, lockfile, Vite/React/TypeScript/Tailwind configuration, test tooling, and preview static path.
 - **F1 — Design system:** tokens, shell, navigation, locale/direction, shared UI components, auth/API adapters.
 - **F2 — Dashboard parity:** migrate dashboard, branch switcher, cards, tables, loading/error/empty states.
 - **F3 — Core workflows:** members, subscriptions, attendance, finance, reports, staff, and audit screens, in that order based on verified backend capability.
 - **F4 — Hardening:** permissions, RTL/LTR, accessibility, browser tests, responsive checks, and performance.
-- **F5 — Cutover:** switch default route only after acceptance, preserve legacy rollback for an agreed observation window.
+- **F5 — Cutover:** completed as a historical migration milestone; the old JavaScript console is retired. Do not interpret this phase as pending work.
 
 ## 12. Explicit exclusions
 

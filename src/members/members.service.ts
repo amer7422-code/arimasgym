@@ -139,7 +139,7 @@ export class MembersService {
         startDate: fromDbDate(s.startDate),
         endDate: fromDbDate(s.endDate),
         state: subscriptionState(s, today),
-        ...((financialScope.kind === 'all' || financialScope.branchIds.includes(s.soldAtBranchId)) ? { price: fmt(s.price), currency: s.currency } : {}),
+        ...((financialScope.kind === 'all' || (financialScope.branchIds.includes(member.homeBranchId) && financialScope.branchIds.includes(s.soldAtBranchId))) ? { price: fmt(s.price), currency: s.currency } : {}),
         access: s.access,
         remainingSessions: s.remainingSessions,
       })),

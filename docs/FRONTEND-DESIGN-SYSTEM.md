@@ -201,6 +201,6 @@ Each React workflow is considered operational only when the applicable gates bel
 - No backend rewrite or API contract changes solely to accommodate frontend preferences.
 - No multi-tenant assumptions in the operational core.
 - No financial business rules or totals implemented only in React.
-- No production route switch before feature parity and passing CI.
+- The canonical React route cutover to `/admin/` was completed by PR #119. Any future production route change still requires feature acceptance, passing CI and owner approval.
 - No dependency changes without a generated and committed lockfile.
-- No removal of the legacy console until the replacement has passed acceptance and rollback has been verified.
+- The legacy plain-JavaScript console was retired by PR #119; do not restore it as a parallel fallback.

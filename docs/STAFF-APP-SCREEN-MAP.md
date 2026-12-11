@@ -1,7 +1,7 @@
 # ARIMAS GYM — Staff App Screen Map
 
 **Document ID:** DOC-011 · **Baseline:** `main @ ba72bb65b92f78789d67a86696c1c57d04733ff8`  
-**Status:** Current staff UI is the Admin web console (`admin/*`); no Flutter staff app exists.
+**Status:** Current staff UI is the React web dashboard served at `/admin/`; no Flutter staff app exists. The generated frontend output directory is `admin-v2/`; it is not a separate route or client.
 
 ## 1. Client boundary
 
@@ -37,9 +37,11 @@ A future staff app must use STAFF audience tokens and the same backend permissio
 - KIOSK remains limited to check-in; it must not gain member search, finance or administration.
 - Support Arabic RTL, English LTR, accessibility and managed-device policy.
 
-## 4. Current web console is separate
+## 4. Current web dashboard and future staff app
 
-Implemented web console: `admin/index.html`, `admin/app.js`, `admin/styles.css`. React/Vite/Tailwind is an incremental migration direction, not current production UI. Flutter staff app is a separate future client.
+The operational web dashboard is React + TypeScript + Vite + Tailwind under `frontend/`, served by NestJS at `/admin/` from the same origin. `/admin-v2/` is a compatibility redirect, not a separate frontend. The former browser-JavaScript console is retired.
+
+This document describes a future Flutter staff client only. The existence of matching API endpoints does not mean any Flutter screen is implemented; every SAPP screen remains PLANNED until a Flutter project and tested end-to-end workflow exist.
 
 ## 5. Dependencies
 

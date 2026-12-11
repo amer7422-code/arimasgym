@@ -68,6 +68,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/invoices/*` reads | `invoice.read` |
 | All `/check-ins/*` operations | `checkin.record`; balance/currency are returned only with `invoice.read` in the check-in branch (access decision still evaluates balance server-side) |
 | `GET /reports/summary`, `GET /reports/trial-balance` | `report.view` + `invoice.read` in the requested branch scope |
+| `GET /reports/debtors` | `report.view` + `member.read` + `invoice.read` in the requested branch scope |
+| `GET /reports/expiring` | `report.view` + `member.read` in the requested branch scope |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |

@@ -1116,6 +1116,15 @@ describe('gym operations (e2e)', () => {
       memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: addDays(first.body.endDate, 1),
     }, idem()).expect(201);
 
+    const bothBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009994', [
+      { role: 'ACCOUNTANT', branchId: registerBranch.body.id },
+      { role: 'ACCOUNTANT', branchId: ids.b2 },
+    ]);
+    const splitBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009995', [
+      { role: 'TRAINER', branchId: registerBranch.body.id },
+      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+    ]);
+
     await http().get('/subscriptions?branchId=' + registerBranch.body.id).expect(401);
     await as(tok.rec2).get('/subscriptions?branchId=' + registerBranch.body.id).expect(403);
     await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
@@ -1146,19 +1155,11 @@ describe('gym operations (e2e)', () => {
     expect(crossSold).not.toHaveProperty('currency');
     expect(crossSold.state).toBe('UPCOMING');
 
-    const bothBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009994', [
-      { role: 'ACCOUNTANT', branchId: registerBranch.body.id },
-      { role: 'ACCOUNTANT', branchId: ids.b2 },
-    ]);
     const financiallyAuthorized = await as(bothBranchFinanceStaff.token).get(registerUrl).expect(200);
     const authorizedCrossSold = financiallyAuthorized.body.items.find((row: { id: string }) => row.id === second.body.id);
     expect(authorizedCrossSold).toMatchObject({ price: second.body.price, currency: second.body.currency });
     expect(authorizedCrossSold.member).not.toHaveProperty('phone');
 
-    const splitBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009995', [
-      { role: 'TRAINER', branchId: registerBranch.body.id },
-      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
-    ]);
     const splitFinancialScope = await as(splitBranchFinanceStaff.token).get(registerUrl).expect(200);
     const splitCrossSold = splitFinancialScope.body.items.find((row: { id: string }) => row.id === second.body.id);
     expect(splitCrossSold).toBeDefined();

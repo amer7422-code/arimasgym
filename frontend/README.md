@@ -1,23 +1,44 @@
-# ARIMAS GYM — React admin-v2
+# ARIMAS GYM — React staff dashboard
 
-This package is intentionally independent from the NestJS root package.
+The React application in this directory is the canonical staff dashboard.
 
 - Source: `frontend/`
-- Production output: repository-root `admin-v2/`
-- Preview URL: `/admin-v2/`
-- Existing console: `/admin/` (unchanged and retained)
+- Vite base path: `/admin/`
+- Production build output: repository-root `admin-v2/` (generated; do not edit or commit build output)
+- Production route: `/admin/`, served by NestJS from the same origin
+- Former `/admin-v2/` preview route: compatibility redirect to `/admin/`
+- API: same-origin NestJS API; no separate frontend service or API host is required
 
-## Commands
+## Install and run locally
 
-Install the committed, reproducible dependency graph with `npm ci` before running the commands below.
+From the repository root:
 
-Run from this directory:
+```bash
+npm ci
+npm ci --include=dev --prefix frontend
+npm run dev --prefix frontend
+```
 
-- `npm run dev` — Vite development server on port 5174
-- `npm run typecheck` — strict TypeScript check
-- `npm run build` — typecheck and build into the isolated `admin-v2/` directory
-- `npm run test` — frontend unit tests
+The Vite development server listens on port 5174. Do not place production secrets in Vite environment variables.
 
-The production build uses same-origin external JavaScript and CSS assets. Do not add inline scripts, inline style attributes, runtime style injection, or CSP exceptions. Do not place secrets in Vite environment variables.
+## Build and quality commands
 
-The initial shell authenticates against the existing API. It does not create business data or claim that operational workflows have been migrated. Until each workflow passes its migration acceptance gate, use `/admin/` for operations.
+From the repository root:
+
+| Command | Purpose |
+|---|---|
+| `npm run build:frontend` | Clean-install frontend dependencies, including build-time devDependencies, then create the production bundle |
+| `npm run build` | Build React into `admin-v2/`, then compile NestJS into `dist/` |
+| `npm run typecheck --prefix frontend` | Strict frontend TypeScript check |
+| `npm run test --prefix frontend` | Frontend unit tests |
+| `npm run build --prefix frontend` | Build only the frontend bundle |
+
+The frontend build uses Vite with `base: '/admin/'`, emits a manifest, disables source maps and does not inline assets. NestJS serves the generated assets at `/admin/`.
+
+## Production and deployment notes
+
+Render builds the single web service from the repository root. Its build command runs `npm ci`, Prisma generation and the root build. The root build explicitly installs frontend devDependencies with `npm ci --include=dev --prefix frontend`; this is required because Render builds with `NODE_ENV=production`.
+
+The service starts with `npm run start:prod`, which runs Prisma migrations before starting the API. A deploy can therefore change the production database. Do not merge or deploy schema/migration changes without separate production approval and migration-safety review.
+
+The React dashboard does not imply that every planned business workflow has been migrated or implemented. Treat each screen/action as available only when its backend contract, permission checks and acceptance tests exist.

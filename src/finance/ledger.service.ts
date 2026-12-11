@@ -92,9 +92,9 @@ export class LedgerService {
   }
 
   // Positive = the member owes the gym; negative = the member has credit, in one currency only.
-  async memberBalance(memberId: string, currency: string, db: Tx | PrismaService = this.prisma): Promise<Prisma.Decimal> {
+  async memberBalance(memberId: string, currency: string, db: Tx | PrismaService = this.prisma, branchIds?: string[]): Promise<Prisma.Decimal> {
     const sums = await db.journalLine.aggregate({
-      where: { memberId, accountCode: ACCOUNTS.RECEIVABLES, entry: { is: { currency } } },
+      where: { memberId, accountCode: ACCOUNTS.RECEIVABLES, entry: { is: { currency, ...(branchIds ? { branchId: { in: branchIds } } : {}) } } },
       _sum: { debit: true, credit: true },
     });
     return (sums._sum.debit ?? ZERO).minus(sums._sum.credit ?? ZERO);

@@ -15,7 +15,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Route inventory:** all routes currently declared by NestJS controllers are included.
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
-- **Branch scope:** documented per operation; enforcement remains in backend guard/services. Check-in responses return balance/currency only when `invoice.read` is held in the check-in branch; the server still evaluates balance for the access decision.
+- **Branch scope:** documented per operation; enforcement remains in backend guard/services. Financial response projections (member/subscription balances and prices) are gated by `invoice.read` in the relevant branch; reports containing money require `report.view` + `invoice.read`, while reports exposing member contact data also require `member.read`. Check-in responses return balance/currency only when `invoice.read` is held in the check-in branch; the server still evaluates balance for the access decision.
 - **Responses:** all JSON success responses across the 71-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
@@ -34,7 +34,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Reports | summary, expiring, debtors and trial-balance response schemas |
 | Audit and imports | `AuditLogPageResponse`, `ImportMembersResponse`, dead-letter summary and replay result |
 
-`MemberDetailResponse` always returns operational member/subscription data. Balance and subscription price/currency fields are conditionally included only when the caller has both `member.read` and `invoice.read` in the relevant branch scope; the balance is aggregated only across branches in that combined scope. Member list responses omit phone numbers (phone remains searchable); an authorized individual member profile includes the phone. Plan list price/currency fields are also omitted unless `invoice.read` is held in the selected branch; without a selected branch, branch-scoped staff receive no financial plan projection. `GET /subscriptions/{id}` similarly omits price/currency when the caller lacks combined permission in the subscription's sold-at branch. The statement endpoint requires both `member.read` and `invoice.read`, and its rows and running balances are branch-scoped.
+`MemberDetailResponse` always returns operational member/subscription data. Balance and subscription price/currency fields are conditionally included only when the caller has both `member.read` and `invoice.read` in the relevant branch scope; the balance is aggregated only across branches in that combined scope. Member list responses omit phone numbers (phone remains searchable); an authorized individual member profile includes the phone. Plan list price/currency fields are also omitted unless `invoice.read` is held in the selected branch; without a selected branch, branch-scoped staff receive no financial plan projection. `GET /subscriptions/{id}` and subscription lifecycle responses (sale, freeze, unfreeze and cancellation) omit price/listPrice/currency and balance fields unless the caller has both `member.read` and `invoice.read` in the subscription's sold-at branch. Payment collection/refund responses omit the member aggregate balance unless `invoice.read` is held in the payment branch; payment amount/currency remain part of the payment-specific `payment.collect`/`payment.refund` capability. Report summary and trial balance require `report.view` + `invoice.read`; debtors additionally requires `member.read`; expiring-member reports require `report.view` + `member.read`. The statement endpoint requires both `member.read` and `invoice.read`, and its rows and running balances are branch-scoped.
 
 The checked-in OpenAPI inventory currently contains **71 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
@@ -105,10 +105,10 @@ The checked-in OpenAPI inventory currently contains **71 operations and zero JSO
 | `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
 | `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
 | `GET` | `/check-ins` | staff | checkin.record | — | 200 |
-| `GET` | `/reports/summary` | staff | report.view | — | 200 |
-| `GET` | `/reports/expiring` | staff | report.view | — | 200 |
-| `GET` | `/reports/debtors` | staff | report.view | — | 200 |
-| `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |
+| `GET` | `/reports/summary` | staff | report.view + invoice.read | — | 200 |
+| `GET` | `/reports/expiring` | staff | report.view + member.read | — | 200 |
+| `GET` | `/reports/debtors` | staff | report.view + member.read + invoice.read | — | 200 |
+| `GET` | `/reports/trial-balance` | staff | report.view + invoice.read | — | 200 |
 | `GET` | `/audit-logs` | staff | audit.read | — | 200 |
 | `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
 | `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |

@@ -31,7 +31,7 @@
 | Finance & documents | FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController / FinanceService, InvoicesService, LedgerService | CashSession, Payment, PaymentAllocation, Invoice, InvoiceLine, CreditNote, CreditNoteLine, JournalEntry, JournalLine, LedgerAccount | ADM-CASH; ADM-INVOICES; ADM-MEMBERS | cash.session; payment.collect/refund/allocate; invoice.read; all postings through LedgerService | finance and invoice E2E; ledger invariant CI |
 | Attendance & access | AttendanceModule | AttendanceController / AttendanceService | AccessDecision, UsedQrNonce, Member, Subscription | ADM-RECEPTION; member QR/visits API | checkin.record for staff; member audience for self-service; central server decision | access and QR replay E2E |
 | Member API | MemberAppModule | MemberAppController / MemberAppService; OTP_SENDER adapter | User, Member, OtpChallenge, AccessDecision | Member app APIs only; no Flutter app in repo | member audience; OTP provider currently configurable and production delivery not verified | auth/access E2E; provider release gate |
-| Reporting & audit | ReportsModule | ReportsController, AuditLogsController / ReportsService | Branch, JournalEntry, JournalLine, Payment, Member, Subscription, AccessDecision, AuditLog | ADM-REPORTS; ADM-AUDIT | report.view; audit.read; branch-scoped reads and currency separation | reports and audit E2E; CI |
+| Reporting & audit | ReportsModule | ReportsController, AuditLogsController / ReportsService | Branch, JournalEntry, JournalLine, Payment, Member, Subscription, AccessDecision, AuditLog | ADM-REPORTS; ADM-AUDIT | report.view; invoice.read for financial report projections; member.read for member contact data; audit.read; branch-scoped reads and currency separation | reports and audit E2E; CI |
 | Imports | ImportsModule | ImportsController / ImportsService | Member plus normal domain services | Admin import screen | import.run; branch scope; normal member creation path | import validation and operations E2E |
 | Health | HealthController | HealthController / Prisma readiness query | PostgreSQL connectivity | Render healthCheckPath /health; /health/ready | Public; readiness query timeout 2 seconds | CI health and deployment smoke test |
 
@@ -98,10 +98,10 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | `GET /invoices/{id}` | `get_invoices_id` | staff | `invoice.read` | Finance |
 | `POST /check-ins` | `post_check_ins` | staff | `checkin.record` | Access |
 | `GET /check-ins` | `get_check_ins` | staff | `checkin.record` | Access |
-| `GET /reports/summary` | `get_reports_summary` | staff | `report.view` | Reports |
-| `GET /reports/expiring` | `get_reports_expiring` | staff | `report.view` | Reports |
-| `GET /reports/debtors` | `get_reports_debtors` | staff | `report.view` | Reports |
-| `GET /reports/trial-balance` | `get_reports_trial_balance` | staff | `report.view` | Reports |
+| `GET /reports/summary` | `get_reports_summary` | staff | `report.view` + `invoice.read` | Reports |
+| `GET /reports/expiring` | `get_reports_expiring` | staff | `report.view` + `member.read` | Reports |
+| `GET /reports/debtors` | `get_reports_debtors` | staff | `report.view` + `member.read` + `invoice.read` | Reports |
+| `GET /reports/trial-balance` | `get_reports_trial_balance` | staff | `report.view` + `invoice.read` | Reports |
 | `GET /audit-logs` | `get_audit_logs` | staff | `audit.read` | Audit |
 | `POST /imports/members` | `post_imports_members` | staff | `import.run` | Imports |
 | `GET /outbox/dead-letters` | `list_outbox_dead_letters` | staff | `branch.manage` (OWNER only) | Outbox operations | 

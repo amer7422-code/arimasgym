@@ -23,7 +23,7 @@ export function listPriceAt(plan: PlanWithBranches, branch: { id: string; curren
   return plan.currency === branch.currency ? { price: plan.price, currency: plan.currency } : null;
 }
 
-function planView(p: PlanWithBranches, branch?: { id: string; currency: string }): PlanResponse {
+function planView(p: PlanWithBranches, branch?: { id: string; currency: string }, includeFinancial = true, visibleFinancialBranches?: string[]): PlanResponse {
   const at = branch ? listPriceAt(p, branch) : null;
   return {
     id: p.id,
@@ -31,14 +31,13 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     name: p.name,
     durationDays: p.durationDays,
     sessions: p.sessions,
-    price: fmt(p.price),
-    currency: p.currency,
+    ...(includeFinancial ? { price: fmt(p.price), currency: p.currency } : {}),
     access: p.access,
     allowedBranchIds: p.allowedBranches.map((b) => b.branchId),
     maxFreezeDays: p.maxFreezeDays,
     isActive: p.isActive,
-    branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
-    priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
+    branchPrices: includeFinancial ? p.branchPrices.filter((b) => !visibleFinancialBranches || visibleFinancialBranches.includes(b.branchId)).map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)) : [],
+    priceAtBranch: includeFinancial && branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
   };
 }
 
@@ -69,7 +68,12 @@ export class SubscriptionsService {
       orderBy: [{ price: 'asc' }, { name: 'asc' }],
     });
     const branch = branchId ? await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, currency: true } }) : null;
-    return plans.map((plan) => planView(plan, branch ?? undefined));
+    const financialScope = scopeForPermissions(staff, ['invoice.read']);
+    const includeFinancial = financialScope.kind === 'all'
+      ? true
+      : Boolean(branchId && financialScope.branchIds.includes(branchId));
+    const visibleFinancialBranches = financialScope.kind === 'all' ? undefined : financialScope.branchIds;
+    return plans.map((plan) => planView(plan, branch ?? undefined, includeFinancial, visibleFinancialBranches));
   }
 
   async createPlan(dto: CreatePlanDto): Promise<PlanResponse> {

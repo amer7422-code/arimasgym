@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline used for source inspection:** `main @ 327a9e3290843458a27e431969d8ffdc08c9a29a` (re-audited 2026-12-11)  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 63-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 71-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage

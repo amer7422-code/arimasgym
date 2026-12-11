@@ -7,7 +7,7 @@ const branches = [
 ];
 
 const member = {
-  id: 'member-1',
+  id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
   memberNo: 1001,
   fullName: 'عضو تجريبي',
   phone: '+249900000001',
@@ -47,7 +47,7 @@ async function setup(page, permissions) {
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ items: [{ ...member, homeBranch: { code: 'KRT1', name: 'الخرطوم' } }], total: 1, page: 1, pageSize: 50 }),
   }));
-  await page.route('**/members/member-1', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) }));
+  await page.route('**/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) }));
 }
 
 async function enterMembers(page) {
@@ -83,7 +83,7 @@ test('member profile shows only its own branch-scoped audit activity when audit.
           createdAt: '2026-12-08T03:00:00.000Z',
           action: 'MEMBER_UPDATED',
           entity: 'member',
-          entityId: 'member-1',
+          entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
           actorUserId: 'staff-1',
           actorRoles: ['OWNER'],
         }],
@@ -102,7 +102,7 @@ test('member profile shows only its own branch-scoped audit activity when audit.
     method: 'GET',
     branchId: 'branch-1',
     entity: 'member',
-    entityId: 'member-1',
+    entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
     pageSize: '10',
   }]);
 });
@@ -138,7 +138,7 @@ test('member activity exposes a retry after a failed audit request', async ({ pa
           createdAt: '2026-12-08T03:00:00.000Z',
           action: 'MEMBER_CREATED',
           entity: 'member',
-          entityId: 'member-1',
+          entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
           actorUserId: null,
           actorRoles: ['OWNER'],
         }],
@@ -172,12 +172,12 @@ test('member activity displays an explicit empty state when no member events exi
 test('member profile deep link loads the requested member without selecting from the list', async ({ page }) => {
   await setup(page, ['member.read']);
   const detailRequests = [];
-  await page.route('**/members/member-1', async (route) => {
+  await page.route('**/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', async (route) => {
     detailRequests.push(route.request().method());
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(member) });
   });
 
-  await page.goto('/admin/#/members/member-1');
+  await page.goto('/admin/#/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
@@ -185,18 +185,18 @@ test('member profile deep link loads the requested member without selecting from
   await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
   await expect.poll(() => detailRequests.length).toBe(1);
   expect(detailRequests).toEqual(['GET']);
-  await expect(page).toHaveURL(/#\/members\/member-1$/);
+  await expect(page).toHaveURL(/#\/members\/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103$/);
 });
 
 test('member profile deep link is rejected before any profile request without member.read', async ({ page }) => {
   await setup(page, []);
   const detailRequests = [];
-  await page.route('**/members/member-1', async (route) => {
+  await page.route('**/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', async (route) => {
     detailRequests.push(route.request().method());
     return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
   });
 
-  await page.goto('/admin/#/members/member-1');
+  await page.goto('/admin/#/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
@@ -217,6 +217,26 @@ test('member profile deep link follows browser back and forward navigation', asy
   await expect(page.getByText('اختر عضوًا لعرض ملفه.')).toBeVisible();
 
   await page.goForward();
-  await expect(page).toHaveURL(/#\/members\/member-1$/);
+  await expect(page).toHaveURL(/#\/members\/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103$/);
   await expect(page.getByRole('heading', { name: 'عضو تجريبي' })).toBeVisible();
+});
+
+
+test('member profile deep link rejects non-UUID identifiers before any profile request', async ({ page }) => {
+  await setup(page, ['member.read']);
+  const detailRequests = [];
+  await page.route('**/members/**', async (route) => {
+    detailRequests.push(route.request().url());
+    return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Invalid member id' }) });
+  });
+
+  await page.goto('/admin/#/members/not-a-uuid');
+  await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
+  await page.getByLabel('كلمة المرور').fill('test-password');
+  await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  await expect(page).toHaveURL(/#\\/$/);
+  await page.waitForTimeout(150);
+  expect(detailRequests).toEqual([]);
 });

@@ -12,7 +12,7 @@ const branch = {
 };
 
 const member = {
-  id: 'member-1',
+  id: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
   memberNo: 1001,
   fullName: 'عضو تجريبي',
   phone: '+249900000001',
@@ -74,14 +74,14 @@ async function signInToDeepLink(page, permissions, auditHandler) {
     contentType: 'application/json',
     body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
   }));
-  await page.route('**/members/member-1', (route) => route.fulfill({
+  await page.route('**/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify(member),
   }));
   if (auditHandler) await page.route('**/audit-logs**', auditHandler);
 
-  await page.goto('/admin/#/members/member-1');
+  await page.goto('/admin/#/members/8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
@@ -108,7 +108,7 @@ test('direct member deep link loads only that member activity when audit.read is
           createdAt: '2026-12-08T03:00:00.000Z',
           action: 'MEMBER_UPDATED',
           entity: 'member',
-          entityId: 'member-1',
+          entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
           actorUserId: 'staff-1',
           actorRoles: ['OWNER'],
         }],
@@ -126,7 +126,7 @@ test('direct member deep link loads only that member activity when audit.read is
     method: 'GET',
     branchId: 'branch-1',
     entity: 'member',
-    entityId: 'member-1',
+    entityId: '8f3b2c1d-6a74-4e92-9b15-2d7c8a4f6103',
     pageSize: '10',
   }]);
 });

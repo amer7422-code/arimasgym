@@ -1,11 +1,11 @@
- # ARIMAS GYM — EXECUTION BACKLOG (HISTORICAL PLAN)
+# ARIMAS GYM — EXECUTION BACKLOG (HISTORICAL PLAN)
 ## Version 1.2.1 — Main-aligned, dependency-aware delivery plan
 
 **Historical baseline:** `main @ 74024832d370cb186723c19401dba10f5f8bca05` (reconciled 2026-12-07; not current main)
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Status legend:** DONE = already in main with evidence; IN MAIN / PARTIAL = exists but incomplete; IN PR = candidate implementation exists outside main; TODO = not implemented; BLOCKED = prerequisite/decision required.
 
- > This backlog is a historical execution plan, not a live task board. Reconcile every status against the current repository before acting. Current source-of-truth status is in `docs/MASTER-FEATURE-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/API-CONTRACT-CATALOG.md`, `docs/RBAC-PERMISSION-MATRIX.md` and `docs/UI-00-CATALOG-RECONCILIATION.md`. UI cutover to React `/admin/` is complete; references to `admin/app.js` below are historical file-scope notes, not active implementation targets.
+> This backlog is a historical execution plan, not a live task board. Reconcile every status against the current repository before acting. Current source-of-truth status is in `docs/MASTER-FEATURE-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/API-CONTRACT-CATALOG.md`, `docs/RBAC-PERMISSION-MATRIX.md` and `docs/UI-00-CATALOG-RECONCILIATION.md`. UI cutover to React `/admin/` is complete; references to `admin/app.js` below are historical file-scope notes, not active implementation targets.
 
 > Task paths were the likely ownership paths at the historical baseline. Confirm exact files before editing. “Files affected” is a scope map, not permission to rewrite them wholesale. Existing working functionality must be preserved.
 

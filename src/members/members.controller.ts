@@ -52,7 +52,7 @@ export class MembersController {
   }
 
   @Get(':id/statement')
-  @RequirePermission('member.read')
+  @RequirePermission('member.read', 'invoice.read')
   statement(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MemberStatementLine[]> {
     return this.members.statement(staff, id);
   }

@@ -69,3 +69,18 @@ PRs #16, #17, #22, #25, #26 and #28 passed the full CI workflow: Prisma validati
 The SEC-001 baseline audit is complete for the current controller inventory: each route has an explicit access classification, each domain family has a documented branch-scope disposition, and high-risk branch-owned resource families have negative E2E coverage. PR #25 merged `src/auth/permissions.spec.ts` and `docs/RBAC-PERMISSION-MATRIX.md`; exact route-to-access-policy mapping, exact role permissions and branch-scope helper invariants pass CI run `47604369589`. PR #26 merged cross-branch subscription and cash-session IDOR regressions; CI run `47604623638` passed. PR #28 merged denied cross-branch attendance response/history suppression and debtor journal-entry branch filtering; CI run `47606321627` passed.
 
 This is not an exhaustive Cartesian test of every role × route × branch combination and does not imply PostgreSQL RLS. Every new or materially changed endpoint must update this audit, declare its route policy, apply branch scope in the service, and add negative E2E coverage for its resource family in the same PR. UI branch selectors remain informational; backend scope is authoritative.
+
+
+## 6. Field-level financial privacy supplement — 2026-12-11
+
+The earlier branch-scope audit verified resource and journal-entry visibility, but did not fully gate monetary fields inside member and subscription projections. The following additional protections are now required:
+
+1. `GET /members` and member-creation list projections do not return phone numbers. Phone remains a server-side search key; the authorized individual profile may return the phone.
+2. `GET /members/:id` always returns operational profile and subscription state. Member balance is included only when the caller has both `member.read` and `invoice.read` in the combined branch scope; its calculation is restricted to journal-entry branches in that same scope.
+3. Each subscription summary includes price/currency only when both permissions are held in its `soldAtBranchId`. `GET /subscriptions/:id` applies the same rule to its financial fields while preserving operational status/date/access fields for member readers.
+4. `GET /members/:id/statement` requires both `member.read` and `invoice.read`; the guard narrows the branch scope to branches where both are held, and the service limits ledger rows and running balances to that scope.
+5. UI hiding is supplementary only. API response projection and route authorization are the security boundary.
+
+**Open review dependency:** PRs #146/#147/#149 propose a subscription register response containing member phone and subscription price/currency under `member.read`. That contract must be revised before merge: omit phone from the bulk register response, and return price/currency only under the combined `member.read` + `invoice.read` branch permission. Do not treat an open PR's draft contract as an approved exception to this policy.
+
+Verification status: code and regression tests have been updated on the maintenance branch; no local build, tests, CI, merge or deployment has been run in this work session.

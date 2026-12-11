@@ -1116,6 +1116,15 @@ describe('gym operations (e2e)', () => {
       memberId: registerMember.body.id, planId: ids.monthly, branchId: ids.b2, startDate: addDays(first.body.endDate, 1),
     }, idem()).expect(201);
 
+    const bothBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009994', [
+      { role: 'ACCOUNTANT', branchId: registerBranch.body.id },
+      { role: 'ACCOUNTANT', branchId: ids.b2 },
+    ]);
+    const splitBranchFinanceStaff = await staffWithToken(app, prisma, '+249900009995', [
+      { role: 'TRAINER', branchId: registerBranch.body.id },
+      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+    ]);
+
     await http().get('/subscriptions?branchId=' + registerBranch.body.id).expect(401);
     await as(tok.rec2).get('/subscriptions?branchId=' + registerBranch.body.id).expect(403);
     await as(tok.owner).get('/subscriptions?branchId=00000000-0000-4000-8000-000000000001').expect(404);
@@ -1136,15 +1145,27 @@ describe('gym operations (e2e)', () => {
         id: registerMember.body.id,
         memberNo: registerMember.body.memberNo,
         fullName: 'عضو سجل الاشتراكات',
-        phone: registerPhone,
       },
       plan: { id: ids.monthly, name: 'شهري' },
       soldAtBranchId: ids.b2,
       status: 'ACTIVE',
-      price: '15000.00',
-      currency: 'SDG',
     });
+    expect(crossSold.member).not.toHaveProperty('phone');
+    expect(crossSold).not.toHaveProperty('price');
+    expect(crossSold).not.toHaveProperty('currency');
     expect(crossSold.state).toBe('UPCOMING');
+
+    const financiallyAuthorized = await as(bothBranchFinanceStaff.token).get(registerUrl).expect(200);
+    const authorizedCrossSold = financiallyAuthorized.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(authorizedCrossSold).toMatchObject({ price: second.body.price, currency: second.body.currency });
+    expect(authorizedCrossSold.member).not.toHaveProperty('phone');
+
+    const splitFinancialScope = await as(splitBranchFinanceStaff.token).get(registerUrl).expect(200);
+    const splitCrossSold = splitFinancialScope.body.items.find((row: { id: string }) => row.id === second.body.id);
+    expect(splitCrossSold).toBeDefined();
+    expect(splitCrossSold).not.toHaveProperty('price');
+    expect(splitCrossSold).not.toHaveProperty('currency');
+    expect(splitCrossSold.member).not.toHaveProperty('phone');
 
     const otherBranch = await as(tok.rec2).get(
       '/subscriptions?branchId=' + ids.b2 + '&q=' + encodeURIComponent(registerPhone),

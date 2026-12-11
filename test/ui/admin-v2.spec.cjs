@@ -681,6 +681,61 @@ test('React subscription actions are hidden without their individual permissions
 });
 
 
+
+test('React subscription action retries a failed profile refresh without repeating the committed mutation', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
+    roles: ['OWNER'], permissions: ['member.read', 'subscription.freeze'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'subscription.freeze'] }],
+  });
+  let detailReads = 0;
+  let freezePosts = 0;
+  let subscriptionState = 'ACTIVE';
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        items: [{ id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', status: 'ACTIVE', homeBranchId: 'branch-1', homeBranch: { code: 'KRT1', name: 'الخرطوم' } }],
+        total: 1, page: 1, pageSize: 50,
+      }) });
+    }
+    if (url.pathname === '/members/member-1') {
+      detailReads += 1;
+      if (detailReads === 2) return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ message: 'temporary profile read failure' }) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({
+        id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111',
+        gender: null, birthDate: null, emergencyContactName: null, emergencyContactPhone: null,
+        status: 'ACTIVE', notes: null, homeBranchId: 'branch-1',
+        homeBranch: { code: 'KRT1', name: 'الخرطوم', currency: 'SDG' },
+        balance: '0.00', balanceCurrency: 'SDG',
+        subscriptions: [{ id: 'sub-1', planName: 'اشتراك شهري', startDate: '2026-12-01', endDate: '2026-12-30', state: subscriptionState, price: '1000.00', currency: 'SDG', access: 'HOME_BRANCH', remainingSessions: null }],
+        createdAt: '2026-01-01T00:00:00.000Z',
+      }) });
+    }
+    return route.fulfill({ status: 404, body: '' });
+  });
+  await page.route('**/subscriptions/sub-1/freeze', async (route) => {
+    freezePosts += 1;
+    subscriptionState = 'FROZEN';
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'sub-1', state: 'FROZEN' }) });
+  });
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
+  await page.getByRole('button', { name: 'أحمد علي' }).click();
+  await page.getByRole('button', { name: 'تجميد الاشتراك' }).click();
+  await page.getByRole('button', { name: 'تأكيد التجميد' }).click();
+
+  await expect(page.getByText(/تم تنفيذ الإجراء، لكن تعذر تحديث ملف العضو/)).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إعادة تحديث ملف العضو' })).toBeVisible();
+  expect(freezePosts).toBe(1);
+  await expect(page.getByRole('button', { name: 'تجميد الاشتراك' })).toBeDisabled();
+
+  await page.getByRole('button', { name: 'إعادة تحديث ملف العضو' }).click();
+  await expect(page.getByTestId('subscription-card-sub-1').getByText('مجمّد')).toBeVisible();
+  expect(freezePosts).toBe(1);
+});
+
 test('React subscription sale retries a failed profile refresh without posting a second sale', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
@@ -1382,7 +1437,7 @@ test('React cash workspace opens and reconciles sessions, reviews receipts, allo
   await page.getByLabel(/النقد المعدود/).fill('1200.00');
   await page.getByLabel('ملاحظة الإغلاق').fill('مطابقة نهاية الوردية');
   await page.getByRole('button', { name: 'إغلاق وجرد الصندوق' }).click();
-  await expect(page.getByRole('status')).toContainText('أُغلقت الجلسة');
+  await expect(page.getByRole('status').filter({ hasText: 'أُغلقت الجلسة' })).toContainText('أُغلقت الجلسة');
   expect(requests.find((item) => item.path === '/cash-sessions/cash-1/close').body).toMatchObject({ countedCash: '1200.00', note: 'مطابقة نهاية الوردية' });
 
   await page.getByRole('button', { name: 'تفاصيل' }).click();
@@ -1522,7 +1577,7 @@ test('React reports workspace preserves per-currency totals and loads branch-sco
       }) });
     }
     if (url.pathname === '/reports/expiring') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ branch: 'KRT1', member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي' }, plan: 'شهري', endDate: '2026-12-12', remainingSessions: 3 }]) });
     }
     if (url.pathname === '/reports/debtors') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ member: { memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111', homeBranch: { code: 'KRT1' } }, currency: 'USD', balance: '30.00' }]) });
@@ -2228,8 +2283,8 @@ test('subscription register is permission-gated and reads the member-owned branc
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['member.read'],
-    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+    permissions: ['member.read', 'invoice.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'invoice.read'] }],
   });
 
   const requests = [];
@@ -2239,7 +2294,7 @@ test('subscription register is permission-gated and reads the member-owned branc
     const currentPage = Number(url.searchParams.get('page') || 1);
     const item = {
       id: `subscription-${currentPage}`,
-      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي' },
       plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
       soldAtBranchId: 'branch-2',
       startDate: '2026-12-01',
@@ -2554,6 +2609,49 @@ test('subscription register table stays inside the viewport on phone and tablet 
     expect(dimensions.tableWidth).toBeGreaterThan(dimensions.scrollerWidth);
     expect(dimensions.documentWidth).toBeLessThanOrEqual(dimensions.viewportWidth);
   }
+});
+
+
+test('subscription register never renders phone and explains omitted financial fields', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-register-limited',
+    fullName: 'مالك بصلاحية تشغيلية',
+    phone: '+249900000010',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  await page.route('**/subscriptions**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        id: 'subscription-limited',
+        member: { id: 'member-limited', memberNo: 1002, fullName: 'عضو دون كشف مالي' },
+        plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+        soldAtBranchId: 'branch-2',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        status: 'ACTIVE',
+        state: 'ACTIVE',
+        remainingSessions: null,
+        frozenDaysUsed: 0,
+        maxFreezeDays: 7,
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    }),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByText('عضو دون كشف مالي')).toBeVisible();
+  await expect(page.getByText('غير متاح حسب الصلاحيات')).toBeVisible();
+  await expect(page.getByText('+249911111111')).toHaveCount(0);
+  await expect(page.getByText('15,000.00 SDG')).toHaveCount(0);
 });
 
 

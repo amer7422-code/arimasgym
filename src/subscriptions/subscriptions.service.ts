@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import { Prisma, type Subscription } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
-import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
@@ -343,6 +343,8 @@ export class SubscriptionsService {
 
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
+    const phoneQuery = q?.replace(/[\s\-()]/g, '');
+    const financialScope = scopeForPermissions(staff, ['member.read', 'invoice.read']);
     const where: Prisma.SubscriptionWhereInput = {
       member: { homeBranchId: dto.branchId },
       ...(dto.status ? { status: dto.status } : {}),
@@ -356,7 +358,7 @@ export class SubscriptionsService {
       ...(q
         ? { member: { homeBranchId: dto.branchId, OR: [
             { fullName: { contains: q, mode: 'insensitive' } },
-            { phone: { contains: q.replace(/[\s\-()]/g, '') } },
+            ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
             ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
           ] } }
         : {}),
@@ -371,7 +373,7 @@ export class SubscriptionsService {
           price: true, currency: true, remainingSessions: true, frozenDaysUsed: true,
           maxFreezeDays: true, createdAt: true,
           member: { select: {
-            id: true, memberNo: true, fullName: true, phone: true,
+            id: true, memberNo: true, fullName: true, homeBranchId: true,
             homeBranch: { select: { timezone: true } },
           } },
           plan: { select: { id: true, name: true } },
@@ -382,22 +384,26 @@ export class SubscriptionsService {
       }),
     ]);
 
-    const items = rows.map((sub) => ({
-      id: sub.id,
-      member: { id: sub.member.id, memberNo: sub.member.memberNo, fullName: sub.member.fullName, phone: sub.member.phone },
-      plan: sub.plan,
-      soldAtBranchId: sub.soldAtBranchId,
-      startDate: fromDbDate(sub.startDate),
-      endDate: fromDbDate(sub.endDate),
-      status: sub.status,
-      state: subscriptionState(sub, todayIn(sub.member.homeBranch.timezone)),
-      price: fmt(sub.price),
-      currency: sub.currency,
-      remainingSessions: sub.remainingSessions,
-      frozenDaysUsed: sub.frozenDaysUsed,
-      maxFreezeDays: sub.maxFreezeDays,
-      createdAt: sub.createdAt.toISOString(),
-    }));
+    const items = rows.map((sub) => {
+      const canReadFinancials = financialScope.kind === 'all' ||
+        (financialScope.branchIds.includes(sub.member.homeBranchId) &&
+          financialScope.branchIds.includes(sub.soldAtBranchId));
+      return {
+        id: sub.id,
+        member: { id: sub.member.id, memberNo: sub.member.memberNo, fullName: sub.member.fullName },
+        plan: sub.plan,
+        soldAtBranchId: sub.soldAtBranchId,
+        startDate: fromDbDate(sub.startDate),
+        endDate: fromDbDate(sub.endDate),
+        status: sub.status,
+        state: subscriptionState(sub, todayIn(sub.member.homeBranch.timezone)),
+        ...(canReadFinancials ? { price: fmt(sub.price), currency: sub.currency } : {}),
+        remainingSessions: sub.remainingSessions,
+        frozenDaysUsed: sub.frozenDaysUsed,
+        maxFreezeDays: sub.maxFreezeDays,
+        createdAt: sub.createdAt.toISOString(),
+      };
+    });
     return pageResult(items, total, page, pageSize);
   }
 

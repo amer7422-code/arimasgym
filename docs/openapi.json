@@ -3382,7 +3382,7 @@
       "get": {
         "operationId": "get_subscriptions",
         "summary": "List the selected branch's member-owned subscriptions",
-        "description": "Read-only register scoped by Member.homeBranchId = branchId. Subscription.soldAtBranchId is returned as sale-origin metadata only and never grants member identity visibility. Requires member.read in the selected branch. Derived state uses the member home branch timezone; status filtering applies only to the persisted enum. No balances, payments, invoice totals or ledger data are returned.",
+        "description": "Read-only register scoped by Member.homeBranchId = branchId. Requires member.read in the selected branch. Member phone is never returned; q may search by normalized phone server-side. Price and currency are omitted unless the caller has both member.read and invoice.read in both the member home branch and subscription sold-at branch. soldAtBranchId is display-only metadata. Derived state uses the member home branch timezone. No balances, payments, invoice totals or ledger data are returned.",
         "tags": [
           "Subscriptions"
         ],
@@ -3390,7 +3390,7 @@
         "x-required-permissions": [
           "member.read"
         ],
-        "x-branch-scope": "Rows are restricted to subscriptions whose related member.homeBranchId equals the required branchId; soldAtBranchId is display-only.",
+        "x-branch-scope": "Rows are restricted to subscriptions whose related member.homeBranchId equals branchId. Price/currency additionally require member.read and invoice.read in both the member home branch and soldAtBranchId; sale branch alone never grants member identity visibility.",
         "parameters": [
           {
             "name": "branchId",
@@ -13739,8 +13739,6 @@
           "endDate",
           "status",
           "state",
-          "price",
-          "currency",
           "remainingSessions",
           "frozenDaysUsed",
           "maxFreezeDays",
@@ -13792,11 +13790,13 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Original subscription price; omitted unless member.read and invoice.read are both held in the member home branch and sold-at branch."
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "pattern": "^[A-Z]{3}$",
+            "description": "Original sale currency; omitted unless member.read and invoice.read are both held in the member home branch and sold-at branch."
           },
           "remainingSessions": {
             "oneOf": [
@@ -13829,8 +13829,7 @@
         "required": [
           "id",
           "memberNo",
-          "fullName",
-          "phone"
+          "fullName"
         ],
         "properties": {
           "id": {
@@ -13841,9 +13840,6 @@
             "type": "integer"
           },
           "fullName": {
-            "type": "string"
-          },
-          "phone": {
             "type": "string"
           }
         }

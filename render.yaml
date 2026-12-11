@@ -10,7 +10,9 @@ services:
     region: frankfurt
     branch: main
     autoDeploy: true
-    buildCommand: npm install && npm run prisma:generate && npm run build
+        # npm ci honours the lockfile; build:frontend explicitly includes frontend devDependencies
+    # because Render builds with NODE_ENV=production.
+    buildCommand: npm ci && npm run prisma:generate && npm run build
     startCommand: npm run start:prod
     # Readiness includes a database round trip, so a deploy that cannot reach Neon is not promoted.
     healthCheckPath: /health/ready

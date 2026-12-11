@@ -10,7 +10,7 @@ services:
     region: frankfurt
     branch: main
     autoDeploy: true
-        # npm ci honours the lockfile; build:frontend explicitly includes frontend devDependencies
+    # npm ci honours the lockfile; build:frontend explicitly includes frontend devDependencies
     # because Render builds with NODE_ENV=production.
     buildCommand: npm ci && npm run prisma:generate && npm run build
     startCommand: npm run start:prod

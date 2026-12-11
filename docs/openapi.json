@@ -3,7 +3,7 @@
   "info": {
     "title": "ARIMAS GYM Operational API",
     "version": "1.2.1",
-    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs and auth metadata are modeled. Response DTOs remain explicitly broad until dedicated response contracts are introduced. The route/auth drift check runs in CI. Global runtime: ValidationPipe transforms inputs, strips no unknown fields (unknown fields are rejected), and applies whitelist validation. Default throttling is 300 requests/minute/IP; selected auth and OTP routes have stricter limits. All monetary values are decimal strings. No tenant_id model exists. Errors use a stable request-correlated envelope with machine-readable code and preserve the legacy statusCode/message/error keys. High-volume list routes use page/pageSize (defaults 1/50, maximum pageSize 100) and return {items,total,page,pageSize}."
+    "description": "Machine-readable inventory of routes currently declared by the NestJS controllers on main. Single organization with multiple branches; this is not a tenant API. Request DTOs, authentication and permission metadata are modeled. All 71 current operations have endpoint-specific JSON success schemas where a body is returned; 204 operations intentionally have no body. Member and subscription financial projections are permission-filtered by branch scope, and the route/auth drift check runs in CI."
   },
   "servers": [
     {

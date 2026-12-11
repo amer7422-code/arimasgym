@@ -3,7 +3,7 @@ import { Prisma, type Payment } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
-import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { toDbDate } from '../common/dates';
 import { fmt, toMoney, ZERO } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
@@ -251,7 +251,9 @@ export class FinanceService {
         branchId: branch.id, currency: branch.currency,
         payload: { paymentId: payment.id, memberId: member.id, branchId: branch.id, amount: fmt(amount), currency: branch.currency, method: dto.method },
       });
-      return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
+      const response = { ...paymentView(payment), ...allocation };
+      if (!hasPermission(staff, 'invoice.read', branch.id)) return response;
+      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
     });
   }
 
@@ -318,7 +320,9 @@ export class FinanceService {
         branchId: original.branchId, currency: original.currency,
         payload: { refundPaymentId: refund.id, originalPaymentId: original.id, memberId: original.memberId, branchId: original.branchId, amount: fmt(amount), currency: original.currency },
       });
-      return { ...paymentView(refund), memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx)), memberBalanceCurrency: original.currency };
+      const response = paymentView(refund);
+      if (!hasPermission(staff, 'invoice.read', original.branchId)) return response;
+      return { ...response, memberBalance: fmt(await this.ledger.memberBalance(original.memberId, original.currency, tx)), memberBalanceCurrency: original.currency };
     });
   }
 

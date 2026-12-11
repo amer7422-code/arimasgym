@@ -1,10 +1,10 @@
- # ARIMAS GYM — MAIN REPOSITORY RECONCILIATION (HISTORICAL SNAPSHOT)
+# ARIMAS GYM — MAIN REPOSITORY RECONCILIATION (HISTORICAL SNAPSHOT)
 ## Historical baseline: main @ 42267311d232f35e338c13bfbe625a967edcf389
 **Date:** 05 December 2026  
 **Purpose:** Historical evidence-based comparison of canonical specification v1.2.1 against the 2026-12-05 main branch. This is not the current repository status.  
 **Repository:** `amer7422-code/arimasgym`
 
- > This is a historical source/CI/documentation audit, not a current or production runtime audit. For current status, use `docs/MASTER-FEATURE-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/API-CONTRACT-CATALOG.md`, and `docs/UI-00-CATALOG-RECONCILIATION.md`. No production database, deployed UI session, local worktree or live device was inspected. “Present in code” does not automatically mean operationally verified in production.
+> This is a historical source/CI/documentation audit, not a current or production runtime audit. For current status, use `docs/MASTER-FEATURE-CATALOG.md`, `docs/REQUIREMENTS-TRACEABILITY.md`, `docs/API-CONTRACT-CATALOG.md`, and `docs/UI-00-CATALOG-RECONCILIATION.md`. No production database, deployed UI session, local worktree or live device was inspected. “Present in code” does not automatically mean operationally verified in production.
 
 ## 1. Repository baseline
 

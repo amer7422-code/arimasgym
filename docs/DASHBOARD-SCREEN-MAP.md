@@ -75,4 +75,4 @@ Branch-scoped React workspaces invalidate pending reads when the active branch, 
 
 ## Financial field privacy
 
-The member list omits phone numbers; phone remains a search key and is shown only in an authorized individual profile. Member balance, subscription prices/currencies, and plan prices/currencies are returned only when the caller has the relevant `invoice.read` permission in the applicable branch scope. The statement requires both `member.read` and `invoice.read`; UI hiding is not a substitute for API enforcement.
+The member list omits phone numbers; phone remains a search key and is shown only in an authorized individual profile. Member balance and home-branch currency require `member.read` + `invoice.read` in the member home branch. Subscription prices/currencies in a member profile require both permissions in the member home branch and the subscription sold-at branch; plan prices/currencies require `invoice.read` in the relevant branch. The statement requires both `member.read` and `invoice.read`; UI hiding is not a substitute for API enforcement.

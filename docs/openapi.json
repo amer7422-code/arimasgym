@@ -10533,7 +10533,6 @@
           "id",
           "memberNo",
           "fullName",
-          "phone",
           "status",
           "homeBranchId",
           "homeBranch"
@@ -10547,9 +10546,6 @@
             "type": "integer"
           },
           "fullName": {
-            "type": "string"
-          },
-          "phone": {
             "type": "string"
           },
           "status": {
@@ -10632,8 +10628,6 @@
           "notes",
           "homeBranchId",
           "homeBranch",
-          "balance",
-          "balanceCurrency",
           "subscriptions",
           "createdAt"
         ],
@@ -10711,11 +10705,13 @@
           },
           "balance": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Present only when member.read and invoice.read are both held across the visible financial branch scope."
           },
           "balanceCurrency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "pattern": "^[A-Z]{3}$",
+            "description": "Present only with the permission-filtered balance."
           },
           "subscriptions": {
             "type": "array",
@@ -10734,8 +10730,7 @@
         "additionalProperties": false,
         "required": [
           "code",
-          "name",
-          "currency"
+          "name"
         ],
         "properties": {
           "code": {
@@ -10759,7 +10754,6 @@
           "startDate",
           "endDate",
           "state",
-          "price",
           "access",
           "remainingSessions"
         ],
@@ -10791,7 +10785,8 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Present only when member.read and invoice.read are both held in the subscription sold-at branch."
           },
           "access": {
             "type": "string",
@@ -10811,6 +10806,11 @@
                 "type": "null"
               }
             ]
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "description": "Present only when invoice.read is held in the subscription sold-at branch."
           }
         }
       },
@@ -11786,8 +11786,6 @@
           "name",
           "durationDays",
           "sessions",
-          "price",
-          "currency",
           "access",
           "allowedBranchIds",
           "maxFreezeDays",
@@ -11831,11 +11829,13 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Omitted unless invoice.read is held in the selected branch."
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "pattern": "^[A-Z]{3}$",
+            "description": "Omitted unless invoice.read is held in the selected branch."
           },
           "access": {
             "type": "string",
@@ -11925,9 +11925,6 @@
           "startDate",
           "endDate",
           "state",
-          "listPrice",
-          "price",
-          "currency",
           "access",
           "allowedBranchIds",
           "remainingSessions",
@@ -11971,15 +11968,18 @@
           },
           "listPrice": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
           },
           "price": {
             "type": "string",
-            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+            "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
           },
           "currency": {
             "type": "string",
-            "pattern": "^[A-Z]{3}$"
+            "pattern": "^[A-Z]{3}$",
+            "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
           },
           "access": {
             "type": "string",
@@ -12026,7 +12026,10 @@
             "type": "object",
             "required": [
               "balance",
-              "balanceCurrency"
+              "balanceCurrency",
+              "listPrice",
+              "price",
+              "currency"
             ],
             "properties": {
               "balance": {
@@ -12036,6 +12039,21 @@
               "balanceCurrency": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}$"
+              },
+              "listPrice": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
+              },
+              "price": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
               }
             }
           }
@@ -12050,7 +12068,10 @@
             "type": "object",
             "required": [
               "balance",
-              "balanceCurrency"
+              "balanceCurrency",
+              "listPrice",
+              "price",
+              "currency"
             ],
             "properties": {
               "balance": {
@@ -12060,6 +12081,21 @@
               "balanceCurrency": {
                 "type": "string",
                 "pattern": "^[A-Z]{3}$"
+              },
+              "listPrice": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
+              },
+              "price": {
+                "type": "string",
+                "pattern": "^-?\\d{1,12}\\.\\d{2}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
+              },
+              "currency": {
+                "type": "string",
+                "pattern": "^[A-Z]{3}$",
+                "description": "Omitted unless member.read and invoice.read are both held in the subscription sold-at branch."
               }
             }
           }

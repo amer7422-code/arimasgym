@@ -361,6 +361,7 @@ export class SubscriptionsService {
 
     const { page, pageSize, skip, take } = pageWindow(dto);
     const q = dto.q?.trim();
+    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
     const where: Prisma.SubscriptionWhereInput = {
       member: { homeBranchId: dto.branchId },
       ...(dto.status ? { status: dto.status } : {}),

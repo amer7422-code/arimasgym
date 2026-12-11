@@ -14,6 +14,25 @@ The current dashboard is a working React operational console, not an empty shell
 
 The correct migration unit is a **workflow slice** (screen + actions + API + permissions + branch scope + tests), not an isolated visual page.
 
+### Current open-PR lineage and baseline drift — verified 2026-12-11
+
+The live `main` baseline is `327a9e3290843458a27e431969d8ffdc08c9a29a`. Comparing it with `d2a983b697b856258085cda7325f71b6ee9ece4c` shows three commits on main after that SHA, including the PR template/agent guidance, shared UI primitives and updates to Audit, Cash, Invoices, Leads, Members, Reports and browser tests.
+
+The following open PRs still declare `d2a983b697b856258085cda7325f71b6ee9ece4c` as their base SHA and therefore require a fresh review against current main before any merge decision:
+
+| PR | Scope | Current handling |
+|---|---|---|
+| #140 | Current-state UI-00 audit and catalog changes | Preferred audit-content candidate, but its source evidence predates the three main commits. Revalidate its screen/action/API/test facts against `327a9e3`; do not treat its old baseline as current. |
+| #142 | URL-addressable workspaces | Open implementation candidate. Review against current `App.tsx`, tests and merged UI primitives; no merge or retarget performed. |
+| #146 / #147 | Subscription-register contract and API | Open dependency lineage. Review the API contract and branch/field permissions before accepting the consolidated feature. |
+| #149 | Consolidated URL workspace + subscription register | Open integration candidate, but blocked by the register's phone and price/currency exposure under `member.read` alone. Its base is also stale. |
+| #167 | Owner-direction addendum | Additive product direction; keep distinct from current-state facts in #140 and refresh its references to the current main/audit baseline. |
+| #168 / #169 | Open-PR and UI-00 lineage reconciliation | Both are review documents based on the old SHA. Keep their scopes distinct if retained; do not create another competing UI-00 audit or navigation map. |
+
+PRs #150–#152 are stacked on the #149 → #150 → #151 dependency chain, not independent main-based candidates. They must not be treated as ready for direct merge. A green/mergeable flag against an old base does not establish current-head correctness.
+
+No open PR branch was pushed, rebased, retargeted, merged or closed during this review. This catalog remains the current maintenance-branch reference; the open PR documents are candidates until reconciled and explicitly approved.
+
 ### Verified current product shape
 
 - Canonical staff UI: React + TypeScript + Vite + Tailwind under `frontend/`, served by NestJS at `/admin/` on the same origin.

@@ -62,6 +62,7 @@ export default function SubscriptionPlansPage({ isArabic }: Props) {
   };
 
   const load = useCallback(async () => {
+    if (activeBranch.current !== branchId) return;
     if (!canManage || !branchId) {
       setPlans([]);
       setLoading(false);

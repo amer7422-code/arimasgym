@@ -2,8 +2,8 @@
 
 **Document ID:** UI-002  
 **Date:** 2026-12-07  
-**Baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
-**Status:** Architecture decision remains the approved target; React migration is now implemented in parallel at `/admin-v2/` (UI-04/05 merged; UI-06..UI-12 in stacked Draft PRs #107..#114). `main` and production `/admin/` remain unchanged until owner-approved cutover.  
+**Historical baseline:** main @ 0d97762c82b267ed5856670967ef17124a99d8d9  
+**Status:** The domain-oriented IA remains a design reference. React is now the canonical dashboard served at `/admin/`; `/admin-v2/` redirects to `/admin/`, and the legacy JavaScript console is retired. The dated runtime audit below is historical and must not be used as current implementation evidence.  
 **Scope:** Staff/admin web dashboard for one organization with multiple branches.  
 **Companions:** DASHBOARD-SCREEN-MAP.md, ADMIN-ACTION-CATALOG.md, MASTER-FEATURE-CATALOG.md, RBAC-PERMISSION-MATRIX.md, FRONTEND-DESIGN-SYSTEM.md, UI-001-ADMIN-CONSOLE-AUDIT.md.
 
@@ -19,9 +19,9 @@ The target experience follows:
 
 The dashboard must remain one coherent application over the existing NestJS API. The frontend must not duplicate business rules, money calculations, membership state, branch authorization, or access decisions.
 
-The target frontend direction remains React + TypeScript + Vite + Tailwind, with a gradual migration from the current console. The existing /admin/ application remains operational until feature parity, security, accessibility, responsive, browser, and rollback acceptance gates pass. The separate /admin-v2/ preview/output boundary from FRONTEND-DESIGN-SYSTEM.md must be preserved.
+The implemented frontend is React + TypeScript + Vite + Tailwind. Vite emits generated assets into `admin-v2/` but serves them at `/admin/`; `/admin-v2/` is only a compatibility redirect. Preserve the design principles here, but use current code and the reviewed UI-00 audit as the evidence for shipped screens.
 
-## 1.1 Delivery status update — 2026-12-08
+## 1.1 Historical delivery notes — 2026-12-08 (superseded)
 
 The original baseline audit below remains a historical description of the audited `main` commit. The implementation has since advanced on the isolated React branch:
 
@@ -33,9 +33,9 @@ The original baseline audit below remains a historical description of the audite
 - The React shell supports Arabic RTL and English LTR switching, but full accessibility, translation, viewport and role-state acceptance remains part of the cutover gate.
 - All remaining migration PRs are unmerged; no legacy workflow has been removed from production and no deployment/cutover is authorized.
 
-## 2. Verified baseline
+## 2. Historical verified baseline snapshot — 2026-12-07
 
-### 2.1 Repository and runtime
+### 2.1 Repository and runtime at the historical baseline
 
 - Repository: amer7422-code/arimasgym.
 - Default branch: main.
@@ -47,7 +47,7 @@ The original baseline audit below remains a historical description of the audite
 - Branch selection is part of the current application state; available tabs are filtered using the authenticated staff context and selected-branch permissions.
 - The current app chooses the first permitted tab as its landing view. There is no dedicated owner/manager overview dashboard screen in the current tab registry.
 
-### 2.2 Existing navigation and screens
+### 2.2 Navigation and screens at the historical baseline
 
 The current TABS registry in admin/app.js defines nine top-level tabs:
 
@@ -72,11 +72,11 @@ Additional verified details:
 - The current Reports view contains the trial-balance capability; it is not a separate top-level tab.
 - The existing screen and action catalogs are more detailed than this summary and remain the source for individual current controls and endpoint mappings.
 
-### 2.3 Verified CI
+### 2.3 CI result for the historical baseline only
 
 GitHub Actions run 47862772816 for the audited main commit completed with conclusion success. This confirms that run's configured CI checks passed; it does not prove production deployment health or exhaustive user acceptance.
 
-### 2.4 Known current-state limitations
+### 2.4 Limitations recorded at the historical baseline
 
 1. No dedicated role-aware home dashboard; first permitted tab is used.
 2. Navigation is a flat tab strip, not a grouped/collapsible domain sidebar.

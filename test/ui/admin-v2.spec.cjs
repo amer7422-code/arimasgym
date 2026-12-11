@@ -2255,3 +2255,47 @@ test('administration and staff permissions workspace supports a collapsible desk
   await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });
+
+
+test('subscription register hides phone and unavailable financial fields', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-register-privacy',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  await page.route('**/subscriptions**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [{
+        id: 'subscription-privacy',
+        member: { id: 'member-privacy', memberNo: 1001, fullName: 'عضو دون هاتف معروض' },
+        plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
+        soldAtBranchId: 'branch-1',
+        startDate: '2026-12-01',
+        endDate: '2026-12-31',
+        status: 'ACTIVE',
+        state: 'ACTIVE',
+        remainingSessions: null,
+        frozenDaysUsed: 0,
+        maxFreezeDays: 7,
+        createdAt: '2026-12-01T08:00:00.000Z',
+      }],
+      page: 1,
+      pageSize: 50,
+      total: 1,
+    }),
+  }));
+
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
+    .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  await expect(page.getByRole('heading', { name: 'سجل الاشتراكات' })).toBeVisible();
+  await expect(page.getByText('عضو دون هاتف معروض')).toBeVisible();
+  await expect(page.getByText('+249911111111')).toHaveCount(0);
+  await expect(page.getByText('غير متاح حسب الصلاحيات')).toBeVisible();
+  await expect(page.getByText('15,000.00 SDG')).toHaveCount(0);
+});

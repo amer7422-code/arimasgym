@@ -81,6 +81,19 @@ The following classification prevents the navigation tree from overstating curre
 | Reports and analytics | Summary, expiring, debtors, trial balance | Existing basic reporting; advanced analytics planned |
 | AI intelligence | No production AI workflow in the audited console | Planned; management assistant read-only first |
 
+## 3.1 Owner-directed interaction requirements — target, not current runtime
+
+The owner-direction addendum in open PR #167 contributes the following target behavior. These points are requirements to carry into the next approved IA/workflow slice; they are not claims that the current React shell already implements them.
+
+- **Search:** show the full global search control on the Dashboard only. Other workspaces use a compact floating quick-search action rather than a permanently visible search bar.
+- **Barcode / QR access:** make scanning callable from every authorized workspace through an explicit user action and permission-checked flow. Do not install an always-on global keyboard listener that steals scanner input from forms or triggers check-in unexpectedly.
+- **Access decision:** scanning a member credential must still call the server-owned check-in workflow and show its ALLOWED/DENIED result. Preserve duplicate and replay protection; a scanner UI does not create access authority.
+- **Two QR purposes remain separate:** a stable profile identity code (member/employee number or permanent profile QR) identifies the record; a short-lived signed, expiring, replay-protected access QR authorizes one access attempt. A permanent identity QR is not itself an access credential.
+- **Devices and biometrics:** fingerprint/face adapters, employee attendance and ZKTeco integration remain future capabilities. Do not store biometric templates or imply device connectivity until privacy, retention, protocol and authorization contracts are approved.
+- **Contextual AI:** remain provider-agnostic and role/branch scoped. Begin with read/analyze and advisory behavior; sensitive finance, access, permission and employment mutations require human approval.
+
+The Dashboard-only search + floating quick-search pattern and cross-workspace scan entry point must be validated in the next single IA and accessibility review. Do not add a new parallel navigation map or make the floating action a dead control before its real search/scanning APIs and permissions are ready.
+
 ## 4. Permission and branch-scope crosswalk
 
 ### 4.1 Navigation visibility is not authorization

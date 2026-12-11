@@ -1132,4 +1132,33 @@ describe('gym operations (e2e)', () => {
   });
 
 
+  it('hides subscription prices unless financial permission covers both member home and sale branches', async () => {
+    const member = await as(tok.owner).post('/members', {
+      fullName: 'Cross-branch financial scope',
+      phone: '+249919000012',
+      homeBranchId: ids.b1,
+    }).expect(201);
+    const sale = await as(tok.owner).post('/subscriptions', {
+      memberId: member.body.id,
+      planId: ids.monthly,
+      branchId: ids.b2,
+    }, idem()).expect(201);
+    expect(sale.body).toHaveProperty('price');
+
+    // TRAINER grants member.read only in the home branch; BRANCH_MANAGER
+    // grants both member.read and invoice.read only in the sale branch.
+    const splitScope = await staffWithToken(app, prisma, '+249900009992', [
+      { role: 'TRAINER', branchId: ids.b1 },
+      { role: 'BRANCH_MANAGER', branchId: ids.b2 },
+    ]);
+    const profile = await as(splitScope.token).get(`/members/${member.body.id}`).expect(200);
+    expect(profile.body).not.toHaveProperty('balance');
+    expect(profile.body.homeBranch).not.toHaveProperty('currency');
+    const subscription = profile.body.subscriptions.find((item: { id: string }) => item.id === sale.body.id);
+    expect(subscription).toBeDefined();
+    expect(subscription).not.toHaveProperty('price');
+    expect(subscription).not.toHaveProperty('currency');
+  });
+
+
 });

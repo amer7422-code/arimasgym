@@ -2220,7 +2220,7 @@ test('subscription register is permission-gated and reads the member-owned branc
     const currentPage = Number(url.searchParams.get('page') || 1);
     const item = {
       id: `subscription-${currentPage}`,
-      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي', phone: '+249911111111' },
+      member: { id: 'member-1', memberNo: 1001, fullName: 'أحمد علي' },
       plan: { id: 'plan-1', name: 'الاشتراك الشهري' },
       soldAtBranchId: 'branch-2',
       startDate: '2026-12-01',

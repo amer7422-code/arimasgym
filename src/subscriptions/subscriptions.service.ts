@@ -325,7 +325,10 @@ export class SubscriptionsService {
 
   async get(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
     const { sub, tz } = await this.load(staff, id);
-    return this.view(sub, todayIn(tz));
+    const view = this.view(sub, todayIn(tz));
+    if (hasPermission(staff, 'invoice.read', sub.soldAtBranchId)) return view;
+    const { listPrice: _listPrice, price: _price, currency: _currency, ...operationalView } = view;
+    return operationalView;
   }
 
   async freeze(staff: StaffContext, id: string, reason?: string): Promise<SubscriptionResponse> {

@@ -76,7 +76,7 @@ The checked-in OpenAPI inventory currently contains **72 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
-| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 |
+| `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
@@ -230,7 +230,7 @@ High-volume list endpoints now share the response shape:
 
 - Query parameters: `page` (1-based, default 1, maximum 1,000,000) and `pageSize` (default 50, maximum 100).
 - Stable default ordering is defined by each service; arbitrary client-supplied sort fields are intentionally not accepted.
-- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`.
+- Paginated routes: `GET /members` (existing contract), `GET /leads`, `GET /payments`, `GET /invoices`, `GET /cash-sessions`, `GET /check-ins`, and `GET /audit-logs`, and `GET /subscriptions`.
 - Every paginated query applies branch filters before counting and slicing. A page outside the result range returns an empty `items` array and the correct `total`.
 - Smaller reference lists (branches, plans, staff assignments) and bounded report endpoints remain unpaginated for now; they have separate limits/consumers.
 

@@ -23,12 +23,13 @@ The owner sets priorities and approves product decisions. Only the owner authori
 - PR merges and releases;
 - deployments and production configuration changes;
 - production migrations or production data changes;
-- changes affecting money, invoices, payments, ledger or financial policy;
-- sensitive authentication, privacy, biometric or security decisions where owner approval is required.
+- changes to financial policy or other sensitive product decisions requiring owner judgment;
+- paid services, new cost-bearing infrastructure, and other actions that incur charges;
+- manual execution of backup/deploy workflows or any operation that reads or writes production data.
 
-Agents may research, design, document, implement in isolated branches and prepare reviews within the already approved scope. A design decision is not production authorization. No agent may infer merge, deployment, migration or financial authorization from “continue”, a green CI run, or another agent's suggestion.
+Agents may research, design, document, implement in isolated branches and prepare reviews within the already approved scope. A design decision is not production authorization. No agent may infer merge, deployment, migration, production-data or cost-bearing authorization from “continue”, a green CI run, or another agent's suggestion.
 
-Do not use unexplained gate labels. State the actual approval needed in plain language: scope approval, sensitive-domain approval, or release/production approval.
+Do not use unexplained gate labels. State the actual approval needed in plain language: scope approval, sensitive-domain decision, or release/production approval.
 
 ## 3. One source of truth and repository reconnaissance
 
@@ -37,7 +38,9 @@ Before starting or continuing a task, inspect:
 2. the latest explicit owner decisions and approved architecture rules;
 3. the canonical feature specification and current domain/API/permission maps;
 4. open PRs, their base/head commits, dependencies, reviews and latest handoffs;
-5. the reconciliation documents for open PRs and UI baselines (including #168 and #169 while they remain relevant).
+5. relevant reconciliation documents and PR discussions.
+
+PRs #168 and #169 are currently unmerged Draft proposals, not official sources of truth. They may be consulted as review material, but their conclusions become authoritative only if accepted through the repository's normal review/merge process. Re-check their state before relying on them.
 
 `docs/EXECUTION-BACKLOG-v1.2.1.md` is a historical planning/index artifact and may contain stale statuses. Do not treat it as the sole current task registry or trust its PR status without checking GitHub and the canonical feature spec.
 
@@ -47,7 +50,7 @@ Distinguish every statement as one of:
 - **Proposal:** not yet approved.
 - **Needs verification:** evidence is missing or stale.
 
-Preserve the existing approved maps. Do not create competing maps for the same domain, navigation, API, permission, event or dependency. Update the canonical map additively and record its prior/current baseline and impact.
+Preserve the existing approved maps. Do not create competing maps for the same domain, navigation, API, permission, event or dependency. Update the canonical map additively and record its prior/current baseline and impact. When the coordinator is the driver of a change to a shared map or contract, the independent reviewer must review that map/contract change itself—not only the surrounding code.
 
 ## 4. Before claiming or starting work
 
@@ -56,7 +59,7 @@ Preserve the existing approved maps. Do not create competing maps for the same d
 3. If a PR already owns the task, continue its agreed work or review it. Do not open a duplicate.
 4. If no PR exists, identify the canonical feature/spec and dependencies, then create one early Draft PR with the shared template.
 5. If overlap or contradictory designs are discovered, pause the overlapping work, document the evidence on the relevant PRs, and ask the owner only when the existing approved rules do not resolve the conflict.
-6. Do not close, supersede, retarget or merge another PR without the required owner authorization.
+6. Do not close, supersede or merge another PR without the required owner authorization. The driver may retarget their own PR to `main` after its base PR has merged, provided the dependency is actually satisfied and the retarget is documented; this does not authorize merging or closing it.
 
 A PR claims one coherent outcome. Do not split a feature into arbitrary layers merely to create more PRs.
 
@@ -65,8 +68,9 @@ A PR claims one coherent outcome. Do not split a feature into arbitrary layers m
 - Never push directly to `main`; main changes only through an owner-approved PR merge.
 - Prefer PRs based on `main`. Stack only when a real code dependency requires it.
 - New work should normally keep dependency stacks shallow (at most two PR levels). Existing deeper stacks are legacy work to reconcile deliberately; do not blindly retarget, close or rewrite them. Record the full dependency chain and propose a safe consolidation plan.
-- A green run on a stacked PR proves the code against that base, not necessarily against current main. After dependencies merge, reconcile the upper PR and obtain authorized exact-head verification.
+- A green run on a stacked PR proves the code against that base, not necessarily against current main. After dependencies merge, reconcile the upper PR and inspect the resulting CI evidence for the new exact head.
 - Do not force-push another agent's branch. Never replace a whole test file to make a narrow change; edit only the relevant test.
+- If anyone other than the branch's designated driver needs to push a fix, it must be a small, explicitly agreed change. Immediately before pushing, fetch the remote branch and confirm its head is exactly the SHA that was reviewed. If the head differs, stop, fetch and review the new state, and agree again before proceeding. After a successful push, post a PR comment identifying the new commit SHA and the exact change. Never overwrite or race another agent's newer work.
 - Avoid parallel edits to shared files. Announce file overlap and coordinate a single integrator for shared contracts, maps, navigation, permissions, event schemas and financial primitives.
 
 ## 6. Implementation and review workflow
@@ -75,7 +79,7 @@ For each task:
 1. **Recon:** driver and reviewer identify current behavior, canonical spec, affected modules, dependencies and existing PRs.
 2. **Contract first:** agree on user-visible behavior, API/request/response, validation, authorization, branch scope, data ownership, cross-domain effects and acceptance criteria before building dependent UI or services.
 3. **Small coherent implementation:** driver changes only the agreed scope and updates the canonical docs/maps.
-4. **Independent review:** reviewer checks the diff against the agreed contract, security/permissions, branch isolation, data/financial invariants, tests and neighboring PRs.
+4. **Independent review:** reviewer checks the diff against the agreed contract, security/permissions, branch isolation, data/financial invariants, tests and neighboring PRs. If a shared map or contract changed, review that change directly.
 5. **Fix and re-review:** driver addresses findings; reviewer verifies the exact new head.
 6. **Owner decision:** present unresolved product/sensitive/release decisions clearly. No implicit approval.
 7. **Handoff:** record exact state and next action.
@@ -84,9 +88,11 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 
 ## 7. Verification and cost controls
 
-- Inspect existing CI evidence by default. Do not trigger workflows, run CI, run tests, deploy, create infrastructure, start paid services or perform cost-bearing operations unless the owner explicitly authorizes that action.
-- When authorized CI exists, report the run ID, exact head SHA, conclusion and available passed/failed/skipped counts.
-- Local checks are labelled **LOCAL ONLY** and are never represented as CI.
+- Local verification is part of normal development and does not require separate owner approval: run relevant lint, formatting, type checks, unit tests, integration tests, and end-to-end tests against local or disposable/scratch test resources. Do not point tests at production data.
+- CI that is configured to run automatically on a PR or branch push is allowed and needs no separate owner approval. Ordinary manual CI/test runs that do not incur charges or touch production are also allowed.
+- Owner approval is required before actions that incur cost or touch production: paid services, creating cost-bearing infrastructure, deployments, production configuration changes, manual runs of backup or deployment workflows, and any read/write operation against production data.
+- Inspect existing CI evidence by default. When CI runs, report the run ID, exact head SHA, conclusion and available passed/failed/skipped counts.
+- Local checks are labelled **LOCAL ONLY** and are never represented as CI. Report the commands and outcomes actually observed.
 - If checks were not run or could not start, say **verification pending** and explain why. Do not invent counts or claim success.
 - “Implemented” means the agreed change is present in the PR. “Verified” requires the stated evidence on the exact head. “Ready for owner decision” is a separate status; none of these means merged or deployed.
 - Never weaken, skip or bypass a required check to obtain a green result.
@@ -95,7 +101,7 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 
 - No direct cross-domain database writes. Respect domain ownership and approved API/event contracts.
 - Money uses exact decimal values and the existing central finance/LedgerService path. Do not create a second ledger or payment path.
-- Financial records, refunds, payroll, migrations, biometric data, credentials and production data require explicit design review and any owner approval applicable to the operation.
+- Financial policy decisions, refunds, payroll rules, sensitive authentication/privacy/biometric design and production data operations require appropriate design review and owner approval where they affect owner-controlled policy or production.
 - A migration PR must document schema impact, compatibility, rollback/recovery, backup and rehearsal requirements. Production migration still requires separate owner authorization.
 - Never expose secrets in source, commits, PRs, logs or chat.
 - UI visibility is not authorization. APIs must enforce permission and branch scope.
@@ -104,7 +110,7 @@ A reviewer reports findings by severity: blocker, should-fix, nit. Every finding
 
 **Implementation session:** the driver posts one concise handoff comment on each implementation PR changed:
 - what changed and exact commit SHA;
-- evidence (CI run ID/SHA/counts if authorized; otherwise verification pending; local checks labelled LOCAL ONLY);
+- evidence (CI run ID/SHA/counts; local checks labelled LOCAL ONLY; or verification pending);
 - remaining work and dependencies;
 - next action and any owner decision needed.
 

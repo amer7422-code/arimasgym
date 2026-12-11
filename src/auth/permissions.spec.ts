@@ -57,6 +57,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.setBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.removeBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
+  'SubscriptionsController.list': { kind: 'permission', permissions: ['member.read'] },
   'SubscriptionsController.sell': { kind: 'permission', permissions: ['subscription.sell'] },
   'SubscriptionsController.get': { kind: 'permission', permissions: ['member.read'] },
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },

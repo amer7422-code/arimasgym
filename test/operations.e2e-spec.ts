@@ -1190,6 +1190,14 @@ describe('gym operations (e2e)', () => {
     });
     expect(ownerRow.member).not.toHaveProperty('phone');
 
+    const bothBranches = await staffWithToken(app, prisma, '+249900009994', [
+      { role: 'ACCOUNTANT', branchId: ids.b1 },
+      { role: 'ACCOUNTANT', branchId: ids.b2 },
+    ]);
+    const authorizedRows = await as(bothBranches.token).get('/subscriptions?branchId=' + ids.b1).expect(200);
+    const authorizedRow = authorizedRows.body.items.find((row: { id: string }) => row.id === sale.body.id);
+    expect(authorizedRow).toMatchObject({ price: sale.body.price, currency: sale.body.currency });
+
     // member.read is held in the home branch and financial permission only in the sale branch.
     // Both permissions must overlap in both branches before financial fields can be projected.
     const splitScope = await staffWithToken(app, prisma, '+249900009993', [

@@ -9,15 +9,15 @@ type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'CANCELLED';
 
 type RegisterRow = {
   id: string;
-  member: { id: string; memberNo: number; fullName: string; phone: string };
+  member: { id: string; memberNo: number; fullName: string };
   plan: { id: string; name: string };
   soldAtBranchId: string;
   startDate: string;
   endDate: string;
   status: PersistedStatus;
   state: SubscriptionState;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   remainingSessions: number | null;
   frozenDaysUsed: number;
   maxFreezeDays: number;
@@ -251,7 +251,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
                     <tr data-testid={`subscription-register-row-${row.id}`} key={row.id}>
                       <td className="px-3 py-3">
                         <p className="font-bold text-slate-900">{row.member.fullName}</p>
-                        <p className="mt-1 text-xs text-slate-500">{isArabic ? 'رقم العضوية' : 'Member'} #{formatNumber(row.member.memberNo, locale)} · <span dir="ltr">{row.member.phone}</span></p>
+                        <p className="mt-1 text-xs text-slate-500">{isArabic ? 'رقم العضوية' : 'Member'} #{formatNumber(row.member.memberNo, locale)} ·</p>
                       </td>
                       <td className="px-3 py-3 font-semibold">{row.plan.name}</td>
                       <td className="px-3 py-3 whitespace-nowrap text-xs text-slate-600">{formatDate(row.startDate, locale, { dateStyle: 'short' })} — {formatDate(row.endDate, locale, { dateStyle: 'short' })}</td>
@@ -260,7 +260,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
                         <p className="mt-1 text-[11px] text-slate-400">{words.statusDetail}: {statusLabel(row.status, isArabic)}</p>
                       </td>
                       <td className="px-3 py-3 text-xs text-slate-500">{branchNames.get(row.soldAtBranchId) ?? words.unknownBranch}</td>
-                      <td className="px-3 py-3 whitespace-nowrap font-semibold tabular-nums">{formatCurrency(row.price, row.currency, locale)}</td>
+                      <td className="px-3 py-3 whitespace-nowrap font-semibold tabular-nums">{row.price && row.currency ? formatCurrency(row.price, row.currency, locale) : words.financialUnavailable}</td>
                     </tr>
                   ))}
                 </tbody>

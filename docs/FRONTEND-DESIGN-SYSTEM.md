@@ -30,7 +30,9 @@ The original staged-migration assumptions in this document are historical. The c
 
 Do not follow the historical steps below as a pending cutover plan. Use the current-state audit and the per-feature acceptance gates to determine which workflows are actually operational. A React route or component alone is not proof that its business workflow is complete.
 
-## 3. Directory target
+## 3. Conceptual directory target
+
+The tree below is a proposed separation-of-concerns guide, not an exact mirror of the current `frontend/src` layout. Do not reorganize working feature files to match it without a scoped architecture review.
 
 ```text
 frontend/

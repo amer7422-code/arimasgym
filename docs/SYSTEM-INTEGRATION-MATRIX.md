@@ -1,10 +1,10 @@
 # ARIMAS GYM — System Integration Matrix
 
 **Document ID:** DOC-004  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 327a9e3290843458a27e431969d8ffdc08c9a29a`  
 **Depends on:** DOC-002 Master Feature Catalog; DOC-003 Domain Relationship Map  
 **Source evidence:** `src/domain.modules.ts`, `docs/openapi.json`, `docs/RBAC-PERMISSION-MATRIX.md`, `docs/DASHBOARD-SCREEN-MAP.md`, `docs/ADMIN-ACTION-CATALOG.md`, `prisma/schema.prisma`  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-11
 
 > This matrix describes integrations present in the current operational repository. An API route does not prove a mobile app, complete UI workflow, provider connection or production readiness. Missing layers are explicitly marked.
 
@@ -12,7 +12,7 @@
 
 - The operational product is one organization with multiple branches. There is no tenant layer in this database.
 - NestJS services are authoritative for business rules; PostgreSQL is authoritative for persisted state.
-- The current Admin is plain browser JavaScript in `admin/index.html`, `admin/app.js`, and `admin/styles.css`. React/Vite/Tailwind is a migration target, not the deployed console.
+- The current Admin is the React + TypeScript + Vite + Tailwind console in `frontend/`, served at `/admin/`. `/admin-v2/` redirects to `/admin/`; the legacy plain-JavaScript console has been removed.
 - Member API endpoints exist, but a Flutter member client is not present. A Flutter staff client is not present.
 - Finance mutations must pass through the Finance domain and `LedgerService`; UI clients never post journal entries directly.
 - Staff authorization is the combination of permission and backend-enforced branch scope. Hiding a button is not authorization.
@@ -79,7 +79,7 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | `GET /members/{id}` | `get_members_id` | staff | `member.read` | Members |
 | `PATCH /members/{id}` | `patch_members_id` | staff | `member.write` | Members |
 | `POST /members/{id}/transfer` | `post_members_id_transfer` | staff | `member.write` | Members |
-| `GET /members/{id}/statement` | `get_members_id_statement` | staff | `member.read` | Members |
+| `GET /members/{id}/statement` | `get_members_id_statement` | staff | `member.read` + `invoice.read` | Members |
 | `GET /leads` | `get_leads` | staff | `lead.manage` | CRM |
 | `POST /leads` | `post_leads` | staff | `lead.manage` | CRM |
 | `PATCH /leads/{id}` | `patch_leads_id` | staff | `lead.manage` | CRM |
@@ -186,3 +186,8 @@ Update this matrix in the same PR that changes a module/API/UI integration. Ever
 - missing provider or operational verification.
 
 A layer that does not exist must remain marked absent/planned. Do not mark a feature end-to-end merely because its backend route exists.
+
+
+## 10. Financial field-level authorization supplement — 2026-12-11
+
+Member lists omit phone numbers; phone is still accepted as a search key. Individual member profiles may return phone. Balance, subscription price/currency and plan price/currency projections are permission-filtered using `invoice.read` in the applicable branch scope. Member balance aggregates only ledger rows in the combined `member.read` + `invoice.read` branch scope. The member statement route requires both permissions. These API projections are the security boundary; frontend visibility is only a usability layer.

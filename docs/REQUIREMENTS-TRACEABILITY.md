@@ -1,7 +1,7 @@
 # ARIMAS GYM — Requirements Traceability Matrix
 
 **Document ID:** DOC-007  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 327a9e3290843458a27e431969d8ffdc08c9a29a` (re-audited 2026-12-11)7edcf389`  
 **Sources:** `docs/MASTER-FEATURE-CATALOG.md`, `docs/SYSTEM-INTEGRATION-MATRIX.md`, `docs/DATABASE-RELATIONSHIP-MAP.md`, `docs/openapi.json`, RBAC/screen/action catalogs, source and tests  
 **Purpose:** map each feature requirement to implementation evidence and make missing API/UI/permission/model/test links visible. This is a traceability record, not a claim that planned features are implemented.
 
@@ -31,7 +31,7 @@
 | F-11 | CSV import with dry run | `post_imports_members` | `import.run` | Member and normal member/subscription/finance services | Admin import screen; IMP-001/002 | `test/operations.e2e-spec.ts` | IMPLEMENTED for CSV; XLSX native import absent |
 | F-12 | Arabic/English localization | No dedicated localization API | Authenticated UI locale; no extra permission | Admin presentation layer | `/admin/` legacy and `/admin-v2/` React shell | `test/ui/admin-v2.spec.cjs` | PARTIAL; React shell and migrated workspaces provide Arabic RTL/English LTR toggling; comprehensive translation, screen-by-screen LTR and accessibility acceptance remains open |
 | F-13 | Member self-service application | `post_member_auth_otp_request`, verify/refresh/logout, `get_member_me`, QR, visits | MEMBER audience; public OTP exchange | User, Member, OtpChallenge, RefreshToken, AccessDecision | Member API only; no ADM screen | `test/operations.e2e-spec.ts`, `test/auth.e2e-spec.ts`, `test/audit.e2e-spec.ts` | PARTIAL; Flutter member client absent and production OTP provider disabled |
-| F-14 | Staff web console | Existing staff auth + member/CRM/subscription/finance/access/report/admin routes | Per-operation RBAC matrix; staff audience and branch scope | Current operational models | Admin screens ADM-LOGIN through ADM-ADMIN | `test/ui/admin-v2.spec.cjs` plus domain E2E suites | PARTIAL migration: React UI-04 is merged/deployed (#96), member workflows are merged (#100/#103), and UI-06..UI-12 are implemented in stacked Draft PRs #108..#114; no cutover or legacy retirement has been merged |
+| F-14 | Staff web console | Existing staff auth + member/CRM/subscription/finance/access/report/admin routes | Per-operation RBAC matrix; staff audience and branch scope | Current operational models | Admin screens ADM-LOGIN through ADM-ADMIN | `test/ui/admin-v2.spec.cjs` plus domain E2E suites | React is canonical at `/admin/` after PR #119; current main includes Overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration. This does not imply that planned domains or every workflow are complete |
 | F-15 | Renewal reminders and follow-up messaging | No notification delivery route/worker | No permission model implemented | No notification/outbox model | No screen | No provider test | PLANNED; delivery provider and consent/retry design required |
 | F-16 | Trainer profiles and personal training | No PT API | No PT permission | No PT model | No trainer/PT screen | No PT tests | PLANNED |
 | F-17 | Nutrition plans | No nutrition API | No nutrition permission | No nutrition model | No nutrition screen | No nutrition tests | PLANNED; product/legal scope decision required |
@@ -49,7 +49,7 @@
 | F-29 | Shared class scheduling | No scheduling API | Booking permission not defined | No class/session/booking model | No schedule UI | No scheduling tests | PLANNED |
 | F-30 | Waitlist and automatic promotion | No waitlist API | No waitlist permission | No waitlist model | No waitlist UI | No waitlist tests | PLANNED |
 | F-31 | Class packs / session bundles | Subscription remaining-session field exists; no standalone class-pack API | Current subscription permissions only | Subscription; no class-pack model | Existing subscription screens only | Subscription E2E only | PARTIAL; standalone pack lifecycle absent |
-| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin-v2.spec.cjs` | Backend and React workflow implemented; React UI-06 is Draft #108 and the legacy tab remains active in main |
+| F-32 | Leads and follow-ups | leads list/create/update/follow-up/convert APIs | `lead.manage`; conversion also `member.write` | Lead, LeadFollowUp, Member | ADM-LEADS; LEAD-001..005 | `test/operations.e2e-spec.ts`, `test/audit.e2e-spec.ts`, `test/ui/admin-v2.spec.cjs` | Backend and React workflow implemented; React Leads workflow is present in the canonical `/admin/` console; legacy console retired by #119 |
 | F-33 | Expense management | No expense API | No expense permission | No expense model | No expense screen | No expense tests | PLANNED |
 | F-34 | Employee attendance | Member check-in API only; no employee timekeeping API | No HR attendance permission | No employee timecard model | No employee attendance screen | No employee attendance tests | PLANNED |
 | F-35 | Message templates and automation rules | No template/automation API | No messaging permission | No template/outbox model | No template/rule screen | No delivery/retry tests | PLANNED |
@@ -92,10 +92,10 @@ Every implementation PR must update:
 A requirement is not DONE until all required layers are present and verified. An explicitly deferred or planned capability remains PLANNED and is not included in production feature claims.
 
 
-## Staff console migration status — 2026-12-08
+## Staff console status — 2026-12-11
 
-- `/admin/` remains the production console on `main`; no legacy tab has been removed and no cutover/deployment has been performed.
-- React UI-04 Reception is merged/deployed in PR #96. Member and subscription/payment workflows are merged in PRs #100 and #103.
-- Legacy Members-tab retirement is proposed in Draft PR #107. Leads, Cash, Invoices, Audit, Reports, Import and Administration are implemented in stacked Draft PRs #108–#114.
-- Current UI-12 branch head passed full CI in run **611**, including **64 Playwright browser tests**. The suite covers all six staff-role navigation permission sets, branch-manager administration section/grant limits, lead conversion gating without `member.write`, and delayed-response branch-switch regressions for leads, invoices and reports.
-- Draft PRs are not production delivery. Final acceptance still requires stacked-PR review/merge order, owner approval, regression on the resulting main head, explicit rollback verification and a separate cutover decision.
+- React + TypeScript is the canonical staff dashboard at `/admin/`; `/admin-v2/` is a compatibility redirect and the legacy plain-JavaScript console is retired by PR #119.
+- Current main contains the Overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration workspaces.
+- PR #141 delivered grouped navigation; PRs #143/#144/#170 are part of the current main history where merged. Use current code and tests rather than old stacked-PR status notes.
+- Browser tests are critical-flow evidence, not exhaustive acceptance across every role, screen, state and viewport. Do not claim production readiness from a successful app build or process start alone.
+- Future HR, POS/Inventory, Training, Classes, Flutter clients, device integration and AI remain separate scope items until their complete contracts and acceptance gates exist.

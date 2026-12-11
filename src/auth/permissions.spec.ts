@@ -67,7 +67,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MembersController.get': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.update': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.transfer': { kind: 'permission', permissions: ['member.write'] },
-  'MembersController.statement': { kind: 'permission', permissions: ['member.read'] },
+  'MembersController.statement': { kind: 'permission', permissions: ['member.read', 'invoice.read'] },
   'LeadsController.list': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.create': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },

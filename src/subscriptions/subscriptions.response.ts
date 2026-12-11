@@ -7,8 +7,8 @@ export interface PlanResponse {
   name: string;
   durationDays: number;
   sessions: number | null;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   access: BranchAccess;
   allowedBranchIds: string[];
   maxFreezeDays: number;

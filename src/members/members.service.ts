@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
-import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { fromDbDate, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
 import { LedgerService } from '../finance/ledger.service';
@@ -17,7 +17,6 @@ export const MEMBER_LIST_SELECT = {
   id: true,
   memberNo: true,
   fullName: true,
-  phone: true,
   status: true,
   homeBranchId: true,
   homeBranch: { select: { code: true, name: true } },
@@ -116,7 +115,8 @@ export class MembersService {
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
-    const balance = await this.ledger.memberBalance(member.id, member.homeBranch.currency);
+    const canReadHomeFinancials = hasPermission(staff, 'invoice.read', member.homeBranchId);
+    const balance = canReadHomeFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : undefined;
     return {
       id: member.id,
       memberNo: member.memberNo,
@@ -129,17 +129,15 @@ export class MembersService {
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,
-      homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name, currency: member.homeBranch.currency },
-      balance: fmt(balance),
-      balanceCurrency: member.homeBranch.currency,
+      homeBranch: { code: member.homeBranch.code, name: member.homeBranch.name, ...(canReadHomeFinancials ? { currency: member.homeBranch.currency } : {}) },
+      ...(balance !== undefined ? { balance: fmt(balance), balanceCurrency: member.homeBranch.currency } : {}),
       subscriptions: member.subscriptions.map((s) => ({
         id: s.id,
         planName: s.plan.name,
         startDate: fromDbDate(s.startDate),
         endDate: fromDbDate(s.endDate),
         state: subscriptionState(s, today),
-        price: fmt(s.price),
-        currency: s.currency,
+        ...(hasPermission(staff, 'invoice.read', s.soldAtBranchId) ? { price: fmt(s.price), currency: s.currency } : {}),
         access: s.access,
         remainingSessions: s.remainingSessions,
       })),

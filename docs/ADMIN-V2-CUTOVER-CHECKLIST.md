@@ -5,6 +5,12 @@
 **Canonical staff UI:** `/admin/`  
 **Implementation:** React + Vite from `frontend/`, production bundle in generated `admin-v2/`.
 
+## Current release record — 2026-12-09
+
+This checklist records the release gates used before the cutover; its unchecked boxes are historical checklist items, not a statement that the cutover is still pending. PR #119 subsequently merged the canonical route cutover. PR #141 later merged grouped/collapsible navigation. PR #143 merged shared UI primitives; PR #144 merged subscription-action recovery; PR #170 established the shared working agreement. PR #142 remains open. A separate production HTTP readiness/smoke probe is not confirmed by this record.
+
+The generated bundle directory name remains an implementation detail: Vite serves the React application at `/admin/`, while `/admin-v2/` is a compatibility redirect. The legacy plain-JavaScript console source has been removed. This checklist is a completed historical release record, not an instruction to repeat the cutover.
+
 ## Scope
 
 - Serve the React dashboard at the canonical `/admin/` path.
@@ -14,7 +20,7 @@
 - Keep `/admin-v2/` as a temporary compatibility redirect to `/admin/`.
 - Preserve NestJS API routes, authentication, session handling, permissions, branch scope, database schema and business services.
 
-## Release gates
+## Release gates (historical checklist; results are recorded by the merged release)
 
 - [ ] Frontend typecheck, unit tests and production build pass.
 - [ ] Backend lint, typecheck, build and E2E pass.
@@ -31,3 +37,8 @@ This cutover removes only the obsolete browser UI source and its UI-only tests. 
 ## Rollback
 
 Revert the cutover commit to restore the legacy static mount and assets. No database migration is part of this UI cutover.
+
+
+## Current follow-up
+
+The canonical route cutover is complete. Do not create a second frontend service or restore the retired legacy console. Current work should focus on feature-level contracts, permissions, acceptance and operational verification, not repeating the route migration.

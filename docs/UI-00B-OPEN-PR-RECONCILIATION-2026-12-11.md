@@ -3,7 +3,7 @@
 **Date:** 11 December 2026  
 **Repository:** `amer7422-code/arimasgym`  
 **Audited main:** `d2a983b697b856258085cda7325f71b6ee9ece4c`  
-**Open PR count:** 44 at the time of this review  
+**Open PR count:** 44 in the inventory snapshot taken immediately before creating PR #168; 45 open after PR #168 was opened  
 **Status:** Evidence-based triage and recommended order; no PR merge or closure performed.
 
 ## 1. Purpose and safety

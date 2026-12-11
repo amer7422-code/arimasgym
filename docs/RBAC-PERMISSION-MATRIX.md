@@ -51,7 +51,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/staff/*` operations | `staff.manage` |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
-| `POST /subscriptions` | `subscription.sell` |
+| `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |
+| `POST /subscriptions` | `subscription.sell`; additionally `discount.apply` when the requested price is below the branch's list price (checked in `SubscriptionsService`) |
 | `GET /subscriptions/:id` | `member.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
@@ -71,6 +72,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
 
 The executable route-metadata test verifies that every registered controller handler is classified as public, member-audience, staff-auth-only (explicit allowlist), or permission-protected. A newly added handler cannot silently inherit an undocumented access policy.
+
+`invoice.issue` and `credit_note.issue` remain registered in the role permission sets, but there are no standalone staff API routes protected by either code in this release. Subscription sales create their invoice within the `subscription.sell` workflow; subscription cancellation creates its credit note within the `subscription.cancel` workflow. Do not expose standalone invoice/credit-note issue actions or infer that those permission codes currently authorize an endpoint.
 
 ## 3. Branch-scope policy
 
@@ -94,4 +97,3 @@ The executable route-metadata test verifies that every registered controller han
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
 
-| `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |

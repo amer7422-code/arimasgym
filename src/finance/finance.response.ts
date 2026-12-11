@@ -40,8 +40,8 @@ export interface PaymentAllocationResult {
 }
 
 export interface PaymentCollectionResponse extends PaymentBaseResponse, PaymentAllocationResult {
-  memberBalance: string;
-  memberBalanceCurrency: string;
+  memberBalance?: string;
+  memberBalanceCurrency?: string;
 }
 
 export interface PaymentDetailResponse extends PaymentBaseResponse {
@@ -58,8 +58,8 @@ export interface PaymentDetailResponse extends PaymentBaseResponse {
 }
 
 export interface PaymentRefundResponse extends PaymentBaseResponse {
-  memberBalance: string;
-  memberBalanceCurrency: string;
+  memberBalance?: string;
+  memberBalanceCurrency?: string;
 }
 
 export interface PaymentAllocationReversalResponse {

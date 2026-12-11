@@ -35,21 +35,25 @@ class AuditQuery extends PaginationDto {
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
+  @RequirePermission('report.view', 'invoice.read')
   @Get('summary')
   summary(@CurrentStaff() staff: StaffContext, @Query() q: SummaryQuery): Promise<ReportSummaryResponse> {
     return this.reports.summary(staff, q.from, q.to, q.branchId);
   }
 
+  @RequirePermission('report.view', 'member.read')
   @Get('expiring')
   expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery): Promise<ExpiringSubscriptionReportRow[]> {
     return this.reports.expiring(staff, q.days ?? 7, q.branchId);
   }
 
+  @RequirePermission('report.view', 'member.read', 'invoice.read')
   @Get('debtors')
   debtors(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery): Promise<DebtorReportRow[]> {
     return this.reports.debtors(staff, q.branchId);
   }
 
+  @RequirePermission('report.view', 'invoice.read')
   @Get('trial-balance')
   trialBalance(@CurrentStaff() staff: StaffContext, @Query() q: BranchQuery): Promise<TrialBalanceReportRow[]> {
     return this.reports.trialBalance(staff, q.branchId);

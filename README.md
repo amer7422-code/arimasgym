@@ -2,8 +2,7 @@
 
 نظام لإدارة **نادٍ رياضي واحد له عدة فروع**. لا يوجد tenants ولا RLS: قاعدة بيانات واحدة لنادٍ واحد، والتقييد بالفرع يتم في طبقة التطبيق. منفصل تماماً عن منصة `arimasgym-platform` متعددة المستأجرين.
 
-> **الحالة (2026-12-04):** وحدات الإصدار الأول العشر مبنية ومختبرة. يشمل ذلك واجهة API ولوحة موظفين عربية على `/admin/`.
-> **غير مبني بعد:** تطبيقا Flutter، ومزوّد رسائل OTP، والنسخ الاحتياطي، والمراقبة. القائمة الكاملة في [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) §16.
+> **ملاحظة الحالة:** هذا الملف يشرح التشغيل والمراجع، وليس شهادة اكتمال للمنتج. المرجع الفعلي لما هو موجود هو `main`؛ أما المجالات والميزات المستقبلية في المواصفة وخريطة الميزات فتبقى مخططة حتى يثبت تنفيذها بعقود API وصلاحيات واختبارات قبول.
 
 ## المرجع الهندسي المعتمد
 
@@ -71,7 +70,7 @@ npm run start:dev
 
 ## CI
 
-يعمل `.github/workflows/ci.yml` على كل push إلى `main` وكل PR، بالخطوات التالية:
+يعرّف `.github/workflows/ci.yml` تشغيل خط CI عند push إلى `main` وعند فتح/تحديث PR. **لكن توفر التشغيل الفعلي يعتمد على حالة GitHub Actions والفوترة في الحساب**؛ راجع حالة التشغيل الحالية قبل اعتبار أي تغيير متحققاً. خطوات الـ workflow المعرّفة:
 1. تشغيل PostgreSQL 18 فارغ.
 2. `prisma validate`.
 3. تطبيق الـ migrations.
@@ -85,19 +84,19 @@ npm run start:dev
 
 ## النشر
 
-الكود الجديد يعمل بإعدادات خدمة v1 القديمة كما هي (المرجع: `git show 4dbdc77:DEPLOYMENT.md`)، دون تعديل أي قيمة:
+إعدادات البناء الموثقة في `render.yaml` تعكس خدمة Render التي أُنشئت أصلاً من لوحة التحكم؛ **الملف لا يغيّر إعدادات الخدمة الحية تلقائياً**. راجع لوحة Render عند تغيير إعداد فعلي.
 
-| الإعداد | القيمة القديمة | ماذا يحدث الآن |
-|---|---|---|
-| Build Command | `npm ci && npx prisma generate && npm run build` | ينجح حتى مع `NODE_ENV=production`، لأن أدوات البناء في `dependencies` |
-| Start Command | `npm run start:prod` | يطبّق الـ migrations ثم يشغّل الخادم |
-| Health check | `/health` | يرد `{"status":"ok"}`؛ و`/health/ready` يفحص قاعدة البيانات |
-| `DATABASE_URL`، `JWT_ACCESS_SECRET`، `PORT`، `NODE_ENV` | كما هي | مستخدمة كما هي؛ المفتاح يجب أن يكون 32 حرفاً على الأقل |
-| `FRONTEND_DOMAIN` | `https://arimasgym.com` | يُستخدم لـ CORS إن لم يوجد `CORS_ORIGINS` |
-| `JWT_REFRESH_SECRET`، `API_DOMAIN`، `TZ`، `JWT_*_EXPIRATION` | | لم تعد مستخدمة؛ لا ضرر من بقائها |
+| الإعداد | القيمة/السلوك الحالي في المستودع |
+|---|---|
+| Build Command | `npm ci && npm run prisma:generate && npm run build` |
+| Frontend build | `build:frontend` ينفذ `npm ci --include=dev --prefix frontend` حتى تتوفر Vite وأدوات البناء عندما تكون `NODE_ENV=production` |
+| Start Command | `npm run start:prod`؛ ينفذ Prisma migrations قبل تشغيل الخادم |
+| Health check | `/health/ready` يفحص اتصال قاعدة البيانات؛ `/health/live` يفحص أن العملية تعمل |
+| Dashboard | React يُبنى إلى `admin-v2/` ويُقدّم من NestJS على `/admin/` من نفس النطاق |
+| Auto deploy | `render.yaml` يحدد الفرع `main` و`autoDeploy: true`؛ يجب تأكيد الإعداد الحي في لوحة Render |
+
 
 - **قاعدة البيانات:** قاعدة v1 القديمة فيها جداول بأسماء يستخدمها النظام الجديد بشكل مختلف (`users`، `memberships`...). الـ migrations تحتاج قاعدة **فارغة**.
 - **بعد أول نشر:** شغّل مرة واحدة `OWNER_PHONE=... OWNER_PASSWORD=... npm run owner:create`.
 - **لوحة الموظفين:** `https://<النطاق>/admin/`.
-- **`render.yaml`:** يحمل نفس القيم إن أردت Blueprint.
 - **`OTP_SENDER`:** يبقى `disabled` حتى يُربط مزوّد رسائل.

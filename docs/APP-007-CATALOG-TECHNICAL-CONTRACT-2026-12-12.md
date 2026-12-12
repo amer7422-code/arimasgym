@@ -151,7 +151,7 @@ Every route must declare auth, permission, branch-scope behavior, DTO validation
 
 ## 7. Permission model proposal
 
-The current permission registry is fixed-code/fixed-role in `src/common/permissions.ts`; this proposal must extend that existing mechanism, not introduce a separate authorization framework.
+The current permission registry in `src/common/permissions.ts` uses fixed permission codes and a Prisma `StaffRole` enum mapped to role permissions in code. **OWNER-APPROVED DIRECTION:** ARIMAS must support configurable roles and role-permission assignments, extending the existing authorization and branch-scope mechanisms rather than creating a parallel authorization framework. The current enum assignments are the migration baseline, not a permanent limit on the number or shape of roles.
 
 Candidate permission codes:
 - `product.read`
@@ -160,10 +160,22 @@ Candidate permission codes:
 - `barcode.manage`
 - `product.units.manage`
 - `product.label.print`
+- `role.manage` — create, edit, clone, retire/delete and maintain role definitions and their permission sets.
+- `role.assign` — assign, replace/transfer and revoke roles for staff within authorized organization/branch scope.
 
-Permission checks must be enforced server-side. Branch scope is separate from permission checks. Global catalog management is not automatically granted by branch-scoped stock/POS permissions. Label-price requests must enforce access to the requested branch.
+**OWNER-APPROVED ROLE MANAGEMENT REQUIREMENTS (2026-12-12):**
+- Authorized role administrators must be able to add roles, edit role names/descriptions and permission sets, copy/clone an existing role into a new independently editable role, and transfer permissions between roles.
+- They must be able to move a staff assignment from one role to another and manage the branch/organization scope of an assignment, subject to the actor's own authorization scope.
+- Existing built-in roles (OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER and KIOSK) must be migrated/preserved as initial system role definitions; the system must also support additional custom roles without requiring a code enum change for each new role.
+- OWNER is a protected break-glass/system role: it cannot be deleted, retired, cloned into an equivalent owner-privilege bypass, or have its essential owner-administration authority removed. The system must always retain at least one active OWNER assignment.
+- A role with active staff assignments cannot be hard-deleted. It must first be reassigned/replaced, or retired/archived while preserving historical references. Unassigned custom roles may be deleted only if no audit/history or other references would be orphaned; otherwise retire them.
+- Role cloning copies the selected permission set and permitted scope configuration at the time of cloning; it creates a new role identity and does not remain linked to the source role.
+- Permission transfer must be explicit and auditable; it must not silently grant permissions beyond the acting administrator's authority.
+- Role-definition changes and role assignments must be audited, including before/after permission sets, actor, time and applicable branch context. Changes must take effect consistently in authorization checks and session/token refresh behavior.
 
-**DECISION REQUIRED:** role-to-permission mapping for OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER and KIOSK, including whether only OWNER may manage units or retire barcodes. No role grants are inferred in this document.
+Permission checks must be enforced server-side. Branch scope is separate from permission checks. Global catalog management is not automatically granted by branch-scoped stock/POS permissions. Label-price requests must enforce access to the requested branch. Role management is initially OWNER-only unless a later owner-approved delegation policy is defined.
+
+**DECISION REQUIRED:** final role-to-permission matrix for OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER, KIOSK and any custom roles; define protected system-role editability beyond OWNER, role scope defaults, and the exact UI/API workflow for moving a role or its assignments. No unapproved role grants are inferred.
 
 ## 8. Transaction, audit and event rules
 
@@ -254,7 +266,7 @@ The following items remain **DECISION REQUIRED** or require implementation-level
 
 | ID | Remaining question | Required next action |
 |---|---|---|
-| TECH-CAT-07 | Role-to-permission matrix | Explicitly assign OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER and KIOSK permissions before permission implementation. |
+| TECH-CAT-07 | Role model and role-to-permission matrix | Design configurable role definitions, seeded system roles, custom roles, clone/edit/retire/delete and assignment transfer; approve the exact permission matrix and delegation/scope policy before implementation. |
 | TECH-CAT-08 | Category taxonomy and hierarchy depth | Define initial categories and maximum hierarchy/cycle rules before seeding. |
 | TECH-CAT-09 | Barcode canonicalization implementation | Verify Code 128 and EAN/UPC validators, canonicalization, scanner input constraints and QR policy; preserve original values and leading zeros. |
 | TECH-CAT-10 | Label format/printers | Define label sizes, printer protocol and whether browser PDF/print is sufficient for first release. |
@@ -271,4 +283,4 @@ The following items remain **DECISION REQUIRED** or require implementation-level
 6. Run CI on the exact implementation head and report actual check conclusions.
 7. Do not merge without the required review/approval gates.
 
-**Current status:** technical contract updated with six owner-approved technical decisions on 2026-12-12. Remaining blockers are listed in Section 11. No runtime or schema implementation is claimed.
+**Current status:** technical contract updated with six owner-approved technical decisions and the owner-approved configurable-role direction on 2026-12-12. Remaining blockers are listed in Section 11. No runtime or schema implementation is claimed.

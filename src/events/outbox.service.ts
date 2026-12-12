@@ -69,10 +69,13 @@ export class OutboxService {
   }
 
   // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
-  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60): Promise<ClaimedOutboxEvent[]> {
+  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60, eventTypes: readonly string[] | null = null): Promise<ClaimedOutboxEvent[]> {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
+    if (eventTypes && (eventTypes.length === 0 || eventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type)))) {
+      throw new Error('eventTypes must contain valid namespaced event types');
+    }
     const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
@@ -86,6 +89,7 @@ export class OutboxService {
           (event.status = 'PENDING' AND event.available_at <= NOW())
           OR (event.status = 'PROCESSING' AND event.attempts < 8 AND event.lease_expires_at <= NOW())
         )
+        AND ($4::text[] IS NULL OR event.event_type = ANY($4::text[]))
         -- Strict per-aggregate ordering: any earlier non-delivered event blocks this one.
         -- A DEAD_LETTER therefore pauses later events for the same aggregate until replay/operator action.
         AND NOT EXISTS (
@@ -105,7 +109,7 @@ export class OutboxService {
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
         event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"`,
-      leaseToken, lease, limit,
+      leaseToken, lease, limit, eventTypes ? [...eventTypes] : null,
       );
     });
   }

@@ -103,3 +103,44 @@ describe('OutboxService aggregate ordering', () => {
     expect(sql).toContain('FOR UPDATE OF event SKIP LOCKED');
   });
 });
+
+describe('OutboxService consumer-scoped claims', () => {
+  it('filters claims to registered event types so unknown events remain pending', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const tx = {
+      $queryRawUnsafe: queryRaw,
+      outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new OutboxService(prisma as unknown as PrismaService, audit);
+
+    await service.claimBatch('worker-filter-test', 10, 60, ['member.created', 'member.updated']);
+
+    expect(queryRaw).toHaveBeenCalledWith(
+      expect.stringContaining('event.event_type = ANY($4::text[])'),
+      expect.any(String),
+      60,
+      10,
+      ['member.created', 'member.updated'],
+    );
+  });
+
+  it('rejects empty or malformed consumer event filters before claiming', async () => {
+    const queryRaw = jest.fn();
+    const tx = {
+      $queryRawUnsafe: queryRaw,
+      outboxEvent: { updateMany: jest.fn() },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new OutboxService(prisma as unknown as PrismaService, audit);
+
+    await expect(service.claimBatch('worker-filter-test', 10, 60, [])).rejects.toThrow('eventTypes');
+    await expect(service.claimBatch('worker-filter-test', 10, 60, ['INVALID_EVENT']))
+      .rejects.toThrow('eventTypes');
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+});

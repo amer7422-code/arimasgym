@@ -1,7 +1,7 @@
 # APP-007 — Catalog Technical Contract (Design Gate)
 
 **Document ID:** APP-007-CAT-002  
-**Status:** Draft technical contract; implementation not authorized  
+**Status:** Owner-approved Catalog technical contract inputs; implementation not authorized  
 **Repository:** `amer7422-code/arimasgym`  
 **Baseline inspected:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Parent:** `APP-007-GAP-ANALYSIS-AND-EXECUTION-BLUEPRINT-2026-12-12.md`  
@@ -18,6 +18,7 @@ Translate the owner-approved Catalog & Barcode design into a source-aligned tech
 - **OWNER-APPROVED:** approved by the owner on 2026-12-12.
 - **ENGINEERING PROPOSAL:** recommended technical design, not yet an implementation fact.
 - **DECISION REQUIRED:** exact detail remains open and blocks the affected implementation.
+- **OWNER-APPROVED:** explicit owner decision recorded on 2026-12-12; implementation must follow it unless a later owner-approved change supersedes it.
 
 ## 2. Source facts that constrain the design
 
@@ -40,7 +41,8 @@ Translate the owner-approved Catalog & Barcode design into a source-aligned tech
 - Product code is centrally generated, human-readable, unique and distinct from immutable database ID and barcode.
 - Units include piece, package, carton, gram, kilogram and liter. Each product has a base inventory unit; purchase/sale units map directly to it using product-specific conversion factors.
 - No chained unit conversions in the first release. Base unit cannot change after the first posted stock movement except through a controlled, audited migration/reclassification.
-- Decimal-safe arithmetic is mandatory; exact scales and rounding must be decided and tested before implementation.
+- **OWNER-APPROVED:** stock quantities use `Decimal(18,6)` and direct unit conversion factors use `Decimal(24,12)`; never use binary floating-point for persisted quantities or conversion arithmetic.
+- **OWNER-APPROVED:** unit cost retains high internal precision through inventory calculations and conversions; rounding occurs only at the financial posting boundary according to the applicable currency scale and the existing central `LedgerService` contract. Exact intermediate arithmetic/rounding implementation must be covered by tests.
 - Separate permissions are required for product read/search, product management, barcode management/generation/retirement, unit configuration and label printing.
 - Categories are centrally managed; categories referenced by products are retired, not destructively deleted.
 - Label price is included only when obtained from an authoritative selected-branch pricing source; otherwise it is omitted or clearly marked unavailable.
@@ -66,12 +68,12 @@ Candidate fields:
 | Field | Contract |
 |---|---|
 | id | UUID primary key; immutable authoritative identity |
-| code | Centrally generated, human-readable, globally unique internal product code |
-| name | Required searchable display name; not an identity key |
+| code | **OWNER-APPROVED:** centrally generated format `PRD-000001`, backed by a database sequence/counter, globally unique, immutable and never reused; sequence gaps are acceptable |
+| name | **OWNER-APPROVED:** required searchable display name; not an identity key |
 | description | Optional descriptive text |
-| categoryId | Optional/restricted relation to Catalog-owned category |
+| categoryId | **OWNER-APPROVED:** optional relation to Catalog-owned category |
 | status | DRAFT / ACTIVE / INACTIVE / ARCHIVED proposal |
-| baseUnitCode | Required controlled unit code for stock-tracked products; exact nullable policy for non-stock products is a decision gate |
+| baseUnitCode | **OWNER-APPROVED:** required controlled unit code for stock-tracked products; services/non-stock items are excluded from the first inventory release |
 | createdAt / updatedAt | UTC timestamps |
 | createdBy / updatedBy | Optional explicit actor fields if needed beyond AuditLog; avoid duplicate sources of truth |
 
@@ -119,11 +121,11 @@ Rules:
 
 ### 5.5 Product code and barcode allocators
 
-**ENGINEERING PROPOSAL:** allocate product codes through an organization-wide database-backed counter or sequence with a unique database constraint. Never use MAX(code)+1 or in-memory counters. Retries must be safe and gaps are acceptable; uniqueness and non-reuse are more important than gaplessness.
+**OWNER-APPROVED:** allocate product codes in the exact display format `PRD-000001` through an organization-wide database-backed counter or sequence with a unique database constraint. Never use `MAX(code)+1` or in-memory counters. Retries must be safe and gaps are acceptable; uniqueness and non-reuse are mandatory.
 
-Internal barcode generation uses a separate allocator and namespace from product codes. It must be atomic, collision-safe and optional. Do not assume a generated barcode is valid EAN-13/UPC without the appropriate assigned prefix and check digit rules.
+**OWNER-APPROVED:** internal barcodes use Code 128 and a namespace separate from product codes and externally supplied EAN/UPC identifiers. Internal barcode generation remains optional, atomic and collision-safe. Do not represent an internally generated Code 128 value as EAN-13/UPC.
 
-**DECISION REQUIRED:** exact product-code display format, internal barcode symbology, prefix/range ownership, QR policy and sequence format.
+**ENGINEERING FOLLOW-UP REQUIRED:** document and validate the internal Code 128 value format/prefix and symbology-specific canonicalization before implementation; the approval of Code 128 does not authorize arbitrary barcode payloads or weaken global uniqueness.
 
 ## 6. API contract proposal
 
@@ -236,20 +238,29 @@ Candidate audit actions:
 - Existing Finance/Ledger, Members, Subscriptions and Attendance tests remain green.
 - Update Master Feature Catalog, Domain Relationship Map and OpenAPI inventory in the same implementation PR when runtime status/contracts actually change.
 
-## 11. Unresolved technical decisions before implementation
+## 11. Owner-approved technical decisions and remaining implementation gates
 
-| ID | Question | Proposed resolution |
+The following six technical decisions are **OWNER-APPROVED on 2026-12-12** and are binding inputs to implementation:
+
+| ID | Approved decision | Implementation constraint |
 |---|---|---|
-| TECH-CAT-01 | Exact product-code format | Human-readable prefix + database-backed sequence; owner to approve visible format |
-| TECH-CAT-02 | Internal barcode symbology/prefix | Select only after confirming legitimate prefix ownership and scanner requirements |
-| TECH-CAT-03 | Quantity decimal scale | Choose after inventory movement and costing precision analysis; use Prisma Decimal/PostgreSQL numeric, never float |
-| TECH-CAT-04 | Cost precision/rounding | Define at base-unit conversion and financial posting boundaries; test no silent material loss |
-| TECH-CAT-05 | Product fields required at create | Propose name, category, base unit for stock-tracked product; define whether description/category optional |
-| TECH-CAT-06 | Non-stock/service products | Decide whether Catalog first slice includes service/non-stock item types or strictly physical stock products |
-| TECH-CAT-07 | Role-to-permission matrix | Owner-only vs branch manager vs operational roles must be explicitly assigned |
-| TECH-CAT-08 | Category taxonomy and hierarchy depth | Seed categories and maximum hierarchy rules |
-| TECH-CAT-09 | Barcode canonicalization implementation | Confirm per-symbology normalization library/validator and supported QR payload constraints |
-| TECH-CAT-10 | Label format/printers | Define label sizes, printer protocol and whether browser PDF/print is sufficient for first release |
+| TECH-CAT-01 | Product code format is `PRD-000001` | Centrally allocated, database-backed, globally unique, immutable and never reused; gaps are acceptable. |
+| TECH-CAT-02 | Internal barcode symbology is Code 128 | Internal Code 128 identities remain separate from supplier/retail EAN/UPC values; generation is optional and collision-safe. |
+| TECH-CAT-03 | Quantity precision is `Decimal(18,6)` and conversion factor precision is `Decimal(24,12)` | Use exact decimal/numeric arithmetic, validate scale and bounds, and never use floating-point for persisted inventory quantities or conversions. |
+| TECH-CAT-04 | Unit cost retains high internal precision; round at financial posting | Apply currency-scale rounding only at the central financial posting boundary; preserve the existing `LedgerService` as the sole posting path. |
+| TECH-CAT-05 | Product name is required; category is optional; stock-tracked products require a base unit | Validate these rules in DTOs and domain services, with database constraints where appropriate. |
+| TECH-CAT-06 | Non-stock services are excluded from the first inventory release | Do not add service/non-stock item behavior to this first Catalog/Inventory implementation slice. |
+
+The following items remain **DECISION REQUIRED** or require implementation-level verification; approval of the six decisions above does not silently resolve them:
+
+| ID | Remaining question | Required next action |
+|---|---|---|
+| TECH-CAT-07 | Role-to-permission matrix | Explicitly assign OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER and KIOSK permissions before permission implementation. |
+| TECH-CAT-08 | Category taxonomy and hierarchy depth | Define initial categories and maximum hierarchy/cycle rules before seeding. |
+| TECH-CAT-09 | Barcode canonicalization implementation | Verify Code 128 and EAN/UPC validators, canonicalization, scanner input constraints and QR policy; preserve original values and leading zeros. |
+| TECH-CAT-10 | Label format/printers | Define label sizes, printer protocol and whether browser PDF/print is sufficient for first release. |
+| TECH-CAT-11 | Internal Code 128 value format/prefix | Define a collision-safe internal value namespace that cannot be confused with external supplier/retail codes. |
+| TECH-CAT-12 | Numeric boundary behavior | Specify and test maximum quantity/cost bounds, intermediate precision, overflow handling and currency rounding examples before migration/service implementation. |
 
 ## 12. Implementation sequencing
 
@@ -261,4 +272,4 @@ Candidate audit actions:
 6. Run CI on the exact implementation head and report actual check conclusions.
 7. Do not merge without the required review/approval gates.
 
-**Current status:** technical contract drafted from inspected source; no runtime or schema implementation is claimed.
+**Current status:** technical contract updated with six owner-approved technical decisions on 2026-12-12. Remaining blockers are listed in Section 11. No runtime or schema implementation is claimed.

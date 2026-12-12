@@ -5,6 +5,12 @@
 **Canonical staff UI:** `/admin/`  
 **Implementation:** React + Vite from `frontend/`, production bundle in generated `admin-v2/`.
 
+## Current release record — 2026-12-09
+
+This checklist records the release gates used before the cutover; its unchecked boxes are historical checklist items, not a statement that the cutover is still pending. PR #119 subsequently merged the canonical route cutover. PR #141 later merged grouped/collapsible navigation and was reported live on Render, with the NestJS process started. A separate production HTTP readiness/smoke probe is not confirmed by this record.
+
+The generated bundle directory name remains an implementation detail: Vite serves the React application at /admin/, while /admin-v2/ is a compatibility redirect. The legacy plain-JavaScript console source has been removed.
+
 ## Scope
 
 - Serve the React dashboard at the canonical `/admin/` path.

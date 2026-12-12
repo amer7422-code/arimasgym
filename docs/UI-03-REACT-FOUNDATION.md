@@ -1,9 +1,11 @@
 # ARIMAS GYM — UI-03 React Foundation
 
 **Work item:** UI-03  
-**Status:** Merged to `main` in PR #94 and deployed successfully to the Render `arimasgym` service on 2026-12-07. The `/admin-v2/` foundation remains a parallel preview; `/admin/` remains operational.  
+**Status:** Foundation merged in PR #94. Historical preview routing was superseded by cutover PR #119; React is now canonical at `/admin/`, and `/admin-v2/` redirects to `/admin/`.  
 **Stack:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide React.  
 **Runtime boundary:** Existing NestJS API; same origin; no database or business API changes.
+
+> **Current-state note (2026-12-09):** Sections below preserve the original UI-03 implementation constraints and test history. They describe the foundation as it existed before the later UI workflow migrations and PR #119 cutover; statements that `/admin/` is still the legacy console or that the default route has not switched are historical, not current deployment instructions. Current runtime and route truth is maintained in docs/UI-00-CURRENT-STATE-AUDIT-2026-12-09.md and docs/DASHBOARD-SCREEN-MAP.md.
 
 ## 1. Isolation contract
 

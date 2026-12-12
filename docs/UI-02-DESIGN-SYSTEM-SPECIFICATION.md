@@ -1,12 +1,12 @@
 # ARIMAS GYM — UI-02 Design System Specification
 
 **Work item:** UI-02  
-**Date:** 2026-12-07  
+**Date:** 2026-12-07 (current-state reconciliation added 2026-12-09)  
 **Depends on:** UI-002 Dashboard Information Architecture (stacked on PR #89)  
-**Status:** Design specification; no runtime implementation is claimed.  
-**Product boundary:** One organization with multiple branches. Existing NestJS API and current `/admin/` console remain authoritative and operational.
+**Status:** Original design specification; React runtime and core workspaces are now implemented and canonical at `/admin/` after PR #119. Full design-system/accessibility acceptance remains a separate quality gate.  
+**Product boundary:** One organization with multiple branches. NestJS API remains authoritative; the React console is canonical at `/admin/` and `/admin-v2/` redirects to it.
 
-> This document defines implementable contracts for the first React experience. It does not assert that React, Vite, Tailwind, or these components already exist in the repository.
+ > This document originally defined contracts before implementation. React/Vite/Tailwind now exist in `frontend/`; the notes below describing the pre-implementation repository are historical unless explicitly updated.
 
 ## 1. Objectives and non-goals
 
@@ -30,7 +30,7 @@
 
 The existing `docs/FRONTEND-DESIGN-SYSTEM.md` records React + TypeScript + Vite + Tailwind and Lucide React as the target direction, with a separate `frontend/` source and `admin-v2/` build output. Although Framer Motion was considered in an earlier draft, the first release uses CSS transitions/animations only: the current Content-Security-Policy allows same-origin styles but not inline style attributes. Do not add an animation runtime or weaken CSP; reconsider a library only after a CSP-compatible implementation is demonstrated and security-reviewed.
 
-The current UI is served from `admin/` as browser JavaScript. The current root package is the NestJS API package and does not yet define a React/Vite workspace. Therefore:
+At the time this specification was written, the UI was served from `admin/` as browser JavaScript and no React/Vite workspace existed. This is historical: React is now canonical at `/admin/` after PR #119.
 1. Keep current `/admin/` routes and assets intact.
 2. Build new source only under `frontend/`.
 3. Build output only to `admin-v2/`; verify the bundler cannot clean `admin/`.
@@ -226,21 +226,18 @@ Responsive acceptance must include at least 360px, 390px, 768px, 1024px and 1440
 4. Component implementation backlog with acceptance criteria.
 5. Visual test matrix and accessibility checklist.
 
-### UI-03 foundation (next)
-- Repository inspection confirms `configureApp()` serves `admin/` from the repository root relative to the compiled `dist/` directory, and `render.yaml` builds with `npm run build`. The current CSP permits same-origin scripts/styles only and does not permit inline script/style. The preview static path and CSP behavior must be verified in tests before implementation.
-- Inspect repository build/deploy/static-serving configuration before choosing exact Vite output paths.
-- Create isolated `frontend/` package/workspace with pinned dependencies and lockfile.
-- Configure React + TypeScript strict mode + Vite + Tailwind.
-- Add unit/component and Playwright test setup without changing root API build behavior.
-- Configure output to `admin-v2/` and prove a clean build cannot remove `admin/`.
-- Add same-origin preview serving at `/admin-v2/` only after inspecting Nest static assets and route fallback.
-- Add a minimal accessible RTL shell route and LTR smoke route.
-- Do not yet migrate member, subscription or finance workflows.
+### UI-03 foundation — completed; original checklist retained as historical record
+- The isolated `frontend/` workspace with pinned React/TypeScript/Vite/Tailwind dependencies and tests is present.
+- The generated React bundle remains isolated under `admin-v2/`; Vite uses `/admin/` as its canonical asset base.
+- PR #119 made React canonical at `/admin/` and changed `/admin-v2/` to a compatibility redirect; the legacy plain-JavaScript console was removed.
+- The current React application includes Overview, Reception, Members, Leads, Cash, Invoices, Audit, Reports, Import and Administration workspaces.
+- This is not proof that every design-system deliverable or accessibility criterion is complete. Grouped navigation is merged in PR #141; URL-addressable workspaces are implemented in open PR #142 (CI #802 passed); shared page primitives are implemented in open PR #143 (CI #807 passed). Continue with incremental component adoption and full RTL/LTR, keyboard, responsive and accessibility acceptance.
+- Do not create a second frontend runtime or duplicate backend business logic.
 
 ### Dependencies
 - UI-001 branch-context behavior must be reviewed and accepted before AppShell implementation.
 - UI-002 navigation and role workspace approval is recorded in PR #89.
-- Existing action catalog, screen map and RBAC matrix must be reconciled to a single current baseline before feature migration.
+- Historical migration gate; current catalogs are being reconciled to the post-cutover mainline in UI-00 PR #140.
 - Approved brand assets must be inspected before exact color/font tokens are finalized.
 
 ## 13. Verification matrix

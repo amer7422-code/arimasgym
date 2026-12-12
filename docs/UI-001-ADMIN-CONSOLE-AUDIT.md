@@ -39,6 +39,10 @@ PR #19 CI run `47511868997` passed; the latest main head including the audit vie
 
 See `docs/DASHBOARD-SCREEN-MAP.md` and `docs/ADMIN-ACTION-CATALOG.md` for the current screen/action/API evidence. UI-001 remains **PARTIAL**: React migration is now implemented in `/admin-v2/` across merged UI-04/05 work and stacked Draft PRs #107–#114, but those draft workflows are not yet part of `main` and do not authorize production cutover. Manual invoice/credit-note issue workflows remain unavailable because backend write contracts are absent; server-generated PDF, comprehensive accessibility/responsive acceptance, exhaustive role/state coverage and cutover/rollback rehearsal remain open. The current UI-12 branch passed full CI run 611, including 64 Playwright browser tests, six-role navigation permission coverage, branch-manager administration grant-limit checks and lead conversion gating without `member.write`; this is branch evidence, not a production release.
 
-## Architecture boundary
+## Architecture boundary — historical section superseded
 
-The current `/admin/` console on `main` remains operational and unchanged. React/Vite/Tailwind is implemented in parallel at `/admin-v2/` through merged UI-04/05 work and Draft PRs #107–#114. The remaining stacked PRs have not been merged; do not describe the migration as released or remove the existing console before feature parity, security/browser acceptance, explicit owner approval and a verified rollback.
+The earlier architecture-boundary text and pre-cutover status above describe the system before PR #119. They are retained as historical audit evidence and must not be used as the current runtime description.
+
+**Current state (2026-12-09):** React + TypeScript + Vite + Tailwind is the canonical staff console at /admin/. PR #119 completed the cutover and removed the legacy plain-JavaScript console; /admin-v2/ is a compatibility redirect. Current operational workspaces and their real API/permission limits are documented in docs/UI-00-CURRENT-STATE-AUDIT-2026-12-09.md and docs/DASHBOARD-SCREEN-MAP.md.
+
+Current gaps remain capability-specific: invoice/credit-note issuance without approved write contracts, server-generated PDF, comprehensive accessibility and responsive acceptance, and unimplemented target domains must remain labelled partial or planned. PR #141 is merged; PR #142 and #143 remain open and must not be represented as shipped.

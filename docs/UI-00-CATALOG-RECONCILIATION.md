@@ -116,7 +116,7 @@ A current workflow is not considered migrated until all applicable evidence exis
 
 ## 6. Catalog maintenance findings
 
-The existing `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` contain useful current workflow detail but carry older main baseline metadata (`1e44a71...`). `RBAC-PERMISSION-MATRIX.md` records the current fixed role and branch-permission model, but should be treated as a backend policy reference rather than a UI route list.
+The `DASHBOARD-SCREEN-MAP.md` and `ADMIN-ACTION-CATALOG.md` baseline headers were refreshed to the post-cutover audit baseline `d2a983b697b856258085cda7325f71b6ee9ece4c` in this reconciliation. `RBAC-PERMISSION-MATRIX.md` remains the backend role/permission policy reference, not a UI route list. Recheck its permission codes against controller metadata and tests whenever an authorization contract changes.
 
 Maintenance rules:
 1. Update each catalog baseline SHA/date when its evidence is re-audited.
@@ -138,3 +138,13 @@ Maintenance rules:
 9. Add AI as a separate read-only management capability after its data-scope and evaluation gates are approved.
 
 **Conclusion:** The target dashboard is a reorganization and gradual extension of one operational system. The current API and domain ownership remain canonical; the React UI must consume them rather than create parallel business logic.
+
+
+## 10. Current-state reconciliation — 2026-12-09
+
+The sections above are a historical catalog snapshot from the stated 2026-12-07 baseline. They preserve the original workflow-first rationale, but their statements that the plain-JavaScript console is current and React is only a target are superseded.
+
+- PR #119 made the React + TypeScript + Vite + Tailwind application canonical at /admin/ and retired the legacy plain-JavaScript console. /admin-v2/ is a compatibility redirect.
+- PR #141 delivered grouped/collapsible domain navigation, desktop sidebar collapse and tablet drawer behavior.
+- PR #142 (URL-addressable workspaces) and PR #143 (shared interface primitives) are open, review-ready and CI-green; neither is merged or deployed.
+- The authoritative current screen, permission, API and domain status is in docs/UI-00-CURRENT-STATE-AUDIT-2026-12-09.md and docs/DASHBOARD-SCREEN-MAP.md. Planned domains remain planned until end-to-end evidence exists.

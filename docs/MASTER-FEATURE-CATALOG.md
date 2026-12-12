@@ -1,10 +1,10 @@
 # ARIMAS GYM — Master Feature Catalog
 
 **Document ID:** DOC-002  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (reviewed 2026-12-09)  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Scope:** ARIMAS GYM operational system — one organization, multiple branches  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-09
 
 > This catalog distinguishes implemented backend capability, implemented Admin workflow, partial capability, and planned work. A database model, API route, or passing CI check alone does not establish end-to-end product completion. “Verified” means the specific evidence listed has been checked; it does not imply production deployment verification.
 
@@ -13,7 +13,7 @@
 - ARIMAS GYM is a single-organization, multi-branch operational system. It is not a multi-tenant SaaS core; do not add `tenant_id` to operational models.
 - NestJS services and PostgreSQL are authoritative for business rules, money, membership lifecycle, permissions, branch scope and access decisions.
 - `LedgerService` is the only financial journal posting path. Monetary values use decimal-safe representations and currency is never silently mixed.
-- The current Admin Console is `admin/index.html` + `admin/app.js` + `admin/styles.css`. React/Vite/Tailwind is an approved migration direction, not yet the live Admin implementation.
+- The current Admin Console is the React + TypeScript + Vite + Tailwind application in `frontend/`, served canonically at `/admin/` after PR #119. `/admin-v2/` is a compatibility redirect; the legacy plain-JavaScript console was removed.
 - Member-facing API routes exist, but no Flutter member application is present in the repository tree reviewed for this baseline. No Flutter staff application is present.
 - Source inventory reviewed: `src/*`, `prisma/schema.prisma`, `docs/openapi.json`, `admin/*`, current screen/action/API catalogs and tests.
 - Status is capability-specific. A feature may have a working API and still be partial because its required UI, provider, operational controls or acceptance evidence is missing.
@@ -43,7 +43,7 @@
 | F-09 | Branch reports and trial balance | Reporting | `src/reports/*`, summary/expiring/debtors/trial-balance endpoints | Reports | N/A | Authorized staff access | Summary groups revenue and collections by transaction currency; legacy KPI scalar is limited to branch home currency; trial balance and debtor balances remain currency-separated | PARTIAL |
 | F-10 | Append-only audit log | Audit & Security | `src/audit/*`, immutable DB protection, atomic audit/business transaction tests, safe payload checks | Read-only audit viewer | N/A | N/A | Captures sensitive financial and access actions | IMPLEMENTED |
 | F-11 | CSV import with dry run | Imports | `src/imports/*`, CSV validation/dry-run flow | Import screen | N/A | N/A | Imported records must follow normal service/ledger rules | IMPLEMENTED for CSV; XLSX not native |
-| F-12 | Arabic/English localization | Experience | Current Admin is Arabic RTL; English/LTR coverage not implemented | Arabic current UI | Future localization | Future localization | Currency/date formatting must remain locale-safe | PARTIAL |
+| F-12 | Arabic/English localization | Experience | React shell supports Arabic RTL and English LTR switching; full translation, accessibility and locale regression coverage still require acceptance | React staff UI | Shared locale formatting and component translation coverage | RTL/LTR browser acceptance | Currency/date formatting must remain locale-safe | PARTIAL |
 | F-13 | Member self-service application | Member Experience | `src/member-app/*`: OTP, profile, QR and visits APIs; no Flutter client | N/A | API only; app absent | N/A | Reads member entitlement/access state; cannot grant access | PARTIAL |
 | F-14 | Staff web console | Staff Experience | `admin/*` current operational console; reception, members, leads, finance, invoices, reports and administration | Current web console | N/A | Web console is the staff interface | Uses backend permission and branch scope | IMPLEMENTED for current API surface |
 | F-15 | Renewal reminders and follow-up messaging | Notifications | No notification delivery engine/provider found | Future preferences/status | Future preferences | Future task inbox | Must not be treated as payment/access confirmation | PLANNED |
@@ -134,7 +134,7 @@ A feature must not be described as production-ready solely because CI passes. Re
 - Resolve REP-001 currency-safe summary/KPI contracts before using mixed-currency totals.
 - Complete EVT-001 event definitions before introducing outbox, queues or notification automation.
 - Decide and test the OTP delivery provider before enabling member OTP in production.
-- Build React incrementally at `/admin-v2/`; retain `/admin/` until feature parity and rollback criteria pass.
+- React is now canonical at `/admin/` after PR #119; `/admin-v2/` redirects for compatibility. Future UI changes must preserve the current release/rollback boundary and pass the feature, role, branch, RTL/LTR, responsive, accessibility and security gates.
 - Build Flutter member/staff apps only against approved API contracts and permission matrices.
 - Scheduling, POS, inventory, procurement, HR, device bridge and AI remain planned, not implemented.
 - Backup/restore, deployment identity, production smoke tests and monitoring remain release gates.

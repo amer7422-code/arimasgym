@@ -1,8 +1,8 @@
 # UI-13 — Role-aware Dashboard Overview
 
-**Status:** Implemented on an isolated feature branch; review and CI pending.  
-**Target:** React dashboard at `/admin-v2/`.  
-**Baseline:** `main @ 365672bc5261ed51704156713c233fb72a991b84`.
+**Status:** Merged into main in the UI release recorded by PR #118 (standalone PR #115 superseded). Canonical staff route is `/admin/` after PR #119.  
+**Target:** Canonical React dashboard at `/admin/`; `/admin-v2/` is a compatibility redirect.  
+**Baseline:** Current mainline after PR #119 (audited 2026-12-09).
 
 ## Scope
 
@@ -14,25 +14,25 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Preserve currency separation; amounts are rendered as returned by the API and never combined in the browser.
 - Gate KPI retrieval and display by `report.view`; users without this permission see no KPI request or financial/operational totals.
 - Show quick actions only when the authenticated user has the corresponding existing permission.
-- Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
+- Keep all navigation on the shared React shell; the React console is canonical at `/admin/`.
 
 ## Non-goals
 
 - No new backend endpoint, database model, migration, ledger operation, financial write, or access decision.
 - No AI-generated summary or recommendation.
 - No invented KPIs, sample figures, or client-side financial calculations.
-- No route cutover, legacy retirement, merge, or deployment.
+- No additional route cutover or legacy retirement is part of UI-13; the later PR #119 performed the canonical route cutover.
 
 ## Acceptance
 
-- [ ] Dashboard summary request is GET-only and includes the currently selected branch.
-- [ ] KPI values and currency amounts match the server response exactly.
-- [ ] A user without `report.view` triggers no report-summary request.
-- [ ] Quick actions are limited to existing permissions.
-- [ ] Branch changes cannot allow an older response to overwrite the current branch's dashboard.
-- [ ] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
-- [ ] Frontend typecheck, unit tests, production build, backend checks and complete Playwright suite pass.
-- [ ] Existing `/admin/` route and runtime remain unchanged.
+- [x] Dashboard summary request is GET-only and includes the currently selected branch (Playwright coverage).
+- [x] KPI values and currency amounts match the server response exactly (component and Playwright coverage).
+- [x] A user without `report.view` triggers no report-summary request (Playwright coverage).
+- [x] Quick actions are limited to existing permissions (Playwright coverage).
+- [x] Branch changes cannot allow an older response to overwrite the current branch's dashboard (request-version guard).
+- [x] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
+- [x] Frontend typecheck, unit tests, production build, backend checks and dashboard Playwright suite passed in the verified CI pipeline.
+- [x] UI-13 itself did not change backend contracts; the later PR #119 made React canonical at `/admin/`.
 
 ## Implementation
 

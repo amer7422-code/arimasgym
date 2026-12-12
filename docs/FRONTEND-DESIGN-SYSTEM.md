@@ -1,9 +1,9 @@
 # ARIMAS GYM — Frontend Design System and React Migration
 
-**Status:** approved architectural direction; implementation is staged behind the existing staff console.  
+**Status:** approved design system; React implementation is canonical at `/admin/` after the PR #119 cutover.  
 **Target repository:** `amer7422-code/arimasgym`  
-**Canonical baseline:** `main @ 7ed843d9957d1002ac9af485b94188a5d65a9c73`  
-**Status:** architectural decision only; no React application or runtime changes are included in this document.
+**Canonical baseline:** `main @ d2a983b697b856258085cda7325f71b6ee9ece4c` (reviewed 2026-12-09)  
+**Implementation status:** React + TypeScript + Vite + Tailwind is implemented in `frontend/`; `/admin/` is the canonical route and `/admin-v2/` redirects to it. This document's original migration constraints are retained as historical rationale where applicable.
 
 ## 1. Decision
 
@@ -17,9 +17,9 @@ The target frontend stack is:
 
 Do not replace NestJS, Prisma, PostgreSQL, or the existing API contract as part of this UI migration. The backend remains the source of truth for business rules, authorization, money, membership state, and branch scope.
 
-## 2. Current-state constraint
+## 2. Historical constraint at original approval
 
-The current staff console is a plain browser-JavaScript application in `admin/`, served by NestJS from the same origin at `/admin/`. The root route redirects to that console. The root package is currently a NestJS/API package and has no React, Vite, Tailwind, Framer Motion, or Lucide React dependencies.
+At the time this design decision was first approved, the staff console was a plain browser-JavaScript application in `admin/`, served by NestJS from `/admin/`. This is historical: PR #119 later removed the legacy source and made the React console canonical at `/admin/`.
 
 Therefore this is an incremental migration, not a blind replacement:
 
@@ -29,6 +29,15 @@ Therefore this is an incremental migration, not a blind replacement:
 4. Serve the preview at `/admin-v2/` on the same API origin to avoid unnecessary CORS and cookie/token transport changes.
 5. Complete feature parity, accessibility, API-contract, browser, and mobile viewport checks before switching the default `/admin/` route.
 6. Retain a documented rollback path to the legacy console until the React console has passed production acceptance.
+
+## 2.1 Post-cutover implementation status — 2026-12-09
+
+- React is served at `/admin/`; `/admin-v2/` is a compatibility redirect after PR #119.
+- `frontend/` is the source workspace. The generated asset output remains isolated under `admin-v2/`; Vite uses the canonical `/admin/` asset base.
+- The legacy `admin/index.html`, `admin/app.js` and `admin/styles.css` console was removed by PR #119 after owner authorization.
+- The current shell includes authentication, forced password change, branch selection/context, role-filtered navigation, Arabic RTL / English LTR switching and the current operational feature workspaces.
+- PR #141 merged grouped, collapsible domain navigation, including desktop sidebar collapse and the tablet drawer. PR #142 adds URL-addressable hash workspaces and browser-history navigation; it is open and review-ready after CI #802 passed. See the current-state audit for exact merge/deployment status.
+- Continue to preserve the same-origin API, backend authorization, branch scope, request/idempotency semantics, currency handling and strict CSP.
 
 ## 3. Directory target
 
@@ -83,8 +92,7 @@ frontend/
   tsconfig.json
   tailwind.config.ts
   postcss.config.js
-admin/                 # current fallback until parity is accepted
-admin-v2/              # generated production output; not hand-edited
+admin-v2/              # generated React build output; canonical URL is /admin/; not hand-edited
 ```
 
 The actual module and route names must follow existing backend endpoints and permissions; do not invent endpoints to make a screen easier to build.

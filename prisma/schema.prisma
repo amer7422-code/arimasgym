@@ -137,6 +137,29 @@ enum OutboxStatus {
   DEAD_LETTER
 }
 
+enum NotificationCategory {
+  OPERATIONS
+  SECURITY
+  MEMBERSHIP
+  FINANCE
+  SYSTEM
+}
+
+enum NotificationSeverity {
+  INFO
+  WARNING
+  ACTION_REQUIRED
+}
+
+enum NotificationAudience {
+  STAFF
+  MEMBER
+}
+
+enum NotificationChannel {
+  IN_APP
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -166,6 +189,8 @@ model Branch {
   planPrices       PlanBranchPrice[]
   openingHours     BranchOpeningHours[]
   closures         BranchClosure[]
+  notificationRecipients NotificationRecipient[]
+  notifications Notification[]
 
   @@map("branches")
 }
@@ -233,6 +258,8 @@ model User {
   member           Member?
   auditLogs        AuditLog[]
   refreshTokens    RefreshToken[]
+  notificationsReceived NotificationRecipient[]
+  notificationPreferences NotificationPreference[]
 
   @@map("users")
 }
@@ -776,11 +803,74 @@ model OutboxEvent {
   createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
 
   inboxEntries ConsumerInbox[]
+  notifications Notification[]
 
   @@unique([aggregateType, aggregateId, aggregateVersion], map: "outbox_events_aggregate_version_key")
   @@index([status, availableAt, createdAt], map: "outbox_events_dispatch_idx")
   @@index([branchId, createdAt], map: "outbox_events_branch_created_idx")
   @@map("outbox_events")
+}
+
+// Immutable, channel-neutral content snapshot. This phase persists IN_APP only.
+model Notification {
+  id               String                @id @default(uuid()) @db.Uuid
+  sourceEventId    String                @map("source_event_id") @db.Uuid
+  notificationType String                @map("notification_type") @db.VarChar(120)
+  category         NotificationCategory
+  severity         NotificationSeverity  @default(INFO)
+  locale           String                @db.VarChar(10)
+  title            String                @db.VarChar(200)
+  body             String                @db.VarChar(1000)
+  metadata         Json?
+  entityType       String?               @map("entity_type") @db.VarChar(80)
+  entityId         String?               @map("entity_id") @db.VarChar(128)
+  branchId         String?               @map("branch_id") @db.Uuid
+  createdAt        DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt        DateTime?             @map("expires_at") @db.Timestamptz(6)
+
+  sourceEvent OutboxEvent @relation(fields: [sourceEventId], references: [id], onDelete: Restrict, map: "notifications_source_event_fkey")
+  branch      Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "notifications_branch_fkey")
+  recipients  NotificationRecipient[]
+
+  @@unique([sourceEventId, notificationType, locale], map: "notifications_event_type_locale_key")
+  @@index([branchId, createdAt(sort: Desc)], map: "notifications_branch_created_idx")
+  @@index([createdAt(sort: Desc)], map: "notifications_created_idx")
+  @@map("notifications")
+}
+
+model NotificationRecipient {
+  id             String               @id @default(uuid()) @db.Uuid
+  notificationId String               @map("notification_id") @db.Uuid
+  userId         String               @map("user_id") @db.Uuid
+  audience       NotificationAudience
+  branchId       String?              @map("branch_id") @db.Uuid
+  readAt         DateTime?            @map("read_at") @db.Timestamptz(6)
+  archivedAt     DateTime?            @map("archived_at") @db.Timestamptz(6)
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Restrict, map: "notification_recipients_notification_fkey")
+  user         User         @relation(fields: [userId], references: [id], onDelete: Restrict, map: "notification_recipients_user_fkey")
+  branch       Branch?      @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "notification_recipients_branch_fkey")
+
+  @@unique([notificationId, userId, audience], map: "notification_recipients_notification_user_audience_key")
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)], map: "notification_recipients_user_created_idx")
+  @@index([userId, readAt, createdAt(sort: Desc), id(sort: Desc)], map: "notification_recipients_user_read_created_idx")
+  @@index([branchId, createdAt(sort: Desc)], map: "notification_recipients_branch_created_idx")
+  @@map("notification_recipients")
+}
+
+model NotificationPreference {
+  id        String              @id @default(uuid()) @db.Uuid
+  userId    String              @map("user_id") @db.Uuid
+  channel   NotificationChannel @default(IN_APP)
+  category  NotificationCategory
+  enabled   Boolean             @default(true)
+  updatedAt DateTime            @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, map: "notification_preferences_user_fkey")
+
+  @@unique([userId, channel, category], map: "notification_preferences_user_channel_category_key")
+  @@map("notification_preferences")
 }
 
 model ConsumerInbox {

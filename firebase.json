@@ -1,0 +1,16 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true,
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "ARIMAS GYM",
+        "supportEmail": "amer7422@gmail.com",
+        "authorizedRedirectUris": [
+          "https://arimasgym.firebaseapp.com/__/auth/handler",
+          "https://www.arimasgym.com",
+          "http://localhost"
+        ]
+      }
+    }
+  }
+}

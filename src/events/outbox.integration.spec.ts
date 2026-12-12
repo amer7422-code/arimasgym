@@ -130,6 +130,35 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(handlerCalls).toBe(1);
   });
 
+  it('rolls back the inbox claim when a consumer handler fails so a retry can process the event', async () => {
+    const event = await createEvent();
+    let handlerCalls = 0;
+
+    await expect(outbox.processOnce('integration-consumer-retry', event.id, async () => {
+      handlerCalls += 1;
+      throw new Error('simulate consumer failure before commit');
+    })).rejects.toThrow('simulate consumer failure before commit');
+
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName: 'integration-consumer-retry', eventId: event.id },
+    })).resolves.toBe(0);
+
+    await expect(outbox.processOnce('integration-consumer-retry', event.id, async () => {
+      handlerCalls += 1;
+      return 'recovered';
+    })).resolves.toEqual({ duplicate: false, result: 'recovered' });
+
+    await expect(outbox.processOnce('integration-consumer-retry', event.id, async () => {
+      handlerCalls += 1;
+      return 'must-not-run';
+    })).resolves.toEqual({ duplicate: true });
+
+    expect(handlerCalls).toBe(2);
+    await expect(prisma.consumerInbox.count({
+      where: { consumerName: 'integration-consumer-retry', eventId: event.id },
+    })).resolves.toBe(1);
+  });
+
   it('rolls back an appended event with its source transaction', async () => {
     const aggregateId = randomUUID();
     aggregateIds.push(aggregateId);

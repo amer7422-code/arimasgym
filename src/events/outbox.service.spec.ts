@@ -92,14 +92,34 @@ describe('OutboxService aggregate ordering', () => {
     };
     const service = new OutboxService(prisma as unknown as PrismaService, audit);
 
-    await service.claimBatch('worker-order-test', 10, 60);
+    await service.claimBatch('worker-order-test', 10, 60, ['test.event.created']);
 
     const sql = queryRaw.mock.calls[0][0] as string;
+    expect(sql).toContain("event.event_type = ANY(string_to_array($4::text, ','))");
+    expect(queryRaw.mock.calls[0][4]).toBe('test.event.created');
     expect(sql).toContain('NOT EXISTS');
     expect(sql).toContain('prior.aggregate_type = event.aggregate_type');
     expect(sql).toContain('prior.aggregate_id = event.aggregate_id');
     expect(sql).toContain('prior.aggregate_version < event.aggregate_version');
     expect(sql).toContain("prior.status <> 'DELIVERED'");
     expect(sql).toContain('FOR UPDATE OF event SKIP LOCKED');
+  });
+});
+
+
+describe('OutboxService supported consumer filtering', () => {
+  it('does not query or claim events when no consumer event types are registered', async () => {
+    const transaction = jest.fn();
+    const service = new OutboxService({ $transaction: transaction } as unknown as PrismaService, audit);
+    await expect(service.claimBatch('worker-no-consumers', 25, 60, [])).resolves.toEqual([]);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed event types before querying PostgreSQL', async () => {
+    const transaction = jest.fn();
+    const service = new OutboxService({ $transaction: transaction } as unknown as PrismaService, audit);
+    await expect(service.claimBatch('worker-invalid', 10, 60, ['MEMBER_CREATED']))
+      .rejects.toThrow('supportedEventTypes');
+    expect(transaction).not.toHaveBeenCalled();
   });
 });

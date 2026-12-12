@@ -69,8 +69,14 @@ export class OutboxService {
   }
 
   // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
-  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60): Promise<ClaimedOutboxEvent[]> {
+  async claimBatch(workerId: string, requestedLimit: number, leaseSeconds: number, supportedEventTypes: string[]): Promise<ClaimedOutboxEvent[]> {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
+    if (!Array.isArray(supportedEventTypes) || supportedEventTypes.length > 100 || supportedEventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type))) {
+      throw new Error('supportedEventTypes must contain at most 100 valid namespaced event types');
+    }
+    const eventTypes = [...new Set(supportedEventTypes)];
+    if (eventTypes.length === 0) return [];
+    if (!Number.isFinite(requestedLimit) || !Number.isFinite(leaseSeconds)) throw new Error('Claim limit and lease duration must be finite numbers');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
     const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
@@ -82,7 +88,8 @@ export class OutboxService {
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
       `WITH candidates AS (
         SELECT event.id FROM outbox_events AS event
-        WHERE (
+        WHERE event.event_type = ANY(string_to_array($4::text, ','))
+          AND (
           (event.status = 'PENDING' AND event.available_at <= NOW())
           OR (event.status = 'PROCESSING' AND event.attempts < 8 AND event.lease_expires_at <= NOW())
         )
@@ -105,7 +112,7 @@ export class OutboxService {
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
         event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"`,
-      leaseToken, lease, limit,
+      leaseToken, lease, limit, eventTypes.join(','),
       );
     });
   }

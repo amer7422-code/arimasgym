@@ -109,7 +109,7 @@ describe('audit and mutation atomicity (e2e)', () => {
       where: { eventType: 'member.created', aggregateId: member.body.id },
     });
     const outbox = app.get(OutboxService);
-    const claimed = await outbox.claimBatch('e2e-worker', 100, 30);
+    const claimed = await outbox.claimBatch('e2e-worker', 100, 30, ['member.created']);
     const claim = claimed.find((item) => item.id === event.id);
     expect(claim?.leaseToken).toMatch(/^e2e-worker:/);
     expect(await outbox.markDelivered(event.id, claim!.leaseToken)).toBe(true);

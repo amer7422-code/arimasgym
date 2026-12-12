@@ -272,7 +272,7 @@ Shared UI states: loading, empty, validation, duplicate conflict, forbidden, not
 
 | ID | Decision | Proposed default | Blocks |
 |---|---|---|---|
-| CAT-D01 | Product identity/category scope across branches | One organization-wide catalog; branch settings separate | Schema/API |
+| CAT-D01 | Product identity/category scope across branches | **APPROVED 2026-12-12:** one organization-wide catalog and product identity; branch-specific stock, availability and pricing remain in their owning domains | Resolved |
 | CAT-D02 | Internal product code format and generator | Human-readable unique code, separate from immutable ID | Product create |
 | CAT-D03 | Product variants (size/flavor/packaging as distinct sellable items) | Do not add variant aggregate in first slice; model each independently only if owner confirms | Product model |
 | CAT-D04 | Barcode normalization rules per symbology | Symbology-aware canonicalization; preserve leading zeros and meaningful content | Barcode uniqueness |
@@ -297,4 +297,4 @@ The approved requirements in Section 3 are not reopened by this decision table. 
 5. Run CI for the changed head and report the exact run and result. A previous documentation CI success is not evidence for future code changes.
 6. Do not merge this documentation PR or start schema/runtime work solely because the document was committed.
 
-**Current status:** design specification drafted; no product behavior, schema, API, permission, UI or runtime implementation is claimed.
+**Owner decision recorded (2026-12-12):** CAT-D01 is APPROVED — product identity and catalog are organization-wide; branch-specific stock, availability and pricing are separate domain-owned configuration.\n\n**Current status:** design specification drafted; no product behavior, schema, API, permission, UI or runtime implementation is claimed.

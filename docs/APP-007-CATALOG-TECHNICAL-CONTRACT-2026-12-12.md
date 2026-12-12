@@ -15,10 +15,9 @@ Translate the owner-approved Catalog & Barcode design into a source-aligned tech
 ### Evidence labels
 
 - **VERIFIED SOURCE FACT:** observed in the inspected `main` source at the baseline above.
-- **OWNER-APPROVED:** approved by the owner on 2026-12-12.
+- **OWNER-APPROVED:** explicit owner decision recorded on 2026-12-12; implementation must follow it unless a later owner-approved change supersedes it.
 - **ENGINEERING PROPOSAL:** recommended technical design, not yet an implementation fact.
 - **DECISION REQUIRED:** exact detail remains open and blocks the affected implementation.
-- **OWNER-APPROVED:** explicit owner decision recorded on 2026-12-12; implementation must follow it unless a later owner-approved change supersedes it.
 
 ## 2. Source facts that constrain the design
 

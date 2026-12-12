@@ -273,18 +273,18 @@ Shared UI states: loading, empty, validation, duplicate conflict, forbidden, not
 | ID | Decision | Proposed default | Blocks |
 |---|---|---|---|
 | CAT-D01 | Product identity/category scope across branches | **APPROVED 2026-12-12:** one organization-wide catalog and product identity; branch-specific stock, availability and pricing remain in their owning domains | Resolved |
-| CAT-D02 | Internal product code format and generator | Human-readable unique code, separate from immutable ID | Product create |
-| CAT-D03 | Product variants (size/flavor/packaging as distinct sellable items) | Do not add variant aggregate in first slice; model each independently only if owner confirms | Product model |
-| CAT-D04 | Barcode normalization rules per symbology | Symbology-aware canonicalization; preserve leading zeros and meaningful content | Barcode uniqueness |
-| CAT-D05 | Retired barcode retention/reuse | Never reuse; retain indefinitely with history | Barcode lifecycle |
-| CAT-D06 | Internal barcode namespace/prefix and generation algorithm | Organization-controlled prefix with atomic sequence or equivalent collision-safe allocator | Barcode generation |
-| CAT-D07 | Unit conversion topology | Direct mapping to base unit initially | Unit configuration |
-| CAT-D08 | Quantity/cost decimal scale and rounding | Decimal arithmetic; explicit per-operation rounding policy | Inventory/finance integration |
-| CAT-D09 | Base-unit changes after stock exists | Immutable after first posted movement; controlled migration only | Inventory foundation |
-| CAT-D10 | Role assignments for product/barcode/unit/label permissions | Explicit owner-approved role matrix | RBAC |
-| CAT-D11 | Product category hierarchy and deletion policy | Retire categories referenced by products; no destructive cascade | Category API |
-| CAT-D12 | Label price context and templates | Print selected current branch price only when authoritative price API exists | Label output |
-| CAT-D13 | QR payload contract | Treat QR as opaque validated identifier unless a versioned ARIMAS payload is approved | QR scanning |
+| CAT-D02 | Internal product code format and generator | **APPROVED:** centrally generated unique human-readable code, separate from immutable ID and barcode | Resolved |
+| CAT-D03 | Product variants (size/flavor/packaging as distinct sellable items) | **APPROVED:** no variant aggregate in first slice; each independently sellable size/flavor/packaging is a separate product | Resolved |
+| CAT-D04 | Barcode normalization rules per symbology | **APPROVED:** symbology-aware validation/canonicalization; preserve leading zeros, case and all meaningful characters | Resolved |
+| CAT-D05 | Retired barcode retention/reuse | **APPROVED:** never reuse retired barcode values; retain history | Resolved |
+| CAT-D06 | Internal barcode namespace/prefix and generation algorithm | **APPROVED:** optional internal barcode generated centrally with collision-safe allocation; exact symbology/prefix remains a technical configuration choice | Resolved in principle; format detail pending |
+| CAT-D07 | Unit conversion topology | **APPROVED:** direct conversion to the base inventory unit in the first release; no chained conversions | Resolved |
+| CAT-D08 | Quantity/cost decimal scale and rounding | **APPROVED:** decimal-safe arithmetic; precision/rounding scales must be explicitly specified and tested per operation before implementation | Resolved in principle; numeric precision pending |
+| CAT-D09 | Base-unit changes after stock exists | **APPROVED:** base unit cannot change after first posted stock movement except through a controlled, audited migration/reclassification | Resolved |
+| CAT-D10 | Role assignments for product/barcode/unit/label permissions | **APPROVED:** separate permissions for read/search, product management, barcode management/generation/retirement, unit configuration and label printing; concrete role-to-permission assignments require a separate matrix | Resolved in principle; role matrix pending |
+| CAT-D11 | Product category hierarchy and deletion policy | **APPROVED:** categories are centrally managed; referenced categories are retired, never destructively deleted | Resolved |
+| CAT-D12 | Label price context and templates | **APPROVED:** label price is the selected current branch price only when supplied by an authoritative pricing source; otherwise omit price or clearly mark unavailable | Resolved |
+| CAT-D13 | QR payload contract | **APPROVED:** QR is treated as an opaque validated identifier; no arbitrary URL/payload execution or parsing | Resolved |
 
 The approved requirements in Section 3 are not reopened by this decision table. The table contains only implementation choices that remain unresolved.
 
@@ -297,4 +297,16 @@ The approved requirements in Section 3 are not reopened by this decision table. 
 5. Run CI for the changed head and report the exact run and result. A previous documentation CI success is not evidence for future code changes.
 6. Do not merge this documentation PR or start schema/runtime work solely because the document was committed.
 
-**Owner decision recorded (2026-12-12):** CAT-D01 is APPROVED — product identity and catalog are organization-wide; branch-specific stock, availability and pricing are separate domain-owned configuration.\n\n**Current status:** design specification drafted; no product behavior, schema, API, permission, UI or runtime implementation is claimed.
+## 13. Owner approvals recorded (2026-12-12)
+
+The owner approved CAT-D01 through CAT-D13 as design decisions on 2026-12-12. The following implementation details remain intentionally open and must be resolved in technical design before coding:
+
+- CAT-D06: exact internal barcode symbology, prefix/range and allocation format.
+- CAT-D08: numeric precision, scale and rounding rules for quantity and cost.
+- CAT-D10: concrete role-to-permission matrix and separation-of-duty rules.
+- Label template dimensions/printer compatibility and final UI/API contracts.
+- Detailed product required fields, category taxonomy and product code format/presentation.
+
+Approval of these design decisions does not authorize an unreviewed broad implementation. The next gate is a technical contract review for the Catalog schema, API, permission matrix, audit events and acceptance tests, followed by explicit approval before runtime changes.
+
+**Current status:** owner-approved design direction; no product behavior, schema, API, permission, UI or runtime implementation is claimed.

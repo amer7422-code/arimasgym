@@ -103,3 +103,40 @@ describe('OutboxService aggregate ordering', () => {
     expect(sql).toContain('FOR UPDATE OF event SKIP LOCKED');
   });
 });
+
+
+describe('OutboxService consumer-scoped claims', () => {
+  it('does not claim anything when the worker has no registered event types', async () => {
+    const transaction = jest.fn();
+    const service = new OutboxService({ $transaction: transaction } as unknown as PrismaService, audit);
+    await expect(service.claimBatch('idle-worker', 10, 30, [])).resolves.toEqual([]);
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('filters PostgreSQL claims to explicitly registered event types', async () => {
+    const queryRaw = jest.fn().mockResolvedValue([]);
+    const tx = {
+      $queryRawUnsafe: queryRaw,
+      outboxEvent: { updateMany: jest.fn().mockResolvedValue({ count: 0 }) },
+    };
+    const prisma = {
+      $transaction: jest.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
+    };
+    const service = new OutboxService(prisma as unknown as PrismaService, audit);
+    await service.claimBatch('registered-worker', 10, 30, ['member.created']);
+
+    expect(queryRaw.mock.calls[0][0]).toContain('event.event_type = ANY($4::text[])');
+    expect(queryRaw.mock.calls[0][4]).toEqual(['member.created']);
+    expect(tx.outboxEvent.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ eventType: { in: ['member.created'] } }),
+    }));
+  });
+
+  it('rejects invalid event-type filters before opening a transaction', async () => {
+    const transaction = jest.fn();
+    const service = new OutboxService({ $transaction: transaction } as unknown as PrismaService, audit);
+    await expect(service.claimBatch('invalid-filter-worker', 10, 30, ['MEMBER_CREATED']))
+      .rejects.toThrow('Invalid event type filter');
+    expect(transaction).not.toHaveBeenCalled();
+  });
+});

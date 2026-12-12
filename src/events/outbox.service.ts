@@ -69,14 +69,16 @@ export class OutboxService {
   }
 
   // SKIP LOCKED allows multiple workers without duplicate concurrent claims.
-  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60): Promise<ClaimedOutboxEvent[]> {
+  async claimBatch(workerId: string, requestedLimit = 25, leaseSeconds = 60, eventTypes?: string[]): Promise<ClaimedOutboxEvent[]> {
+    if (eventTypes !== undefined && eventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
+    if (eventTypes !== undefined && eventTypes.length === 0) return [];
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
     const leaseToken = workerId.slice(0, 80) + ':' + randomUUID();
     return this.prisma.$transaction(async (tx) => {
       await tx.outboxEvent.updateMany({
-        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() } },
+        where: { status: 'PROCESSING', attempts: { gte: MAX_ATTEMPTS }, leaseExpiresAt: { lt: new Date() }, ...(eventTypes ? { eventType: { in: eventTypes } } : {}) },
         data: { status: 'DEAD_LETTER', lockedAt: null, leaseExpiresAt: null, lockedBy: null, lastError: 'Worker lease expired after maximum attempts' },
       });
       return tx.$queryRawUnsafe<ClaimedOutboxEvent[]>(
@@ -88,6 +90,7 @@ export class OutboxService {
         )
         -- Strict per-aggregate ordering: any earlier non-delivered event blocks this one.
         -- A DEAD_LETTER therefore pauses later events for the same aggregate until replay/operator action.
+        AND ($4::text[] IS NULL OR event.event_type = ANY($4::text[]))
         AND NOT EXISTS (
           SELECT 1 FROM outbox_events AS prior
           WHERE prior.aggregate_type = event.aggregate_type
@@ -105,7 +108,7 @@ export class OutboxService {
         event.occurred_at AS "occurredAt", event.aggregate_type AS "aggregateType",
         event.aggregate_id AS "aggregateId", event.aggregate_version AS "aggregateVersion",
         event.branch_id AS "branchId", event.currency, event.payload, event.attempts, event.lease_expires_at AS "leaseExpiresAt"`,
-      leaseToken, lease, limit,
+      leaseToken, lease, limit, eventTypes ?? null,
       );
     });
   }

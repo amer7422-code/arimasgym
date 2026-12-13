@@ -25,8 +25,8 @@ type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; t
 type Destination = 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
 type QuickActionId = Destination;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
-type WidgetId = 'reception' | 'summary' | 'quick';
-const WIDGET_IDS: WidgetId[] = ['reception', 'summary', 'quick'];
+type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
+const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
 const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration'];
 
 function readQuickActionPreferences(userId: string | undefined): Record<QuickActionId, boolean> {
@@ -43,7 +43,7 @@ function readQuickActionPreferences(userId: string | undefined): Record<QuickAct
 }
 
 function readWidgetPreferences(userId: string | undefined) {
-  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, summary: true, quick: true } };
+  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, attendance: true, summary: true, quick: true } };
   if (!userId) return defaults;
   try {
     const raw = localStorage.getItem(`arimas.dashboard.widgets.v1.${userId}`);
@@ -56,6 +56,7 @@ function readWidgetPreferences(userId: string | undefined) {
       order: [...order, ...WIDGET_IDS.filter((id) => !order.includes(id))],
       visible: {
         reception: saved.visible?.reception !== false,
+        attendance: saved.visible?.attendance !== false,
         summary: saved.visible?.summary !== false,
         quick: saved.visible?.quick !== false,
       },
@@ -182,7 +183,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     noPermission: isArabic ? 'مؤشرات الأداء غير متاحة لدورك. يمكنك استخدام الإجراءات المسموح بها أدناه.' : 'Performance indicators are not available for your role. Use the permitted actions below.',
     noData: isArabic ? 'لا توجد بيانات مسجلة لهذا اليوم.' : 'No activity has been recorded for today.',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
-    reception: isArabic ? 'الاستقبال والحضور' : 'Reception & attendance',
+    reception: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
+    attendance: isArabic ? 'حركة الحضور' : 'Attendance activity',
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
     cash: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
@@ -233,13 +235,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-extrabold">{t.customize}</h2>
-            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
+            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, attendance: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {WIDGET_IDS.filter((id) => id !== 'reception' || canCheckIn).map((id) => (
+            {WIDGET_IDS.filter((id) => (id !== 'reception' && id !== 'attendance') || canCheckIn).map((id) => (
               <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={id}>
                 <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} type="checkbox" />
-                {id === 'reception' ? t.reception : id === 'summary' ? t.today : t.quick}
+                {id === 'reception' ? t.reception : id === 'attendance' ? t.attendance : id === 'summary' ? t.today : t.quick}
               </label>
             ))}
           </div>
@@ -269,7 +271,17 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             <h2 className="font-extrabold">{t.reception}</h2>
             {customizeAllowed && widgetControls('reception')}
           </div>
-          <ReceptionPage key={branchId ?? 'no-branch'} isArabic={isArabic} />
+          <ReceptionPage key={`registration-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="registration" />
+        </section>
+      )}
+
+      {canCheckIn && visibleWidgets.attendance && (
+        <section {...widgetDropProps('attendance')} className="scroll-mt-24" id="dashboard-attendance" style={{ order: widgetOrder.indexOf('attendance') }}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-slate-950">{t.attendance}</h2>
+            {customizeAllowed && widgetControls('attendance')}
+          </div>
+          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" />
         </section>
       )}
 

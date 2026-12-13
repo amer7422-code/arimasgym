@@ -496,17 +496,11 @@ function DashboardShell() {
         onMouseEnter={() => setSidebarExpanded(true)}
         onMouseLeave={() => setSidebarExpanded(false)}
         onFocusCapture={() => setSidebarExpanded(true)}
-        onBlurCapture={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSidebarExpanded(false);
-        }}
         onPointerDown={(event) => {
           if (event.pointerType === 'touch' && sidebarCollapsed) {
             event.preventDefault();
             setSidebarExpanded(true);
           }
-        }}
-        onPointerLeave={(event) => {
-          if (event.pointerType !== 'touch') setSidebarExpanded(false);
         }}
       >
         <div className={`flex items-center ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>

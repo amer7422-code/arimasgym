@@ -101,7 +101,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     { id: 'import', label: t.import, description: isArabic ? 'استيراد الأعضاء مع المعاينة والتحقق' : 'Import members with validation preview', icon: FileUp, allowed: auth.hasPermission('import.run') },
     { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: Building2, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') },
   ];
-  const visibleActions = actions.filter((action) => action.allowed);
+  const visibleActions = actions.filter((action) => action.allowed && (action.id !== 'reception' || visibleWidgets.reception));
   const totals = summary?.total;
   const branchRows = summary?.branches ?? [];
   const hasMetrics = Boolean(totals || branchRows.length);
@@ -120,7 +120,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
       <section className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="text-lg font-extrabold text-slate-950">{t.today}</h2><p className="mt-1 text-sm text-slate-500">{activeBranch?.name ?? ''}</p></div>
-          {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
+          <div className="flex items-center gap-2">{widgetControls('summary')}{canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}</div>
         </div>
         {!canViewReports ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">{t.noPermission}</p> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => void loadSummary()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
           {totals && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -137,14 +137,16 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             </div>
           </article>)}
         </>}
-      </section>
+      </section>}
 
-      <section className="space-y-4">
-        <div><h2 className="text-lg font-extrabold text-slate-950">{t.quick}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'تظهر هنا الوظائف المتاحة وفق صلاحيات حسابك.' : 'Only actions granted to your account are shown here.'}</p></div>
+      {visibleWidgets.quick && <section className="space-y-4" style={{ order: widgetOrder.indexOf('quick') }} {...widgetDropProps('quick')}>
+        <div className="flex items-center justify-between gap-3"><div><h2 className="text-lg font-extrabold text-slate-950">{t.quick}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'تظهر هنا الوظائف المتاحة وفق صلاحيات حسابك.' : 'Only actions granted to your account are shown here.'}</p></div>{widgetControls('quick')}</div>
         {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {visibleActions.map((action) => { const Icon = action.icon; return <button data-section={action.id} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" key={action.id} onClick={() => onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button>; })}
         </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
       </section>
+
+      </section>}
 
       <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5">
         <Activity className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />

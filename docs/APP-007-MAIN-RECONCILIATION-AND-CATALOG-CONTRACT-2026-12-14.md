@@ -71,6 +71,7 @@ The following are requirements, not optional engineering suggestions:
 19. **Discounts & Promotions:** combination rules are owner-configurable, including one-offer-only, compatible offer combinations or custom type/priority/discount-limit rules. Security, validation, limit enforcement and audit attribution are mandatory.
 20. **Explicit exclusions:** Purchase Invoice Matching & Verification and Supplier Claims & Warranty Management remain excluded. Do not reintroduce them under another name.
 21. **Global configurability principle:** business rules and optional capabilities should be owner-configurable unless a security, data-integrity or financial-safety invariant makes them non-disableable.
+22. **POS initial UX direction:** provide a clear, fast in-gym point-of-sale screen. Show product categories as horizontal selectable tabs/buttons; selecting a category displays its products immediately, while product search remains available. Use visual product cards with images, names, prices and add-to-cart actions, alongside a clearly visible cart with quantity editing/removal, total and checkout actions. Treat the supplied screenshot as a UX reference, not a pixel-perfect implementation requirement. The same Catalog data should power the staff POS and the simple customer-app store; do not create a duplicate product catalogue. This is an approved UX direction only and does not authorize POS runtime, payment, inventory or financial implementation.
 
 ## 5. First delivery slice — Catalog and Product Identity
 

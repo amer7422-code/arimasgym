@@ -58,19 +58,21 @@ export class DashboardCustomizationService {
       const hasAssignments = await this.prisma.staffAssignment.count({ where: { userId: key } });
       if (!hasAssignments) throw new NotFoundException('Staff member not found');
     }
-    const saved = await this.prisma.dashboardCustomizationAccessSetting.upsert({
-      where: { subjectType_subjectKey: { subjectType: dto.subjectType, subjectKey: key } },
-      create: { subjectType: dto.subjectType, subjectKey: key, enabled: dto.enabled, updatedById: staff.userId },
-      update: { enabled: dto.enabled, updatedById: staff.userId },
-      select: { subjectType: true, subjectKey: true, enabled: true },
+    return this.prisma.$transaction(async (tx) => {
+      const saved = await tx.dashboardCustomizationAccessSetting.upsert({
+        where: { subjectType_subjectKey: { subjectType: dto.subjectType, subjectKey: key } },
+        create: { subjectType: dto.subjectType, subjectKey: key, enabled: dto.enabled, updatedById: staff.userId },
+        update: { enabled: dto.enabled, updatedById: staff.userId },
+        select: { subjectType: true, subjectKey: true, enabled: true },
+      });
+      await this.audit.record({
+        action: 'DASHBOARD_CUSTOMIZATION_ACCESS_UPDATED',
+        entity: 'dashboard_customization_access',
+        entityId: saved.subjectKey,
+        data: { subjectType: saved.subjectType, subjectKey: saved.subjectKey, enabled: saved.enabled },
+      }, tx);
+      return saved;
     });
-    await this.audit.record({
-      action: 'DASHBOARD_CUSTOMIZATION_ACCESS_UPDATED',
-      entity: 'dashboard_customization_access',
-      entityId: saved.subjectKey,
-      data: { subjectType: saved.subjectType, subjectKey: saved.subjectKey, enabled: saved.enabled },
-    });
-    return saved;
   }
 
   async deleteSetting(staff: StaffContext, subjectType: 'ROLE' | 'USER', subjectKey: string) {
@@ -79,17 +81,19 @@ export class DashboardCustomizationService {
     const key = subjectKey.trim();
     if (subjectType === 'ROLE' && !ROLES.includes(key as StaffRole)) throw new BadRequestException('Unknown staff role');
     if (subjectType === 'USER' && !/^[0-9a-fA-F-]{36}$/.test(key)) throw new BadRequestException('Invalid staff user id');
-    const deleted = await this.prisma.dashboardCustomizationAccessSetting.deleteMany({
-      where: { subjectType, subjectKey: key },
-    });
-    if (deleted.count) {
-      await this.audit.record({
-        action: 'DASHBOARD_CUSTOMIZATION_ACCESS_RESET',
-        entity: 'dashboard_customization_access',
-        entityId: key,
-        data: { subjectType, subjectKey: key },
+    await this.prisma.$transaction(async (tx) => {
+      const deleted = await tx.dashboardCustomizationAccessSetting.deleteMany({
+        where: { subjectType, subjectKey: key },
       });
-    }
+      if (deleted.count) {
+        await this.audit.record({
+          action: 'DASHBOARD_CUSTOMIZATION_ACCESS_RESET',
+          entity: 'dashboard_customization_access',
+          entityId: key,
+          data: { subjectType, subjectKey: key },
+        }, tx);
+      }
+    });
     return { ok: true };
   }
 

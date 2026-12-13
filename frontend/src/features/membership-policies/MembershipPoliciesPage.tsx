@@ -112,6 +112,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   };
 
   const loadList = useCallback(async () => {
+    if (!auth.hasPermission('membership.policy.manage')) { setLoading(false); return; }
     const request = ++listRequest.current;
     setLoading(true);
     setError(null);
@@ -126,7 +127,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
     } finally {
       if (request === listRequest.current) setLoading(false);
     }
-  }, [filterBranchId, isArabic]);
+  }, [auth.hasPermission, filterBranchId, isArabic]);
 
   useEffect(() => {
     void loadList();

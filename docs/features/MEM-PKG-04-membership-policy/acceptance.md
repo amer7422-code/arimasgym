@@ -16,15 +16,15 @@
 |---|---|---|
 | Product scope | Owner-approved MEM-PKG-04 feature list and explicit exclusions | PASS — approved in conversation 2026-12-13 |
 | Architecture | Modular-monolith boundaries, no duplicate domain services | PASS — design constraints recorded |
-| Data model | Prisma models and SQL migration with FK/index/check/immutability constraints | PASS — Prisma validation, PostgreSQL 18 migration deploy and schema/migration parity passed in CI run 49110469081 |
-| API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49110469081 |
+| Data model | Policy registry and capability setting/version Prisma models, additive SQL migrations, FK/index/check/scope constraints and immutable version triggers | PASS — exact head `28bd1bcb7bf762d4f94c1b47c596b80fb226dbcd`, CI run 49119945152; Prisma validation, PostgreSQL 18 migration apply and schema/migration parity passed |
+| API contract | Registry/version routes plus capability catalog/read/update/history routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — exact head `28bd1bcb7bf762d4f94c1b47c596b80fb226dbcd`, CI run 49119945152 |
 | Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49110469081; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
 | Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history, audit and structured terms clause snapshot/acknowledgement semantics; React workspace history/comparison and structured clause editor tests | PASS — all frontend/backend, unit/integration, PostgreSQL E2E and dashboard browser tests passed in CI run 49113940473 on exact head `02bc263d95daf632e8b241b953450f1eea03bafe` |
 | OpenAPI | Five controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49110469081 |
 | Exact-head review | Review of exact current PR head under AGENTS.md; no author self-approval | PENDING |
 | UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison, next-version editing and structured terms clauses | PASS — permission-filtered route, history/comparison, clause rendering and acknowledgement-setting preservation passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
-| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS for code/test head `02bc263d95daf632e8b241b953450f1eea03bafe` — run 49113940473, 28/28 steps successful, 0 failed, 0 skipped. |
+| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — exact capability-settings head `28bd1bcb7bf762d4f94c1b47c596b80fb226dbcd`, run 49119945152, 28/28 steps successful, 0 failed, 0 skipped. |
 | Production readiness | Backup/restore rehearsal, production approval, migration and deployment gates | NOT AUTHORIZED |
 
 ## First implementation slice — implemented and CI-verified on the feature branch

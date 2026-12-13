@@ -187,3 +187,10 @@ select:focus-visible {
 [data-accent-mode="functional"] button[data-section="cash"], [data-accent-mode="functional"] button[data-section="invoices"] { --item-accent: #398a68; --item-accent-soft: #edf6f0; }
 [data-accent-mode="functional"] button[data-section="reports"] { --item-accent: #986db4; --item-accent-soft: #f6eff9; }
 [data-accent-mode="functional"] button[data-section="audit"], [data-accent-mode="functional"] button[data-section="administration"], [data-accent-mode="functional"] button[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }
+
+
+/* Apply the active domain accent to Lucide feature icons throughout every page and nested panel.
+   Explicit semantic status colors and loading indicators keep their original meaning. */
+[data-accent-mode="functional"] .lucide:not([class*="animate-spin"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-emerald-"]):not([class*="text-green-"]):not([class*="text-amber-"]):not([class*="text-orange-"]) {
+  color: var(--section-accent, #4776c7);
+}

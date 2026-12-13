@@ -1835,7 +1835,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/staff/staff-1' && item.body.fullName === 'موظف محدث')).toBe(true);
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
   page.on('dialog', (dialog) => dialog.accept());
-  await staffCard.locator('select').first().selectOption('RECEPTIONIST');
+  await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');
   await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');

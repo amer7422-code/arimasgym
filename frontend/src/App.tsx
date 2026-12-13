@@ -44,6 +44,7 @@ import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
+import { persistAccentMode, readAccentMode } from './shared/accentPreference';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'policies';
 type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system';
@@ -312,9 +313,8 @@ function PasswordChangeScreen() {
 
 function DashboardShell() {
   const auth = useAuth();
-  const accentModeStorageKey = `arimas.accent-mode:${auth.user?.id ?? 'anonymous'}`;
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => localStorage.getItem(accentModeStorageKey) === 'functional' ? 'functional' : 'current');
+  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
@@ -469,7 +469,7 @@ function DashboardShell() {
 
   function changeAccentMode(mode: 'current' | 'functional') {
     setAccentMode(mode);
-    localStorage.setItem(accentModeStorageKey, mode);
+    persistAccentMode(auth.user?.id, mode, localStorage);
     setAppearanceOpen(false);
   }
 

@@ -270,7 +270,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
               </div>
               {selected.status === 'DRAFT' && (
                 <form className="space-y-3 border-t border-slate-100 pt-4" onSubmit={(event) => void createVersion(event)}>
-                  <div className="flex items-center gap-2"><FilePlus2 className="h-4 w-4 text-slate-500" /><h3 className="font-bold">{t.version}</h3></div>
+                  <div className="flex items-center gap-2"><FilePlus className="h-4 w-4 text-slate-500" /><h3 className="font-bold">{t.version}</h3></div>
                   <label className="block space-y-1 text-sm"><span>{t.titleField}</span><input className="form-control" maxLength={160} minLength={2} onChange={(event) => setVersionDraft((current) => ({ ...current, title: event.target.value }))} required value={versionDraft.title} /></label>
                   <label className="block space-y-1 text-sm"><span>{t.summary}</span><textarea className="form-control min-h-20" maxLength={1000} onChange={(event) => setVersionDraft((current) => ({ ...current, summary: event.target.value }))} value={versionDraft.summary} /></label>
                   <label className="block space-y-1 text-sm"><span>{t.arabic}</span><textarea className="form-control min-h-24" dir="rtl" maxLength={10000} onChange={(event) => setVersionDraft((current) => ({ ...current, ar: event.target.value }))} value={versionDraft.ar} /></label>
@@ -298,7 +298,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
           <label className="space-y-1 text-sm md:col-span-2"><span>{t.summary}</span><textarea className="form-control min-h-20" maxLength={1000} onChange={(event) => setDraft((current) => ({ ...current, summary: event.target.value }))} value={draft.summary} /></label>
           <label className="space-y-1 text-sm"><span>{t.arabic}</span><textarea className="form-control min-h-24" dir="rtl" maxLength={10000} onChange={(event) => setDraft((current) => ({ ...current, ar: event.target.value }))} value={draft.ar} /></label>
           <label className="space-y-1 text-sm"><span>{t.english}</span><textarea className="form-control min-h-24" dir="ltr" maxLength={10000} onChange={(event) => setDraft((current) => ({ ...current, en: event.target.value }))} value={draft.en} /></label>
-          <div className="md:col-span-2"><button className="primary-button" disabled={saving || (scope === 'branch' && (!createBranchId || auth.branches.length === 0))} type="submit"><FilePlus2 className="h-4 w-4" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : t.save}</button>{scope === 'branch' && auth.branches.length === 0 && <p className="mt-2 text-xs text-amber-700">{t.noBranch}</p>}</div>
+          <div className="md:col-span-2"><button className="primary-button" disabled={saving || (scope === 'branch' && (!createBranchId || auth.branches.length === 0))} type="submit"><FilePlus className="h-4 w-4" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : t.save}</button>{scope === 'branch' && auth.branches.length === 0 && <p className="mt-2 text-xs text-amber-700">{t.noBranch}</p>}</div>
         </form>
       </Panel>
     </div>

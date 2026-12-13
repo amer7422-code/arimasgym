@@ -66,6 +66,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const initialPreferences = useRef(readWidgetPreferences(auth.user?.id));
   const [widgetOrder, setWidgetOrder] = useState<WidgetId[]>(initialPreferences.current.order);
   const [visibleWidgets, setVisibleWidgets] = useState<Record<WidgetId, boolean>>(initialPreferences.current.visible);
+  const [customizeAllowed, setCustomizeAllowed] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [draggedWidget, setDraggedWidget] = useState<WidgetId | null>(null);
 
@@ -94,6 +95,16 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     void loadSummary();
     return () => { requestVersion.current += 1; };
   }, [loadSummary]);
+
+  useEffect(() => {
+    let active = true;
+    setCustomizeAllowed(false);
+    setCustomizeOpen(false);
+    void apiRequest<{ enabled: boolean }>('/dashboard-customization/access')
+      .then((result) => { if (active) setCustomizeAllowed(result.enabled === true); })
+      .catch(() => { if (active) setCustomizeAllowed(false); });
+    return () => { active = false; };
+  }, [auth.user?.id]);
 
   useEffect(() => {
     if (!auth.user?.id) return;
@@ -190,11 +201,11 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         </div>
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today(branchTimeZone)}</span>
-          <button aria-expanded={customizeOpen} className="secondary-button" onClick={() => setCustomizeOpen((open) => !open)} type="button"><Settings2 className="h-4 w-4" />{t.customize}</button>
+          {customizeAllowed && <button aria-expanded={customizeOpen} className="secondary-button" onClick={() => setCustomizeOpen((open) => !open)} type="button"><Settings2 className="h-4 w-4" />{t.customize}</button>}
         </div>
       </header>
 
-      {customizeOpen && (
+      {customizeAllowed && customizeOpen && (
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-extrabold">{t.customize}</h2>
@@ -216,7 +227,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section {...widgetDropProps('reception')} className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5" id="dashboard-reception" style={{ order: widgetOrder.indexOf('reception') }}>
           <div className="mb-3 flex items-center justify-between gap-3 px-2">
             <h2 className="font-extrabold">{t.reception}</h2>
-            {widgetControls('reception')}
+            {customizeAllowed && widgetControls('reception')}
           </div>
           <ReceptionPage key={branchId ?? 'no-branch'} isArabic={isArabic} />
         </section>
@@ -227,7 +238,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div><h2 className="text-lg font-extrabold text-slate-950">{t.today}</h2><p className="mt-1 text-sm text-slate-500">{activeBranch?.name ?? ''}</p></div>
             <div className="flex items-center gap-2">
-              {widgetControls('summary')}
+              {customizeAllowed && widgetControls('summary')}
               {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
             </div>
           </div>
@@ -253,7 +264,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section {...widgetDropProps('quick')} className="space-y-4" style={{ order: widgetOrder.indexOf('quick') }}>
           <div className="flex items-center justify-between gap-3">
             <div><h2 className="text-lg font-extrabold text-slate-950">{t.quick}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'تظهر هنا الوظائف المتاحة وفق صلاحيات حسابك.' : 'Only actions granted to your account are shown here.'}</p></div>
-            {widgetControls('quick')}
+            {customizeAllowed && widgetControls('quick')}
           </div>
           {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleActions.map((action) => {

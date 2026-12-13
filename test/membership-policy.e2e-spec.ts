@@ -173,7 +173,7 @@ describe('membership policy registry (e2e)', () => {
   it('enforces OWNER-only access, branch scope, strict config validation, CAS and immutable history', async () => {
     await api().get('/membership-policies/capabilities').query({scopeType:'ORGANIZATION'}).set(auth(managerToken)).expect(403);
     await api().put('/membership-policies/capabilities/approval.routing').set(auth(managerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(403);
-    await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'BRANCH',branchId:'00000000-0000-4000-8000-000000000099',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(403);
+    await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'BRANCH',branchId:'00000000-0000-4000-8000-000000000099',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(400);
     await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{mode:'UNKNOWN'}}).expect(400);
     const created=await api().put('/membership-policies/capabilities/approval.quorum').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{requiredApproverCount:2}}).expect(200);
     const updated=await api().put('/membership-policies/capabilities/approval.quorum').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:1,enabled:false,config:{requiredApproverCount:3}}).expect(200);

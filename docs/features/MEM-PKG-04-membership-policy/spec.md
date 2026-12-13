@@ -241,3 +241,16 @@ All such settings must be validated, versioned where they affect policy behavior
 ## 10. Acceptance principles
 
 A feature is complete only when its API/UI workflow is real, permissions and branch scope are enforced in backend, persisted state is validated, audit and events are correct, errors are safe, tests prove positive and negative behavior, OpenAPI is synchronized, and documentation reflects actual implementation. A schema, route, UI placeholder or green build alone is insufficient.
+
+
+## 11. Capability settings implementation — branch delivery
+
+The feature branch adds a Membership Policy-owned settings registry for the eight owner choices currently specified: separation of duties, approval routing, quorum, delegation duration, escalation timing/levels, scheduling timezone source, pause/resume options and overlap strategy.
+
+- Each setting has a stable allow-listed key, explicit ORGANIZATION or BRANCH scope, typed schema version, enabled value and validated JSON config.
+- OWNER explicitly chooses scope on every write. No branch inheritance or fallback exists.
+- expectedVersion = 0 creates a setting; a positive expected version updates it using compare-and-swap.
+- Each change creates an immutable version snapshot and a central AuditService event in the same transaction. Audit metadata excludes config payload values.
+- The catalog marks all eight workflows as not implemented. Enabling a stored setting returns NOT_IMPLEMENTED; it does not activate approval, delegation, escalation, scheduling or policy behavior.
+- Unconfigured optional capabilities return DISABLED; explicit disable is preserved as a separate stored state.
+- This is a Membership Policy-specific settings contract, not a general platform feature-flag service.

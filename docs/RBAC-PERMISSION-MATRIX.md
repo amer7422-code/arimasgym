@@ -57,6 +57,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
 | `GET /members`, `GET /members/:id`, `GET /members/:id/statement` | `member.read` |
 | `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
+| All `/membership-policies/*` operations, including capability settings and version history | `membership.policy.manage` (OWNER only) + branch scope for branch-specific settings |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |

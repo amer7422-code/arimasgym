@@ -62,7 +62,7 @@ export class MembersModule {}
 export class SubscriptionsModule {}
 
 @Module({
-  controllers: [MembershipPoliciesController, MembershipPolicyCapabilitiesController],
+  controllers: [MembershipPolicyCapabilitiesController, MembershipPoliciesController],
   providers: [MembershipPoliciesService, MembershipPolicyCapabilitiesService],
 })
 export class MembershipPoliciesModule {}

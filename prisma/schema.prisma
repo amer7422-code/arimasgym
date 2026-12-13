@@ -269,6 +269,7 @@ model User {
   createdMembershipPolicyVersions MembershipPolicyVersion[] @relation("MembershipPolicyVersionCreatedBy")
   createdMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingCreatedBy")
   updatedMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingUpdatedBy")
+  updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[] @relation("DashboardCustomizationAccessSettingUpdatedBy")
   membershipPolicyCapabilitySettingVersions MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
@@ -346,6 +347,7 @@ model DashboardCustomizationAccessSetting {
   subjectKey  String                            @map("subject_key") @db.VarChar(80)
   enabled     Boolean                           @default(false)
   updatedById String                            @map("updated_by_id") @db.Uuid
+  updatedBy   User                              @relation("DashboardCustomizationAccessSettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
   createdAt   DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime                          @updatedAt @map("updated_at") @db.Timestamptz(6)
 

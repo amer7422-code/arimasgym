@@ -2,7 +2,7 @@
 
 **Feature:** Membership Policy  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Current disposition:** Slice 1 registry/version foundation implemented on the feature branch; CI passed on the latest documented head; exact-head review is pending. No production activation is claimed.
+**Current disposition:** Slice 1 registry/version foundation implemented on the feature branch. The owner has directed that every unresolved product decision remain optional/configurable; the controlling rule is recorded in spec §8.4. CI for the latest implementation head passed; the latest documentation amendment is awaiting its own CI result. No production activation is claimed.
 
 ## Gate status
 
@@ -10,15 +10,15 @@
 |---|---|---|
 | Product scope | Owner-approved MEM-PKG-04 feature list and explicit exclusions | PASS — approved in conversation 2026-12-13 |
 | Architecture | Modular-monolith boundaries, no duplicate domain services | PASS — design constraints recorded |
-| Data model | Prisma models and SQL migration with FK/index/check/immutability constraints | PASS — Prisma validation, PostgreSQL 18 migration deploy and schema/migration parity passed in CI run 49108233639 |
-| API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49110057511 |
-| Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49110057511; policy evaluation remains out of scope |
+| Data model | Prisma models and SQL migration with FK/index/check/immutability constraints | PASS — Prisma validation, PostgreSQL 18 migration deploy and schema/migration parity passed in CI run 49110469081 |
+| API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49110469081 |
+| Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49110469081; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
-| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison tests | PASS — frontend tests, backend unit/integration, E2E and dashboard browser tests passed in CI run 49109767034 |
-| OpenAPI | Five controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49110057511 |
-| Independent review | Exact-head review by a reviewer other than the driver | PENDING |
-| UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison and next-version creation | PASS — permission-filtered route, history/comparison rendering and component tests passed in CI run 49110057511 |
-| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — run 49110057511, head `cddcb25a319c77f7ef585de8abb632304ec85821`, 28/28 steps successful, 0 failed, 0 skipped |
+| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison tests | PASS — frontend typecheck/tests/build, backend unit/integration, E2E and dashboard browser tests passed in CI run 49110469081 |
+| OpenAPI | Five controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49110469081 |
+| Exact-head review | Review of exact current PR head under AGENTS.md; no author self-approval | PENDING |
+| UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison and next-version creation | PASS — permission-filtered route, history/comparison rendering and component tests passed in CI run 49110469081 |
+| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS for code head `938e07a17b35cea543261bbee5d073f16c284039` — run 49110469081, 28/28 steps successful, 0 failed, 0 skipped. Documentation amendment head `c6ae5a8d3be25e40b47b1e00904622c66c5270b5` is pending its own run. |
 | Production readiness | Backup/restore rehearsal, production approval, migration and deployment gates | NOT AUTHORIZED |
 
 ## First implementation slice — implemented and CI-verified on the feature branch
@@ -36,13 +36,26 @@ Implemented scope:
 - OWNER-only React workspace integrated into the existing grouped System & Governance navigation; it lists/filters policies, creates organization/branch drafts, displays current version and complete immutable history, compares a prior version field-by-field against the current one, and creates a new immutable draft version.
 - No policy evaluation, approval workflow, activation, subscription/entitlement/check-in integration or financial side effects.
 
+## Owner direction — unresolved decisions remain optional/configurable
+
+The owner's instruction on 2026-12-13 is controlling: any product decision not yet resolved must be modeled as an optional, OWNER-configurable setting rather than inferred or hard-coded. This applies to SoD, approval routing and quorum, delegation, escalation, scheduling timezone, pause/resume, schedule overlap and any other unresolved option.
+
+- An optional capability stays disabled when its required configuration is unset.
+- No default value, route, quorum, timezone, overlap winner, timer or delegate is inferred.
+- A configured option must be validated, versioned where it changes policy behavior, audited and enforced server-side.
+- The owner may leave an optional capability disabled.
+- Mandatory authentication, authorization, branch isolation, audit, privacy, data integrity and safe-failure controls are never optional.
+
+See canonical spec §8.4 for the full option-by-option behavior.
+
 ## Verification evidence
 
 - Backend registry implementation CI: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639), exact head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, success (28/28 steps).
 - Current Slice 1 UI + version-history + comparison CI: [49109767034](https://github.com/amer7422-code/arimasgym/actions/runs/49109767034), exact code head `35dff28f4369ed878e3bf2ccd390b9194e2f3114`, success (28/28 steps; 0 failed, 0 skipped).
-- Latest documented head CI: [49110057511](https://github.com/amer7422-code/arimasgym/actions/runs/49110057511), exact head `cddcb25a319c77f7ef585de8abb632304ec85821`, success (28/28 steps; 0 failed, 0 skipped).
+- Latest code + refresh behavior CI: [49110469081](https://github.com/amer7422-code/arimasgym/actions/runs/49110469081), exact code head `938e07a17b35cea543261bbee5d073f16c284039`, success (28/28 steps; 0 failed, 0 skipped).
+- Documentation amendment commit: `c6ae5a8d3be25e40b47b1e00904622c66c5270b5`; its exact-head CI result is pending and is not claimed as passed.
 - Coverage includes Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, frontend tests, backend unit/integration tests, E2E and dashboard browser tests.
-- These runs verify their exact SHAs. Any subsequent implementation or documentation commit receives its own CI run.
+- Each CI run verifies only its exact SHA. Any subsequent implementation or documentation commit requires its own CI evidence.
 
 ## Verification plan
 
@@ -54,13 +67,12 @@ Repeat the following checks for any subsequent implementation head:
 5. Run PostgreSQL integration tests for uniqueness, version immutability, transaction rollback and concurrent updates.
 6. Run E2E tests for OWNER authorization, non-OWNER denial, branch isolation, idempotent requests and disabled-by-default behavior.
 7. Verify OpenAPI route/auth/permission/response parity.
-8. Review the exact PR head independently.
+8. Review the exact PR head under AGENTS.md.
 9. Report exact CI run ID, head SHA, conclusion and step counts. Do not infer success from a commit or a started run.
 
-## Remaining decisions before Slice 2
+## Remaining decisions before dependent implementation
 
-- Set the default for separation-of-duties and decide whether sequential/parallel quorum configuration is part of the first approval-workflow release. These were not specified by the approved recommendation and must not be inferred.
-- Define the typed rule payloads and exact evaluation semantics for each policy kind before any evaluator or operational integration is built.
+No unresolved product choice is to be converted into a mandatory default. Instead, each is an optional OWNER setting as documented in spec §8.4. The typed rule payloads and exact evaluation semantics for each policy kind still require a reviewed contract before an evaluator or operational integration is built. Any required but unset choice keeps its dependent capability disabled.
 
 All other eight recommendation areas are approved as recorded in spec §8. Slice 1 remains limited to the policy registry/version foundation and must not implement policy evaluation, approvals, activation, entitlement, check-in, subscription-sale or financial side effects.
 

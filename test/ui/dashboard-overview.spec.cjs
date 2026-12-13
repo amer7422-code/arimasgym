@@ -87,9 +87,22 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   const sidebar = page.getByRole('complementary');
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
+  const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
+  const groupTopBeforeHover = await clubGroup.evaluate((element) => element.getBoundingClientRect().top);
+  const headerHeightBeforeHover = await sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height);
   await sidebar.hover();
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(288);
   await expect(sidebar.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
+  await expect.poll(() => clubGroup.evaluate((element) => element.getBoundingClientRect().top)).toBe(groupTopBeforeHover);
+  await expect.poll(() => sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height)).toBe(headerHeightBeforeHover);
+
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(288);
+  await expect(sidebar.getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' })).toBeVisible();
+
+  await sidebar.hover();
+  await sidebar.getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' }).click();
   await page.getByRole('main').hover();
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
   await expect(sidebar.getByRole('button', { name: 'الأعضاء' })).toBeVisible();

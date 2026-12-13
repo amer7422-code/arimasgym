@@ -182,6 +182,7 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
   await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();
+  await expect(quickActionGroup.getByLabel('التقارير والتحليلات')).toHaveCount(0);
   await quickActionGroup.getByLabel('إدارة الأعضاء').uncheck();
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toHaveCount(0);
   const quickActionsSaved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.quick-actions.v1.reception-custom-1'));

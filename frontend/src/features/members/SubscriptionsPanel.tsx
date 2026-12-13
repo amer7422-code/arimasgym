@@ -9,8 +9,8 @@ type SubscriptionSummary = {
   startDate: string;
   endDate: string;
   state: string;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   access: string;
   remainingSessions: number | null;
 };
@@ -33,6 +33,7 @@ type Props = {
   canDiscount: boolean;
   canFreeze: boolean;
   canCancel: boolean;
+  canReadFinancials: boolean;
   isArabic: boolean;
   onChanged: () => Promise<void>;
 };
@@ -323,7 +324,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{stateName(subscription.state, isArabic)}</span>
               </div>
               <p className="mt-2 text-xs text-slate-500">{formatDate(subscription.startDate, locale, { dateStyle: 'short' })} — {formatDate(subscription.endDate, locale, { dateStyle: 'short' })}</p>
-              <p className="mt-1 text-xs text-slate-600">{formatCurrency(subscription.price, subscription.currency, locale)} · {subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
+              <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>

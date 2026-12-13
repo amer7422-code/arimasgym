@@ -189,26 +189,5 @@ select:focus-visible {
 [data-accent-mode="functional"] button[data-section="audit"], [data-accent-mode="functional"] button[data-section="administration"], [data-accent-mode="functional"] button[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }
 
 
-/* Apply the active domain accent to Lucide feature icons throughout every page and nested panel.
-   Explicit semantic status colors and loading indicators keep their original meaning. */
-[data-accent-mode="functional"] main .lucide:not([class*="animate-spin"]):not([class*="text-blue-"]):not([class*="text-sky-"]):not([class*="text-cyan-"]):not([class*="text-indigo-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-fuchsia-"]):not([class*="text-pink-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-orange-"]):not([class*="text-amber-"]):not([class*="text-yellow-"]):not([class*="text-lime-"]):not([class*="text-green-"]):not([class*="text-emerald-"]):not([class*="text-teal-"]) {
-  color: var(--section-accent, #4776c7);
-}
-
-
-/* Keep status semantics inherited from their alert/result containers. */
-[data-accent-mode="functional"] main :is(
-  [class*="text-blue-"], [class*="text-sky-"], [class*="text-cyan-"],
-  [class*="text-indigo-"], [class*="text-violet-"], [class*="text-purple-"],
-  [class*="text-fuchsia-"], [class*="text-pink-"], [class*="text-rose-"],
-  [class*="text-red-"], [class*="text-orange-"], [class*="text-amber-"],
-  [class*="text-yellow-"], [class*="text-lime-"], [class*="text-green-"],
-  [class*="text-emerald-"], [class*="text-teal-"]
-) .lucide {
-  color: inherit !important;
-}
-
-/* Dashboard shortcuts retain the distinct accent assigned to each destination. */
-[data-accent-mode="functional"] main .dashboard-action-icon .lucide {
-  color: inherit !important;
-}
+/* Keep page-level feature and status icons under their own component styling.
+   Only explicitly marked navigation and dashboard shortcut icons receive section accents. */

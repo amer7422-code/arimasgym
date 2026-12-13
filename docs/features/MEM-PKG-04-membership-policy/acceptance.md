@@ -2,7 +2,7 @@
 
 **Feature:** Membership Policy  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Current disposition:** Slice 1 registry/version foundation implemented on the feature branch. The owner has directed that every unresolved product decision remain optional/configurable; the controlling rule is recorded in spec §8.4. CI for the latest implementation head passed; the latest documentation amendment is awaiting its own CI result. No production activation is claimed.
+**Current disposition:** Slice 1 registry/version foundation and the structured Terms & Conditions draft editor are implemented on the feature branch. The owner has directed that every unresolved product decision remain optional/configurable; the controlling rule is recorded in spec §8.4. The latest exact code head passed CI run 49112827570. No production activation is claimed.
 
 ## Gate status
 
@@ -14,11 +14,11 @@
 | API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49110469081 |
 | Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49110469081; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
-| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison tests | PASS — frontend typecheck/tests/build, backend unit/integration, E2E and dashboard browser tests passed in CI run 49110469081 |
+| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison and structured clause editor tests | PASS — frontend typecheck/tests/build, backend unit/integration, E2E and dashboard browser tests passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
 | OpenAPI | Five controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49110469081 |
 | Exact-head review | Review of exact current PR head under AGENTS.md; no author self-approval | PENDING |
-| UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison and next-version creation | PASS — permission-filtered route, history/comparison rendering and component tests passed in CI run 49110469081 |
-| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS for code head `938e07a17b35cea543261bbee5d073f16c284039` — run 49110469081, 28/28 steps successful, 0 failed, 0 skipped. Documentation amendment head `c6ae5a8d3be25e40b47b1e00904622c66c5270b5` is pending its own run. |
+| UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison, next-version editing and structured terms clauses | PASS — permission-filtered route, history/comparison, clause rendering and acknowledgement-setting preservation passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
+| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS for code head `9ae72487b874c93ed211adcf9c029eeffdb1a715` — run 49112827570, 28/28 steps successful, 0 failed, 0 skipped. |
 | Production readiness | Backup/restore rehearsal, production approval, migration and deployment gates | NOT AUTHORIZED |
 
 ## First implementation slice — implemented and CI-verified on the feature branch
@@ -64,8 +64,7 @@ The OWNER workspace now exposes structured clause editing for `TERMS_AND_CONDITI
 
 - Backend registry implementation CI: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639), exact head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, success (28/28 steps).
 - Current Slice 1 UI + version-history + comparison CI: [49109767034](https://github.com/amer7422-code/arimasgym/actions/runs/49109767034), exact code head `35dff28f4369ed878e3bf2ccd390b9194e2f3114`, success (28/28 steps; 0 failed, 0 skipped).
-- Latest code + refresh behavior CI: [49110469081](https://github.com/amer7422-code/arimasgym/actions/runs/49110469081), exact code head `938e07a17b35cea543261bbee5d073f16c284039`, success (28/28 steps; 0 failed, 0 skipped).
-- Documentation amendment commit: `c6ae5a8d3be25e40b47b1e00904622c66c5270b5`; its exact-head CI result is pending and is not claimed as passed.
+- Latest registry + refresh + structured Terms & Conditions editor CI: [49112827570](https://github.com/amer7422-code/arimasgym/actions/runs/49112827570), exact code head `9ae72487b874c93ed211adcf9c029eeffdb1a715`, success (28/28 steps; 0 failed, 0 skipped).
 - Coverage includes Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, frontend tests, backend unit/integration tests, E2E and dashboard browser tests.
 - Each CI run verifies only its exact SHA. Any subsequent implementation or documentation commit requires its own CI evidence.
 

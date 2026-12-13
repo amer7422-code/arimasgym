@@ -1,7 +1,7 @@
 # ARIMAS GYM — Master Feature Catalog
 
 **Document ID:** DOC-002  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Specification:** `MASTER-SYSTEM-EXECUTION-SPECIFICATION-v1.2.1.md`  
 **Scope:** ARIMAS GYM operational system — one organization, multiple branches  
 **Last reviewed:** 2026-12-07
@@ -37,6 +37,7 @@
 | F-03 | Member profiles and search | Members | `src/members/*`, member CRUD, transfer, server pagination, duplicate-phone conflict handling | Member list/profile | Member identity API only | Shared member lookup API | Member links to subscriptions, payments, invoices and access | IMPLEMENTED; workflow coverage PARTIAL |
 | F-04 | Plans and subscription products | Subscriptions | Plan routes, Plan/PlanBranch models, branch/selected/all-branch eligibility | Plan administration and sale | No full plan-shopping flow | Shared sale workflow | Plan price/currency feeds subscription sale and invoice | IMPLEMENTED |
 | F-05 | Subscription lifecycle | Subscriptions | `src/subscriptions/*`, unified sale/renewal, freeze, unfreeze, cancel, concurrency/idempotency tests | Member profile subscription actions | Read-only member API context | Shared staff workflow | Sale/payment/credit-note and entitlement transitions | IMPLEMENTED for current model |
+| MEM-PKG-04-S1 | Membership Policy registry and version foundation | Membership Policy | `src/membership-policies/*`, `MembershipPolicy` / `MembershipPolicyVersion`, OWNER-only API, allow-listed descriptive JSON v1, immutable snapshots and central audit | No policy UI in this slice | N/A | API foundation only | No subscription, entitlement, check-in or financial effects; evaluation and approvals remain future gated | PARTIAL — Slice 1 implementation authored; CI pending |
 | F-06 | Payments, receipts, invoices and credit notes | Finance | Payments/refunds/cash sessions/ledger and invoice schema/runtime; invoice list/detail/print UI; issuance and credit-note UI gaps remain | Cash, payment, invoice read/detail/print | No complete payment app | Shared API only | LedgerService, allocations, immutable invoice/credit-note accounting | PARTIAL |
 | F-07 | Manual attendance | Access & Attendance | `src/attendance/*`, check-in history and ALLOWED/DENIED decisions | Reception | Visit history API | Shared check-in API | Central entitlement/access decision; audit | IMPLEMENTED |
 | F-08 | Member QR access | Access & Attendance | Signed short-lived QR with nonce/replay prevention; current implementation uses 60-second validity | Reception scanner | QR endpoint exists | Shared scanner API | Access decision only; no client-side entitlement authority | IMPLEMENTED; target 30-second policy is not adopted |
@@ -113,6 +114,10 @@
 8. **Mobile:** mobile clients consume the same backend contracts; no duplicated financial, entitlement, branch or access rules.
 9. **SaaS boundary:** `arimasgym-platform` remains a future separate control plane. This operational repository remains independent and has no tenant column.
 10. **AI boundary:** AI may assist with explanations and drafts but cannot autonomously mutate money, access, prices, permissions, member status or clinical decisions.
+
+## 2.1 MEM-PKG-04 current implementation boundary
+
+The current feature branch contains only the Membership Policy registry/version foundation: OWNER-only access, organization/branch-scoped DRAFT records, descriptive-only versioned content, append-only version snapshots and central audit. Approval routing, separation-of-duties defaults, activation, policy evaluation, enforcement, feature toggles, analytics, AI and UI are not implemented by Slice 1. The rejected Evaluation & Decision Transparency and Policy Dependencies Management proposals remain excluded.
 
 ## 5. Evidence and verification levels
 

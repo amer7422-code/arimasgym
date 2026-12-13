@@ -1,6 +1,6 @@
 # API Contract Catalog — Current Main
 
-**Baseline used for source inspection:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline used for source inspection:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **OpenAPI:** [`docs/openapi.json`](./openapi.json) — OpenAPI 3.1.0  
 **Verification:** `npm run api:verify` compares every controller route, auth mode and permission decorator with the checked-in OpenAPI document. CI runs this check.  
 **Scope:** operational API for one organization with multiple branches. No tenant API and no `tenant_id`.
@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 72-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 76-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage
@@ -36,7 +36,7 @@ This is an implementation-derived operational API contract. Typed response schem
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **72 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **76 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -76,6 +76,10 @@ The checked-in OpenAPI inventory currently contains **72 operations and zero JSO
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
+| `GET` | `/membership-policies` | staff | membership.policy.manage (OWNER-only) | MembershipPolicyListQueryDto | 200 |
+| `POST` | `/membership-policies` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyDto | 201 |
+| `GET` | `/membership-policies/{id}` | staff | membership.policy.manage (OWNER-only) | — | 200 |
+| `POST` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyVersionDto | 201 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
@@ -248,6 +252,15 @@ High-volume list endpoints now share the response shape:
 10. Production OTP delivery is disabled until an approved provider adapter is configured; the presence of OTP endpoints does not mean SMS/WhatsApp delivery is live.
 11. `GET /reports/summary` groups membership revenue by `JournalEntry.currency` and collections by `Payment.currency`; `revenueByCurrency` and `collectionsByCurrency` are the authoritative currency-aware fields. Legacy scalar `revenue` and `collectionsNet` represent only the branch home currency. No FX conversion is performed.
 12. The report summary success response now references `ReportSummaryResponse` with typed branch rows, currency maps and a nullable consolidated total. CI validates the response schema reference and key currency fields. Other routes still use the broad success schema until migrated separately.
+
+## 9.1 Membership Policy registry contract
+
+- `membership.policy.manage` is a new fixed permission held only by OWNER; no custom roles or non-OWNER review access are introduced.
+- Organization-wide policies use `branchId = null`; branch-scoped policies require an existing branch and every read/write is checked against the authenticated staff scope.
+- `POST /membership-policies` creates a DRAFT policy and immutable version 1. `POST /membership-policies/{id}/versions` creates a new immutable version only when `expectedCurrentVersion` matches the current version.
+- Schema version 1 is descriptive-only: title, summary, Arabic/English text, terms clauses and tags. Unknown keys, executable expressions and unsupported clause types are rejected.
+- Policy versions cannot be updated or deleted at the database layer. Policy lifecycle enum values are reserved, but only DRAFT creation/versioning is exposed in this slice.
+- No policy evaluation, approval, activation, subscription-sale, entitlement, check-in or financial behavior is connected in this slice.
 
 ## 10. Source-of-truth files
 

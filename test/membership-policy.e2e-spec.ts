@@ -1,0 +1,118 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, resetDatabase, staffWithToken } from './helpers';
+
+describe('membership policy registry (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ownerToken: string;
+  let managerToken: string;
+  let branchId: string;
+
+  const api = () => request(app.getHttpServer());
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    const owner = await staffWithToken(app, prisma, '+249900000801', [{ role: 'OWNER' }]);
+    ownerToken = owner.token;
+    const branch = await api().post('/branches').set(auth(ownerToken)).send({ code: 'POL1', name: 'Policy Branch' }).expect(201);
+    branchId = branch.body.id;
+    managerToken = (await staffWithToken(app, prisma, '+249900000802', [{ role: 'BRANCH_MANAGER', branchId }])).token;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('creates an inert organization-wide draft and exposes its immutable version snapshot', async () => {
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'GENERAL_TERMS',
+      name: 'General Membership Terms',
+      kind: 'TERMS_AND_CONDITIONS',
+      definition: { title: 'Terms v1', localizedContent: { ar: 'الشروط', en: 'Terms' } },
+    }).expect(201);
+    expect(created.body.status).toBe('DRAFT');
+    expect(created.body.branchId).toBeNull();
+    expect(created.body.currentVersion).toBe(1);
+    expect(created.body.current.definition.title).toBe('Terms v1');
+
+    const listed = await api().get('/membership-policies').set(auth(ownerToken)).expect(200);
+    expect(listed.body.items.map((item: { code: string }) => item.code)).toContain('GENERAL_TERMS');
+
+    const detail = await api().get(`/membership-policies/${created.body.id}`).set(auth(ownerToken)).expect(200);
+    expect(detail.body.current.id).toBe(created.body.current.id);
+  });
+
+  it('enforces OWNER-only policy access and validates branch-scoped drafts', async () => {
+    await api().get('/membership-policies').set(auth(managerToken)).expect(403);
+    await api().post('/membership-policies').set(auth(managerToken)).send({
+      code: 'MANAGER_POLICY', name: 'Manager policy', kind: 'RESTRICTIONS', definition: { title: 'Limits' },
+    }).expect(403);
+
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'BRANCH_RULES', name: 'Branch Rules', kind: 'RESTRICTIONS', branchId,
+      definition: { title: 'Branch rules' },
+    }).expect(201);
+    expect(created.body.branchId).toBe(branchId);
+    await api().get(`/membership-policies/${created.body.id}`).set(auth(managerToken)).expect(403);
+  });
+
+  it('creates a new version with compare-and-swap and rejects stale revisions', async () => {
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'VERSIONED_POLICY', name: 'Versioned Policy', kind: 'ELIGIBILITY', definition: { title: 'Version 1' },
+    }).expect(201);
+
+    const next = await api().post(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      expectedCurrentVersion: 1, definition: { title: 'Version 2', summary: 'Revised draft' },
+    }).expect(201);
+    expect(next.body.currentVersion).toBe(2);
+    expect(next.body.current.definition.title).toBe('Version 2');
+
+    await api().post(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      expectedCurrentVersion: 1, definition: { title: 'Stale edit' },
+    }).expect(409);
+    const old = await prisma.membershipPolicyVersion.findUniqueOrThrow({
+      where: { policyId_version: { policyId: created.body.id, version: 1 } },
+    });
+    expect(old.definition).toMatchObject({ title: 'Version 1' });
+  });
+
+  it('rejects mutation or deletion of persisted policy version snapshots at database level', async () => {
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'IMMUTABLE_POLICY', name: 'Immutable Policy', kind: 'COMPLIANCE', definition: { title: 'Immutable' },
+    }).expect(201);
+    const versionId = created.body.current.id as string;
+    await expect(prisma.membershipPolicyVersion.update({
+      where: { id: versionId }, data: { definition: { title: 'tampered' } },
+    })).rejects.toThrow();
+    await expect(prisma.membershipPolicyVersion.delete({ where: { id: versionId } })).rejects.toThrow();
+    const persisted = await prisma.membershipPolicyVersion.findUniqueOrThrow({ where: { id: versionId } });
+    expect(persisted.definition).toMatchObject({ title: 'Immutable' });
+  });
+
+  it('audits policy creation and version changes without copying policy text into audit payloads', async () => {
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'AUDITED_POLICY', name: 'Audited Policy', kind: 'TERMS_AND_CONDITIONS',
+      definition: { title: 'Private policy body', localizedContent: { en: 'Do not duplicate this into audit.' } },
+    }).expect(201);
+    await api().post(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      expectedCurrentVersion: 1, definition: { title: 'Updated policy body' },
+    }).expect(201);
+    const events = await prisma.auditLog.findMany({
+      where: { entity: 'membership_policy', entityId: created.body.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(events.map((event) => event.action)).toEqual(['MEMBERSHIP_POLICY_CREATED', 'MEMBERSHIP_POLICY_VERSION_CREATED']);
+    expect(JSON.stringify(events)).not.toContain('Private policy body');
+  });
+
+  it('rejects unknown definition fields instead of storing arbitrary executable expressions', async () => {
+    await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'UNSAFE_POLICY', name: 'Unsafe Policy', kind: 'ELIGIBILITY',
+      definition: { title: 'Unsafe', expression: 'grantAccess()' },
+    }).expect(400);
+  });
+});

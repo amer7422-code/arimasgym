@@ -137,6 +137,26 @@ enum OutboxStatus {
   DEAD_LETTER
 }
 
+enum MembershipPolicyKind {
+  TERMS_AND_CONDITIONS
+  ELIGIBILITY
+  RESTRICTIONS
+  COMPLIANCE
+  EXCEPTIONS
+  CONFLICT_RESOLUTION
+}
+
+enum MembershipPolicyStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  SCHEDULED
+  ACTIVE
+  SUSPENDED
+  EXPIRED
+  ARCHIVED
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -164,6 +184,7 @@ model Branch {
   counters         BranchCounter[]
   invoices         Invoice[]
   planPrices       PlanBranchPrice[]
+  membershipPolicies MembershipPolicy[]
   openingHours     BranchOpeningHours[]
   closures         BranchClosure[]
 
@@ -233,6 +254,8 @@ model User {
   member           Member?
   auditLogs        AuditLog[]
   refreshTokens    RefreshToken[]
+  createdMembershipPolicies MembershipPolicy[] @relation("MembershipPolicyCreatedBy")
+  createdMembershipPolicyVersions MembershipPolicyVersion[] @relation("MembershipPolicyVersionCreatedBy")
 
   @@map("users")
 }
@@ -474,6 +497,45 @@ model SubscriptionFreeze {
 
   @@index([subscriptionId])
   @@map("subscription_freezes")
+}
+
+// Membership Policy owns policy identity and immutable draft-version snapshots.
+// A policy is inert in this foundation slice: no subscription/access evaluation occurs.
+model MembershipPolicy {
+  id            String                 @id @default(uuid()) @db.Uuid
+  code          String                 @unique @db.VarChar(64)
+  name          String                 @db.VarChar(120)
+  kind          MembershipPolicyKind
+  branchId      String?                @map("branch_id") @db.Uuid
+  status        MembershipPolicyStatus @default(DRAFT)
+  currentVersion Int                   @default(1) @map("current_version")
+  createdById   String                 @map("created_by_id") @db.Uuid
+  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch    Branch?                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  createdBy User                      @relation("MembershipPolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  versions  MembershipPolicyVersion[]
+
+  @@index([branchId, status, updatedAt])
+  @@map("membership_policies")
+}
+
+model MembershipPolicyVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  policyId     String   @map("policy_id") @db.Uuid
+  version      Int
+  schemaVersion Int     @map("schema_version")
+  definition   Json
+  createdById  String   @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  policy   MembershipPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  createdBy User            @relation("MembershipPolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@unique([policyId, version])
+  @@index([createdById, createdAt])
+  @@map("membership_policy_versions")
 }
 
 // ---------- Finance ----------

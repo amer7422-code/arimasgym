@@ -165,8 +165,8 @@ test('reception is embedded in the dashboard and its visibility preference is sa
 
   await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
   await page.getByRole('button', { name: 'تحريك العنصر لأسفل' }).first().click();
-  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => getComputedStyle(element).order)).toBe('1');
-  const reordered = await page.evaluate(() => JSON.parse(localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
+  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
+  const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
   expect(reordered.order).toEqual(['summary', 'reception', 'quick']);
   await page.getByLabel('الاستقبال والحضور').uncheck();
   await expect(page.locator('#dashboard-reception')).toHaveCount(0);

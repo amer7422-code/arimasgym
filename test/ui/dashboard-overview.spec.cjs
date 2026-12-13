@@ -85,6 +85,29 @@ test('dashboard overview uses the selected branch summary and exposes only permi
 
   await login(page);
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  const sidebar = page.getByRole('complementary');
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
+  const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
+  const groupTopBeforeHover = await clubGroup.evaluate((element) => element.getBoundingClientRect().top);
+  const headerHeightBeforeHover = await sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height);
+  await sidebar.hover();
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(288);
+  await expect(sidebar.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
+  await expect.poll(() => clubGroup.evaluate((element) => element.getBoundingClientRect().top)).toBe(groupTopBeforeHover);
+  await expect.poll(() => sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height)).toBe(headerHeightBeforeHover);
+
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(288);
+  await expect(sidebar.getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' })).toBeVisible();
+
+  await sidebar.hover();
+  await sidebar.getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' }).click();
+  await page.getByRole('main').hover();
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
+  await expect(sidebar.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
+  await expect(sidebar.locator('section.space-y-1 > button svg.h-5')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'ملخص اليوم' })).toBeVisible();
   await expect(page.getByText('12', { exact: true })).toBeVisible();
   await expect(page.getByText('2', { exact: true })).toBeVisible();
@@ -92,7 +115,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(page.getByText('4', { exact: true })).toBeVisible();
   await expect(page.getByText('1500.00 SDG')).toBeVisible();
   await expect(page.getByText('1200.00 SDG')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /العملاء المحتملون/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toBeVisible();
@@ -138,7 +161,7 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'تخصيص الداشبورد' })).toHaveCount(0);
   await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
-  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
+  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /التقارير والتحليلات/ })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
@@ -170,16 +193,33 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await expect(page.getByRole('heading', { name: /الاستقبال والحضور/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /الاستقبال وتسجيل الحضور/ }).first()).toBeVisible();
   await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
-  await page.getByRole('button', { name: 'تحريك العنصر لأسفل' }).first().click();
-  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
+  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'حركة الحضور' })).toBeVisible();
+  // Move the independent attendance-activity widget down; registration stays at the top.
+  await page.locator('#dashboard-attendance').getByRole('button', { name: 'تحريك العنصر لأسفل' }).click();
+  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('0');
+  await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('2');
+  const attendanceOrder = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
+  expect(attendanceOrder.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
   const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(reordered.order).toEqual(['summary', 'reception', 'quick']);
-  await page.getByLabel('الاستقبال والحضور').uncheck();
+  expect(reordered.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
+  await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
+  const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
+  await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();
+  await expect(quickActionGroup.getByLabel('التقارير والتحليلات')).toHaveCount(0);
+  await quickActionGroup.getByLabel('إدارة الأعضاء').uncheck();
+  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toHaveCount(0);
+  const quickActionsSaved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.quick-actions.v1.reception-custom-1'));
+  expect(quickActionsSaved).toContain('"members":false');
+  await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
+  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
+  await page.getByLabel('الاستقبال وتسجيل الحضور').uncheck();
   await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
   expect(saved).toContain('"reception":false');

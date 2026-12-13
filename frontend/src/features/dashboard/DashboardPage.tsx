@@ -22,25 +22,42 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type Destination = 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type QuickActionId = Destination;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
-type WidgetId = 'reception' | 'summary' | 'quick';
-const WIDGET_IDS: WidgetId[] = ['reception', 'summary', 'quick'];
+type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
+const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
+const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration'];
+
+function readQuickActionPreferences(userId: string | undefined): Record<QuickActionId, boolean> {
+  const defaults = Object.fromEntries(QUICK_ACTION_IDS.map((id) => [id, true])) as Record<QuickActionId, boolean>;
+  if (!userId) return defaults;
+  try {
+    const raw = localStorage.getItem(`arimas.dashboard.quick-actions.v1.${userId}`);
+    if (!raw) return defaults;
+    const saved = JSON.parse(raw) as Partial<Record<QuickActionId, unknown>>;
+    return Object.fromEntries(QUICK_ACTION_IDS.map((id) => [id, saved[id] !== false])) as Record<QuickActionId, boolean>;
+  } catch {
+    return defaults;
+  }
+}
 
 function readWidgetPreferences(userId: string | undefined) {
-  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, summary: true, quick: true } };
+  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, attendance: true, summary: true, quick: true } };
   if (!userId) return defaults;
   try {
     const raw = localStorage.getItem(`arimas.dashboard.widgets.v1.${userId}`);
     if (!raw) return defaults;
     const saved = JSON.parse(raw) as { order?: unknown; visible?: Partial<Record<WidgetId, unknown>> };
-    const order = Array.isArray(saved.order)
+    const savedOrder = Array.isArray(saved.order)
       ? [...new Set(saved.order.filter((id): id is WidgetId => WIDGET_IDS.includes(id as WidgetId)))]
       : [];
+    const order = ['reception' as const, ...savedOrder.filter((id) => id !== 'reception')];
     return {
       order: [...order, ...WIDGET_IDS.filter((id) => !order.includes(id))],
       visible: {
         reception: saved.visible?.reception !== false,
+        attendance: saved.visible?.attendance !== false,
         summary: saved.visible?.summary !== false,
         quick: saved.visible?.quick !== false,
       },
@@ -66,9 +83,11 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const initialPreferences = useRef(readWidgetPreferences(auth.user?.id));
   const [widgetOrder, setWidgetOrder] = useState<WidgetId[]>(initialPreferences.current.order);
   const [visibleWidgets, setVisibleWidgets] = useState<Record<WidgetId, boolean>>(initialPreferences.current.visible);
+  const [quickActionVisibility, setQuickActionVisibility] = useState<Record<QuickActionId, boolean>>(() => readQuickActionPreferences(auth.user?.id));
   const [customizeAllowed, setCustomizeAllowed] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [draggedWidget, setDraggedWidget] = useState<WidgetId | null>(null);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   const loadSummary = useCallback(async () => {
     if (!canViewReports || !branchId) {
@@ -111,8 +130,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     localStorage.setItem(`arimas.dashboard.widgets.v1.${auth.user.id}`, JSON.stringify({ order: widgetOrder, visible: visibleWidgets }));
   }, [auth.user?.id, widgetOrder, visibleWidgets]);
 
+  useEffect(() => {
+    if (!auth.user?.id) return;
+    localStorage.setItem(`arimas.dashboard.quick-actions.v1.${auth.user.id}`, JSON.stringify(quickActionVisibility));
+  }, [auth.user?.id, quickActionVisibility]);
+
   function moveWidget(id: WidgetId, target: WidgetId) {
-    if (id === target) return;
+    if (id === target || id === 'reception' || target === 'reception') return;
     setWidgetOrder((current) => {
       const sourceIndex = current.indexOf(id);
       const targetIndex = current.indexOf(target);
@@ -127,7 +151,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     const index = widgetOrder.indexOf(id);
     return (
       <div className="flex items-center gap-1">
-        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= 0} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
+        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= (id === 'reception' ? 0 : 1)} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'تحريك العنصر لأسفل' : 'Move widget down'} className="icon-button h-8 w-8" disabled={index < 0 || index >= widgetOrder.length - 1} onClick={() => { const target = widgetOrder[index + 1]; if (target) moveWidget(id, target); }} type="button"><ChevronDown className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'اسحب لتحريك العنصر' : 'Drag to move widget'} className="icon-button h-8 w-8 cursor-grab" draggable onDragStart={() => setDraggedWidget(id)} onDragEnd={() => setDraggedWidget(null)} type="button"><GripVertical className="h-4 w-4" /></button>
       </div>
@@ -161,7 +185,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     noPermission: isArabic ? 'مؤشرات الأداء غير متاحة لدورك. يمكنك استخدام الإجراءات المسموح بها أدناه.' : 'Performance indicators are not available for your role. Use the permitted actions below.',
     noData: isArabic ? 'لا توجد بيانات مسجلة لهذا اليوم.' : 'No activity has been recorded for today.',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
-    reception: isArabic ? 'الاستقبال والحضور' : 'Reception & attendance',
+    reception: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
+    attendance: isArabic ? 'حركة الحضور' : 'Attendance activity',
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
     cash: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
@@ -173,10 +198,12 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     customize: isArabic ? 'تخصيص الداشبورد' : 'Customize dashboard',
     reset: isArabic ? 'استعادة الافتراضي' : 'Reset layout',
     layoutHelp: isArabic ? 'اسحب مقبض التحريك أو استخدم أزرار الأسهم لتغيير الترتيب. يُحفظ التخصيص لهذا المستخدم على هذا المتصفح.' : 'Drag the handle or use arrow buttons to reorder. Layout is saved for this user in this browser.',
+    quickActionsTitle: isArabic ? 'تخصيص الإجراءات السريعة' : 'Customize quick actions',
+    quickActionsHelp: isArabic ? 'اختر الإجراءات التي تريد ظهورها. لا يمكن إظهار إجراء لا تسمح به صلاحيات حسابك.' : 'Choose which permitted actions to show. Actions outside your permissions cannot be enabled here.',
+    quickActionsReset: isArabic ? 'استعادة الإجراءات الافتراضية' : 'Reset quick actions',
   };
 
-  const actions: { id: Destination; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
-    { id: 'reception', label: t.reception, description: isArabic ? 'تسجيل الحضور ومراجعة قرارات الدخول' : 'Record attendance and review access decisions', icon: ScanLine, allowed: canCheckIn && visibleWidgets.reception },
+  const actions: { id: QuickActionId; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
     { id: 'members', label: t.membersAction, description: isArabic ? 'البحث في ملفات الأعضاء وإدارة الاشتراكات' : 'Find member profiles and manage memberships', icon: Users, allowed: auth.hasPermission('member.read') },
     { id: 'leads', label: t.leads, description: isArabic ? 'متابعة الاستفسارات وتحويل العملاء' : 'Follow up enquiries and convert leads', icon: Handshake, allowed: auth.hasPermission('lead.manage') },
     { id: 'cash', label: t.cash, description: isArabic ? 'جلسات الصندوق والمدفوعات والتحصيل' : 'Cash sessions, payments and collections', icon: Wallet, allowed: auth.hasPermission('cash.session') || auth.hasPermission('payment.collect') },
@@ -186,7 +213,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     { id: 'import', label: t.import, description: isArabic ? 'استيراد الأعضاء مع المعاينة والتحقق' : 'Import members with validation preview', icon: FileUp, allowed: auth.hasPermission('import.run') },
     { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: Building2, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') },
   ];
-  const visibleActions = actions.filter((action) => action.allowed);
+  const permittedActions = actions.filter((action) => action.allowed);
+  const visibleActions = permittedActions.filter((action) => quickActionVisibility[action.id] !== false);
   const totals = summary?.total;
   const branchRows = summary?.branches ?? [];
   const hasMetrics = Boolean(totals || branchRows.length);
@@ -209,15 +237,31 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 className="font-extrabold">{t.customize}</h2>
-            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
+            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, attendance: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
-            {WIDGET_IDS.filter((id) => id !== 'reception' || canCheckIn).map((id) => (
+            {WIDGET_IDS.filter((id) => (id !== 'reception' && id !== 'attendance') || canCheckIn).map((id) => (
               <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={id}>
                 <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} type="checkbox" />
-                {id === 'reception' ? t.reception : id === 'summary' ? t.today : t.quick}
+                {id === 'reception' ? t.reception : id === 'attendance' ? t.attendance : id === 'summary' ? t.today : t.quick}
               </label>
             ))}
+          </div>
+          <div className="mt-5 border-t border-slate-100 pt-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold">{t.quickActionsTitle}</h3>
+              <button className="text-sm font-bold text-slate-500" onClick={() => setQuickActionVisibility(Object.fromEntries(QUICK_ACTION_IDS.map((id) => [id, true])) as Record<QuickActionId, boolean>)} type="button">{t.quickActionsReset}</button>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">{t.quickActionsHelp}</p>
+            <fieldset aria-label={t.quickActionsTitle} className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {permittedActions.map((action) => (
+                <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={action.id}>
+                  <input checked={quickActionVisibility[action.id] !== false} onChange={(event) => setQuickActionVisibility((current) => ({ ...current, [action.id]: event.target.checked }))} type="checkbox" />
+                  {action.label}
+                </label>
+              ))}
+              {!permittedActions.length && <p className="text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة وفق صلاحيات حسابك.' : 'No actions are available under your permissions.'}</p>}
+            </fieldset>
           </div>
           <p className="mt-3 text-xs text-slate-500">{t.layoutHelp}</p>
         </section>
@@ -227,9 +271,19 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section {...widgetDropProps('reception')} className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5" id="dashboard-reception" style={{ order: widgetOrder.indexOf('reception') }}>
           <div className="mb-3 flex items-center justify-between gap-3 px-2">
             <h2 className="font-extrabold">{t.reception}</h2>
-            {customizeAllowed && widgetControls('reception')}
+
           </div>
-          <ReceptionPage key={branchId ?? 'no-branch'} isArabic={isArabic} />
+          <ReceptionPage key={`registration-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="registration" onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
+        </section>
+      )}
+
+      {canCheckIn && visibleWidgets.attendance && (
+        <section {...widgetDropProps('attendance')} className="scroll-mt-24" id="dashboard-attendance" style={{ order: widgetOrder.indexOf('attendance') }}>
+          <div className="mb-3 flex items-center justify-between gap-3">
+            <h2 className="text-lg font-extrabold text-slate-950">{t.attendance}</h2>
+            {customizeAllowed && widgetControls('attendance')}
+          </div>
+          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" refreshKey={attendanceRefreshKey} />
         </section>
       )}
 
@@ -269,7 +323,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {visibleActions.map((action) => {
               const Icon = action.icon;
-              return <button data-section={action.id} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" key={action.id} onClick={() => action.id === 'reception' ? document.getElementById('dashboard-reception')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button>;
+              return <button data-section={action.id} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" key={action.id} onClick={() => onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button>;
             })}
           </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
         </section>

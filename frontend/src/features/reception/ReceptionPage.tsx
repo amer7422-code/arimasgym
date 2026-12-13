@@ -34,9 +34,9 @@ type CheckInResponse = {
   subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
 };
 
-type Props = { isArabic: boolean };
+type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity'; refreshKey?: number; onCheckInRecorded?: () => void };
 
-export default function ReceptionPage({ isArabic }: Props) {
+export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0, onCheckInRecorded }: Props) {
   const { branchId, branches } = useAuth();
   const branch = branches.find((item) => item.id === branchId);
   const [input, setInput] = useState('');
@@ -54,7 +54,7 @@ export default function ReceptionPage({ isArabic }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   const text = {
-    title: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
+    title: mode === 'activity' ? (isArabic ? 'حركة الحضور' : 'Attendance activity') : (isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in'),
     description: isArabic ? 'امسح رمز العضو أو أدخل رقم العضوية. قرار السماح أو الرفض يصدر من الخادم.' : 'Scan a member QR or enter a membership number. The server makes the access decision.',
     identifier: isArabic ? 'رقم العضوية أو رمز QR' : 'Member number or QR token',
     submit: isArabic ? 'تسجيل الدخول' : 'Check in',
@@ -121,11 +121,11 @@ export default function ReceptionPage({ isArabic }: Props) {
   }, [branchId, isArabic, text.branchMissing]);
 
   useEffect(() => {
-    void loadToday(1);
+    if (mode !== 'registration') void loadToday(1);
     return () => {
       requestVersion.current += 1;
     };
-  }, [loadToday]);
+  }, [loadToday, mode, refreshKey]);
 
   async function submitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -149,7 +149,8 @@ export default function ReceptionPage({ isArabic }: Props) {
       if (!mounted.current || activeBranch.current !== submittedBranch) return;
       setResult(response);
       setInput('');
-      await loadToday(1);
+      if (mode !== 'registration') await loadToday(1);
+      else onCheckInRecorded?.();
       inputRef.current?.focus();
     } catch (error) {
       if (!mounted.current || activeBranch.current !== submittedBranch) return;
@@ -165,13 +166,16 @@ export default function ReceptionPage({ isArabic }: Props) {
   const pages = Math.max(1, Math.ceil(total / 50));
   return (
     <div className="space-y-6" dir={isArabic ? 'rtl' : 'ltr'}>
+      {mode !== 'activity' && (
       <header>
         <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{isArabic ? 'العمليات اليومية' : 'DAILY OPERATIONS'}</p>
         <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
         <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         {branch && <p className="mt-2 text-xs font-semibold text-slate-600">{branch.name} · {branch.code}</p>}
       </header>
+      )}
 
+      {mode !== 'activity' && (
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
         <div className="mb-5 flex items-center gap-3">
           <div className="grid h-11 w-11 place-items-center rounded-2xl bg-slate-100 text-slate-700"><ScanLine className="h-5 w-5" aria-hidden="true" /></div>
@@ -230,7 +234,9 @@ export default function ReceptionPage({ isArabic }: Props) {
           </div>
         )}
       </section>
+      )}
 
+      {mode !== 'registration' && (
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
           <div>
@@ -290,6 +296,7 @@ export default function ReceptionPage({ isArabic }: Props) {
           </footer>
         )}
       </section>
+      )}
     </div>
   );
 }

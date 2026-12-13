@@ -170,6 +170,6 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   expect(reordered.order).toEqual(['summary', 'reception', 'quick']);
   await page.getByLabel('الاستقبال والحضور').uncheck();
   await expect(page.locator('#dashboard-reception')).toHaveCount(0);
-  const saved = await page.evaluate(() => localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
+  const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
   expect(saved).toContain('"reception":false');
 });

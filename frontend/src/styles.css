@@ -179,3 +179,11 @@ select:focus-visible {
 [data-accent-mode="functional"][data-accent-section="cash"], [data-accent-mode="functional"][data-accent-section="invoices"] { --section-accent: #398a68; --section-accent-soft: #edf6f0; }
 [data-accent-mode="functional"][data-accent-section="reports"] { --section-accent: #986db4; --section-accent-soft: #f6eff9; }
 [data-accent-mode="functional"][data-accent-section="audit"], [data-accent-mode="functional"][data-accent-section="administration"], [data-accent-mode="functional"][data-accent-section="import"] { --section-accent: #718096; --section-accent-soft: #f0f3f6; }
+
+[data-accent-mode="functional"] button[data-section] .dashboard-action-icon { color: var(--item-accent, #4776c7); background: var(--item-accent-soft, #edf3fc); }
+[data-accent-mode="functional"] button[data-section="members"] { --item-accent: #259b91; --item-accent-soft: #eaf7f5; }
+[data-accent-mode="functional"] button[data-section="reception"] { --item-accent: #c98243; --item-accent-soft: #fbf2e9; }
+[data-accent-mode="functional"] button[data-section="leads"] { --item-accent: #8870bd; --item-accent-soft: #f2eff9; }
+[data-accent-mode="functional"] button[data-section="cash"], [data-accent-mode="functional"] button[data-section="invoices"] { --item-accent: #398a68; --item-accent-soft: #edf6f0; }
+[data-accent-mode="functional"] button[data-section="reports"] { --item-accent: #986db4; --item-accent-soft: #f6eff9; }
+[data-accent-mode="functional"] button[data-section="audit"], [data-accent-mode="functional"] button[data-section="administration"], [data-accent-mode="functional"] button[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }

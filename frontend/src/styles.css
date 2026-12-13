@@ -194,3 +194,21 @@ select:focus-visible {
 [data-accent-mode="functional"] main .lucide:not([class*="animate-spin"]):not([class*="text-blue-"]):not([class*="text-sky-"]):not([class*="text-cyan-"]):not([class*="text-indigo-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-fuchsia-"]):not([class*="text-pink-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-orange-"]):not([class*="text-amber-"]):not([class*="text-yellow-"]):not([class*="text-lime-"]):not([class*="text-green-"]):not([class*="text-emerald-"]):not([class*="text-teal-"]) {
   color: var(--section-accent, #4776c7);
 }
+
+
+/* Keep status semantics inherited from their alert/result containers. */
+[data-accent-mode="functional"] main :is(
+  [class*="text-blue-"], [class*="text-sky-"], [class*="text-cyan-"],
+  [class*="text-indigo-"], [class*="text-violet-"], [class*="text-purple-"],
+  [class*="text-fuchsia-"], [class*="text-pink-"], [class*="text-rose-"],
+  [class*="text-red-"], [class*="text-orange-"], [class*="text-amber-"],
+  [class*="text-yellow-"], [class*="text-lime-"], [class*="text-green-"],
+  [class*="text-emerald-"], [class*="text-teal-"]
+) .lucide {
+  color: inherit !important;
+}
+
+/* Dashboard shortcuts retain the distinct accent assigned to each destination. */
+[data-accent-mode="functional"] main .dashboard-action-icon .lucide {
+  color: inherit !important;
+}

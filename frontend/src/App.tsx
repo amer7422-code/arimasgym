@@ -454,11 +454,9 @@ function DashboardShell() {
 
 
   function toggleSidebarPin() {
-    setSidebarPinned((current) => {
-      const next = !current;
-      localStorage.setItem(sidebarPinKey, String(next));
-      return next;
-    });
+    const next = !sidebarPinned;
+    setSidebarPinned(next);
+    localStorage.setItem(sidebarPinKey, String(next));
   }
 
   function changeAccentMode(mode: 'current' | 'functional') {

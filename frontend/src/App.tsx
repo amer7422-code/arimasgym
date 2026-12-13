@@ -470,6 +470,7 @@ function DashboardShell() {
   function changeAccentMode(mode: 'current' | 'functional') {
     setAccentMode(mode);
     localStorage.setItem(accentModeStorageKey, mode);
+    setAppearanceOpen(false);
   }
 
   function changeLocale() {

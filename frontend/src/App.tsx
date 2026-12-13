@@ -316,7 +316,8 @@ function DashboardShell() {
   const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
+  const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const sidebarCollapsed = !sidebarExpanded;
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
@@ -451,11 +452,7 @@ function DashboardShell() {
 
 
   function toggleSidebar() {
-    setSidebarCollapsed((current) => {
-      const next = !current;
-      localStorage.setItem('arimas.sidebar-collapsed', String(next));
-      return next;
-    });
+    setSidebarExpanded((current) => !current);
   }
 
   function changeAccentMode(mode: 'current' | 'functional') {
@@ -494,9 +491,26 @@ function DashboardShell() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
-      <aside className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-[width,transform] duration-200 lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-20 lg:px-3' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}>
+      <aside
+        className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-[width,transform] duration-200 lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-20 lg:px-3' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
+        onMouseEnter={() => setSidebarExpanded(true)}
+        onMouseLeave={() => setSidebarExpanded(false)}
+        onFocusCapture={() => setSidebarExpanded(true)}
+        onBlurCapture={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSidebarExpanded(false);
+        }}
+        onPointerDown={(event) => {
+          if (event.pointerType === 'touch' && sidebarCollapsed) {
+            event.preventDefault();
+            setSidebarExpanded(true);
+          }
+        }}
+        onPointerLeave={(event) => {
+          if (event.pointerType !== 'touch') setSidebarExpanded(false);
+        }}
+      >
         <div className={`flex items-center ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
-          <Brand compact={sidebarCollapsed} />
+          <Brand compact={sidebarCollapsed && !mobileNavigationOpen} />
           <div className={`flex items-center ${sidebarCollapsed ? 'flex-col' : 'gap-1'}`}>
             <button aria-label={isArabic ? (sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية') : (sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar')} aria-pressed={sidebarCollapsed} className="icon-button hidden lg:inline-flex" onClick={toggleSidebar} title={isArabic ? (sidebarCollapsed ? 'توسيع القائمة الجانبية' : 'طي القائمة الجانبية') : (sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar')} type="button">
               {sidebarCollapsed ? <PanelLeftOpen className="h-5 w-5" aria-hidden="true" /> : <PanelLeftClose className="h-5 w-5" aria-hidden="true" />}
@@ -512,7 +526,6 @@ function DashboardShell() {
               <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
             </button>
             {visibleNavigationGroups.map((group) => {
-              const GroupIcon = group.items[0]?.icon;
               return (
               <section className="space-y-1" key={group.id}>
                 <button
@@ -525,10 +538,9 @@ function DashboardShell() {
                   type="button"
                 >
                   <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{group.label}</span>
-                  {GroupIcon && <GroupIcon className={`hidden h-5 w-5 shrink-0 ${sidebarCollapsed ? 'lg:block' : ''}`} aria-hidden="true" />}
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${sidebarCollapsed ? 'lg:hidden' : ''} ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
-                <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
+                <div className="space-y-1 ps-2" hidden={!sidebarCollapsed && !expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (

@@ -159,3 +159,23 @@ select:focus-visible {
     padding: 6px !important;
   }
 }
+
+/* Optional, user-local functional accent palette. Neutral styling remains the default. */
+[data-accent-mode="functional"] { --section-accent: #4776c7; --section-accent-soft: #edf3fc; }
+[data-accent-mode="functional"] .workspace-title::before { display: inline-block; width: .48rem; height: .48rem; margin-inline-end: .55rem; border-radius: 9999px; background: var(--section-accent); content: ""; vertical-align: .08em; }
+[data-accent-mode="functional"] .nav-item .nav-section-icon { color: var(--item-accent, var(--section-accent)); }
+[data-accent-mode="functional"] .nav-item[aria-current="page"] { background: var(--item-accent-soft, var(--section-accent-soft)); }
+[data-accent-mode="functional"] .nav-item[data-section="home"] { --item-accent: #4776c7; --item-accent-soft: #edf3fc; }
+[data-accent-mode="functional"] .nav-item[data-section="members"] { --item-accent: #259b91; --item-accent-soft: #eaf7f5; }
+[data-accent-mode="functional"] .nav-item[data-section="subscriptions"], [data-accent-mode="functional"] .nav-item[data-section="plans"], [data-accent-mode="functional"] .nav-item[data-section="leads"], [data-accent-mode="functional"] .nav-item[data-section="policies"] { --item-accent: #8870bd; --item-accent-soft: #f2eff9; }
+[data-accent-mode="functional"] .nav-item[data-section="reception"] { --item-accent: #c98243; --item-accent-soft: #fbf2e9; }
+[data-accent-mode="functional"] .nav-item[data-section="cash"], [data-accent-mode="functional"] .nav-item[data-section="invoices"] { --item-accent: #398a68; --item-accent-soft: #edf6f0; }
+[data-accent-mode="functional"] .nav-item[data-section="reports"] { --item-accent: #986db4; --item-accent-soft: #f6eff9; }
+[data-accent-mode="functional"] .nav-item[data-section="audit"], [data-accent-mode="functional"] .nav-item[data-section="administration"], [data-accent-mode="functional"] .nav-item[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }
+[data-accent-mode="functional"][data-accent-section="home"] { --section-accent: #4776c7; --section-accent-soft: #edf3fc; }
+[data-accent-mode="functional"][data-accent-section="members"] { --section-accent: #259b91; --section-accent-soft: #eaf7f5; }
+[data-accent-mode="functional"][data-accent-section="subscriptions"], [data-accent-mode="functional"][data-accent-section="plans"], [data-accent-mode="functional"][data-accent-section="leads"], [data-accent-mode="functional"][data-accent-section="policies"] { --section-accent: #8870bd; --section-accent-soft: #f2eff9; }
+[data-accent-mode="functional"][data-accent-section="reception"] { --section-accent: #c98243; --section-accent-soft: #fbf2e9; }
+[data-accent-mode="functional"][data-accent-section="cash"], [data-accent-mode="functional"][data-accent-section="invoices"] { --section-accent: #398a68; --section-accent-soft: #edf6f0; }
+[data-accent-mode="functional"][data-accent-section="reports"] { --section-accent: #986db4; --section-accent-soft: #f6eff9; }
+[data-accent-mode="functional"][data-accent-section="audit"], [data-accent-mode="functional"][data-accent-section="administration"], [data-accent-mode="functional"][data-accent-section="import"] { --section-accent: #718096; --section-accent-soft: #f0f3f6; }

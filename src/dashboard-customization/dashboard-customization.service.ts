@@ -53,6 +53,7 @@ export class DashboardCustomizationService {
       throw new BadRequestException('Unknown staff role');
     }
     if (dto.subjectType === 'USER') {
+      if (!/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(key)) throw new BadRequestException('Invalid staff user id');
       const user = await this.prisma.user.findUnique({ where: { id: key }, select: { id: true, fullName: true, phone: true } });
       if (!user) throw new NotFoundException('Staff member not found');
       const hasAssignments = await this.prisma.staffAssignment.count({ where: { userId: key } });
@@ -80,7 +81,7 @@ export class DashboardCustomizationService {
     if (subjectType !== 'ROLE' && subjectType !== 'USER') throw new BadRequestException('Unknown subject type');
     const key = subjectKey.trim();
     if (subjectType === 'ROLE' && !ROLES.includes(key as StaffRole)) throw new BadRequestException('Unknown staff role');
-    if (subjectType === 'USER' && !/^[0-9a-fA-F-]{36}$/.test(key)) throw new BadRequestException('Invalid staff user id');
+    if (subjectType === 'USER' && !/^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/.test(key)) throw new BadRequestException('Invalid staff user id');
     await this.prisma.$transaction(async (tx) => {
       const deleted = await tx.dashboardCustomizationAccessSetting.deleteMany({
         where: { subjectType, subjectKey: key },

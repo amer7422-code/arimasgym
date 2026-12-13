@@ -159,4 +159,29 @@ describe('membership policy registry (e2e)', () => {
       definition: { title: 'Unsafe', expression: 'grantAccess()' },
     }).expect(400);
   });
+
+  it('stores independent organization and branch capability settings with immutable versions and atomic audit', async () => {
+    const created=await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(200);
+    expect(created.body.effectiveState).toBe('NOT_IMPLEMENTED');
+    const branch=await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'BRANCH',branchId,expectedVersion:0,enabled:false,config:{mode:'PARALLEL'}}).expect(200);
+    expect(branch.body.effectiveState).toBe('DISABLED');
+    expect((await api().get('/membership-policies/capabilities/approval.routing').query({scopeType:'ORGANIZATION'}).set(auth(ownerToken)).expect(200)).body.config.mode).toBe('SEQUENTIAL');
+    expect((await api().get('/membership-policies/capabilities/approval.routing').query({scopeType:'BRANCH',branchId}).set(auth(ownerToken)).expect(200)).body.config.mode).toBe('PARALLEL');
+    const events=await prisma.auditLog.findMany({where:{entity:'membership_policy_capability_setting',entityId:created.body.id}});
+    expect(events).toHaveLength(1);expect(JSON.stringify(events)).not.toContain('SEQUENTIAL');
+  });
+  it('enforces OWNER-only access, branch scope, strict config validation, CAS and immutable history', async () => {
+    await api().get('/membership-policies/capabilities').query({scopeType:'ORGANIZATION'}).set(auth(managerToken)).expect(403);
+    await api().put('/membership-policies/capabilities/approval.routing').set(auth(managerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(403);
+    await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'BRANCH',branchId:'00000000-0000-4000-8000-000000000099',expectedVersion:0,enabled:true,config:{mode:'SEQUENTIAL'}}).expect(403);
+    await api().put('/membership-policies/capabilities/approval.routing').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{mode:'UNKNOWN'}}).expect(400);
+    const created=await api().put('/membership-policies/capabilities/approval.quorum').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:0,enabled:true,config:{requiredApproverCount:2}}).expect(200);
+    const updated=await api().put('/membership-policies/capabilities/approval.quorum').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:1,enabled:false,config:{requiredApproverCount:3}}).expect(200);
+    expect(updated.body.currentVersion).toBe(2);
+    await api().put('/membership-policies/capabilities/approval.quorum').set(auth(ownerToken)).send({scopeType:'ORGANIZATION',expectedVersion:1,enabled:true,config:{requiredApproverCount:4}}).expect(409);
+    const first=await prisma.membershipPolicyCapabilitySettingVersion.findUniqueOrThrow({where:{settingId_version:{settingId:created.body.id,version:1}}});
+    await expect(prisma.membershipPolicyCapabilitySettingVersion.update({where:{id:first.id},data:{enabled:false}})).rejects.toThrow();
+    await expect(prisma.membershipPolicyCapabilitySettingVersion.delete({where:{id:first.id}})).rejects.toThrow();
+  });
+
 });

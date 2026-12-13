@@ -26,6 +26,8 @@ import { PlansController, SubscriptionsController } from './subscriptions/subscr
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { MembershipPoliciesController } from './membership-policies/membership-policies.controller';
 import { MembershipPoliciesService } from './membership-policies/membership-policies.service';
+import { MembershipPolicyCapabilitiesController } from './membership-policies/membership-policy-capabilities.controller';
+import { MembershipPolicyCapabilitiesService } from './membership-policies/membership-policy-capabilities.service';
 
 // Module boundaries: each module owns its tables and is the only writer to them.
 // The journal is written only through LedgerService (FinanceModule).
@@ -60,8 +62,8 @@ export class MembersModule {}
 export class SubscriptionsModule {}
 
 @Module({
-  controllers: [MembershipPoliciesController],
-  providers: [MembershipPoliciesService],
+  controllers: [MembershipPoliciesController, MembershipPolicyCapabilitiesController],
+  providers: [MembershipPoliciesService, MembershipPolicyCapabilitiesService],
 })
 export class MembershipPoliciesModule {}
 

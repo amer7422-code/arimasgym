@@ -157,6 +157,11 @@ enum MembershipPolicyStatus {
   ARCHIVED
 }
 
+enum MembershipPolicyCapabilityScopeType {
+  ORGANIZATION
+  BRANCH
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -185,6 +190,7 @@ model Branch {
   invoices         Invoice[]
   planPrices       PlanBranchPrice[]
   membershipPolicies MembershipPolicy[]
+  membershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[]
   openingHours     BranchOpeningHours[]
   closures         BranchClosure[]
 
@@ -256,6 +262,9 @@ model User {
   refreshTokens    RefreshToken[]
   createdMembershipPolicies MembershipPolicy[] @relation("MembershipPolicyCreatedBy")
   createdMembershipPolicyVersions MembershipPolicyVersion[] @relation("MembershipPolicyVersionCreatedBy")
+  createdMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingCreatedBy")
+  updatedMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingUpdatedBy")
+  membershipPolicyCapabilitySettingVersions MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
 }
@@ -536,6 +545,45 @@ model MembershipPolicyVersion {
   @@unique([policyId, version])
   @@index([createdById, createdAt])
   @@map("membership_policy_versions")
+}
+
+model MembershipPolicyCapabilitySetting {
+  id             String                              @id @default(uuid()) @db.Uuid
+  capabilityKey  String                              @map("capability_key") @db.VarChar(120)
+  scopeType      MembershipPolicyCapabilityScopeType @map("scope_type")
+  scopeKey       String                              @map("scope_key") @db.VarChar(64)
+  branchId       String?                             @map("branch_id") @db.Uuid
+  enabled        Boolean                             @default(false)
+  schemaVersion  Int                                 @map("schema_version")
+  config         Json
+  currentVersion Int                                 @default(1) @map("current_version")
+  createdById    String                              @map("created_by_id") @db.Uuid
+  updatedById    String                              @map("updated_by_id") @db.Uuid
+  createdAt      DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
+  branch    Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  createdBy User @relation("MembershipPolicyCapabilitySettingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy User @relation("MembershipPolicyCapabilitySettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  versions MembershipPolicyCapabilitySettingVersion[]
+  @@unique([capabilityKey, scopeKey])
+  @@index([scopeType, branchId])
+  @@index([updatedAt])
+  @@map("membership_policy_capability_settings")
+}
+model MembershipPolicyCapabilitySettingVersion {
+  id String @id @default(uuid()) @db.Uuid
+  settingId String @map("setting_id") @db.Uuid
+  version Int
+  enabled Boolean
+  schemaVersion Int @map("schema_version")
+  config Json
+  changedById String @map("changed_by_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  setting MembershipPolicyCapabilitySetting @relation(fields: [settingId], references: [id], onDelete: Restrict)
+  changedBy User @relation("MembershipPolicyCapabilitySettingVersionChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+  @@unique([settingId, version])
+  @@index([changedById, createdAt])
+  @@map("membership_policy_capability_setting_versions")
 }
 
 // ---------- Finance ----------

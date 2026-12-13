@@ -7,8 +7,8 @@
 ## Configuration contract status
 
 - **PASS — product contract approved:** §7 of the canonical feature spec now defines independent capability keys, OWNER-only configuration, typed/versioned validation, configured versus effective state, dependency blocking, scope rules, audit atomicity, safe failure and the technical approval boundary.
-- **NOT IMPLEMENTED:** no capability-settings table/model, API, UI controls, generic feature-flag service or runtime activation logic is claimed by this documentation update.
-- **NEXT DESIGN STEP:** prepare a technical persistence/API proposal against current `main` and the existing Prisma/AuditService contracts. Do not create or apply a migration until the owner separately approves the exact schema change.
+- **IMPLEMENTED ON FEATURE BRANCH:** Membership Policy-specific settings models, typed allow-listed catalog, OWNER-only API, explicit organization/branch scopes, immutable setting versions, compare-and-swap updates and atomic AuditService records.
+- **NOT IMPLEMENTED:** no settings UI, generic feature-flag service, approval/scheduling workflow, or runtime activation of the eight catalogued capabilities. Their effective state remains NOT_IMPLEMENTED when enabled.
 
 ## Gate status
 
@@ -105,3 +105,8 @@ All other eight recommendation areas are approved as recorded in spec §8. Slice
 ## Non-goals for this slice
 
 No UI placeholders, no fake dashboard metrics, no generic feature-flag platform, no autonomous AI actions, no duplicate audit/notification/backup/monitoring services, no LedgerService changes and no production activation.
+
+
+## Capability settings implementation slice
+
+Eight Membership Policy capability keys cover SoD, approval routing, quorum, delegation duration, escalation, scheduling timezone source, pause/resume and overlap strategy. Each has typed/versioned strict config validation and explicit organization or branch scope with no inheritance. OWNER-only GET catalog, GET one, PUT setting and GET immutable history endpoints use expectedVersion=0 for creation and compare-and-swap for updates. Settings, immutable version snapshots and central AuditService events are atomic; audit excludes config values. All eight capabilities remain not implemented, so enabled settings return NOT_IMPLEMENTED and cannot activate workflows. Tests cover OWNER denial, branch denial, invalid config, stale versions, scope separation, audit minimization and immutable history. No UI, production migration, merge or deployment is included.

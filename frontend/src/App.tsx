@@ -5,6 +5,7 @@ import {
   ChevronDown,
   PanelLeftClose,
   PanelLeftOpen,
+  Palette,
   FileText,
   FileUp,
   ArrowLeft,
@@ -43,6 +44,8 @@ import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
+import { persistAccentMode, readAccentMode } from './shared/accentPreference';
+import AccentModeSelector from './shared/AccentModeSelector';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'policies';
 type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system';
@@ -312,6 +315,8 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
+  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
+  const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
@@ -463,6 +468,12 @@ function DashboardShell() {
     });
   }
 
+  function changeAccentMode(mode: 'current' | 'functional') {
+    setAccentMode(mode);
+    persistAccentMode(auth.user?.id, mode, localStorage);
+    setAppearanceOpen(false);
+  }
+
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
@@ -491,7 +502,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-[width,transform] duration-200 lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-20 lg:px-3' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}>
         <div className={`flex items-center ${sidebarCollapsed ? 'flex-col gap-2' : 'justify-between'}`}>
@@ -506,8 +517,8 @@ function DashboardShell() {
         <div className={`mt-8 min-h-0 flex-1 overflow-y-auto ${sidebarCollapsed ? 'lg:mt-5' : ''}`}>
           <p className={`px-3 text-xs font-bold text-slate-400 ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
           <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-3">
-            <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
-              <LayoutDashboard className="h-5 w-5 shrink-0" aria-hidden="true" />
+            <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
+              <LayoutDashboard className="nav-section-icon h-5 w-5 shrink-0" aria-hidden="true" />
               <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
             </button>
             {visibleNavigationGroups.map((group) => {
@@ -534,13 +545,13 @@ function DashboardShell() {
                       <button
                         aria-current={activeSection === item.id ? 'page' : undefined}
                         aria-label={item.label}
-                        className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === item.id ? 'nav-item-active' : ''}`}
+                        className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === item.id ? 'nav-item-active' : ''}`} data-section={item.id}
                         key={item.id}
                         onClick={() => navigate(item.id)}
                         title={sidebarCollapsed ? item.label : undefined}
                         type="button"
                       >
-                        <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                        <Icon className="nav-section-icon h-5 w-5 shrink-0" aria-hidden="true" />
                         <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{item.label}</span>
                       </button>
                     );
@@ -562,7 +573,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'خطط الاشتراك والأسعار' : 'Plans & pricing') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
+              <p className="workspace-title truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'خطط الاشتراك والأسعار' : 'Plans & pricing') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -577,6 +588,13 @@ function DashboardShell() {
               </label>
             )}
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
+            <div className="relative">
+              <button aria-label={isArabic ? 'إعدادات مظهر الألوان' : 'Color appearance settings'} aria-expanded={appearanceOpen} className="icon-button" onClick={() => setAppearanceOpen((open) => !open)} title={isArabic ? 'مظهر الألوان' : 'Color appearance'} type="button"><Palette className="h-5 w-5" aria-hidden="true" /></button>
+              {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+                <p className="px-2 pb-2 text-xs font-bold text-slate-500">{isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'}</p>
+                <AccentModeSelector isArabic={isArabic} mode={accentMode} onChange={changeAccentMode} />
+              </div>}
+            </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
             <button className="icon-button" onClick={auth.logout} title={isArabic ? 'تسجيل الخروج' : 'Log out'} type="button"><LogOut className="h-5 w-5" /><span className="sr-only">{isArabic ? 'تسجيل الخروج' : 'Log out'}</span></button>
           </div>

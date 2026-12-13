@@ -120,12 +120,12 @@ The following decisions remain unresolved and must be handled in the relevant fe
 4. **Resolved — supported barcode symbologies and approved normalization:** EAN-13, UPC-A, Code 128 and QR Code are approved. Remove surrounding input whitespace; preserve leading zeros for EAN-13/UPC-A; preserve Code 128 case; preserve QR Code payload content without semantic transformation; validate according to the selected symbology. The exact QR scanner/input-boundary treatment of whitespace must be specified so payload data is not accidentally altered.
 5. **Resolved — barcode retirement/reuse:** when unlinked from a product, retain the barcode record as retired/inactive history; never physically delete it and never automatically reuse it. Reuse requires a specifically authorized action with a recorded reason, actor and timestamp. Active assignments must remain unique within a branch; retired history is retained without blocking an explicitly authorized later reuse.
 6. Optional internal barcode generation format remains unresolved.
-5. Product-code format, allocation policy and whether codes are owner-entered or system-generated.
-6. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.
-7. Product lifecycle states and which transitions are permitted.
-8. Branch-price currency, effective dates, fallback behavior and who may change a branch price.
-9. The role/permission matrix for product creation, category management, barcode operations, unit configuration and price changes.
-10. Whether label layout/printing is part of the initial catalog release or a later optional capability.
+7. Product-code format, allocation policy and whether codes are owner-entered or system-generated.
+8. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.
+9. Product lifecycle states and which transitions are permitted.
+10. Branch-price currency, effective dates, fallback behavior and who may change a branch price.
+11. The role/permission matrix for product creation, category management, barcode operations, unit configuration and price changes.
+12. Whether label layout/printing is part of the initial catalog release or a later optional capability.
 
 No default is to be invented for unresolved decisions. A design proposal may be submitted for owner approval before implementation.
 

@@ -1,10 +1,10 @@
 # ARIMAS GYM — Domain Relationship Map
 
 **Document ID:** DOC-003  
-**Baseline:** `main @ 42267311d232f35e338c13bfbe625a967edcf389`  
+**Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Depends on:** DOC-002 Master Feature Catalog  
 **Scope:** Current operational code and database model only, with future domains clearly separated  
-**Last reviewed:** 2026-12-07
+**Last reviewed:** 2026-12-13
 
 > This is a source-aligned ownership and dependency map, not a claim that every planned domain already exists. Current model names are taken from `prisma/schema.prisma`; module ownership is taken from `src/domain.modules.ts`. SQL-only constraints and triggers remain defined in migrations.
 
@@ -25,6 +25,7 @@
 | OrgModule | BranchesController, StaffController | OrgService | Branches, staff assignments, branch activation and staff administration | AuthModule |
 | MembersModule | MembersController, LeadsController | MembersService, LeadsService | Member profile, home branch, CRM leads and follow-ups | FinanceModule for shared financial services |
 | SubscriptionsModule | PlansController, SubscriptionsController | SubscriptionsService | Plans, plan-to-branch eligibility, subscription sale/renewal/freeze/unfreeze/cancel lifecycle | FinanceModule; entitlement/access contracts |
+| MembershipPoliciesModule | MembershipPoliciesController | MembershipPoliciesService | Policy registry, draft identity/scope, immutable descriptive version snapshots | Auth permission/scope primitives; central AuditService; Branch relation |
 | FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController | LedgerService, FinanceService, InvoicesService | Cash sessions, payments/refunds, invoice documents, credit notes, payment allocations and journal posting | Prisma; exported LedgerService and InvoicesService |
 | AttendanceModule | AttendanceController | AttendanceService | Manual/QR check-in, access decisions, QR nonce/replay validation | FinanceModule for balance-related decision context |
 | MemberAppModule | MemberAppController | MemberAppService, OTP sender adapter | Member OTP authentication, profile, QR and visit API | AuthModule, FinanceModule, AttendanceModule; OTP_SENDER provider |
@@ -54,6 +55,11 @@ flowchart TD
   Plan --> Subscription
   Branch --> Subscription
   Subscription --> SubscriptionFreeze[SubscriptionFreeze]
+
+  Branch --> MembershipPolicy[MembershipPolicy]
+  User --> MembershipPolicy[created by]
+  MembershipPolicy --> MembershipPolicyVersion[MembershipPolicyVersion]
+  User --> MembershipPolicyVersion[version author]
 
   Member --> Payment[Payment]
   Branch --> Payment
@@ -99,6 +105,8 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | PlanBranch | Membership Products | Branch eligibility relation for a Plan |
 | Subscription | Membership | Member's purchased plan, sold-at branch, period, state and remaining sessions |
 | SubscriptionFreeze | Membership | Freeze interval/reason history for a Subscription |
+| MembershipPolicy | Membership Policy | Policy identity, kind, organization/branch scope, lifecycle status and current version pointer |
+| MembershipPolicyVersion | Membership Policy | Immutable descriptive JSON snapshot, schema version, author and version number |
 | LedgerAccount | Finance | Chart-of-accounts identity and account type |
 | JournalEntry | Finance | Immutable posted journal header, branch, currency and source |
 | JournalLine | Finance | Debit/credit lines, account and optional member reference |
@@ -125,6 +133,7 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 8. **Imports → canonical domain paths:** import validates and delegates to existing domain services; it must not bypass validation, audit or ledger rules.
 9. **Audit → cross-cutting evidence:** sensitive services write audit within the same transaction as the business mutation; audit does not own or mutate business entities.
 10. **Infrastructure → domain-neutral helpers:** pagination, dates, money, idempotency and request context must not own business state.
+11. **Membership Policy → Identity / Organization / Audit:** policy registry uses the existing staff permission and branch-scope context, references Branch, and writes through central AuditService. It does not write Subscriptions, Members, Entitlements, Attendance or Finance tables. The Slice 1 registry is inert and descriptive-only.
 
 ## 6. Financial and access invariants across domains
 

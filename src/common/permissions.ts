@@ -9,6 +9,7 @@ export const PERMISSIONS = [
   'member.write',
   'lead.manage',
   'plan.manage',
+  'membership.policy.manage',
   'subscription.sell',
   'subscription.freeze',
   'subscription.cancel',

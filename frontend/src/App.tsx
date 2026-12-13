@@ -516,7 +516,7 @@ function DashboardShell() {
         <div className={`mt-8 min-h-0 flex-1 overflow-y-auto ${sidebarCollapsed ? 'lg:mt-5' : ''}`}>
           <p className={`px-3 text-xs font-bold text-slate-400 ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
           <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-3">
-            <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home') title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
+            <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
               <LayoutDashboard className="nav-section-icon h-5 w-5 shrink-0" aria-hidden="true" />
               <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
             </button>

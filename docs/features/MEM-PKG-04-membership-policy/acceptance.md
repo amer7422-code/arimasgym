@@ -48,6 +48,18 @@ The owner's instruction on 2026-12-13 is controlling: any product decision not y
 
 See canonical spec §8.4 for the full option-by-option behavior.
 
+## Structured Terms & Conditions draft editor — implemented on the feature branch
+
+The OWNER workspace now exposes structured clause editing for `TERMS_AND_CONDITIONS` drafts and their next immutable draft versions:
+
+- Add and remove clauses; each clause has a stable unique key, title and body.
+- Clause acknowledgement is a three-state owner-authored value: unset, required, or not required. Unset remains unset; no acknowledgement behavior is inferred.
+- New-version editing starts from a copy of the current version's content and clauses, so an owner can make a focused revision without silently dropping prior clauses. Saving still creates a new immutable version.
+- Clause editing is hidden for policy kinds other than `TERMS_AND_CONDITIONS`.
+- Existing server-side allow-list validation remains authoritative for field lengths, key format/uniqueness, clause count and policy kind. The UI is not an authorization boundary.
+- This is draft content management only. It does not collect member consent, require an acknowledgement during sale/check-in, issue legal advice, publish terms, or change any existing/new subscription.
+- Frontend component coverage verifies clause rendering and preservation of acknowledgement configuration in the next-version editor. Exact-head CI is required before claiming verification.
+
 ## Verification evidence
 
 - Backend registry implementation CI: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639), exact head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, success (28/28 steps).

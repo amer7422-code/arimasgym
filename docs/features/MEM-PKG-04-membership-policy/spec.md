@@ -93,7 +93,7 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 - New optional behavior remains disabled until configured.
 - Do not alter subscription eligibility, entitlements, check-in or access outcomes in this slice.
 
-**Implementation recorded on the feature branch:** OWNER-only registry API and React workspace, organization/branch-scoped drafts, schema-v1 descriptive JSON validation, immutable version snapshots, compare-and-swap version creation, central AuditService events, and database-level version immutability. This is registry/version foundation only; approval, activation, evaluation and feature toggles are not implemented.
+**Implementation recorded on the feature branch:** OWNER-only registry API and React workspace, organization/branch-scoped drafts, schema-v1 descriptive JSON validation, immutable version snapshots and history retrieval, compare-and-swap version creation, central AuditService events, and database-level version immutability. This is registry/version foundation only; approval, activation, evaluation and feature toggles are not implemented.
 
 ### Slice 2 — Lifecycle and approvals
 - Implement Draft, Under Review, Approved, Scheduled, Active, Suspended, Expired and Archived transitions.

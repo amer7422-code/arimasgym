@@ -4,6 +4,12 @@
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
 **Current disposition:** Slice 1 registry/version foundation and the structured Terms & Conditions draft editor are implemented on the feature branch. The owner has directed that every unresolved product decision remain optional/configurable; the controlling rule is recorded in spec §8.4. The latest exact code head passed CI run 49112827570. No production activation is claimed.
 
+## Configuration contract status
+
+- **PASS — product contract approved:** §7 of the canonical feature spec now defines independent capability keys, OWNER-only configuration, typed/versioned validation, configured versus effective state, dependency blocking, scope rules, audit atomicity, safe failure and the technical approval boundary.
+- **NOT IMPLEMENTED:** no capability-settings table/model, API, UI controls, generic feature-flag service or runtime activation logic is claimed by this documentation update.
+- **NEXT DESIGN STEP:** prepare a technical persistence/API proposal against current `main` and the existing Prisma/AuditService contracts. Do not create or apply a migration until the owner separately approves the exact schema change.
+
 ## Gate status
 
 | Gate | Required evidence | Status |

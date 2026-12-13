@@ -4,7 +4,7 @@
 **Domain:** Memberships  
 **Repository:** `amer7422-code/arimasgym` only  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Status:** Product scope and the eight implementation recommendations in §8 are owner-approved (2026-12-13); unresolved sub-decisions follow the optional-configuration rule in §8.4.  
+**Status:** Product scope, the eight implementation recommendations in §8, and the per-capability configuration contract in §7 are owner-approved (2026-12-13); unresolved sub-decisions follow the optional-configuration rule in §8.4. Technical persistence/API design and any migration remain separate approval steps.  
 **Driver:** ChatGPT  
 **Reviewer:** ChatGPT is the designated exact-head reviewer/integrator under AGENTS.md; author self-approval remains prohibited.  
 **Related work:** Existing subscription lifecycle and entitlements modules; current staff RBAC; central AuditService; central Notifications/Event infrastructure.  
@@ -137,18 +137,63 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 
 No domain may write another domain's tables directly. Cross-domain reads/writes use the approved application-service or event contracts.
 
-## 7. Feature configuration model — proposal
+## 7. Per-capability configuration contract — OWNER APPROVED (2026-12-13)
 
-- Each implemented optional capability has a stable feature key, an explicit enabled state, validated configuration and an owner-controlled update path.
-- Configuration is persisted and audited; no hidden environment-only switch is the source of business truth.
-- Defaults are disabled until the capability is fully implemented and accepted.
-- Configuration changes are atomic and idempotent where applicable.
-- OWNER retains final control. Any future delegated configuration permission must be granted through the existing approved permission mechanism; this package must not silently invent custom-role support.
-- Mandatory security, audit, data integrity and safety invariants are not toggleable.
-- A feature cannot be enabled unless its required dependencies and acceptance status are satisfied.
-- Unknown keys and unsupported configuration versions are rejected, not silently accepted.
+This contract is approved for MEM-PKG-04. It defines the product behavior and implementation boundaries; it does **not** assert that a settings API, persistence model or feature-toggle runtime has been implemented.
 
-This section is a design proposal, not permission to create a generic feature-flag platform.
+### 7.1 Independent capability identity and ownership
+
+- Every optional capability is represented by its own stable, namespaced capability key. A capability key identifies one independently configurable behavior, not the whole MEM-PKG-04 package.
+- The capability catalog is explicit and allow-listed by the Membership Policy domain. Unknown keys, arbitrary caller-defined keys and unsupported schema versions are rejected.
+- Each capability has a typed, versioned configuration schema. Configuration values are validated server-side against that capability's schema; arbitrary executable expressions and unvalidated dynamic settings are prohibited.
+- There is no package-wide business enable switch. Enabling or disabling one capability must not silently enable, disable or rewrite another capability's stored setting.
+- OWNER is the only actor allowed to create or change capability configuration in the initial release. The backend enforces this; hiding controls in the UI is not authorization. Delegation requires a separately approved permission contract.
+
+### 7.2 Persisted configuration and effective availability
+
+A persisted capability setting must represent, at minimum:
+- the stable capability key;
+- an explicit configured enabled/disabled value;
+- the configuration schema version;
+- the validated capability-specific configuration payload, where required;
+- the setting scope, where the capability contract supports scoped configuration;
+- creation/update actor and timestamps, with changes recorded through the central AuditService.
+
+The persistence technology and exact relational model/API shape are implementation decisions that must be documented and reviewed before schema changes. Do not introduce a generic platform-wide feature-flag service for this package.
+
+The system must distinguish the OWNER's stored choice from whether the capability is actually usable. The backend derives an effective state from implementation/acceptance readiness, the stored enabled value, required configuration completeness and dependency readiness. The effective states are:
+- `NOT_IMPLEMENTED`: no accepted implementation exists;
+- `DISABLED`: OWNER has explicitly disabled the capability, or its initial safe state has not been enabled;
+- `CONFIGURATION_REQUIRED`: a required value is missing, invalid or unsupported;
+- `BLOCKED_BY_DEPENDENCY`: a required capability or platform prerequisite is unavailable;
+- `ENABLED`: implementation is accepted, OWNER enabled it, required configuration is valid, and all required dependencies are ready.
+
+An OWNER setting cannot override missing implementation, acceptance, mandatory platform controls or unmet dependencies. The UI must display the effective state and its actionable reason; it must not imply that saving `enabled=true` activates an incomplete capability.
+
+### 7.3 Scope, dependencies and safe transitions
+
+- Every capability contract must state whether its setting is organization-wide or branch-scoped. Branch-scoped configuration must use the existing branch authorization/scope contract. No branch inheritance, fallback or cross-branch propagation may be inferred when it has not been explicitly specified.
+- Dependencies are declared and validated by the domain. A capability cannot become effectively enabled while a required dependency is unavailable.
+- Disabling a dependency does not silently rewrite dependent settings. Dependent capabilities become unavailable (and report `BLOCKED_BY_DEPENDENCY`) until the dependency is restored or OWNER changes the relevant configuration.
+- Configuration updates are validated and persisted atomically. Concurrent updates must not silently overwrite a newer setting; use an explicit expected-version/concurrency contract when the persistence design is approved.
+- A capability that requires an unresolved owner choice remains unavailable until that choice is explicitly configured. No hidden default or implicit winner is permitted.
+- Disabling an optional capability prevents new execution of that capability. Any already-started or persisted business workflow must follow its separately documented safe completion, cancellation and recovery behavior; toggling a setting must never corrupt history or silently reverse completed business actions.
+
+### 7.4 Audit, security and failure behavior
+
+- Every configuration create/update/disable action is authorized server-side and recorded through the existing central AuditService with actor, capability key, scope, prior/new state and timestamp. Audit is mandatory and cannot be disabled.
+- The setting change and its audit record must commit or fail together within the supported transaction boundary.
+- Configuration payloads must not contain credentials, secrets or unnecessary personal data. Secret handling remains within the approved platform secret mechanism and requires separate owner approval for changes.
+- Invalid, stale, unknown or unsupported configuration is rejected safely. The system must not fall back to permissive behavior or silently coerce values.
+- Authentication, authorization, branch isolation, privacy, mandatory audit, data integrity, immutable posted financial records, safe failure and required legal/platform safeguards are invariants, not configurable capabilities.
+
+### 7.5 Delivery and approval boundary
+
+- Capability configuration is delivered only alongside a real, tested capability workflow, or as a separately accepted configuration-management slice with no fake/placeholder actions.
+- Each capability acceptance record must prove OWNER-only positive/negative authorization, branch isolation where applicable, schema validation, disabled/unset behavior, dependency blocking, concurrency behavior, audit atomicity and safe failure.
+- The exact API routes, storage schema, migration, UI and operational rollout plan are not defined by this product contract alone. They require a follow-up technical design grounded in the current main schema and canonical maps.
+- Any database migration requires the owner's separate explicit approval before implementation. Production migration, production configuration and deployment each remain separately gated.
+- This is a Membership Policy domain contract, not permission to create a generic feature-flag platform or modify security controls.
 
 ## 8. Owner-approved implementation contracts (2026-12-13)
 

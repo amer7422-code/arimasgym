@@ -2258,7 +2258,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
 });
 
 
-test('administration and staff permissions workspace supports a collapsible desktop sidebar', async ({ page }) => {
+test('administration workspace keeps a stable sidebar and supports a persistent pin preference', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockApi(page, {
@@ -2283,22 +2283,26 @@ test('administration and staff permissions workspace supports a collapsible desk
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
-
-  const collapse = page.getByRole('button', { name: 'طي القائمة الجانبية' });
-  await expect(sidebar).toBeVisible();
-  await expect(collapse).toBeVisible();
-  await collapse.click();
-  await expect(page.getByRole('button', { name: 'توسيع القائمة الجانبية' })).toBeVisible();
+  await page.getByRole('main').hover();
   await expect(sidebar).toHaveClass(/lg:w-20/);
-  const collapsedSystemGroup = sidebar.getByRole('button', { name: 'إدارة النظام والرقابة' });
-  await expect(collapsedSystemGroup.locator('svg').first()).toBeVisible();
-  await expect(collapsedSystemGroup).toHaveAttribute('aria-expanded', 'true');
-  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 
-  await page.getByRole('button', { name: 'توسيع القائمة الجانبية' }).click();
+  await sidebar.hover();
   await expect(sidebar).toHaveClass(/lg:w-72/);
-  await expect(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true })).toBeVisible();
+  const pin = sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' });
+  await expect(pin).toBeVisible();
+  await pin.click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveClass(/lg:w-72/);
+  await expect(sidebar.getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
+  await expect(page.locator('aside')).toHaveClass(/lg:w-72/);
+
+  await page.locator('aside').hover();
+  await page.locator('aside').getByRole('button', { name: 'إلغاء تثبيت القائمة الجانبية' }).click();
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveClass(/lg:w-20/);
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
 });
 

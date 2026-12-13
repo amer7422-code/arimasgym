@@ -262,7 +262,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         </section>
       )}
 
-      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5" style={{ order: 10 }}>
         <Activity className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
         <p className="text-sm leading-7 text-slate-600">{isArabic ? 'تُعرض المؤشرات من واجهات النظام الحالية فقط. لا ينشئ هذا الملخص عمليات مالية أو قرارات دخول، وتظل قواعد العمل والصلاحيات ونطاق الفرع خاضعة للخادم.' : 'Indicators come only from existing system APIs. This overview does not create financial operations or access decisions; business rules, permissions and branch scope remain server-enforced.'}</p>
       </section>

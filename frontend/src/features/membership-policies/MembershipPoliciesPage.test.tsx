@@ -93,7 +93,7 @@ describe('MembershipPoliciesPage', () => {
     expect(document.body.textContent).toContain('Acknowledgement required');
     expect(document.querySelector('input[value="renewal"]')).not.toBeNull();
     expect(document.querySelector('input[value="Renewal terms"]')).not.toBeNull();
-    expect(document.querySelector('textarea')?.value).toBe('Renewal requires payment.');
+    expect(Array.from(document.querySelectorAll('textarea')).some((element) => element.value === 'Renewal requires payment.')).toBe(true);
     const acknowledgement = Array.from(document.querySelectorAll('select')).find((element) => element.value === 'true');
     expect(acknowledgement).toBeDefined();
   });

@@ -51,6 +51,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
 | `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
 | All `/staff/*` operations | `staff.manage` |
+| `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
+| `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
 | `POST /subscriptions` | `subscription.sell` |

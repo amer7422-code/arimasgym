@@ -26,6 +26,11 @@ async function mockAuth(page, user) {
     contentType: 'application/json',
     body: JSON.stringify(branches),
   }));
+  await page.route('**/dashboard-customization/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ enabled: false, source: 'DEFAULT' }),
+  }));
 }
 
 async function login(page) {
@@ -47,6 +52,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   });
   const requests = [];
   await page.route('**/members**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
+  await page.route('**/check-ins**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
   await page.route('**/reports/summary**', async (route) => {
     const url = new URL(route.request().url());
     requests.push({ method: route.request().method(), branchId: url.searchParams.get('branchId') });
@@ -119,6 +125,7 @@ test('dashboard does not request financial or operational KPIs without report.vi
     branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
   });
   const summaryRequests = [];
+  await page.route('**/check-ins**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
   await page.route('**/reports/summary**', async (route) => {
     summaryRequests.push(route.request().url());
     return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
@@ -129,6 +136,7 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تخصيص الداشبورد' })).toHaveCount(0);
   await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
@@ -136,4 +144,43 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
   await page.waitForTimeout(100);
   expect(summaryRequests).toEqual([]);
+});
+
+
+test('reception is embedded in the dashboard and its visibility preference is saved per user', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'reception-custom-1',
+    fullName: 'موظف استقبال',
+    phone: '+249922222222',
+    roles: ['RECEPTIONIST'],
+    permissions: ['checkin.record', 'member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
+  });
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
+  await page.route('**/dashboard-customization/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ enabled: true, source: 'ROLE' }),
+  }));
+
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect(page.getByRole('heading', { name: /الاستقبال والحضور/ }).first()).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
+  await page.getByRole('button', { name: 'تحريك العنصر لأسفل' }).first().click();
+  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
+  const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
+  expect(reordered.order).toEqual(['summary', 'reception', 'quick']);
+  await page.getByLabel('الاستقبال والحضور').uncheck();
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
+  expect(saved).toContain('"reception":false');
 });

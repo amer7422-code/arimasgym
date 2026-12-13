@@ -10446,6 +10446,349 @@
         ],
         "x-branch-scope": "OWNER-only; branch-specific history requires branch scope."
       }
+    },
+    "/dashboard-customization/access": {
+      "get": {
+        "operationId": "get_dashboard_customization_access",
+        "summary": "Get the current staff member's effective dashboard customization access",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCustomizationAccessResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ]
+      }
+    },
+    "/dashboard-customization/settings": {
+      "get": {
+        "operationId": "get_dashboard_customization_settings",
+        "summary": "List role defaults and employee overrides for dashboard customization",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCustomizationSettingsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-owner-only": true
+      },
+      "put": {
+        "operationId": "put_dashboard_customization_settings",
+        "summary": "Set dashboard customization access for a role or employee",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDashboardCustomizationAccessDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DashboardCustomizationSettingResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-owner-only": true
+      },
+      "delete": {
+        "operationId": "delete_dashboard_customization_settings",
+        "summary": "Remove a role setting or employee override",
+        "tags": [
+          "Dashboard"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "subjectType",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ROLE",
+                "USER"
+              ]
+            }
+          },
+          {
+            "name": "subjectKey",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "ok"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Permission or owner-only authorization denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-owner-only": true
+      }
     }
   },
   "components": {
@@ -15540,6 +15883,138 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "SetDashboardCustomizationAccessDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectType",
+          "subjectKey",
+          "enabled"
+        ],
+        "properties": {
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "ROLE",
+              "USER"
+            ]
+          },
+          "subjectKey": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DashboardCustomizationAccessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "source"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "USER",
+              "ROLE",
+              "DEFAULT"
+            ]
+          }
+        }
+      },
+      "DashboardCustomizationSettingResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subjectType",
+          "subjectKey",
+          "enabled"
+        ],
+        "properties": {
+          "subjectType": {
+            "type": "string",
+            "enum": [
+              "ROLE",
+              "USER"
+            ]
+          },
+          "subjectKey": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "DashboardCustomizationSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "roles",
+          "staffOverrides"
+        ],
+        "properties": {
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "role",
+                "enabled"
+              ],
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "enum": [
+                    "OWNER",
+                    "BRANCH_MANAGER",
+                    "RECEPTIONIST",
+                    "ACCOUNTANT",
+                    "TRAINER",
+                    "KIOSK"
+                  ]
+                },
+                "enabled": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "staffOverrides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "userId",
+                "enabled",
+                "updatedAt"
+              ],
+              "properties": {
+                "userId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "enabled": {
+                  "type": "boolean"
+                },
+                "updatedAt": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              }
+            }
           }
         }
       }

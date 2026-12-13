@@ -38,6 +38,24 @@ async function mockApi(page, user) {
     contentType: 'application/json',
     body: JSON.stringify(branches),
   }));
+  await page.route('**/dashboard-customization/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ enabled: false, source: 'DEFAULT' }),
+  }));
+  await page.route('**/dashboard-customization/settings', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      roles: ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER', 'KIOSK'].map((role) => ({ role, enabled: false })),
+      staffOverrides: [],
+    }),
+  }));
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
 }
 
 async function login(page) {
@@ -105,8 +123,8 @@ test('reception uses the existing branch-scoped API and displays the server deci
     });
   });
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' }).click();
-  await expect(page.getByRole('heading', { name: 'الاستقبال وتسجيل الحضور' })).toBeVisible({ timeout: 5000 });
+  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
   await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
 
   await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
@@ -162,7 +180,7 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' }).click();
+  await expect(page.locator('#dashboard-reception')).toBeVisible();
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
@@ -188,6 +206,8 @@ test('reception navigation respects permissions for the selected branch', async 
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 
@@ -1815,7 +1835,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/staff/staff-1' && item.body.fullName === 'موظف محدث')).toBe(true);
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
   page.on('dialog', (dialog) => dialog.accept());
-  await staffCard.locator('select').first().selectOption('RECEPTIONIST');
+  await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');
   await staffCard.getByRole('button', { name: 'حفظ' }).last().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/staff/staff-1/assignments')).toBe(true);
   await page.getByLabel('كلمة مرور مؤقتة (12 حرفاً على الأقل)').fill('TemporaryPass123');
@@ -1959,17 +1979,17 @@ const roleNavigationScenarios = [
   {
     role: 'OWNER',
     permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'BRANCH_MANAGER',
     permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'RECEPTIONIST',
     permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
-    visible: ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
   },
   {
     role: 'ACCOUNTANT',
@@ -1984,7 +2004,7 @@ const roleNavigationScenarios = [
   {
     role: 'KIOSK',
     permissions: ['checkin.record'],
-    visible: ['الاستقبال والحضور'],
+    visible: [],
   },
 ];
 
@@ -2008,9 +2028,15 @@ for (const scenario of roleNavigationScenarios) {
     for (const label of scenario.visible) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
     }
-    const allWorkspaceLabels = ['الاستقبال والحضور', 'الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    const allWorkspaceLabels = ['الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
     for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
+    }
+    await expect(navigation.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
+    if (scenario.permissions.includes('checkin.record')) {
+      await expect(page.locator('#dashboard-reception')).toBeVisible();
+    } else {
+      await expect(page.locator('#dashboard-reception')).toHaveCount(0);
     }
   });
 }
@@ -2178,8 +2204,9 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
 
-  await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toHaveCount(0);
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
+  await expect(page.locator('#dashboard-reception')).toBeVisible();
   await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);

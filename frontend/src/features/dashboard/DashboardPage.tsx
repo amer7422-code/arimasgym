@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, CalendarDays, ClipboardList, FileText, FileUp, Handshake, LoaderCircle, RefreshCw, ScanLine, Users, Wallet } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
+import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, CalendarDays, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, Settings2, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import ReceptionPage from '../reception/ReceptionPage';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -23,6 +24,31 @@ type SummaryTotal = {
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
 type Destination = 'reception' | 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
+type WidgetId = 'reception' | 'summary' | 'quick';
+const WIDGET_IDS: WidgetId[] = ['reception', 'summary', 'quick'];
+
+function readWidgetPreferences(userId: string | undefined) {
+  const defaults = { order: [...WIDGET_IDS], visible: { reception: true, summary: true, quick: true } };
+  if (!userId) return defaults;
+  try {
+    const raw = localStorage.getItem(`arimas.dashboard.widgets.v1.${userId}`);
+    if (!raw) return defaults;
+    const saved = JSON.parse(raw) as { order?: unknown; visible?: Partial<Record<WidgetId, unknown>> };
+    const order = Array.isArray(saved.order)
+      ? [...new Set(saved.order.filter((id): id is WidgetId => WIDGET_IDS.includes(id as WidgetId)))]
+      : [];
+    return {
+      order: [...order, ...WIDGET_IDS.filter((id) => !order.includes(id))],
+      visible: {
+        reception: saved.visible?.reception !== false,
+        summary: saved.visible?.summary !== false,
+        quick: saved.visible?.quick !== false,
+      },
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 const today = (timeZone?: string) => new Intl.DateTimeFormat('en-CA', timeZone ? { timeZone } : undefined).format(new Date());
 
@@ -32,10 +58,17 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const activeBranch = auth.branches.find((item) => item.id === branchId);
   const branchTimeZone = activeBranch?.timezone;
   const canViewReports = auth.hasPermission('report.view');
+  const canCheckIn = auth.hasPermission('checkin.record');
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialPreferences = useRef(readWidgetPreferences(auth.user?.id));
+  const [widgetOrder, setWidgetOrder] = useState<WidgetId[]>(initialPreferences.current.order);
+  const [visibleWidgets, setVisibleWidgets] = useState<Record<WidgetId, boolean>>(initialPreferences.current.visible);
+  const [customizeAllowed, setCustomizeAllowed] = useState(false);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [draggedWidget, setDraggedWidget] = useState<WidgetId | null>(null);
 
   const loadSummary = useCallback(async () => {
     if (!canViewReports || !branchId) {
@@ -63,6 +96,55 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     return () => { requestVersion.current += 1; };
   }, [loadSummary]);
 
+  useEffect(() => {
+    let active = true;
+    setCustomizeAllowed(false);
+    setCustomizeOpen(false);
+    void apiRequest<{ enabled: boolean }>('/dashboard-customization/access')
+      .then((result) => { if (active) setCustomizeAllowed(result.enabled === true); })
+      .catch(() => { if (active) setCustomizeAllowed(false); });
+    return () => { active = false; };
+  }, [auth.user?.id]);
+
+  useEffect(() => {
+    if (!auth.user?.id) return;
+    localStorage.setItem(`arimas.dashboard.widgets.v1.${auth.user.id}`, JSON.stringify({ order: widgetOrder, visible: visibleWidgets }));
+  }, [auth.user?.id, widgetOrder, visibleWidgets]);
+
+  function moveWidget(id: WidgetId, target: WidgetId) {
+    if (id === target) return;
+    setWidgetOrder((current) => {
+      const sourceIndex = current.indexOf(id);
+      const targetIndex = current.indexOf(target);
+      const next = current.filter((item) => item !== id);
+      const insertionIndex = next.indexOf(target) + (sourceIndex < targetIndex ? 1 : 0);
+      next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, id);
+      return next;
+    });
+  }
+
+  function widgetControls(id: WidgetId) {
+    const index = widgetOrder.indexOf(id);
+    return (
+      <div className="flex items-center gap-1">
+        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= 0} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
+        <button aria-label={isArabic ? 'تحريك العنصر لأسفل' : 'Move widget down'} className="icon-button h-8 w-8" disabled={index < 0 || index >= widgetOrder.length - 1} onClick={() => { const target = widgetOrder[index + 1]; if (target) moveWidget(id, target); }} type="button"><ChevronDown className="h-4 w-4" /></button>
+        <button aria-label={isArabic ? 'اسحب لتحريك العنصر' : 'Drag to move widget'} className="icon-button h-8 w-8 cursor-grab" draggable onDragStart={() => setDraggedWidget(id)} onDragEnd={() => setDraggedWidget(null)} type="button"><GripVertical className="h-4 w-4" /></button>
+      </div>
+    );
+  }
+
+  function widgetDropProps(id: WidgetId) {
+    return {
+      onDragOver: (event: DragEvent<HTMLElement>) => event.preventDefault(),
+      onDrop: (event: DragEvent<HTMLElement>) => {
+        event.preventDefault();
+        if (draggedWidget) moveWidget(draggedWidget, id);
+        setDraggedWidget(null);
+      },
+    };
+  }
+
   const t = {
     overview: isArabic ? 'نظرة عامة' : 'OVERVIEW',
     greeting: isArabic ? 'مرحبًا' : 'Welcome',
@@ -88,10 +170,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     reports: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
     import: isArabic ? 'استيراد الأعضاء' : 'Import members',
     administration: isArabic ? 'الإدارة والإعدادات' : 'Administration',
+    customize: isArabic ? 'تخصيص الداشبورد' : 'Customize dashboard',
+    reset: isArabic ? 'استعادة الافتراضي' : 'Reset layout',
+    layoutHelp: isArabic ? 'اسحب مقبض التحريك أو استخدم أزرار الأسهم لتغيير الترتيب. يُحفظ التخصيص لهذا المستخدم على هذا المتصفح.' : 'Drag the handle or use arrow buttons to reorder. Layout is saved for this user in this browser.',
   };
 
   const actions: { id: Destination; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
-    { id: 'reception', label: t.reception, description: isArabic ? 'تسجيل الحضور ومراجعة قرارات الدخول' : 'Record attendance and review access decisions', icon: ScanLine, allowed: auth.hasPermission('checkin.record') },
+    { id: 'reception', label: t.reception, description: isArabic ? 'تسجيل الحضور ومراجعة قرارات الدخول' : 'Record attendance and review access decisions', icon: ScanLine, allowed: canCheckIn && visibleWidgets.reception },
     { id: 'members', label: t.membersAction, description: isArabic ? 'البحث في ملفات الأعضاء وإدارة الاشتراكات' : 'Find member profiles and manage memberships', icon: Users, allowed: auth.hasPermission('member.read') },
     { id: 'leads', label: t.leads, description: isArabic ? 'متابعة الاستفسارات وتحويل العملاء' : 'Follow up enquiries and convert leads', icon: Handshake, allowed: auth.hasPermission('lead.manage') },
     { id: 'cash', label: t.cash, description: isArabic ? 'جلسات الصندوق والمدفوعات والتحصيل' : 'Cash sessions, payments and collections', icon: Wallet, allowed: auth.hasPermission('cash.session') || auth.hasPermission('payment.collect') },
@@ -107,46 +192,90 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const hasMetrics = Boolean(totals || branchRows.length);
 
   return (
-    <div className="space-y-7">
+    <div className="flex flex-col gap-7">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.overview}</p>
           <h1 className="mt-2 text-2xl font-black text-slate-950">{t.greeting}، {auth.user?.fullName || auth.user?.phone || ''}</h1>
           <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><Building2 className="h-4 w-4" aria-hidden="true" />{activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}</p>
         </div>
-        <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today(branchTimeZone)}</span>
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today(branchTimeZone)}</span>
+          {customizeAllowed && <button aria-expanded={customizeOpen} className="secondary-button" onClick={() => setCustomizeOpen((open) => !open)} type="button"><Settings2 className="h-4 w-4" />{t.customize}</button>}
+        </div>
       </header>
 
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-extrabold text-slate-950">{t.today}</h2><p className="mt-1 text-sm text-slate-500">{activeBranch?.name ?? ''}</p></div>
-          {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
-        </div>
-        {!canViewReports ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">{t.noPermission}</p> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => void loadSummary()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
-          {totals && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[[t.allowed, totals.checkInsAllowed], [t.denied, totals.checkInsDenied], [t.members, totals.newMembers], [t.subscriptions, totals.newSubscriptions]].map(([label, value]) => <article className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-slate-950">{value}</p></article>)}
-          </div>}
-          {branchRows.map((row) => <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" key={row.branch.id}>
-            <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold">{row.branch.name} · {row.branch.code}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{row.branch.currency}</span></div>
-            {!totals && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums">{value}</p></div>)}
-            </div>}
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>
-              <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount.net} {currency}</p>)}</div>
+      {customizeAllowed && customizeOpen && (
+        <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="font-extrabold">{t.customize}</h2>
+            <button className="text-sm font-bold text-slate-500" onClick={() => { setWidgetOrder([...WIDGET_IDS]); setVisibleWidgets({ reception: true, summary: true, quick: true }); }} type="button">{t.reset}</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {WIDGET_IDS.filter((id) => id !== 'reception' || canCheckIn).map((id) => (
+              <label className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={id}>
+                <input checked={visibleWidgets[id]} onChange={(event) => setVisibleWidgets((current) => ({ ...current, [id]: event.target.checked }))} type="checkbox" />
+                {id === 'reception' ? t.reception : id === 'summary' ? t.today : t.quick}
+              </label>
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-slate-500">{t.layoutHelp}</p>
+        </section>
+      )}
+
+      {canCheckIn && visibleWidgets.reception && (
+        <section {...widgetDropProps('reception')} className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5" id="dashboard-reception" style={{ order: widgetOrder.indexOf('reception') }}>
+          <div className="mb-3 flex items-center justify-between gap-3 px-2">
+            <h2 className="font-extrabold">{t.reception}</h2>
+            {customizeAllowed && widgetControls('reception')}
+          </div>
+          <ReceptionPage key={branchId ?? 'no-branch'} isArabic={isArabic} />
+        </section>
+      )}
+
+      {visibleWidgets.summary && (
+        <section {...widgetDropProps('summary')} className="space-y-4" style={{ order: widgetOrder.indexOf('summary') }}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div><h2 className="text-lg font-extrabold text-slate-950">{t.today}</h2><p className="mt-1 text-sm text-slate-500">{activeBranch?.name ?? ''}</p></div>
+            <div className="flex items-center gap-2">
+              {customizeAllowed && widgetControls('summary')}
+              {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
             </div>
-          </article>)}
-        </>}
-      </section>
+          </div>
+          {!canViewReports ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">{t.noPermission}</p> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => void loadSummary()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
+            {totals && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {[[t.allowed, totals.checkInsAllowed], [t.denied, totals.checkInsDenied], [t.members, totals.newMembers], [t.subscriptions, totals.newSubscriptions]].map(([label, value]) => <article className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-slate-950">{value}</p></article>)}
+            </div>}
+            {branchRows.map((row) => <article className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5" key={row.branch.id}>
+              <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-extrabold">{row.branch.name} · {row.branch.code}</h3><span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{row.branch.currency}</span></div>
+              {!totals && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[[t.allowed, row.checkInsAllowed], [t.denied, row.checkInsDenied], [t.members, row.newMembers], [t.subscriptions, row.newSubscriptions]].map(([label, value]) => <div className="rounded-xl bg-slate-50 p-3" key={label}><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-xl font-black tabular-nums">{value}</p></div>)}
+              </div>}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><p className="text-xs font-semibold text-slate-500">{t.revenue}</p>{Object.entries(row.revenueByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount} {currency}</p>)}</div>
+                <div><p className="text-xs font-semibold text-slate-500">{t.collections}</p>{Object.entries(row.collectionsByCurrency ?? {}).map(([currency, amount]) => <p className="mt-2 text-sm font-extrabold" dir="ltr" key={currency}>{amount.net} {currency}</p>)}</div>
+              </div>
+            </article>)}
+          </>}
+        </section>
+      )}
 
-      <section className="space-y-4">
-        <div><h2 className="text-lg font-extrabold text-slate-950">{t.quick}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'تظهر هنا الوظائف المتاحة وفق صلاحيات حسابك.' : 'Only actions granted to your account are shown here.'}</p></div>
-        {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {visibleActions.map((action) => { const Icon = action.icon; return <button data-section={action.id} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" key={action.id} onClick={() => onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button>; })}
-        </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
-      </section>
+      {visibleWidgets.quick && (
+        <section {...widgetDropProps('quick')} className="space-y-4" style={{ order: widgetOrder.indexOf('quick') }}>
+          <div className="flex items-center justify-between gap-3">
+            <div><h2 className="text-lg font-extrabold text-slate-950">{t.quick}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'تظهر هنا الوظائف المتاحة وفق صلاحيات حسابك.' : 'Only actions granted to your account are shown here.'}</p></div>
+            {customizeAllowed && widgetControls('quick')}
+          </div>
+          {visibleActions.length ? <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleActions.map((action) => {
+              const Icon = action.icon;
+              return <button data-section={action.id} className="group flex min-h-28 items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500" key={action.id} onClick={() => action.id === 'reception' ? document.getElementById('dashboard-reception')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) : onNavigate(action.id)} type="button"><span className="dashboard-action-icon grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon className="h-5 w-5" aria-hidden="true" /></span><span className="min-w-0 flex-1"><span className="block font-bold text-slate-900">{action.label}</span><span className="mt-1 block text-sm leading-6 text-slate-500">{action.description}</span></span><ArrowLeft className="mt-1 h-4 w-4 shrink-0 text-slate-400 transition group-hover:-translate-x-1 rtl:rotate-0 ltr:rotate-180" aria-hidden="true" /></button>;
+            })}
+          </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
+        </section>
+      )}
 
-      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5">
+      <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5" style={{ order: 10 }}>
         <Activity className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />
         <p className="text-sm leading-7 text-slate-600">{isArabic ? 'تُعرض المؤشرات من واجهات النظام الحالية فقط. لا ينشئ هذا الملخص عمليات مالية أو قرارات دخول، وتظل قواعد العمل والصلاحيات ونطاق الفرع خاضعة للخادم.' : 'Indicators come only from existing system APIs. This overview does not create financial operations or access decisions; business rules, permissions and branch scope remain server-enforced.'}</p>
       </section>

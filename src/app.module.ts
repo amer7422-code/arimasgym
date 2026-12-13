@@ -18,6 +18,7 @@ import {
 import { HealthController } from './health/health.controller';
 import { PrismaModule } from './prisma/prisma.module';
 import { OutboxModule } from './events/outbox.module';
+import { DashboardCustomizationModule } from './dashboard-customization/dashboard-customization.module';
 
 @Module({
   imports: [
@@ -37,6 +38,7 @@ import { OutboxModule } from './events/outbox.module';
     ReportsModule,
     ImportsModule,
     OutboxModule,
+    DashboardCustomizationModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

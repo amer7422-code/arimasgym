@@ -534,7 +534,7 @@ function DashboardShell() {
                   <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{group.label}</span>
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${sidebarCollapsed ? 'lg:hidden' : ''} ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
-                <div className="space-y-1 ps-2" hidden={!sidebarCollapsed && !expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
+                <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -564,7 +564,7 @@ function DashboardShell() {
         </div>
       </aside>
 
-      <div className={`min-h-screen ${sidebarCollapsed ? 'lg:ps-20' : 'lg:ps-72'}`}>
+      <div className="min-h-screen lg:ps-20">
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>

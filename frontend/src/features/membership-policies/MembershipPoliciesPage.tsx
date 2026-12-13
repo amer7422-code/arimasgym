@@ -253,6 +253,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
             summary: versionDraft.summary,
             ar: versionDraft.ar,
             en: versionDraft.en,
+            clauses: versionDraft.clauses,
           }),
         },
       });

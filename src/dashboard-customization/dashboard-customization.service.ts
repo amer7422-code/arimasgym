@@ -75,6 +75,7 @@ export class DashboardCustomizationService {
 
   async deleteSetting(staff: StaffContext, subjectType: 'ROLE' | 'USER', subjectKey: string) {
     this.assertOwner(staff);
+    if (subjectType !== 'ROLE' && subjectType !== 'USER') throw new BadRequestException('Unknown subject type');
     const key = subjectKey.trim();
     if (subjectType === 'ROLE' && !ROLES.includes(key as StaffRole)) throw new BadRequestException('Unknown staff role');
     if (subjectType === 'USER' && !/^[0-9a-fA-F-]{36}$/.test(key)) throw new BadRequestException('Invalid staff user id');

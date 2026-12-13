@@ -20,7 +20,6 @@ import {
   LogOut,
   Menu,
   ShieldCheck,
-  ScanLine,
   Settings,
   ScrollText,
   Users,

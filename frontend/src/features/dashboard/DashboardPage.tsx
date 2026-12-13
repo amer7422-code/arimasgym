@@ -103,9 +103,11 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   function moveWidget(id: WidgetId, target: WidgetId) {
     if (id === target) return;
     setWidgetOrder((current) => {
+      const sourceIndex = current.indexOf(id);
+      const targetIndex = current.indexOf(target);
       const next = current.filter((item) => item !== id);
-      const targetIndex = next.indexOf(target);
-      next.splice(targetIndex < 0 ? next.length : targetIndex, 0, id);
+      const insertionIndex = next.indexOf(target) + (sourceIndex < targetIndex ? 1 : 0);
+      next.splice(insertionIndex < 0 ? next.length : insertionIndex, 0, id);
       return next;
     });
   }

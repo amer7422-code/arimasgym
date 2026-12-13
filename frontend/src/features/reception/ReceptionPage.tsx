@@ -34,9 +34,9 @@ type CheckInResponse = {
   subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
 };
 
-type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity' };
+type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity'; refreshKey?: number; onCheckInRecorded?: () => void };
 
-export default function ReceptionPage({ isArabic, mode = 'both' }: Props) {
+export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0, onCheckInRecorded }: Props) {
   const { branchId, branches } = useAuth();
   const branch = branches.find((item) => item.id === branchId);
   const [input, setInput] = useState('');
@@ -125,7 +125,7 @@ export default function ReceptionPage({ isArabic, mode = 'both' }: Props) {
     return () => {
       requestVersion.current += 1;
     };
-  }, [loadToday]);
+  }, [loadToday, mode, refreshKey]);
 
   async function submitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,6 +150,7 @@ export default function ReceptionPage({ isArabic, mode = 'both' }: Props) {
       setResult(response);
       setInput('');
       if (mode !== 'registration') await loadToday(1);
+      else onCheckInRecorded?.();
       inputRef.current?.focus();
     } catch (error) {
       if (!mounted.current || activeBranch.current !== submittedBranch) return;

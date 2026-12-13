@@ -196,6 +196,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     layoutHelp: isArabic ? 'اسحب مقبض التحريك أو استخدم أزرار الأسهم لتغيير الترتيب. يُحفظ التخصيص لهذا المستخدم على هذا المتصفح.' : 'Drag the handle or use arrow buttons to reorder. Layout is saved for this user in this browser.',
     quickActionsTitle: isArabic ? 'تخصيص الإجراءات السريعة' : 'Customize quick actions',
     quickActionsHelp: isArabic ? 'اختر الإجراءات التي تريد ظهورها. لا يمكن إظهار إجراء لا تسمح به صلاحيات حسابك.' : 'Choose which permitted actions to show. Actions outside your permissions cannot be enabled here.',
+    quickActionsReset: isArabic ? 'استعادة الإجراءات الافتراضية' : 'Reset quick actions',
   };
 
   const actions: { id: QuickActionId; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
@@ -243,7 +244,10 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             ))}
           </div>
           <div className="mt-5 border-t border-slate-100 pt-4">
-            <h3 className="font-bold">{t.quickActionsTitle}</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-bold">{t.quickActionsTitle}</h3>
+              <button className="text-sm font-bold text-slate-500" onClick={() => setQuickActionVisibility(Object.fromEntries(QUICK_ACTION_IDS.map((id) => [id, true])) as Record<QuickActionId, boolean>)} type="button">{t.quickActionsReset}</button>
+            </div>
             <p className="mt-1 text-xs text-slate-500">{t.quickActionsHelp}</p>
             <fieldset aria-label={t.quickActionsTitle} className="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {permittedActions.map((action) => (

@@ -19,7 +19,7 @@ CREATE TABLE "dashboard_customization_access_settings" (
     FOREIGN KEY ("updated_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );
 
-CREATE UNIQUE INDEX "dashboard_customization_access_settings_subject_type_subject_key_key"
+CREATE UNIQUE INDEX "dashboard_customization_access_settings_subject_type_subjec_key"
   ON "dashboard_customization_access_settings"("subject_type", "subject_key");
-CREATE INDEX "dashboard_customization_access_settings_subject_type_enabled_idx"
+CREATE INDEX "dashboard_customization_access_settings_subject_type_enable_idx"
   ON "dashboard_customization_access_settings"("subject_type", "enabled");

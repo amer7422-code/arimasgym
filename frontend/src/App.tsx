@@ -45,6 +45,7 @@ import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import { persistAccentMode, readAccentMode } from './shared/accentPreference';
+import AccentModeSelector from './shared/AccentModeSelector';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'policies';
 type DashboardGroupId = 'club' | 'operations' | 'finance' | 'insights' | 'system';
@@ -591,10 +592,7 @@ function DashboardShell() {
               <button aria-label={isArabic ? 'إعدادات مظهر الألوان' : 'Color appearance settings'} aria-expanded={appearanceOpen} className="icon-button" onClick={() => setAppearanceOpen((open) => !open)} title={isArabic ? 'مظهر الألوان' : 'Color appearance'} type="button"><Palette className="h-5 w-5" aria-hidden="true" /></button>
               {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
                 <p className="px-2 pb-2 text-xs font-bold text-slate-500">{isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'}</p>
-                <div className="space-y-1" role="group" aria-label={isArabic ? 'اختيار نمط الألوان' : 'Choose color style'}>
-                  <button aria-pressed={accentMode === 'current'} className={`w-full rounded-xl px-3 py-2 text-start text-sm transition hover:bg-slate-50 ${accentMode === 'current' ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-600'}`} onClick={() => changeAccentMode('current')} type="button">{isArabic ? 'النمط الحالي' : 'Current style'}</button>
-                  <button aria-pressed={accentMode === 'functional'} className={`w-full rounded-xl px-3 py-2 text-start text-sm transition hover:bg-slate-50 ${accentMode === 'functional' ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-600'}`} onClick={() => changeAccentMode('functional')} type="button">{isArabic ? 'الألوان الوظيفية الهادئة' : 'Functional accent colors'}</button>
-                </div>
+                <AccentModeSelector isArabic={isArabic} mode={accentMode} onChange={changeAccentMode} />
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>

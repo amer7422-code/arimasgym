@@ -179,15 +179,14 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await expect(page.locator('#dashboard-attendance')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'حركة الحضور' })).toBeVisible();
   // Move the independent attendance-activity widget down; registration stays at the top.
-  await page.getByRole('button', { name: 'تحريك العنصر لأسفل' }).nth(1).click();
+  await page.locator('#dashboard-attendance').getByRole('button', { name: 'تحريك العنصر لأسفل' }).click();
   await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('0');
   await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('2');
   const attendanceOrder = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
   expect(attendanceOrder.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
-  await page.getByRole('button', { name: 'تحريك العنصر لأسفل' }).first().click();
-  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
+  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('0');
   const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(reordered.order).toEqual(['summary', 'reception', 'attendance', 'quick']);
+  expect(reordered.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
   await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();

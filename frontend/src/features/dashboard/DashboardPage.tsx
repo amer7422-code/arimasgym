@@ -151,7 +151,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     const index = widgetOrder.indexOf(id);
     return (
       <div className="flex items-center gap-1">
-        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= 0} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
+        <button aria-label={isArabic ? 'تحريك العنصر لأعلى' : 'Move widget up'} className="icon-button h-8 w-8" disabled={index <= (id === 'reception' ? 0 : 1)} onClick={() => { const target = widgetOrder[index - 1]; if (target) moveWidget(id, target); }} type="button"><ChevronUp className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'تحريك العنصر لأسفل' : 'Move widget down'} className="icon-button h-8 w-8" disabled={index < 0 || index >= widgetOrder.length - 1} onClick={() => { const target = widgetOrder[index + 1]; if (target) moveWidget(id, target); }} type="button"><ChevronDown className="h-4 w-4" /></button>
         <button aria-label={isArabic ? 'اسحب لتحريك العنصر' : 'Drag to move widget'} className="icon-button h-8 w-8 cursor-grab" draggable onDragStart={() => setDraggedWidget(id)} onDragEnd={() => setDraggedWidget(null)} type="button"><GripVertical className="h-4 w-4" /></button>
       </div>

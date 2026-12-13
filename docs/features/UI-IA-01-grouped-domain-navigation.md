@@ -17,9 +17,9 @@ Replace the flat workspace list with a collapsible, permission-filtered navigati
 | Daily operations | Reception & attendance | `checkin.record` |
 | Finance | Cash & payments, Invoices | `cash.session` or `payment.collect`; `invoice.read` independently |
 | Reports & analytics | Reports | `report.view` |
-| System & governance | Audit log, Administration | `audit.read`; any of `branch.manage`, `plan.manage`, `staff.manage` for Administration |
+| System & governance | Audit log, Administration, Membership policies | `audit.read`; any of `branch.manage`, `plan.manage`, `staff.manage` for Administration; `membership.policy.manage` for Membership policies (OWNER-only) |
 
-Only destinations with an implemented current workflow are rendered. Classes, training, retail, HR, notification center, AI and global search are not added as empty menu items.
+Only destinations with an implemented current workflow are rendered. Membership policies is a real OWNER-only registry workspace on the MEM-PKG-04 feature branch; its API remains the authorization boundary. Classes, training, retail, HR, notification center, AI and global search are not added as empty menu items.
 
 ## Interaction and accessibility
 
@@ -43,6 +43,7 @@ Only destinations with an implemented current workflow are rendered. Classes, tr
 - [x] Empty groups are hidden for roles with no permitted destinations.
 - [x] Group collapse/expand exposes `aria-expanded` and `aria-controls`.
 - [x] Workspace links remain independently permission-filtered.
+- [x] Membership Policies is rendered only for `membership.policy.manage`; frontend component tests verify unauthorized users do not trigger policy API reads.
 - [x] Browser tests cover collapse/expand, destination visibility, active-group auto-expansion and empty-group hiding for KIOSK.
 - [x] Full CI passed on the PR head (28/28 steps; no failed steps).
 - [x] RTL/LTR locale switching and mobile drawer open/close behavior verified in Playwright.

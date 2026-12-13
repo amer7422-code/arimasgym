@@ -2,7 +2,8 @@
 
 **Baseline:** `main @ 1e44a71a8d3834a47b0936624598af1516b08289`  
 **Legacy runtime:** `admin/index.html` + `admin/app.js` (plain browser JavaScript), retained as fallback.  
-**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental and tracked by UI-04 through UI-12.
+**Target runtime:** React + TypeScript + Vite + Tailwind is implemented in parallel at `/admin-v2/`; migration is incremental.  
+**MEM-PKG-04 feature-branch extension:** PR #173 adds an OWNER-only Membership Policies workspace at `#/system/membership-policies`; this is not yet part of `main`.
 
 | Screen ID | Screen | Permission | API contracts | Real actions | Status |
 |---|---|---|---|---|---|
@@ -16,6 +17,7 @@
 | ADM-REPORTS | Reports | `report.view` | `GET /reports/summary?from=&to=&branchId=`, `GET /reports/expiring?days=7&branchId=`, `GET /reports/debtors?branchId=`, `GET /reports/trial-balance?branchId=` | Date-range summary, expiring subscriptions, debtors and per-currency trial balance; financial values remain separated by currency | React UI-10 in Draft PR #112; CI run 571 passed. Legacy remains active |
 | ADM-IMPORT | Member import | `import.run` | `POST /imports/members` | CSV upload/paste, branch ID and dry-run flag; exact-content successful dry-run required before commit; server revalidates atomically | React UI-11 in Draft PR #113; CI run 572 passed. Legacy remains active |
 | ADM-ADMIN | Administration | `branch.manage`, `plan.manage`, `staff.manage` by action | Branch, schedule/closure, plan/branch-price and staff management APIs | Branch create/edit, hours/closures, plans/prices, staff profiles/assignments/status/password; owner/manager authority and confirmations enforced by server | React UI-12 in Draft PR #114; CI run 611 passed. Legacy remains active |
+| MEM-POLICY | Membership policies | `membership.policy.manage` (OWNER-only) | `GET/POST /membership-policies`, `GET /membership-policies/{id}`, `POST /membership-policies/{id}/versions` | List/filter policies, create organization-wide or branch-scoped DRAFT, inspect current version and create the next immutable draft version | React workspace in MEM-PKG-04 PR #173; CI run 49108904495 passed on feature branch. No approvals, activation or policy evaluation |
 undefined
 
 ## React migration status
@@ -29,6 +31,7 @@ undefined
 - UI-10 Reports: Draft PR #112; CI run 571 passed. Legacy tab remains active.
 - UI-11 Member import: Draft PR #113; CI run 572 passed. Legacy tab remains active.
 - UI-12 Administration: Draft PR #114; CI run 594 passed. Legacy administration tab remains active.
+- MEM-PKG-04 Slice 1 Membership Policies: OWNER-only React registry workspace is implemented on PR #173; CI run 49108904495 passed. This feature-branch extension is not yet merged into main.
 - All migration PRs remain Draft. No legacy screen has been removed from production. Cutover requires full CI, permission/branch regression, browser coverage and explicit approval.
 
 ## Pagination contract
@@ -53,7 +56,7 @@ The CI workflow runs:
 2. Playwright Chromium tests for member edit/transfer, invoice list/detail/print and payment allocation/reversal.
 3. Existing backend unit and E2E tests.
 
-Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main includes accessible retryable initial-load errors; PR #72 adds a Playwright regression verifying a 403 load failure can be retried across reception, members, leads, payments, invoices, audit, reports and administration.
+Browser tests are currently smoke/critical-flow coverage, not exhaustive acceptance for every role, screen, validation state, or viewport. The policy workspace also has a dedicated Vitest component test for permission-gated loading and registry/detail rendering. PR #43 added explicit empty states and a browser regression across reception, members, leads and payments. Current main includes accessible retryable initial-load errors; PR #72 adds a Playwright regression verifying a 403 load failure can be retried across reception, members, leads, payments, invoices, audit, reports and administration.
 
 ## Known gaps
 

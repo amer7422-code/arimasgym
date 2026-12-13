@@ -11,13 +11,14 @@
 | Product scope | Owner-approved MEM-PKG-04 feature list and explicit exclusions | PASS — approved in conversation 2026-12-13 |
 | Architecture | Modular-monolith boundaries, no duplicate domain services | PASS — design constraints recorded |
 | Data model | Prisma models and SQL migration with FK/index/check/immutability constraints | PASS — Prisma validation, PostgreSQL 18 migration deploy and schema/migration parity passed in CI run 49108233639 |
-| API contract | Four registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49108233639 |
-| Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation and DB immutability tests passed; policy evaluation remains out of scope |
+| API contract | Four registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49108904495 |
+| Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation and DB immutability tests passed in CI run 49108904495; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
-| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots and audit | PASS — unit, PostgreSQL integration, E2E and dashboard browser tests passed in CI run 49108233639 |
-| OpenAPI | Four controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49108233639 |
+| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots and audit; React workspace component tests | PASS — frontend tests, backend unit/integration, E2E and dashboard browser tests passed in CI run 49108904495 |
+| OpenAPI | Four controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49108904495 |
 | Independent review | Exact-head review by a reviewer other than the driver | PENDING |
-| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — run 49108233639, head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, 28/28 steps successful, 0 failed, 0 skipped |
+| UI | OWNER-only React workspace for policy list, draft creation, current-version view and next-version creation | PASS — permission-filtered route and component tests passed in CI run 49108904495 |
+| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — run 49108904495, head `5f73de7f2a52031305fc654e77423f60f4d40e29`, 28/28 steps successful, 0 failed, 0 skipped |
 | Production readiness | Backup/restore rehearsal, production approval, migration and deployment gates | NOT AUTHORIZED |
 
 ## First implementation slice — implemented and CI-verified on the feature branch
@@ -32,15 +33,15 @@ Implemented scope:
 - Branch-scope validation and branch FK constraints.
 - Allow-listed descriptive JSON schema v1; no executable expressions.
 - Database trigger preventing update/delete of policy version snapshots.
-- No policy evaluation, approval workflow, activation, UI, subscription/entitlement/check-in integration or financial side effects.
+- OWNER-only React workspace integrated into the existing grouped System & Governance navigation; it lists/filters policies, creates organization/branch drafts, displays the current version and creates a new immutable draft version.
+- No policy evaluation, approval workflow, activation, subscription/entitlement/check-in integration or financial side effects.
 
 ## Verification evidence
 
-- GitHub Actions run: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639)
-- Exact tested code head: `384f4b35c1ea20a41aec6ae31527392fc7e4db66`
-- Result: `success`; 28 steps completed successfully, 0 failed and 0 skipped.
-- Coverage included Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, unit/integration tests, E2E and dashboard browser tests.
-- This evidence verifies the implementation code at the exact SHA above. A later documentation-only commit, if added, receives its own CI run.
+- Backend registry implementation CI: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639), exact head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, success (28/28 steps).
+- Current Slice 1 UI + backend CI: [49108904495](https://github.com/amer7422-code/arimasgym/actions/runs/49108904495), exact head `5f73de7f2a52031305fc654e77423f60f4d40e29`, success (28/28 steps; 0 failed, 0 skipped).
+- Coverage includes Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, frontend tests, backend unit/integration tests, E2E and dashboard browser tests.
+- These runs verify their exact SHAs. Any subsequent implementation or documentation commit receives its own CI run.
 
 ## Verification plan
 

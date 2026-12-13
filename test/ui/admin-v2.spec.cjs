@@ -369,8 +369,8 @@ test('members workspace uses branch-scoped list, profile and statement APIs', as
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['member.read', 'member.write'],
-    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write'] }],
+    permissions: ['member.read', 'member.write', 'member.finance.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'member.write', 'member.finance.read'] }],
   });
   const listQueries = [];
   await page.route('**/members**', async (route) => {

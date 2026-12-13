@@ -4,7 +4,7 @@
 **Domain:** Memberships  
 **Repository:** `amer7422-code/arimasgym` only  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Status:** Owner-approved product scope; implementation contract and sensitive-domain gates remain explicit.  
+**Status:** Product scope and the eight implementation recommendations in §8 are owner-approved (2026-12-13); remaining sub-decisions are explicitly isolated below.  
 **Driver:** ChatGPT  
 **Independent reviewer:** Pending assignment / independent review  
 **Related work:** Existing subscription lifecycle and entitlements modules; current staff RBAC; central AuditService; central Notifications/Event infrastructure.  
@@ -145,20 +145,20 @@ No domain may write another domain's tables directly. Cross-domain reads/writes 
 
 This section is a design proposal, not permission to create a generic feature-flag platform.
 
-## 8. Owner decisions required before sensitive implementation
+## 8. Owner-approved implementation contracts (2026-12-13)
 
-The product scope is approved, but these implementation contracts must be explicitly confirmed before implementing the corresponding sensitive paths:
+The owner explicitly approved all eight recommendations in this section. They are binding implementation constraints, subject to the unresolved sub-decisions called out under item 4. Approval does not authorize production changes, deployment or production-data access.
 
-1. **Initial authorization model:** proposed first slice: OWNER-only policy creation/configuration/approval until granular policy permissions are explicitly defined and implemented. Confirm whether any existing non-OWNER role should have review-only or delegated capabilities in the first release.
-2. **Branch scope:** proposed rule: organization-wide policies have null branch scope; branch-specific policies require a branch ID and all reads/writes are limited by existing staff branch scope. Confirm whether a branch manager may create branch-scoped drafts or only review them.
-3. **Policy definition storage:** proposed approach: typed relational policy fields for core identity/scope/lifecycle plus versioned JSON definition validated against a versioned, allow-listed schema. No executable expressions. Confirm or choose fully relational typed rule tables.
-4. **Approval semantics:** approved status is not activation; policy activation requires a separate authorized transition. Self-approval is prohibited when separation-of-duties is enabled. Confirm the default separation-of-duties behavior and whether sequential/parallel quorum settings are owner-configurable from the first release.
-5. **Evaluation failure behavior:** proposed fail-safe: if an enabled policy cannot be evaluated, deny any new entitlement/access grant and surface an operational error; do not silently bypass the policy. Confirm the desired behavior for check-in and subscription sale separately.
-6. **Existing subscriptions:** proposed default: policies apply to new subscriptions only; changes to existing subscriptions require explicit migration/update approval and must preserve sold-time snapshots. Confirm.
-7. **Feature toggles:** proposed defaults are disabled; toggles cannot disable security, mandatory audit, integrity checks or safe failure behavior. Confirm per-capability activation rather than a single package-wide switch.
-8. **Retention/privacy:** use central retention and backup policies; preserve approval/audit history and legal/operational records; deletion/anonymization must follow the central rights-request and lawful-exception workflow. Confirm whether any policy-specific retention duration is required.
+1. **Initial authorization model — APPROVED:** OWNER-only policy creation, configuration and approval for the initial release. No non-OWNER review-only or delegated policy capability is included until granular policy permissions are separately defined and approved.
+2. **Branch scope — APPROVED:** organization-wide policies use `branchId = null`; branch-specific policies require a branch ID. Every read and mutation must enforce the existing staff branch-scope contract. Under the OWNER-only initial authorization model, branch managers cannot create or review policies in the first release.
+3. **Policy definition storage — APPROVED:** typed relational fields for policy identity, type, scope and lifecycle, plus immutable version records containing JSON definitions validated against a versioned allow-listed schema. Arbitrary executable expressions are prohibited.
+4. **Approval semantics — PARTIALLY SPECIFIED / DEFERRED TO SLICE 2:** `Approved` does not mean `Active`; activation is a separate authorized transition. Self-approval is prohibited whenever separation-of-duties is enabled. The accepted recommendation did not state the default value for separation-of-duties or whether sequential/parallel quorum configuration ships in the first release. Do not implement approval workflow or choose those defaults until a separate explicit decision is recorded. This does not block the registry/version foundation in Slice 1.
+5. **Evaluation failure behavior — APPROVED:** when an enabled policy cannot be evaluated, fail safely: do not grant new entitlement/access and surface an operational error; never silently bypass the policy. This applies to check-in and subscription-sale evaluation paths. Evaluation is out of scope for Slice 1.
+6. **Existing subscriptions — APPROVED:** policies apply to new subscriptions by default. Existing subscriptions are not retroactively changed; any update requires an explicit approved migration/update path and preserves sold-time snapshots.
+7. **Feature toggles — APPROVED:** use per-capability activation, disabled by default until each capability is implemented, accepted and configured. A package-wide switch is not the business activation model. Security, mandatory audit, data integrity and safe-failure controls are never toggleable.
+8. **Retention/privacy — APPROVED:** reuse central retention and backup policies; preserve approval/audit history and legal/operational records; deletion or anonymization follows the central rights-request and lawful-exception workflow. No policy-specific retention duration is introduced.
 
-No access decision, security/authorization model, legal/privacy behavior or policy that affects money may be implemented by inference where the above decision is unresolved.
+These decisions authorize implementation of the corresponding approved design constraints in non-production code. Production migration, production data access, deployment and release remain separately gated.
 
 ## 9. Explicit exclusions
 

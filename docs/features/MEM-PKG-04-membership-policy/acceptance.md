@@ -2,7 +2,7 @@
 
 **Feature:** Membership Policy  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Current disposition:** Specification / contract preparation. No runtime implementation is claimed.
+**Current disposition:** Eight implementation recommendations owner-approved on 2026-12-13. No runtime implementation is claimed.
 
 ## Gate status
 
@@ -12,7 +12,7 @@
 | Architecture | Modular-monolith boundaries, no duplicate domain services | PASS — design constraints recorded |
 | Data model | Schema, migration, FK/index/constraint review, rollback/recovery | PENDING — no schema change |
 | API contract | Routes, auth, permissions, branch scope, DTOs, responses, errors, idempotency | PENDING — implementation contract required |
-| Security/privacy | Owner-approved authorization, separation-of-duties, evaluation failure and retention decisions | PENDING — see spec §8 |
+| Security/privacy | Approved OWNER-only model, branch scope, fail-safe evaluation, existing-subscription and retention constraints | PASS for Slice 1; approval quorum/default SoD deferred to Slice 2 |
 | Integration | Members, Subscriptions, Entitlements, Access & Attendance, Audit, Notifications, Finance | PENDING — contracts not implemented |
 | Tests | Unit, PostgreSQL integration, E2E, branch isolation, negative authorization, concurrency, idempotency | NOT RUN |
 | OpenAPI | Actual controller/API parity and endpoint response schemas | PENDING |
@@ -46,16 +46,11 @@ When code is authorized and present:
 8. Review the exact PR head independently.
 9. Report exact CI run ID, head SHA, conclusion and step counts. Do not infer success from a commit or a started run.
 
-## Known blockers / owner confirmations
+## Remaining decisions before Slice 2
 
-- Confirm first-release role matrix for policy create/review/approve/configure.
-- Confirm branch-manager draft and review scope.
-- Confirm versioned JSON schema vs fully relational typed rules.
-- Confirm default separation-of-duties and approval quorum semantics.
-- Confirm fail-safe behavior separately for check-in and subscription sale.
-- Confirm new-subscription-only default and explicit approval for existing subscriptions.
-- Confirm per-capability disabled-by-default feature activation.
-- Confirm retention/privacy alignment with central policy.
+- Set the default for separation-of-duties and decide whether sequential/parallel quorum configuration is part of the first approval-workflow release. These were not specified by the approved recommendation and must not be inferred.
+
+All other eight recommendation areas are approved as recorded in spec §8. Slice 1 remains limited to the policy registry/version foundation and must not implement policy evaluation, approvals, activation, entitlement, check-in, subscription-sale or financial side effects.
 
 ## Non-goals for this slice
 

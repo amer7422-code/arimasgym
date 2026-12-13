@@ -43,6 +43,17 @@ export class MembershipPoliciesService {
     return pageResult(rows.map((row) => this.listItem(row)), total, page, pageSize);
   }
 
+  async listVersions(staff: StaffContext, id: string): Promise<MembershipPolicyVersionResponse[]> {
+    const policy = await this.prisma.membershipPolicy.findUnique({ where: { id }, select: { id: true, branchId: true } });
+    if (!policy) throw new NotFoundException('Membership policy not found');
+    this.assertPolicyScope(staff, policy.branchId);
+    const versions = await this.prisma.membershipPolicyVersion.findMany({
+      where: { policyId: id },
+      orderBy: { version: 'desc' },
+    });
+    return versions.map((version) => this.versionResponse(version));
+  }
+
   async get(staff: StaffContext, id: string): Promise<MembershipPolicyResponse> {
     const policy = await this.prisma.membershipPolicy.findUnique({ where: { id } });
     if (!policy) throw new NotFoundException('Membership policy not found');

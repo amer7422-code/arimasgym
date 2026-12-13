@@ -20,6 +20,11 @@ export class MembershipPoliciesController {
     return this.policies.create(staff, dto);
   }
 
+  @Get(':id/versions')
+  listVersions(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.policies.listVersions(staff, id);
+  }
+
   @Get(':id')
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MembershipPolicyResponse> {
     return this.policies.get(staff, id);

@@ -70,6 +70,8 @@ describe('membership policy registry (e2e)', () => {
     }).expect(201);
     expect(next.body.currentVersion).toBe(2);
     expect(next.body.current.definition.title).toBe('Version 2');
+    const history = await api().get(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).expect(200);
+    expect(history.body.map((item: { version: number }) => item.version)).toEqual([2, 1]);
 
     await api().post(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).send({
       expectedCurrentVersion: 1, definition: { title: 'Stale edit' },

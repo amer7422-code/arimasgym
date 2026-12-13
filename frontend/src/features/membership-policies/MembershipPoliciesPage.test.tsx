@@ -56,6 +56,7 @@ describe('MembershipPoliciesPage', () => {
     mocks.apiRequest.mockImplementation(async (path: string) => {
       if (path === '/membership-policies') return { items: [policy], total: 1, page: 1, pageSize: 50 };
       if (path === `/membership-policies/${policy.id}`) return policy;
+      if (path === `/membership-policies/${policy.id}/versions`) return [policy.current];
       throw new Error(`Unexpected API request: ${path}`);
     });
   });
@@ -76,6 +77,8 @@ describe('MembershipPoliciesPage', () => {
     expect(document.body.textContent).toContain('Terms version one');
     expect(mocks.apiRequest).toHaveBeenCalledWith('/membership-policies');
     expect(mocks.apiRequest).toHaveBeenCalledWith(`/membership-policies/${policy.id}`);
+    expect(mocks.apiRequest).toHaveBeenCalledWith(`/membership-policies/${policy.id}/versions`);
+    expect(document.body.textContent).toContain('Version history');
   });
 
   it('does not request policy data when the permission is absent', async () => {

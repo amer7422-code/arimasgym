@@ -17,6 +17,7 @@ type PolicyListItem = {
   id: string; code: string; name: string; kind: PolicyKind; branchId: string | null;
   status: PolicyStatus; currentVersion: number; createdById: string; createdAt: string; updatedAt: string;
 };
+type PolicyVersion = { id: string; version: number; schemaVersion: number; definition: PolicyDefinition; createdById: string; createdAt: string };
 type PolicyResponse = PolicyListItem & {
   current: { id: string; version: number; schemaVersion: number; definition: PolicyDefinition; createdById: string; createdAt: string };
 };
@@ -65,6 +66,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [items, setItems] = useState<PolicyListItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<PolicyResponse | null>(null);
+  const [versions, setVersions] = useState<PolicyVersion[]>([]);
   const [filterBranchId, setFilterBranchId] = useState('');
   const [scope, setScope] = useState<'organization' | 'branch'>('organization');
   const [createBranchId, setCreateBranchId] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
@@ -138,13 +140,17 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
     const request = ++detailRequest.current;
     if (!selectedId) {
       setSelected(null);
+      setVersions([]);
       setDetailLoading(false);
       return () => { detailRequest.current += 1; };
     }
     setDetailLoading(true);
     setSelected(null);
-    apiRequest<PolicyResponse>(`/membership-policies/${selectedId}`)
-      .then((result) => { if (request === detailRequest.current) setSelected(result); })
+    Promise.all([
+      apiRequest<PolicyResponse>(`/membership-policies/${selectedId}`),
+      apiRequest<PolicyVersion[]>(`/membership-policies/${selectedId}/versions`),
+    ])
+      .then(([result, history]) => { if (request === detailRequest.current) { setSelected(result); setVersions(history); } })
       .catch((e: unknown) => { if (request === detailRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل السياسة.' : 'Could not load policy details.')); })
       .finally(() => { if (request === detailRequest.current) setDetailLoading(false); });
     return () => { detailRequest.current += 1; };
@@ -195,6 +201,8 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       setSelected(result);
       setVersionDraft({ title: '', summary: '', ar: '', en: '' });
       setNotice(isArabic ? 'تم إنشاء إصدار جديد دون تعديل الإصدار السابق.' : 'A new version was created; the previous version was preserved.');
+      try { setVersions(await apiRequest<PolicyVersion[]>(`/membership-policies/${selected.id}/versions`)); }
+      catch (historyError) { setError(errorText(historyError, isArabic ? 'تم إنشاء الإصدار لكن تعذر تحديث سجل الإصدارات.' : 'Version created, but history could not be refreshed.')); }
       await loadList();
     } catch (e) {
       setError(errorText(e, isArabic ? 'تعذر إنشاء الإصدار.' : 'Could not create the version.'));
@@ -269,6 +277,17 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
                 {selected.current.definition.localizedContent?.en && <p className="mt-3 whitespace-pre-wrap text-sm leading-7" dir="ltr">{selected.current.definition.localizedContent.en}</p>}
                 {selected.current.definition.clauses?.map((clause) => <div className="mt-3 rounded-lg bg-slate-50 p-3" key={clause.key}><p className="font-semibold">{clause.title}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{clause.body}</p></div>)}
               </div>
+              <section className="rounded-xl border border-slate-200 p-4">
+                <h3 className="font-bold">{isArabic ? 'سجل الإصدارات' : 'Version history'}</h3>
+                <ol className="mt-3 space-y-2">
+                  {versions.map((version) => (
+                    <li className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm" key={version.id}>
+                      <span className="font-semibold">v{version.version} · {version.definition.title}</span>
+                      <span className="text-xs text-slate-500">{new Date(version.createdAt).toLocaleDateString(isArabic ? 'ar-EG' : 'en-US')}{version.version === selected.currentVersion ? (isArabic ? ' · الحالي' : ' · Current') : ''}</span>
+                    </li>
+                  ))}
+                </ol>
+              </section>
               {selected.status === 'DRAFT' && (
                 <form className="space-y-3 border-t border-slate-100 pt-4" onSubmit={(event) => void createVersion(event)}>
                   <div className="flex items-center gap-2"><FilePlus className="h-4 w-4 text-slate-500" /><h3 className="font-bold">{t.version}</h3></div>

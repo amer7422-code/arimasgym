@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 76-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 77-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage
@@ -36,7 +36,7 @@ This is an implementation-derived operational API contract. Typed response schem
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **76 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **77 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 
@@ -79,6 +79,7 @@ The checked-in OpenAPI inventory currently contains **76 operations and zero JSO
 | `GET` | `/membership-policies` | staff | membership.policy.manage (OWNER-only) | MembershipPolicyListQueryDto | 200 |
 | `POST` | `/membership-policies` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyDto | 201 |
 | `GET` | `/membership-policies/{id}` | staff | membership.policy.manage (OWNER-only) | — | 200 |
+| `GET` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | — | 200 |
 | `POST` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyVersionDto | 201 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
@@ -257,7 +258,7 @@ High-volume list endpoints now share the response shape:
 
 - `membership.policy.manage` is a new fixed permission held only by OWNER; no custom roles or non-OWNER review access are introduced.
 - Organization-wide policies use `branchId = null`; branch-scoped policies require an existing branch and every read/write is checked against the authenticated staff scope.
-- `POST /membership-policies` creates a DRAFT policy and immutable version 1. `POST /membership-policies/{id}/versions` creates a new immutable version only when `expectedCurrentVersion` matches the current version.
+- `POST /membership-policies` creates a DRAFT policy and immutable version 1. `POST /membership-policies/{id}/versions` creates a new immutable version only when `expectedCurrentVersion` matches the current version. `GET /membership-policies/{id}/versions` returns the complete immutable version history newest first.
 - Schema version 1 is descriptive-only: title, summary, Arabic/English text, terms clauses and tags. Unknown keys, executable expressions and unsupported clause types are rejected.
 - Policy versions cannot be updated or deleted at the database layer. Policy lifecycle enum values are reserved, but only DRAFT creation/versioning is exposed in this slice.
 - No policy evaluation, approval, activation, subscription-sale, entitlement, check-in or financial behavior is connected in this slice.

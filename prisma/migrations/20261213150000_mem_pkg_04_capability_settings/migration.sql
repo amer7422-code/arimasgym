@@ -10,7 +10,7 @@ CONSTRAINT "membership_policy_capability_settings_config_object" CHECK(jsonb_typ
 CONSTRAINT "membership_policy_capability_settings_branch_id_fkey" FOREIGN KEY("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
 CONSTRAINT "membership_policy_capability_settings_created_by_id_fkey" FOREIGN KEY("created_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
 CONSTRAINT "membership_policy_capability_settings_updated_by_id_fkey" FOREIGN KEY("updated_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE);
-CREATE UNIQUE INDEX "membership_policy_capability_settings_capability_key_scope_key_key" ON "membership_policy_capability_settings"("capability_key","scope_key");
+CREATE UNIQUE INDEX "membership_policy_capability_settings_capability_key_scope__key" ON "membership_policy_capability_settings"("capability_key","scope_key");
 CREATE INDEX "membership_policy_capability_settings_scope_type_branch_id_idx" ON "membership_policy_capability_settings"("scope_type","branch_id");
 CREATE INDEX "membership_policy_capability_settings_updated_at_idx" ON "membership_policy_capability_settings"("updated_at");
 CREATE TABLE "membership_policy_capability_setting_versions" (
@@ -20,8 +20,8 @@ CONSTRAINT "membership_policy_capability_setting_versions_version_positive" CHEC
 CONSTRAINT "membership_policy_capability_setting_versions_schema_positive" CHECK("schema_version">=1),
 CONSTRAINT "membership_policy_capability_setting_versions_config_object" CHECK(jsonb_typeof("config")='object'),
 CONSTRAINT "membership_policy_capability_setting_versions_setting_id_fkey" FOREIGN KEY("setting_id") REFERENCES "membership_policy_capability_settings"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
-CONSTRAINT "membership_policy_capability_setting_versions_changed_by_id_fkey" FOREIGN KEY("changed_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE);
-CREATE UNIQUE INDEX "membership_policy_capability_setting_versions_setting_id_version_key" ON "membership_policy_capability_setting_versions"("setting_id","version");
-CREATE INDEX "membership_policy_capability_setting_versions_changed_by_id_created_at_idx" ON "membership_policy_capability_setting_versions"("changed_by_id","created_at");
+CONSTRAINT "membership_policy_capability_setting_versions_changed_by_i_fkey" FOREIGN KEY("changed_by_id") REFERENCES "users"("id") ON DELETE RESTRICT ON UPDATE CASCADE);
+CREATE UNIQUE INDEX "membership_policy_capability_setting_versions_setting_id_ve_key" ON "membership_policy_capability_setting_versions"("setting_id","version");
+CREATE INDEX "membership_policy_capability_setting_versions_changed_by_id_idx" ON "membership_policy_capability_setting_versions"("changed_by_id","created_at");
 CREATE FUNCTION prevent_membership_policy_capability_setting_version_mutation() RETURNS trigger AS $$ BEGIN RAISE EXCEPTION 'membership policy capability setting versions are immutable' USING ERRCODE='55000'; END; $$ LANGUAGE plpgsql;
 CREATE TRIGGER "membership_policy_capability_setting_versions_immutable" BEFORE UPDATE OR DELETE ON "membership_policy_capability_setting_versions" FOR EACH ROW EXECUTE FUNCTION prevent_membership_policy_capability_setting_version_mutation();

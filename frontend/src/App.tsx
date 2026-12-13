@@ -138,7 +138,7 @@ function FullPageStatus({ label }: { label: string }) {
 
 function Brand({ compactDesktop = false }: { compactDesktop?: boolean }) {
   return (
-    <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-1' : 'gap-3'}`}>
+    <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-3 lg:gap-1' : 'gap-3'}`}>
       <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
         <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />
       </div>

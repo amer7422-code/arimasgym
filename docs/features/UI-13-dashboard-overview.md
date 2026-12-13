@@ -19,6 +19,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
 - Keep the desktop sidebar compact at rest and expand it on pointer hover or keyboard focus; a per-user pin preference can keep it expanded across reloads. The pin control replaces the redundant manual collapse/expand toggle. Mobile navigation remains a full-width drawer and never inherits desktop compact styling.
 - Preserve the sidebar's vertical geometry while it expands: fixed-height brand row, fixed workspace-label slot, unchanged navigation row heights and a constant main-content gutter. Expansion changes width only, overlays the content area, and must not move the item under the pointer.
+- Open the dashboard with a full-width welcome card (owner-approved design, 2026-12-13). It keeps the greeting as the page heading, shows the active branch, the branch-local date and the existing customize toggle, and rotates nine owner-written messages, each with its own animated illustration. It uses the project font stack and only the identity palette; the accent follows the user's functional accent mode. Rotation pauses on hover, on keyboard focus, while the tab is hidden and on the pause button, and starts paused when the device asks for reduced motion. No inline style attributes, so the strict CSP is unchanged.
 
 ## Non-goals
 
@@ -42,10 +43,12 @@ Replace the React home placeholder with a real role-aware operational overview.
 - [ ] Desktop sidebar is compact at rest, expands on hover/focus, and supports a per-user persistent pin preference.
 - [ ] Sidebar expansion changes width only; brand, workspace label, group rows and navigation targets retain their vertical positions.
 - [ ] Mobile drawer keeps its full layout and close control in the same position regardless of desktop hover/pin state.
+- [ ] The welcome card keeps the greeting heading, switches messages from its indicators, can be paused and resumed, and adds no document/body horizontal overflow at the responsive smoke widths.
 
 ## Implementation
 
 - `frontend/src/features/dashboard/DashboardPage.tsx`
+- `frontend/src/features/dashboard/WelcomeHero.tsx` and `WelcomeScenes.tsx` (welcome card and its illustrations; styles at the end of `frontend/src/styles.css`)
 - `frontend/src/App.tsx`
 - `test/ui/dashboard-overview.spec.cjs`
 

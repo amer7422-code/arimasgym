@@ -85,6 +85,14 @@ test('dashboard overview uses the selected branch summary and exposes only permi
 
   await login(page);
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  const welcome = page.getByRole('region', { name: 'رسائل الترحيب' });
+  await expect(welcome).toBeVisible();
+  await expect(welcome.getByText('الفرع النشط: الخرطوم')).toBeVisible();
+  await welcome.getByRole('button', { name: 'الرسالة 3 من 9' }).click();
+  await expect(welcome.getByRole('button', { name: 'الرسالة 3 من 9' })).toHaveAttribute('aria-current', 'true');
+  await expect(welcome.getByRole('heading', { name: 'الحديد لا يكذب أبداً' })).toBeVisible();
+  await welcome.getByRole('button', { name: 'إيقاف التبديل التلقائي' }).click();
+  await expect(welcome.getByRole('button', { name: 'تشغيل التبديل التلقائي' })).toBeVisible();
   const sidebar = page.getByRole('complementary');
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
   const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });

@@ -29,6 +29,11 @@ enum StaffRole {
   KIOSK
 }
 
+enum DashboardCustomizationSubjectType {
+  ROLE
+  USER
+}
+
 enum TokenAudience {
   STAFF
   MEMBER
@@ -333,6 +338,20 @@ model IdempotencyKey {
 
   @@unique([actorId, key])
   @@map("idempotency_keys")
+}
+
+model DashboardCustomizationAccessSetting {
+  id          String                            @id @default(uuid()) @db.Uuid
+  subjectType DashboardCustomizationSubjectType @map("subject_type")
+  subjectKey  String                            @map("subject_key") @db.VarChar(80)
+  enabled     Boolean                           @default(false)
+  updatedById String                            @map("updated_by_id") @db.Uuid
+  createdAt   DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime                          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@unique([subjectType, subjectKey])
+  @@index([subjectType, enabled])
+  @@map("dashboard_customization_access_settings")
 }
 
 // ---------- Members and leads ----------

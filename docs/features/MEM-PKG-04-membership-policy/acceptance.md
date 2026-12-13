@@ -14,11 +14,11 @@
 | API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49109377870 |
 | Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49109377870; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
-| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace component tests | PASS — frontend tests, backend unit/integration, E2E and dashboard browser tests passed in CI run 49109377870 |
+| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison tests | PASS — frontend tests, backend unit/integration, E2E and dashboard browser tests passed in CI run 49109767034 |
 | OpenAPI | Four controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49108904495 |
 | Independent review | Exact-head review by a reviewer other than the driver | PENDING |
 | UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history and next-version creation | PASS — permission-filtered route, history rendering and component tests passed in CI run 49109377870 |
-| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — run 49109377870, head `580bac286f019f69a0e3f9189a85ad14a3d2a33d`, 28/28 steps successful, 0 failed, 0 skipped |
+| CI | Run ID, exact head SHA, conclusion and workflow-step evidence | PASS — run 49109767034, head `35dff28f4369ed878e3bf2ccd390b9194e2f3114`, 28/28 steps successful, 0 failed, 0 skipped |
 | Production readiness | Backup/restore rehearsal, production approval, migration and deployment gates | NOT AUTHORIZED |
 
 ## First implementation slice — implemented and CI-verified on the feature branch
@@ -33,13 +33,13 @@ Implemented scope:
 - Branch-scope validation and branch FK constraints.
 - Allow-listed descriptive JSON schema v1; no executable expressions.
 - Database trigger preventing update/delete of policy version snapshots.
-- OWNER-only React workspace integrated into the existing grouped System & Governance navigation; it lists/filters policies, creates organization/branch drafts, displays current version and complete immutable history, and creates a new immutable draft version.
+- OWNER-only React workspace integrated into the existing grouped System & Governance navigation; it lists/filters policies, creates organization/branch drafts, displays current version and complete immutable history, compares a prior version field-by-field against the current one, and creates a new immutable draft version.
 - No policy evaluation, approval workflow, activation, subscription/entitlement/check-in integration or financial side effects.
 
 ## Verification evidence
 
 - Backend registry implementation CI: [49108233639](https://github.com/amer7422-code/arimasgym/actions/runs/49108233639), exact head `384f4b35c1ea20a41aec6ae31527392fc7e4db66`, success (28/28 steps).
-- Current Slice 1 UI + version-history CI: [49109377870](https://github.com/amer7422-code/arimasgym/actions/runs/49109377870), exact head `580bac286f019f69a0e3f9189a85ad14a3d2a33d`, success (28/28 steps; 0 failed, 0 skipped).
+- Current Slice 1 UI + version-history + comparison CI: [49109767034](https://github.com/amer7422-code/arimasgym/actions/runs/49109767034), exact head `35dff28f4369ed878e3bf2ccd390b9194e2f3114`, success (28/28 steps; 0 failed, 0 skipped).
 - Coverage includes Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, frontend tests, backend unit/integration tests, E2E and dashboard browser tests.
 - These runs verify their exact SHAs. Any subsequent implementation or documentation commit receives its own CI run.
 

@@ -30,7 +30,6 @@ import {
   AuthProvider,
   useAuth,
 } from './auth/AuthProvider';
-import ReceptionPage from './features/reception/ReceptionPage';
 import MembersPage from './features/members/MembersPage';
 import SubscriptionsRegisterPage from './features/subscriptions/SubscriptionsRegisterPage';
 import SubscriptionPlansPage from './features/subscriptions/SubscriptionPlansPage';
@@ -86,7 +85,7 @@ function dashboardSectionFromHash(hash: string): DashboardSection {
   if (memberIdFromHash(hash)) return 'members';
   const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
     .find(([, route]) => route === (hash || '#/'));
-  return match?.[0] ?? 'home';
+  return match?.[0] === 'reception' ? 'home' : match?.[0] ?? 'home';
 }
 
 function canAccessDashboardSection(
@@ -336,7 +335,6 @@ function DashboardShell() {
   const canOpenImport = auth.hasPermission('import.run');
   const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('staff.manage');
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
-  const showingReception = activeSection === 'reception' && canOpenReception;
   const showingMembers = activeSection === 'members' && canOpenMembers;
   const showingSubscriptions = activeSection === 'subscriptions' && canOpenSubscriptions;
   const showingPlans = activeSection === 'plans' && canOpenPlans;
@@ -358,13 +356,6 @@ function DashboardShell() {
         { id: 'plans', label: isArabic ? 'خطط الاشتراك والأسعار' : 'Plans & pricing', icon: Tags, allowed: canOpenPlans },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
-      ],
-    },
-    {
-      id: 'operations',
-      label: isArabic ? 'التشغيل اليومي' : 'Daily operations',
-      items: [
-        { id: 'reception', label: isArabic ? 'الاستقبال والحضور' : 'Reception & attendance', icon: ScanLine, allowed: canOpenReception },
       ],
     },
     {
@@ -572,7 +563,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="workspace-title truncate text-sm font-extrabold">{showingReception ? (isArabic ? 'الاستقبال' : 'Reception') : showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'خطط الاشتراك والأسعار' : 'Plans & pricing') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
+              <p className="workspace-title truncate text-sm font-extrabold">{showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'خطط الاشتراك والأسعار' : 'Plans & pricing') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -600,9 +591,7 @@ function DashboardShell() {
         </header>
 
         <main className="mx-auto max-w-7xl p-4 sm:p-7">
-          {showingReception ? (
-            <ReceptionPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
-          ) : showingMembers ? (
+          {showingMembers ? (
             <MembersPage
               key={auth.branchId ?? 'no-branch'}
               isArabic={isArabic}

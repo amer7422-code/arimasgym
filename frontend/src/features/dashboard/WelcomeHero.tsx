@@ -10,9 +10,12 @@
  *   follows the user's existing functional accent mode through --section-accent.
  * - No inline style attributes (strict same-origin CSP).
  */
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Building2, CalendarDays, Pause, Play, Settings2 } from 'lucide-react';
-import WelcomeScene, { type WelcomeSceneId } from './WelcomeScenes';
+import type { WelcomeSceneId } from './WelcomeScenes';
+
+// The drawings are a separate chunk so they do not grow the main bundle.
+const WelcomeScene = lazy(() => import('./WelcomeScenes'));
 
 export type WelcomeTone = 'dark' | 'light';
 
@@ -231,7 +234,9 @@ export default function WelcomeHero({
         <div aria-hidden="true" className="welcome-hero-art relative order-first h-[190px] basis-full sm:order-none sm:h-60 sm:flex-[0_0_400px]">
           {/* Keyed by message: the illustration enters together with the new text. */}
           <div className="welcome-hero-enter size-full" key={activeSlide.id}>
-            <WelcomeScene id={activeSlide.id} />
+            <Suspense fallback={null}>
+              <WelcomeScene id={activeSlide.id} />
+            </Suspense>
           </div>
         </div>
       </div>

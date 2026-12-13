@@ -191,3 +191,90 @@ select:focus-visible {
 
 /* Keep page-level feature and status icons under their own component styling.
    Only explicitly marked navigation and dashboard shortcut icons receive section accents. */
+
+/* Dashboard welcome hero (WelcomeHero.tsx, WelcomeScenes.tsx). Identity palette only; the accent follows
+   the user's functional accent mode. Motion runs only when the device allows it. */
+[data-accent-mode="functional"] .welcome-hero-accent { color: var(--section-accent); }
+[data-accent-mode="functional"] .welcome-hero-progress { fill: var(--section-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-hero-enter { animation: welcome-hero-enter 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+}
+
+@keyframes welcome-hero-enter {
+  from { opacity: 0; transform: translateY(16px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Welcome hero illustrations: colours that follow the card tone (dark by default). */
+.welcome-hero-art .wh-c-fill-backdrop { fill: #334155; }
+.welcome-hero-art .wh-c-fill-cloud { fill: #475569; }
+.welcome-hero-art .wh-c-fill-hill { fill: #334155; }
+.welcome-hero-art .wh-c-fill-hill2 { fill: #475569; }
+.welcome-hero-art .wh-c-fill-shadow { fill: #0f172a; }
+.welcome-hero-art .wh-c-fill-shelf { fill: #334155; }
+.welcome-hero-art .wh-c-fill-spark { fill: #ffffff; }
+.welcome-hero-art .wh-c-fill-stage { fill: #1e293b; }
+.welcome-hero-art .wh-c-stroke-hill2 { stroke: #475569; }
+.welcome-hero-art .wh-c-stroke-outline { stroke: #1e293b; }
+.welcome-hero-art .wh-c-stroke-stageLine { stroke: #334155; }
+.welcome-hero-art .wh-c-stroke-steam { stroke: #94a3b8; }
+.welcome-hero[data-tone="light"] .wh-c-fill-backdrop { fill: #ffffff; }
+.welcome-hero[data-tone="light"] .wh-c-fill-cloud { fill: #ffffff; }
+.welcome-hero[data-tone="light"] .wh-c-fill-hill { fill: #e2e8f0; }
+.welcome-hero[data-tone="light"] .wh-c-fill-hill2 { fill: #cbd5e1; }
+.welcome-hero[data-tone="light"] .wh-c-fill-shadow { fill: #e2e8f0; }
+.welcome-hero[data-tone="light"] .wh-c-fill-shelf { fill: #e2e8f0; }
+.welcome-hero[data-tone="light"] .wh-c-fill-spark { fill: #94a3b8; }
+.welcome-hero[data-tone="light"] .wh-c-fill-stage { fill: #f1f5f9; }
+.welcome-hero[data-tone="light"] .wh-c-stroke-hill2 { stroke: #cbd5e1; }
+.welcome-hero[data-tone="light"] .wh-c-stroke-outline { stroke: #cbd5e1; }
+.welcome-hero[data-tone="light"] .wh-c-stroke-stageLine { stroke: #e2e8f0; }
+.welcome-hero[data-tone="light"] .wh-c-stroke-steam { stroke: #cbd5e1; }
+
+/* Welcome hero illustrations: motion, only when the device allows it. */
+@media (prefers-reduced-motion: no-preference) {
+  .welcome-hero-art [class*="wh-a-"]{transform-box:fill-box;transform-origin:center}
+  .welcome-hero-art .wh-a-float{animation:wh-a-float 4.5s ease-in-out infinite}
+  .welcome-hero-art .wh-a-lift{animation:wh-a-lift 2.6s ease-in-out infinite}
+  .welcome-hero-art .wh-a-steam{animation:wh-a-steam 2.8s ease-in-out infinite}
+  .welcome-hero-art .wh-a-twinkle{animation:wh-a-twinkle 2.2s ease-in-out infinite}
+  .welcome-hero-art .wh-a-drop{animation:wh-a-drop 1.9s ease-in infinite}
+  .welcome-hero-art .wh-a-spin{animation:wh-a-spin 8s linear infinite}
+  .welcome-hero-art .wh-a-spin-r{animation:wh-a-spin 6s linear infinite reverse}
+  .welcome-hero-art .wh-a-spin-slow{animation:wh-a-spin 24s linear infinite}
+  .welcome-hero-art .wh-a-grow{transform-origin:50% 100%;animation:wh-a-grow 2.8s ease-in-out infinite}
+  .welcome-hero-art .wh-a-fly{animation:wh-a-fly 3.4s ease-in-out infinite}
+  .welcome-hero-art .wh-a-dash{stroke-dasharray:4 9;animation:wh-a-dash 1.2s linear infinite}
+  .welcome-hero-art .wh-a-fall{animation:wh-a-fall 2.6s linear infinite}
+  .welcome-hero-art .wh-a-bounce{animation:wh-a-bounce 1.6s ease-in-out infinite}
+  .welcome-hero-art .wh-a-swing,.welcome-hero-art .wh-a-sweep{transform-origin:50% 0;animation:wh-a-swing 3.2s ease-in-out infinite}
+  .welcome-hero-art .wh-a-sweep{animation-duration:2.2s}
+  .welcome-hero-art .wh-a-pulse{animation:wh-a-pulse 3s ease-in-out infinite}
+  .welcome-hero-art .wh-a-wave{animation:wh-a-wave 2s ease-out infinite}
+  .welcome-hero-art .wh-a-draw{stroke-dasharray:24;animation:wh-a-draw 2.4s ease-in-out infinite}
+  .welcome-hero-art .wh-a-rise{animation:wh-a-rise .9s ease-out both}
+  .welcome-hero-art .wh-a-hit{animation:wh-a-hit 2.4s ease-in-out infinite}
+  .welcome-hero-art .wh-d1{animation-delay:.25s}
+  .welcome-hero-art .wh-d2{animation-delay:.5s}
+  .welcome-hero-art .wh-d3{animation-delay:.75s}
+  .welcome-hero-art .wh-d4{animation-delay:1s}
+  .welcome-hero-art .wh-d5{animation-delay:1.25s}
+}
+@keyframes wh-a-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+@keyframes wh-a-lift{0%,100%{transform:translateY(5px)}50%{transform:translateY(-10px)}}
+@keyframes wh-a-steam{0%{opacity:0;transform:translateY(8px)}40%{opacity:.9}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes wh-a-twinkle{0%,100%{opacity:.35;transform:scale(.7)}50%{opacity:1;transform:scale(1.1)}}
+@keyframes wh-a-drop{0%{opacity:0;transform:translateY(-6px)}30%{opacity:1}100%{opacity:0;transform:translateY(22px)}}
+@keyframes wh-a-spin{to{transform:rotate(360deg)}}
+@keyframes wh-a-grow{0%,100%{transform:scaleY(.6)}50%{transform:scaleY(1)}}
+@keyframes wh-a-fly{0%,100%{transform:translate(0,0)}50%{transform:translate(8px,-8px)}}
+@keyframes wh-a-dash{to{stroke-dashoffset:-26}}
+@keyframes wh-a-fall{0%{opacity:0;transform:translateY(-10px) rotate(0)}15%{opacity:1}100%{opacity:0;transform:translateY(52px) rotate(200deg)}}
+@keyframes wh-a-bounce{0%,100%{transform:translateY(0)}40%{transform:translateY(-12px)}}
+@keyframes wh-a-swing{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
+@keyframes wh-a-pulse{0%,100%{opacity:.6;transform:scale(.94)}50%{opacity:1;transform:scale(1.05)}}
+@keyframes wh-a-wave{0%{opacity:0;transform:scale(.7)}40%{opacity:1}100%{opacity:0;transform:scale(1.15)}}
+@keyframes wh-a-draw{0%{stroke-dashoffset:24}40%,100%{stroke-dashoffset:0}}
+@keyframes wh-a-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes wh-a-hit{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-6px)}}

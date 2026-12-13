@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, CalendarDays, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, Settings2, Users, Wallet } from 'lucide-react';
+import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
+import WelcomeHero from './WelcomeHero';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -170,7 +171,6 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   }
 
   const t = {
-    overview: isArabic ? 'نظرة عامة' : 'OVERVIEW',
     greeting: isArabic ? 'مرحبًا' : 'Welcome',
     branch: isArabic ? 'الفرع النشط' : 'Active branch',
     today: isArabic ? 'ملخص اليوم' : "Today's summary",
@@ -221,17 +221,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{t.overview}</p>
-          <h1 className="mt-2 text-2xl font-black text-slate-950">{t.greeting}، {auth.user?.fullName || auth.user?.phone || ''}</h1>
-          <p className="mt-2 flex items-center gap-2 text-sm text-slate-500"><Building2 className="h-4 w-4" aria-hidden="true" />{activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-600"><CalendarDays className="h-4 w-4" />{today(branchTimeZone)}</span>
-          {customizeAllowed && <button aria-expanded={customizeOpen} className="secondary-button" onClick={() => setCustomizeOpen((open) => !open)} type="button"><Settings2 className="h-4 w-4" />{t.customize}</button>}
-        </div>
-      </header>
+      <WelcomeHero
+        branchLabel={activeBranch ? `${t.branch}: ${activeBranch.name}` : t.noBranch}
+        customize={customizeAllowed ? { label: t.customize, expanded: customizeOpen, onToggle: () => setCustomizeOpen((open) => !open) } : undefined}
+        dateLabel={today(branchTimeZone)}
+        greeting={`${t.greeting}، ${auth.user?.fullName || auth.user?.phone || ''}`}
+        isArabic={isArabic}
+      />
 
       {customizeAllowed && customizeOpen && (
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">

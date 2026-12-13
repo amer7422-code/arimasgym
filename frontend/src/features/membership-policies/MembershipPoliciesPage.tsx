@@ -22,8 +22,11 @@ type PolicyResponse = PolicyListItem & {
   current: { id: string; version: number; schemaVersion: number; definition: PolicyDefinition; createdById: string; createdAt: string };
 };
 type PolicyPage = { items: PolicyListItem[]; total: number; page: number; pageSize: number };
-type Draft = { code: string; name: string; kind: PolicyKind; title: string; summary: string; ar: string; en: string };
-const emptyDraft = (): Draft => ({ code: '', name: '', kind: 'TERMS_AND_CONDITIONS', title: '', summary: '', ar: '', en: '' });
+type ClauseDraft = { key: string; title: string; body: string; requiredAcknowledgement?: boolean };
+type ContentDraft = { title: string; summary: string; ar: string; en: string; clauses: ClauseDraft[] };
+type Draft = ContentDraft & { code: string; name: string; kind: PolicyKind };
+const emptyContentDraft = (): ContentDraft => ({ title: '', summary: '', ar: '', en: '', clauses: [] });
+const emptyDraft = (): Draft => ({ code: '', name: '', kind: 'TERMS_AND_CONDITIONS', ...emptyContentDraft() });
 const kinds: { value: PolicyKind; ar: string; en: string }[] = [
   { value: 'TERMS_AND_CONDITIONS', ar: 'الشروط والأحكام', en: 'Terms & conditions' },
   { value: 'ELIGIBILITY', ar: 'الأهلية', en: 'Eligibility' },
@@ -34,7 +37,7 @@ const kinds: { value: PolicyKind; ar: string; en: string }[] = [
 ];
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 
-function definitionFromDraft(draft: Draft): PolicyDefinition {
+function definitionFromDraft(draft: ContentDraft): PolicyDefinition {
   const localizedContent = {
     ...(draft.ar.trim() ? { ar: draft.ar.trim() } : {}),
     ...(draft.en.trim() ? { en: draft.en.trim() } : {}),
@@ -43,7 +46,53 @@ function definitionFromDraft(draft: Draft): PolicyDefinition {
     title: draft.title.trim(),
     ...(draft.summary.trim() ? { summary: draft.summary.trim() } : {}),
     ...(Object.keys(localizedContent).length ? { localizedContent } : {}),
+    ...(draft.clauses.length ? { clauses: draft.clauses.map((clause) => ({
+      key: clause.key.trim(), title: clause.title.trim(), body: clause.body.trim(),
+      ...(clause.requiredAcknowledgement === undefined ? {} : { requiredAcknowledgement: clause.requiredAcknowledgement }),
+    })) } : {}),
   };
+}
+
+function contentDraftFromDefinition(definition: PolicyDefinition): ContentDraft {
+  return {
+    title: definition.title,
+    summary: definition.summary ?? '',
+    ar: definition.localizedContent?.ar ?? '',
+    en: definition.localizedContent?.en ?? '',
+    clauses: (definition.clauses ?? []).map((clause) => ({ ...clause })),
+  };
+}
+
+function ClauseEditor({ value, onChange, isArabic }: {
+  value: ClauseDraft[];
+  onChange: (next: ClauseDraft[]) => void;
+  isArabic: boolean;
+}) {
+  const labels = isArabic
+    ? { heading: 'بنود الشروط والأحكام', add: 'إضافة بند', key: 'المعرّف الفريد', title: 'عنوان البند', body: 'نص البند', ack: 'اشتراط الإقرار', unset: 'غير محدد', yes: 'إقرار مطلوب', no: 'الإقرار غير مطلوب', remove: 'حذف البند' }
+    : { heading: 'Terms & conditions clauses', add: 'Add clause', key: 'Unique key', title: 'Clause title', body: 'Clause text', ack: 'Acknowledgement requirement', unset: 'Not set', yes: 'Acknowledgement required', no: 'Acknowledgement not required', remove: 'Remove clause' };
+  return (
+    <section className="space-y-3 rounded-xl border border-slate-200 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-bold">{labels.heading}</h3>
+        <button className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold" onClick={() => onChange([...value, { key: '', title: '', body: '' }])} type="button">{labels.add}</button>
+      </div>
+      {value.length === 0 && <p className="text-xs text-slate-500">{isArabic ? 'لا توجد بنود منظمة. يمكنك إضافة البنود عند الحاجة.' : 'No structured clauses yet. Add clauses when needed.'}</p>}
+      {value.map((clause, index) => (
+        <div className="space-y-3 rounded-lg bg-slate-50 p-3" key={index}>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-xs"><span>{labels.key}</span><input className="form-control" maxLength={64} onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, key: event.target.value } : item))} pattern="[A-Za-z0-9._-]+" required value={clause.key} /></label>
+            <label className="space-y-1 text-xs"><span>{labels.title}</span><input className="form-control" maxLength={160} minLength={2} onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, title: event.target.value } : item))} required value={clause.title} /></label>
+          </div>
+          <label className="block space-y-1 text-xs"><span>{labels.body}</span><textarea className="form-control min-h-20" maxLength={5000} minLength={1} onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, body: event.target.value } : item))} required value={clause.body} /></label>
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <label className="min-w-0 flex-1 space-y-1 text-xs"><span>{labels.ack}</span><select className="form-control" onChange={(event) => onChange(value.map((item, i) => i === index ? { ...item, requiredAcknowledgement: event.target.value === '' ? undefined : event.target.value === 'true' } : item))} value={clause.requiredAcknowledgement === undefined ? '' : String(clause.requiredAcknowledgement)}><option value="">{labels.unset}</option><option value="true">{labels.yes}</option><option value="false">{labels.no}</option></select></label>
+            <button className="rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-700" onClick={() => onChange(value.filter((_, i) => i !== index))} type="button">{labels.remove}</button>
+          </div>
+        </div>
+      ))}
+    </section>
+  );
 }
 
 function kindName(kind: PolicyKind, isArabic: boolean): string {
@@ -78,7 +127,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [scope, setScope] = useState<'organization' | 'branch'>('organization');
   const [createBranchId, setCreateBranchId] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
   const [draft, setDraft] = useState<Draft>(emptyDraft);
-  const [versionDraft, setVersionDraft] = useState({ title: '', summary: '', ar: '', en: '' });
+  const [versionDraft, setVersionDraft] = useState<ContentDraft>(emptyContentDraft);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -159,7 +208,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       apiRequest<PolicyResponse>(`/membership-policies/${selectedId}`),
       apiRequest<PolicyVersion[]>(`/membership-policies/${selectedId}/versions`),
     ])
-      .then(([result, history]) => { if (request === detailRequest.current) { setSelected(result); setVersions(history); setCompareVersionId(history[1]?.id ?? null); } })
+      .then(([result, history]) => { if (request === detailRequest.current) { setSelected(result); setVersions(history); setCompareVersionId(history[1]?.id ?? null); setVersionDraft(contentDraftFromDefinition(result.current.definition)); } })
       .catch((e: unknown) => { if (request === detailRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل السياسة.' : 'Could not load policy details.')); })
       .finally(() => { if (request === detailRequest.current) setDetailLoading(false); });
     return () => { detailRequest.current += 1; };
@@ -208,7 +257,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
         },
       });
       setSelected(result);
-      setVersionDraft({ title: '', summary: '', ar: '', en: '' });
+      setVersionDraft(contentDraftFromDefinition(result.current.definition));
       setNotice(isArabic ? 'تم إنشاء إصدار جديد دون تعديل الإصدار السابق.' : 'A new version was created; the previous version was preserved.');
       try { const history = await apiRequest<PolicyVersion[]>(`/membership-policies/${selected.id}/versions`); setVersions(history); setCompareVersionId(history[1]?.id ?? null); }
       catch (historyError) { setError(errorText(historyError, isArabic ? 'تم إنشاء الإصدار لكن تعذر تحديث سجل الإصدارات.' : 'Version created, but history could not be refreshed.')); }
@@ -284,7 +333,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
                 {selected.current.definition.summary && <p className="mt-2 text-sm leading-6 text-slate-600">{selected.current.definition.summary}</p>}
                 {selected.current.definition.localizedContent?.ar && <p className="mt-3 whitespace-pre-wrap text-sm leading-7" dir="rtl">{selected.current.definition.localizedContent.ar}</p>}
                 {selected.current.definition.localizedContent?.en && <p className="mt-3 whitespace-pre-wrap text-sm leading-7" dir="ltr">{selected.current.definition.localizedContent.en}</p>}
-                {selected.current.definition.clauses?.map((clause) => <div className="mt-3 rounded-lg bg-slate-50 p-3" key={clause.key}><p className="font-semibold">{clause.title}</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{clause.body}</p></div>)}
+                {selected.current.definition.clauses?.map((clause) => <div className="mt-3 rounded-lg bg-slate-50 p-3" key={clause.key}><div className="flex flex-wrap items-center justify-between gap-2"><p className="font-semibold">{clause.title}</p>{clause.requiredAcknowledgement !== undefined && <span className="rounded-full bg-white px-2 py-1 text-xs text-slate-600">{isArabic ? (clause.requiredAcknowledgement ? 'الإقرار مطلوب' : 'الإقرار غير مطلوب') : (clause.requiredAcknowledgement ? 'Acknowledgement required' : 'Acknowledgement not required')}</span>}</div><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{clause.body}</p></div>)}
               </div>
               <section className="rounded-xl border border-slate-200 p-4">
                 <h3 className="font-bold">{isArabic ? 'سجل الإصدارات' : 'Version history'}</h3>
@@ -341,6 +390,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
                   <label className="block space-y-1 text-sm"><span>{t.summary}</span><textarea className="form-control min-h-20" maxLength={1000} onChange={(event) => setVersionDraft((current) => ({ ...current, summary: event.target.value }))} value={versionDraft.summary} /></label>
                   <label className="block space-y-1 text-sm"><span>{t.arabic}</span><textarea className="form-control min-h-24" dir="rtl" maxLength={10000} onChange={(event) => setVersionDraft((current) => ({ ...current, ar: event.target.value }))} value={versionDraft.ar} /></label>
                   <label className="block space-y-1 text-sm"><span>{t.english}</span><textarea className="form-control min-h-24" dir="ltr" maxLength={10000} onChange={(event) => setVersionDraft((current) => ({ ...current, en: event.target.value }))} value={versionDraft.en} /></label>
+                  {selected.kind === 'TERMS_AND_CONDITIONS' && <div className="md:col-span-2"><ClauseEditor isArabic={isArabic} onChange={(clauses) => setVersionDraft((current) => ({ ...current, clauses }))} value={versionDraft.clauses} /></div>}
                   <button className="primary-button" disabled={saving}><Save className="h-4 w-4" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : t.saveVersion}</button>
                 </form>
               )}
@@ -364,6 +414,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
           <label className="space-y-1 text-sm md:col-span-2"><span>{t.summary}</span><textarea className="form-control min-h-20" maxLength={1000} onChange={(event) => setDraft((current) => ({ ...current, summary: event.target.value }))} value={draft.summary} /></label>
           <label className="space-y-1 text-sm"><span>{t.arabic}</span><textarea className="form-control min-h-24" dir="rtl" maxLength={10000} onChange={(event) => setDraft((current) => ({ ...current, ar: event.target.value }))} value={draft.ar} /></label>
           <label className="space-y-1 text-sm"><span>{t.english}</span><textarea className="form-control min-h-24" dir="ltr" maxLength={10000} onChange={(event) => setDraft((current) => ({ ...current, en: event.target.value }))} value={draft.en} /></label>
+          {draft.kind === 'TERMS_AND_CONDITIONS' && <div className="md:col-span-2"><ClauseEditor isArabic={isArabic} onChange={(clauses) => setDraft((current) => ({ ...current, clauses }))} value={draft.clauses} /></div>}
           <div className="md:col-span-2"><button className="primary-button" disabled={saving || (scope === 'branch' && (!createBranchId || auth.branches.length === 0))} type="submit"><FilePlus className="h-4 w-4" />{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : t.save}</button>{scope === 'branch' && auth.branches.length === 0 && <p className="mt-2 text-xs text-amber-700">{t.noBranch}</p>}</div>
         </form>
       </Panel>

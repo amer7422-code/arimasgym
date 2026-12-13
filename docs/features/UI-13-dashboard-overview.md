@@ -17,7 +17,8 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Keep the check-in registration widget independently positioned at the top by default; attendance activity has its own visibility and ordering preference so it can be moved lower without moving registration.
 - Allow each user who has dashboard customization access to show or hide each quick action they are permitted to use; save these preferences per user in the current browser.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
-- Auto-collapse the desktop sidebar to navigation-item icons when idle; expand it on pointer hover or keyboard focus, and reveal it on touch interaction. Collapsed navigation hides group headings and group icons while retaining each permitted destination icon.
+- Keep the desktop sidebar compact at rest and expand it on pointer hover or keyboard focus; a per-user pin preference can keep it expanded across reloads. The pin control replaces the redundant manual collapse/expand toggle. Mobile navigation remains a full-width drawer and never inherits desktop compact styling.
+- Preserve the sidebar's vertical geometry while it expands: fixed-height brand row, fixed workspace-label slot, unchanged navigation row heights and a constant main-content gutter. Expansion changes width only, overlays the content area, and must not move the item under the pointer.
 
 ## Non-goals
 
@@ -38,7 +39,9 @@ Replace the React home placeholder with a real role-aware operational overview.
 - [ ] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
 - [ ] Frontend typecheck, unit tests, production build, backend checks and complete Playwright suite pass.
 - [ ] Existing `/admin/` route and runtime remain unchanged.
-- [ ] Desktop sidebar collapses to destination icons when idle and expands on hover/focus; collapsed mode does not show group-heading icons.
+- [ ] Desktop sidebar is compact at rest, expands on hover/focus, and supports a per-user persistent pin preference.
+- [ ] Sidebar expansion changes width only; brand, workspace label, group rows and navigation targets retain their vertical positions.
+- [ ] Mobile drawer keeps its full layout and close control in the same position regardless of desktop hover/pin state.
 
 ## Implementation
 

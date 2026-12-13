@@ -52,7 +52,7 @@ The following are requirements, not optional engineering suggestions:
 
 1. **Sales channels:** branch sales, online store and staff orders.
 2. **Product pricing:** prices are configured by branch. Do not add multiple price lists, membership pricing or wholesale pricing unless separately approved.
-3. **Product categories:** hierarchical parent/child categories. Whether category records are shared organization-wide or independently maintained per branch remains unresolved.
+3. **Branch-local product categories:** each branch maintains its own independent hierarchical parent/child category tree. Category records and parent-child relationships are scoped to one branch; do not impose shared organization-wide category identity.
 4. **Units of measure:** every stock-tracked product has one base unit; the owner may configure additional purchase and sale units with product-specific conversion factors to that base unit. Do not assume universal pack/carton conversion values.
 5. **Branch-local product identity:** products may be created and maintained independently per branch. A product record in one branch is not required to be the same catalog identity as a similarly named or coded product in another branch. Do not impose organization-wide product identity or product-code uniqueness.
 6. **Branch-local barcodes:** barcode assignments may be independent per branch. The same barcode value may be assigned in different branches without an organization-wide uniqueness conflict; duplicate assignments within the same branch must be prevented unless a separately approved business rule allows them.
@@ -76,7 +76,7 @@ The following are requirements, not optional engineering suggestions:
 ### 5.1 Included
 
 - Branch-scoped product identity and lifecycle metadata; each branch may maintain independent product records.
-- Hierarchical product categories; category ownership/scope remains a separate decision and is not inferred from branch-local product identity.
+- Branch-scoped hierarchical product categories; each branch maintains its own category tree and parent-child relationships.
 - Branch-scoped barcode records and lookup management; uniqueness is enforced within a branch, not globally across the organization.
 - Product base unit and owner-configured purchase/sale units.
 - Product-specific unit conversion validation and historical configuration traceability.
@@ -101,7 +101,7 @@ These are downstream APP-007 slices and must consume the catalog contract rather
 - Product identity is branch-scoped: each Product belongs to one branch context and may exist independently of a similarly named/coded product in another branch. Do not impose organization-wide uniqueness for product identity or product code.
 - Barcode assignment is branch-scoped and unique within its branch context; the same barcode value may be assigned independently in another branch. The schema/API must enforce same-branch duplicate prevention safely under concurrent writes.
 - Branch-specific product price remains associated with the branch-local product; do not add a global product master as a hidden prerequisite.
-- Category scope (shared across branches versus branch-local) remains unresolved and must be designed separately.
+- Category identity and hierarchy are branch-scoped; do not share category records across branches or allow cross-branch parent-child relationships.
 - Inventory owns stock balances, movements, lots, locations, stocktakes and valuation facts.
 - POS owns sale/cart lifecycle and invokes Inventory and Finance contracts; it must not write their tables directly.
 - Procurement owns purchase requests/orders/receipt workflow; accepted receiving must invoke Inventory's receipt-posting contract.
@@ -116,7 +116,7 @@ The following decisions remain unresolved and must be handled in the relevant fe
 
 1. **Resolved — product identity:** product records may be independent per branch; do not impose organization-wide product identity or product-code uniqueness.
 2. **Resolved — barcode scope:** barcode assignments may be independent per branch; enforce uniqueness within a branch while allowing the same value in different branches.
-3. Category identity/scope: whether categories are shared organization-wide or independently maintained per branch.
+3. **Resolved — category scope:** categories and their hierarchies are independent per branch; prevent cross-branch parent-child relationships.
 4. Exact supported barcode symbologies, canonicalization, check-digit validation, retirement/reuse policy and optional internal barcode generation format.
 5. Product-code format, allocation policy and whether codes are owner-entered or system-generated.
 6. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.

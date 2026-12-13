@@ -6,6 +6,7 @@ import { useAuth, type Branch } from '../../auth/AuthProvider';
 type BranchRow = Branch & { timezone: string; currency: string; address: string | null; phone: string | null; isActive: boolean };
 type Assignment = { role: string; branchId: string | null; branch: { code: string; name: string } | null };
 type Staff = { id: string; fullName: string | null; phone: string; email: string | null; status: string; lastLoginAt: string | null; staffAssignments: Assignment[] };
+type DashboardAccessSettings = { roles: { role: string; enabled: boolean }[]; staffOverrides: { userId: string; enabled: boolean; updatedAt: string }[] };
 type Schedule = { branchId: string; timezone: string; openNow: boolean; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { id: string; startsOn: string; endsOn: string; reason: string }[] };
 type Props = { isArabic: boolean };
 const rolesForOwner = ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'];
@@ -27,6 +28,7 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   const [branches, setBranches] = useState<BranchRow[]>([]);
   const [staff, setStaff] = useState<Staff[]>([]);
+  const [dashboardAccess, setDashboardAccess] = useState<DashboardAccessSettings>({ roles: [], staffOverrides: [] });
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -65,17 +67,18 @@ export default function AdministrationPage({ isArabic }: Props) {
     const version = ++requestVersion.current;
     setLoading(true); setError(null);
     try {
-      const [branchRows, staffRows] = await Promise.all([
+      const [branchRows, staffRows, accessSettings] = await Promise.all([
         canBranches ? apiRequest<BranchRow[]>('/branches?includeInactive=true') : Promise.resolve(auth.branches as BranchRow[]),
         canStaff ? apiRequest<Staff[]>('/staff') : Promise.resolve([]),
+        auth.isOwner ? apiRequest<DashboardAccessSettings>('/dashboard-customization/settings') : Promise.resolve({ roles: [], staffOverrides: [] }),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
-      setBranches(branchRows); setStaff(staffRows);
+      setBranches(branchRows); setStaff(staffRows); setDashboardAccess(accessSettings);
     } catch (e) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
     } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
-  }, [branchId, canAdmin, canBranches, canStaff, auth.branches, isArabic]);
+  }, [branchId, canAdmin, canBranches, canStaff, auth.branches, auth.isOwner, isArabic]);
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -183,6 +186,22 @@ export default function AdministrationPage({ isArabic }: Props) {
     });
   }
 
+  async function saveDashboardAccess(subjectType: 'ROLE' | 'USER', subjectKey: string, enabled: boolean) {
+    await action(async () => {
+      await apiRequest('/dashboard-customization/settings', { method: 'PUT', body: { subjectType, subjectKey, enabled } });
+      setNotice(isArabic ? 'تم حفظ صلاحية تخصيص الداشبورد.' : 'Dashboard customization access saved.');
+      await load();
+    });
+  }
+
+  async function resetStaffDashboardAccess(userId: string) {
+    await action(async () => {
+      await apiRequest(`/dashboard-customization/settings?subjectType=USER&subjectKey=${encodeURIComponent(userId)}`, { method: 'DELETE' });
+      setNotice(isArabic ? 'عاد الموظف إلى إعداد الدور.' : 'Staff member now follows role settings.');
+      await load();
+    });
+  }
+
   async function createStaff(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
@@ -278,12 +297,34 @@ export default function AdministrationPage({ isArabic }: Props) {
         {auth.isOwner && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createBranch(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إنشاء فرع جديد' : 'Create branch'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الرمز' : 'Code'}</span><input className="form-control" maxLength={10} minLength={2} name="code" pattern="[A-Za-z0-9]{2,10}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="name" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العملة (ISO)' : 'Currency (ISO)'}</span><input className="form-control" defaultValue="SDG" maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'المنطقة الزمنية' : 'Time zone'}</span><input className="form-control" defaultValue="Africa/Khartoum" name="timezone" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العنوان' : 'Address'}</span><input className="form-control" name="address" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" name="phone" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit"><Plus className="h-4 w-4" />{isArabic ? 'إضافة الفرع' : 'Create branch'}</button></form>}
       </section>}
 
+      {auth.isOwner && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        <div><h2 className="font-extrabold">{isArabic ? 'السماح بتخصيص الداشبورد' : 'Dashboard customization access'}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'عند التعطيل يختفي زر التخصيص وأدوات التحريك من حسابات الدور. يمكن منح استثناء لموظف بعينه.' : 'When disabled, dashboard edit controls are hidden. Individual staff overrides take precedence over role defaults.'}</p></div>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {dashboardAccess.roles.map((item) => <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={item.role}>
+            <input checked={item.enabled} disabled={busy} onChange={(event) => void saveDashboardAccess('ROLE', item.role, event.target.checked)} type="checkbox" />
+            <span>{item.role}</span>
+            <span className="ms-auto text-xs text-slate-500">{item.enabled ? (isArabic ? 'مسموح' : 'Allowed') : (isArabic ? 'غير مسموح' : 'Not allowed')}</span>
+          </label>)}
+        </div>
+      </section>}
+
       {canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.staff}</h2></div>
         {staff.map((member) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={member.id}>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{member.fullName || member.phone}</h3><p className="text-xs text-slate-500" dir="ltr">{member.phone} · {member.staffAssignments.map((item) => `${item.role} (${item.branch?.code ?? (isArabic ? 'كل الفروع' : 'All branches')})`).join('، ')} · {member.status}</p></div><div className="flex gap-2"><button className="secondary-button" onClick={() => openStaff(member)} type="button">{expandedStaff === member.id ? (isArabic ? 'إغلاق' : 'Close') : t.edit}</button>{member.id !== auth.user?.id && <button className="secondary-button" disabled={busy} onClick={() => void toggleStaff(member)} type="button">{member.status === 'ACTIVE' ? (isArabic ? 'تعطيل' : 'Disable') : (isArabic ? 'تفعيل' : 'Enable')}</button>}</div></div>
           {expandedStaff === member.id && <div className="space-y-4 rounded-lg bg-slate-50 p-4">
             <form className="grid gap-2 sm:grid-cols-2" onSubmit={(event) => void saveStaffProfile(event,member)}><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" defaultValue={member.fullName ?? ''} name="fullName" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" defaultValue={member.phone} name="phone" required /></label><label className="space-y-1 text-sm sm:col-span-2"><span>{isArabic ? 'البريد' : 'Email'}</span><input className="form-control" defaultValue={member.email ?? ''} name="email" type="email" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit">{t.save}</button></form>
+            {auth.isOwner && <div className="space-y-2 border-t border-slate-200 pt-3">
+              <h4 className="font-bold">{isArabic ? 'تخصيص الداشبورد لهذا الموظف' : 'Dashboard customization for this staff member'}</h4>
+              <div className="flex flex-wrap items-center gap-2">
+                <select aria-label={isArabic ? 'استثناء تخصيص الداشبورد' : 'Dashboard customization override'} className="form-control max-w-xs" disabled={busy} value={dashboardAccess.staffOverrides.some((item) => item.userId === member.id) ? (dashboardAccess.staffOverrides.find((item) => item.userId === member.id)?.enabled ? 'ALLOW' : 'DENY') : 'DEFAULT'} onChange={(event) => event.target.value === 'DEFAULT' ? void resetStaffDashboardAccess(member.id) : void saveDashboardAccess('USER', member.id, event.target.value === 'ALLOW')}>
+                  <option value="DEFAULT">{isArabic ? 'حسب إعداد الدور' : 'Use role setting'}</option>
+                  <option value="ALLOW">{isArabic ? 'السماح لهذا الموظف' : 'Allow this employee'}</option>
+                  <option value="DENY">{isArabic ? 'منع هذا الموظف' : 'Deny this employee'}</option>
+                </select>
+                <span className="text-xs text-slate-500">{isArabic ? 'إعداد الموظف يتقدم على إعداد الدور.' : 'Employee override takes precedence over role settings.'}</span>
+              </div>
+            </div>}
             {member.id !== auth.user?.id && !member.staffAssignments.some((item) => item.role === 'OWNER') && <div className="space-y-2 border-t border-slate-200 pt-3"><h4 className="font-bold">{isArabic ? 'الأدوار والفروع' : 'Roles and branches'}</h4>{assignmentDrafts.map((assignment,index) => <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" key={index}><select className="form-control" value={assignment.role} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, role: event.target.value } : item))}>{roleOptions.map((role) => <option key={role} value={role}>{role}</option>)}</select><select className="form-control" value={assignment.branchId} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, branchId: event.target.value } : item))}>{auth.isOwner && <option value="ALL">{isArabic ? 'كل الفروع' : 'All branches'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button className="secondary-button" disabled={assignmentDrafts.length === 1} onClick={() => setAssignmentDrafts((items) => items.filter((_,i) => i !== index))} type="button">{isArabic ? 'حذف' : 'Remove'}</button></div>)}<div className="flex flex-wrap gap-2"><button className="secondary-button" onClick={() => setAssignmentDrafts((items) => [...items,{ role: roleOptions[0] ?? 'RECEPTIONIST', branchId: branchId ?? auth.branches[0]?.id ?? '' }])} type="button"><Plus className="h-4 w-4" />{isArabic ? 'إضافة تعيين' : 'Add assignment'}</button><button className="primary-button" disabled={busy} onClick={() => void saveAssignments(member)} type="button">{t.save}</button></div></div>}
             {member.id !== auth.user?.id && <form className="grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); void resetStaffPassword(member); }}><label className="space-y-1 text-sm"><span>{isArabic ? 'كلمة مرور مؤقتة (12 حرفاً على الأقل)' : 'Temporary password (12+ characters)'}</span><input className="form-control" minLength={12} type="password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} /></label><button className="secondary-button self-end" disabled={busy || temporaryPassword.length < 12} type="submit">{isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}</button></form>}
           </div>}

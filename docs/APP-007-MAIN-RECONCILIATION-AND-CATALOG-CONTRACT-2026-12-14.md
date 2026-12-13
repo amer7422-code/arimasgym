@@ -55,19 +55,19 @@ The following are requirements, not optional engineering suggestions:
 3. **Product categories:** hierarchical parent/child categories.
 4. **Units of measure:** every stock-tracked product has one base unit; the owner may configure additional purchase and sale units with product-specific conversion factors to that base unit. Do not assume universal pack/carton conversion values.
 5. **Barcode management:** barcode functionality is part of the product catalog scope. Do not assume barcode is mandatory for product creation or invent a symbology, generated-code format, normalization rule or reuse policy not explicitly approved.
-6. **Moving Weighted Average:** the inventory costing method is approved. Detailed accounting posting and exceptional costing cases remain gated for a later Finance decision.
-7. **Negative inventory:** prohibited across all sales channels; no owner/manager bypass.
-8. **Supplier Management:** optional, controlled by owner settings; when enabled, supplier profiles, contact details, product association and price history, payment/credit terms, performance evaluation, activation/deactivation with retained history, procurement/invoice/return/payment links and role/branch permissions are in scope.
-9. **Purchase Receiving:** optional; partial/multiple receiving, shortage/rejection, lot/expiry data and warehouse assignment are supported; stock increases only after approved receipt.
-10. **Purchase Approval Levels & Limits:** optional. If enabled, OWNER retains final approval; branch managers create/submit requests; delegated approval levels and financial limits are configurable; staff cannot exceed assigned authority.
-11. **Stocktaking & Physical Inventory:** optional; full/partial/surprise counts, timestamped cut-off/snapshot while normal movements continue, movement capture during counting, variance comparison, audit trail and authorized review/approval are required. Independent count-team separation is not a requirement.
-12. **Inventory Adjustments:** optional.
-13. **Digital Receipt Delivery:** optional. Delivery channels and additional delivery behavior are not selected in this contract.
-14. **Cash Drawer Management:** optional and owner-configurable. Drawer/session opening and closing, opening float, cash in/out/deposit/withdrawal, expected-vs-actual balance, variance and audit links are in scope. Any journal posting must use the central Finance path.
-15. **POS Sales Returns:** return policy is owner-configurable. The policy may configure time window, product condition, original-invoice/alternative verification, full/partial return, refund method, exchange, fees, approval permissions/limits, reason codes and restock/quarantine/disposal handling. Posted financial records remain immutable and all financial effects use the central Finance path.
-16. **Discounts & Promotions:** combination rules are owner-configurable, including one-offer-only, compatible offer combinations or custom type/priority/discount-limit rules. Security, validation, limit enforcement and audit attribution are mandatory.
-17. **Explicit exclusions:** Purchase Invoice Matching & Verification and Supplier Claims & Warranty Management remain excluded. Do not reintroduce them under another name.
-18. **Global configurability principle:** business rules and optional capabilities should be owner-configurable unless a security, data-integrity or financial-safety invariant makes them non-disableable.
+8. **Moving Weighted Average:** the inventory costing method is approved. Detailed accounting posting and exceptional costing cases remain gated for a later Finance decision.
+9. **Negative inventory:** prohibited across all sales channels; no owner/manager bypass.
+10. **Supplier Management:** optional, controlled by owner settings; when enabled, supplier profiles, contact details, product association and price history, payment/credit terms, performance evaluation, activation/deactivation with retained history, procurement/invoice/return/payment links and role/branch permissions are in scope.
+11. **Purchase Receiving:** optional; partial/multiple receiving, shortage/rejection, lot/expiry data and warehouse assignment are supported; stock increases only after approved receipt.
+12. **Purchase Approval Levels & Limits:** optional. If enabled, OWNER retains final approval; branch managers create/submit requests; delegated approval levels and financial limits are configurable; staff cannot exceed assigned authority.
+13. **Stocktaking & Physical Inventory:** optional; full/partial/surprise counts, timestamped cut-off/snapshot while normal movements continue, movement capture during counting, variance comparison, audit trail and authorized review/approval are required. Independent count-team separation is not a requirement.
+14. **Inventory Adjustments:** optional.
+15. **Digital Receipt Delivery:** optional. Delivery channels and additional delivery behavior are not selected in this contract.
+16. **Cash Drawer Management:** optional and owner-configurable. Drawer/session opening and closing, opening float, cash in/out/deposit/withdrawal, expected-vs-actual balance, variance and audit links are in scope. Any journal posting must use the central Finance path.
+17. **POS Sales Returns:** return policy is owner-configurable. The policy may configure time window, product condition, original-invoice/alternative verification, full/partial return, refund method, exchange, fees, approval permissions/limits, reason codes and restock/quarantine/disposal handling. Posted financial records remain immutable and all financial effects use the central Finance path.
+18. **Discounts & Promotions:** combination rules are owner-configurable, including one-offer-only, compatible offer combinations or custom type/priority/discount-limit rules. Security, validation, limit enforcement and audit attribution are mandatory.
+19. **Explicit exclusions:** Purchase Invoice Matching & Verification and Supplier Claims & Warranty Management remain excluded. Do not reintroduce them under another name.
+20. **Global configurability principle:** business rules and optional capabilities should be owner-configurable unless a security, data-integrity or financial-safety invariant makes them non-disableable.
 
 ## 5. First delivery slice — Catalog and Product Identity
 

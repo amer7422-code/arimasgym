@@ -52,9 +52,11 @@ The following are requirements, not optional engineering suggestions:
 
 1. **Sales channels:** branch sales, online store and staff orders.
 2. **Product pricing:** prices are configured by branch. Do not add multiple price lists, membership pricing or wholesale pricing unless separately approved.
-3. **Product categories:** hierarchical parent/child categories.
+3. **Product categories:** hierarchical parent/child categories. Whether category records are shared organization-wide or independently maintained per branch remains unresolved.
 4. **Units of measure:** every stock-tracked product has one base unit; the owner may configure additional purchase and sale units with product-specific conversion factors to that base unit. Do not assume universal pack/carton conversion values.
-5. **Barcode management:** barcode functionality is part of the product catalog scope. Do not assume barcode is mandatory for product creation or invent a symbology, generated-code format, normalization rule or reuse policy not explicitly approved.
+5. **Branch-local product identity:** products may be created and maintained independently per branch. A product record in one branch is not required to be the same catalog identity as a similarly named or coded product in another branch. Do not impose organization-wide product identity or product-code uniqueness.
+6. **Branch-local barcodes:** barcode assignments may be independent per branch. The same barcode value may be assigned in different branches without an organization-wide uniqueness conflict; duplicate assignments within the same branch must be prevented unless a separately approved business rule allows them.
+7. **Barcode management:** barcode functionality is part of the product catalog scope. Do not assume barcode is mandatory for product creation or invent a symbology, generated-code format, normalization rule or reuse policy not explicitly approved.
 8. **Moving Weighted Average:** the inventory costing method is approved. Detailed accounting posting and exceptional costing cases remain gated for a later Finance decision.
 9. **Negative inventory:** prohibited across all sales channels; no owner/manager bypass.
 10. **Supplier Management:** optional, controlled by owner settings; when enabled, supplier profiles, contact details, product association and price history, payment/credit terms, performance evaluation, activation/deactivation with retained history, procurement/invoice/return/payment links and role/branch permissions are in scope.
@@ -73,9 +75,9 @@ The following are requirements, not optional engineering suggestions:
 
 ### 5.1 Included
 
-- Product identity and lifecycle metadata.
-- Hierarchical product categories.
-- Barcode records and barcode lookup management.
+- Branch-scoped product identity and lifecycle metadata; each branch may maintain independent product records.
+- Hierarchical product categories; category ownership/scope remains a separate decision and is not inferred from branch-local product identity.
+- Branch-scoped barcode records and lookup management; uniqueness is enforced within a branch, not globally across the organization.
 - Product base unit and owner-configured purchase/sale units.
 - Product-specific unit conversion validation and historical configuration traceability.
 - Branch-specific product prices, consistent with the approved pricing decision.
@@ -96,7 +98,10 @@ These are downstream APP-007 slices and must consume the catalog contract rather
 
 **ENGINEERING PROPOSAL**
 - A future `CatalogModule` owns Product, ProductCategory, ProductBarcode and ProductUnit configuration.
-- Branch-specific product price belongs to an explicitly defined branch-pricing capability; it must not cause duplicate Product identities per branch.
+- Product identity is branch-scoped: each Product belongs to one branch context and may exist independently of a similarly named/coded product in another branch. Do not impose organization-wide uniqueness for product identity or product code.
+- Barcode assignment is branch-scoped and unique within its branch context; the same barcode value may be assigned independently in another branch. The schema/API must enforce same-branch duplicate prevention safely under concurrent writes.
+- Branch-specific product price remains associated with the branch-local product; do not add a global product master as a hidden prerequisite.
+- Category scope (shared across branches versus branch-local) remains unresolved and must be designed separately.
 - Inventory owns stock balances, movements, lots, locations, stocktakes and valuation facts.
 - POS owns sale/cart lifecycle and invokes Inventory and Finance contracts; it must not write their tables directly.
 - Procurement owns purchase requests/orders/receipt workflow; accepted receiving must invoke Inventory's receipt-posting contract.
@@ -107,18 +112,20 @@ No cross-domain direct Prisma writes. No second ledger. No SaaS tenant/control-p
 
 ## 7. Decisions deliberately not inferred
 
-The prior PR #172 documents contain useful proposals, but proposals are not automatically owner approvals. The following must be resolved in the relevant feature design before implementation:
+The following decisions remain unresolved and must be handled in the relevant feature design:
 
-1. Whether product identity, category identity and barcode uniqueness are organization-wide or may have explicitly approved branch-specific variants.
-2. Exact supported barcode symbologies, canonicalization, check-digit validation, duplicate behavior, retirement/reuse policy and optional internal barcode generation format.
-3. Product-code format, allocation scope and whether codes are owner-entered or system-generated.
-4. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.
-5. Product lifecycle states and which transitions are permitted.
-6. Branch-price currency, effective dates, fallback behavior and who may change a branch price.
-7. The role/permission matrix for product creation, category management, barcode operations, unit configuration and price changes.
-8. Whether label layout/printing is part of the initial catalog release or a later optional capability.
+1. **Resolved — product identity:** product records may be independent per branch; do not impose organization-wide product identity or product-code uniqueness.
+2. **Resolved — barcode scope:** barcode assignments may be independent per branch; enforce uniqueness within a branch while allowing the same value in different branches.
+3. Category identity/scope: whether categories are shared organization-wide or independently maintained per branch.
+4. Exact supported barcode symbologies, canonicalization, check-digit validation, retirement/reuse policy and optional internal barcode generation format.
+5. Product-code format, allocation policy and whether codes are owner-entered or system-generated.
+6. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.
+7. Product lifecycle states and which transitions are permitted.
+8. Branch-price currency, effective dates, fallback behavior and who may change a branch price.
+9. The role/permission matrix for product creation, category management, barcode operations, unit configuration and price changes.
+10. Whether label layout/printing is part of the initial catalog release or a later optional capability.
 
-No default is to be invented for these decisions. A design proposal may be submitted for owner approval before implementation.
+No default is to be invented for unresolved decisions. A design proposal may be submitted for owner approval before implementation.
 
 ## 8. Implementation safety gates
 

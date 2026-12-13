@@ -1,0 +1,148 @@
+# APP-007 — Main Reconciliation and Catalog Feature Contract
+
+**Document ID:** APP-007-CAT-002  
+**Status:** Draft implementation contract; runtime implementation is not included  
+**Repository:** `amer7422-code/arimasgym`  
+**Verified base:** `main @ 32d9a12d846f85aadb03dfb02171ae37fed525d4`  
+**Reference proposal:** PR #172 (kept unchanged; based on older `main @ 97ba122133febdca19592998ee1c40845be97ee8`)  
+**Change type:** Additive documentation only
+
+## 1. Purpose
+
+Reconcile the APP-007 work already proposed in PR #172 with the actual current `main` baseline, and define the first coherent implementation slice: Catalog, Product Identity, Hierarchical Categories, Barcode Management and Product Units of Measure.
+
+This document does not claim that APP-007 runtime functionality exists. It does not authorize a Prisma schema change, migration, API/permission change, financial behavior, deployment or production operation.
+
+## 2. Evidence labels
+
+- **VERIFIED ON MAIN** — directly inspected in the exact baseline commit above.
+- **OWNER-APPROVED REQUIREMENT** — a product decision explicitly accepted by the owner.
+- **ENGINEERING PROPOSAL** — a suggested technical approach, not a product decision.
+- **NEEDS OWNER DECISION** — implementation must wait for a decision on the stated behavior.
+- **NOT IMPLEMENTED ON BASELINE** — not present in the inspected source/schema/module wiring.
+
+## 3. Reconciled current baseline
+
+### 3.1 Repository and runtime
+
+**VERIFIED ON MAIN**
+- The repository is a single-organization, multi-branch operational system; no SaaS tenant model is to be introduced.
+- Backend is a NestJS modular monolith using Prisma and PostgreSQL.
+- The active domain composition in `src/domain.modules.ts` includes Organization, Members, Subscriptions, Membership Policies, Finance, Attendance, Member App, Reports and Imports.
+- Finance owns journal posting; `LedgerService` remains the only journal-writing path.
+- The Prisma schema includes branch, identity, member, subscription, membership-policy, finance/invoice/payment, access, audit and outbox/inbox records.
+- The inspected Prisma model inventory contains no Product, ProductCategory, ProductBarcode, ProductUnit, Warehouse, StockMovement, Supplier, PurchaseOrder or GoodsReceipt models.
+- The inspected active module composition contains no Catalog, POS, Inventory, Suppliers or Procurement module.
+- The checked-in API contract inventory contains no product, barcode, inventory, supplier or procurement routes.
+- Therefore, Catalog and the rest of APP-007 remain planned work on this baseline. Existing invoice, payment, cash-session, audit and outbox foundations must be reused where their contracts apply; they are not permission to invent a parallel finance or event system.
+
+### 3.2 Baseline CI status
+
+**VERIFIED CI EVIDENCE**
+- Latest inspected `main` run: GitHub Actions run **49168902310** (run number **1132**) on exact head `32d9a12d846f85aadb03dfb02171ae37fed525d4`.
+- Overall conclusion: **failure**.
+- Job: `build-test` (job ID `151254827487`).
+- The recorded steps through frontend/backend dependency installation and audits, frontend typecheck/tests/build, Prisma validation/migration/schema parity, no-tenant check, lint, backend typecheck, OpenAPI verification, backend build, unit/integration tests, E2E tests and dashboard JavaScript syntax completed successfully.
+- The failing step was **Run dashboard browser tests**. This is a pre-existing baseline failure, not an APP-007 failure.
+- Do not treat the prior reported CI success on a different run/head as evidence that this exact baseline is green. APP-007 PR checks must be reported separately against their exact head SHA.
+
+## 4. Owner-approved APP-007 decisions retained
+
+The following are requirements, not optional engineering suggestions:
+
+1. **Sales channels:** branch sales, online store and staff orders.
+2. **Product pricing:** prices are configured by branch. Do not add multiple price lists, membership pricing or wholesale pricing unless separately approved.
+3. **Product categories:** hierarchical parent/child categories.
+4. **Units of measure:** every stock-tracked product has one base unit; the owner may configure additional purchase and sale units with product-specific conversion factors to that base unit. Do not assume universal pack/carton conversion values.
+5. **Barcode management:** barcode functionality is part of the product catalog scope. Do not assume barcode is mandatory for product creation or invent a symbology, generated-code format, normalization rule or reuse policy not explicitly approved.
+6. **Moving Weighted Average:** the inventory costing method is approved. Detailed accounting posting and exceptional costing cases remain gated for a later Finance decision.
+7. **Negative inventory:** prohibited across all sales channels; no owner/manager bypass.
+8. **Supplier Management:** optional, controlled by owner settings; when enabled, supplier profiles, contact details, product association and price history, payment/credit terms, performance evaluation, activation/deactivation with retained history, procurement/invoice/return/payment links and role/branch permissions are in scope.
+9. **Purchase Receiving:** optional; partial/multiple receiving, shortage/rejection, lot/expiry data and warehouse assignment are supported; stock increases only after approved receipt.
+10. **Purchase Approval Levels & Limits:** optional. If enabled, OWNER retains final approval; branch managers create/submit requests; delegated approval levels and financial limits are configurable; staff cannot exceed assigned authority.
+11. **Stocktaking & Physical Inventory:** optional; full/partial/surprise counts, timestamped cut-off/snapshot while normal movements continue, movement capture during counting, variance comparison, audit trail and authorized review/approval are required. Independent count-team separation is not a requirement.
+12. **Inventory Adjustments:** optional.
+13. **Digital Receipt Delivery:** optional. Delivery channels and additional delivery behavior are not selected in this contract.
+14. **Cash Drawer Management:** optional and owner-configurable. Drawer/session opening and closing, opening float, cash in/out/deposit/withdrawal, expected-vs-actual balance, variance and audit links are in scope. Any journal posting must use the central Finance path.
+15. **POS Sales Returns:** return policy is owner-configurable. The policy may configure time window, product condition, original-invoice/alternative verification, full/partial return, refund method, exchange, fees, approval permissions/limits, reason codes and restock/quarantine/disposal handling. Posted financial records remain immutable and all financial effects use the central Finance path.
+16. **Discounts & Promotions:** combination rules are owner-configurable, including one-offer-only, compatible offer combinations or custom type/priority/discount-limit rules. Security, validation, limit enforcement and audit attribution are mandatory.
+17. **Explicit exclusions:** Purchase Invoice Matching & Verification and Supplier Claims & Warranty Management remain excluded. Do not reintroduce them under another name.
+18. **Global configurability principle:** business rules and optional capabilities should be owner-configurable unless a security, data-integrity or financial-safety invariant makes them non-disableable.
+
+## 5. First delivery slice — Catalog and Product Identity
+
+### 5.1 Included
+
+- Product identity and lifecycle metadata.
+- Hierarchical product categories.
+- Barcode records and barcode lookup management.
+- Product base unit and owner-configured purchase/sale units.
+- Product-specific unit conversion validation and historical configuration traceability.
+- Branch-specific product prices, consistent with the approved pricing decision.
+- Server-side validation, auditability, authorization design, API contract and tests when implementation is separately approved.
+
+### 5.2 Excluded from this slice
+
+- Stock balances, stock movements, warehouses/locations, lots, expiry and FEFO.
+- Inventory valuation, COGS and any journal posting.
+- Supplier/procurement workflows and goods receiving.
+- POS checkout, online checkout, staff orders, invoices, payments, cash drawer and returns.
+- Label/printer integration unless separately specified and accepted.
+- Offline sales, external marketplace integrations and AI automation.
+
+These are downstream APP-007 slices and must consume the catalog contract rather than create a second product registry.
+
+## 6. Proposed ownership and boundaries
+
+**ENGINEERING PROPOSAL**
+- A future `CatalogModule` owns Product, ProductCategory, ProductBarcode and ProductUnit configuration.
+- Branch-specific product price belongs to an explicitly defined branch-pricing capability; it must not cause duplicate Product identities per branch.
+- Inventory owns stock balances, movements, lots, locations, stocktakes and valuation facts.
+- POS owns sale/cart lifecycle and invokes Inventory and Finance contracts; it must not write their tables directly.
+- Procurement owns purchase requests/orders/receipt workflow; accepted receiving must invoke Inventory's receipt-posting contract.
+- Suppliers owns supplier master data if/when the optional capability is enabled.
+- Finance alone owns journal records and posting through `LedgerService`.
+
+No cross-domain direct Prisma writes. No second ledger. No SaaS tenant/control-plane model.
+
+## 7. Decisions deliberately not inferred
+
+The prior PR #172 documents contain useful proposals, but proposals are not automatically owner approvals. The following must be resolved in the relevant feature design before implementation:
+
+1. Whether product identity, category identity and barcode uniqueness are organization-wide or may have explicitly approved branch-specific variants.
+2. Exact supported barcode symbologies, canonicalization, check-digit validation, duplicate behavior, retirement/reuse policy and optional internal barcode generation format.
+3. Product-code format, allocation scope and whether codes are owner-entered or system-generated.
+4. Exact unit vocabulary, dimensions, allowed fractional quantities, decimal precision/rounding and whether conversion paths are direct-to-base only.
+5. Product lifecycle states and which transitions are permitted.
+6. Branch-price currency, effective dates, fallback behavior and who may change a branch price.
+7. The role/permission matrix for product creation, category management, barcode operations, unit configuration and price changes.
+8. Whether label layout/printing is part of the initial catalog release or a later optional capability.
+
+No default is to be invented for these decisions. A design proposal may be submitted for owner approval before implementation.
+
+## 8. Implementation safety gates
+
+- The current PR is documentation-only. No Prisma schema, migration, runtime API, permission registry, authentication/access-control, financial posting or production configuration is changed here.
+- Any Prisma migration requires separate explicit owner approval before implementation, even if it targets a development or test environment. Production migration requires additional production authorization.
+- Any design or implementation affecting money, invoices, payments, refunds, ledger entries or financial policy requires separate explicit owner approval.
+- Authentication, authorization, branch access, personal data and other sensitive security behavior require separate explicit owner approval before implementation.
+- CI may run automatically because this branch commit is explicitly authorized. Do not manually dispatch workflows.
+- Do not merge this PR until exact-head review and required CI evidence are available. This PR is a Draft and does not authorize deployment or production work.
+
+## 9. Relationship to PR #172
+
+PR #172 remains unchanged and open as a historical planning/reference proposal. Its base is `97ba122133febdca19592998ee1c40845be97ee8`, which predates the current baseline. This document does not retarget, edit, close or merge PR #172.
+
+Use PR #172 for traceability and to identify proposed details worth reviewing. Re-verify every source fact against the current main baseline and every product decision against the owner's explicit approvals before implementation.
+
+## 10. Next acceptance gate
+
+Before any Catalog runtime implementation:
+1. Review this reconciled contract against owner-approved decisions.
+2. Resolve only the blocking catalog-specific decisions in Section 7.
+3. Obtain explicit owner approval for the proposed Prisma schema/migration scope.
+4. Produce a migration/API/permission/audit/test design based on the current code and module conventions.
+5. Implement the coherent catalog slice on a fresh branch from then-current `main`, with the approved migration, OpenAPI, backend validation, branch/role enforcement, audit and tests.
+6. Review and verify the exact PR head and its CI independently of the pre-existing main browser-test failure.
+
+**Disposition:** reconciled planning/contract artifact only. Catalog and APP-007 runtime features remain NOT IMPLEMENTED on the inspected main baseline.

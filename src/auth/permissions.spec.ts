@@ -59,7 +59,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.removeBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'SubscriptionsController.list': { kind: 'permission', permissions: ['member.read'] },
   'SubscriptionsController.sell': { kind: 'permission', permissions: ['subscription.sell'] },
-  'SubscriptionsController.get': { kind: 'permission', permissions: ['member.read'] },
+  'SubscriptionsController.get': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.unfreeze': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.cancel': { kind: 'permission', permissions: ['subscription.cancel'] },
@@ -68,7 +68,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MembersController.get': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.update': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.transfer': { kind: 'permission', permissions: ['member.write'] },
-  'MembersController.statement': { kind: 'permission', permissions: ['member.read'] },
+  'MembersController.statement': { kind: 'permission', permissions: ['member.finance.read'] },
   'LeadsController.list': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.create': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
@@ -111,17 +111,17 @@ function routesFor(controller: ControllerClass) {
 const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly string[]> = {
   OWNER: [...PERMISSIONS],
   BRANCH_MANAGER: [
-    'staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell',
+    'staff.manage', 'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
   ],
   RECEPTIONIST: [
-    'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
+    'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record',
   ],
   ACCOUNTANT: [
-    'member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
+    'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read',
   ],
   TRAINER: ['member.read'],
@@ -142,6 +142,10 @@ describe('RBAC policy metadata', () => {
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record']);
     expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read']);
+    expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
+    for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {
+      expect(permissionsFor([role]).has('member.finance.read')).toBe(true);
+    }
   });
 
   it('matches every registered controller route to its exact documented access policy', () => {

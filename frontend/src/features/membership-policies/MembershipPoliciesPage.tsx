@@ -73,6 +73,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [selected, setSelected] = useState<PolicyResponse | null>(null);
   const [versions, setVersions] = useState<PolicyVersion[]>([]);
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
+  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [filterBranchId, setFilterBranchId] = useState('');
   const [scope, setScope] = useState<'organization' | 'branch'>('organization');
   const [createBranchId, setCreateBranchId] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
@@ -152,6 +153,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       return () => { detailRequest.current += 1; };
     }
     setDetailLoading(true);
+    setError(null);
     setSelected(null);
     Promise.all([
       apiRequest<PolicyResponse>(`/membership-policies/${selectedId}`),
@@ -161,7 +163,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       .catch((e: unknown) => { if (request === detailRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل السياسة.' : 'Could not load policy details.')); })
       .finally(() => { if (request === detailRequest.current) setDetailLoading(false); });
     return () => { detailRequest.current += 1; };
-  }, [selectedId, isArabic]);
+  }, [selectedId, isArabic, detailRefreshKey]);
 
   async function createPolicy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -226,7 +228,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
         eyebrow="MEM-PKG-04"
         title={t.title}
         description={t.description}
-        actions={<button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={loading} onClick={() => void loadList()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
+        actions={<button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={loading} onClick={() => { void loadList(); setDetailRefreshKey((current) => current + 1); }} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
       />
 
       {error && <InlineAlert message={error} />}

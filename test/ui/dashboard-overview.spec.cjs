@@ -170,7 +170,7 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await expect(page.getByRole('heading', { name: /الاستقبال والحضور/ }).first()).toBeVisible();
+  await expect(page.getByRole('heading', { name: /الاستقبال وتسجيل الحضور/ }).first()).toBeVisible();
   await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
 
@@ -197,7 +197,7 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   expect(quickActionsSaved).toContain('"members":false');
   await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
-  await page.getByLabel('الاستقبال والحضور').uncheck();
+  await page.getByLabel('الاستقبال وتسجيل الحضور').uncheck();
   await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
   expect(saved).toContain('"reception":false');

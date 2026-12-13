@@ -190,6 +190,7 @@ The authoritative fixed permission registry is src/common/permissions.ts. The cu
 - Organization and team: branch.manage, staff.manage.
 - Members and CRM: member.read, member.write, lead.manage.
 - Memberships: plan.manage, subscription.sell, subscription.freeze, subscription.cancel, discount.apply.
+- Membership Policy governance (feature-branch only in PR #173): membership.policy.manage (OWNER only; not present on the verified main baseline).
 - Finance: payment.collect, payment.refund, invoice.read, invoice.issue, credit_note.issue, payment.allocate, cash.session.
 - Operations and governance: checkin.record, report.view, import.run, audit.read.
 
@@ -221,6 +222,7 @@ The current system uses fixed roles; custom roles are not implemented. Permissio
 | Reports | report.view |
 | Member Import | import.run |
 | Administration | branch.manage OR staff.manage |
+| Membership Policies (PR #173 feature branch only) | membership.policy.manage (OWNER only); registry and immutable DRAFT versions only; not available on main until merged and deployed |
 | Overview | Available as the landing page; metrics require report.view and shortcuts are filtered individually |
 
 Frontend gates improve navigation only. They do not replace endpoint permissions, object ownership checks or branch scope. The full route-level matrix remains in docs/RBAC-PERMISSION-MATRIX.md and OpenAPI extensions; if a summary here conflicts with code/OpenAPI, code/OpenAPI wins.

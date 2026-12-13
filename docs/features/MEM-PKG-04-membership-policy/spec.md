@@ -4,9 +4,9 @@
 **Domain:** Memberships  
 **Repository:** `amer7422-code/arimasgym` only  
 **Baseline:** `main @ 97ba122133febdca19592998ee1c40845be97ee8`  
-**Status:** Product scope and the eight implementation recommendations in §8 are owner-approved (2026-12-13); remaining sub-decisions are explicitly isolated below.  
+**Status:** Product scope and the eight implementation recommendations in §8 are owner-approved (2026-12-13); unresolved sub-decisions follow the optional-configuration rule in §8.4.  
 **Driver:** ChatGPT  
-**Independent reviewer:** Pending assignment / independent review  
+**Reviewer:** ChatGPT is the designated exact-head reviewer/integrator under AGENTS.md; author self-approval remains prohibited.  
 **Related work:** Existing subscription lifecycle and entitlements modules; current staff RBAC; central AuditService; central Notifications/Event infrastructure.  
 **Excluded proposals:** Membership Policy Evaluation & Decision Transparency and Membership Policy Dependencies Management were explicitly rejected and are not requirements.
 
@@ -64,6 +64,7 @@ All properties and sub-features in this package are to be configurable and indep
 - Simulation must be side-effect free.
 - AI is advisory: it cannot approve or activate policies, change permissions, grant access or post financial transactions.
 - Do not introduce a generic rules language or arbitrary executable expressions without a reviewed typed contract.
+- **Unresolved-decision rule (owner direction, 2026-12-13):** Any product option or behavior not yet decided by the owner must remain optional/configurable, not be silently hard-coded as a mandatory product rule. OWNER controls whether the option is enabled and its supported value. If an unresolved choice is required for safe execution, the dependent capability remains disabled until OWNER explicitly configures it. This rule never makes mandatory security, authorization, audit, privacy, data-integrity or safe-failure controls optional.
 
 ## 4. Current verified repository baseline
 
@@ -84,7 +85,7 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 
 ### Slice 0 — Contract and safety decisions
 - Record approved product scope, boundaries, domain ownership, API contract, data classification, branch semantics, authorization, lifecycle transitions and failure behavior.
-- Resolve the owner decisions in Section 8 before sensitive implementation.
+- Apply §8.4 to every unresolved option before dependent implementation.
 - Reconcile dependencies and open PRs before touching shared maps.
 
 ### Slice 1 — Policy registry and safe configuration
@@ -97,8 +98,9 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 
 ### Slice 2 — Lifecycle and approvals
 - Implement Draft, Under Review, Approved, Scheduled, Active, Suspended, Expired and Archived transitions.
-- Implement approval requests, stage routing, sequential/parallel decisions, delegation, escalation, rejection and resubmission.
-- Prevent self-approval when separation of duties applies.
+- Implement approval requests, stage routing, optional sequential/parallel routing, optional quorum rules, delegation, escalation, rejection and resubmission.
+- Separation-of-duties is an owner-configurable option; do not infer its enabled state. When enabled, self-approval is prohibited and enforced server-side.
+- Optional approval modes remain unset/off until configured. No approval workflow may run with incomplete required configuration.
 - Approval and activation remain distinct.
 
 ### Slice 3 — Evaluation and operational integrations
@@ -108,11 +110,12 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 - No access behavior changes until the access-domain contract and tests pass.
 
 ### Slice 4 — Management, observability and intelligence
-- Templates, cloning, scheduling, simulation, change management, audit reports, dashboard, analytics, notifications, import/export, help, localization and advisory AI.
+- Templates, cloning, optional scheduling, simulation, change management, audit reports, dashboard, analytics, notifications, import/export, help, localization and advisory AI.
+- Scheduling options such as timezone source, pause/resume and overlap handling are independently configurable. A scheduling mode that needs an unset choice remains disabled; unresolved overlaps must not be silently applied.
 - Monitoring, backup and recovery reuse central platform services.
 
 ### Slice 5 — Acceptance and release readiness
-- Independent exact-head review.
+- Exact-head review under AGENTS.md; no author self-approval.
 - Migrations rehearsed on disposable PostgreSQL and schema/migration parity checked.
 - Unit, integration, E2E, authorization, branch-isolation, concurrency, idempotency, rollback and OpenAPI checks.
 - Production migration, configuration and deployment remain separately gated.
@@ -149,18 +152,36 @@ This section is a design proposal, not permission to create a generic feature-fl
 
 ## 8. Owner-approved implementation contracts (2026-12-13)
 
-The owner explicitly approved all eight recommendations in this section. They are binding implementation constraints, subject to the unresolved sub-decisions called out under item 4. Approval does not authorize production changes, deployment or production-data access.
+The owner explicitly approved all eight recommendations in this section. They are binding implementation constraints, subject to §8.4. Approval does not authorize production changes, deployment or production-data access.
 
 1. **Initial authorization model — APPROVED:** OWNER-only policy creation, configuration and approval for the initial release. No non-OWNER review-only or delegated policy capability is included until granular policy permissions are separately defined and approved.
 2. **Branch scope — APPROVED:** organization-wide policies use `branchId = null`; branch-specific policies require a branch ID. Every read and mutation must enforce the existing staff branch-scope contract. Under the OWNER-only initial authorization model, branch managers cannot create or review policies in the first release.
 3. **Policy definition storage — APPROVED:** typed relational fields for policy identity, type, scope and lifecycle, plus immutable version records containing JSON definitions validated against a versioned allow-listed schema. Arbitrary executable expressions are prohibited.
-4. **Approval semantics — PARTIALLY SPECIFIED / DEFERRED TO SLICE 2:** `Approved` does not mean `Active`; activation is a separate authorized transition. Self-approval is prohibited whenever separation-of-duties is enabled. The accepted recommendation did not state the default value for separation-of-duties or whether sequential/parallel quorum configuration ships in the first release. Do not implement approval workflow or choose those defaults until a separate explicit decision is recorded. This does not block the registry/version foundation in Slice 1.
+4. **Approval semantics — PARTIALLY SPECIFIED:** `Approved` does not mean `Active`; activation is a separate authorized transition. The owner-configurable options and unset behavior are defined in §8.4. No approval workflow is enabled until required options are explicitly configured.
 5. **Evaluation failure behavior — APPROVED:** when an enabled policy cannot be evaluated, fail safely: do not grant new entitlement/access and surface an operational error; never silently bypass the policy. This applies to check-in and subscription-sale evaluation paths. Evaluation is out of scope for Slice 1.
 6. **Existing subscriptions — APPROVED:** policies apply to new subscriptions by default. Existing subscriptions are not retroactively changed; any update requires an explicit approved migration/update path and preserves sold-time snapshots.
 7. **Feature toggles — APPROVED:** use per-capability activation, disabled by default until each capability is implemented, accepted and configured. A package-wide switch is not the business activation model. Security, mandatory audit, data integrity and safe-failure controls are never toggleable.
 8. **Retention/privacy — APPROVED:** reuse central retention and backup policies; preserve approval/audit history and legal/operational records; deletion or anonymization follows the central rights-request and lawful-exception workflow. No policy-specific retention duration is introduced.
 
-These decisions authorize implementation of the corresponding approved design constraints in non-production code. Production migration, production data access, deployment and release remain separately gated.
+### 8.4 Owner direction: unresolved decisions remain optional/configurable
+
+This is the controlling rule for unresolved product decisions. It records the owner's instruction on 2026-12-13; it does not select a hidden default or authorize sensitive implementation beyond the approved scope.
+
+| Unresolved area | Configurable option(s) | Safe behavior while unset |
+|---|---|---|
+| Separation of duties (SoD) | OWNER may enable or disable the optional SoD policy, subject to mandatory security controls and any applicable legal requirements. | Approval workflow stays disabled until OWNER explicitly chooses the setting. If enabled, creator self-approval is blocked. |
+| Approval routing | OWNER may select sequential, parallel or a configured combination where supported. | No approval route is executable until a route is explicitly configured. |
+| Approval quorum | OWNER may configure required approver count/threshold and eligible approver groups within approved permissions. | No approval decision is finalized without a configured quorum. |
+| Delegation | OWNER may enable/disable delegation and configure eligible delegates, scope and duration. | Delegation is unavailable until configured; it cannot bypass OWNER's final authority or mandatory approval stages. |
+| Escalation | OWNER may enable/disable escalation and configure timers, levels and recipients. | No escalation timer or recipient is assumed. An overdue item remains pending and visible. |
+| Scheduling timezone | OWNER may select the applicable organization/branch timezone source and policy-level override behavior. | Scheduled activation is unavailable until a valid timezone source is configured. |
+| Pause/resume | OWNER may enable/disable pause and resume transitions and configure permitted actors/conditions. | Pause/resume transitions are unavailable until enabled and configured. |
+| Schedule overlap | OWNER may choose supported overlap handling (for example reject, require manual resolution, or apply a configured priority rule). | Conflicting schedules are blocked from activation; no implicit winner is chosen. |
+| Other undecided policy options | Define each as a separately keyed, validated, auditable owner setting when its capability is designed. | Capability remains off when an unset value is necessary for safe or deterministic execution. |
+
+All such settings must be validated, versioned where they affect policy behavior, audited, branch-scoped where applicable and enforced by the backend. The UI may expose only options supported by a completed implementation. OWNER may leave an optional capability disabled.
+
+**Non-optional invariants:** authentication, authorization, branch isolation, mandatory audit, immutable posted financial records, privacy protections, data integrity, safe failure and required legal/platform safeguards cannot be disabled through this rule.
 
 ## 9. Explicit exclusions
 

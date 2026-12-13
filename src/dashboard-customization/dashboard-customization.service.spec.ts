@@ -56,6 +56,6 @@ describe('DashboardCustomizationService', () => {
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
       action: 'DASHBOARD_CUSTOMIZATION_ACCESS_UPDATED',
       data: { subjectType: 'ROLE', subjectKey: 'RECEPTIONIST', enabled: true },
-    }));
+    }), prisma);
   });
 });

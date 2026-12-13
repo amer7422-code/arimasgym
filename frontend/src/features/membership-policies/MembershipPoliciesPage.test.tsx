@@ -38,7 +38,7 @@ const policy = {
     id: '33333333-3333-4333-8333-333333333333',
     version: 2,
     schemaVersion: 1,
-    definition: { title: 'Terms version one', localizedContent: { ar: 'الشروط', en: 'Terms' } },
+    definition: { title: 'Terms version one', localizedContent: { ar: 'الشروط', en: 'Terms' }, clauses: [{ key: 'renewal', title: 'Renewal terms', body: 'Renewal requires payment.', requiredAcknowledgement: true }] },
     createdById: '22222222-2222-4222-8222-222222222222',
     createdAt: '2026-12-13T12:00:00.000Z',
   },
@@ -81,6 +81,21 @@ describe('MembershipPoliciesPage', () => {
     expect(document.body.textContent).toContain('Version history');
     expect(document.body.textContent).toContain('Compare versions');
     expect(document.body.textContent).toContain('Terms version zero');
+  });
+
+  it('renders structured terms clauses and preserves the acknowledgement setting in the next-version editor', async () => {
+    await act(async () => {
+      root.render(<MembershipPoliciesPage isArabic={false} />);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+
+    expect(document.body.textContent).toContain('Renewal terms');
+    expect(document.body.textContent).toContain('Acknowledgement required');
+    expect(document.querySelector('input[value="renewal"]')).not.toBeNull();
+    expect(document.querySelector('input[value="Renewal terms"]')).not.toBeNull();
+    expect(document.querySelector('textarea')?.value).toBe('Renewal requires payment.');
+    const acknowledgement = Array.from(document.querySelectorAll('select')).find((element) => element.value === 'true');
+    expect(acknowledgement).toBeDefined();
   });
 
   it('does not request policy data when the permission is absent', async () => {

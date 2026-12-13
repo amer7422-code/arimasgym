@@ -138,7 +138,7 @@ function FullPageStatus({ label }: { label: string }) {
 
 function Brand({ compactDesktop = false }: { compactDesktop?: boolean }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-1' : 'gap-3'}`}>
       <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
         <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />
       </div>
@@ -508,7 +508,7 @@ function DashboardShell() {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setSidebarKeyboardFocused(false);
         }}
       >
-        <div className="flex h-14 shrink-0 items-center justify-between gap-2 overflow-hidden">
+        <div className="flex h-14 shrink-0 items-center justify-between gap-1 overflow-hidden">
           <Brand compactDesktop={sidebarCollapsed} />
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} aria-pressed={sidebarPinned} className={`icon-button hidden lg:inline-flex ${sidebarCollapsed ? 'lg:h-8 lg:w-8 lg:p-1' : ''}`} onClick={toggleSidebarPin} title={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} type="button">

@@ -12,6 +12,7 @@
 | `branch.manage` | ✓ | — | — | — | — | — |
 | `staff.manage` | ✓ | ✓ | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
@@ -53,10 +54,11 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
 | `POST /subscriptions` | `subscription.sell` |
-| `GET /subscriptions/:id` | `member.read` |
+| `GET /subscriptions/:id` | `member.finance.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
-| `GET /members`, `GET /members/:id`, `GET /members/:id/statement` | `member.read` |
+| `GET /members`, `GET /members/:id` | `member.read` (financial fields additionally require `member.finance.read`)
+| `GET /members/:id/statement` | `member.finance.read` |
 | `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
 | All `/membership-policies/*` operations, including capability settings and version history | `membership.policy.manage` (OWNER only) + branch scope for branch-specific settings |
 | All `/leads/*` operations except conversion | `lead.manage` |

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { FilePlus2, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { FilePlus, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
@@ -47,6 +47,17 @@ function definitionFromDraft(draft: Draft): PolicyDefinition {
 
 function kindName(kind: PolicyKind, isArabic: boolean): string {
   return kinds.find((item) => item.value === kind)?.[isArabic ? 'ar' : 'en'] ?? kind;
+}
+
+function statusName(status: PolicyStatus, isArabic: boolean): string {
+  if (status === 'DRAFT') return isArabic ? 'مسودة' : 'Draft';
+  if (status === 'UNDER_REVIEW') return isArabic ? 'قيد المراجعة' : 'Under review';
+  if (status === 'APPROVED') return isArabic ? 'معتمدة' : 'Approved';
+  if (status === 'SCHEDULED') return isArabic ? 'مجدولة' : 'Scheduled';
+  if (status === 'ACTIVE') return isArabic ? 'نشطة' : 'Active';
+  if (status === 'SUSPENDED') return isArabic ? 'موقوفة' : 'Suspended';
+  if (status === 'EXPIRED') return isArabic ? 'منتهية' : 'Expired';
+  return isArabic ? 'مؤرشفة' : 'Archived';
 }
 
 export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean }) {
@@ -199,7 +210,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
         eyebrow="MEM-PKG-04"
         title={t.title}
         description={t.description}
-        actions={<button className="secondary-button" disabled={loading} onClick={() => void loadList()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
+        actions={<button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={loading} onClick={() => void loadList()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
       />
 
       {error && <InlineAlert message={error} />}
@@ -228,7 +239,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-900">{item.name}</span>
-                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{item.status}</span>
+                  <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{statusName(item.status, isArabic)}</span>
                 </div>
                 <p className="mt-1 text-xs text-slate-500">{item.code} · {kindName(item.kind, isArabic)} · v{item.currentVersion}</p>
                 <p className="mt-1 text-xs text-slate-400">{item.branchId ? auth.branches.find((branch) => branch.id === item.branchId)?.name ?? item.branchId : t.org}</p>
@@ -243,7 +254,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
             <div className="mt-4 space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div><p className="text-lg font-extrabold">{selected.name}</p><p className="mt-1 text-xs text-slate-500">{selected.code} · {kindName(selected.kind, isArabic)}</p></div>
-                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{selected.status}</span>
+                <span className="rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700">{statusName(selected.status, isArabic)}</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.currentVersion}</p><p className="mt-1 font-bold">v{selected.currentVersion}</p></div>

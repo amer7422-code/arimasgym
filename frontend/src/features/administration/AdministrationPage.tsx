@@ -70,7 +70,7 @@ export default function AdministrationPage({ isArabic }: Props) {
       const [branchRows, staffRows, accessSettings] = await Promise.all([
         canBranches ? apiRequest<BranchRow[]>('/branches?includeInactive=true') : Promise.resolve(auth.branches as BranchRow[]),
         canStaff ? apiRequest<Staff[]>('/staff') : Promise.resolve([]),
-        auth.isOwner ? apiRequest<DashboardAccessSettings>('/dashboard-customization/settings') : Promise.resolve({ roles: [], staffOverrides: [] }),
+        auth.isOwner && canStaff ? apiRequest<DashboardAccessSettings>('/dashboard-customization/settings') : Promise.resolve({ roles: [], staffOverrides: [] }),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setBranches(branchRows); setStaff(staffRows); setDashboardAccess(accessSettings);
@@ -297,7 +297,7 @@ export default function AdministrationPage({ isArabic }: Props) {
         {auth.isOwner && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createBranch(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إنشاء فرع جديد' : 'Create branch'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الرمز' : 'Code'}</span><input className="form-control" maxLength={10} minLength={2} name="code" pattern="[A-Za-z0-9]{2,10}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="name" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العملة (ISO)' : 'Currency (ISO)'}</span><input className="form-control" defaultValue="SDG" maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'المنطقة الزمنية' : 'Time zone'}</span><input className="form-control" defaultValue="Africa/Khartoum" name="timezone" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العنوان' : 'Address'}</span><input className="form-control" name="address" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" name="phone" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit"><Plus className="h-4 w-4" />{isArabic ? 'إضافة الفرع' : 'Create branch'}</button></form>}
       </section>}
 
-      {auth.isOwner && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {auth.isOwner && canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div><h2 className="font-extrabold">{isArabic ? 'السماح بتخصيص الداشبورد' : 'Dashboard customization access'}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'عند التعطيل يختفي زر التخصيص وأدوات التحريك من حسابات الدور. يمكن منح استثناء لموظف بعينه.' : 'When disabled, dashboard edit controls are hidden. Individual staff overrides take precedence over role defaults.'}</p></div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {dashboardAccess.roles.map((item) => <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={item.role}>

@@ -23,8 +23,8 @@ type MemberSubscription = {
   startDate: string;
   endDate: string;
   state: string;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   access: string;
   remainingSessions: number | null;
 };
@@ -42,8 +42,8 @@ type MemberDetail = {
   notes: string | null;
   homeBranchId: string;
   homeBranch: { code: string; name: string; currency: string };
-  balance: string;
-  balanceCurrency: string;
+  balance?: string;
+  balanceCurrency?: string;
   subscriptions: MemberSubscription[];
   createdAt: string;
 };
@@ -118,6 +118,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const listRequestVersion = useRef(0);
   const detailRequestVersion = useRef(0);
   const canWrite = auth.hasPermission('member.write');
+  const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
@@ -488,7 +489,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance, detail.balanceCurrency, locale)}</p></div>
+                {canReadFinancials && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance ?? "0", detail.balanceCurrency ?? detail.homeBranch.currency, locale)}</p></div>}
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>
               </div>
@@ -504,6 +505,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
+                canReadFinancials={canReadFinancials}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
@@ -520,7 +522,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
-              <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}{canReadAudit && <MemberActivityTimeline key={`activity-${detail.id}-${branchId}`} memberId={detail.id} branchId={branchId} isArabic={isArabic} />}</div>
+              {canReadFinancials && <div className="border-t border-slate-100 pt-4"><button className="text-sm font-bold text-slate-800 underline underline-offset-4" onClick={() => void toggleStatement()} type="button">{statementOpen ? text.cancel : text.statement}</button>{statementOpen && <div className="mt-3">{statement?.length ? <div className="overflow-x-auto"><table className="w-full min-w-[32rem] text-start text-xs"><thead className="border-b border-slate-200 text-slate-500"><tr><th className="p-2">{text.date}</th><th className="p-2">{text.descriptionLabel}</th><th className="p-2">{text.debit}</th><th className="p-2">{text.credit}</th><th className="p-2">{text.runningBalance}</th></tr></thead><tbody className="divide-y divide-slate-100">{statement.map((line, index) => <tr key={`${line.sourceId ?? line.sourceType}-${index}`}><td className="whitespace-nowrap p-2">{formatDate(line.postedAt, locale, { dateStyle: 'short' })}</td><td className="p-2">{line.memo || line.sourceType}</td><td className="p-2 tabular-nums">{formatCurrency(line.charge, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.credit, line.currency, locale)}</td><td className="p-2 tabular-nums">{formatCurrency(line.balance, line.currency, locale)}</td></tr>)}</tbody></table></div> : <p className="text-sm text-slate-500">{text.noStatement}</p>}</div>}}{canReadAudit && <MemberActivityTimeline key={`activity-${detail.id}-${branchId}`} memberId={detail.id} branchId={branchId} isArabic={isArabic} />}</div>
             </div>
           ) : (
             <div className="grid min-h-64 place-items-center rounded-3xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500"><div><UserRound className="mx-auto mb-3 h-8 w-8 text-slate-300" />{text.select}</div></div>

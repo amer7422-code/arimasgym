@@ -49,9 +49,10 @@ function readWidgetPreferences(userId: string | undefined) {
     const raw = localStorage.getItem(`arimas.dashboard.widgets.v1.${userId}`);
     if (!raw) return defaults;
     const saved = JSON.parse(raw) as { order?: unknown; visible?: Partial<Record<WidgetId, unknown>> };
-    const order = Array.isArray(saved.order)
+    const savedOrder = Array.isArray(saved.order)
       ? [...new Set(saved.order.filter((id): id is WidgetId => WIDGET_IDS.includes(id as WidgetId)))]
       : [];
+    const order = ['reception' as const, ...savedOrder.filter((id) => id !== 'reception')];
     return {
       order: [...order, ...WIDGET_IDS.filter((id) => !order.includes(id))],
       visible: {
@@ -86,6 +87,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const [customizeAllowed, setCustomizeAllowed] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [draggedWidget, setDraggedWidget] = useState<WidgetId | null>(null);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   const loadSummary = useCallback(async () => {
     if (!canViewReports || !branchId) {
@@ -134,7 +136,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   }, [auth.user?.id, quickActionVisibility]);
 
   function moveWidget(id: WidgetId, target: WidgetId) {
-    if (id === target) return;
+    if (id === target || id === 'reception' || target === 'reception') return;
     setWidgetOrder((current) => {
       const sourceIndex = current.indexOf(id);
       const targetIndex = current.indexOf(target);
@@ -269,9 +271,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         <section {...widgetDropProps('reception')} className="scroll-mt-24 rounded-3xl border border-slate-200 bg-white p-3 shadow-sm sm:p-5" id="dashboard-reception" style={{ order: widgetOrder.indexOf('reception') }}>
           <div className="mb-3 flex items-center justify-between gap-3 px-2">
             <h2 className="font-extrabold">{t.reception}</h2>
-            {customizeAllowed && widgetControls('reception')}
+
           </div>
-          <ReceptionPage key={`registration-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="registration" />
+          <ReceptionPage key={`registration-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="registration" onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
         </section>
       )}
 
@@ -281,7 +283,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             <h2 className="text-lg font-extrabold text-slate-950">{t.attendance}</h2>
             {customizeAllowed && widgetControls('attendance')}
           </div>
-          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" />
+          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" refreshKey={attendanceRefreshKey} />
         </section>
       )}
 

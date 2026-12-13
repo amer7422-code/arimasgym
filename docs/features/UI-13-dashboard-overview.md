@@ -13,7 +13,8 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Display only server-derived allowed/denied check-ins, new members, new subscriptions, revenue and net collections.
 - Preserve currency separation; amounts are rendered as returned by the API and never combined in the browser.
 - Gate KPI retrieval and display by `report.view`; users without this permission see no KPI request or financial/operational totals.
-- Show quick actions only when the authenticated user has the corresponding existing permission.
+- Show quick actions only when the authenticated user has the corresponding existing permission; Reception & Attendance is presented only as the embedded dashboard widget, never as a quick action.
+- Allow each user who has dashboard customization access to show or hide each quick action they are permitted to use; save these preferences per user in the current browser.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
 
 ## Non-goals
@@ -28,7 +29,8 @@ Replace the React home placeholder with a real role-aware operational overview.
 - [ ] Dashboard summary request is GET-only and includes the currently selected branch.
 - [ ] KPI values and currency amounts match the server response exactly.
 - [ ] A user without `report.view` triggers no report-summary request.
-- [ ] Quick actions are limited to existing permissions.
+- [ ] Quick actions are limited to existing permissions and never include Reception & Attendance.
+- [ ] An authorized user can independently show or hide each permitted quick action; choices persist per user and cannot grant permissions.
 - [ ] Branch changes cannot allow an older response to overwrite the current branch's dashboard.
 - [ ] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
 - [ ] Frontend typecheck, unit tests, production build, backend checks and complete Playwright suite pass.

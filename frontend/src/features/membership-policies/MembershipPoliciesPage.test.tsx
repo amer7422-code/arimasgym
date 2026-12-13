@@ -30,13 +30,13 @@ const policy = {
   kind: 'TERMS_AND_CONDITIONS',
   branchId: null,
   status: 'DRAFT',
-  currentVersion: 1,
+  currentVersion: 2,
   createdById: '22222222-2222-4222-8222-222222222222',
   createdAt: '2026-12-13T12:00:00.000Z',
   updatedAt: '2026-12-13T12:00:00.000Z',
   current: {
     id: '33333333-3333-4333-8333-333333333333',
-    version: 1,
+    version: 2,
     schemaVersion: 1,
     definition: { title: 'Terms version one', localizedContent: { ar: 'الشروط', en: 'Terms' } },
     createdById: '22222222-2222-4222-8222-222222222222',
@@ -56,7 +56,7 @@ describe('MembershipPoliciesPage', () => {
     mocks.apiRequest.mockImplementation(async (path: string) => {
       if (path === '/membership-policies') return { items: [policy], total: 1, page: 1, pageSize: 50 };
       if (path === `/membership-policies/${policy.id}`) return policy;
-      if (path === `/membership-policies/${policy.id}/versions`) return [policy.current];
+      if (path === `/membership-policies/${policy.id}/versions`) return [policy.current, { ...policy.current, id: '55555555-5555-4555-8555-555555555555', version: 1, definition: { title: 'Terms version zero' }, createdAt: '2026-12-12T12:00:00.000Z' }];
       throw new Error(`Unexpected API request: ${path}`);
     });
   });
@@ -79,6 +79,8 @@ describe('MembershipPoliciesPage', () => {
     expect(mocks.apiRequest).toHaveBeenCalledWith(`/membership-policies/${policy.id}`);
     expect(mocks.apiRequest).toHaveBeenCalledWith(`/membership-policies/${policy.id}/versions`);
     expect(document.body.textContent).toContain('Version history');
+    expect(document.body.textContent).toContain('Compare versions');
+    expect(document.body.textContent).toContain('Terms version zero');
   });
 
   it('does not request policy data when the permission is absent', async () => {

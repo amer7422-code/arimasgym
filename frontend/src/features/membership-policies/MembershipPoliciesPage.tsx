@@ -50,6 +50,11 @@ function kindName(kind: PolicyKind, isArabic: boolean): string {
   return kinds.find((item) => item.value === kind)?.[isArabic ? 'ar' : 'en'] ?? kind;
 }
 
+function comparisonValue(value: unknown): string {
+  if (value === undefined || value === null || value === '') return '—';
+  return typeof value === 'string' ? value : JSON.stringify(value, null, 2);
+}
+
 function statusName(status: PolicyStatus, isArabic: boolean): string {
   if (status === 'DRAFT') return isArabic ? 'مسودة' : 'Draft';
   if (status === 'UNDER_REVIEW') return isArabic ? 'قيد المراجعة' : 'Under review';
@@ -67,6 +72,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selected, setSelected] = useState<PolicyResponse | null>(null);
   const [versions, setVersions] = useState<PolicyVersion[]>([]);
+  const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
   const [filterBranchId, setFilterBranchId] = useState('');
   const [scope, setScope] = useState<'organization' | 'branch'>('organization');
   const [createBranchId, setCreateBranchId] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
@@ -141,6 +147,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
     if (!selectedId) {
       setSelected(null);
       setVersions([]);
+      setCompareVersionId(null);
       setDetailLoading(false);
       return () => { detailRequest.current += 1; };
     }
@@ -150,7 +157,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       apiRequest<PolicyResponse>(`/membership-policies/${selectedId}`),
       apiRequest<PolicyVersion[]>(`/membership-policies/${selectedId}/versions`),
     ])
-      .then(([result, history]) => { if (request === detailRequest.current) { setSelected(result); setVersions(history); } })
+      .then(([result, history]) => { if (request === detailRequest.current) { setSelected(result); setVersions(history); setCompareVersionId(history[1]?.id ?? null); } })
       .catch((e: unknown) => { if (request === detailRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل السياسة.' : 'Could not load policy details.')); })
       .finally(() => { if (request === detailRequest.current) setDetailLoading(false); });
     return () => { detailRequest.current += 1; };
@@ -201,7 +208,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       setSelected(result);
       setVersionDraft({ title: '', summary: '', ar: '', en: '' });
       setNotice(isArabic ? 'تم إنشاء إصدار جديد دون تعديل الإصدار السابق.' : 'A new version was created; the previous version was preserved.');
-      try { setVersions(await apiRequest<PolicyVersion[]>(`/membership-policies/${selected.id}/versions`)); }
+      try { const history = await apiRequest<PolicyVersion[]>(`/membership-policies/${selected.id}/versions`); setVersions(history); setCompareVersionId(history[1]?.id ?? null); }
       catch (historyError) { setError(errorText(historyError, isArabic ? 'تم إنشاء الإصدار لكن تعذر تحديث سجل الإصدارات.' : 'Version created, but history could not be refreshed.')); }
       await loadList();
     } catch (e) {
@@ -288,6 +295,43 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
                   ))}
                 </ol>
               </section>
+              {versions.length > 1 && (
+                <section className="rounded-xl border border-slate-200 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h3 className="font-bold">{isArabic ? 'مقارنة الإصدارات' : 'Compare versions'}</h3>
+                    <label className="flex items-center gap-2 text-xs text-slate-500">
+                      <span>{isArabic ? 'قارن الإصدار الحالي مع' : 'Compare current with'}</span>
+                      <select className="form-control min-h-10 w-auto py-2" onChange={(event) => setCompareVersionId(event.target.value)} value={compareVersionId ?? ''}>
+                        {versions.filter((version) => version.version !== selected.currentVersion).map((version) => <option key={version.id} value={version.id}>v{version.version}</option>)}
+                      </select>
+                    </label>
+                  </div>
+                  {(() => {
+                    const previous = versions.find((version) => version.id === compareVersionId);
+                    if (!previous) return <p className="mt-3 text-sm text-slate-500">{isArabic ? 'اختر إصداراً سابقاً للمقارنة.' : 'Choose a previous version to compare.'}</p>;
+                    const rows = [
+                      { key: 'title', label: isArabic ? 'العنوان' : 'Title', before: previous.definition.title, after: selected.current.definition.title },
+                      { key: 'summary', label: isArabic ? 'الملخص' : 'Summary', before: previous.definition.summary, after: selected.current.definition.summary },
+                      { key: 'ar', label: isArabic ? 'المحتوى العربي' : 'Arabic content', before: previous.definition.localizedContent?.ar, after: selected.current.definition.localizedContent?.ar },
+                      { key: 'en', label: isArabic ? 'المحتوى الإنجليزي' : 'English content', before: previous.definition.localizedContent?.en, after: selected.current.definition.localizedContent?.en },
+                      { key: 'clauses', label: isArabic ? 'البنود' : 'Clauses', before: previous.definition.clauses, after: selected.current.definition.clauses },
+                      { key: 'tags', label: isArabic ? 'الوسوم' : 'Tags', before: previous.definition.tags, after: selected.current.definition.tags },
+                    ].filter((item) => JSON.stringify(item.before ?? null) !== JSON.stringify(item.after ?? null));
+                    return rows.length ? (
+                      <div className="mt-4 space-y-3">
+                        <p className="text-xs text-slate-500">{isArabic ? 'التغييرات بين الإصدارين' : 'Changes between the selected and current versions'}</p>
+                        {rows.map((item) => (
+                          <div className="grid gap-2 rounded-lg bg-slate-50 p-3 md:grid-cols-2" key={item.key}>
+                            <p className="text-sm font-bold md:col-span-2">{item.label}</p>
+                            <div><p className="text-xs font-semibold text-slate-500">{isArabic ? 'السابق' : 'Previous'}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-600">{comparisonValue(item.before)}</pre></div>
+                            <div><p className="text-xs font-semibold text-slate-500">{isArabic ? 'الحالي' : 'Current'}</p><pre className="mt-1 whitespace-pre-wrap break-words text-xs leading-5 text-slate-800">{comparisonValue(item.after)}</pre></div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="mt-3 text-sm text-slate-500">{isArabic ? 'لا توجد اختلافات في محتوى الإصدارين.' : 'No content differences between these versions.'}</p>;
+                  })()}
+                </section>
+              )}
               {selected.status === 'DRAFT' && (
                 <form className="space-y-3 border-t border-slate-100 pt-4" onSubmit={(event) => void createVersion(event)}>
                   <div className="flex items-center gap-2"><FilePlus className="h-4 w-4 text-slate-500" /><h3 className="font-bold">{t.version}</h3></div>

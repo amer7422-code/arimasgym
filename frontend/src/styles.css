@@ -191,6 +191,6 @@ select:focus-visible {
 
 /* Apply the active domain accent to Lucide feature icons throughout every page and nested panel.
    Explicit semantic status colors and loading indicators keep their original meaning. */
-[data-accent-mode="functional"] .lucide:not([class*="animate-spin"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-emerald-"]):not([class*="text-green-"]):not([class*="text-amber-"]):not([class*="text-orange-"]) {
+main [data-accent-mode="functional"] .lucide:not([class*="animate-spin"]):not([class*="text-blue-"]):not([class*="text-sky-"]):not([class*="text-cyan-"]):not([class*="text-indigo-"]):not([class*="text-violet-"]):not([class*="text-purple-"]):not([class*="text-fuchsia-"]):not([class*="text-pink-"]):not([class*="text-rose-"]):not([class*="text-red-"]):not([class*="text-orange-"]):not([class*="text-amber-"]):not([class*="text-yellow-"]):not([class*="text-lime-"]):not([class*="text-green-"]):not([class*="text-emerald-"]):not([class*="text-teal-"]) {
   color: var(--section-accent, #4776c7);
 }

@@ -47,6 +47,8 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   });
   const requests = [];
   await page.route('**/members**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
+  await page.route('**/check-ins**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
+  await page.route('**/check-ins**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) }));
   await page.route('**/reports/summary**', async (route) => {
     const url = new URL(route.request().url());
     requests.push({ method: route.request().method(), branchId: url.searchParams.get('branchId') });
@@ -136,4 +138,34 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await expect(page.getByRole('main').getByRole('button', { name: /الصندوق والمدفوعات/ })).toHaveCount(0);
   await page.waitForTimeout(100);
   expect(summaryRequests).toEqual([]);
+});
+
+
+test('reception is embedded in the dashboard and its visibility preference is saved per user', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'reception-custom-1',
+    fullName: 'موظف استقبال',
+    phone: '+249922222222',
+    roles: ['RECEPTIONIST'],
+    permissions: ['checkin.record', 'member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
+  });
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
+
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect(page.getByRole('heading', { name: /الاستقبال والحضور/ }).first()).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
+  await page.getByLabel('الاستقبال والحضور').uncheck();
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  const saved = await page.evaluate(() => localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
+  expect(saved).toContain('"reception":false');
 });

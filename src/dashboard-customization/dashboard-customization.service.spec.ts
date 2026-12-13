@@ -8,6 +8,7 @@ describe('DashboardCustomizationService', () => {
   const owner = { userId: 'owner-1', roles: ['OWNER'] } as unknown as StaffContext;
   const receptionist = { userId: 'staff-1', roles: ['RECEPTIONIST'] } as unknown as StaffContext;
   const prisma = {
+    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
     dashboardCustomizationAccessSetting: {
       findUnique: jest.fn(),
       findMany: jest.fn(),

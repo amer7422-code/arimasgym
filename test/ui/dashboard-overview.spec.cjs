@@ -26,6 +26,11 @@ async function mockAuth(page, user) {
     contentType: 'application/json',
     body: JSON.stringify(branches),
   }));
+  await page.route('**/dashboard-customization/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ enabled: false, source: 'DEFAULT' }),
+  }));
 }
 
 async function login(page) {
@@ -154,6 +159,11 @@ test('reception is embedded in the dashboard and its visibility preference is sa
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }),
+  }));
+  await page.route('**/dashboard-customization/access', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({ enabled: true, source: 'ROLE' }),
   }));
 
   await login(page);

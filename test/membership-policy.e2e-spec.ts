@@ -82,6 +82,48 @@ describe('membership policy registry (e2e)', () => {
     expect(old.definition).toMatchObject({ title: 'Version 1' });
   });
 
+  it('preserves structured terms clauses across immutable versions and keeps clause text out of audit data', async () => {
+    const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
+      code: 'STRUCTURED_TERMS',
+      name: 'Structured Terms',
+      kind: 'TERMS_AND_CONDITIONS',
+      definition: {
+        title: 'Terms version 1',
+        clauses: [
+          { key: 'renewal', title: 'Renewal', body: 'Renewal text must remain in the version snapshot.', requiredAcknowledgement: true },
+          { key: 'privacy', title: 'Privacy', body: 'Privacy text has no acknowledgement choice yet.' },
+        ],
+      },
+    }).expect(201);
+
+    const next = await api().post(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      expectedCurrentVersion: 1,
+      definition: {
+        title: 'Terms version 2',
+        clauses: [
+          { key: 'renewal', title: 'Renewal', body: 'Updated renewal text.', requiredAcknowledgement: false },
+          { key: 'privacy', title: 'Privacy', body: 'Privacy text has no acknowledgement choice yet.' },
+        ],
+      },
+    }).expect(201);
+
+    expect(next.body.current.definition.clauses).toEqual([
+      { key: 'renewal', title: 'Renewal', body: 'Updated renewal text.', requiredAcknowledgement: false },
+      { key: 'privacy', title: 'Privacy', body: 'Privacy text has no acknowledgement choice yet.' },
+    ]);
+    const history = await api().get(`/membership-policies/${created.body.id}/versions`).set(auth(ownerToken)).expect(200);
+    expect(history.body[1].definition.clauses[0].requiredAcknowledgement).toBe(true);
+    expect(history.body[1].definition.clauses[1]).not.toHaveProperty('requiredAcknowledgement');
+
+    const events = await prisma.auditLog.findMany({
+      where: { entity: 'membership_policy', entityId: created.body.id },
+      orderBy: { createdAt: 'asc' },
+    });
+    expect(events.map((event) => event.action)).toEqual(['MEMBERSHIP_POLICY_CREATED', 'MEMBERSHIP_POLICY_VERSION_CREATED']);
+    expect(JSON.stringify(events)).not.toContain('Renewal text must remain in the version snapshot.');
+    expect(JSON.stringify(events)).not.toContain('Updated renewal text.');
+  });
+
   it('rejects mutation or deletion of persisted policy version snapshots at database level', async () => {
     const created = await api().post('/membership-policies').set(auth(ownerToken)).send({
       code: 'IMMUTABLE_POLICY', name: 'Immutable Policy', kind: 'COMPLIANCE', definition: { title: 'Immutable' },

@@ -14,7 +14,7 @@
 | API contract | Five registry/version routes, OWNER-only permission, branch scope, DTOs and typed OpenAPI responses | PASS — route/auth/permission/DTO/OpenAPI drift check passed in CI run 49110469081 |
 | Security/privacy | OWNER-only registry access, branch checks, descriptive-only allow-listed JSON schema, immutable snapshots | PASS for Slice 1 — OWNER-only denial, allow-list validation, version-history scope and DB immutability tests passed in CI run 49110469081; policy evaluation remains out of scope |
 | Integration | Central AuditService reused; no subscription, entitlement, access, notification or finance integration in Slice 1 | PASS for Slice 1 — central audit transaction tests passed; no operational side effects by design |
-| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison and structured clause editor tests | PASS — frontend typecheck/tests/build, backend unit/integration, E2E and dashboard browser tests passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
+| Tests | Definition validation unit tests; PostgreSQL E2E for OWNER-only access, branch drafts, stale versions, immutable snapshots, version history and audit; React workspace history/comparison and structured clause editor tests; PostgreSQL E2E for clause snapshot preservation, unset acknowledgement semantics and audit payload minimization | PASS — frontend typecheck/tests/build, backend unit/integration, E2E and dashboard browser tests passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
 | OpenAPI | Five controller operations and typed request/response schemas | PASS — OpenAPI drift and typed response checks passed in CI run 49110469081 |
 | Exact-head review | Review of exact current PR head under AGENTS.md; no author self-approval | PENDING |
 | UI | OWNER-only React workspace for policy list, draft creation, current-version view, immutable history, field-level comparison, next-version editing and structured terms clauses | PASS — permission-filtered route, history/comparison, clause rendering and acknowledgement-setting preservation passed in CI run 49112827570 on exact head `9ae72487b874c93ed211adcf9c029eeffdb1a715` |
@@ -67,6 +67,15 @@ The OWNER workspace now exposes structured clause editing for `TERMS_AND_CONDITI
 - Latest registry + refresh + structured Terms & Conditions editor CI: [49112827570](https://github.com/amer7422-code/arimasgym/actions/runs/49112827570), exact code head `9ae72487b874c93ed211adcf9c029eeffdb1a715`, success (28/28 steps; 0 failed, 0 skipped).
 - Coverage includes Prisma validation, PostgreSQL 18 migration deployment, schema/migration parity, no-tenant guard, frontend/backend lint and typecheck, OpenAPI drift, builds, frontend tests, backend unit/integration tests, E2E and dashboard browser tests.
 - Each CI run verifies only its exact SHA. Any subsequent implementation or documentation commit requires its own CI evidence.
+
+## Structured terms API verification
+
+PostgreSQL E2E coverage verifies that:
+- structured clauses survive the create and next-version API paths;
+- an explicit acknowledgement setting is preserved per immutable version;
+- an unset acknowledgement remains absent rather than being coerced to true or false;
+- prior clause snapshots remain unchanged after a new version is created; and
+- audit events retain policy/version metadata without copying clause text.
 
 ## Verification plan
 

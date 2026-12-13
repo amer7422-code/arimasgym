@@ -312,8 +312,9 @@ function PasswordChangeScreen() {
 
 function DashboardShell() {
   const auth = useAuth();
+  const accentModeStorageKey = `arimas.accent-mode:${auth.user?.id ?? 'anonymous'}`;
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => localStorage.getItem('arimas.accent-mode') === 'functional' ? 'functional' : 'current');
+  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => localStorage.getItem(accentModeStorageKey) === 'functional' ? 'functional' : 'current');
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem('arimas.sidebar-collapsed') === 'true');
@@ -468,7 +469,7 @@ function DashboardShell() {
 
   function changeAccentMode(mode: 'current' | 'functional') {
     setAccentMode(mode);
-    localStorage.setItem('arimas.accent-mode', mode);
+    localStorage.setItem(accentModeStorageKey, mode);
   }
 
   function changeLocale() {

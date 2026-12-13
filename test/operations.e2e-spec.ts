@@ -944,6 +944,25 @@ describe('gym operations (e2e)', () => {
       expect(usdSale.body).toMatchObject({ balance: '100.00', balanceCurrency: 'USD' });
       const details = await as(tok.owner).get(`/members/${member.body.id}`).expect(200);
       expect(details.body).toMatchObject({ balance: '15000.00', balanceCurrency: 'SDG' });
+
+      // Trainers retain operational member-profile access but never receive financial fields or routes.
+      const trainerProfile = await as(tok.trainer1).get(`/members/${member.body.id}`).expect(200);
+      expect(trainerProfile.body).toMatchObject({
+        id: member.body.id,
+        fullName: 'Multi-currency member',
+        status: 'ACTIVE',
+      });
+      expect(trainerProfile.body).not.toHaveProperty('balance');
+      expect(trainerProfile.body).not.toHaveProperty('balanceCurrency');
+      expect(trainerProfile.body.subscriptions[0]).not.toHaveProperty('price');
+      expect(trainerProfile.body.subscriptions[0]).not.toHaveProperty('currency');
+      await as(tok.trainer1).get(`/members/${member.body.id}/statement`).expect(403);
+      await as(tok.trainer1).get(`/subscriptions/${sdgSale.body.id}`).expect(403);
+
+      // Reception retains the explicitly granted member-finance read access.
+      const receptionistProfile = await as(tok.rec1).get(`/members/${member.body.id}`).expect(200);
+      expect(receptionistProfile.body).toHaveProperty('balance', '15000.00');
+      expect(receptionistProfile.body.subscriptions[0]).toHaveProperty('price');
       const statement = await as(tok.owner).get(`/members/${member.body.id}/statement`).expect(200);
       const statementByCurrency = new Map<string, string>();
       for (const row of statement.body) statementByCurrency.set(row.currency, row.balance);

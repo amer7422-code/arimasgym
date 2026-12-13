@@ -141,6 +141,7 @@ erDiagram
 | branch.manage، plan.manage | ✓ | | | | | |
 | staff.manage | ✓ | ✓ (استقبال/مدرب/كشك في فروعه فقط) | | | | |
 | member.read | ✓ | ✓ | ✓ | ✓ | ✓ | |
+| member.finance.read | ✓ | ✓ | ✓ | ✓ | | |
 | member.write، lead.manage | ✓ | ✓ | ✓ | | | |
 | subscription.sell، subscription.freeze | ✓ | ✓ | ✓ | | | |
 | subscription.cancel، discount.apply | ✓ | ✓ | | | | |

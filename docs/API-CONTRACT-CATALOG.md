@@ -83,16 +83,16 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `POST` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyVersionDto | 201 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
-| `GET` | `/subscriptions/{id}` | staff | member.read | — | 200 |
+| `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |
 | `POST` | `/subscriptions/{id}/freeze` | staff | subscription.freeze | FreezeDto | 200 |
 | `POST` | `/subscriptions/{id}/unfreeze` | staff | subscription.freeze | — | 200 |
 | `POST` | `/subscriptions/{id}/cancel` | staff | subscription.cancel | CancelDto | 200 |
 | `GET` | `/members` | staff | member.read | — | 200 |
 | `POST` | `/members` | staff | member.write | CreateMemberDto | 201 |
-| `GET` | `/members/{id}` | staff | member.read | — | 200 |
+| `GET` | `/members/{id}` | staff | member.read (financial fields additionally require member.finance.read) | — | 200 |
 | `PATCH` | `/members/{id}` | staff | member.write | UpdateMemberDto | 200 |
 | `POST` | `/members/{id}/transfer` | staff | member.write | TransferMemberDto | 201 |
-| `GET` | `/members/{id}/statement` | staff | member.read | — | 200 |
+| `GET` | `/members/{id}/statement` | staff | member.finance.read | — | 200 |
 | `GET` | `/leads` | staff | lead.manage | — | 200 |
 | `POST` | `/leads` | staff | lead.manage | CreateLeadDto | 201 |
 | `PATCH` | `/leads/{id}` | staff | lead.manage | UpdateLeadDto | 200 |

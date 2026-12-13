@@ -24,8 +24,8 @@ export interface MemberSubscriptionSummary {
   startDate: string;
   endDate: string;
   state: SubscriptionState;
-  price: string;
-  currency: string;
+  price?: string;
+  currency?: string;
   access: BranchAccess;
   remainingSessions: number | null;
 }
@@ -43,8 +43,8 @@ export interface MemberDetailResponse {
   notes: string | null;
   homeBranchId: string;
   homeBranch: { code: string; name: string; currency: string };
-  balance: string;
-  balanceCurrency: string;
+  balance?: string;
+  balanceCurrency?: string;
   subscriptions: MemberSubscriptionSummary[];
   createdAt: Date;
 }

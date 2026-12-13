@@ -3732,7 +3732,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "member.read"
+          "member.finance.read"
         ],
         "parameters": [
           {
@@ -4903,7 +4903,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "member.read"
+          "member.finance.read"
         ],
         "parameters": [
           {

@@ -66,7 +66,7 @@ export class SubscriptionsController {
   }
 
   @Get(':id')
-  @RequirePermission('member.read')
+  @RequirePermission('member.finance.read')
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
     return this.subs.get(staff, id);
   }

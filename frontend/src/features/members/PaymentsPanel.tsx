@@ -7,7 +7,7 @@ type SubscriptionOption = {
   id: string;
   planName: string;
   state: string;
-  currency: string;
+  currency?: string;
 };
 
 type InvoiceOption = {

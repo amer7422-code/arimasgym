@@ -2172,6 +2172,12 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
+  await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
+  const mobileCloseButton = sidebar.getByRole('button', { name: 'إغلاق القائمة' });
+  const mobileCloseTop = await mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top);
+  await sidebar.hover();
+  await expect.poll(() => mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top)).toBe(mobileCloseTop);
+  await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
 
   // Close the RTL drawer before changing direction, then verify the LTR drawer independently.
   await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
@@ -2232,7 +2238,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
 
   // Desktop (>= lg): the sidebar is persistent; domain groups are the collapsible menu controls.
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  // Desktop visibility is asserted through the persistent sidebar and its dedicated collapse control.
+  // Desktop hover expansion is transient; the pin control can keep the sidebar open.
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(membersLink).toBeVisible();
   await clubGroup.click();

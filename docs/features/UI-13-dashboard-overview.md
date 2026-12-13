@@ -17,6 +17,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Keep the check-in registration widget independently positioned at the top by default; attendance activity has its own visibility and ordering preference so it can be moved lower without moving registration.
 - Allow each user who has dashboard customization access to show or hide each quick action they are permitted to use; save these preferences per user in the current browser.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
+- Auto-collapse the desktop sidebar to navigation-item icons when idle; expand it on pointer hover or keyboard focus, and reveal it on touch interaction. Collapsed navigation hides group headings and group icons while retaining each permitted destination icon.
 
 ## Non-goals
 
@@ -37,6 +38,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 - [ ] Responsive smoke coverage at 320, 390, 768, 1024 and 1440 CSS pixels shows no document/body horizontal overflow.
 - [ ] Frontend typecheck, unit tests, production build, backend checks and complete Playwright suite pass.
 - [ ] Existing `/admin/` route and runtime remain unchanged.
+- [ ] Desktop sidebar collapses to destination icons when idle and expands on hover/focus; collapsed mode does not show group-heading icons.
 
 ## Implementation
 

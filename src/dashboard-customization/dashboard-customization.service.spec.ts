@@ -8,7 +8,7 @@ describe('DashboardCustomizationService', () => {
   const owner = { userId: 'owner-1', roles: ['OWNER'] } as unknown as StaffContext;
   const receptionist = { userId: 'staff-1', roles: ['RECEPTIONIST'] } as unknown as StaffContext;
   const prisma = {
-    $transaction: jest.fn(async (callback: (tx: unknown) => Promise<unknown>) => callback(prisma)),
+    $transaction: jest.fn(),
     dashboardCustomizationAccessSetting: {
       findUnique: jest.fn(),
       findMany: jest.fn(),
@@ -23,6 +23,7 @@ describe('DashboardCustomizationService', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+    prisma.$transaction.mockImplementation((callback: (tx: unknown) => Promise<unknown>) => callback(prisma));
     service = new DashboardCustomizationService(prisma as unknown as PrismaService, audit as unknown as AuditService);
   });
 

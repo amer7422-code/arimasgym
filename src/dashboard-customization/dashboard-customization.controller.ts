@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Put } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { SetDashboardCustomizationAccessDto } from './dashboard-customization.dto';
@@ -17,6 +17,12 @@ export class DashboardCustomizationController {
   @RequirePermission('staff.manage')
   getSettings(@CurrentStaff() staff: StaffContext) {
     return this.service.getSettings(staff);
+  }
+
+  @Delete('settings')
+  @RequirePermission('staff.manage')
+  deleteSetting(@CurrentStaff() staff: StaffContext, @Query('subjectType') subjectType: 'ROLE' | 'USER', @Query('subjectKey') subjectKey: string) {
+    return this.service.deleteSetting(staff, subjectType, subjectKey);
   }
 
   @Put('settings')

@@ -186,6 +186,8 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toHaveCount(0);
   const quickActionsSaved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.quick-actions.v1.reception-custom-1'));
   expect(quickActionsSaved).toContain('"members":false');
+  await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
+  await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
   await page.getByLabel('الاستقبال والحضور').uncheck();
   await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));

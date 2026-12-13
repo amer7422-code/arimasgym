@@ -57,7 +57,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /subscriptions/:id` | `member.finance.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
-| `GET /members`, `GET /members/:id` | `member.read` (financial fields additionally require `member.finance.read`)
+| `GET /members`, `GET /members/:id` | `member.read` (financial fields additionally require `member.finance.read`) |
 | `GET /members/:id/statement` | `member.finance.read` |
 | `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
 | All `/membership-policies/*` operations, including capability settings and version history | `membership.policy.manage` (OWNER only) + branch scope for branch-specific settings |

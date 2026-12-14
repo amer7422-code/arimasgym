@@ -401,9 +401,11 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       await posApi.deleteHeldOrder(id, requestedBranchId);
       if (branchIdRef.current === requestedBranchId) setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
       return true;
-    } catch {
-      setError(t.heldStorageFailed);
-      await refreshHeldOrders();
+    } catch (cause) {
+      if (branchIdRef.current === requestedBranchId) {
+        setError(cause instanceof ApiError && cause.status === 404 ? t.heldConflict : messageOf(cause, t.heldStorageFailed));
+        await refreshHeldOrders();
+      }
       return false;
     }
   }
@@ -435,10 +437,12 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
           throw result.reason;
         }
         const product = result.value;
-        if (product && product.branchId === branchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
+        if (product && product.branchId === requestedBranchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
         else dropped.push(line.name);
       });
-      if (!await removeHeld(order.id)) return;
+      if (branchIdRef.current !== requestedBranchId) return;
+      if (!await removeHeld(order.id, requestedBranchId)) return;
+      if (branchIdRef.current !== requestedBranchId) return;
       setCart(lines);
       setMember(order.member ? { ...order.member, phone: '' } : null);
       if (order.discount && can.discount) {
@@ -454,7 +458,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
     } catch {
       // Do not consume the held order when the catalog could not be checked reliably.
-      setError(t.heldResumeFailed);
+      if (branchIdRef.current === requestedBranchId) setError(t.heldResumeFailed);
     } finally {
       setBusy(false);
     }

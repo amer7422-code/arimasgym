@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, Users, Wallet } from 'lucide-react';
+import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, ShoppingCart, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
@@ -23,12 +23,12 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'members' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type Destination = 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
 type QuickActionId = Destination;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
 const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
-const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration'];
+const QUICK_ACTION_IDS: QuickActionId[] = ['members', 'leads', 'pos', 'cash', 'invoices', 'audit', 'reports', 'import', 'administration'];
 
 function readQuickActionPreferences(userId: string | undefined): Record<QuickActionId, boolean> {
   const defaults = Object.fromEntries(QUICK_ACTION_IDS.map((id) => [id, true])) as Record<QuickActionId, boolean>;
@@ -190,6 +190,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
     cash: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
+    pos: isArabic ? 'نقطة البيع' : 'Point of sale',
     invoices: isArabic ? 'الفواتير' : 'Invoices',
     audit: isArabic ? 'سجل التدقيق' : 'Audit log',
     reports: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
@@ -206,6 +207,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const actions: { id: QuickActionId; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
     { id: 'members', label: t.membersAction, description: isArabic ? 'البحث في ملفات الأعضاء وإدارة الاشتراكات' : 'Find member profiles and manage memberships', icon: Users, allowed: auth.hasPermission('member.read') },
     { id: 'leads', label: t.leads, description: isArabic ? 'متابعة الاستفسارات وتحويل العملاء' : 'Follow up enquiries and convert leads', icon: Handshake, allowed: auth.hasPermission('lead.manage') },
+    { id: 'pos', label: t.pos, description: isArabic ? 'بيع منتجات المتجر وتحصيل ثمنها' : 'Sell store products and take payment', icon: ShoppingCart, allowed: auth.hasPermission('pos.sell') && auth.hasPermission('product.read') },
     { id: 'cash', label: t.cash, description: isArabic ? 'جلسات الصندوق والمدفوعات والتحصيل' : 'Cash sessions, payments and collections', icon: Wallet, allowed: auth.hasPermission('cash.session') || auth.hasPermission('payment.collect') },
     { id: 'invoices', label: t.invoices, description: isArabic ? 'مراجعة الفواتير الصادرة وطباعتها' : 'Review and print issued invoices', icon: FileText, allowed: auth.hasPermission('invoice.read') },
     { id: 'audit', label: t.audit, description: isArabic ? 'مراجعة سجل الأحداث والتغييرات' : 'Review recorded events and changes', icon: ClipboardList, allowed: auth.hasPermission('audit.read') },

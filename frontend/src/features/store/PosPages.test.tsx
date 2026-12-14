@@ -1,0 +1,152 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({
+  apiRequest: vi.fn(),
+  permissions: new Set<string>(),
+  auth: {
+    hasPermission: (permission: string) => mocks.permissions.has(permission),
+    branches: [{ id: 'b1', code: 'KRT', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum' }],
+    branchId: 'b1' as string | null,
+  },
+}));
+
+vi.mock('../../api/client', () => ({
+  ApiError: class ApiError extends Error {
+    constructor(public status: number, message: string) { super(message); }
+  },
+  apiRequest: mocks.apiRequest,
+}));
+vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => mocks.auth }));
+
+import OrdersPage from './OrdersPage';
+import PosPage from './PosPage';
+import { discountCentsFor, formatCents, lineCents } from './posApi';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const piece = { id: 'u1', code: 'piece', nameAr: 'قطعة', nameEn: 'Piece', isSystem: true, isActive: true };
+const water = {
+  id: 'p1', branchId: 'b1', name: 'مياه', code: null, price: '2500.00', currency: 'SDG', category: null,
+  baseUnit: piece, showInPos: true, showInStore: false, status: 'ACTIVE', primaryImageId: null, imageCount: 0,
+  barcodes: [{ id: 'bc1', value: '4006381333931', symbology: 'EAN13' }], stock: { quantity: '5', lowStockThreshold: null, status: 'IN_STOCK' },
+  updatedAt: '2026-12-14T00:00:00.000Z',
+};
+const hidden = { ...water, id: 'p2', name: 'مخفي', showInPos: false, barcodes: [] };
+const sold = {
+  id: 's1', branchId: 'b1', status: 'COMPLETED', invoiceNo: 'INV-KRT-000001', receiptNo: 'KRT-000001', method: 'CASH',
+  member: null, cashier: { id: 'u1', name: 'الكاشير' }, itemCount: 1, total: '5000.00', currency: 'SDG', createdAt: '2026-12-14T09:00:00.000Z',
+  invoiceId: 'i1', reference: null, subtotal: '5000.00', discount: null, discountTotal: '0.00',
+  lines: [{ productId: 'p1', name: 'مياه', quantity: '2', unitPrice: '2500.00', discount: '0.00', total: '5000.00' }], cancellation: null,
+};
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+
+async function render(node: React.ReactNode) {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => { root?.render(node); });
+  await act(async () => { await Promise.resolve(); });
+  return container;
+}
+
+const buttonNamed = (view: ParentNode, label: string) =>
+  Array.from(view.querySelectorAll('button')).find((button) => button.getAttribute('aria-label') === label || button.textContent?.trim() === label);
+
+function setValue(element: HTMLInputElement | HTMLTextAreaElement, value: string) {
+  const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(element), 'value')?.set;
+  setter?.call(element, value);
+  element.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+beforeEach(() => {
+  mocks.permissions.clear();
+  mocks.apiRequest.mockReset();
+  mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+    if (path.startsWith('/catalog/products?')) return { items: [water, hidden], total: 2, page: 1, pageSize: 50 };
+    if (path.startsWith('/catalog/categories?')) return [];
+    if (path === '/pos/sales' && init?.method === 'POST') return sold;
+    if (path.startsWith('/pos/sales?')) return { items: [sold], total: 1, page: 1, pageSize: 25 };
+    if (path === '/pos/sales/s1') return sold;
+    if (path === '/pos/sales/s1/cancel') return { ...sold, status: 'CANCELLED', cancellation: { at: '2026-12-14T10:00:00.000Z', by: { id: 'u2', name: 'المدير' }, reason: 'خطأ', creditNoteNo: 'CN-KRT-000001', refundReceiptNo: 'KRT-000002' } };
+    throw new Error(`unexpected ${path}`);
+  });
+});
+
+afterEach(() => {
+  if (root) act(() => root?.unmount());
+  container?.remove();
+});
+
+describe('point-of-sale price preview', () => {
+  it('matches the server rules to the cent', () => {
+    expect(formatCents(lineCents('3', '2500.00') ?? -1n)).toBe('7500.00');
+    expect(formatCents(lineCents('0.5', '1999.99') ?? -1n)).toBe('1000.00');
+    expect(formatCents(discountCentsFor(1005n, { type: 'PERCENT', value: '50' }) ?? -1n)).toBe('5.03');
+    expect(discountCentsFor(5000n, { type: 'AMOUNT', value: '50' })).toBeNull();
+    expect(discountCentsFor(5000n, { type: 'PERCENT', value: '100' })).toBeNull();
+    expect(lineCents('abc', '1.00')).toBeNull();
+  });
+});
+
+describe('point-of-sale page', () => {
+  it('sells the cart with an Idempotency-Key and shows the invoice and receipt', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    const view = await render(<PosPage isArabic />);
+    expect(view.querySelector('h1')?.textContent).toBe('نقطة البيع');
+    expect(buttonNamed(view, 'إضافة مخفي إلى السلة')).toBeUndefined();
+    expect(view.textContent).not.toContain('خصم على الفاتورة');
+    await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(view, 'زيادة: مياه')?.click(); });
+    expect(view.textContent).toContain('5000.00 SDG');
+    expect(view.textContent).toContain('زبون عابر');
+    await act(async () => { buttonNamed(view, 'إتمام البيع')?.click(); });
+    const call = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/pos/sales' && init?.method === 'POST');
+    expect(call?.[1]).toMatchObject({ body: { branchId: 'b1', items: [{ productId: 'p1', quantity: '2' }], method: 'CASH' } });
+    expect(call?.[1].headers['Idempotency-Key']).toMatch(/^pos-/);
+    expect(view.textContent).toContain('INV-KRT-000001');
+    expect(view.textContent).toContain('السلة فارغة');
+  });
+
+  it('adds a scanned barcode straight to the cart and offers the discount with pos.discount', async () => {
+    ['pos.sell', 'pos.discount', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    const view = await render(<PosPage isArabic />);
+    const search = view.querySelector('input[type="search"]') as HTMLInputElement;
+    await act(async () => { setValue(search, '4006381333931'); });
+    await act(async () => { search.form?.requestSubmit(); });
+    expect(view.querySelector('aside')?.textContent).toContain('مياه');
+    expect(view.textContent).toContain('خصم على الفاتورة');
+  });
+});
+
+describe('orders page', () => {
+  it('lists walk-in sales and hides cancellation without pos.cancel', async () => {
+    mocks.permissions.add('order.read');
+    const view = await render(<OrdersPage isArabic />);
+    expect(view.querySelector('h1')?.textContent).toBe('إدارة الطلبات');
+    expect(view.textContent).toContain('INV-KRT-000001');
+    expect(view.textContent).toContain('زبون عابر');
+    await act(async () => { buttonNamed(view, 'عرض: INV-KRT-000001')?.click(); });
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.textContent).toContain('مياه');
+    expect(buttonNamed(dialog, 'إلغاء البيع')).toBeUndefined();
+  });
+
+  it('cancels a sale with a reason and an Idempotency-Key', async () => {
+    ['order.read', 'pos.cancel'].forEach((permission) => mocks.permissions.add(permission));
+    const view = await render(<OrdersPage isArabic />);
+    await act(async () => { buttonNamed(view, 'عرض: INV-KRT-000001')?.click(); });
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    await act(async () => { buttonNamed(dialog, 'إلغاء البيع')?.click(); });
+    await act(async () => { setValue(dialog.querySelector('textarea') as HTMLTextAreaElement, 'خطأ'); });
+    await act(async () => { dialog.querySelector('form')?.requestSubmit(); });
+    const call = mocks.apiRequest.mock.calls.find(([path]) => path === '/pos/sales/s1/cancel');
+    expect(call?.[1]).toMatchObject({ method: 'POST', body: { reason: 'خطأ' } });
+    expect(call?.[1].headers['Idempotency-Key']).toMatch(/^pos-/);
+    expect(dialog.textContent).toContain('CN-KRT-000001');
+  });
+});

@@ -1,0 +1,157 @@
+# APP-007 Phase 3: Point of sale and orders
+
+**Status:** implemented on `feat/store-pos-phase3` (not merged).
+
+**Owner approval, 2026-12-14:**
+- Phase 3 scope, which touches money, approved explicitly.
+- The four money decisions below.
+- Local checks.
+
+Pushing (CI), merging and the production migration each still need the owner's approval; the migration also needs a Neon backup first.
+
+**Builds on:**
+- Phase 1, catalog (#180).
+- Phase 2, stock (#181): `InventoryService` is the only writer of stock.
+
+## Owner decisions
+
+| Decision | Choice |
+|---|---|
+| Customer | Walk-in or member. The member is optional only on point-of-sale invoices and payments; every other invoice and payment still requires a member. |
+| Revenue account | New ledger account `4100 Store sales revenue`, separate from `4000 Membership revenue`. |
+| Cancellation | Whole sale only, by `pos.cancel`: credit note, refund by the same method, stock returned, reason required. |
+| Discount | Whole-sale amount or percentage, by `pos.discount` only, and it cannot cover the whole sale. |
+
+## Defaults
+
+**Payment:**
+- Paid in full at the sale, by one method: CASH, CARD, BANK_TRANSFER or MOBILE_WALLET.
+- Cash needs an open cash session in the branch, so it is counted when the drawer closes.
+- No credit sales in this phase.
+
+**Selling:**
+- Only ACTIVE products of the sale's branch that are shown at the point of sale, priced in the branch currency.
+- Quantities are in the product's base unit, up to 3 decimals. Sale units (unit options) come in a later phase.
+
+**Stock:**
+- Tracked products go down through `InventoryService.recordSale` with a SALE movement; a sale larger than the balance is refused (409, nothing written).
+- Untracked products sell without a movement.
+
+**Not included:**
+- No tax.
+- No cost of goods: products have no cost price yet.
+
+**Numbers:** the invoice (`INV-…`), receipt (`…-000123`) and credit note (`CN-…`) use the branch's existing counters.
+
+## One transaction, existing finance path
+
+**A sale (`POST /pos/sales`)** runs in one database transaction:
+1. `pos_sales` row.
+2. `InventoryService.recordSale`: stock rows updated in product-id order, a fixed lock order, so concurrent sales cannot deadlock.
+3. `InvoicesService.issuePosInvoice`: invoice (source `POS_SALE`), lines with their share of the discount, and journal entry Dr 1100 receivables (member or none), Cr 4100.
+4. `FinanceService.recordPosPayment`: payment and journal entry Dr method account, Cr 1100, allocated exactly to the invoice.
+5. Audit `POS_SALE_COMPLETED` and outbox `pos.sale.completed`.
+
+If any step fails, nothing is written. The journal is written only by `LedgerService`, and there is no second ledger or payment path.
+
+**A cancellation (`POST /pos/sales/{id}/cancel`)** runs in one transaction, holding the sale row lock:
+1. `InvoicesService.creditPosInvoice`: credit note for every line (Dr 4100, Cr 1100), which releases the allocation.
+2. `FinanceService.refundPosPayment`: the full amount back by the same method, through the same refund writer as manual refunds. A cash refund needs an open drawer.
+3. `InventoryService.reverseSale`: SALE_CANCELLED movements put back exactly what the sale took.
+4. Sale marked CANCELLED, with time, actor and reason.
+5. Audit `POS_SALE_CANCELLED` and outbox `pos.sale.cancelled`.
+
+Two concurrent cancellations: exactly one succeeds and the other gets 409; an e2e test covers this.
+
+**Idempotency:** sale and cancel both need an `Idempotency-Key`. The screens keep one key per cart or cancellation, so a retry never sells or refunds twice.
+
+**Walk-in accounting:** receivables lines without a member net to zero for every sale and cancellation. The debtors report joins members, so walk-in rows never show there.
+
+## Guards on existing finance routes
+
+Point-of-sale money is changed only by cancelling the sale. The server refuses with 409:
+- `POST /payments/:id/refund` and `POST /payments/:id/allocations` for a point-of-sale payment;
+- `POST /payment-allocations/:id/reverse` for an allocation of point-of-sale money;
+- allocating any other payment to a point-of-sale invoice.
+
+Member payments never pick a point-of-sale invoice in automatic allocation. The cash screen hides manual refund for point-of-sale payments and says to cancel from Orders.
+
+## Migration `20261214150000_app_007_pos_sales`
+
+**Additive:**
+- `pos_sales` table.
+- `pos_sale_id` on `invoices` (unique), `payments` and `stock_movements`.
+- `product_id` on `invoice_lines`.
+- Enum values `InvoiceSource.POS_SALE` and `StockMovementReason.SALE`/`SALE_CANCELLED`, and new enums `PosSaleStatus` and `PosDiscountType`.
+- Ledger account `4100`.
+
+**One relaxation:** `invoices.member_id` and `payments.member_id` become nullable. The CHECKs `invoices_member_or_pos_sale_chk` and `payments_member_or_pos_sale_chk` allow a null member only on point-of-sale money.
+
+**Database guards:**
+- `invoices_pos_sale_source_chk`: exactly the POS_SALE invoices have a sale.
+- `stock_movements_pos_sale_reason_chk`: exactly SALE and SALE_CANCELLED movements have a sale.
+- Discount range and cancellation-field consistency CHECKs on `pos_sales`.
+- Triggers:
+  - `pos_sales_identity_fixed`: branch, member, cashier, time and discount never change, and a cancelled sale never changes again.
+  - `pos_sales_no_delete` (`forbid_change()`).
+  - `invoices_pos_sale_matches`, `payments_pos_sale_matches`, `stock_movements_pos_sale_matches`: these carry the sale's branch, and money also carries the sale's member.
+
+  The sale's branch and member are fixed, so these checks cannot race a change.
+
+**Rollback before any sale exists:**
+1. Drop the triggers and functions, the CHECKs, the new columns, `pos_sales` and the two new enums.
+2. Delete account `4100`.
+3. Restore `NOT NULL` on the two member columns.
+
+Enum values added to existing types stay; they are harmless.
+
+## Permissions (owner-approved mapping)
+
+| Permission | OWNER | BRANCH_MANAGER | RECEPTIONIST | ACCOUNTANT |
+|---|---|---|---|---|
+| `pos.sell` | ✓ | ✓ | ✓ | — |
+| `pos.discount` | ✓ | ✓ | — | — |
+| `pos.cancel` | ✓ | ✓ | — | — |
+| `order.read` | ✓ | ✓ | ✓ | ✓ |
+
+Every route checks its permission and the branch scope on the server. Hiding something in the interface is not authorization.
+
+## Interface
+
+**«نقطة البيع»** (Store menu and a home quick action):
+- Product cards; a scanned barcode is added directly.
+- Cart with quantities.
+- Customer: walk-in or member search.
+- Discount, payment method, live totals and «إتمام البيع».
+
+**«الطلبات»:**
+- Search and filters, and the list.
+- Order dialog with lines and totals.
+- «إلغاء البيع» with a reason, then the credit note and refund numbers.
+
+Invoices and Cash pages show «زبون عابر» where there is no member.
+
+## Tests
+
+- **Unit:** `src/pos/pos.rules.spec.ts` covers pricing, the discount spread to the cent, and limits.
+- **E2E:** `test/pos.e2e-spec.ts`, 11 tests:
+  - permissions and idempotency;
+  - a walk-in cash sale with ledger, stock and invoice checks;
+  - a discount by role;
+  - failed sales write nothing;
+  - concurrent sales of the last units;
+  - finance guards;
+  - orders list and filters;
+  - cancellation;
+  - balanced books and database guards;
+  - concurrent cancellations.
+- **Frontend unit:** `PosPages.test.tsx`.
+- **Browser:** `test/ui/store-pos.spec.cjs`.
+
+## Invariant for later phases
+
+The customer app store (phase 4), purchases and returns must reuse these services:
+- `InventoryService` for stock;
+- `InvoicesService`/`FinanceService` for money.
+
+They must never write `product_stocks`, `stock_movements`, invoices, payments or the journal directly.

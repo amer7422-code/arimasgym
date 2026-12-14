@@ -170,6 +170,60 @@ export class InventoryService {
     });
   }
 
+  // Point of sale, inside the sale's own transaction. Tracked products go down by the sold quantity
+  // (never below zero); products without stock tracking are sold without a movement. Rows are updated
+  // in product-id order, a fixed lock order, so two sales of the same products cannot deadlock.
+  // Returns the ids of the products whose stock moved.
+  async recordSale(
+    tx: Tx,
+    input: { branchId: string; saleId: string; actorUserId: string; items: { productId: string; name: string; quantity: Prisma.Decimal }[] },
+  ): Promise<string[]> {
+    const moved: string[] = [];
+    for (const item of [...input.items].sort((a, b) => a.productId.localeCompare(b.productId))) {
+      const updated = await tx.$queryRaw<{ quantity: Prisma.Decimal }[]>`
+        UPDATE product_stocks SET quantity = quantity - ${item.quantity}::numeric, updated_at = CURRENT_TIMESTAMP
+        WHERE product_id = ${item.productId}::uuid AND quantity - ${item.quantity}::numeric >= 0
+        RETURNING quantity`;
+      const row = updated[0];
+      if (!row) {
+        const stock = await tx.productStock.findUnique({ where: { productId: item.productId }, select: { quantity: true } });
+        if (!stock) continue; // not stock-tracked
+        throw new ConflictException(`Not enough stock for ${item.name}: the balance is ${formatQuantity(stock.quantity)}`);
+      }
+      await tx.stockMovement.create({
+        data: {
+          branchId: input.branchId, productId: item.productId, reason: StockMovementReason.SALE, delta: item.quantity.negated(),
+          balanceAfter: new Prisma.Decimal(row.quantity), posSaleId: input.saleId, actorUserId: input.actorUserId,
+        },
+      });
+      moved.push(item.productId);
+    }
+    return moved;
+  }
+
+  // Cancelling a sale puts back exactly what that sale took, from its own SALE movements.
+  async reverseSale(tx: Tx, input: { branchId: string; saleId: string; actorUserId: string; note: string }): Promise<void> {
+    const sold = await tx.stockMovement.findMany({
+      where: { posSaleId: input.saleId, reason: StockMovementReason.SALE },
+      orderBy: { productId: 'asc' },
+    });
+    for (const movement of sold) {
+      const quantity = movement.delta.negated();
+      const updated = await tx.$queryRaw<{ quantity: Prisma.Decimal }[]>`
+        UPDATE product_stocks SET quantity = quantity + ${quantity}::numeric, updated_at = CURRENT_TIMESTAMP
+        WHERE product_id = ${movement.productId}::uuid
+        RETURNING quantity`;
+      const row = updated[0];
+      if (!row) throw new ConflictException('The stock record of a sold product is missing');
+      await tx.stockMovement.create({
+        data: {
+          branchId: input.branchId, productId: movement.productId, reason: StockMovementReason.SALE_CANCELLED, delta: quantity,
+          balanceAfter: new Prisma.Decimal(row.quantity), posSaleId: input.saleId, note: input.note.slice(0, 300), actorUserId: input.actorUserId,
+        },
+      });
+    }
+  }
+
   private async activeProduct(tx: Tx, staff: StaffContext, productId: string) {
     const product = await tx.product.findUnique({ where: { id: productId }, select: { id: true, branchId: true, status: true } });
     if (!product) throw new NotFoundException('Product not found');

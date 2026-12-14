@@ -33,6 +33,9 @@ const DECREASE: StockMovementReason[] = [StockMovementReason.DAMAGED, StockMovem
 
 export function checkAdjustment(reason: StockMovementReason, delta: Prisma.Decimal, note: string | undefined): string | null {
   if (reason === StockMovementReason.OPENING) return 'Use the opening balance action for the first quantity';
+  if (reason === StockMovementReason.SALE || reason === StockMovementReason.SALE_CANCELLED) {
+    return 'Sale movements are recorded by the point of sale only';
+  }
   if (delta.isZero()) return 'Quantity change must not be zero';
   if (INCREASE.includes(reason) && delta.isNegative()) return 'This reason can only add stock';
   if (DECREASE.includes(reason) && !delta.isNegative()) return 'This reason can only remove stock';

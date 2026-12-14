@@ -1,0 +1,49 @@
+import type { PaymentMethod, PosSaleStatus } from '@prisma/client';
+
+export interface PosSaleLineResponse {
+  productId: string | null;
+  name: string;
+  quantity: string;
+  unitPrice: string;
+  discount: string;
+  total: string;
+}
+
+export interface PosSaleSummaryResponse {
+  id: string;
+  branchId: string;
+  status: PosSaleStatus;
+  invoiceNo: string;
+  receiptNo: string;
+  method: PaymentMethod;
+  // Null for a walk-in customer.
+  member: { id: string; memberNo: number; fullName: string } | null;
+  cashier: { id: string; name: string | null };
+  itemCount: number;
+  total: string;
+  currency: string;
+  createdAt: string;
+}
+
+export interface PosSaleResponse extends PosSaleSummaryResponse {
+  invoiceId: string;
+  reference: string | null;
+  subtotal: string;
+  discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
+  discountTotal: string;
+  lines: PosSaleLineResponse[];
+  cancellation: {
+    at: string;
+    by: { id: string; name: string | null };
+    reason: string;
+    creditNoteNo: string | null;
+    refundReceiptNo: string | null;
+  } | null;
+}
+
+export interface PosSalePageResponse {
+  items: PosSaleSummaryResponse[];
+  total: number;
+  page: number;
+  pageSize: number;
+}

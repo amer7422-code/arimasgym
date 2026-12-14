@@ -78,6 +78,7 @@ enum InvoiceSource {
   SUBSCRIPTION_SALE
   MANUAL
   OPENING_BALANCE
+  POS_SALE
 }
 
 enum InvoiceStatus {
@@ -91,7 +92,6 @@ enum InvoiceLineKind {
   PRODUCT
   SERVICE
 }
-
 
 enum CheckInMethod {
   QR
@@ -181,28 +181,29 @@ model Branch {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  staffAssignments StaffAssignment[]
-  homeMembers      Member[]
-  plans            Plan[]
-  planBranches     PlanBranch[]
-  subscriptions    Subscription[]
-  payments         Payment[]
-  accessDecisions  AccessDecision[]
-  leads            Lead[]
-  cashSessions     CashSession[]
-  journalEntries   JournalEntry[]
-  counters         BranchCounter[]
-  invoices         Invoice[]
-  planPrices       PlanBranchPrice[]
-  membershipPolicies MembershipPolicy[]
+  staffAssignments                   StaffAssignment[]
+  homeMembers                        Member[]
+  plans                              Plan[]
+  planBranches                       PlanBranch[]
+  subscriptions                      Subscription[]
+  payments                           Payment[]
+  accessDecisions                    AccessDecision[]
+  leads                              Lead[]
+  cashSessions                       CashSession[]
+  journalEntries                     JournalEntry[]
+  counters                           BranchCounter[]
+  invoices                           Invoice[]
+  planPrices                         PlanBranchPrice[]
+  membershipPolicies                 MembershipPolicy[]
   membershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[]
-  openingHours     BranchOpeningHours[]
-  closures         BranchClosure[]
-  productCategories ProductCategory[]
-  products          Product[]
-  productBarcodes   ProductBarcode[]
-  productStocks     ProductStock[]
-  stockMovements    StockMovement[]
+  openingHours                       BranchOpeningHours[]
+  closures                           BranchClosure[]
+  productCategories                  ProductCategory[]
+  products                           Product[]
+  productBarcodes                    ProductBarcode[]
+  productStocks                      ProductStock[]
+  stockMovements                     StockMovement[]
+  posSales                           PosSale[]
 
   @@map("branches")
 }
@@ -254,28 +255,28 @@ model BranchCounter {
 // ---------- Identity ----------
 
 model User {
-  id           String     @id @default(uuid()) @db.Uuid
-  phone        String     @unique // E.164
-  email        String?    @unique
-  fullName     String?    @map("full_name")
+  id                 String     @id @default(uuid()) @db.Uuid
+  phone              String     @unique // E.164
+  email              String?    @unique
+  fullName           String?    @map("full_name")
   passwordHash       String?    @map("password_hash")
-  mustChangePassword Boolean   @default(false) @map("must_change_password")
-  sessionVersion      Int       @default(0) @map("session_version")
-  status       UserStatus @default(ACTIVE)
-  lastLoginAt  DateTime?  @map("last_login_at") @db.Timestamptz(6)
-  createdAt    DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  sessionVersion     Int        @default(0) @map("session_version")
+  status             UserStatus @default(ACTIVE)
+  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  staffAssignments StaffAssignment[]
-  member           Member?
-  auditLogs        AuditLog[]
-  refreshTokens    RefreshToken[]
-  createdMembershipPolicies MembershipPolicy[] @relation("MembershipPolicyCreatedBy")
-  createdMembershipPolicyVersions MembershipPolicyVersion[] @relation("MembershipPolicyVersionCreatedBy")
-  createdMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingCreatedBy")
-  updatedMembershipPolicyCapabilitySettings MembershipPolicyCapabilitySetting[] @relation("MembershipPolicyCapabilitySettingUpdatedBy")
-  updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[] @relation("DashboardCustomizationAccessSettingUpdatedBy")
-  membershipPolicyCapabilitySettingVersions MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
+  staffAssignments                            StaffAssignment[]
+  member                                      Member?
+  auditLogs                                   AuditLog[]
+  refreshTokens                               RefreshToken[]
+  createdMembershipPolicies                   MembershipPolicy[]                         @relation("MembershipPolicyCreatedBy")
+  createdMembershipPolicyVersions             MembershipPolicyVersion[]                  @relation("MembershipPolicyVersionCreatedBy")
+  createdMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingCreatedBy")
+  updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
+  updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
+  membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
 }
@@ -387,6 +388,7 @@ model Member {
   journalLines    JournalLine[]
   convertedLead   Lead?
   invoices        Invoice[]
+  posSales        PosSale[]
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -446,7 +448,7 @@ model Plan {
   createdAt     DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt     DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch          Branch?        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch          Branch?           @relation(fields: [branchId], references: [id], onDelete: Restrict)
   allowedBranches PlanBranch[]
   branchPrices    PlanBranchPrice[]
   subscriptions   Subscription[]
@@ -537,16 +539,16 @@ model SubscriptionFreeze {
 // Membership Policy owns policy identity and immutable draft-version snapshots.
 // A policy is inert in this foundation slice: no subscription/access evaluation occurs.
 model MembershipPolicy {
-  id            String                 @id @default(uuid()) @db.Uuid
-  code          String                 @unique @db.VarChar(64)
-  name          String                 @db.VarChar(120)
-  kind          MembershipPolicyKind
-  branchId      String?                @map("branch_id") @db.Uuid
-  status        MembershipPolicyStatus @default(DRAFT)
-  currentVersion Int                   @default(1) @map("current_version")
-  createdById   String                 @map("created_by_id") @db.Uuid
-  createdAt     DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt     DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id             String                 @id @default(uuid()) @db.Uuid
+  code           String                 @unique @db.VarChar(64)
+  name           String                 @db.VarChar(120)
+  kind           MembershipPolicyKind
+  branchId       String?                @map("branch_id") @db.Uuid
+  status         MembershipPolicyStatus @default(DRAFT)
+  currentVersion Int                    @default(1) @map("current_version")
+  createdById    String                 @map("created_by_id") @db.Uuid
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch    Branch?                   @relation(fields: [branchId], references: [id], onDelete: Restrict)
   createdBy User                      @relation("MembershipPolicyCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
@@ -557,16 +559,16 @@ model MembershipPolicy {
 }
 
 model MembershipPolicyVersion {
-  id           String   @id @default(uuid()) @db.Uuid
-  policyId     String   @map("policy_id") @db.Uuid
-  version      Int
-  schemaVersion Int     @map("schema_version")
-  definition   Json
-  createdById  String   @map("created_by_id") @db.Uuid
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id            String   @id @default(uuid()) @db.Uuid
+  policyId      String   @map("policy_id") @db.Uuid
+  version       Int
+  schemaVersion Int      @map("schema_version")
+  definition    Json
+  createdById   String   @map("created_by_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  policy   MembershipPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
-  createdBy User            @relation("MembershipPolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  policy    MembershipPolicy @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  createdBy User             @relation("MembershipPolicyVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
 
   @@unique([policyId, version])
   @@index([createdById, createdAt])
@@ -574,39 +576,42 @@ model MembershipPolicyVersion {
 }
 
 model MembershipPolicyCapabilitySetting {
-  id             String                              @id @default(uuid()) @db.Uuid
-  capabilityKey  String                              @map("capability_key") @db.VarChar(120)
-  scopeType      MembershipPolicyCapabilityScopeType @map("scope_type")
-  scopeKey       String                              @map("scope_key") @db.VarChar(64)
-  branchId       String?                             @map("branch_id") @db.Uuid
-  enabled        Boolean                             @default(false)
-  schemaVersion  Int                                 @map("schema_version")
+  id             String                                     @id @default(uuid()) @db.Uuid
+  capabilityKey  String                                     @map("capability_key") @db.VarChar(120)
+  scopeType      MembershipPolicyCapabilityScopeType        @map("scope_type")
+  scopeKey       String                                     @map("scope_key") @db.VarChar(64)
+  branchId       String?                                    @map("branch_id") @db.Uuid
+  enabled        Boolean                                    @default(false)
+  schemaVersion  Int                                        @map("schema_version")
   config         Json
-  currentVersion Int                                 @default(1) @map("current_version")
-  createdById    String                              @map("created_by_id") @db.Uuid
-  updatedById    String                              @map("updated_by_id") @db.Uuid
-  createdAt      DateTime                            @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime                            @updatedAt @map("updated_at") @db.Timestamptz(6)
-  branch    Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  createdBy User @relation("MembershipPolicyCapabilitySettingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy User @relation("MembershipPolicyCapabilitySettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
-  versions MembershipPolicyCapabilitySettingVersion[]
+  currentVersion Int                                        @default(1) @map("current_version")
+  createdById    String                                     @map("created_by_id") @db.Uuid
+  updatedById    String                                     @map("updated_by_id") @db.Uuid
+  createdAt      DateTime                                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                                   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  branch         Branch?                                    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  createdBy      User                                       @relation("MembershipPolicyCapabilitySettingCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy      User                                       @relation("MembershipPolicyCapabilitySettingUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  versions       MembershipPolicyCapabilitySettingVersion[]
+
   @@unique([capabilityKey, scopeKey])
   @@index([scopeType, branchId])
   @@index([updatedAt])
   @@map("membership_policy_capability_settings")
 }
+
 model MembershipPolicyCapabilitySettingVersion {
-  id String @id @default(uuid()) @db.Uuid
-  settingId String @map("setting_id") @db.Uuid
-  version Int
-  enabled Boolean
-  schemaVersion Int @map("schema_version")
-  config Json
-  changedById String @map("changed_by_id") @db.Uuid
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
-  setting MembershipPolicyCapabilitySetting @relation(fields: [settingId], references: [id], onDelete: Restrict)
-  changedBy User @relation("MembershipPolicyCapabilitySettingVersionChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+  id            String                            @id @default(uuid()) @db.Uuid
+  settingId     String                            @map("setting_id") @db.Uuid
+  version       Int
+  enabled       Boolean
+  schemaVersion Int                               @map("schema_version")
+  config        Json
+  changedById   String                            @map("changed_by_id") @db.Uuid
+  createdAt     DateTime                          @default(now()) @map("created_at") @db.Timestamptz(6)
+  setting       MembershipPolicyCapabilitySetting @relation(fields: [settingId], references: [id], onDelete: Restrict)
+  changedBy     User                              @relation("MembershipPolicyCapabilitySettingVersionChangedBy", fields: [changedById], references: [id], onDelete: Restrict)
+
   @@unique([settingId, version])
   @@index([changedById, createdAt])
   @@map("membership_policy_capability_setting_versions")
@@ -670,18 +675,18 @@ model JournalLine {
 
 // One open session per branch: open_marker is 'OPEN' while open and NULL after closing.
 model CashSession {
-  id            String    @id @default(uuid()) @db.Uuid
-  branchId      String    @map("branch_id") @db.Uuid
-  openMarker    String?   @map("open_marker")
-  openingFloat  Decimal   @map("opening_float") @db.Decimal(12, 2)
-  openedById    String    @map("opened_by_id") @db.Uuid
-  openedAt      DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
-  expectedCash  Decimal?  @map("expected_cash") @db.Decimal(12, 2)
-  countedCash   Decimal?  @map("counted_cash") @db.Decimal(12, 2)
-  difference    Decimal?  @db.Decimal(12, 2)
-  closedById    String?   @map("closed_by_id") @db.Uuid
-  closedAt      DateTime? @map("closed_at") @db.Timestamptz(6)
-  closingNote   String?   @map("closing_note")
+  id           String    @id @default(uuid()) @db.Uuid
+  branchId     String    @map("branch_id") @db.Uuid
+  openMarker   String?   @map("open_marker")
+  openingFloat Decimal   @map("opening_float") @db.Decimal(12, 2)
+  openedById   String    @map("opened_by_id") @db.Uuid
+  openedAt     DateTime  @default(now()) @map("opened_at") @db.Timestamptz(6)
+  expectedCash Decimal?  @map("expected_cash") @db.Decimal(12, 2)
+  countedCash  Decimal?  @map("counted_cash") @db.Decimal(12, 2)
+  difference   Decimal?  @db.Decimal(12, 2)
+  closedById   String?   @map("closed_by_id") @db.Uuid
+  closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
+  closingNote  String?   @map("closing_note")
 
   branch   Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
   payments Payment[]
@@ -690,12 +695,13 @@ model CashSession {
   @@map("cash_sessions")
 }
 
-
 model Invoice {
   id             String        @id @default(uuid()) @db.Uuid
   invoiceNo      String        @unique @map("invoice_no")
   branchId       String        @map("branch_id") @db.Uuid
-  memberId       String        @map("member_id") @db.Uuid
+  // Null only for a walk-in point-of-sale invoice (database CHECK: member or pos sale).
+  memberId       String?       @map("member_id") @db.Uuid
+  posSaleId      String?       @unique @map("pos_sale_id") @db.Uuid
   source         InvoiceSource
   status         InvoiceStatus @default(ISSUED)
   issueDate      DateTime      @map("issue_date") @db.Date
@@ -710,8 +716,9 @@ model Invoice {
   createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
   branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  member       Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  journalEntry JournalEntry         @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  journalEntry JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
   lines        InvoiceLine[]
   creditNotes  CreditNote[]
   allocations  PaymentAllocation[]
@@ -728,6 +735,7 @@ model InvoiceLine {
   kind           InvoiceLineKind
   description    String
   subscriptionId String?         @map("subscription_id") @db.Uuid
+  productId      String?         @map("product_id") @db.Uuid
   quantity       Decimal         @db.Decimal(10, 3)
   unitPrice      Decimal         @map("unit_price") @db.Decimal(12, 2)
   discount       Decimal         @default(0) @db.Decimal(12, 2)
@@ -738,13 +746,15 @@ model InvoiceLine {
   lineTotal      Decimal         @map("line_total") @db.Decimal(12, 2)
   revenueAccount String          @map("revenue_account")
 
-  invoice      Invoice        @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  account      LedgerAccount  @relation(fields: [revenueAccount], references: [code], onDelete: Restrict)
+  invoice      Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  subscription Subscription?    @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  product      Product?         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  account      LedgerAccount    @relation(fields: [revenueAccount], references: [code], onDelete: Restrict)
   creditLines  CreditNoteLine[]
 
   @@unique([invoiceId, lineNo])
   @@index([subscriptionId])
+  @@index([productId])
   @@map("invoice_lines")
 }
 
@@ -758,8 +768,8 @@ model CreditNote {
   createdById    String?  @map("created_by_id") @db.Uuid
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  invoice      Invoice       @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
-  journalEntry JournalEntry  @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  invoice      Invoice          @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  journalEntry JournalEntry     @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
   lines        CreditNoteLine[]
 
   @@index([invoiceId, createdAt])
@@ -767,10 +777,10 @@ model CreditNote {
 }
 
 model CreditNoteLine {
-  id            String      @id @default(uuid()) @db.Uuid
-  creditNoteId  String      @map("credit_note_id") @db.Uuid
-  invoiceLineId String      @map("invoice_line_id") @db.Uuid
-  amount        Decimal     @db.Decimal(12, 2)
+  id            String  @id @default(uuid()) @db.Uuid
+  creditNoteId  String  @map("credit_note_id") @db.Uuid
+  invoiceLineId String  @map("invoice_line_id") @db.Uuid
+  amount        Decimal @db.Decimal(12, 2)
 
   creditNote  CreditNote  @relation(fields: [creditNoteId], references: [id], onDelete: Restrict)
   invoiceLine InvoiceLine @relation(fields: [invoiceLineId], references: [id], onDelete: Restrict)
@@ -781,14 +791,14 @@ model CreditNoteLine {
 }
 
 model PaymentAllocation {
-  id          String    @id @default(uuid()) @db.Uuid
-  paymentId   String    @map("payment_id") @db.Uuid
-  invoiceId   String    @map("invoice_id") @db.Uuid
-  amount      Decimal   @db.Decimal(12, 2)
-  createdById String?   @map("created_by_id") @db.Uuid
-  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  reversedAt  DateTime? @map("reversed_at") @db.Timestamptz(6)
-  reversedById String?  @map("reversed_by_id") @db.Uuid
+  id           String    @id @default(uuid()) @db.Uuid
+  paymentId    String    @map("payment_id") @db.Uuid
+  invoiceId    String    @map("invoice_id") @db.Uuid
+  amount       Decimal   @db.Decimal(12, 2)
+  createdById  String?   @map("created_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  reversedAt   DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedById String?   @map("reversed_by_id") @db.Uuid
 
   payment Payment @relation(fields: [paymentId], references: [id], onDelete: Restrict)
   invoice Invoice @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
@@ -802,7 +812,9 @@ model Payment {
   id             String        @id @default(uuid()) @db.Uuid
   kind           PaymentKind   @default(PAYMENT)
   receiptNo      String        @unique @map("receipt_no")
-  memberId       String        @map("member_id") @db.Uuid
+  // Null only for a walk-in point-of-sale payment or its refund (database CHECK: member or pos sale).
+  memberId       String?       @map("member_id") @db.Uuid
+  posSaleId      String?       @map("pos_sale_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
   branchId       String        @map("branch_id") @db.Uuid
   cashSessionId  String?       @map("cash_session_id") @db.Uuid
@@ -816,16 +828,18 @@ model Payment {
   receivedById   String?       @map("received_by_id") @db.Uuid
   paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
 
-  member       Member        @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  cashSession  CashSession?  @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
-  refundOf     Payment?      @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
-  refunds      Payment[]     @relation("Refund")
-  allocations   PaymentAllocation[]
+  member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashSession  CashSession?        @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  refundOf     Payment?            @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds      Payment[]           @relation("Refund")
+  allocations  PaymentAllocation[]
 
   @@index([branchId, paidAt])
   @@index([memberId])
+  @@index([posSaleId])
   @@map("payments")
 }
 
@@ -880,7 +894,6 @@ model AuditLog {
   @@map("audit_logs")
 }
 
-
 // ---------- Domain event delivery (EVT-002) ----------
 
 // Durable integration events are written in the source business transaction.
@@ -920,10 +933,10 @@ model OutboxEvent {
 }
 
 model ConsumerInbox {
-  id           String      @id @default(uuid()) @db.Uuid
-  consumerName String      @map("consumer_name") @db.VarChar(120)
-  eventId      String      @map("event_id") @db.Uuid
-  processedAt  DateTime    @default(now()) @map("processed_at") @db.Timestamptz(6)
+  id           String   @id @default(uuid()) @db.Uuid
+  consumerName String   @map("consumer_name") @db.VarChar(120)
+  eventId      String   @map("event_id") @db.Uuid
+  processedAt  DateTime @default(now()) @map("processed_at") @db.Timestamptz(6)
 
   event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "consumer_inbox_event_fkey")
 
@@ -931,7 +944,6 @@ model ConsumerInbox {
   @@index([eventId], map: "consumer_inbox_event_idx")
   @@map("consumer_inbox")
 }
-
 
 // ---------- Catalog (APP-007 slice 1): products, categories, units, barcodes, images ----------
 // Catalog owns these tables. Products and categories are branch-local; there is no organization-wide product
@@ -1022,6 +1034,7 @@ model Product {
   barcodes    ProductBarcode[]
   images      ProductImage[]
   stock       ProductStock?
+  saleLines   InvoiceLine[]
 
   @@index([branchId, status, name])
   @@index([categoryId])
@@ -1086,7 +1099,6 @@ model ProductImage {
   @@map("product_images")
 }
 
-
 // ---------- Inventory (APP-007 phase 2): stock balance and append-only movements ----------
 // A product has stock tracking once it has a ProductStock row (opening balance). Quantities are in the
 // product's base unit. The balance can never be negative; every change writes an immutable movement.
@@ -1100,6 +1112,8 @@ enum StockMovementReason {
   LOST
   RETURNED
   OTHER
+  SALE
+  SALE_CANCELLED
 }
 
 model ProductStock {
@@ -1126,13 +1140,56 @@ model StockMovement {
   delta        Decimal             @db.Decimal(14, 3)
   balanceAfter Decimal             @map("balance_after") @db.Decimal(14, 3)
   note         String?             @db.VarChar(300)
+  // Set exactly for SALE and SALE_CANCELLED movements (database CHECK).
+  posSaleId    String?             @map("pos_sale_id") @db.Uuid
   actorUserId  String              @map("actor_user_id") @db.Uuid
   createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  stock  ProductStock @relation(fields: [productId], references: [productId], onDelete: Restrict)
-  branch Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  stock   ProductStock @relation(fields: [productId], references: [productId], onDelete: Restrict)
+  branch  Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  posSale PosSale?     @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
 
   @@index([productId, createdAt])
   @@index([branchId, createdAt])
+  @@index([posSaleId])
   @@map("stock_movements")
+}
+
+// ---------- Point of sale (APP-007 phase 3) ----------
+
+enum PosSaleStatus {
+  COMPLETED
+  CANCELLED
+}
+
+enum PosDiscountType {
+  AMOUNT
+  PERCENT
+}
+
+// One point-of-sale sale. Its money lives in the existing finance tables: one invoice (source POS_SALE),
+// one payment allocated to it, and on cancellation a credit note and a refund payment.
+// Stock is moved only through InventoryService (SALE / SALE_CANCELLED movements).
+model PosSale {
+  id            String           @id @default(uuid()) @db.Uuid
+  branchId      String           @map("branch_id") @db.Uuid
+  memberId      String?          @map("member_id") @db.Uuid
+  status        PosSaleStatus    @default(COMPLETED)
+  discountType  PosDiscountType? @map("discount_type")
+  discountValue Decimal?         @map("discount_value") @db.Decimal(12, 2)
+  cashierId     String           @map("cashier_id") @db.Uuid
+  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  cancelledAt   DateTime?        @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById String?          @map("cancelled_by_id") @db.Uuid
+  cancelReason  String?          @map("cancel_reason") @db.VarChar(300)
+
+  branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  member         Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  invoice        Invoice?
+  payments       Payment[]
+  stockMovements StockMovement[]
+
+  @@index([branchId, createdAt])
+  @@index([memberId])
+  @@map("pos_sales")
 }

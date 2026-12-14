@@ -36,6 +36,11 @@ export const PERMISSIONS = [
   // Store inventory (APP-007 phase 2).
   'stock.read',
   'stock.adjust',
+  // Point of sale and orders (APP-007 phase 3).
+  'pos.sell',
+  'pos.discount',
+  'pos.cancel',
+  'order.read',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -70,6 +75,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'category.manage',
     'stock.read',
     'stock.adjust',
+    'pos.sell',
+    'pos.discount',
+    'pos.cancel',
+    'order.read',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -84,8 +93,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'checkin.record',
     'product.read',
     'stock.read',
+    'pos.sell',
+    'order.read',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read'],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],
 };

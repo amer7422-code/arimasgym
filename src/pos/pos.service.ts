@@ -1,0 +1,282 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { CatalogStatus, Prisma } from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { formatQuantity } from '../catalog/inventory.rules';
+import { InventoryService } from '../catalog/inventory.service';
+import { addDays, localMidnightUtc, todayIn } from '../common/dates';
+import { fmt, toMoney } from '../common/money';
+import { pageWindow } from '../common/pagination';
+import { OutboxService } from '../events/outbox.service';
+import { FinanceService } from '../finance/finance.service';
+import { InvoicesService } from '../finance/invoices.service';
+import { PrismaService } from '../prisma/prisma.service';
+import type { CancelSaleDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
+import type { PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
+import { mergeItems, priceSale } from './pos.rules';
+
+type Tx = Prisma.TransactionClient;
+
+const SALE_TX = { timeout: 20_000, maxWait: 10_000 } as const;
+
+const saleInclude = {
+  member: { select: { id: true, memberNo: true, fullName: true } },
+  invoice: {
+    include: {
+      lines: { orderBy: { lineNo: 'asc' as const } },
+      creditNotes: { select: { creditNoteNo: true }, orderBy: { createdAt: 'asc' as const } },
+    },
+  },
+  payments: { orderBy: { paidAt: 'asc' as const } },
+} satisfies Prisma.PosSaleInclude;
+
+type SaleRow = Prisma.PosSaleGetPayload<{ include: typeof saleInclude }>;
+
+// The point of sale owns pos_sales only. Money goes through FinanceService / InvoicesService (and so
+// LedgerService), stock through InventoryService, all inside one transaction: a sale either happens
+// completely (invoice, payment, stock) or not at all, and a cancellation likewise.
+@Injectable()
+export class PosService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly finance: FinanceService,
+    private readonly invoices: InvoicesService,
+    private readonly inventory: InventoryService,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+  ) {}
+
+  async create(staff: StaffContext, dto: CreateSaleDto): Promise<PosSaleResponse> {
+    assertBranch(staff, dto.branchId);
+    if (dto.discount && !hasPermission(staff, 'pos.discount', dto.branchId)) {
+      throw new ForbiddenException('A discount needs pos.discount in this branch');
+    }
+    const items = mergeItems(dto.items.map((item) => ({ productId: item.productId, quantity: new Prisma.Decimal(item.quantity) })));
+    if (items.some((item) => !item.quantity.greaterThan(0))) throw new BadRequestException('Every quantity must be greater than zero');
+
+    const saleId = await this.prisma.$transaction(async (tx) => {
+      const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
+      if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
+
+      const products = await tx.product.findMany({
+        where: { id: { in: items.map((item) => item.productId) } },
+        select: { id: true, branchId: true, name: true, price: true, currency: true, status: true, showInPos: true },
+      });
+      const byId = new Map(products.map((product) => [product.id, product]));
+      for (const item of items) {
+        const product = byId.get(item.productId);
+        if (!product || product.branchId !== branch.id) throw new NotFoundException('Product not found in this branch');
+        if (product.status !== CatalogStatus.ACTIVE || !product.showInPos) throw new ConflictException(`${product.name} is not for sale at the point of sale`);
+        if (product.currency !== branch.currency) throw new ConflictException(`${product.name} is priced in another currency`);
+      }
+
+      let totals;
+      try {
+        totals = priceSale(
+          items.map((item) => ({ ...item, unitPrice: (byId.get(item.productId) as { price: Prisma.Decimal }).price })),
+          dto.discount ? { type: dto.discount.type, value: toMoney(dto.discount.value) } : null,
+        );
+      } catch (error) {
+        if (error instanceof RangeError) throw new BadRequestException(error.message);
+        throw error;
+      }
+
+      const id = randomUUID();
+      await tx.posSale.create({
+        data: {
+          id,
+          branchId: branch.id,
+          memberId: member?.id ?? null,
+          discountType: dto.discount?.type ?? null,
+          discountValue: dto.discount ? toMoney(dto.discount.value) : null,
+          cashierId: staff.userId,
+        },
+      });
+      const names = new Map(products.map((product) => [product.id, product.name]));
+      await this.inventory.recordSale(tx, {
+        branchId: branch.id,
+        saleId: id,
+        actorUserId: staff.userId,
+        items: items.map((item) => ({ productId: item.productId, quantity: item.quantity, name: names.get(item.productId) ?? '' })),
+      });
+      const invoice = await this.invoices.issuePosInvoice(tx, {
+        saleId: id,
+        branchId: branch.id,
+        branchCode: branch.code,
+        memberId: member?.id ?? null,
+        currency: branch.currency,
+        issueDate: todayIn(branch.timezone),
+        subtotal: totals.subtotal,
+        discountTotal: totals.discountTotal,
+        total: totals.total,
+        lines: totals.lines.map((line) => ({ ...line, description: names.get(line.productId) ?? '' })),
+        createdById: staff.userId,
+      });
+      const payment = await this.finance.recordPosPayment(tx, staff, {
+        saleId: id,
+        branch: { id: branch.id, code: branch.code, currency: branch.currency },
+        memberId: member?.id ?? null,
+        invoiceId: invoice.id,
+        amount: totals.total,
+        method: dto.method,
+        reference: dto.reference,
+      });
+      await this.audit.record({
+        action: 'POS_SALE_COMPLETED',
+        entity: 'pos_sale',
+        entityId: id,
+        branchId: branch.id,
+        data: {
+          invoiceNo: invoice.invoiceNo, receiptNo: payment.receiptNo, memberId: member?.id ?? null, method: dto.method,
+          total: fmt(totals.total), discountTotal: fmt(totals.discountTotal), currency: branch.currency,
+          items: totals.lines.map((line) => ({ productId: line.productId, quantity: formatQuantity(line.quantity), total: fmt(line.total) })),
+        },
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'pos.sale.completed', aggregateType: 'pos_sale', aggregateId: id,
+        branchId: branch.id, currency: branch.currency,
+        payload: { saleId: id, invoiceId: invoice.id, paymentId: payment.id, memberId: member?.id ?? null, branchId: branch.id, total: fmt(totals.total), currency: branch.currency },
+      });
+      return id;
+    }, SALE_TX);
+    return this.get(staff, saleId);
+  }
+
+  async cancel(staff: StaffContext, id: string, dto: CancelSaleDto): Promise<PosSaleResponse> {
+    await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "pos_sales" WHERE "id" = ${id}::uuid FOR UPDATE`;
+      const sale = await tx.posSale.findUnique({ where: { id }, include: { invoice: true, payments: true, branch: true } });
+      if (!sale || !canAccessBranch(staff, sale.branchId)) throw new NotFoundException('Sale not found');
+      if (sale.status !== 'COMPLETED') throw new ConflictException('The sale is already cancelled');
+      const payment = sale.payments.find((row) => row.kind === 'PAYMENT');
+      if (!sale.invoice || !payment) throw new ConflictException('The sale has no invoice or payment to reverse');
+
+      const credit = await this.invoices.creditPosInvoice(tx, { invoiceId: sale.invoice.id, reason: dto.reason, createdById: staff.userId });
+      const refund = await this.finance.refundPosPayment(tx, staff, { paymentId: payment.id, reason: dto.reason });
+      await this.inventory.reverseSale(tx, { branchId: sale.branchId, saleId: sale.id, actorUserId: staff.userId, note: dto.reason });
+      await tx.posSale.update({
+        where: { id },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: staff.userId, cancelReason: dto.reason },
+      });
+      await this.audit.record({
+        action: 'POS_SALE_CANCELLED',
+        entity: 'pos_sale',
+        entityId: id,
+        branchId: sale.branchId,
+        data: { invoiceNo: sale.invoice.invoiceNo, creditNoteNo: credit.creditNoteNo, refundReceiptNo: refund.receiptNo, amount: fmt(credit.amount), reason: dto.reason },
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'pos.sale.cancelled', aggregateType: 'pos_sale', aggregateId: id,
+        branchId: sale.branchId, currency: sale.branch.currency,
+        payload: { saleId: id, creditNoteId: credit.id, refundPaymentId: refund.id, branchId: sale.branchId, amount: fmt(credit.amount), currency: sale.branch.currency },
+      });
+    }, SALE_TX);
+    return this.get(staff, id);
+  }
+
+  async list(staff: StaffContext, query: SaleListQueryDto): Promise<PosSalePageResponse> {
+    assertBranch(staff, query.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: query.branchId }, select: { timezone: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const { page, pageSize, skip, take } = pageWindow(query);
+    const q = query.q;
+    const memberNo = q && /^\d{1,9}$/.test(q) ? Number(q) : undefined;
+    const where: Prisma.PosSaleWhereInput = {
+      branchId: query.branchId,
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.from || query.to
+        ? {
+            createdAt: {
+              ...(query.from ? { gte: localMidnightUtc(query.from, branch.timezone) } : {}),
+              ...(query.to ? { lt: localMidnightUtc(addDays(query.to, 1), branch.timezone) } : {}),
+            },
+          }
+        : {}),
+      ...(q
+        ? {
+            OR: [
+              { invoice: { is: { invoiceNo: { contains: q, mode: 'insensitive' } } } },
+              { payments: { some: { receiptNo: { contains: q, mode: 'insensitive' } } } },
+              { member: { is: { fullName: { contains: q, mode: 'insensitive' } } } },
+              { member: { is: { phone: { contains: q } } } },
+              ...(memberNo !== undefined ? [{ member: { is: { memberNo } } }] : []),
+            ],
+          }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.posSale.findMany({ where, include: saleInclude, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip, take }),
+      this.prisma.posSale.count({ where }),
+    ]);
+    const names = await this.userNames(rows.flatMap((row) => [row.cashierId, row.cancelledById]));
+    return { items: rows.map((row) => this.summary(row, names)), total, page, pageSize };
+  }
+
+  async get(staff: StaffContext, id: string): Promise<PosSaleResponse> {
+    const row = await this.prisma.posSale.findUnique({ where: { id }, include: saleInclude });
+    if (!row || !canAccessBranch(staff, row.branchId)) throw new NotFoundException('Sale not found');
+    const names = await this.userNames([row.cashierId, row.cancelledById]);
+    const invoice = row.invoice;
+    if (!invoice) throw new NotFoundException('Sale not found');
+    const refund = row.payments.find((payment) => payment.kind === 'REFUND');
+    return {
+      ...this.summary(row, names),
+      invoiceId: invoice.id,
+      reference: row.payments.find((payment) => payment.kind === 'PAYMENT')?.reference ?? null,
+      subtotal: fmt(invoice.subtotal),
+      discount: row.discountType && row.discountValue ? { type: row.discountType, value: fmt(row.discountValue) } : null,
+      discountTotal: fmt(invoice.discountTotal),
+      lines: invoice.lines.map((line) => ({
+        productId: line.productId,
+        name: line.description,
+        quantity: formatQuantity(line.quantity),
+        unitPrice: fmt(line.unitPrice),
+        discount: fmt(line.discount),
+        total: fmt(line.lineTotal),
+      })),
+      cancellation: row.cancelledAt && row.cancelledById
+        ? {
+            at: row.cancelledAt.toISOString(),
+            by: { id: row.cancelledById, name: names.get(row.cancelledById) ?? null },
+            reason: row.cancelReason ?? '',
+            creditNoteNo: invoice.creditNotes[0]?.creditNoteNo ?? null,
+            refundReceiptNo: refund?.receiptNo ?? null,
+          }
+        : null,
+    };
+  }
+
+  private summary(row: SaleRow, names: Map<string, string>): PosSaleSummaryResponse {
+    const payment = row.payments.find((item) => item.kind === 'PAYMENT');
+    return {
+      id: row.id,
+      branchId: row.branchId,
+      status: row.status,
+      invoiceNo: row.invoice?.invoiceNo ?? '',
+      receiptNo: payment?.receiptNo ?? '',
+      method: payment?.method ?? 'CASH',
+      member: row.member,
+      cashier: { id: row.cashierId, name: names.get(row.cashierId) ?? null },
+      itemCount: row.invoice?.lines.length ?? 0,
+      total: fmt(row.invoice?.total),
+      currency: row.invoice?.currency ?? payment?.currency ?? '',
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  private async saleMember(tx: Tx, staff: StaffContext, memberId: string) {
+    const member = await tx.member.findUnique({ where: { id: memberId }, select: { id: true, homeBranchId: true, status: true } });
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+    if (member.status === 'BLOCKED') throw new ConflictException('This member is blocked');
+    return member;
+  }
+
+  private async userNames(ids: (string | null)[]): Promise<Map<string, string>> {
+    const unique = [...new Set(ids.filter((id): id is string => Boolean(id)))];
+    if (!unique.length) return new Map();
+    const users = await this.prisma.user.findMany({ where: { id: { in: unique } }, select: { id: true, fullName: true } });
+    return new Map(users.filter((user) => user.fullName).map((user) => [user.id, user.fullName as string]));
+  }
+}

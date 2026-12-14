@@ -1,0 +1,435 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, LoaderCircle, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
+import { ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
+import { catalogApi, categoryTree, unitName, type Category, type ProductListItem } from './catalogApi';
+import { SECONDARY_BUTTON } from './ProductEditor';
+import { ProductImage } from './productImages';
+import {
+  discountCentsFor,
+  formatCents,
+  lineCents,
+  methodLabel,
+  newIdempotencyKey,
+  posApi,
+  type DiscountType,
+  type MemberOption,
+  type PaymentMethod,
+  type SaleDetail,
+} from './posApi';
+import { STOCK_BADGE, stockLabel } from './StockPanel';
+
+type Props = { isArabic: boolean; onOpenOrders?: () => void };
+type CartLine = { product: ProductListItem; quantity: string };
+
+const QUANTITY = /^\d{1,10}(\.\d{1,3})?$/;
+const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
+const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
+
+function addQuantity(current: string, step: number): string {
+  const next = Math.round((Number(current) + step) * 1000) / 1000;
+  return next <= 0 ? '0' : String(next);
+}
+
+export default function PosPage({ isArabic, onOpenOrders }: Props) {
+  const auth = useAuth();
+  const branchId = auth.branchId;
+  const branch = auth.branches.find((item) => item.id === branchId);
+  const can = {
+    discount: auth.hasPermission('pos.discount'),
+    members: auth.hasPermission('member.read'),
+    stock: auth.hasPermission('stock.read'),
+  };
+  const requestVersion = useRef(0);
+  const memberVersion = useRef(0);
+  const saleKey = useRef<{ fingerprint: string; key: string } | null>(null);
+
+  const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [member, setMember] = useState<MemberOption | null>(null);
+  const [memberQuery, setMemberQuery] = useState('');
+  const [memberResults, setMemberResults] = useState<MemberOption[] | null>(null);
+  const [discountType, setDiscountType] = useState<DiscountType>('AMOUNT');
+  const [discountValue, setDiscountValue] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [reference, setReference] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [completed, setCompleted] = useState<SaleDetail | null>(null);
+
+  const t = {
+    eyebrow: isArabic ? 'المتجر' : 'Store',
+    title: isArabic ? 'نقطة البيع' : 'Point of sale',
+    description: isArabic
+      ? 'أضف المنتجات إلى السلة بالاسم أو الباركود، ثم اختر طريقة الدفع وأتمّ البيع. تُسجَّل الفاتورة والدفعة ويُخصم المخزون معًا.'
+      : 'Add products by name or barcode, choose how the customer pays and complete the sale. The invoice, payment and stock are recorded together.',
+    orders: isArabic ? 'الطلبات' : 'Orders',
+    search: isArabic ? 'ابحث بالاسم أو الكود أو امسح الباركود' : 'Search by name or code, or scan a barcode',
+    searchButton: isArabic ? 'بحث' : 'Search',
+    allCategories: isArabic ? 'كل الفئات' : 'All categories',
+    loading: isArabic ? 'جارٍ تحميل المنتجات…' : 'Loading products…',
+    empty: isArabic ? 'لا توجد منتجات معروضة في نقطة البيع.' : 'No products are shown at the point of sale.',
+    emptySearch: isArabic ? 'لا توجد منتجات مطابقة.' : 'No matching products.',
+    noBranch: isArabic ? 'اختر فرعًا لبدء البيع.' : 'Select a branch to start selling.',
+    add: (name: string) => (isArabic ? `إضافة ${name} إلى السلة` : `Add ${name} to the cart`),
+    cart: isArabic ? 'السلة' : 'Cart',
+    cartEmpty: isArabic ? 'السلة فارغة. اختر منتجًا لإضافته.' : 'The cart is empty. Pick a product to add it.',
+    quantity: isArabic ? 'الكمية' : 'Quantity',
+    more: isArabic ? 'زيادة' : 'More',
+    less: isArabic ? 'إنقاص' : 'Less',
+    removeLine: (name: string) => (isArabic ? `إزالة ${name}` : `Remove ${name}`),
+    clear: isArabic ? 'تفريغ السلة' : 'Clear cart',
+    customer: isArabic ? 'العميل' : 'Customer',
+    walkIn: isArabic ? 'زبون عابر' : 'Walk-in customer',
+    findMember: isArabic ? 'ابحث عن عضو بالاسم أو الرقم أو الهاتف' : 'Find a member by name, number or phone',
+    noMembers: isArabic ? 'لا يوجد عضو مطابق.' : 'No matching member.',
+    removeMember: isArabic ? 'بيع لزبون عابر' : 'Sell to a walk-in customer',
+    discount: isArabic ? 'خصم على الفاتورة' : 'Sale discount',
+    amount: isArabic ? 'مبلغ' : 'Amount',
+    percent: isArabic ? 'نسبة %' : 'Percent %',
+    payment: isArabic ? 'طريقة الدفع' : 'Payment method',
+    reference: isArabic ? 'مرجع العملية (اختياري)' : 'Transaction reference (optional)',
+    subtotal: isArabic ? 'المجموع' : 'Subtotal',
+    discountLine: isArabic ? 'الخصم' : 'Discount',
+    total: isArabic ? 'الإجمالي' : 'Total',
+    badDiscount: isArabic ? 'قيمة الخصم غير صالحة، ولا يمكن أن تغطي الفاتورة كلها.' : 'The discount is not valid and cannot cover the whole sale.',
+    badQuantity: isArabic ? 'تحقق من الكميات.' : 'Check the quantities.',
+    complete: isArabic ? 'إتمام البيع' : 'Complete sale',
+    cashNote: isArabic ? 'الدفع النقدي يحتاج جلسة صندوق مفتوحة في الفرع.' : 'Cash needs an open cash session at the branch.',
+    done: isArabic ? 'تم البيع' : 'Sale completed',
+    invoice: isArabic ? 'رقم الفاتورة' : 'Invoice',
+    receipt: isArabic ? 'رقم الإيصال' : 'Receipt',
+    newSale: isArabic ? 'بيع جديد' : 'New sale',
+    failed: isArabic ? 'تعذر إتمام البيع.' : 'The sale could not be completed.',
+    out: isArabic ? 'نفذت الكمية' : 'Out of stock',
+  };
+
+  const load = useCallback(async () => {
+    if (!branchId) {
+      setLoading(false);
+      return;
+    }
+    const version = ++requestVersion.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const [page, categoryList] = await Promise.all([
+        catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status: 'ACTIVE' }),
+        catalogApi.categories(branchId),
+      ]);
+      if (version !== requestVersion.current) return;
+      setProducts(page.items.filter((item) => item.showInPos));
+      setCategories(categoryList);
+    } catch (cause) {
+      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
+  }, [appliedSearch, branchId, categoryId, isArabic]);
+
+  useEffect(() => {
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
+
+  function addToCart(product: ProductListItem) {
+    setCompleted(null);
+    setCart((lines) => {
+      const existing = lines.find((line) => line.product.id === product.id);
+      if (existing) return lines.map((line) => (line === existing ? { ...line, quantity: addQuantity(line.quantity, 1) } : line));
+      return [...lines, { product, quantity: '1' }];
+    });
+  }
+
+  function setLineQuantity(productId: string, quantity: string) {
+    setCart((lines) => lines.map((line) => (line.product.id === productId ? { ...line, quantity } : line)));
+  }
+
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = search.trim();
+    // A scanned barcode that matches exactly one product goes straight into the cart.
+    const scanned = value ? products.filter((product) => product.barcodes.some((barcode) => barcode.value === value)) : [];
+    if (scanned.length === 1 && scanned[0]) {
+      addToCart(scanned[0]);
+      setSearch('');
+      return;
+    }
+    setAppliedSearch(value);
+  }
+
+  async function findMembers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId || !memberQuery.trim()) return;
+    const version = ++memberVersion.current;
+    try {
+      const result = await posApi.members(branchId, memberQuery.trim());
+      if (version === memberVersion.current) setMemberResults(result.items);
+    } catch (cause) {
+      if (version === memberVersion.current) setError(messageOf(cause, t.failed));
+    }
+  }
+
+  const totals = useMemo(() => {
+    const lines = cart.map((line) => ({ ...line, cents: lineCents(line.quantity, line.product.price) }));
+    const valid = lines.every((line) => line.cents !== null && line.cents > 0n);
+    const subtotal = lines.reduce((sum, line) => sum + (line.cents ?? 0n), 0n);
+    const discount = can.discount && discountValue.trim() ? discountCentsFor(subtotal, { type: discountType, value: discountValue.trim() }) : 0n;
+    return { lines, valid, subtotal, discount, total: subtotal - (discount ?? 0n) };
+  }, [can.discount, cart, discountType, discountValue]);
+
+  const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
+  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n && !busy;
+
+  async function completeSale() {
+    if (!branchId || !ready) return;
+    const body = {
+      branchId,
+      ...(member ? { memberId: member.id } : {}),
+      items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+      ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
+      method,
+      ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
+    };
+    // A retry of the same cart reuses its key, so a lost response never sells twice.
+    const fingerprint = JSON.stringify(body);
+    if (saleKey.current?.fingerprint !== fingerprint) saleKey.current = { fingerprint, key: newIdempotencyKey() };
+    setBusy(true);
+    setError(null);
+    try {
+      const sale = await posApi.sell(body, saleKey.current.key);
+      saleKey.current = null;
+      setCompleted(sale);
+      setCart([]);
+      setMember(null);
+      setMemberResults(null);
+      setMemberQuery('');
+      setDiscountValue('');
+      setReference('');
+      void load();
+    } catch (cause) {
+      setError(messageOf(cause, t.failed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const money = (cents: bigint) => `${formatCents(cents)} ${currency}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
+            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingCart className="h-7 w-7" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
+              <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>
+              <p className="mt-2 max-w-[60ch] text-sm leading-7 text-slate-400">{t.description}</p>
+            </div>
+          </div>
+          {onOpenOrders && (
+            <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenOrders} type="button">
+              <ReceiptText aria-hidden="true" className="h-[18px] w-[18px]" />{t.orders}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_14rem_auto]" onSubmit={submitSearch} role="search">
+              <label className="relative">
+                <span className="sr-only">{t.search}</span>
+                <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                <input autoFocus className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
+              </label>
+              <label>
+                <span className="sr-only">{t.allCategories}</span>
+                <select className="form-control" onChange={(event) => setCategoryId(event.target.value)} value={categoryId}>
+                  <option value="">{t.allCategories}</option>
+                  {categoryTree(categories).map(({ category, depth }) => <option key={category.id} value={category.id}>{`${'— '.repeat(depth)}${category.name}`}</option>)}
+                </select>
+              </label>
+              <button className="primary-button" type="submit">{t.searchButton}</button>
+            </form>
+
+            {error && <InlineAlert message={error} />}
+
+            {loading ? <LoadingState label={t.loading} /> : products.length === 0 ? (
+              <EmptyState>{appliedSearch || categoryId ? t.emptySearch : t.empty}</EmptyState>
+            ) : (
+              <ul aria-label={t.title} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+                {products.map((product) => {
+                  const out = product.stock?.status === 'OUT';
+                  return (
+                    <li key={product.id}>
+                      <button
+                        aria-label={t.add(product.name)}
+                        className="flex h-full w-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={out}
+                        onClick={() => addToCart(product)}
+                        type="button"
+                      >
+                        <ProductImage alt="" className="aspect-square w-full rounded-xl" imageId={product.primaryImageId} productId={product.id} />
+                        <span className="line-clamp-2 font-extrabold text-slate-900">{product.name}</span>
+                        <span className="text-sm font-bold text-slate-700">{product.price} {product.currency} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
+                        {product.stock && (
+                          <span className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${STOCK_BADGE[product.stock.status]}`}>
+                            {out ? t.out : stockLabel(product.stock, isArabic)}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+
+          <aside aria-label={t.cart} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+            {completed && (
+              <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
+                <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {methodLabel(completed.method, isArabic)}</p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
+              {cart.length > 0 && <button className="text-sm font-bold text-slate-500 underline" onClick={() => setCart([])} type="button">{t.clear}</button>}
+            </div>
+
+            {cart.length === 0 ? <p className="text-sm text-slate-500">{t.cartEmpty}</p> : (
+              <ul className="divide-y divide-slate-100">
+                {totals.lines.map((line) => (
+                  <li className="grid gap-2 py-3" key={line.product.id}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-slate-900">{line.product.name}</span>
+                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
+                        <label>
+                          <span className="sr-only">{`${t.quantity}: ${line.product.name}`}</span>
+                          <input
+                            aria-invalid={line.cents === null || line.cents <= 0n}
+                            className="form-control w-20! text-center"
+                            dir="ltr"
+                            inputMode="decimal"
+                            onChange={(event) => setLineQuantity(line.product.id, event.target.value.trim())}
+                            value={line.quantity}
+                          />
+                        </label>
+                        <button aria-label={`${t.more}: ${line.product.name}`} className="icon-button" onClick={() => setLineQuantity(line.product.id, QUANTITY.test(line.quantity) ? addQuantity(line.quantity, 1) : '1')} type="button"><Plus aria-hidden="true" className="h-4 w-4" /></button>
+                      </div>
+                      <span className="font-bold text-slate-900" dir="ltr">{line.cents !== null ? money(line.cents) : '—'}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <section aria-label={t.customer} className="grid gap-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-700">{t.customer}</p>
+              {member ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                  <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" /><bdi>{member.memberNo} — {member.fullName}</bdi></span>
+                  <button aria-label={t.removeMember} className="icon-button" onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-slate-600">{t.walkIn}</p>
+                  {can.members && (
+                    <form className="flex gap-2" onSubmit={(event) => void findMembers(event)} role="search">
+                      <label className="flex-1">
+                        <span className="sr-only">{t.findMember}</span>
+                        <input className="form-control" onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
+                      </label>
+                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
+                    </form>
+                  )}
+                  {memberResults && (memberResults.length === 0 ? <p className="text-sm text-slate-500">{t.noMembers}</p> : (
+                    <ul className="grid gap-1">
+                      {memberResults.map((option) => (
+                        <li key={option.id}>
+                          <button className="w-full rounded-xl border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => { setMember(option); setMemberResults(null); setMemberQuery(''); }} type="button">
+                            <bdi>{option.memberNo} — {option.fullName}</bdi> <span className="text-xs text-slate-500" dir="ltr">{option.phone}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+                </>
+              )}
+            </section>
+
+            {can.discount && (
+              <section aria-label={t.discount} className="grid gap-2 border-t border-slate-100 pt-4">
+                <p className="text-sm font-bold text-slate-700">{t.discount}</p>
+                <div className="grid grid-cols-[8rem_1fr] gap-2">
+                  <label>
+                    <span className="sr-only">{t.discount}</span>
+                    <select className="form-control" onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
+                      <option value="AMOUNT">{t.amount}</option>
+                      <option value="PERCENT">{t.percent}</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span className="sr-only">{discountType === 'AMOUNT' ? t.amount : t.percent}</span>
+                    <input aria-invalid={totals.discount === null} className="form-control" dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
+                  </label>
+                </div>
+                {totals.discount === null && cart.length > 0 && <p className="text-xs font-bold text-rose-700">{t.badDiscount}</p>}
+              </section>
+            )}
+
+            <section aria-label={t.payment} className="grid gap-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-700">{t.payment}</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.payment}>
+                {METHODS.map((value) => (
+                  <button
+                    aria-pressed={method === value}
+                    className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${method === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
+                    key={value}
+                    onClick={() => setMethod(value)}
+                    type="button"
+                  >
+                    {methodLabel(value, isArabic)}
+                  </button>
+                ))}
+              </div>
+              {method === 'CASH' ? <p className="text-xs text-slate-500">{t.cashNote}</p> : (
+                <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reference}
+                  <input className="form-control" maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
+                </label>
+              )}
+            </section>
+
+            <dl className="grid gap-1 border-t border-slate-100 pt-4 text-sm">
+              <div className="flex justify-between"><dt className="text-slate-500">{t.subtotal}</dt><dd dir="ltr">{money(totals.subtotal)}</dd></div>
+              {totals.discount !== null && totals.discount > 0n && (
+                <div className="flex justify-between"><dt className="text-slate-500">{t.discountLine}</dt><dd dir="ltr">-{money(totals.discount)}</dd></div>
+              )}
+              <div className="flex justify-between text-lg font-black text-slate-950"><dt>{t.total}</dt><dd dir="ltr">{money(totals.total > 0n ? totals.total : 0n)}</dd></div>
+            </dl>
+            {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
+
+            <button className="primary-button min-h-12 justify-center text-base" disabled={!ready} onClick={() => void completeSale()} type="button">
+              {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{t.complete}
+            </button>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

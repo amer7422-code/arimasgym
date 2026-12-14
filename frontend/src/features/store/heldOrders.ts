@@ -28,3 +28,23 @@ export function newHeldOrderId(): string {
         return (char === 'x' ? value : (value & 0x3) | 0x8).toString(16);
       });
 }
+
+
+export type HeldOrderRecovery = { orderId: string; branchId: string; claimToken: string };
+
+export function heldOrderRecoveryStorageKey(branchId: string, cashierId: string): string {
+  return `arimas.pos.held-order-recovery:${branchId}:${cashierId}`;
+}
+
+export function readHeldOrderRecovery(branchId: string | null, cashierId: string | null): HeldOrderRecovery | null {
+  if (!branchId || !cashierId) return null;
+  try {
+    const raw = localStorage.getItem(heldOrderRecoveryStorageKey(branchId, cashierId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<HeldOrderRecovery>;
+    if (value.branchId !== branchId || typeof value.orderId !== 'string' || typeof value.claimToken !== 'string') return null;
+    return { orderId: value.orderId, branchId, claimToken: value.claimToken };
+  } catch {
+    return null;
+  }
+}

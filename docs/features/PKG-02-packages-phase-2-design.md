@@ -1,6 +1,6 @@
 # PKG-02: Packages phase 2 and added features — design for review
 
-**Status:** owner decisions D0–D10 recorded (2026-12-14, §8); D6 (upgrade) withdrawn and moved to its own design (PKG-03). Revised after the first independent review (§9). **Nothing here is approved for implementation yet.** Each migration, the sale rules, the access rules and the new permissions need their own approval.
+**Status:** owner decisions D0–D13 recorded (2026-12-14, §8); D6 (upgrade) withdrawn and moved to its own design (PKG-03). Revised after two independent reviews (§9). **Nothing here is approved for implementation yet.** Each migration, the sale rules, the access rules and the new permissions need their own approval.
 **Base:** `main @ 4bd4a1a`.
 **Driver:** Claude.
 **Reviewer:** ChatGPT.
@@ -88,25 +88,27 @@ Two migrations, each in its own PR (§7): **2a** for package and subscription co
 | `first_subscription_only` | bool default false | D4 | sale |
 | `access_windows` | jsonb null | entry windows; null means any time the subscription is valid (§5.2) | check-in |
 | `min_freeze_days` | smallint null | minimum days counted per freeze; null means no minimum (D2) | unfreeze |
+| `freeze_minimum_extends` | `FreezeMinimumExtension` default `ACTUAL_DAYS` | what an early unfreeze adds to the end date (D12): `ACTUAL_DAYS` or `MINIMUM` | unfreeze |
 | `guest_passes` | smallint default 0 | guest passes included | stored for the guest feature |
 | `highlights` | varchar(80)[] default '{}' | display lines (§4.4) | — |
 
-**`access_windows` format:** an array of `{ weekday, openMinute, closeMinute }`, the same convention as branch opening hours: weekday 0 = Sunday … 6 = Saturday, `0 <= openMinute < closeMinute <= 1440`, no overlaps on one day. Validated on write by the existing `validateWeek`. A window that crosses midnight (D5, for example Monday 22:00–02:00) is stored as two intervals: Monday 22:00–24:00 and Tuesday 00:00–02:00. The form accepts "22:00–02:00" and splits it.
+**`access_windows` format:** an array of `{ weekday, openMinute, closeMinute }`, the same convention as branch opening hours: weekday 0 = Sunday … 6 = Saturday, `0 <= openMinute < closeMinute <= 1440`, no overlaps on one day. Validated on write by `parseTime` (bounds) and `validateWeek` (weekday and overlaps). A window that crosses midnight (D5, D11; for example Monday 22:00–02:00) is stored as two intervals: Monday 22:00–24:00 and Tuesday 00:00–02:00. The form accepts "22:00–02:00" and splits it; for display, an interval ending at 24:00 and one starting at 00:00 on the next day are shown joined again, which means the same thing. A stored value that fails validation is treated as "no window allows entry" (fail closed, MEM-PKG-04 §8.5) and logged.
 
 **CHECK constraints:**
 - `sale_ends_on >= sale_starts_on`;
 - `max_sales > 0`;
 - `0 <= min_age <= max_age <= 120`;
-- `1 <= min_freeze_days <= 365`;
+- `1 <= min_freeze_days <= max_freeze_days` (on plans and on subscriptions), so a package can always be frozen;
 - `0 <= guest_passes <= 100`;
 - `cardinality(highlights) <= 10`;
 - `archived_at` and `archived_by_id` both set or both null; an archived package is inactive.
 
 ### 4.3 New snapshot columns on `subscriptions`
 
-`access_windows` (jsonb null), `min_freeze_days` (smallint **null**), `guest_passes_total` (smallint default 0), copied from the package at sale.
+`access_windows` (jsonb null), `min_freeze_days` (smallint **null**), `freeze_minimum_extends` (default `ACTUAL_DAYS`), `guest_passes_total` (smallint default 0), copied from the package at sale.
 
-- **Existing subscriptions get null and 0**, so they keep today's behaviour exactly: no entry windows, no freeze minimum (an unfreeze on the same day still credits 0 days). No backfill.
+- **Existing subscriptions get null, `ACTUAL_DAYS` and 0**, so they keep today's behaviour exactly: no entry windows, no freeze minimum (an unfreeze on the same day still credits 0 days). No backfill.
+- **Index:** 2a adds an index on `subscriptions(plan_id)` if none exists, for the seat count and the statistics.
 - **Editing a package later** never changes a subscription already sold, as the PKG-01 notice says.
 
 ### 4.4 Package highlights and included services
@@ -135,7 +137,7 @@ Not a store product: no price, stock or sale of its own in this slice. A later p
 - a branch package can include organization-wide services and its own branch's services;
 - a branch service is used only at its branch.
 
-**Deactivating a service** stops it being added to packages. Balances already sold stay usable until the subscription ends: the member paid for them (D10 covers only cancellation).
+**Deactivating a service** is refused while any active package includes it (409 listing those packages); remove it from the packages first. So a sale never snapshots a balance for an inactive service. Balances already sold stay usable until the subscription ends: the member paid for them (D10 covers only cancellation).
 
 **Inclusions — `plan_service_inclusions`:** `plan_id`, `service_id`, `quantity` smallint (1–999); primary key (`plan_id`, `service_id`); foreign keys restrict.
 
@@ -145,12 +147,12 @@ Not a store product: no price, stock or sale of its own in this slice. A later p
 
 ### 4.5 Migration, rollback and backup
 
-- **2a** adds `plan_types`, the `plans` and `subscriptions` columns, the CHECK constraints and two new `AccessReason` values (§5.2). **2d** adds the four service tables, the indexes, the append-only trigger and its function.
+- **2a** adds `plan_types`, the `plans` and `subscriptions` columns, the `FreezeMinimumExtension` enum, the CHECK constraints, the index, and one new `AccessReason` value (§5.2). **2d** adds the four service tables, the indexes, the append-only trigger and its function.
 - **Rollback 2d:** drop the trigger and its function, then the four tables.
-- **Rollback 2a:** drop the CHECK constraints, the new columns and `plan_types`. The two `AccessReason` values cannot be dropped easily in PostgreSQL; they stay unused, and the previous code never writes them.
+- **Rollback 2a:** drop the CHECK constraints, the index, the new columns, the enum and `plan_types`. The new `AccessReason` value cannot be dropped easily in PostgreSQL; it stays unused, and the previous code never writes it.
 - No data is rewritten and there is no backfill.
-- **Before each production migration:** owner approval, a rehearsal on a Neon branch copied from production, and a Neon backup taken just before the production migration runs (AGENTS.md §8).
-- Code that maps access reasons to text (`REASON_TEXT`) and the outbox consumers of access events are updated in the same PR as the new reasons.
+- **Before each production migration:** owner approval, a rehearsal on a Neon branch copied from production, and a Neon backup taken just before the production migration runs (AGENTS.md §8). `NULLS NOT DISTINCT` needs PostgreSQL 15 or later; the rehearsal confirms the production version.
+- Updated in the same PR as the new access reason: the text map (`REASON_TEXT`), the outbox consumers of access events, and `docs/openapi.json`.
 
 ## 5. Behaviour
 
@@ -160,9 +162,9 @@ Checked inside the existing sale transaction, after `lockMember`, in this order,
 1. The package is active and not archived.
 2. Today (selling branch's local date) is inside the sale window.
 3. **Gender:** if set and the member has no gender on file, the sale is refused with «أدخل جنس العضو»; otherwise it must match.
-4. **Age:** whole calendar years on the **subscription start date** (the start date can differ from today). A 29 February birthday counts on 28 February in other years. If a limit is set and the birth date is missing: «أدخل تاريخ ميلاد العضو».
+4. **Age:** whole calendar years on the **subscription start date**, checked after the sale has worked out the start date (when none is given, the day after the latest subscription). A 29 February birthday counts on 28 February in other years. If a limit is set and the birth date is missing: «أدخل تاريخ ميلاد العضو».
 5. **First subscription only (D4):** the member has no previous subscription that is not cancelled, at any branch. A member whose only subscriptions were cancelled qualifies again, as the owner decided. Such a package therefore **cannot be renewed with itself**; the renewal shortcut says so.
-6. **Seats (D3):** only when `max_sales` is set, the transaction locks the package row (`SELECT … FOR UPDATE`), then counts its subscriptions that are not cancelled. Every sale, including a renewal, takes a seat; a cancellation frees it. Lowering `max_sales` below the number sold is allowed and stops further sales. A PostgreSQL concurrency test proves two sales of the last seat cannot both succeed.
+6. **Seats (D3):** only when `max_sales` is set, the transaction locks the package row (`SELECT … FOR UPDATE`), **reads `max_sales` again from the locked row**, then counts its subscriptions that are not cancelled. Every sale, including a renewal, takes a seat; a cancellation frees it. Lowering `max_sales` below the number sold is allowed and stops further sales. A PostgreSQL concurrency test proves two sales of the last seat cannot both succeed.
 
 The register and point-of-sale package pickers show why a package cannot be sold to the chosen member before checkout.
 
@@ -170,21 +172,24 @@ The register and point-of-sale package pickers show why a package cannot be sold
 
 **Context:** `EntitlementContext` gains `weekday` and `minute`, taken from `localClock(branch.timezone)` at the same instant as `today`. Everything is branch-local wall-clock time. Africa/Cairo has daylight saving again (since 2023, changing at midnight), so the clock comes from the time zone database, never from a fixed offset.
 
-**Which day counts:** the local date and weekday **of the moment of entry**. At 01:00 on Tuesday, the subscription must be valid on Tuesday, and a Tuesday window must allow 01:00. This is why a window across midnight is stored as two intervals (Monday 22:00–24:00, Tuesday 00:00–02:00): the subscription query (`endDate >= today`) and the date check stay as they are, with no special case. A subscription that ended on Monday does not admit at 01:00 on Tuesday.
+**Which day counts (owner decision D11):** the local date and weekday **of the moment of entry**. The part of a window after midnight belongs to the next day: at 01:00 on Tuesday, the subscription must be valid on Tuesday, and the Tuesday interval must allow 01:00. So on the last day of a subscription, a Monday 22:00–02:00 window ends at midnight. The subscription query (`endDate >= today`) and the date check stay as they are, with no special case.
 
-**Order in `evaluateEntitlement`:** valid today → not frozen → covers the branch → **allowed now (new)** → sessions left. The first step that leaves no subscription gives the reason, as today:
-- `OUTSIDE_ALLOWED_DAYS` «خارج أيام الدخول المسموحة لهذه الباقة»: none of the remaining subscriptions has a window on this weekday;
-- `OUTSIDE_ALLOWED_HOURS` «خارج أوقات الدخول المسموحة لهذه الباقة»: some have a window today, none covers this minute.
+**Order in `evaluateEntitlement`:** valid today → not frozen → covers the branch → **allowed now (new)** → sessions left. The first step that leaves no subscription gives the reason, as today. The new step has one reason, `OUTSIDE_ALLOWED_TIME` «خارج أيام أو أوقات الدخول المسموحة لهذه الباقة», and the check-in result shows the package's entry schedule. One reason is used instead of separate "days" and "hours" reasons, because a window that continues after midnight makes the next day look like an allowed day and the desk would get a misleading message.
 
 A subscription with `access_windows` null passes the new step. A member with several subscriptions is allowed if any one passes; a session is consumed only from the subscription chosen (ending soonest, as today). Branch opening hours stay a separate door rule. A denial is recorded like every other access decision.
 
-**Tests:** the windows on both sides of midnight; a subscription ending the day before; the days around a daylight-saving change in Africa/Cairo; a weekday list with and without the start day; the reason when several subscriptions fail at different steps.
+**Tests:** a split window on both sides of midnight; a subscription ending on the day the window starts (entry refused after midnight); the days around a daylight-saving change in Africa/Cairo; a malformed stored value (refused); the reason when several subscriptions fail at different steps.
 
-### 5.3 Freeze minimum (D2)
+### 5.3 Freeze minimum (D2, D12)
 
 - `min_freeze_days` null: today's behaviour, unchanged.
-- Set: a freeze can start only if the remaining allowance is at least the minimum.
-- **Unfreeze:** the days counted are `max(actual frozen days, minimum)`, capped by the remaining allowance. The same number is added to `frozenDaysUsed` **and** to the end date, so the allowance and the extension always agree.
+- Set: a freeze can start whenever any allowance remains, as today, even if less than the minimum.
+- **Unfreeze:** `counted = min(max(actual frozen days, minimum), remaining allowance)` is added to `frozenDaysUsed` (D2).
+- **End date (D12, chosen per package):**
+  - `ACTUAL_DAYS` (default): the end date moves by the actual frozen days, capped by the remaining allowance, as today. No free days.
+  - `MINIMUM`: the end date moves by `counted`, the same number taken from the allowance.
+- Example, minimum 7, unfreeze after 1 day, 10 days left: `ACTUAL_DAYS` takes 7 from the allowance and extends by 1; `MINIMUM` takes 7 and extends by 7.
+- The package form explains both choices in one line each.
 
 ### 5.4 Members app
 
@@ -204,7 +209,7 @@ Renewal already works through `POST /subscriptions`.
 
 `POST /subscriptions/{id}/service-uses` (`{ serviceId, branchId, note? }`, Idempotency-Key, `service.redeem`, D9). One transaction:
 1. **`lockMember` first**, then re-read the subscription. Because cancel, freeze and unfreeze take the same lock, a use cannot slip past a concurrent cancel or freeze.
-2. **Decision through `evaluateEntitlement`** with a new action `USE_SERVICE`, so the door and the desk cannot disagree. It applies D8: valid today, not frozen, covers the branch, allowed now, and the service is the subscription's and usable at that branch. Member-level door rules from `attendance/decide.ts` that apply to entry (member inactive, outstanding balance where the branch enforces it) apply here too. Sessions are not consumed.
+2. **Decision through `evaluateEntitlement`** with a new action `USE_SERVICE`, so every screen gets the same answer. It applies exactly D8 and D13: valid today, not frozen, covers the branch, **entry sessions left** (for a package with sessions), and the service belongs to the subscription and is usable at that branch. **Not applied** (owner decision D13): entry windows, the member's outstanding balance, and branch opening hours. Sessions are not consumed.
 3. **Balance:** conditional update `used = used + 1 WHERE used < total`; no row updated means "no balance left".
 4. Record the use with its idempotency key in the same transaction, as point-of-sale sales do. Audit `SERVICE_USED`.
 
@@ -241,11 +246,15 @@ The three new permissions need the owner's approval with PR 2d. Sale rules apply
 
 ## 7. Delivery, one coherent PR each
 
+**Dependencies:** PKG-01 (#184) and SEC-PLAN-01 (#187) merge before 2a.
+
+**A field appears in the form only in the PR that copies it at sale and enforces it**, so no package can be set up with a rule that is not yet enforced, and no subscription is sold with a missing snapshot.
+
 | PR | Content | Approval |
 |---|---|---|
-| 2a | Migration 2a; types, archive, show in app, statistics, form fields and cards | Migration approval; rehearsal and Neon backup before the production migration |
-| 2b | Sale rules (§5.1), package picker reasons | Sale-rule review |
-| 2c | Entry windows (§5.2), freeze minimum (§5.3) | Access-rule review |
+| 2a | Migration 2a (all columns, defaults keep today's behaviour); types, archive, show in app, statistics; form fields for these only | Migration approval; rehearsal and Neon backup before the production migration |
+| 2b | Sale-rule fields in the form, their enforcement (§5.1), package picker reasons | Sale-rule review |
+| 2c | Entry-window and freeze-minimum fields, their snapshot at sale and enforcement (§5.2, §5.3) | Access-rule review |
 | 2d | Migration 2d; highlights, services, inclusions, balances, use and reversal | Migration and permission approval |
 | 3 | Manual discount cap and promotions | Money |
 | 4 | Per-package roles | Authorization |
@@ -258,17 +267,33 @@ The three new permissions need the owner's approval with PR 2d. Sale rules apply
 |---|---|---|
 | D0 | Package attributes (A) or Membership Policies (B)? | **A**: typed package attributes. MEM-PKG-04 keeps cross-package rules; the stricter rule wins (MEM-PKG-04 §6.1) |
 | D1 | Archive: final, or reversible? | **Reversible by the OWNER**, audited |
-| D2 | Freeze ended before the minimum | **Counted as the minimum**, capped by the remaining allowance (§5.3: allowance and end date both) |
+| D2 | Freeze ended before the minimum | **Counted as the minimum**, capped by the remaining allowance |
 | D3 | Seats | **A cancelled subscription frees its seat**; the limit is a total across branches |
 | D4 | "First subscription only" | **No previous non-cancelled subscription**, at any branch, ever |
-| D5 | Entry hours crossing midnight | **Supported**, stored as two intervals; the day of the moment of entry counts (§5.2) |
+| D5 | Entry hours crossing midnight | **Supported** |
 | D6 | Upgrade credit | **Withdrawn**: upgrade deferred to PKG-03 (owner decision, 2026-12-14) |
 | D7 | Who manages the service catalog? | **OWNER and branch manager**: organization-wide services by the OWNER; branch services by that branch's manager |
 | D8 | When can an included service be used? | **Only while the subscription is active and not frozen**, inside its dates and access branches |
 | D9 | Who records a use, and who reverses it? | **Reception and branch manager record** (and the OWNER); **the manager reverses** (and the OWNER), once, with a reason |
 | D10 | Unused units after cancellation | **They lapse**: no cash value, not carried over |
+| D11 | The part of a window after midnight belongs to which day? | **The next day** (at 01:00 Tuesday, Tuesday counts; on the subscription's last day the window ends at midnight) |
+| D12 | What an early unfreeze adds to the end date | **Configurable per package**: actual frozen days (default) or the full minimum |
+| D13 | What blocks using an included service, beyond D8 | **Only exhausted entry sessions.** Entry windows, outstanding balance and branch hours do not block |
 
-## 9. Changes after the first independent review (2026-12-14)
+## 9. Changes after the independent reviews (2026-12-14)
+
+**Second review (head dea9d94):**
+
+| Finding | Change |
+|---|---|
+| S-A interpretation mixed into decisions | Decision rows now hold the owner's words only; D11 asked and answered; one reason `OUTSIDE_ALLOWED_TIME` (§5.2, §8) |
+| S-B freeze minimum | No start rule; D12 per-package end-date choice; CHECK `min <= max_freeze_days` (§4.2, §5.3) |
+| S-C service use rules | D13: D8 plus sessions left; nothing else (§5.6a) |
+| S-D inactive services at sale | Deactivation refused while an active package includes the service (§4.4) |
+| S-E fields before enforcement | Each field ships with its enforcement; dependency on #184 and #187 (§7) |
+| N2–N8 | Validation and fail-closed for `access_windows`; `docs/openapi.json`; `subscriptions(plan_id)` index; `max_sales` re-read after the lock; age after the start date is worked out; joined display of split windows; test list clarified |
+
+**First review (head 2674ad3):**
 
 | Finding | Change |
 |---|---|

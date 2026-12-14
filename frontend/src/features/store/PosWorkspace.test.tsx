@@ -123,10 +123,10 @@ beforeEach(() => {
     if (confirmHeld && options?.method === 'POST') {
       const id = decodeURIComponent(confirmHeld[1] ?? '');
       const token = options.body?.claimToken;
-      if (heldConfirmFailure) { heldConfirmFailure = false; throw new Error('response lost'); }
       if (!token || (heldClaims.get(id) !== token && consumedClaims.get(id) !== token)) throw new ApiError('conflict', 409);
       consumedClaims.set(id, token);
       heldOrders = heldOrders.filter((item) => item.id !== id);
+      if (heldConfirmFailure) { heldConfirmFailure = false; throw new Error('response lost after server commit'); }
       return { confirmed: true };
     }
     const removeHeld = /^\/pos\/held-orders\/([^/?]+)\?/.exec(path);
@@ -228,7 +228,8 @@ describe('held orders', () => {
     await settle();
     expect(firstView.textContent).toContain('لا تُتم البيع الآن');
     expect((buttonNamed(firstView, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
-    expect(heldOrders).toHaveLength(1);
+    // The server committed consumption but the response was lost; the client must recover by retrying the same token.
+    expect(heldOrders).toHaveLength(0);
 
     if (root) act(() => root?.unmount());
     container?.remove();

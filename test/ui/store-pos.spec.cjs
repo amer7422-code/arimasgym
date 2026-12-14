@@ -48,7 +48,7 @@ async function setup(page, permissions, sales) {
       const owner = heldClaims.get(id);
       const consumed = consumedClaims.get(id);
       if (!order) return json(route, { message: 'not found' }, 404);
-      if ((owner && owner !== body.claimToken && !consumed) || (consumed && consumed !== body.claimToken)) {
+      if (owner && owner !== body.claimToken && !consumed) {
         return json(route, { message: 'conflict' }, 409);
       }
       heldClaims.set(id, body.claimToken);
@@ -61,8 +61,6 @@ async function setup(page, permissions, sales) {
         return json(route, { message: 'conflict' }, 409);
       }
       consumedClaims.set(id, body.claimToken);
-      const index = heldOrders.findIndex((order) => order.id === id);
-      if (index >= 0) heldOrders.splice(index, 1);
       return json(route, { confirmed: true });
     }
     if (route.request().method() === 'POST') {
@@ -80,6 +78,7 @@ async function setup(page, permissions, sales) {
     if (route.request().method() === 'DELETE') {
       const id = url.pathname.split('/').pop();
       if (heldClaims.has(id) && !consumedClaims.has(id)) return json(route, { message: 'claimed' }, 409);
+      if (consumedClaims.has(id) && url.searchParams.get('claimToken') !== heldClaims.get(id)) return json(route, { message: 'claim required' }, 409);
       const index = heldOrders.findIndex((order) => order.id === id);
       if (index >= 0) heldOrders.splice(index, 1);
       return json(route, { deleted: true });

@@ -63,3 +63,8 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
   - resuming needs an empty cart, and deleting needs a confirmation;
   - an unreadable list is reported.
 - `test/ui/store-pos.spec.cjs`: a held cart survives a reload and is resumed from the menu with no sale request.
+
+## Screenshots (mocked data, mobile 390 px)
+
+![Point-of-sale menu](assets/APP-007-pos-update-phase-a/pos-menu-mobile.png)
+![Held orders](assets/APP-007-pos-update-phase-a/pos-held-mobile.png)

@@ -53,6 +53,10 @@ type MockHeldOrderInput = {
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference?: string;
 };
 let heldOrders: MockHeldOrder[] = [];
+let heldOrderRecords = new Map<string, MockHeldOrder>();
+let heldClaims = new Map<string, string>();
+let consumedClaims = new Map<string, string>();
+let heldConfirmFailure = false;
 let heldLoadFailure = false;
 
 async function render(node: React.ReactNode) {
@@ -76,9 +80,13 @@ beforeEach(() => {
   current = { p1: water, p2: towel };
   productFailure = null;
   heldOrders = [];
+  heldOrderRecords = new Map();
+  heldClaims = new Map();
+  consumedClaims = new Map();
+  heldConfirmFailure = false;
   heldLoadFailure = false;
   mocks.apiRequest.mockReset();
-  mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: MockHeldOrderInput }) => {
+  mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Partial<MockHeldOrderInput> & { claimToken?: string } }) => {
     if (path.startsWith('/catalog/products?')) return { items: [water, towel], total: 2, page: 1, pageSize: 50 };
     if (path.startsWith('/pos/held-orders?')) {
       if (heldLoadFailure) throw new Error('server unavailable');
@@ -94,10 +102,37 @@ beforeEach(() => {
         member: null, discount: body.discount ?? null, method: body.method, reference: body.reference ?? '',
       };
       heldOrders = [order, ...heldOrders];
+      heldOrderRecords.set(order.id, order);
       return order;
+    }
+    const claimHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\/claim$/.exec(path);
+    if (claimHeld && options?.method === 'POST') {
+      const id = decodeURIComponent(claimHeld[1] ?? '');
+      const token = options.body?.claimToken;
+      const order = heldOrderRecords.get(id) ?? heldOrders.find((item) => item.id === id);
+      if (!order || !token) throw new ApiError('not found', 404);
+      const owner = heldClaims.get(id);
+      const consumed = consumedClaims.get(id);
+      if (consumed && consumed !== token) throw new ApiError('conflict', 409);
+      if (owner && owner !== token && !consumed) throw new ApiError('conflict', 409);
+      heldClaims.set(id, token);
+      heldOrderRecords.set(id, order);
+      return { ...order, claimExpiresAt: '2026-12-14T10:02:00.000Z' };
+    }
+    const confirmHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\/confirm$/.exec(path);
+    if (confirmHeld && options?.method === 'POST') {
+      const id = decodeURIComponent(confirmHeld[1] ?? '');
+      const token = options.body?.claimToken;
+      if (heldConfirmFailure) { heldConfirmFailure = false; throw new Error('response lost'); }
+      if (!token || (heldClaims.get(id) !== token && consumedClaims.get(id) !== token)) throw new ApiError('conflict', 409);
+      consumedClaims.set(id, token);
+      heldOrders = heldOrders.filter((item) => item.id !== id);
+      return { confirmed: true };
     }
     const removeHeld = /^\/pos\/held-orders\/([^/?]+)\?/.exec(path);
     if (removeHeld && options?.method === 'DELETE') {
+      const id = decodeURIComponent(removeHeld[1] ?? '');
+      if (heldClaims.has(id) && !consumedClaims.has(id)) throw new ApiError('conflict', 409);
       const before = heldOrders.length;
       heldOrders = heldOrders.filter((order) => order.id !== decodeURIComponent(removeHeld[1] ?? ''));
       if (heldOrders.length === before) throw new ApiError('not found', 404);

@@ -117,6 +117,7 @@ enum AccessReason {
   QR_EXPIRED
   QR_REUSED
   BRANCH_CLOSED
+  OUTSIDE_ALLOWED_TIME
 }
 
 enum FreezeMinimumExtension {

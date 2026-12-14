@@ -137,6 +137,15 @@ These are repository observations, not claims that MEM-PKG-04 is implemented.
 
 No domain may write another domain's tables directly. Cross-domain reads/writes use the approved application-service or event contracts.
 
+### 6.1 Package-level conditions (PKG-02) — owner decision D0, 2026-12-14; proposal until PKG-02 is approved
+
+Recorded here so there is one map, not two (PKG-02 §3).
+
+- **Package attributes (Subscriptions module, PKG-02):** conditions that belong to one package — sale window, seats, gender, age range, first subscription only, entry windows, minimum freeze. They are snapshotted on the subscription where they matter after the sale and enforced at sale and check-in by the Subscriptions and Entitlements contracts.
+- **Membership Policy (this module):** rules that apply across packages (organization or branch).
+- **Combination:** when Slice 3 evaluation exists, a sale or entry is allowed only if both the package attributes and every applicable policy allow it ("stricter wins"). This is stated as a direction only; the exact precedence, fallback, cache and failure semantics still need approval under Slice 3, as above.
+- Package attributes are not a second policy engine: they hold fixed typed fields per package, no versions, lifecycle or approvals.
+
 ## 7. Per-capability configuration contract — OWNER APPROVED (2026-12-13)
 
 This contract is approved for MEM-PKG-04. It defines the product behavior and implementation boundaries; it does **not** assert that a settings API, persistence model or feature-toggle runtime has been implemented.

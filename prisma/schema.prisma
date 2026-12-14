@@ -280,6 +280,7 @@ model User {
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
   heldPosOrders                               PosHeldOrder[]
   claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
+  finalizedPosHeldOrders                      PosHeldOrder[]                   @relation("PosHeldOrderFinalizedBy")
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")

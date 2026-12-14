@@ -241,6 +241,14 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   }, [cashierId]);
 
   useEffect(() => {
+    const recovery = heldRecoveryRef.current;
+    if (!recovery || recovery.branchId !== branchId || recovery.cashierId !== cashierId ||
+        heldRecoveryPending || pendingSaleRef.current || cart.length > 0) return;
+    // An empty restored cart has nothing left to sell; an intentionally emptied cart is a discard.
+    clearHeldRecovery(recovery);
+  }, [branchId, cashierId, cart.length, heldRecoveryPending]);
+
+  useEffect(() => {
     const recovery = readHeldOrderRecovery(branchId, cashierId);
     if (!recovery) {
       heldRecoveryRef.current = null;

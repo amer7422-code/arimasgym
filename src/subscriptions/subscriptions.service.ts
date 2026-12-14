@@ -33,6 +33,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     typeName: p.type?.name ?? null,
     archivedAt: p.archivedAt?.toISOString() ?? null,
     showInApp: p.showInApp,
+    highlights: p.highlights,
     name: p.name,
     durationDays: p.durationDays,
     sessions: p.sessions,
@@ -112,6 +113,7 @@ export class SubscriptionsService {
             branchId: dto.branchId ?? null,
             typeId: dto.typeId ?? null,
             showInApp: dto.showInApp ?? false,
+            highlights: dto.highlights ?? [],
             name: dto.name.trim(),
             durationDays: dto.durationDays,
             sessions: dto.sessions ?? null,
@@ -150,7 +152,7 @@ export class SubscriptionsService {
       }
       const after = await tx.plan.update({
         where: { id },
-        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays },
+        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, highlights: dto.highlights, maxFreezeDays: dto.maxFreezeDays },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({
@@ -162,7 +164,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'highlights', 'maxFreezeDays'] as const)
         .filter((field) => beforeView[field] !== afterView[field]);
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {

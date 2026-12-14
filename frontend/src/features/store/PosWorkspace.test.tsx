@@ -213,6 +213,19 @@ describe('held orders', () => {
     expect(heldOrders).toHaveLength(0);
   });
 
+  it('does not restore a held line whose product is now out of stock', async () => {
+    heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+    current.p1 = { ...water, stock: { ...water.stock, quantity: '0', status: 'OUT' } };
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+    await settle();
+    expect(view.textContent).toContain('لم يعد متاحًا للبيع: مياه');
+    expect(view.querySelector('aside')?.textContent).toContain('السلة فارغة');
+    expect(heldOrders).toHaveLength(0);
+  });
+
   it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {
     heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     const view = await render(<PosPage isArabic />);

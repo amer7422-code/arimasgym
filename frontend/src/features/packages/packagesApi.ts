@@ -93,13 +93,13 @@ const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] ?? char);
 
 // A printable price list of the active packages at the branch, opened in a new window for printing.
-export function priceListHtml(input: { title: string; branchName: string; isArabic: boolean; rows: { name: string; days: string; sessions: string; price: string }[]; headers: [string, string, string, string]; printedAt: string }): string {
+export function priceListHtml(input: { title: string; branchName: string; isArabic: boolean; rows: { name: string; days: string; sessions: string; price: string; highlights: string }[]; headers: [string, string, string, string]; printedAt: string }): string {
   const dir = input.isArabic ? 'rtl' : 'ltr';
-  const rows = input.rows.map((row) => `<tr><td>${escapeHtml(row.name)}</td><td>${escapeHtml(row.days)}</td><td>${escapeHtml(row.sessions)}</td><td class="price">${escapeHtml(row.price)}</td></tr>`).join('');
+  const rows = input.rows.map((row) => '<tr><td>' + escapeHtml(row.name) + (row.highlights ? '<small class="highlights">' + escapeHtml(row.highlights) + '</small>' : '') + '</td><td>' + escapeHtml(row.days) + '</td><td>' + escapeHtml(row.sessions) + '</td><td class="price">' + escapeHtml(row.price) + '</td></tr>').join('');
   return `<!DOCTYPE html><html lang="${input.isArabic ? 'ar' : 'en'}" dir="${dir}"><head><meta charset="utf-8"><title>${escapeHtml(input.title)}</title>
 <style>body{font-family:system-ui,sans-serif;margin:32px;color:#0f172a}h1{margin:0 0 4px;font-size:24px}p{margin:0 0 20px;color:#475569}
 table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:10px 8px;text-align:start}th{background:#f1f5f9}
-.price{font-weight:800;direction:ltr;unicode-bidi:isolate}</style></head><body>
+.price{font-weight:800;direction:ltr;unicode-bidi:isolate}.highlights{display:block;color:#64748b;font-size:11px;margin-top:3px}</style></head><body>
 <h1>${escapeHtml(input.title)}</h1><p>${escapeHtml(input.branchName)} · ${escapeHtml(input.printedAt)}</p>
 <table><thead><tr>${input.headers.map((header) => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></body></html>`;
 }

@@ -130,12 +130,18 @@ Master specification Part 13 (Training and Services) places the service catalog 
 | Column | Type | Notes |
 |---|---|---|
 | `id` | uuid | primary key |
-| `name` | varchar(80) | unique, case-insensitive |
+| `branch_id` | uuid null | null: organization-wide; set: this branch only (D7) |
+| `name` | varchar(80) | unique, case-insensitive, per scope (organization, or each branch) |
 | `duration_minutes` | smallint null | for later scheduling |
 | `is_active` | bool | default true |
 | `created_at`, `updated_at` | timestamptz | |
 
-Organization-wide, managed by the OWNER (D7). Not a store product: it has no price, stock or sale of its own in this slice.
+Managed by the OWNER (any scope) and by a BRANCH_MANAGER for their own branch's services (D7). Not a store product: it has no price, stock or sale of its own in this slice.
+
+Scope rules, enforced by the server:
+- an organization-wide package can include only organization-wide services, so a member never holds a balance that their branch cannot honour;
+- a branch package can include organization-wide services and services of its own branch;
+- a branch service is used only at its branch.
 
 **Inclusions.** New table `plan_service_inclusions`:
 - columns: `plan_id`, `service_id`, `quantity` smallint (1–999);
@@ -207,7 +213,7 @@ Header numbers: archived, in app.
 ### 5.6a Using an included service
 
 `POST /subscriptions/{id}/service-uses` (`{ serviceId, branchId, note? }`, Idempotency-Key, new permission `service.redeem`, D9). In one transaction:
-1. The subscription is usable at that branch on that day (D8), using its access rules.
+1. The subscription is usable at that branch on that day (D8), using its access rules. A branch service is usable only at its branch.
 2. The balance is decremented with a conditional update (`used < total`). Two desk clicks on the last unit cannot both succeed; a PostgreSQL concurrency test proves it.
 3. The use is recorded, with the idempotency key stored in the same transaction, as for point-of-sale sales.
 4. It is audited: `SERVICE_USED`.
@@ -255,7 +261,7 @@ The proration basis and rounding are owner decisions (D6), and the implementatio
 | Package types | OWNER |
 | Archive | OWNER or the package's own branch manager with `plan.manage` |
 | Statistics | `plan.manage`, branch-scoped |
-| Service catalog | OWNER (D7) |
+| Service catalog | new `service.manage`: OWNER for every scope; BRANCH_MANAGER for their own branch's services (D7). Permission change, owner approval |
 | Record a service use | new `service.redeem`: OWNER, BRANCH_MANAGER, RECEPTIONIST (D9). Permission change, owner approval |
 | Reverse a use | new `service.reverse`: OWNER, BRANCH_MANAGER |
 
@@ -285,7 +291,7 @@ Sale rules apply to every seller. A manual override is not offered in this phase
 | D4 | "First subscription only" | **No previous non-cancelled subscription**, at any branch, ever |
 | D5 | Entry hours crossing midnight | **Supported** (§5.2) |
 | D6 | Upgrade credit | **Remaining days** (remaining sessions for session packages), cents rounded down. The member pays the difference. No upgrade of a frozen subscription; no downgrade or refund |
-| D7 | Who manages the service catalog? | Proposed: **OWNER**, organization-wide |
-| D8 | When can an included service be used? | Proposed: only while the subscription is **active and not frozen**, inside its dates and access branches; balances end with the subscription |
-| D9 | Who records a use, and who reverses it? | Proposed: **reception, branch manager and owner** record; **manager and owner** reverse, with a reason |
-| D10 | Unused units after cancellation or upgrade | Proposed: **they lapse**, no cash value and not carried over |
+| D7 | Who manages the service catalog? | **OWNER and branch manager**: organization-wide services by the OWNER; branch services by that branch's manager (scope rules in §4.4) |
+| D8 | When can an included service be used? | **Only while the subscription is active and not frozen**, inside its dates and access branches; balances end with the subscription |
+| D9 | Who records a use, and who reverses it? | **Reception and branch manager record** (and the OWNER); **the manager reverses** (and the OWNER), once, with a reason |
+| D10 | Unused units after cancellation or upgrade | **They lapse**: no cash value, not carried over |

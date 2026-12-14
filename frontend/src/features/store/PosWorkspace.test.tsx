@@ -40,7 +40,19 @@ let container: HTMLDivElement | undefined;
 // Product data the server returns now (a held cart is resumed with these, not with what was stored).
 let current: Record<string, typeof water | null> = {};
 let productFailure: Error | null = null;
-let heldOrders: any[] = [];
+type MockHeldOrder = {
+  id: string; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
+  lines: { productId: string; name: string; quantity: string }[];
+  member: { id: string; memberNo: number; fullName: string; phone: string } | null;
+  discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
+  method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference: string;
+};
+type MockHeldOrderInput = {
+  id: string; branchId: string; lines: { productId: string; quantity: string }[];
+  memberId?: string; discount?: { type: 'AMOUNT' | 'PERCENT'; value: string };
+  method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference?: string;
+};
+let heldOrders: MockHeldOrder[] = [];
 let heldLoadFailure = false;
 
 async function render(node: React.ReactNode) {
@@ -66,15 +78,16 @@ beforeEach(() => {
   heldOrders = [];
   heldLoadFailure = false;
   mocks.apiRequest.mockReset();
-  mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: any }) => {
+  mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: MockHeldOrderInput }) => {
     if (path.startsWith('/catalog/products?')) return { items: [water, towel], total: 2, page: 1, pageSize: 50 };
     if (path.startsWith('/pos/held-orders?')) {
       if (heldLoadFailure) throw new Error('server unavailable');
       return { orders: heldOrders };
     }
     if (path === '/pos/held-orders' && options?.method === 'POST') {
-      const body = options.body ?? {};
-      const order = {
+      const body = options.body;
+      if (!body) throw new Error('missing held-order request body');
+      const order: MockHeldOrder = {
         id: body.id, branchId: body.branchId, heldAt: '2026-12-14T10:00:00.000Z',
         heldBy: { id: 'u1', name: 'كاشير أول' },
         lines: body.lines.map((line: { productId: string; quantity: string }) => ({ ...line, name: current[line.productId]?.name ?? 'Unknown' })),

@@ -17769,7 +17769,8 @@
               "INVALID_QR",
               "QR_EXPIRED",
               "QR_REUSED",
-              "BRANCH_CLOSED"
+              "BRANCH_CLOSED",
+              "OUTSIDE_ALLOWED_TIME"
             ]
           },
           "reasonText": {
@@ -17882,7 +17883,8 @@
               "INVALID_QR",
               "QR_EXPIRED",
               "QR_REUSED",
-              "BRANCH_CLOSED"
+              "BRANCH_CLOSED",
+              "OUTSIDE_ALLOWED_TIME"
             ]
           },
           "reasonText": {

@@ -60,7 +60,7 @@ Per-package statistics (subscriptions, active members) need a read endpoint; the
 
 Evidence is the CI run on each head, recorded on PR #184.
 
-- `frontend/src/features/packages/PackagesPage.test.tsx`, 14 tests. The API mock mirrors the server: PATCH returns no `priceAtBranch`, and branch-price DELETE returns 204 (null). Added after review:
+- `frontend/src/features/packages/PackagesPage.test.tsx`, 13 tests (CI run 49379753563 on `8113a4a`: frontend 63 passed). The API mock mirrors the server: PATCH returns no `priceAtBranch`, and branch-price DELETE returns 204 (null). Added after review:
   - the switch keeps the branch sale price on the card and in the average (added to the existing switch test);
   - removing a branch price reports success with no error;
   - a price the server would refuse (Arabic digits) is rejected before any request;

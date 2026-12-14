@@ -5,6 +5,7 @@ export type HeldLine = { productId: string; name: string; quantity: string };
 
 export type HeldOrder = {
   id: string;
+  recoveryAvailable?: boolean;
   branchId: string;
   heldAt: string;
   heldBy: { id: string; name: string | null };

@@ -371,6 +371,9 @@ describe('point of sale (e2e)', () => {
         lines: [{ productId: ids.water, quantity: '1' }],
         method: 'CARD',
       };
+      await as(tok.reception).post('/pos/held-orders', {
+        ...base, discount: { type: 'PERCENT', value: '10' },
+      }).expect(403);
       await as(tok.manager).post('/pos/held-orders', {
         ...base, discount: { type: 'PERCENT', value: '100' },
       }).expect(400);

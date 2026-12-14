@@ -14677,7 +14677,7 @@
     "/pos/held-orders/{id}": {
       "delete": {
         "operationId": "delete_pos_held_order",
-        "summary": "Delete an unclaimed held order in its branch",
+        "summary": "Delete an unclaimed held order or discard a confirmed recovery cart",
         "tags": [
           "Point of Sale"
         ],
@@ -14717,7 +14717,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The held order was deleted/consumed",
+            "description": "The unclaimed held order was deleted or the confirmed recovery cart was terminally discarded",
             "content": {
               "application/json": {
                 "schema": {
@@ -14802,7 +14802,7 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "The requested branch must be in caller scope and match the held-order row. An active resume claim prevents manual deletion."
+        "x-branch-scope": "The requested branch must be in caller scope and match the held-order row. An active resume claim prevents deletion; a confirmed recovery tombstone requires its matching claimToken and is finalized as DISCARDED."
       }
     },
     "/pos/held-orders/{id}/claim": {

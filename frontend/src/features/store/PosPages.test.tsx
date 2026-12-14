@@ -64,6 +64,7 @@ function setValue(element: HTMLInputElement | HTMLTextAreaElement, value: string
 }
 
 beforeEach(() => {
+  localStorage.removeItem('arimas.pos.pending-sale:b1');
   mocks.permissions.clear();
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
@@ -110,6 +111,49 @@ describe('point-of-sale page', () => {
     expect(call?.[1].headers['Idempotency-Key']).toMatch(/^pos-/);
     expect(view.textContent).toContain('INV-KRT-000001');
     expect(view.textContent).toContain('السلة فارغة');
+  });
+
+  it('preserves the exact sale intent and idempotency key after a lost response, including across reload', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    let attempts = 0;
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path.startsWith('/catalog/products?')) return { items: [water], total: 1, page: 1, pageSize: 50 };
+      if (path.startsWith('/catalog/categories?')) return [];
+      if (path === '/pos/sales' && init?.method === 'POST') {
+        attempts += 1;
+        if (attempts === 1) throw new Error('network response lost');
+        return sold;
+      }
+      throw new Error(`unexpected ${path}`);
+    });
+
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(view, 'إتمام البيع')?.click(); });
+
+    const firstCall = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/pos/sales' && init?.method === 'POST');
+    const firstKey = firstCall?.[1].headers['Idempotency-Key'];
+    expect(firstKey).toMatch(/^pos-/);
+    expect(view.textContent).toContain('هناك محاولة بيع سابقة لم تُحسم نتيجتها');
+    expect(buttonNamed(view, 'إضافة مياه إلى السلة')).toBeDisabled();
+    expect(buttonNamed(view, 'إعادة محاولة البيع السابق')).toBeEnabled();
+
+    act(() => { root?.unmount(); });
+    container?.remove();
+    root = undefined;
+    container = undefined;
+
+    const reloaded = await render(<PosPage isArabic />);
+    expect(reloaded.textContent).toContain('هناك محاولة بيع سابقة لم تُحسم نتيجتها');
+    await act(async () => { buttonNamed(reloaded, 'إعادة محاولة البيع السابق')?.click(); });
+
+    const saleCalls = mocks.apiRequest.mock.calls.filter(([path, init]) => path === '/pos/sales' && init?.method === 'POST');
+    expect(saleCalls).toHaveLength(2);
+    expect(saleCalls[1]?.[1].headers['Idempotency-Key']).toBe(firstKey);
+    expect(saleCalls[1]?.[1].body).toEqual(saleCalls[0]?.[1].body);
+    expect(reloaded.textContent).toContain('INV-KRT-000001');
+    expect(reloaded.textContent).toContain('السلة فارغة');
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1')).toBeNull();
   });
 
   it('shows categories as horizontal buttons that filter the products at once', async () => {

@@ -1206,7 +1206,6 @@ model PosSale {
   invoice        Invoice?
   payments       Payment[]
   stockMovements StockMovement[]
-  heldOrder      PosHeldOrder? @relation("PosHeldOrderSale", fields: [heldOrderId], references: [id], onDelete: Restrict)
 
   @@unique([cashierId, idempotencyKey])
   @@index([branchId, createdAt])
@@ -1250,7 +1249,6 @@ model PosHeldOrder {
   heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
   claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
   finalizedBy User? @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
-  sale       PosSale? @relation("PosHeldOrderSale")
 
   @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])

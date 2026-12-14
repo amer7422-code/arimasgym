@@ -395,6 +395,8 @@ describe('point of sale (e2e)', () => {
       await as(tok.receptionB).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
       await as(tok.reception).get(`/pos/held-orders?branchId=${ids.b}`).expect(403);
       await as(tok.receptionB).delete(`/pos/held-orders/${id}?branchId=${ids.b}`).expect(404);
+      await as(tok.accountant).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(403);
+      await as(tok.receptionB).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(403);
       await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 

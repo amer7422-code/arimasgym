@@ -22,6 +22,7 @@ vi.mock('../../api/client', () => ({
 }));
 vi.mock('../../auth/AuthProvider', () => ({ useAuth: () => mocks.auth }));
 
+import { ApiError } from '../../api/client';
 import PosPage from './PosPage';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,6 +40,7 @@ let root: Root | undefined;
 let container: HTMLDivElement | undefined;
 // Product data the server returns now (a held cart is resumed with these, not with what was stored).
 let current: Record<string, typeof water | null> = {};
+let productFailure: Error | null = null;
 
 async function render(node: React.ReactNode) {
   container = document.createElement('div');
@@ -59,14 +61,16 @@ beforeEach(() => {
   mocks.permissions.clear();
   ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
   current = { p1: water, p2: towel };
+  productFailure = null;
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string) => {
     if (path.startsWith('/catalog/products?')) return { items: [water, towel], total: 2, page: 1, pageSize: 50 };
     if (path.startsWith('/catalog/categories?')) return [];
     const product = /^\/catalog\/products\/([^/?]+)$/.exec(path);
     if (product) {
+      if (productFailure) throw productFailure;
       const found = current[decodeURIComponent(product[1] ?? '')];
-      if (!found) throw new Error('not found');
+      if (!found) throw new ApiError(404, 'not found');
       return found;
     }
     if (path.startsWith('/cash-sessions?')) return { items: [{ isOpen: true, openingFloat: '250.00', openedAt: '2026-12-14T08:00:00.000Z' }], total: 1, page: 1, pageSize: 1 };
@@ -142,6 +146,28 @@ describe('held orders', () => {
     expect(view.textContent).toContain('6000.00 SDG');
     expect(localStorage.getItem(HELD_KEY)).toBeNull();
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
+  });
+
+  it.each([
+    ['network failure', new Error('network unavailable')],
+    ['server error', Object.assign(new Error('server error'), { status: 500 })],
+  ])('keeps the held order when product verification has a temporary %s', async (_label, failure) => {
+    localStorage.setItem(HELD_KEY, JSON.stringify({ version: 1, orders: [{
+      id: 'h1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '',
+      lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }],
+    }] }));
+    productFailure = failure;
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+    await settle();
+
+    const stored = JSON.parse(localStorage.getItem(HELD_KEY) ?? '{}');
+    expect(stored.orders).toHaveLength(1);
+    expect(stored.orders[0].id).toBe('h1');
+    expect(view.textContent).toContain('تعذّر التحقق من المنتجات الآن');
+    expect(view.querySelector('aside')?.textContent).toContain('السلة فارغة');
   });
 
   it('leaves out products that can no longer be sold, and names them', async () => {

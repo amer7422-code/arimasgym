@@ -17,11 +17,32 @@ import {
   type MemberOption,
   type PaymentMethod,
   type SaleDetail,
+  type SaleInput,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void };
 type CartLine = { product: ProductListItem; quantity: string };
+type PendingSale = { branchId: string; fingerprint: string; key: string; body: SaleInput };
+
+function pendingSaleStorageKey(branchId: string): string {
+  return `arimas.pos.pending-sale:${branchId}`;
+}
+
+function readPendingSale(branchId: string | null): PendingSale | null {
+  if (!branchId) return null;
+  try {
+    const raw = localStorage.getItem(pendingSaleStorageKey(branchId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PendingSale>;
+    if (value.branchId !== branchId || typeof value.key !== 'string' || !value.key ||
+        typeof value.fingerprint !== 'string' || !value.body || value.body.branchId !== branchId ||
+        value.fingerprint !== JSON.stringify(value.body)) return null;
+    return value as PendingSale;
+  } catch {
+    return null;
+  }
+}
 
 const QUANTITY = /^\d{1,10}(\.\d{1,3})?$/;
 const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
@@ -43,7 +64,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   };
   const requestVersion = useRef(0);
   const memberVersion = useRef(0);
-  const saleKey = useRef<{ fingerprint: string; key: string } | null>(null);
+  const [pendingSale, setPendingSale] = useState<PendingSale | null>(() => readPendingSale(branchId));
+  const pendingSaleRef = useRef<PendingSale | null>(pendingSale);
 
   const [products, setProducts] = useState<ProductListItem[]>([]);
   const [nextPage, setNextPage] = useState<number | null>(null);
@@ -110,6 +132,12 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     receipt: isArabic ? 'رقم الإيصال' : 'Receipt',
     newSale: isArabic ? 'بيع جديد' : 'New sale',
     failed: isArabic ? 'تعذر إتمام البيع.' : 'The sale could not be completed.',
+    pendingSale: isArabic ? 'هناك محاولة بيع سابقة لم تُحسم نتيجتها.' : 'A previous sale attempt has an unresolved result.',
+    pendingSaleHelp: isArabic ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة للتحقق من النتيجة بأمان قبل بدء بيع آخر.' : 'The original sale details and key are preserved. Retry to safely resolve its result before starting another sale.',
+    retrySale: isArabic ? 'إعادة محاولة البيع السابق' : 'Retry previous sale',
+    discardPending: isArabic ? 'تحققت من الطلبات؛ تخلّص من المحاولة المعلّقة' : 'I checked Orders; discard pending attempt',
+    discardConfirm: isArabic ? 'تأكدت من صفحة الطلبات أن البيع السابق لم يُسجّل؟ إذا كان قد سُجّل فلا تتخلص من المحاولة. هل تريد المتابعة؟' : 'Have you checked Orders and confirmed the previous sale was not recorded? Do not discard it if it exists. Continue?',
+    storageFailed: isArabic ? 'تعذر حفظ محاولة البيع بأمان في هذا المتصفح؛ لم يُرسل الطلب.' : 'The pending sale could not be saved safely in this browser; the request was not sent.',
     out: isArabic ? 'نفذت الكمية' : 'Out of stock',
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
   };
@@ -139,11 +167,18 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }, [appliedSearch, branchId, categoryId, isArabic]);
 
   useEffect(() => {
+    const stored = readPendingSale(branchId);
+    pendingSaleRef.current = stored;
+    setPendingSale(stored);
+  }, [branchId]);
+
+  useEffect(() => {
     void load();
     return () => { requestVersion.current += 1; };
   }, [load]);
 
   function addToCart(product: ProductListItem) {
+    if (pendingSaleRef.current) return;
     setCompleted(null);
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
@@ -153,6 +188,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }
 
   function setLineQuantity(productId: string, quantity: string) {
+    if (pendingSaleRef.current) return;
     setCart((lines) => lines.map((line) => (line.product.id === productId ? { ...line, quantity } : line)));
   }
 
@@ -217,26 +253,52 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }, [can.discount, cart, discountType, discountValue]);
 
   const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
-  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n && !busy;
+  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n && !busy && !pendingSale;
+
+  function discardPendingSale() {
+    if (!branchId || !pendingSaleRef.current || !window.confirm(t.discardConfirm)) return;
+    try {
+      localStorage.removeItem(pendingSaleStorageKey(branchId));
+    } catch {
+      setError(t.storageFailed);
+      return;
+    }
+    pendingSaleRef.current = null;
+    setPendingSale(null);
+    setError(null);
+  }
 
   async function completeSale() {
-    if (!branchId || !ready) return;
-    const body = {
-      branchId,
-      ...(member ? { memberId: member.id } : {}),
-      items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-      ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
-      method,
-      ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
-    };
-    // A retry of the same cart reuses its key, so a lost response never sells twice.
-    const fingerprint = JSON.stringify(body);
-    if (saleKey.current?.fingerprint !== fingerprint) saleKey.current = { fingerprint, key: newIdempotencyKey() };
+    if (!branchId || (!ready && !pendingSaleRef.current)) return;
+    let pending = pendingSaleRef.current;
+    if (!pending) {
+      const body: SaleInput = {
+        branchId,
+        ...(member ? { memberId: member.id } : {}),
+        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
+        method,
+        ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
+      };
+      const fingerprint = JSON.stringify(body);
+      pending = { branchId, body, fingerprint, key: newIdempotencyKey() };
+      // Persist the exact payload and key before sending: a reload or lost response must retry the same intent.
+      try {
+        localStorage.setItem(pendingSaleStorageKey(branchId), JSON.stringify(pending));
+      } catch {
+        setError(t.storageFailed);
+        return;
+      }
+      pendingSaleRef.current = pending;
+      setPendingSale(pending);
+    }
     setBusy(true);
     setError(null);
     try {
-      const sale = await posApi.sell(body, saleKey.current.key);
-      saleKey.current = null;
+      const sale = await posApi.sell(pending.body, pending.key);
+      try { localStorage.removeItem(pendingSaleStorageKey(branchId)); } catch { /* Replaying this key remains safe if storage cannot be cleared. */ }
+      pendingSaleRef.current = null;
+      setPendingSale(null);
       setCompleted(sale);
       setCart([]);
       setMember(null);
@@ -246,6 +308,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       setReference('');
       void load();
     } catch (cause) {
+      // Keep the original body and key. Do not let an edited cart become a second sale.
       setError(messageOf(cause, t.failed));
     } finally {
       setBusy(false);
@@ -317,7 +380,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                       <button
                         aria-label={t.add(product.name)}
                         className="flex h-full w-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={out}
+                        disabled={out || Boolean(pendingSale)}
                         onClick={() => addToCart(product)}
                         type="button"
                       >
@@ -343,6 +406,14 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
           </div>
 
           <aside aria-label={t.cart} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+            {pendingSale && (
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">
+                <p className="font-extrabold">{t.pendingSale}</p>
+                <p>{t.pendingSaleHelp}</p>
+                <button className={SECONDARY_BUTTON} disabled={busy} onClick={discardPendingSale} type="button">{t.discardPending}</button>
+              </div>
+            )}
+
             {completed && (
               <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
                 <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
@@ -353,7 +424,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
 
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
-              {cart.length > 0 && <button className="text-sm font-bold text-slate-500 underline" onClick={() => setCart([])} type="button">{t.clear}</button>}
+              {cart.length > 0 && <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>}
             </div>
 
             {cart.length === 0 ? <p className="text-sm text-slate-500">{t.cartEmpty}</p> : (
@@ -362,23 +433,24 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                   <li className="grid gap-2 py-3" key={line.product.id}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-bold text-slate-900">{line.product.name}</span>
-                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
+                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
-                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
+                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
                         <label>
                           <span className="sr-only">{`${t.quantity}: ${line.product.name}`}</span>
                           <input
                             aria-invalid={line.cents === null || line.cents <= 0n}
                             className="form-control w-20! text-center"
+                            disabled={Boolean(pendingSale)}
                             dir="ltr"
                             inputMode="decimal"
                             onChange={(event) => setLineQuantity(line.product.id, event.target.value.trim())}
                             value={line.quantity}
                           />
                         </label>
-                        <button aria-label={`${t.more}: ${line.product.name}`} className="icon-button" onClick={() => setLineQuantity(line.product.id, QUANTITY.test(line.quantity) ? addQuantity(line.quantity, 1) : '1')} type="button"><Plus aria-hidden="true" className="h-4 w-4" /></button>
+                        <button aria-label={`${t.more}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setLineQuantity(line.product.id, QUANTITY.test(line.quantity) ? addQuantity(line.quantity, 1) : '1')} type="button"><Plus aria-hidden="true" className="h-4 w-4" /></button>
                       </div>
                       <span className="font-bold text-slate-900" dir="ltr">{line.cents !== null ? money(line.cents) : '—'}</span>
                     </div>
@@ -392,7 +464,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
               {member ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
                   <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" /><bdi>{member.memberNo} — {member.fullName}</bdi></span>
-                  <button aria-label={t.removeMember} className="icon-button" onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+                  <button aria-label={t.removeMember} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
                 </div>
               ) : (
                 <>
@@ -401,16 +473,16 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                     <form className="flex gap-2" onSubmit={(event) => void findMembers(event)} role="search">
                       <label className="flex-1">
                         <span className="sr-only">{t.findMember}</span>
-                        <input className="form-control" onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
+                        <input className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
                       </label>
-                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
+                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} disabled={Boolean(pendingSale)} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
                     </form>
                   )}
                   {memberResults && (memberResults.length === 0 ? <p className="text-sm text-slate-500">{t.noMembers}</p> : (
                     <ul className="grid gap-1">
                       {memberResults.map((option) => (
                         <li key={option.id}>
-                          <button className="w-full rounded-xl border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50" onClick={() => { setMember(option); setMemberResults(null); setMemberQuery(''); }} type="button">
+                          <button className="w-full rounded-xl border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={Boolean(pendingSale)} onClick={() => { setMember(option); setMemberResults(null); setMemberQuery(''); }} type="button">
                             <bdi>{option.memberNo} — {option.fullName}</bdi> <span className="text-xs text-slate-500" dir="ltr">{option.phone}</span>
                           </button>
                         </li>
@@ -427,14 +499,14 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                 <div className="grid grid-cols-[8rem_1fr] gap-2">
                   <label>
                     <span className="sr-only">{t.discount}</span>
-                    <select className="form-control" onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
+                    <select className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
                       <option value="AMOUNT">{t.amount}</option>
                       <option value="PERCENT">{t.percent}</option>
                     </select>
                   </label>
                   <label>
                     <span className="sr-only">{discountType === 'AMOUNT' ? t.amount : t.percent}</span>
-                    <input aria-invalid={totals.discount === null} className="form-control" dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
+                    <input aria-invalid={totals.discount === null} className="form-control" disabled={Boolean(pendingSale)} dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
                   </label>
                 </div>
                 {totals.discount === null && cart.length > 0 && <p className="text-xs font-bold text-rose-700">{t.badDiscount}</p>}
@@ -447,6 +519,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                 {METHODS.map((value) => (
                   <button
                     aria-pressed={method === value}
+                    disabled={Boolean(pendingSale)}
                     className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${method === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
                     key={value}
                     onClick={() => setMethod(value)}
@@ -458,7 +531,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
               </div>
               {method === 'CASH' ? <p className="text-xs text-slate-500">{t.cashNote}</p> : (
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reference}
-                  <input className="form-control" maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
+                  <input className="form-control" disabled={Boolean(pendingSale)} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
                 </label>
               )}
             </section>
@@ -472,8 +545,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
             </dl>
             {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
 
-            <button className="primary-button min-h-12 justify-center text-base" disabled={!ready} onClick={() => void completeSale()} type="button">
-              {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{t.complete}
+            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
+              {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{pendingSale ? t.retrySale : t.complete}
             </button>
           </aside>
         </div>

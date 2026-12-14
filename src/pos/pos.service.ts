@@ -156,8 +156,10 @@ export class PosService {
     items: { productId: string; quantity: Prisma.Decimal }[],
   ): Promise<PosSaleResponse> {
     const sale = await this.get(staff, earlier.id);
+    const source = await this.prisma.posSale.findUnique({ where: { id: earlier.id }, select: { heldOrderId: true } });
     const asked = {
       branchId: dto.branchId,
+      heldOrderId: dto.heldOrderId ?? null,
       memberId: dto.memberId ?? null,
       method: dto.method,
       reference: dto.reference ?? null,
@@ -166,6 +168,7 @@ export class PosService {
     };
     const stored = {
       branchId: sale.branchId,
+      heldOrderId: source?.heldOrderId ?? null,
       memberId: sale.member?.id ?? null,
       method: sale.method,
       reference: sale.reference ?? null,
@@ -243,6 +246,7 @@ export class PosService {
           discountValue: dto.discount ? toMoney(dto.discount.value) : null,
           cashierId: staff.userId,
           idempotencyKey,
+          heldOrderId: recoveryOrder?.id ?? null,
         },
       });
       const names = new Map(products.map((product) => [product.id, product.name]));

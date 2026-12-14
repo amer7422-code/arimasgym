@@ -443,11 +443,16 @@ describe('point of sale (e2e)', () => {
       await as(tok.reception).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken }).expect(200);
 
       const before = await counts();
-      await sell(tok.reception, {
+      const saleKey = idem();
+      const saleBody = {
         branchId: ids.a, method: 'CARD', items: [{ productId: ids.water, quantity: '1' }],
         heldOrderId: id, heldOrderClaimToken: claimToken,
-      }, idem()).expect(201);
+      };
+      const sold = await sell(tok.reception, saleBody, saleKey).expect(201);
       expect((await counts()).sales).toBe(before.sales + 1);
+      expect(await prisma.posSale.findUniqueOrThrow({ where: { id: sold.body.id } })).toMatchObject({ heldOrderId: id });
+      // The same key cannot be replayed as a different (non-recovery) sale intent.
+      await sell(tok.reception, { ...saleBody, heldOrderId: undefined, heldOrderClaimToken: undefined }, saleKey).expect(422);
       expect((await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
       expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'SOLD', finalizedById: expect.any(String) });
       await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(409);

@@ -45,7 +45,7 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
 - Held orders are stored on the server in `pos_held_orders`, scoped to one branch, and visible to authorized `pos.sell` staff across that branch's devices. The server enforces a maximum of 20 active held orders per branch. Each records who held it and when.
 - «استئناف» works only into an empty cart, and not while a sale attempt is unresolved. It reads the branch list from `GET /pos/held-orders?branchId=...` and reloads every product (`GET /catalog/products/{id}`):
   - the cart uses today's price;
-  - products that are archived, hidden from the point of sale or from another branch are left out and named.
+  - products that are archived, hidden from the point of sale, from another branch, priced in another currency, or currently out of stock are left out and named.
   The held order is then removed. The server prices the sale again when it is completed.
 - «حذف» needs a second click («تأكيد الحذف»). Server deletion is atomic: if two devices try to resume or delete the same order, only one succeeds; the other must not load the cart.
 - A list the server cannot load is reported, never shown as empty. A failed product check preserves the held order. After successful product checks, the server atomically deletes the order before the cart is restored.

@@ -180,7 +180,7 @@ export class SubscriptionsService {
   }
 
   async listPlanTypes(staff: StaffContext) {
-    this.assertOwner(staff);
+    if (!hasPermission(staff, 'plan.manage')) throw new ForbiddenException('Missing plan.manage permission');
     return this.prisma.planType.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
   }
 
@@ -224,7 +224,7 @@ export class SubscriptionsService {
       if (before.archivedAt) throw new ConflictException('Package is already archived');
       const after = await tx.plan.update({
         where: { id },
-        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId },
+        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId, archivedWasActive: before.isActive },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({ action: 'PLAN_ARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
@@ -241,7 +241,7 @@ export class SubscriptionsService {
       if (!before.archivedAt) throw new ConflictException('Package is not archived');
       const after = await tx.plan.update({
         where: { id },
-        data: { isActive: true, archivedAt: null, archivedById: null },
+        data: { isActive: before.archivedWasActive ?? true, archivedAt: null, archivedById: null, archivedWasActive: null },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({ action: 'PLAN_UNARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);

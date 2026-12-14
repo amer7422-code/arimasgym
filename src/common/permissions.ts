@@ -26,6 +26,13 @@ export const PERMISSIONS = [
   'report.view',
   'import.run',
   'audit.read',
+  // Store catalog (APP-007): one permission per action.
+  'product.read',
+  'product.create',
+  'product.update',
+  'product.delete',
+  'category.manage',
+  'unit.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -53,6 +60,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'report.view',
     'import.run',
     'audit.read',
+    'product.read',
+    'product.create',
+    'product.update',
+    'product.delete',
+    'category.manage',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -65,8 +77,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'invoice.read',
     'cash.session',
     'checkin.record',
+    'product.read',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read'],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],
 };

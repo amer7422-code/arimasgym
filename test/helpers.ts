@@ -19,12 +19,13 @@ export async function createTestApp(): Promise<{ app: INestApplication; prisma: 
   return { app, prisma: app.get(PrismaService) };
 }
 
-// Empties every application table except the seeded chart of accounts.
+// Empties every application table except the seeded chart of accounts and the seeded system units.
 // TRUNCATE bypasses the append-only row triggers. e2e files run one at a time (--runInBand).
 export async function resetDatabase(prisma: PrismaClient): Promise<void> {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
-    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'ledger_accounts')`;
+    SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename NOT IN ('_prisma_migrations', 'ledger_accounts', 'product_units')`;
   await prisma.$executeRawUnsafe(`TRUNCATE ${tables.map((t) => `"${t.tablename}"`).join(', ')} RESTART IDENTITY CASCADE`);
+  await prisma.$executeRawUnsafe('DELETE FROM "product_units" WHERE "is_system" = false');
 }
 
 export const PASSWORD = 'correct-horse-battery';

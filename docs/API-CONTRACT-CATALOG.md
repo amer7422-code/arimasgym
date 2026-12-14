@@ -81,6 +81,25 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/membership-policies/{id}` | staff | membership.policy.manage (OWNER-only) | — | 200 |
 | `GET` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | — | 200 |
 | `POST` | `/membership-policies/{id}/versions` | staff | membership.policy.manage (OWNER-only) | CreateMembershipPolicyVersionDto | 201 |
+| `GET` | `/catalog/units` | staff | product.read | UnitListQueryDto | 200 |
+| `POST` | `/catalog/units` | staff | unit.manage (OWNER-only) | CreateUnitDto | 201 |
+| `PATCH` | `/catalog/units/{id}` | staff | unit.manage (OWNER-only) | UpdateUnitDto | 200 |
+| `GET` | `/catalog/categories` | staff | product.read | CategoryListQueryDto | 200 |
+| `POST` | `/catalog/categories` | staff | category.manage | CreateCategoryDto | 201 |
+| `PATCH` | `/catalog/categories/{id}` | staff | category.manage | UpdateCategoryDto | 200 |
+| `POST` | `/catalog/categories/{id}/archive` | staff | category.manage | — | 200 |
+| `GET` | `/catalog/products` | staff | product.read | ProductListQueryDto | 200 |
+| `POST` | `/catalog/products` | staff | product.create | CreateProductDto | 201 |
+| `GET` | `/catalog/products/{id}` | staff | product.read | — | 200 |
+| `PATCH` | `/catalog/products/{id}` | staff | product.update | UpdateProductDto | 200 |
+| `POST` | `/catalog/products/{id}/archive` | staff | product.delete | — | 200 |
+| `POST` | `/catalog/products/{id}/restore` | staff | product.delete | — | 200 |
+| `POST` | `/catalog/products/{id}/barcodes` | staff | product.update | AddBarcodeDto | 201 |
+| `POST` | `/catalog/products/{id}/barcodes/{barcodeId}/retire` | staff | product.update | RetireBarcodeDto | 200 |
+| `POST` | `/catalog/products/{id}/images` | staff | product.update | AddProductImageDto | 201 |
+| `PUT` | `/catalog/products/{id}/images/order` | staff | product.update | ReorderProductImagesDto | 200 |
+| `GET` | `/catalog/products/{id}/images/{imageId}` | staff | product.read | — | 200 |
+| `DELETE` | `/catalog/products/{id}/images/{imageId}` | staff | product.update | — | 200 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |

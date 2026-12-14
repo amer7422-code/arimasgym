@@ -29,11 +29,13 @@ The current system is one organization with several branches, not a multi-tenant
 - The price list prints the active packages at the branch sale price in a new window; text is escaped.
 - Statistics:
   - total, active and inactive packages;
-  - average branch sale price, in whole cents, rounded half up, counting only packages priced in the branch currency.
+  - average branch sale price of active and inactive packages, in whole cents, rounded half up, counting only packages priced in the branch currency (the card says so).
 - Search by name or price; status filter (all, active, inactive); ownership filter (all, branch, organization).
 - Package cards: name, ownership and status badges, branch sale price (with the base price when different), duration, sessions, freeze limit and access scope.
 - Card actions: an active switch (`PATCH /plans/{id}` with `isActive` only), preview (dialog with branch prices), edit and duplicate.
-- Edit and the switch appear only to the OWNER or on the package's own branch, as before; the server still decides.
+- Edit and the switch appear only to the OWNER or on the package's own branch, as before. **Hiding them is not authorization.** Verified on main: the server requires `plan.manage` (OWNER only today) but `createPlan` and `updatePlan` do not check the package's branch. The owner approved closing this on 2026-12-14 in a separate backend PR (server-side branch check for create, edit and branch prices); until it merges, only the OWNER holds `plan.manage`, so no other role can reach these routes.
+- The switch keeps the card's branch sale price: the PATCH response has no branch context, so only `isActive` is taken from it.
+- Clicking «قائمة الباقات» again returns to the list from the form; «إضافة باقة» opens the form.
 - States: loading, load error with retry, empty, no match, and no branch selected. Late responses from a previous branch are ignored.
 
 **Form (create, duplicate, edit), in cards:**
@@ -42,8 +44,9 @@ The current system is one organization with several branches, not a multi-tenant
 - Price & duration: base price, currency, and duration with quick chips: one month (30), 3 months (90), 6 months (180), one year (365).
 - Edit shows the owner's rule: «تنطبق تعديلات الباقة على الاشتراكات الجديدة فقط. لا تتم إعادة كتابة سجلات الاشتراكات الحالية؛ ويظل السعر والأرصدة والجدول والاستخدام المحفوظ فيها دون تغيير.» This is already how subscriptions work: each keeps the price, sessions and freeze limit it was sold with.
 - Fields the API does not change after creation (duration, sessions, access, currency) are shown read-only in edit, with a pointer to duplicate. Edit sends only name, price, freeze limit and status.
-- Branch prices are set in the edit view (OWNER, organization-wide packages), as before.
-- Duplicate opens the create form filled from the package, with the name suffixed «- نسخة».
+- Branch prices are set in the edit view (OWNER, organization-wide packages), as before. They are saved at once; removing one (`DELETE`, 204) clears it locally; cancelling the form reloads the list so cards show the new prices. Prices are checked before sending with the server's limit (up to 10 digits and 2 decimals, ASCII digits), with a message that names the expected format.
+- Duplicate opens the create form filled from the package, with the name suffixed «- نسخة». A non-owner's copy belongs to their branch, so it takes the branch currency and the branch sale price when its currency matches; otherwise the price is left empty.
+- The form moves focus to its heading when it opens; the print window is opened without a link back to the dashboard (`opener` cleared).
 
 **Not in phase 1, so not shown (no dead buttons):** package types, archived packages, the in-app count, discounted packages, per-package usage statistics, guest passes, entry weekdays, services, trainers and role permissions.
 
@@ -53,9 +56,17 @@ Per-package statistics (subscriptions, active members) need a read endpoint; the
 - Cards on every screen size, following the requested Bento layout. A desktop table view can be added if wanted.
 - The old screen's `secondary-button` class had no style; the shared store button style is used instead.
 
-## Tests (LOCAL ONLY)
+## Tests
 
-- `frontend/src/features/packages/PackagesPage.test.tsx`, 9 tests:
+Evidence is the CI run on each head, recorded on PR #184.
+
+- `frontend/src/features/packages/PackagesPage.test.tsx`, 14 tests. The API mock mirrors the server: PATCH returns no `priceAtBranch`, and branch-price DELETE returns 204 (null). Added after review:
+  - the switch keeps the branch sale price on the card and in the average;
+  - removing a branch price reports success with no error;
+  - a price the server would refuse (Arabic digits) is rejected before any request;
+  - «قائمة الباقات» returns to the list from the edit form;
+  - a non-owner's duplicate of a foreign-currency package uses the branch currency.
+- Earlier tests:
   - average price in cents and rounding;
   - the printable list escapes names;
   - statistics and filters;

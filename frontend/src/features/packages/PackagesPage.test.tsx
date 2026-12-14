@@ -20,7 +20,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../api/client', () => ({
   ApiError: class ApiError extends Error {
-    constructor(public status: number, message: string) { super(message); }
+    constructor(message: string, readonly status: number) { super(message); }
   },
   apiRequest: mocks.apiRequest,
 }));
@@ -68,10 +68,18 @@ beforeEach(() => {
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string; body?: Record<string, unknown> }) => {
     if (path.startsWith('/plans?')) return list;
     if (init?.method === 'PATCH') {
+      // Mirrors the server: the PATCH response is the plan view with no branch, so priceAtBranch is null.
       const id = path.split('/')[2];
       const found = list.find((item) => item.id === id) as Package;
-      return { ...found, ...init.body };
+      return { ...found, ...init.body, priceAtBranch: null };
     }
+    if (path.includes('/branch-prices/') && init?.method === 'PUT') {
+      const [, , id, , target] = path.split('/');
+      const found = list.find((item) => item.id === id) as Package;
+      return { ...found, priceAtBranch: null, branchPrices: [...found.branchPrices.filter((item) => item.branchId !== target), { branchId: target, price: String(init.body?.price), currency: 'SDG' }] };
+    }
+    // DELETE answers 204 No Content, which the client turns into null.
+    if (path.includes('/branch-prices/') && init?.method === 'DELETE') return null;
     if (path === '/plans' && init?.method === 'POST') return pkg({ id: 'new', ...(init.body as Partial<Package>) });
     throw new Error(`unexpected ${path}`);
   });
@@ -131,6 +139,50 @@ describe('packages page', () => {
     expect(call).toEqual(['/plans/p1', { method: 'PATCH', body: { isActive: false } }]);
     expect(view.textContent).toContain('تم إيقاف الباقة؛ لن تُباع لاشتراكات جديدة.');
     expect((buttonNamed(view, 'تفعيل الباقة: شهري') as HTMLButtonElement).getAttribute('aria-checked')).toBe('false');
+    // The branch sale price survives the toggle (the PATCH response has no priceAtBranch).
+    expect(view.querySelector('[data-testid="plan-card-p1"]')?.textContent).not.toContain('لا يوجد سعر صالح');
+    expect(view.querySelector('[aria-label="إحصاءات الباقات"]')?.textContent).toContain('1400.17 SDG');
+  });
+
+  it('removes a branch price override and reports success on the 204 response', async () => {
+    list = [pkg({ branchPrices: [{ branchId: 'b2', price: '900.00', currency: 'SDG' }] })];
+    const view = await render(<PackagesPage isArabic />);
+    await act(async () => { buttonNamed(view, 'تعديل: شهري')?.click(); });
+    const input = view.querySelector('input[aria-label="شهري — أم درمان"]') as HTMLInputElement;
+    expect(input.value).toBe('900.00');
+    await act(async () => { setValue(input, ''); });
+    await act(async () => { (input.parentElement?.querySelector('button') as HTMLButtonElement).click(); });
+    expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/plans/p1/branch-prices/b2' && init?.method === 'DELETE')).toBe(true);
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+    expect(view.textContent).toContain('أزيل السعر الخاص');
+    expect((view.querySelector('input[aria-label="شهري — أم درمان"]') as HTMLInputElement).value).toBe('');
+  });
+
+  it('rejects a branch price that the server would refuse, without calling the API', async () => {
+    const view = await render(<PackagesPage isArabic />);
+    await act(async () => { buttonNamed(view, 'تعديل: شهري')?.click(); });
+    const input = view.querySelector('input[aria-label="شهري — الخرطوم"]') as HTMLInputElement;
+    await act(async () => { setValue(input, '١٥٠٠'); });
+    await act(async () => { (input.parentElement?.querySelector('button') as HTMLButtonElement).click(); });
+    expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).includes('/branch-prices/'))).toBe(false);
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('بأرقام إنجليزية');
+  });
+
+  it('returns to the list when the packages menu item is clicked again', async () => {
+    const view = await render(<PackagesPage isArabic navigationRequest={1} />);
+    await act(async () => { buttonNamed(view, 'تعديل: شهري')?.click(); });
+    expect(view.querySelector('h1')?.textContent).toBe('تعديل باقة');
+    await act(async () => { root?.render(<PackagesPage isArabic navigationRequest={2} />); });
+    expect(view.querySelector('h1')?.textContent).toBe('الباقات');
+  });
+
+  it('prices a non-owner\'s duplicate of an organization package in the branch currency', async () => {
+    mocks.auth.isOwner = false;
+    list = [pkg({ id: 'usd', name: 'دولي', price: '50.00', currency: 'USD', priceAtBranch: null })];
+    const view = await render(<PackagesPage isArabic />);
+    await act(async () => { buttonNamed(view, 'تكرار: دولي')?.click(); });
+    expect((view.querySelector('input[name="currency"]') as HTMLInputElement).value).toBe('SDG');
+    expect((view.querySelector('input[name="price"]') as HTMLInputElement).value).toBe('');
   });
 
   it('does not offer edit or the toggle on another branch\'s or organization packages to a non-owner', async () => {

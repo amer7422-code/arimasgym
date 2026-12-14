@@ -1771,7 +1771,8 @@ test('subscription plans workspace manages plan prices while administration mana
     }
     if (request.method() === 'PATCH' && url.pathname === '/plans/plan-1') {
       plan = { ...plan, ...body };
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(plan) });
+      // Like the server, the PATCH response is the plan view with no branch context.
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ...plan, priceAtBranch: null }) });
     }
     if (request.method() === 'POST' && url.pathname === '/plans') return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ ...plan, id: 'plan-2', name: body.name }) });
     return route.fulfill({ status: 404, body: '' });
@@ -1812,6 +1813,10 @@ test('subscription plans workspace manages plan prices while administration mana
   await branchPrices.getByLabel('شهري — الخرطوم').fill('');
   await branchPrices.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'DELETE' && item.path === '/plans/plan-1/branch-prices/branch-1')).toBe(true);
+  // The 204 response is a success: the notice shows and no error appears.
+  await expect(page.getByText('أزيل السعر الخاص')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
+  await expect(branchPrices.getByLabel('شهري — الخرطوم')).toHaveValue('');
 
   await page.locator('input[name="name"]').fill('شهري بلس');
   await page.locator('input[name="price"]').fill('1300.00');

@@ -336,6 +336,8 @@ function DashboardShell() {
   const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarKeyboardFocused;
   const sidebarCollapsed = !sidebarExpanded;
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
+  // Counts navigation clicks, so a page can return to its list when its own menu item is clicked again.
+  const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
   const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, finance: true, insights: true, system: true });
@@ -534,6 +536,7 @@ function DashboardShell() {
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
     setActiveSection(section);
+    setNavigationRequest((count) => count + 1);
     const nextHash = DASHBOARD_SECTION_HASHES[section];
     if (window.location.hash !== nextHash) window.location.hash = nextHash;
     setMobileNavigationOpen(false);
@@ -656,7 +659,7 @@ function DashboardShell() {
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingPlans ? (
-            <PackagesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onCreateDone={() => navigate('plans')} startInCreate={activeSection === 'packageCreate'} />
+            <PackagesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} navigationRequest={navigationRequest} onCreateDone={() => navigate('plans')} startInCreate={activeSection === 'packageCreate'} />
           ) : showingLeads ? (
             <LeadsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingCash ? (

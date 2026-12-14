@@ -6,7 +6,7 @@ import Modal from '../../shared/ui/Modal';
 import PackageForm, { type PackageFormMode } from './PackageForm';
 import { averagePrice, packagesApi, priceListHtml, type Package, type PackageAccess } from './packagesApi';
 
-type Props = { isArabic: boolean; startInCreate?: boolean; onCreateDone?: () => void };
+type Props = { isArabic: boolean; startInCreate?: boolean; navigationRequest?: number; onCreateDone?: () => void };
 type View = { kind: 'list' } | PackageFormMode;
 type StatusFilter = 'all' | 'active' | 'inactive';
 type OwnershipFilter = 'all' | 'branch' | 'organization';
@@ -14,8 +14,9 @@ type OwnershipFilter = 'all' | 'branch' | 'organization';
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 
 // «الباقات»: the subscription plans under their new name, as a Bento workspace. Same API and permission
-// (plan.manage); the server checks every change.
-export default function PackagesPage({ isArabic, startInCreate = false, onCreateDone }: Props) {
+// (plan.manage). The server checks plan.manage; the branch-ownership check for edits is a separate
+// backend change (see PKG-01 doc). Hiding a button here is not authorization.
+export default function PackagesPage({ isArabic, startInCreate = false, navigationRequest = 0, onCreateDone }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const branch = auth.branches.find((item) => item.id === branchId);
@@ -51,7 +52,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, onCreate
     activeCount: isArabic ? 'الباقات النشطة' : 'Active',
     inactiveCount: isArabic ? 'الباقات غير النشطة' : 'Inactive',
     average: isArabic ? 'متوسط سعر الباقات' : 'Average price',
-    averageHelp: isArabic ? 'بسعر البيع في الفرع الحالي' : 'At the current branch sale price',
+    averageHelp: isArabic ? 'بسعر البيع في الفرع الحالي، للباقات النشطة وغير النشطة' : 'At the current branch sale price, active and inactive packages',
     searchLabel: isArabic ? 'بحث بالاسم أو السعر' : 'Search by name or price',
     status: isArabic ? 'الحالة' : 'Status',
     all: isArabic ? 'الكل' : 'All',
@@ -117,10 +118,11 @@ export default function PackagesPage({ isArabic, startInCreate = false, onCreate
     return () => { requestVersion.current += 1; };
   }, [branchId, load]);
 
-  // «إضافة باقة» in the navigation opens the form even when the page is already showing.
+  // Every click on «إضافة باقة» opens the form and every click on «قائمة الباقات» returns to the list,
+  // even when the page is already showing.
   useEffect(() => {
-    if (startInCreate) setView({ kind: 'create' });
-  }, [startInCreate]);
+    setView(startInCreate ? { kind: 'create' } : { kind: 'list' });
+  }, [startInCreate, navigationRequest]);
 
   const canEdit = (pkg: Package) => auth.isOwner || pkg.branchId === branchId;
 
@@ -130,7 +132,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, onCreate
     setNotice(null);
     try {
       const updated = await packagesApi.update(pkg.id, { isActive: !pkg.isActive });
-      setPackages((list) => list.map((item) => (item.id === pkg.id ? { ...item, ...updated } : item)));
+      // The PATCH response has no branch context (priceAtBranch is null), so only the status is taken from it.
+      setPackages((list) => list.map((item) => (item.id === pkg.id ? { ...item, isActive: updated.isActive } : item)));
       setNotice(updated.isActive ? t.activated : t.deactivated);
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.'));
@@ -157,6 +160,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, onCreate
       setError(t.printBlocked);
       return;
     }
+    popup.opener = null;
     popup.document.write(priceListHtml({
       title: t.priceListTitle, branchName: branch?.name ?? '', isArabic, rows, headers: t.printHeaders,
       printedAt: new Date().toLocaleString(isArabic ? 'ar' : 'en'),
@@ -193,7 +197,12 @@ export default function PackagesPage({ isArabic, startInCreate = false, onCreate
         isArabic={isArabic}
         key={view.kind === 'edit' ? view.pkg.id : view.from?.id ?? 'new'}
         mode={view}
-        onCancel={() => { setView({ kind: 'list' }); onCreateDone?.(); }}
+        onCancel={() => {
+          // Branch prices are saved immediately in the edit view, so reload even after a cancel.
+          setView({ kind: 'list' });
+          onCreateDone?.();
+          void load();
+        }}
         onSaved={(message) => {
           setView({ kind: 'list' });
           setNotice(message);

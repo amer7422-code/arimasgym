@@ -42,8 +42,9 @@ export const packagesApi = {
   update: (id: string, body: PackageUpdate) => apiRequest<Package>(`/plans/${q(id)}`, { method: 'PATCH', body }),
   setBranchPrice: (id: string, branchId: string, price: string) =>
     apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'PUT', body: { price } }),
+  // 204 No Content: the caller updates its own list.
   removeBranchPrice: (id: string, branchId: string) =>
-    apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'DELETE' }),
+    apiRequest<void>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'DELETE' }),
 };
 
 export const DURATION_CHIPS = [30, 90, 180, 365] as const;

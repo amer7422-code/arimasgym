@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { ArrowRight, CalendarDays, Info, LoaderCircle, Save, SlidersHorizontal, Tags, Wallet } from 'lucide-react';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -14,7 +14,8 @@ type Props = {
   onCancel: () => void;
 };
 
-const MONEY = '^\\d+(\\.\\d{1,2})?$';
+// Same limit as the server's MONEY_PATTERN: up to 10 integer digits and 2 decimals, ASCII digits.
+const MONEY = '^\\d{1,10}(\\.\\d{1,2})?$';
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 
 function Card({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
@@ -88,11 +89,20 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     copySuffix: isArabic ? ' - نسخة' : ' - copy',
     selectBranch: isArabic ? 'اختر فرعًا واحدًا على الأقل.' : 'Select at least one allowed branch.',
     failed: isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.',
+    invalidPrice: isArabic
+      ? 'أدخل السعر بأرقام إنجليزية حتى 10 خانات ورقمين بعد الفاصلة، مثل 1500.00.'
+      : 'Enter the price in digits, up to 10 digits and 2 decimals, for example 1500.00.',
   };
 
   const [name, setName] = useState(editing?.name ?? (from ? `${from.name}${t.copySuffix}`.slice(0, 100) : ''));
-  const [price, setPrice] = useState(editing?.price ?? from?.price ?? '');
-  const [currency, setCurrency] = useState(from?.currency ?? branch?.currency ?? 'SDG');
+  // A non-owner's duplicate belongs to their branch, so it is priced in the branch currency: take the
+  // branch sale price when its currency matches, otherwise leave the price for the user to enter.
+  const branchOwnedCopy = Boolean(from) && !auth.isOwner;
+  const copyPrice = branchOwnedCopy
+    ? (from?.priceAtBranch && from.priceAtBranch.currency === branch?.currency ? from.priceAtBranch.price : '')
+    : from?.price;
+  const [price, setPrice] = useState(editing?.price ?? copyPrice ?? '');
+  const [currency, setCurrency] = useState((branchOwnedCopy ? branch?.currency : from?.currency) ?? branch?.currency ?? 'SDG');
   const [duration, setDuration] = useState(String(from?.durationDays ?? 30));
   const [sessions, setSessions] = useState(from?.sessions ? String(from.sessions) : '');
   const [freeze, setFreeze] = useState(String(editing?.maxFreezeDays ?? from?.maxFreezeDays ?? 30));
@@ -105,6 +115,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [notice, setNotice] = useState<string | null>(null);
   const [branchPrices, setBranchPrices] = useState(editing?.branchPrices ?? []);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
+  const heading = useRef<HTMLHeadingElement>(null);
 
   const accessLabel = (value: PackageAccess) => ({ HOME_BRANCH: t.accessHome, SELECTED_BRANCHES: t.accessSelected, ALL_BRANCHES: t.accessAll })[value];
 
@@ -145,17 +156,27 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     if (!editing) return;
     const key = target.id;
     const value = (priceDrafts[key] ?? branchPrices.find((item) => item.branchId === key)?.price ?? '').trim();
-    setBusy(true);
     setError(null);
     setNotice(null);
+    if (value && !new RegExp(MONEY).test(value)) {
+      setError(t.invalidPrice);
+      return;
+    }
+    setBusy(true);
     try {
       if (value) {
         const result = await packagesApi.setBranchPrice(editing.id, key, value);
         setBranchPrices(result.branchPrices);
         setNotice(t.branchPriceSaved);
       } else if (branchPrices.some((item) => item.branchId === key)) {
-        const result = await packagesApi.removeBranchPrice(editing.id, key);
-        setBranchPrices(result.branchPrices);
+        // The server answers 204 with no body; drop the override locally once it succeeds.
+        await packagesApi.removeBranchPrice(editing.id, key);
+        setBranchPrices((items) => items.filter((item) => item.branchId !== key));
+        setPriceDrafts((drafts) => {
+          const next = { ...drafts };
+          delete next[key];
+          return next;
+        });
         setNotice(t.branchPriceRemoved);
       }
     } catch (cause) {
@@ -167,12 +188,15 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
 
   const title = editing ? t.editTitle : from ? t.duplicateTitle : t.createTitle;
 
+  // Move focus to the form heading when the form opens, so screen readers announce the change of view.
+  useEffect(() => { heading.current?.focus(); }, []);
+
   return (
-    <div className="grid gap-5">
+    <div className="grid gap-5" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="min-w-0">
           <p className="flex items-center gap-2 text-sm font-semibold text-slate-500"><Tags aria-hidden="true" className="h-4 w-4" />{isArabic ? 'الباقات' : 'Packages'}</p>
-          <h1 className="mt-1 text-2xl font-black text-slate-950">{title}</h1>
+          <h1 className="mt-1 text-2xl font-black text-slate-950 focus:outline-none" ref={heading} tabIndex={-1}>{title}</h1>
           {editing && <p className="mt-1 text-sm text-slate-500">{editing.name}</p>}
         </div>
         <button className={SECONDARY_BUTTON} onClick={onCancel} type="button"><ArrowRight aria-hidden="true" className="h-4 w-4 ltr:rotate-180" />{t.back}</button>
@@ -302,6 +326,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
                 dir="ltr"
                 inputMode="decimal"
                 onChange={(event) => setPriceDrafts((drafts) => ({ ...drafts, [target.id]: event.target.value }))}
+                pattern={MONEY}
                 placeholder={editing.currency === target.currency ? editing.price : ''}
                 value={priceDrafts[target.id] ?? branchPrices.find((item) => item.branchId === target.id)?.price ?? ''}
               />

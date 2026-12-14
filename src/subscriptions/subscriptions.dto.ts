@@ -22,6 +22,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class CreatePlanDto {
   @IsOptional() @IsUUID() branchId?: string | null;
+  @IsOptional() @IsUUID() typeId?: string | null;
+  @IsOptional() @IsBoolean() showInApp?: boolean;
   @IsString() @Length(2, 100) name!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(3660) durationDays!: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) sessions?: number | null;
@@ -37,6 +39,8 @@ export class UpdatePlanDto {
   @IsOptional() @IsString() @Length(2, 100) name?: string;
   @IsOptional() @Matches(MONEY_PATTERN) price?: string;
   @IsOptional() @IsBoolean() isActive?: boolean;
+  @IsOptional() @IsUUID() typeId?: string | null;
+  @IsOptional() @IsBoolean() showInApp?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
 }
 

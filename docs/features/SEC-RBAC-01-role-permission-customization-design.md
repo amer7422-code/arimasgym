@@ -16,6 +16,7 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 | R2 | Per branch? | **Yes**: a role's permissions can differ per branch |
 | R3 | Permissions reserved for the OWNER? | **No: every permission can be granted** |
 | R4 | Finer permissions for new features? | **Yes, one permission per action**, with defaults equal to today's behaviour |
+| S1 | OWNER lock-out protection (§3) | **Approved (2026-12-14):** the OWNER role always holds every permission |
 
 ## 2. Verified baseline
 
@@ -29,7 +30,7 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 1. **Privilege escalation.** Whoever holds the new `role.manage` permission can grant their own role any permission, including `branch.manage`, `staff.manage` and the ability to assign OWNER. Granting `role.manage` is in effect granting control of the system.
 2. **Owner lock-out.** If the OWNER role itself could lose `role.manage` or `staff.manage`, a wrong change could leave nobody able to undo it except by editing the database.
 
-**Recommendation (owner to accept or reject; it does not reserve any permission):** the **OWNER role always holds every permission**, so it cannot be locked out; every other role can be given anything. Called **S1** below.
+**S1, approved by the owner on 2026-12-14 (it does not reserve any permission):** the **OWNER role always holds every permission**, so it cannot be locked out; every other role can be given anything. Called **S1** below.
 
 **Further controls proposed, none of which restricts what can be granted:**
 - every change is audited with before and after values;
@@ -113,6 +114,15 @@ effective(R, B, p) =
 - Granting a dangerous permission (§3) asks for a typed confirmation.
 - The menu and buttons already follow the permissions from `/auth/me` per branch; they reflect changes on the next load.
 
+**Reference screens from the owner (2026-12-14, illustration only).** Two screenshots of another system's roles pages. Patterns taken from them, in the project's own font and colours (no colours added):
+- a roles list as cards: role name, number of granted permissions, and a «النظام» or «مخصص» badge;
+- an edit page with the role details on the side and the permissions in collapsible groups, each with a granted / total count (for example 11 / 11) and a switch to grant or clear the whole group;
+- each permission as a card: Arabic name, English name, one-line description, and a switch;
+- search within the permissions, «اختيار الكل» and «إلغاء تحديد الكل», and a running count of granted permissions;
+- «ابدأ من» another role (copy its settings) and «قارن بدور موجود» (show the differences).
+
+Not taken: the platform markers (dashboard or staff app), since this system has one dashboard. The create, clone and delete role actions in the screenshots are custom roles, which R1 excludes; see §10.
+
 ## 8. Finer permissions for new features (R4)
 
 Defaults equal today's behaviour. They are added with the feature that needs them, not all at once:
@@ -135,10 +145,12 @@ PKG-02 phase 4 (which roles may see and sell a given package) stays separate: it
 
 | PR | Content | Approval |
 |---|---|---|
-| 1 | Settings tables, resolution in the guard and scope, API, audit, tests; no screen | Owner approval of R1–R4 and S1, migration approval, security review, Neon backup before merge |
+| 1 | Settings tables, resolution in the guard and scope, API, audit, tests; no screen | R1–R4 and S1 decided; R5 open; migration approval, security review, Neon backup before merge |
 | 2 | «الأدوار والصلاحيات» screen | Review |
 | 3+ | Finer permissions added with each feature (§8) | With each feature |
 
 ## 10. Open decision
 
-**S1:** the OWNER role always keeps every permission (lock-out protection). Recommended.
+**S1** is decided (approved, §1).
+
+**R5, custom roles (open).** The owner's reference screens show creating, cloning and deleting roles. R1 limits this design to the six existing roles. Custom roles would add a roles table, a role reference on staff assignments in place of the `StaffRole` enum, and rules for deleting a role that is still assigned. The owner decides whether custom roles are in scope; until then this design keeps R1.

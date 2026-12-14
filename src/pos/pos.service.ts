@@ -194,6 +194,17 @@ export class PosService {
       const already = await tx.posSale.findUnique({ where: attempt, select: { id: true } });
       if (already) return { id: already.id, replayed: true };
 
+      let recoveryOrder: { id: string; claimToken: string | null; claimedById: string | null } | null = null;
+      if (dto.heldOrderId || dto.heldOrderClaimToken) {
+        if (!dto.heldOrderId || !dto.heldOrderClaimToken) throw new BadRequestException('Both heldOrderId and heldOrderClaimToken are required');
+        await this.lockHeldOrder(tx, dto.heldOrderId);
+        const candidate = await tx.posHeldOrder.findFirst({ where: { id: dto.heldOrderId, branchId: dto.branchId } });
+        if (!candidate || !candidate.consumedAt || candidate.finalizedAt || candidate.claimToken !== dto.heldOrderClaimToken || candidate.claimedById !== staff.userId) {
+          throw new ConflictException('This recovered cart is no longer available; reload held orders');
+        }
+        recoveryOrder = { id: candidate.id, claimToken: candidate.claimToken, claimedById: candidate.claimedById };
+      }
+
       const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
@@ -279,6 +290,13 @@ export class PosService {
         branchId: branch.id, currency: branch.currency,
         payload: { saleId: id, invoiceId: invoice.id, paymentId: payment.id, memberId: member?.id ?? null, branchId: branch.id, total: fmt(totals.total), currency: branch.currency },
       });
+      // Finalize the recovered cart in the same transaction as the sale, so a second device cannot restore it.
+      if (recoveryOrder) {
+        await tx.posHeldOrder.update({
+          where: { id: recoveryOrder.id },
+          data: { finalizedAt: new Date(), finalizedStatus: 'SOLD', finalizedById: staff.userId },
+        });
+      }
       return { id, replayed: false };
     }, SALE_TX);
   }
@@ -343,9 +361,10 @@ export class PosService {
     const retentionCutoff = new Date(Date.now() - HELD_ORDER_TOMBSTONE_RETENTION_MS);
     await this.prisma.posHeldOrder.deleteMany({ where: { branchId, consumedAt: { lt: retentionCutoff } } });
     const rows = await this.prisma.posHeldOrder.findMany({
-      where: { branchId, consumedAt: null },
+      // Confirmed carts remain visible as recovery candidates until a sale or explicit discard finalizes them.
+      where: { branchId, finalizedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: MAX_HELD_ORDERS_PER_BRANCH,
+      take: MAX_HELD_ORDERS_PER_BRANCH * 2,
     });
     const names = await this.userNames(rows.map((row) => row.heldById));
     return { orders: rows.map((row) => this.heldOrderResponse(row, names.get(row.heldById) ?? null)) };
@@ -430,10 +449,7 @@ export class PosService {
       await this.lockHeldOrder(tx, id);
       const existing = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
       if (!existing) throw new NotFoundException('Held order not found');
-      if (existing.consumedAt) {
-        if (existing.claimToken === claimToken && existing.claimedById === staff.userId) return existing;
-        throw new ConflictException('This held order has already been consumed');
-      }
+      if (existing.finalizedAt) throw new ConflictException('This held order has already been sold or discarded');
       const now = new Date();
       if (existing.claimToken === claimToken && existing.claimedById === staff.userId) {
         return tx.posHeldOrder.update({
@@ -468,24 +484,33 @@ export class PosService {
       await this.lockHeldOrder(tx, id);
       const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
       if (!row) throw new NotFoundException('Held order not found');
-      if (row.consumedAt && row.claimToken === claimToken && row.claimedById === staff.userId) return;
-      if (row.consumedAt || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
+      if (row.finalizedAt || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
         throw new ConflictException('This held-order claim is no longer valid');
       }
-      await tx.posHeldOrder.update({
-        where: { id },
-        data: { consumedAt: new Date() },
-      });
+      if (!row.consumedAt) {
+        await tx.posHeldOrder.update({ where: { id }, data: { consumedAt: new Date() } });
+      }
     }, SALE_TX);
     return { confirmed: true };
   }
 
-  async deleteHeldOrder(staff: StaffContext, id: string, branchId: string): Promise<void> {
+  async deleteHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken?: string): Promise<void> {
     assertBranch(staff, branchId);
     await this.prisma.$transaction(async (tx) => {
       await this.lockHeldOrder(tx, id);
       const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
-      if (!row || row.consumedAt) throw new NotFoundException('Held order not found');
+      if (!row) throw new NotFoundException('Held order not found');
+      if (row.finalizedAt) {
+        if (row.finalizedStatus === 'DISCARDED' && row.finalizedById === staff.userId && row.claimToken === claimToken) return;
+        throw new ConflictException('This held order has already been finalized');
+      }
+      if (row.consumedAt) {
+        if (!claimToken || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
+          throw new ConflictException('A valid recovery claim is required to discard this cart');
+        }
+        await tx.posHeldOrder.update({ where: { id }, data: { finalizedAt: new Date(), finalizedStatus: 'DISCARDED', finalizedById: staff.userId } });
+        return;
+      }
       if (row.claimToken && row.claimExpiresAt && row.claimExpiresAt > new Date()) {
         throw new ConflictException('This held order is being resumed on another device');
       }

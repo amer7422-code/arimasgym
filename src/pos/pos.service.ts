@@ -34,7 +34,7 @@ const saleInclude = {
 type SaleRow = Prisma.PosSaleGetPayload<{ include: typeof saleInclude }>;
 type HeldOrderPayload = {
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number; fullName: string; phone: string } | null;
+  member: { id: string; memberNo: number; fullName: string } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
   reference: string;
@@ -382,11 +382,11 @@ export class PosService {
       if (dto.memberId) {
         const found = await tx.member.findUnique({
           where: { id: dto.memberId },
-          select: { id: true, memberNo: true, fullName: true, phone: true, homeBranchId: true, status: true },
+          select: { id: true, memberNo: true, fullName: true, homeBranchId: true, status: true },
         });
         if (!found || !canAccessBranch(staff, found.homeBranchId)) throw new NotFoundException('Member not found');
         if (found.status === 'BLOCKED') throw new ConflictException('This member is blocked');
-        member = { id: found.id, memberNo: found.memberNo, fullName: found.fullName, phone: found.phone };
+        member = { id: found.id, memberNo: found.memberNo, fullName: found.fullName };
       }
 
       const payload: HeldOrderPayload = {

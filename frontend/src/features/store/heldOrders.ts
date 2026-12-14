@@ -9,7 +9,7 @@ export type HeldOrder = {
   heldAt: string;
   heldBy: { id: string; name: string | null };
   lines: HeldLine[];
-  member: MemberOption | null;
+  member: Pick<MemberOption, 'id' | 'memberNo' | 'fullName'> | null;
   discount: { type: DiscountType; value: string } | null;
   method: PaymentMethod;
   reference: string;

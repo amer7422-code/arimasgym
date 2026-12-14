@@ -519,12 +519,13 @@ export class PosService {
   }
 
   private heldOrderResponse(
-    row: { id: string; branchId: string; heldById: string; createdAt: Date; payload: Prisma.JsonValue },
+    row: { id: string; branchId: string; heldById: string; createdAt: Date; consumedAt: Date | null; finalizedAt: Date | null; payload: Prisma.JsonValue },
     heldByName: string | null,
   ): PosHeldOrderResponse {
     const payload = row.payload as unknown as HeldOrderPayload;
     return {
       id: row.id,
+      recoveryAvailable: Boolean(row.consumedAt && !row.finalizedAt),
       branchId: row.branchId,
       heldAt: row.createdAt.toISOString(),
       heldBy: { id: row.heldById, name: heldByName },

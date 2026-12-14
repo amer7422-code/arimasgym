@@ -124,6 +124,7 @@ beforeEach(() => {
       const token = options.body?.claimToken;
       if (!token || (heldClaims.get(id) !== token && consumedClaims.get(id) !== token)) throw new ApiError('conflict', 409);
       consumedClaims.set(id, token);
+      heldOrders = heldOrders.map((item) => item.id === id ? { ...item, recoveryAvailable: true } : item);
       if (heldConfirmFailure) { heldConfirmFailure = false; throw new Error('response lost after server commit'); }
       return { confirmed: true };
     }

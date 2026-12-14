@@ -23,19 +23,19 @@ import { STOCK_BADGE, stockLabel } from './StockPanel';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void };
 type CartLine = { product: ProductListItem; quantity: string };
-type PendingSale = { branchId: string; fingerprint: string; key: string; body: SaleInput };
+type PendingSale = { branchId: string; cashierId: string; fingerprint: string; key: string; body: SaleInput };
 
-function pendingSaleStorageKey(branchId: string): string {
-  return `arimas.pos.pending-sale:${branchId}`;
+function pendingSaleStorageKey(branchId: string, cashierId: string): string {
+  return `arimas.pos.pending-sale:${branchId}:${cashierId}`;
 }
 
-function readPendingSale(branchId: string | null): PendingSale | null {
-  if (!branchId) return null;
+function readPendingSale(branchId: string | null, cashierId: string | null): PendingSale | null {
+  if (!branchId || !cashierId) return null;
   try {
-    const raw = localStorage.getItem(pendingSaleStorageKey(branchId));
+    const raw = localStorage.getItem(pendingSaleStorageKey(branchId, cashierId));
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<PendingSale>;
-    if (value.branchId !== branchId || typeof value.key !== 'string' || !value.key ||
+    if (value.branchId !== branchId || value.cashierId !== cashierId || typeof value.key !== 'string' || !value.key ||
         typeof value.fingerprint !== 'string' || !value.body || value.body.branchId !== branchId ||
         value.fingerprint !== JSON.stringify(value.body)) return null;
     return value as PendingSale;
@@ -56,6 +56,7 @@ function addQuantity(current: string, step: number): string {
 export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const cashierId = auth.user?.id ?? null;
   const branch = auth.branches.find((item) => item.id === branchId);
   const can = {
     discount: auth.hasPermission('pos.discount'),
@@ -64,7 +65,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   };
   const requestVersion = useRef(0);
   const memberVersion = useRef(0);
-  const [pendingSale, setPendingSale] = useState<PendingSale | null>(() => readPendingSale(branchId));
+  const [pendingSale, setPendingSale] = useState<PendingSale | null>(() => readPendingSale(branchId, cashierId));
   const pendingSaleRef = useRef<PendingSale | null>(pendingSale);
 
   const [products, setProducts] = useState<ProductListItem[]>([]);
@@ -167,10 +168,10 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }, [appliedSearch, branchId, categoryId, isArabic]);
 
   useEffect(() => {
-    const stored = readPendingSale(branchId);
+    const stored = readPendingSale(branchId, cashierId);
     pendingSaleRef.current = stored;
     setPendingSale(stored);
-  }, [branchId]);
+  }, [branchId, cashierId]);
 
   useEffect(() => {
     void load();
@@ -256,9 +257,9 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n && !busy && !pendingSale;
 
   function discardPendingSale() {
-    if (!branchId || !pendingSaleRef.current || !window.confirm(t.discardConfirm)) return;
+    if (!branchId || !cashierId || !pendingSaleRef.current || !window.confirm(t.discardConfirm)) return;
     try {
-      localStorage.removeItem(pendingSaleStorageKey(branchId));
+      localStorage.removeItem(pendingSaleStorageKey(branchId, cashierId));
     } catch {
       setError(t.storageFailed);
       return;
@@ -269,7 +270,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }
 
   async function completeSale() {
-    if (!branchId || (!ready && !pendingSaleRef.current)) return;
+    if (!branchId || !cashierId || (!ready && !pendingSaleRef.current)) return;
     let pending = pendingSaleRef.current;
     if (!pending) {
       const body: SaleInput = {
@@ -281,10 +282,10 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
         ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
       };
       const fingerprint = JSON.stringify(body);
-      pending = { branchId, body, fingerprint, key: newIdempotencyKey() };
+      pending = { branchId, cashierId, body, fingerprint, key: newIdempotencyKey() };
       // Persist the exact payload and key before sending: a reload or lost response must retry the same intent.
       try {
-        localStorage.setItem(pendingSaleStorageKey(branchId), JSON.stringify(pending));
+        localStorage.setItem(pendingSaleStorageKey(branchId, cashierId), JSON.stringify(pending));
       } catch {
         setError(t.storageFailed);
         return;

@@ -35,9 +35,36 @@ async function setup(page, permissions, sales) {
   await page.route('**/catalog/categories?**', (route) => json(route, []));
   await page.route('**/catalog/products?**', (route) => json(route, { items: [water], total: 1, page: 1, pageSize: 50 }));
   const heldOrders = [];
+  const heldRecords = new Map();
+  const heldClaims = new Map();
+  const consumedClaims = new Map();
   await page.route('**/pos/held-orders**', async (route) => {
     const url = new URL(route.request().url());
     if (route.request().method() === 'GET') return json(route, { orders: heldOrders });
+    if (route.request().method() === 'POST' && url.pathname.endsWith('/claim')) {
+      const body = route.request().postDataJSON();
+      const id = url.pathname.split('/').at(-2);
+      const order = heldRecords.get(id);
+      const owner = heldClaims.get(id);
+      const consumed = consumedClaims.get(id);
+      if (!order) return json(route, { message: 'not found' }, 404);
+      if ((owner && owner !== body.claimToken && !consumed) || (consumed && consumed !== body.claimToken)) {
+        return json(route, { message: 'conflict' }, 409);
+      }
+      heldClaims.set(id, body.claimToken);
+      return json(route, { ...order, claimExpiresAt: '2026-12-14T10:02:00.000Z' });
+    }
+    if (route.request().method() === 'POST' && url.pathname.endsWith('/confirm')) {
+      const body = route.request().postDataJSON();
+      const id = url.pathname.split('/').at(-2);
+      if (heldClaims.get(id) !== body.claimToken && consumedClaims.get(id) !== body.claimToken) {
+        return json(route, { message: 'conflict' }, 409);
+      }
+      consumedClaims.set(id, body.claimToken);
+      const index = heldOrders.findIndex((order) => order.id === id);
+      if (index >= 0) heldOrders.splice(index, 1);
+      return json(route, { confirmed: true });
+    }
     if (route.request().method() === 'POST') {
       const body = route.request().postDataJSON();
       const order = {
@@ -47,10 +74,12 @@ async function setup(page, permissions, sales) {
         member: null, discount: body.discount ?? null, method: body.method, reference: body.reference ?? '',
       };
       heldOrders.unshift(order);
+      heldRecords.set(order.id, order);
       return json(route, order, 201);
     }
     if (route.request().method() === 'DELETE') {
       const id = url.pathname.split('/').pop();
+      if (heldClaims.has(id) && !consumedClaims.has(id)) return json(route, { message: 'claimed' }, 409);
       const index = heldOrders.findIndex((order) => order.id === id);
       if (index >= 0) heldOrders.splice(index, 1);
       return json(route, { deleted: true });

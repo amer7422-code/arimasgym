@@ -64,7 +64,7 @@ export interface PosHeldOrderResponse {
   heldAt: string;
   heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number; fullName: string; phone: string } | null;
+  member: { id: string; memberNo: number; fullName: string } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: PaymentMethod;
   reference: string;

@@ -16,7 +16,10 @@
 - guest passes (stored now, used when the guest feature exists);
 - per-package statistics.
 
-**Added features requested:**
+**Added features requested (second message, 2026-12-14 21:08: «ضيف مميزات الخدمة»):**
+- package highlights, and services included in a package with balances the desk can redeem.
+
+**Added features requested (first message):**
 - a sale window and limited seats;
 - allowed entry hours;
 - upgrade and renewal;
@@ -28,7 +31,7 @@
 
 **Out of scope:**
 - dark mode (later, for the whole system);
-- bundled services, trainers and bookings (need the Classes & Training domain);
+- trainers, bookings and session scheduling (Classes & Training domain). Included services and their balances are now designed in §4.4 and §5.8 as the first slice of that domain;
 - online purchase (needs online payment).
 
 ## 2. Verified baseline (main @ 4bd4a1a)
@@ -114,6 +117,41 @@ All new columns default to today's behaviour: null or false means "no restrictio
 - **Existing subscriptions** get null (or 1 for the freeze minimum), so they keep today's unrestricted behaviour.
 - **Editing a package later** never changes a subscription already sold, as the PKG-01 notice says.
 
+### 4.4 Package highlights and included services
+
+Master specification Part 13 (Training and Services) places the service catalog in a Training & Services domain: a service use connects member, branch, entitlement and, later, trainer, schedule and attendance. This design adds only the first slice of that domain, inside its own module (`src/services`), so bookings and trainers can attach to it later. Packages refer to services; they do not own them.
+
+**Package highlights (display only).** New column `plans.highlights`, `varchar(80)[]`, at most 10 lines, default empty (for example «ساونا», «خزانة خاصة»).
+- Shown on the package card, the preview, the printed price list and the members app.
+- No rule or balance is attached to a highlight.
+
+**Service catalog.** New table `services`:
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | primary key |
+| `name` | varchar(80) | unique, case-insensitive |
+| `duration_minutes` | smallint null | for later scheduling |
+| `is_active` | bool | default true |
+| `created_at`, `updated_at` | timestamptz | |
+
+Organization-wide, managed by the OWNER (D7). Not a store product: it has no price, stock or sale of its own in this slice.
+
+**Inclusions.** New table `plan_service_inclusions`:
+- columns: `plan_id`, `service_id`, `quantity` smallint (1–999);
+- primary key (`plan_id`, `service_id`), foreign keys with RESTRICT.
+
+**Balances, snapshotted at sale.** New table `subscription_service_balances`:
+- columns: `subscription_id`, `service_id`, `total` smallint, `used` smallint default 0;
+- primary key (`subscription_id`, `service_id`);
+- CHECK `0 <= used <= total`.
+- Editing a package's inclusions never changes balances already sold.
+
+**Uses, append-only.** New table `service_uses`:
+- columns: `id`, `subscription_id`, `service_id`, `branch_id`, `used_at`, `recorded_by_id`, `note`, `idempotency_key`, `reversed_at`, `reversed_by_id`, `reversal_reason`;
+- unique (`recorded_by_id`, `idempotency_key`);
+- a trigger allows only the one-time reversal update and forbids delete.
+
 **Rollback:** drop the new columns and the table. No data is rewritten.
 
 **Backfill:** none.
@@ -166,6 +204,25 @@ The members app lists only packages that are active, not archived, `show_in_app`
 
 Header numbers: archived, in app.
 
+### 5.6a Using an included service
+
+`POST /subscriptions/{id}/service-uses` (`{ serviceId, branchId, note? }`, Idempotency-Key, new permission `service.redeem`, D9). In one transaction:
+1. The subscription is usable at that branch on that day (D8), using its access rules.
+2. The balance is decremented with a conditional update (`used < total`). Two desk clicks on the last unit cannot both succeed; a PostgreSQL concurrency test proves it.
+3. The use is recorded, with the idempotency key stored in the same transaction, as for point-of-sale sales.
+4. It is audited: `SERVICE_USED`.
+
+**Reversal:** `POST /service-uses/{id}/reverse` (`{ reason }`), `service.reverse` (BRANCH_MANAGER, OWNER). Allowed once. It gives the unit back and is audited.
+
+**Where staff see balances:**
+- the member profile and the check-in result: «InBody: 1 من 2 متبقٍ»;
+- a «تسجيل استخدام» action with the service list;
+- the use history.
+
+**No money moves.** Included services are part of the package price. Selling extra service sessions on their own is a later point-of-sale step and goes through the existing invoice path.
+
+**After cancellation or upgrade:** unused units lapse; they have no cash value (D10).
+
 ### 5.6 Renewal
 
 Renewal already works through `POST /subscriptions`. Additions:
@@ -198,6 +255,9 @@ The proration basis and rounding are owner decisions (D6), and the implementatio
 | Package types | OWNER |
 | Archive | OWNER or the package's own branch manager with `plan.manage` |
 | Statistics | `plan.manage`, branch-scoped |
+| Service catalog | OWNER (D7) |
+| Record a service use | new `service.redeem`: OWNER, BRANCH_MANAGER, RECEPTIONIST (D9). Permission change, owner approval |
+| Reverse a use | new `service.reverse`: OWNER, BRANCH_MANAGER |
 
 Sale rules apply to every seller. A manual override is not offered in this phase.
 
@@ -208,6 +268,7 @@ Sale rules apply to every seller. A manual override is not offered in this phase
 | 2a | Migration (all columns above), types, archive, show in app, statistics endpoint, package form fields and cards | Migration approval + Neon backup before merge |
 | 2b | Sale rules: window, seats with a row lock, gender, age, first subscription; package picker reasons | Sale-rule review |
 | 2c | Check-in days and hours, freeze minimum | Access-rule review |
+| 2d | Highlights, service catalog, inclusions, balances at sale, use and reversal, balances on profile and check-in | Migration + permissions approval |
 | 3 | Manual discount cap and promotions | Money |
 | 3b | Upgrade | Money |
 | 4 | Per-package roles | Authorization |
@@ -224,3 +285,7 @@ Sale rules apply to every seller. A manual override is not offered in this phase
 | D4 | "First subscription only" | **No previous non-cancelled subscription**, at any branch, ever |
 | D5 | Entry hours crossing midnight | **Supported** (§5.2) |
 | D6 | Upgrade credit | **Remaining days** (remaining sessions for session packages), cents rounded down. The member pays the difference. No upgrade of a frozen subscription; no downgrade or refund |
+| D7 | Who manages the service catalog? | Proposed: **OWNER**, organization-wide |
+| D8 | When can an included service be used? | Proposed: only while the subscription is **active and not frozen**, inside its dates and access branches; balances end with the subscription |
+| D9 | Who records a use, and who reverses it? | Proposed: **reception, branch manager and owner** record; **manager and owner** reverse, with a reason |
+| D10 | Unused units after cancellation or upgrade | Proposed: **they lapse**, no cash value and not carried over |

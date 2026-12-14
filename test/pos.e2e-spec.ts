@@ -481,6 +481,7 @@ describe('point of sale (e2e)', () => {
       await as(tok.manager).post(`/pos/held-orders/${id}/confirm`, {
         branchId: ids.a, claimToken: nextToken,
       }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${nextToken}`).expect(200);
     });
 
     it('allows only one device to consume a shared held order', async () => {

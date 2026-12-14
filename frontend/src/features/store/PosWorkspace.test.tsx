@@ -41,7 +41,7 @@ let container: HTMLDivElement | undefined;
 let current: Record<string, typeof water | null> = {};
 let productFailure: Error | null = null;
 type MockHeldOrder = {
-  id: string; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
+  id: string; recoveryAvailable?: boolean; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
   member: { id: string; memberNo: number; fullName: string } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;

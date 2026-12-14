@@ -142,6 +142,9 @@ describe('point of sale (e2e)', () => {
     await sell(tok.reception, { branchId: ids.a, method: 'CASH', items: [{ productId: ids.waterB, quantity: '1' }] }).expect(404);
     await sell(tok.reception, { branchId: ids.a, method: 'CASH', items: [{ productId: ids.water, quantity: '0' }] }).expect(400);
     await sell(tok.reception, { branchId: ids.a, method: 'CASH', items: [] }).expect(400);
+    // Beyond what the invoice columns hold: a clear 400, not a database error.
+    const huge = await sell(tok.reception, { branchId: ids.a, method: 'CARD', items: [{ productId: ids.towel, quantity: '9999999999' }] }).expect(400);
+    expect(huge.body.message).toContain('too large');
     // Branch B has no open cash drawer.
     const noDrawer = await sell(tok.owner, { branchId: ids.b, method: 'CASH', items: [{ productId: ids.waterB, quantity: '1' }] }).expect(409);
     expect(noDrawer.body.message).toContain('Open a cash session');

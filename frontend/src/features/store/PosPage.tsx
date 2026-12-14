@@ -46,6 +46,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const saleKey = useRef<{ fingerprint: string; key: string } | null>(null);
 
   const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
@@ -109,6 +111,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     newSale: isArabic ? 'بيع جديد' : 'New sale',
     failed: isArabic ? 'تعذر إتمام البيع.' : 'The sale could not be completed.',
     out: isArabic ? 'نفذت الكمية' : 'Out of stock',
+    moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
   };
 
   const load = useCallback(async () => {
@@ -126,6 +129,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       ]);
       if (version !== requestVersion.current) return;
       setProducts(page.items.filter((item) => item.showInPos));
+      setNextPage(page.page * page.pageSize < page.total ? page.page + 1 : null);
       setCategories(categoryList);
     } catch (cause) {
       if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
@@ -152,11 +156,38 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     setCart((lines) => lines.map((line) => (line.product.id === productId ? { ...line, quantity } : line)));
   }
 
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
+  // The catalog is paged (50 a page); more pages are appended on demand.
+  async function loadMore() {
+    if (!branchId || nextPage === null) return;
+    const version = requestVersion.current;
+    setLoadingMore(true);
+    try {
+      const page = await catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status: 'ACTIVE', page: nextPage });
+      if (version !== requestVersion.current) return;
+      setProducts((current) => [...current, ...page.items.filter((item) => item.showInPos && !current.some((known) => known.id === item.id))]);
+      setNextPage(page.page * page.pageSize < page.total ? page.page + 1 : null);
+    } catch (cause) {
+      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  // A scanned barcode that matches exactly one sellable product goes straight into the cart, whether or not
+  // that product is on screen; anything else becomes an ordinary search.
+  async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const value = search.trim();
-    // A scanned barcode that matches exactly one product goes straight into the cart.
-    const scanned = value ? products.filter((product) => product.barcodes.some((barcode) => barcode.value === value)) : [];
+    const byBarcode = (items: ProductListItem[]) =>
+      items.filter((product) => product.showInPos && product.stock?.status !== 'OUT' && product.barcodes.some((barcode) => barcode.value === value));
+    let scanned = value ? byBarcode(products) : [];
+    if (value && scanned.length === 0 && branchId) {
+      try {
+        scanned = byBarcode((await catalogApi.products(branchId, { search: value, status: 'ACTIVE' })).items);
+      } catch {
+        scanned = [];
+      }
+    }
     if (scanned.length === 1 && scanned[0]) {
       addToCart(scanned[0]);
       setSearch('');
@@ -247,7 +278,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="flex min-w-0 flex-col gap-4">
             <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
-              <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={submitSearch} role="search">
+              <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={(event) => void submitSearch(event)} role="search">
                 <label className="relative">
                   <span className="sr-only">{t.search}</span>
                   <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
@@ -303,6 +334,11 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                   );
                 })}
               </ul>
+            )}
+            {!loading && nextPage !== null && (
+              <button className={`${SECONDARY_BUTTON} self-center`} disabled={loadingMore} onClick={() => void loadMore()} type="button">
+                {loadingMore && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.moreProducts}
+              </button>
             )}
           </div>
 

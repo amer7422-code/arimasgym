@@ -24,6 +24,11 @@ export interface SaleTotals {
   total: Prisma.Decimal;
 }
 
+// Column limits: invoice_lines.quantity is NUMERIC(10,3); invoice and line money is NUMERIC(12,2).
+// Larger values are refused here (400) instead of failing in the database (500).
+export const MAX_LINE_QUANTITY = new Prisma.Decimal('9999999.999');
+const MAX_MONEY_CENTS = new Prisma.Decimal('999999999999');
+
 const toCents = (value: Prisma.Decimal) => value.mul(CENTS).toDecimalPlaces(0, Prisma.Decimal.ROUND_HALF_UP);
 const fromCents = (cents: Prisma.Decimal) => cents.div(CENTS);
 
@@ -53,9 +58,11 @@ export function discountCents(subtotalCents: Prisma.Decimal, discount: DiscountI
 // (largest remainder, to the cent), so the line totals always add up to the sale total exactly.
 export function priceSale(items: PricedItem[], discount: DiscountInput | null): SaleTotals {
   if (!items.length) throw new RangeError('The cart is empty');
+  if (items.some((item) => item.quantity.greaterThan(MAX_LINE_QUANTITY))) throw new RangeError('A line quantity is too large');
   const nets = items.map((item) => toCents(item.quantity.mul(item.unitPrice)));
   if (nets.some((cents) => !cents.greaterThan(0))) throw new RangeError('Every line must be worth at least one cent');
   const subtotalCents = nets.reduce((sum, cents) => sum.plus(cents), ZERO);
+  if (subtotalCents.greaterThan(MAX_MONEY_CENTS)) throw new RangeError('The sale total is too large');
   const totalDiscount = discountCents(subtotalCents, discount);
 
   const exact = nets.map((cents) => totalDiscount.mul(cents).div(subtotalCents));

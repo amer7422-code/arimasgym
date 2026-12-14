@@ -41,6 +41,12 @@ describe('point-of-sale pricing', () => {
     expect(() => priceSale([item('a', '0.001', '1')], null)).toThrow('at least one cent');
   });
 
+  it('refuses quantities and totals the invoice columns cannot hold', () => {
+    expect(() => priceSale([item('a', '10000000', '1')], null)).toThrow('quantity is too large');
+    expect(() => priceSale([item('a', '9999999.999', '9999999999.99')], null)).toThrow('total is too large');
+    expect(money(priceSale([item('a', '9999999.999', '1')], null).total)).toBe('10000000.00');
+  });
+
   it('merges repeated products into one line', () => {
     const merged = mergeItems([
       { productId: 'a', quantity: d('1') },

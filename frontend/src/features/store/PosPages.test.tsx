@@ -129,6 +129,29 @@ describe('point-of-sale page', () => {
     expect(buttonNamed(group, 'مشروبات')?.getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('finds a scanned barcode on the server when its product is not on screen, and loads more products on demand', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    const juice = { ...water, id: 'p3', name: 'عصير', barcodes: [{ id: 'bc3', value: '5000112637922', symbology: 'EAN13' }] };
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path.startsWith('/catalog/categories?')) return [];
+      if (path.includes('search=5000112637922')) return { items: [juice], total: 1, page: 1, pageSize: 50 };
+      if (path.includes('page=2')) return { items: [juice], total: 51, page: 2, pageSize: 50 };
+      if (path.startsWith('/catalog/products?')) return { items: [water], total: 51, page: 1, pageSize: 50 };
+      throw new Error(`unexpected ${path}`);
+    });
+    const view = await render(<PosPage isArabic />);
+    const search = view.querySelector('input[type="search"]') as HTMLInputElement;
+    await act(async () => { setValue(search, '5000112637922'); });
+    await act(async () => { search.form?.requestSubmit(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(view.querySelector('aside')?.textContent).toContain('عصير');
+    expect(search.value).toBe('');
+    await act(async () => { buttonNamed(view, 'عرض المزيد من المنتجات')?.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(buttonNamed(view, 'إضافة عصير إلى السلة')).toBeDefined();
+    expect(buttonNamed(view, 'عرض المزيد من المنتجات')).toBeUndefined();
+  });
+
   it('adds a scanned barcode straight to the cart and offers the discount with pos.discount', async () => {
     ['pos.sell', 'pos.discount', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
     const view = await render(<PosPage isArabic />);

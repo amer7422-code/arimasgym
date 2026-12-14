@@ -271,7 +271,8 @@ describe('held orders', () => {
     await settle();
     expect(view.textContent).toContain('لم يعد متاحًا للبيع: منشفة');
     expect(view.querySelector('aside')?.textContent).toContain('مياه');
-    expect(heldOrders).toHaveLength(0);
+    // The cart still contains a sellable line, so the confirmed tombstone remains available to other devices.
+    expect(heldOrders).toHaveLength(1);
   });
 
   it('does not restore a held line whose product is now out of stock', async () => {

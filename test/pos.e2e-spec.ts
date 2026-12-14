@@ -398,6 +398,30 @@ describe('point of sale (e2e)', () => {
       await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 
+    it('leases a held order to one device and confirms consumption idempotently', async () => {
+      const id = randomUUID();
+      const tokenA = randomUUID();
+      const tokenB = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+
+      const [first, second] = await Promise.all([
+        as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: tokenA }),
+        as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: tokenB }),
+      ]);
+      expect([first.status, second.status].sort()).toEqual([200, 409]);
+      const ownerToken = first.status === 200 ? tokenA : tokenB;
+      const owner = first.status === 200 ? tok.reception : tok.manager;
+      expect((first.status === 200 ? first.body : second.body).lines).toHaveLength(1);
+
+      await as(owner).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(409);
+      await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
+      // A retry after a lost HTTP response is safe, even though the order is no longer in the active list.
+      await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
+    });
+
     it('allows only one device to consume a shared held order', async () => {
       const id = randomUUID();
       await as(tok.reception).post('/pos/held-orders', {

@@ -43,18 +43,21 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
 - «تعليق الطلب» sets the current cart aside: lines, customer, discount, payment method and reference. The cart is then cleared.
 - A held order is not a sale: it is sent to the branch-scoped held-order API, but creates no invoice, payment, ledger entry, stock movement or reservation.
 - Held orders are stored on the server in `pos_held_orders`, scoped to one branch, and visible to authorized `pos.sell` staff across that branch's devices. The server enforces a maximum of 20 active held orders per branch. Each records who held it and when.
-- «استئناف» works only into an empty cart, and not while a sale attempt is unresolved. It reads the branch list from `GET /pos/held-orders?branchId=...` and reloads every product (`GET /catalog/products/{id}`):
+- «استئناف» works only into an empty cart, and not while a sale attempt or another held-order recovery is unresolved. The browser first persists a random claim token in local storage, scoped to the branch and signed-in cashier, then calls `POST /pos/held-orders/{id}/claim`. The server grants a two-minute lease to one authenticated cashier/device; the same cashier can retry with the same token to renew/recover the lease. A different device cannot take an unexpired claim.
+- After a successful claim, the browser reloads every product (`GET /catalog/products/{id}`):
   - the cart uses today's price;
   - products that are archived, hidden from the point of sale, from another branch, priced in another currency, or currently out of stock are left out and named.
-  The held order is then removed. The server prices the sale again when it is completed.
-- «حذف» needs a second click («تأكيد الحذف»). Server deletion is atomic: if two devices try to resume or delete the same order, only one succeeds; the other must not load the cart.
-- A list the server cannot load is reported, never shown as empty. A failed product check preserves the held order. After successful product checks, the server atomically deletes the order before the cart is restored.
+- The browser restores the cart but does **not** yet unlock sale completion. It then calls `POST /pos/held-orders/{id}/confirm`. Only after the server confirms does the browser clear its recovery token and allow sale completion. Confirmation is idempotent for the same cashier and token; a retry after a lost response succeeds without consuming a different order.
+- If the browser closes or loses the network after claiming/restoring, the local token remains. On the next load, the same cashier automatically reclaims the same order, revalidates its products and retries confirmation. If confirmation is still unresolved, the cart remains blocked from sale and the cashier gets an explicit retry action. A lease expires after two minutes if the device disappears before restoring; another device may then claim it.
+- A consumed record is retained as an idempotency tombstone for up to 30 days (cleaned opportunistically when held orders are listed or created), then removed. It is not shown in the active held-order list and does not count toward the branch's 20-order limit.
+- «حذف» needs a second click («تأكيد الحذف»). An active resume claim prevents manual deletion; an unclaimed or expired-claim order can be deleted.
+- A list the server cannot load is reported, never shown as empty. A failed product check preserves the held order and its claim token for a safe retry. Claiming, restoring, confirming or deleting a held order creates no sale, invoice, payment, ledger movement, stock movement or stock reservation.
 
 **Owner decision:** shared across devices in the same branch. Branch isolation is enforced by the API; a staff member cannot list or delete another branch's held orders.
 
 ## Tests
 
-- `frontend/src/features/store/PosWorkspace.test.tsx`, 8 test cases:
+- `frontend/src/features/store/PosWorkspace.test.tsx`, including claim/confirm recovery after a lost confirmation response and page reload:
   - the menu lists only allowed screens and shows the drawer state and low-stock count;
   - nothing is requested without those permissions, and Escape closes the menu;
   - holding writes a shared held-order record but makes no sale request or financial/inventory change;
@@ -62,7 +65,7 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
   - unavailable products are left out and named;
   - resuming needs an empty cart, and deleting needs a confirmation;
   - a server list failure is reported without showing an empty list.
-- `test/pos.e2e-spec.ts`: branch staff on separate authenticated sessions can see the same held order; users without `pos.sell` and users outside the branch are denied; concurrent deletes allow only one device to consume the order; holding leaves finance and stock unchanged.
+- `test/pos.e2e-spec.ts`: branch staff on separate authenticated sessions can see the same held order; users without `pos.sell` and users outside the branch are denied; only one device can hold a live claim; same-token confirmation is idempotent; active claims block manual deletion; holding and confirming leave finance and stock unchanged.
 - `test/ui/store-pos.spec.cjs`: the held cart is served by the API and resumed from the menu with no sale request.
 
 ## Screenshots (mocked data, mobile 390 px)

@@ -8,7 +8,9 @@ const product = {
   id: 'product-1', branchId: 'branch-1', name: 'قهوة', code: 'COF', price: '5000.00', currency: 'SDG',
   category: { id: 'cat-1', name: 'مشروبات' }, baseUnit: piece, showInPos: true, showInStore: false, status: 'ACTIVE',
   primaryImageId: null, imageCount: 0, barcodes: [{ id: 'bc-1', value: '4006381333931', symbology: 'EAN13' }], updatedAt: '2026-12-14T00:00:00.000Z',
+  stock: { quantity: '5', lowStockThreshold: '6', status: 'LOW' },
 };
+const emptyProduct = { ...product, id: 'product-2', name: 'شاي', code: null, barcodes: [], stock: { quantity: '0', lowStockThreshold: null, status: 'OUT' } };
 const category = { id: 'cat-1', branchId: 'branch-1', parentId: null, name: 'مشروبات', sortOrder: 0, status: 'ACTIVE', productCount: 1, childCount: 0, updatedAt: '2026-12-14T00:00:00.000Z' };
 const json = (route, body) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
 
@@ -27,7 +29,12 @@ async function setup(page, permissions) {
   await page.route('**/reports/summary**', (route) => json(route, { total: null, branches: [] }));
   await page.route('**/catalog/units', (route) => json(route, [piece]));
   await page.route('**/catalog/categories?**', (route) => json(route, [category]));
-  await page.route('**/catalog/products?**', (route) => json(route, { items: [product], total: 1, page: 1, pageSize: 50 }));
+  await page.route('**/catalog/products?**', (route) => {
+    const stock = new URL(route.request().url()).searchParams.get('stock');
+    const items = stock === 'OUT' ? [emptyProduct] : [product, emptyProduct];
+    return json(route, { items, total: items.length, page: 1, pageSize: 50 });
+  });
+  await page.route('**/inventory/low-stock?**', (route) => json(route, { count: 2, items: [] }));
   await page.goto('/admin-v2/');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
@@ -87,4 +94,24 @@ test('the store is hidden from staff without store access, also by direct link',
   await page.goto('/admin-v2/#/store/products');
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'إدارة المنتجات' })).toHaveCount(0);
+});
+
+test('stock status shows on every product with the low-stock count and filter', async ({ page }) => {
+  await setup(page, ['product.read', 'stock.read']);
+  await page.goto('/admin-v2/#/store/products');
+  const main = page.getByRole('main');
+  await expect(main.getByText('متبقي 5')).toBeVisible();
+  await expect(main.locator('li').filter({ hasText: 'شاي' }).getByText('نفذت الكمية')).toBeVisible();
+  await expect(main.getByRole('button', { name: '2 منتج مخزون منخفض' })).toBeVisible();
+  await main.getByRole('combobox').nth(1).selectOption('OUT');
+  await expect(main.getByText('قهوة')).toHaveCount(0);
+  await expect(main.getByText('شاي')).toBeVisible();
+});
+
+test('without stock.read the list shows no stock information', async ({ page }) => {
+  await setup(page, ['product.read']);
+  await page.goto('/admin-v2/#/store/products');
+  const main = page.getByRole('main');
+  await expect(main.getByText('قهوة')).toBeVisible();
+  await expect(main.getByText('منتج مخزون منخفض')).toHaveCount(0);
 });

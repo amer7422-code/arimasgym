@@ -33,6 +33,9 @@ export const PERMISSIONS = [
   'product.delete',
   'category.manage',
   'unit.manage',
+  // Store inventory (APP-007 phase 2).
+  'stock.read',
+  'stock.adjust',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -65,6 +68,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'product.update',
     'product.delete',
     'category.manage',
+    'stock.read',
+    'stock.adjust',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -78,8 +83,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'cash.session',
     'checkin.record',
     'product.read',
+    'stock.read',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read'],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],
 };

@@ -23,6 +23,8 @@
 | `product.delete` | ✓ | ✓ | — | — | — | — |
 | `category.manage` | ✓ | ✓ | — | — | — | — |
 | `unit.manage` | ✓ | — | — | — | — | — |
+| `stock.read` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `stock.adjust` | ✓ | ✓ | — | — | — | — |
 | `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.cancel` | ✓ | ✓ | — | — | — | — |
@@ -75,6 +77,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /catalog/products` | `product.create` + branch scope |
 | `PATCH /catalog/products/:id`, barcode add/retire, image add/reorder/remove | `product.update` + branch scope |
 | `POST /catalog/products/:id/archive`, `POST /catalog/products/:id/restore` | `product.delete` + branch scope |
+| `GET /inventory/low-stock`, `GET /inventory/products/:id/movements`; `stock` field and `stock=` filter on product lists | `stock.read` + branch scope |
+| `POST /inventory/products/:id/opening`, `POST /inventory/products/:id/adjustments`, `PUT /inventory/products/:id/threshold` | `stock.adjust` + branch scope; balance never below zero |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |

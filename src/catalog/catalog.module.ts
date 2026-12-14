@@ -1,12 +1,14 @@
 import { Module } from '@nestjs/common';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from './catalog.controller';
 import { CatalogService } from './catalog.service';
+import { InventoryController } from './inventory.controller';
+import { InventoryService } from './inventory.service';
 
-// Catalog owns product, category, unit, barcode and image tables and is their only writer.
-// POS, inventory and the customer store will read the catalog through this module, not a second registry.
+// Catalog owns product, category, unit, barcode and image tables; inventory owns stock balances and stock
+// movements. Each is the only writer of its tables. POS and the customer store will use these services.
 @Module({
-  controllers: [CatalogUnitsController, CatalogCategoriesController, CatalogProductsController],
-  providers: [CatalogService],
-  exports: [CatalogService],
+  controllers: [CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController],
+  providers: [CatalogService, InventoryService],
+  exports: [CatalogService, InventoryService],
 })
 export class CatalogModule {}

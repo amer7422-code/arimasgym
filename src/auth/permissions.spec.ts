@@ -4,6 +4,7 @@ import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
+import { InventoryController } from '../catalog/inventory.controller';
 import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from './decorators';
 import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scopedBranchIds } from './staff-scope';
 import { HealthController } from '../health/health.controller';
@@ -23,7 +24,7 @@ const CONTROLLERS = [
   PlansController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
-  CatalogUnitsController, CatalogCategoriesController, CatalogProductsController,
+  CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -74,6 +75,11 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'CatalogProductsController.reorderImages': { kind: 'permission', permissions: ['product.update'] },
   'CatalogProductsController.getImage': { kind: 'permission', permissions: ['product.read'] },
   'CatalogProductsController.removeImage': { kind: 'permission', permissions: ['product.update'] },
+  'InventoryController.lowStock': { kind: 'permission', permissions: ['stock.read'] },
+  'InventoryController.movements': { kind: 'permission', permissions: ['stock.read'] },
+  'InventoryController.open': { kind: 'permission', permissions: ['stock.adjust'] },
+  'InventoryController.adjust': { kind: 'permission', permissions: ['stock.adjust'] },
+  'InventoryController.setThreshold': { kind: 'permission', permissions: ['stock.adjust'] },
   'PlansController.list': { kind: 'staff' },
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
@@ -141,15 +147,15 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
-    'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage',
+    'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
   ],
   RECEPTIONIST: [
     'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
-    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read',
+    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
-    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read',
+    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read',
   ],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],

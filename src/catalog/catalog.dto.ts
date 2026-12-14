@@ -162,6 +162,11 @@ export class ProductListQueryDto extends PaginationDto {
   @IsOptional()
   @IsEnum(CatalogStatus)
   status?: CatalogStatus;
+
+  // Needs stock.read: LOW = at or under the threshold, OUT = zero, ATTENTION = either.
+  @IsOptional()
+  @IsIn(['LOW', 'OUT', 'ATTENTION'])
+  stock?: 'LOW' | 'OUT' | 'ATTENTION';
 }
 
 export class CreateProductDto {

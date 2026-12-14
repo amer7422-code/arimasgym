@@ -361,6 +361,7 @@ describe('point of sale (e2e)', () => {
       expect(await counts()).toEqual(before);
       expect(await prisma.posSale.count()).toBe(before.sales);
       expect(await stockOf(ids.water)).toBe(stockBefore);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 
     it('enforces POS permission and branch isolation for shared held orders', async () => {
@@ -372,6 +373,7 @@ describe('point of sale (e2e)', () => {
       await as(tok.receptionB).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
       await as(tok.reception).get(`/pos/held-orders?branchId=${ids.b}`).expect(403);
       await as(tok.receptionB).delete(`/pos/held-orders/${id}?branchId=${ids.b}`).expect(404);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 
     it('allows only one device to consume a shared held order', async () => {

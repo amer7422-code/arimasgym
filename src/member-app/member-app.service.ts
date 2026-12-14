@@ -12,7 +12,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from '../subscriptions/state';
 import { OTP_SENDER, type OtpSender } from './otp-sender';
-import type { MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
+import type { MemberAppPackageCard, MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
 
 const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -125,6 +125,53 @@ export class MemberAppService {
         access: s.access,
       })),
     };
+  }
+
+  async packages(memberId: string): Promise<MemberAppPackageCard[]> {
+    const member = await this.prisma.member.findUnique({
+      where: { id: memberId },
+      include: { homeBranch: { select: { id: true, timezone: true, currency: true } } },
+    });
+    if (!member) return [];
+    const today = todayIn(member.homeBranch.timezone);
+    const plans = await this.prisma.plan.findMany({
+      where: {
+        isActive: true,
+        archivedAt: null,
+        showInApp: true,
+        OR: [{ branchId: null }, { branchId: member.homeBranch.id }],
+      },
+      include: {
+        type: { select: { name: true } },
+        branchPrices: { where: { branchId: member.homeBranch.id } },
+      },
+      orderBy: [{ price: 'asc' }, { name: 'asc' }],
+    });
+    const cards: MemberAppPackageCard[] = [];
+    for (const plan of plans) {
+      const startsOn = plan.saleStartsOn?.toISOString().slice(0, 10);
+      const endsOn = plan.saleEndsOn?.toISOString().slice(0, 10);
+      if ((startsOn && today < startsOn) || (endsOn && today > endsOn)) continue;
+      if (plan.maxSales !== null) {
+        const sold = await this.prisma.subscription.count({ where: { planId: plan.id, status: { not: 'CANCELLED' } } });
+        if (sold >= plan.maxSales) continue;
+      }
+      const override = plan.branchPrices[0];
+      const price = override?.price ?? (plan.currency === member.homeBranch.currency ? plan.price : null);
+      const currency = override?.currency ?? (price ? plan.currency : null);
+      if (!price || !currency) continue;
+      cards.push({
+        id: plan.id,
+        name: plan.name,
+        typeName: plan.type?.name ?? null,
+        durationDays: plan.durationDays,
+        sessions: plan.sessions,
+        price: fmt(price),
+        currency,
+        highlights: plan.highlights,
+      });
+    }
+    return cards;
   }
 
   qr(memberId: string): MemberQrResponse {

@@ -144,11 +144,13 @@ export class MemberAppService {
       include: {
         type: { select: { name: true } },
         branchPrices: { where: { branchId: member.homeBranch.id } },
+        allowedBranches: { select: { branchId: true } },
       },
       orderBy: [{ price: 'asc' }, { name: 'asc' }],
     });
     const cards: MemberAppPackageCard[] = [];
     for (const plan of plans) {
+      if (plan.access === 'SELECTED_BRANCHES' && !plan.allowedBranches.some((item) => item.branchId === member.homeBranch.id)) continue;
       const startsOn = plan.saleStartsOn?.toISOString().slice(0, 10);
       const endsOn = plan.saleEndsOn?.toISOString().slice(0, 10);
       if ((startsOn && today < startsOn) || (endsOn && today > endsOn)) continue;

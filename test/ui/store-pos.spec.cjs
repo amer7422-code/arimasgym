@@ -61,6 +61,8 @@ async function setup(page, permissions, sales) {
         return json(route, { message: 'conflict' }, 409);
       }
       consumedClaims.set(id, body.claimToken);
+      const order = heldOrders.find((item) => item.id === id);
+      if (order) order.recoveryAvailable = true;
       return json(route, { confirmed: true });
     }
     if (route.request().method() === 'POST') {

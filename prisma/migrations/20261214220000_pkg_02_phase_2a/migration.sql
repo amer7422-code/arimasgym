@@ -64,4 +64,5 @@ ALTER TABLE "subscriptions"
   ),
   ADD CONSTRAINT "subscriptions_guest_passes_total_chk" CHECK ("guest_passes_total" BETWEEN 0 AND 100);
 
+CREATE INDEX "plans_type_id_idx" ON "plans" ("type_id");
 CREATE INDEX "subscriptions_plan_id_idx" ON "subscriptions" ("plan_id");

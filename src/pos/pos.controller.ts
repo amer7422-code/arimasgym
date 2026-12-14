@@ -136,7 +136,7 @@ export class PosHeldOrdersController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: HeldOrderBranchQueryDto,
   ): Promise<{ deleted: true }> {
-    await this.pos.deleteHeldOrder(staff, id, query.branchId);
+    await this.pos.deleteHeldOrder(staff, id, query.branchId, query.claimToken);
     return { deleted: true };
   }
 }

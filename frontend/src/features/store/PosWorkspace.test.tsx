@@ -84,7 +84,7 @@ beforeEach(() => {
       heldOrders = [order, ...heldOrders];
       return order;
     }
-    const removeHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\?/.exec(path);
+    const removeHeld = /^\/pos\/held-orders\/([^/?]+)\?/.exec(path);
     if (removeHeld && options?.method === 'DELETE') {
       const before = heldOrders.length;
       heldOrders = heldOrders.filter((order) => order.id !== decodeURIComponent(removeHeld[1] ?? ''));

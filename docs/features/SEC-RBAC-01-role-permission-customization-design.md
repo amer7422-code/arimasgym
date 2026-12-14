@@ -80,11 +80,11 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 
 ### 4.4 Migration, rollback and backup
 
-- Adds three tables, the `custom_role_id` column, and a unique index on `staff_assignments` (`user_id`, `branch_id`, `role`, `custom_role_id`) `NULLS NOT DISTINCT`. The rehearsal first checks that production has no duplicate rows it would reject.
+- Adds **four tables** — `permission_catalog` (§4.5, created and seeded first), `custom_roles`, `role_permission_settings`, `role_permission_changes` — the triggers of §4.1, §4.2 and §6.5 with their functions, the `custom_role_id` column, and a unique index on `staff_assignments` (`user_id`, `branch_id`, `role`, `custom_role_id`) `NULLS NOT DISTINCT`. The rehearsal first checks that production has no duplicate rows it would reject.
 - **Rollback is not "drop the tables"**, because dropping `custom_role_id` would turn every custom-role holder into the full base system role, and dropping restrictive rows would restore defaults. Rollback order:
   1. list every assignment with `custom_role_id` set; remove those assignments (or disable those users) and bump their `session_version`;
   2. list every row that removes a default permission; tell the owner which accesses will return;
-  3. only then drop the column and the tables.
+  3. only then drop, in this order: the triggers and their functions; the unique index; `staff_assignments.custom_role_id`; `role_permission_changes`; `role_permission_settings`; `custom_roles`; `permission_catalog` last, since the triggers read it. The previous unique index on `staff_assignments` is restored.
 - **Rolling back the code is as dangerous as dropping the schema:** the previous release reads only `role` and `branch_id`, so it would give every custom-role holder the full base role and ignore every removal. The release runbook therefore requires steps 1 and 2 **before any code rollback**, not only before a schema rollback.
 - Owner approval of the migration, a rehearsal on a Neon branch copied from production, and a Neon backup just before the production migration. `NULLS NOT DISTINCT` needs PostgreSQL 15 or later; the rehearsal confirms the production version.
 
@@ -127,8 +127,19 @@ effective(R, B, p) =
 
 ### 5.3 All-branch assignments
 
-- The guard loads the active branch list with the assignments and computes the BRANCH permissions **per branch**. `scopeForPermissions` returns "all" only when the permissions hold in every active branch; otherwise the list of branches where they hold.
-- A branch created later has no rows, so it gets the organization row or the default.
+"All" (`{ kind: 'all' }`) is an open scope in the code: `canAccessBranch` allows any branch and `branchFilter` adds no condition, so it also covers inactive branches and branches created later. It is therefore returned **only for a real organization-level grant**, never because separate branch grants happen to cover every branch today.
+
+`scopeForPermissions(required)` returns `all` only when, for every required permission:
+1. the caller has an all-branch assignment (or is OWNER, S1);
+2. that assignment holds it at organization level: its organization row grants it, or (system roles only) there is no organization row and the code default grants it; and
+3. no branch override for that role removes it in any branch, active or not.
+
+Otherwise it returns an **explicit list** of branch ids, computed over every branch (active and inactive) where the effective permission holds. Consequences:
+- a custom role granted a permission branch by branch on every current branch gets an explicit list; a branch created later is not in it (a custom role has no default, §5.2);
+- an organization-level grant with one branch removed gets the explicit list of the other branches;
+- a branch created later is covered only through rule 2 (organization row or default) of an all-branch assignment.
+
+**Tests:** organization grant with no removals gives `all`; branch-by-branch grants on every branch give a list, and a new branch and an inactive branch are refused; an organization grant with one branch removed gives a list without it; `branchFilter` and `/auth/me` follow the same result.
 - A branch override that removes a permission is honoured by the guard, by `branchFilter`, and by `/auth/me` (which returns permissions per branch, as today).
 
 ### 5.4 Freshness
@@ -260,6 +271,13 @@ Inside the lock, the actor's and the target's effective permissions are **recomp
 | 3+ | Finer permissions with each feature (§9) | With each feature |
 
 ## 12. Changes after the independent security reviews (2026-12-14)
+
+**ChatGPT security review (head e6c31be):**
+
+| Finding | Change |
+|---|---|
+| Blocker: `all` scope from branch-by-branch grants would open new and inactive branches | `all` only for a real organization-level grant with no removals; otherwise an explicit branch list; tests for new and inactive branches (§5.3) |
+| Migration plan counted three tables | Four tables, triggers and functions listed, with the rollback order (§4.4) |
 
 **Second review (head 39cbcce):**
 

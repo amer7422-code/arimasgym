@@ -105,13 +105,13 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `POST` | `/inventory/products/{id}/opening` | staff | stock.adjust | OpenStockDto | 201 |
 | `POST` | `/inventory/products/{id}/adjustments` | staff | stock.adjust | AdjustStockDto | 200 |
 | `PUT` | `/inventory/products/{id}/threshold` | staff | stock.adjust | SetThresholdDto | 200 |
-| `POST` | `/pos/sales` | staff | pos.sell (discount also pos.discount); Idempotency-Key | CreateSaleDto | 201 |
+| `POST` | `/pos/sales` | staff | pos.sell (discount also pos.discount); Idempotency-Key | CreateSaleDto; recovered-cart sales also send `heldOrderId` and `heldOrderClaimToken` | 201; the recovered cart is finalized SOLD in the same transaction |
 | `GET` | `/pos/sales` | staff | order.read | SaleListQueryDto | 200 |
 | `GET` | `/pos/sales/{id}` | staff | order.read | — | 200 |
 | `POST` | `/pos/sales/{id}/cancel` | staff | pos.cancel; Idempotency-Key | CancelSaleDto | 200 |
 | `POST` | `/pos/sales/attempts/{key}/resolve` | staff | Any signed-in staff, own attempts only (cashier = caller); access to the body's branch, no pos.sell needed; no Idempotency-Key (safe to repeat) | ResolveSaleAttemptDto `{ branchId }` | 200 `PosSaleAttemptResolution`: `SOLD` with the sale (summary, may be `CANCELLED` if cancelled later) or `NOT_SOLD` (final: the key is recorded and a sale with it gets 409); 403 no branch access; 422 attempt of another branch |
 | `POST` | `/pos/sales/attempts/resolve` | staff | pos.cancel in the body's branch (manager settles another cashier's attempt); no Idempotency-Key | ResolveCashierSaleAttemptDto `{ branchId, cashierId, idempotencyKey }` | 200 `PosSaleAttemptResolution` (as above); 403 without pos.cancel in the branch; 422 attempt of another branch |
-| `GET` | `/pos/held-orders` | staff | pos.sell in the requested branch | HeldOrderBranchQueryDto `{ branchId }` | 200 `PosHeldOrderListResponse`; only held orders in that branch |
+| `GET` | `/pos/held-orders` | staff | pos.sell in the requested branch | HeldOrderBranchQueryDto `{ branchId }` | 200 `PosHeldOrderListResponse`; active held orders plus confirmed, not-yet-finalized recovery tombstones in that branch |
 | `POST` | `/pos/held-orders` | staff | pos.sell in the body branch; a discount also needs pos.discount | CreateHeldOrderDto `{ id, branchId, lines, memberId?, discount?, method, reference? }` | 201 `PosHeldOrderResponse`; 409 when the branch has reached 20 held orders |
 | `POST` | `/pos/held-orders/{id}/claim` | staff | pos.sell in the body branch | ClaimHeldOrderDto `{ branchId, claimToken }` | 200 `PosHeldOrderClaimResponse`; 409 if another device owns an unexpired lease; same cashier/token renews or recovers the claim |
 | `POST` | `/pos/held-orders/{id}/confirm` | staff | pos.sell in the body branch | ConfirmHeldOrderDto `{ branchId, claimToken }` | 200 `{ confirmed: true }`; idempotent; confirmed carts remain branch-visible and claimable after the two-minute lease until sold/discarded; tombstone retained up to 30 days |

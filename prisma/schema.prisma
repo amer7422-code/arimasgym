@@ -1251,6 +1251,7 @@ model PosHeldOrder {
 
   @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])
+  @@index([branchId, finalizedAt, createdAt])
   @@index([claimExpiresAt])
   @@map("pos_held_orders")
 }

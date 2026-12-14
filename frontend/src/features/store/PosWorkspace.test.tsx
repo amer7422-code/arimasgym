@@ -41,6 +41,8 @@ let container: HTMLDivElement | undefined;
 // Product data the server returns now (a held cart is resumed with these, not with what was stored).
 let current: Record<string, typeof water | null> = {};
 let productFailure: Error | null = null;
+let heldOrders: any[] = [];
+let heldLoadFailure = false;
 
 async function render(node: React.ReactNode) {
   container = document.createElement('div');
@@ -62,9 +64,33 @@ beforeEach(() => {
   ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
   current = { p1: water, p2: towel };
   productFailure = null;
+  heldOrders = [];
+  heldLoadFailure = false;
   mocks.apiRequest.mockReset();
-  mocks.apiRequest.mockImplementation(async (path: string) => {
+  mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: any }) => {
     if (path.startsWith('/catalog/products?')) return { items: [water, towel], total: 2, page: 1, pageSize: 50 };
+    if (path.startsWith('/pos/held-orders?')) {
+      if (heldLoadFailure) throw new Error('server unavailable');
+      return { orders: heldOrders };
+    }
+    if (path === '/pos/held-orders' && options?.method === 'POST') {
+      const body = options.body ?? {};
+      const order = {
+        id: body.id, branchId: body.branchId, heldAt: '2026-12-14T10:00:00.000Z',
+        heldBy: { id: 'u1', name: 'كاشير أول' },
+        lines: body.lines.map((line: { productId: string; quantity: string }) => ({ ...line, name: current[line.productId]?.name ?? 'Unknown' })),
+        member: null, discount: body.discount ?? null, method: body.method, reference: body.reference ?? '',
+      };
+      heldOrders = [order, ...heldOrders];
+      return order;
+    }
+    const removeHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\?/.exec(path);
+    if (removeHeld && options?.method === 'DELETE') {
+      const before = heldOrders.length;
+      heldOrders = heldOrders.filter((order) => order.id !== decodeURIComponent(removeHeld[1] ?? ''));
+      if (heldOrders.length === before) throw new ApiError('not found', 404);
+      return { deleted: true };
+    }
     if (path.startsWith('/catalog/categories?')) return [];
     const product = /^\/catalog\/products\/([^/?]+)$/.exec(path);
     if (product) {
@@ -122,19 +148,16 @@ describe('point-of-sale menu', () => {
 });
 
 describe('held orders', () => {
-  it('holds the cart on this device without calling the server, and resumes it at current prices', async () => {
+  it('shares a held cart through the server and resumes it at current prices', async () => {
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
     await act(async () => { buttonNamed(view, 'زيادة: مياه')?.click(); });
-    const before = mocks.apiRequest.mock.calls.length;
     await act(async () => { buttonNamed(view, 'تعليق الطلب')?.click(); });
-    expect(mocks.apiRequest.mock.calls.length).toBe(before);
+    expect(heldOrders).toHaveLength(1);
+    expect(heldOrders[0]).toMatchObject({ branchId: 'b1', heldBy: { id: 'u1', name: 'كاشير أول' }, lines: [{ productId: 'p1', name: 'مياه', quantity: '2' }], method: 'CASH' });
+    expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
     expect(view.textContent).toContain('السلة فارغة');
-    const stored = JSON.parse(localStorage.getItem(HELD_KEY) ?? '{}');
-    expect(stored.orders).toHaveLength(1);
-    expect(stored.orders[0]).toMatchObject({ heldBy: { id: 'u1', name: 'كاشير أول' }, lines: [{ productId: 'p1', name: 'مياه', quantity: '2' }], method: 'CASH' });
 
-    // The price changed since the cart was held: the resumed cart uses the current one.
     current.p1 = { ...water, price: '3000.00' };
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
@@ -144,37 +167,29 @@ describe('held orders', () => {
     await settle();
     expect(mocks.apiRequest.mock.calls.some(([path]) => path === '/catalog/products/p1')).toBe(true);
     expect(view.textContent).toContain('6000.00 SDG');
-    expect(localStorage.getItem(HELD_KEY)).toBeNull();
+    expect(heldOrders).toHaveLength(0);
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
   });
 
   it.each([
     ['network failure', new Error('network unavailable')],
     ['server error', Object.assign(new Error('server error'), { status: 500 })],
-  ])('keeps the held order when product verification has a temporary %s', async (_label, failure) => {
-    localStorage.setItem(HELD_KEY, JSON.stringify({ version: 1, orders: [{
-      id: 'h1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '',
-      lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }],
-    }] }));
+  ])('keeps the shared held order when product verification has a temporary %s', async (_label, failure) => {
+    heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     productFailure = failure;
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
     await settle();
-
-    const stored = JSON.parse(localStorage.getItem(HELD_KEY) ?? '{}');
-    expect(stored.orders).toHaveLength(1);
-    expect(stored.orders[0].id).toBe('h1');
+    expect(heldOrders).toHaveLength(1);
+    expect(heldOrders[0].id).toBe('h1');
     expect(view.textContent).toContain('تعذّر التحقق من المنتجات الآن');
     expect(view.querySelector('aside')?.textContent).toContain('السلة فارغة');
   });
 
   it('leaves out products that can no longer be sold, and names them', async () => {
-    localStorage.setItem(HELD_KEY, JSON.stringify({ version: 1, orders: [{
-      id: 'h1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '',
-      lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }, { productId: 'p2', name: 'منشفة', quantity: '1' }],
-    }] }));
+    heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }, { productId: 'p2', name: 'منشفة', quantity: '1' }] }];
     current.p2 = null;
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
@@ -183,13 +198,11 @@ describe('held orders', () => {
     await settle();
     expect(view.textContent).toContain('لم يعد متاحًا للبيع: منشفة');
     expect(view.querySelector('aside')?.textContent).toContain('مياه');
+    expect(heldOrders).toHaveLength(0);
   });
 
-  it('only resumes into an empty cart, and deletes a held order after a confirmation', async () => {
-    localStorage.setItem(HELD_KEY, JSON.stringify({ version: 1, orders: [{
-      id: 'h1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '',
-      lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }],
-    }] }));
+  it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {
+    heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'إضافة منشفة إلى السلة')?.click(); });
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
@@ -198,17 +211,19 @@ describe('held orders', () => {
     expect((buttonNamed(dialog, 'استئناف') as HTMLButtonElement).disabled).toBe(true);
     expect(dialog.textContent).toContain('أفرغ السلة أو علّقها قبل الاستئناف');
     await act(async () => { buttonNamed(dialog, 'حذف')?.click(); });
-    expect(localStorage.getItem(HELD_KEY)).not.toBeNull();
+    expect(heldOrders).toHaveLength(1);
     await act(async () => { buttonNamed(dialog, 'تأكيد الحذف')?.click(); });
-    expect(localStorage.getItem(HELD_KEY)).toBeNull();
+    await settle();
+    expect(heldOrders).toHaveLength(0);
     expect(dialog.textContent).toContain('لا توجد طلبات معلقة');
   });
 
-  it('reports held orders it cannot read instead of showing an empty list', async () => {
-    localStorage.setItem(HELD_KEY, '{broken');
+  it('reports server load failures instead of showing an empty list', async () => {
+    heldLoadFailure = true;
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
-    expect(dialogNamed('الطلبات المعلقة')?.textContent).toContain('تعذّرت قراءة الطلبات المعلقة');
+    expect(dialogNamed('الطلبات المعلقة')?.textContent).toContain('تعذّر تحميل الطلبات المعلقة من الخادم');
+    expect(dialogNamed('الطلبات المعلقة')?.textContent).not.toContain('لا توجد طلبات معلقة');
   });
 });

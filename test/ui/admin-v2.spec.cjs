@@ -2735,7 +2735,7 @@ test('late plans response from the previous owner branch cannot replace the acti
   const planFor = (branchId) => ({
     id: `plan-${branchId}`,
     branchId,
-    typeId: null, typeName: null, archivedAt: null, showInApp: false
+    typeId: null, typeName: null, archivedAt: null, showInApp: false,
     name: branchId === 'branch-1' ? 'خطة الفرع القديم' : 'خطة الفرع الجديد',
     durationDays: 30,
     sessions: null,

@@ -177,6 +177,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
     heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
     heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
+    heldConflict: isArabic ? 'تم استئناف الطلب أو حذفه من جهاز آخر. حدّث القائمة.' : 'This order was already resumed or deleted on another device. Refresh the list.',
     heldUnreadable: isArabic
       ? 'تعذّر تحميل الطلبات المعلقة من الخادم. لم نعرض قائمة فارغة حتى لا تختفي الطلبات بسبب انقطاع الاتصال.'
       : 'Held orders could not be loaded from the server. The list is not shown as empty because the connection may be unavailable.',
@@ -376,7 +377,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setCompleted(null);
       resetCart();
     } catch (cause) {
-      setError(cause instanceof ApiError && cause.status === 409 ? t.heldFull : t.heldStorageFailed);
+      setError(cause instanceof ApiError && cause.status === 409 && cause.message.includes('held-order limit') ? t.heldFull : messageOf(cause, t.heldStorageFailed));
     } finally {
       setBusy(false);
     }

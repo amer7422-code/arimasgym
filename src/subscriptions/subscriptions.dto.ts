@@ -41,7 +41,6 @@ export class UpdatePlanDto {
   @IsOptional() @IsBoolean() isActive?: boolean;
   @IsOptional() @IsUUID() typeId?: string | null;
   @IsOptional() @IsBoolean() showInApp?: boolean;
-  @IsOptional() @IsArray() @ArrayMaxSize(10) @IsString({ each: true }) @MaxLength(80, { each: true }) highlights?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
 }
 

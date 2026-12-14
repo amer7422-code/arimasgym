@@ -29,18 +29,21 @@ function pendingSaleStorageKey(branchId: string, cashierId: string): string {
   return `arimas.pos.pending-sale:${branchId}:${cashierId}`;
 }
 
-function readPendingSale(branchId: string | null, cashierId: string | null): PendingSale | null {
-  if (!branchId || !cashierId) return null;
+type PendingSaleRead = { kind: 'none' } | { kind: 'pending'; sale: PendingSale } | { kind: 'corrupt' };
+
+function readPendingSale(branchId: string | null, cashierId: string | null): PendingSaleRead {
+  if (!branchId || !cashierId) return { kind: 'none' };
   try {
     const raw = localStorage.getItem(pendingSaleStorageKey(branchId, cashierId));
-    if (!raw) return null;
+    if (raw === null) return { kind: 'none' };
     const value = JSON.parse(raw) as Partial<PendingSale>;
     if (value.branchId !== branchId || value.cashierId !== cashierId || typeof value.key !== 'string' || !value.key ||
         typeof value.fingerprint !== 'string' || !value.body || value.body.branchId !== branchId ||
-        value.fingerprint !== JSON.stringify(value.body)) return null;
-    return value as PendingSale;
+        value.fingerprint !== JSON.stringify(value.body)) return { kind: 'corrupt' };
+    return { kind: 'pending', sale: value as PendingSale };
   } catch {
-    return null;
+    // A damaged or inaccessible recovery record must never be treated as proof that no sale is pending.
+    return { kind: 'corrupt' };
   }
 }
 
@@ -65,7 +68,9 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   };
   const requestVersion = useRef(0);
   const memberVersion = useRef(0);
-  const [pendingSale, setPendingSale] = useState<PendingSale | null>(() => readPendingSale(branchId, cashierId));
+  const [pendingSaleState, setPendingSaleState] = useState<PendingSaleRead>(() => readPendingSale(branchId, cashierId));
+  const pendingSale = pendingSaleState.kind === 'pending' ? pendingSaleState.sale : null;
+  const saleRecoveryBlocked = pendingSaleState.kind === 'corrupt';
   const pendingSaleRef = useRef<PendingSale | null>(pendingSale);
 
   const [products, setProducts] = useState<ProductListItem[]>([]);
@@ -136,8 +141,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     pendingSale: isArabic ? 'هناك محاولة بيع سابقة لم تُحسم نتيجتها.' : 'A previous sale attempt has an unresolved result.',
     pendingSaleHelp: isArabic ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة للتحقق من النتيجة بأمان قبل بدء بيع آخر.' : 'The original sale details and key are preserved. Retry to safely resolve its result before starting another sale.',
     retrySale: isArabic ? 'إعادة محاولة البيع السابق' : 'Retry previous sale',
-    discardPending: isArabic ? 'تحققت من الطلبات؛ تخلّص من المحاولة المعلّقة' : 'I checked Orders; discard pending attempt',
-    discardConfirm: isArabic ? 'تأكدت من صفحة الطلبات أن البيع السابق لم يُسجّل؟ إذا كان قد سُجّل فلا تتخلص من المحاولة. هل تريد المتابعة؟' : 'Have you checked Orders and confirmed the previous sale was not recorded? Do not discard it if it exists. Continue?',
+    corruptPendingSale: isArabic ? 'تعذر قراءة سجل محاولة بيع سابقة. أوقفنا البيع لحماية السجلات المالية؛ لا تبدأ بيعًا جديدًا، واطلب من المالك أو الدعم فحص سجل الاستعادة.' : 'A previous pending-sale recovery record is damaged or unavailable. Sales are blocked to protect financial records. Do not start another sale; ask the owner or support to inspect recovery.',
     storageFailed: isArabic ? 'تعذر حفظ محاولة البيع بأمان في هذا المتصفح؛ لم يُرسل الطلب.' : 'The pending sale could not be saved safely in this browser; the request was not sent.',
     out: isArabic ? 'نفذت الكمية' : 'Out of stock',
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
@@ -169,8 +173,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
 
   useEffect(() => {
     const stored = readPendingSale(branchId, cashierId);
-    pendingSaleRef.current = stored;
-    setPendingSale(stored);
+    pendingSaleRef.current = stored.kind === 'pending' ? stored.sale : null;
+    setPendingSaleState(stored);
   }, [branchId, cashierId]);
 
   useEffect(() => {
@@ -179,7 +183,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }, [load]);
 
   function addToCart(product: ProductListItem) {
-    if (pendingSaleRef.current) return;
+    if (pendingSaleRef.current || saleRecoveryBlocked) return;
     setCompleted(null);
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
@@ -254,23 +258,11 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   }, [can.discount, cart, discountType, discountValue]);
 
   const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
-  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n && !busy && !pendingSale;
-
-  function discardPendingSale() {
-    if (!branchId || !cashierId || !pendingSaleRef.current || !window.confirm(t.discardConfirm)) return;
-    try {
-      localStorage.removeItem(pendingSaleStorageKey(branchId, cashierId));
-    } catch {
-      setError(t.storageFailed);
-      return;
-    }
-    pendingSaleRef.current = null;
-    setPendingSale(null);
-    setError(null);
-  }
+  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n &&
+    !busy && !pendingSale && !saleRecoveryBlocked;
 
   async function completeSale() {
-    if (!branchId || !cashierId || (!ready && !pendingSaleRef.current)) return;
+    if (!branchId || !cashierId || saleRecoveryBlocked || (!ready && !pendingSaleRef.current)) return;
     let pending = pendingSaleRef.current;
     if (!pending) {
       const body: SaleInput = {
@@ -291,7 +283,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
         return;
       }
       pendingSaleRef.current = pending;
-      setPendingSale(pending);
+      setPendingSaleState({ kind: 'pending', sale: pending });
     }
     setBusy(true);
     setError(null);
@@ -299,7 +291,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       const sale = await posApi.sell(pending.body, pending.key);
       try { localStorage.removeItem(pendingSaleStorageKey(branchId, cashierId)); } catch { /* Replaying this key remains safe if storage cannot be cleared. */ }
       pendingSaleRef.current = null;
-      setPendingSale(null);
+      setPendingSaleState({ kind: 'none' });
       setCompleted(sale);
       setCart([]);
       setMember(null);
@@ -381,7 +373,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
                       <button
                         aria-label={t.add(product.name)}
                         className="flex h-full w-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={out || Boolean(pendingSale)}
+                        disabled={out || Boolean(pendingSale) || saleRecoveryBlocked}
                         onClick={() => addToCart(product)}
                         type="button"
                       >
@@ -407,11 +399,15 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
           </div>
 
           <aside aria-label={t.cart} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+            {saleRecoveryBlocked && (
+              <div className="grid gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950" role="alert">
+                <p className="font-extrabold">{t.corruptPendingSale}</p>
+              </div>
+            )}
             {pendingSale && (
               <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">
                 <p className="font-extrabold">{t.pendingSale}</p>
                 <p>{t.pendingSaleHelp}</p>
-                <button className={SECONDARY_BUTTON} disabled={busy} onClick={discardPendingSale} type="button">{t.discardPending}</button>
               </div>
             )}
 
@@ -546,7 +542,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
             </dl>
             {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
 
-            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
+            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
               {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{pendingSale ? t.retrySale : t.complete}
             </button>
           </aside>

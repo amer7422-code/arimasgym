@@ -224,7 +224,7 @@ describe('packages page', () => {
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/plans' && init?.method === 'POST');
     expect(call?.[1].body).toEqual({
-      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1', showInApp: false, highlights: [],
+      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1', showInApp: false
     });
     expect(view.textContent).toContain('تم إنشاء الباقة.');
   });

@@ -135,8 +135,8 @@ describe('point-of-sale page', () => {
     const firstKey = firstCall?.[1].headers['Idempotency-Key'];
     expect(firstKey).toMatch(/^pos-/);
     expect(view.textContent).toContain('هناك محاولة بيع سابقة لم تُحسم نتيجتها');
-    expect(buttonNamed(view, 'إضافة مياه إلى السلة')).toBeDisabled();
-    expect(buttonNamed(view, 'إعادة محاولة البيع السابق')).toBeEnabled();
+    expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
+    expect((buttonNamed(view, 'إعادة محاولة البيع السابق') as HTMLButtonElement).disabled).toBe(false);
 
     act(() => { root?.unmount(); });
     container?.remove();

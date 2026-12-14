@@ -344,6 +344,7 @@ describe('point of sale (e2e)', () => {
 
     it('shares held orders across devices in the same branch without financial or stock effects', async () => {
       const before = await counts();
+      const stockBefore = await stockOf(ids.water);
       const id = randomUUID();
       const body = { id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '2' }], memberId: ids.member, method: 'CARD', reference: 'AUTH-ONLY' };
       const created = await as(tok.reception).post('/pos/held-orders', body).expect(201);
@@ -359,7 +360,7 @@ describe('point of sale (e2e)', () => {
       expect(listed.body.orders[0].id).toBe(id);
       expect(await counts()).toEqual(before);
       expect(await prisma.posSale.count()).toBe(before.sales);
-      expect(await stockOf(ids.water)).toBe('5');
+      expect(await stockOf(ids.water)).toBe(stockBefore);
     });
 
     it('enforces POS permission and branch isolation for shared held orders', async () => {

@@ -113,7 +113,6 @@ beforeEach(() => {
       if (!order || !token) throw new ApiError('not found', 404);
       const owner = heldClaims.get(id);
       const consumed = consumedClaims.get(id);
-      if (consumed && consumed !== token) throw new ApiError('conflict', 409);
       if (owner && owner !== token && !consumed) throw new ApiError('conflict', 409);
       heldClaims.set(id, token);
       heldOrderRecords.set(id, order);
@@ -125,14 +124,15 @@ beforeEach(() => {
       const token = options.body?.claimToken;
       if (!token || (heldClaims.get(id) !== token && consumedClaims.get(id) !== token)) throw new ApiError('conflict', 409);
       consumedClaims.set(id, token);
-      heldOrders = heldOrders.filter((item) => item.id !== id);
       if (heldConfirmFailure) { heldConfirmFailure = false; throw new Error('response lost after server commit'); }
       return { confirmed: true };
     }
     const removeHeld = /^\/pos\/held-orders\/([^/?]+)\?/.exec(path);
     if (removeHeld && options?.method === 'DELETE') {
       const id = decodeURIComponent(removeHeld[1] ?? '');
+      const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
       if (heldClaims.has(id) && !consumedClaims.has(id)) throw new ApiError('conflict', 409);
+      if (consumedClaims.has(id) && query.get('claimToken') !== heldClaims.get(id)) throw new ApiError('conflict', 409);
       const before = heldOrders.length;
       heldOrders = heldOrders.filter((order) => order.id !== decodeURIComponent(removeHeld[1] ?? ''));
       if (heldOrders.length === before) throw new ApiError('not found', 404);
@@ -214,7 +214,7 @@ describe('held orders', () => {
     await settle();
     expect(mocks.apiRequest.mock.calls.some(([path]) => path === '/catalog/products/p1')).toBe(true);
     expect(view.textContent).toContain('6000.00 SDG');
-    expect(heldOrders).toHaveLength(0);
+    expect(heldOrders).toHaveLength(1);
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
   });
 
@@ -229,7 +229,7 @@ describe('held orders', () => {
     expect(firstView.textContent).toContain('لا تُتم البيع الآن');
     expect((buttonNamed(firstView, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
     // The server committed consumption but the response was lost; the client must recover by retrying the same token.
-    expect(heldOrders).toHaveLength(0);
+    expect(heldOrders).toHaveLength(1);
 
     if (root) act(() => root?.unmount());
     container?.remove();
@@ -238,7 +238,7 @@ describe('held orders', () => {
     const recoveredView = await render(<PosPage isArabic />);
     await settle();
     expect(recoveredView.textContent).toContain('2500.00 SDG');
-    expect(heldOrders).toHaveLength(0);
+    expect(heldOrders).toHaveLength(1);
     expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).not.toBeNull();
     await act(async () => { buttonNamed(recoveredView, 'تفريغ السلة')?.click(); });
     expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();

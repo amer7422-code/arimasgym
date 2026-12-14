@@ -138,6 +138,7 @@ describe('point-of-sale page', () => {
     expect(view.textContent).toContain('هناك محاولة بيع سابقة لم تُحسم نتيجتها');
     expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
     expect((buttonNamed(view, 'إعادة محاولة البيع السابق') as HTMLButtonElement).disabled).toBe(false);
+    expect(buttonNamed(view, 'تخلّص من المحاولة المعلّقة')).toBeUndefined();
 
     act(() => { root?.unmount(); });
     container?.remove();
@@ -155,6 +156,16 @@ describe('point-of-sale page', () => {
     expect(reloaded.textContent).toContain('INV-KRT-000001');
     expect(reloaded.textContent).toContain('السلة فارغة');
     expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).toBeNull();
+  });
+
+  it('blocks sales when the pending-sale recovery record is corrupt', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    localStorage.setItem('arimas.pos.pending-sale:b1:u1', '{not-valid-json');
+    const view = await render(<PosPage isArabic />);
+    expect(view.textContent).toContain('تعذر قراءة سجل محاولة بيع سابقة');
+    expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
+    expect((buttonNamed(view, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/pos/sales' && init?.method === 'POST')).toBe(false);
   });
 
   it('shows categories as horizontal buttons that filter the products at once', async () => {

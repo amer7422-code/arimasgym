@@ -137,7 +137,10 @@ Not a store product: no price, stock or sale of its own in this slice. A later p
 - a branch package can include organization-wide services and its own branch's services;
 - a branch service is used only at its branch.
 
-**Deactivating a service** is refused while any active package includes it (409 listing those packages); remove it from the packages first. So a sale never snapshots a balance for an inactive service. Balances already sold stay usable until the subscription ends: the member paid for them (D10 covers only cancellation).
+**Deactivating a service** (`is_active = false`):
+- is refused while any active package includes it (409 listing those packages); remove it from the packages first. So a sale never snapshots a balance for an inactive service;
+- stops the service being added to packages, and so to new sales;
+- **does not cancel or block balances already sold.** A member keeps using their saved balance of an inactive service until the subscription ends, under the same rules as any other balance (§5.6a). The member paid for it; D10 covers only cancellation.
 
 **Inclusions — `plan_service_inclusions`:** `plan_id`, `service_id`, `quantity` smallint (1–999); primary key (`plan_id`, `service_id`); foreign keys restrict.
 
@@ -209,11 +212,17 @@ Renewal already works through `POST /subscriptions`.
 
 `POST /subscriptions/{id}/service-uses` (`{ serviceId, branchId, note? }`, Idempotency-Key, `service.redeem`, D9). One transaction:
 1. **`lockMember` first**, then re-read the subscription. Because cancel, freeze and unfreeze take the same lock, a use cannot slip past a concurrent cancel or freeze.
-2. **Decision through `evaluateEntitlement`** with a new action `USE_SERVICE`, so every screen gets the same answer. It applies exactly D8 and D13: valid today, not frozen, covers the branch, **entry sessions left** (for a package with sessions), and the service belongs to the subscription and is usable at that branch. **Not applied** (owner decision D13): entry windows, the member's outstanding balance, and branch opening hours. Sessions are not consumed.
+2. **Decision through `evaluateEntitlement`** with a new action `USE_SERVICE`, so every screen gets the same answer. It applies exactly D8 and D13: valid today, not frozen, covers the branch, **entry sessions left** (for a package with sessions), and the service belongs to the subscription and is usable at that branch. **Not applied** (owner decision D13): entry windows, the member's outstanding balance, and branch opening hours. **The service's `is_active` is not checked here** (§4.4): an inactive service's saved balance stays usable. Sessions are not consumed.
 3. **Balance:** conditional update `used = used + 1 WHERE used < total`; no row updated means "no balance left".
 4. Record the use with its idempotency key in the same transaction, as point-of-sale sales do. Audit `SERVICE_USED`.
 
 A PostgreSQL concurrency test covers two uses of the last unit, and a use racing a cancel and a freeze.
+
+**Acceptance tests for inactive services:**
+- a service included in an active package cannot be deactivated (409);
+- after it is removed from every active package and deactivated, a new sale of those packages creates no balance for it, and it cannot be added to a package;
+- a member who bought it earlier still records a use of the saved balance (201), the balance goes down, and the use is audited;
+- after the subscription ends or is cancelled, that balance can no longer be used (D8, D10).
 
 **Reversal:** `POST /service-uses/{id}/reverse` (`{ reason }`, `service.reverse`). Takes `lockMember`, gives the unit back once, audits `SERVICE_USE_REVERSED`. A second reversal returns 409. **Branch scope:** the use's branch decides (`assertBranch(use.branch_id)`).
 
@@ -281,6 +290,8 @@ The three new permissions need the owner's approval with PR 2d. Sale rules apply
 | D13 | What blocks using an included service, beyond D8 | **Only exhausted entry sessions.** Entry windows, outstanding balance and branch hours do not block |
 
 ## 9. Changes after the independent reviews (2026-12-14)
+
+**ChatGPT review (head 9c1c0d4):** inactive services and saved balances were not settled. §4.4 and §5.6a now state that deactivation blocks new sales and packages but never saved balances, with acceptance tests (§5.6a).
 
 **Second review (head dea9d94):**
 

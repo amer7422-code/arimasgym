@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { MAX_HELD_ORDERS, newHeldOrderId, type HeldOrder, type HeldOrdersRead } from './heldOrders';
+import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead } from './heldOrders';
 import PosMenu from './PosMenu';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
@@ -115,6 +115,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [heldLoading, setHeldLoading] = useState(false);
   const [heldNotice, setHeldNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [heldRecoveryPending, setHeldRecoveryPending] = useState(false);
+  const heldRecoveryRef = useRef<HeldOrderRecovery | null>(null);
+  const heldRecoveryInFlight = useRef<string | null>(null);
 
   const t = {
     eyebrow: isArabic ? 'المتجر' : 'Store',
@@ -207,6 +210,17 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
   };
 
+  useEffect(() => {
+    const recovery = readHeldOrderRecovery(branchId, cashierId);
+    if (!recovery) {
+      heldRecoveryRef.current = null;
+      setHeldRecoveryPending(false);
+      return;
+    }
+    heldRecoveryRef.current = recovery;
+    setHeldRecoveryPending(true);
+    void restoreHeldClaim(recovery);
+  }, [branchId, cashierId]);
   useEffect(() => {
     let live = true;
     // Never keep the previous branch's held orders visible while the new branch list loads.
@@ -336,7 +350,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
 
   const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
   const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n &&
-    !busy && !pendingSale && !saleRecoveryBlocked;
+    !busy && !pendingSale && !saleRecoveryBlocked && !heldRecoveryPending;
 
   function clearPendingSale(owner: { branchId: string; cashierId: string }) {
     try { localStorage.removeItem(pendingSaleStorageKey(owner.branchId, owner.cashierId)); } catch { /* Replaying or re-settling this key remains safe. */ }
@@ -415,16 +429,40 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   }
   // Brings a held cart back with today's product data: the price shown and charged is the current one,
   // and products that can no longer be sold here are left out and named.
-  async function resumeHeld(order: HeldOrder) {
-    if (!branchId || cart.length > 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
-    const requestedBranchId = branchId;
-    if (order.discount && !can.discount) {
-      setError(t.heldDiscountPermission);
-      return;
+  function saveHeldRecovery(recovery: HeldOrderRecovery): boolean {
+    try {
+      localStorage.setItem(heldOrderRecoveryStorageKey(recovery.branchId, cashierId ?? ''), JSON.stringify(recovery));
+      heldRecoveryRef.current = recovery;
+      return true;
+    } catch {
+      setError(t.heldStorageFailed);
+      return false;
     }
+  }
+
+  function clearHeldRecovery(recovery: HeldOrderRecovery) {
+    try { localStorage.removeItem(heldOrderRecoveryStorageKey(recovery.branchId, cashierId ?? '')); } catch { /* Server confirmation is idempotent. */ }
+    if (heldRecoveryRef.current?.claimToken === recovery.claimToken) heldRecoveryRef.current = null;
+    setHeldRecoveryPending(false);
+  }
+
+  async function restoreHeldClaim(recovery: HeldOrderRecovery) {
+    const recoveryKey = recovery.branchId + ':' + recovery.orderId + ':' + recovery.claimToken;
+    if (heldRecoveryInFlight.current === recoveryKey) return;
+    if (!cashierId || recovery.branchId !== branchIdRef.current) return;
+    heldRecoveryInFlight.current = recoveryKey;
+    let cartRestored = false;
     setBusy(true);
+    setHeldRecoveryPending(true);
     setError(null);
     try {
+      const order = await posApi.claimHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
+      if (branchIdRef.current !== recovery.branchId) return;
+      if (order.discount && !can.discount) {
+        clearHeldRecovery(recovery);
+        setError(t.heldDiscountPermission);
+        return;
+      }
       const results = await Promise.allSettled(order.lines.map((line) => catalogApi.product(line.productId)));
       const lines: CartLine[] = [];
       const dropped: string[] = [];
@@ -432,44 +470,69 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         const line = order.lines[index];
         if (!line) return;
         if (result.status === 'rejected') {
-          // A confirmed 404 means the product is gone. Network/server failures are temporary:
-          // abort the resume and preserve the held order so the cashier can retry safely.
-          if (result.reason instanceof ApiError && result.reason.status === 404) {
-            dropped.push(line.name);
-            return;
-          }
+          if (result.reason instanceof ApiError && result.reason.status === 404) { dropped.push(line.name); return; }
           throw result.reason;
         }
         const product = result.value;
-        if (product && product.branchId === requestedBranchId && product.currency === branch?.currency &&
-            product.status === 'ACTIVE' && product.showInPos && product.stock?.status !== 'OUT') {
+        if (product && product.branchId === recovery.branchId && product.currency === branch?.currency && product.status === 'ACTIVE' && product.showInPos && product.stock?.status !== 'OUT') {
           lines.push({ product, quantity: line.quantity });
         } else dropped.push(line.name);
       });
-      if (branchIdRef.current !== requestedBranchId) return;
-      if (!await removeHeld(order.id, requestedBranchId)) return;
-      if (branchIdRef.current !== requestedBranchId) return;
+      if (branchIdRef.current !== recovery.branchId) return;
       setCart(lines);
       setMember(order.member ? { ...order.member, phone: '' } : null);
-      if (order.discount && can.discount) {
-        setDiscountType(order.discount.type);
-        setDiscountValue(order.discount.value);
-      }
+      if (order.discount && can.discount) { setDiscountType(order.discount.type); setDiscountValue(order.discount.value); }
+      else setDiscountValue('');
       setMethod(order.method);
       setReference(order.reference);
       setCompleted(null);
       setNotSold(false);
+      cartRestored = true;
       setHeldOpen(false);
       setConfirmDelete(null);
+      await posApi.confirmHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
+      if (branchIdRef.current !== recovery.branchId) return;
+      clearHeldRecovery(recovery);
+      setHeld((current) => ({ orders: current.orders.filter((item) => item.id !== recovery.orderId), unreadable: false }));
       setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
-    } catch {
-      // Do not consume the held order when the catalog could not be checked reliably.
-      if (branchIdRef.current === requestedBranchId) setError(t.heldResumeFailed);
+      setError(null);
+      void refreshHeldOrders();
+    } catch (cause) {
+      if (branchIdRef.current === recovery.branchId) {
+        if (cause instanceof ApiError && (cause.status === 404 || cause.status === 409)) {
+          clearHeldRecovery(recovery);
+          setError(cause.status === 409 ? t.heldClaimed : t.heldConflict);
+          void refreshHeldOrders();
+        } else if (cartRestored) {
+          setHeldRecoveryPending(true);
+          setError(t.heldConfirmPending);
+        } else {
+          setHeldRecoveryPending(false);
+          setError(t.heldResumeFailed);
+        }
+      }
     } finally {
+      if (heldRecoveryInFlight.current === recoveryKey) heldRecoveryInFlight.current = null;
       setBusy(false);
     }
   }
 
+  async function resumeHeld(order: HeldOrder) {
+    if (!branchId || cart.length > 0 || pendingSaleRef.current || saleRecoveryBlocked || busy || heldRecoveryPending) return;
+    if (order.discount && !can.discount) { setError(t.heldDiscountPermission); return; }
+    const existing = readHeldOrderRecovery(branchId, cashierId);
+    const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, claimToken: newHeldOrderId() };
+    if (existing && existing.orderId !== order.id) { setError(t.heldConfirmPending); return; }
+    if (!existing && !saveHeldRecovery(recovery)) return;
+    await restoreHeldClaim(recovery);
+  }
+
+  async function retryHeldRecovery() {
+    const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
+    if (!recovery || busy) return;
+    heldRecoveryRef.current = recovery;
+    await restoreHeldClaim(recovery);
+  }
   function resetCart() {
     setCart([]);
     setMember(null);
@@ -617,7 +680,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                       <button
                         aria-label={t.add(product.name)}
                         className="flex h-full w-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
-                        disabled={out || Boolean(pendingSale) || saleRecoveryBlocked}
+                        disabled={out || Boolean(pendingSale) || saleRecoveryBlocked || heldRecoveryPending}
                         onClick={() => addToCart(product)}
                         type="button"
                       >
@@ -647,6 +710,12 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               <div className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800" role="status">
                 <p>{heldNotice}</p>
                 <button aria-label={t.closeHeld} className="icon-button" onClick={() => setHeldNotice(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+              </div>
+            )}
+            {heldRecoveryPending && (
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">
+                <p className="font-extrabold">{t.heldConfirmPending}</p>
+                <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => void retryHeldRecovery()} type="button">{busy && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.heldRecoveryRetry}</button>
               </div>
             )}
             {saleRecoveryBlocked && (
@@ -688,7 +757,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
                   <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
-                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>
+                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setCart([])} type="button">{t.clear}</button>
                 </div>
               )}
             </div>
@@ -699,17 +768,17 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                   <li className="grid gap-2 py-3" key={line.product.id}>
                     <div className="flex items-start justify-between gap-2">
                       <span className="font-bold text-slate-900">{line.product.name}</span>
-                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
+                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
                     </div>
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-1">
-                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
+                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
                         <label>
                           <span className="sr-only">{`${t.quantity}: ${line.product.name}`}</span>
                           <input
                             aria-invalid={line.cents === null || line.cents <= 0n}
                             className="form-control w-20! text-center"
-                            disabled={Boolean(pendingSale)}
+                            disabled={Boolean(pendingSale) || heldRecoveryPending}
                             dir="ltr"
                             inputMode="decimal"
                             onChange={(event) => setLineQuantity(line.product.id, event.target.value.trim())}
@@ -730,7 +799,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               {member ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
                   <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" /><bdi>{member.memberNo} — {member.fullName}</bdi></span>
-                  <button aria-label={t.removeMember} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+                  <button aria-label={t.removeMember} className="icon-button" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
                 </div>
               ) : (
                 <>
@@ -739,9 +808,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     <form className="flex gap-2" onSubmit={(event) => void findMembers(event)} role="search">
                       <label className="flex-1">
                         <span className="sr-only">{t.findMember}</span>
-                        <input className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
+                        <input className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
                       </label>
-                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} disabled={Boolean(pendingSale)} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
+                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} disabled={Boolean(pendingSale) || heldRecoveryPending} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
                     </form>
                   )}
                   {memberResults && (memberResults.length === 0 ? <p className="text-sm text-slate-500">{t.noMembers}</p> : (
@@ -765,14 +834,14 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                 <div className="grid grid-cols-[8rem_1fr] gap-2">
                   <label>
                     <span className="sr-only">{t.discount}</span>
-                    <select className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
+                    <select className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
                       <option value="AMOUNT">{t.amount}</option>
                       <option value="PERCENT">{t.percent}</option>
                     </select>
                   </label>
                   <label>
                     <span className="sr-only">{discountType === 'AMOUNT' ? t.amount : t.percent}</span>
-                    <input aria-invalid={totals.discount === null} className="form-control" disabled={Boolean(pendingSale)} dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
+                    <input aria-invalid={totals.discount === null} className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
                   </label>
                 </div>
                 {totals.discount === null && cart.length > 0 && <p className="text-xs font-bold text-rose-700">{t.badDiscount}</p>}
@@ -785,7 +854,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                 {METHODS.map((value) => (
                   <button
                     aria-pressed={method === value}
-                    disabled={Boolean(pendingSale)}
+                    disabled={Boolean(pendingSale) || heldRecoveryPending}
                     className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${method === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
                     key={value}
                     onClick={() => setMethod(value)}
@@ -797,7 +866,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               </div>
               {method === 'CASH' ? <p className="text-xs text-slate-500">{t.cashNote}</p> : (
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reference}
-                  <input className="form-control" disabled={Boolean(pendingSale)} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
+                  <input className="form-control" disabled={Boolean(pendingSale) || heldRecoveryPending} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
                 </label>
               )}
             </section>
@@ -811,7 +880,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             </dl>
             {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
 
-            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
+            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || heldRecoveryPending || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
               {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{pendingSale ? t.retrySale : t.complete}
             </button>
           </aside>
@@ -853,7 +922,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     <p className="text-sm text-slate-700">{order.lines.map((line) => `${line.name} × ${line.quantity}`).join('، ')}</p>
                     {order.member && <p className="text-xs text-slate-500">{order.member.fullName}</p>}
                     <div className="flex flex-wrap gap-2">
-                      <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked || Boolean(order.discount && !can.discount)} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
+                      <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked || heldRecoveryPending || Boolean(order.discount && !can.discount)} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
                       {confirmDelete === order.id ? (
                         <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void removeHeld(order.id).then((removed) => { if (removed) setConfirmDelete(null); }); }} type="button">{t.confirmRemove}</button>
                       ) : (

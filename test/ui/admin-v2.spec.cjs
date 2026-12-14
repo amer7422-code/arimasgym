@@ -2834,7 +2834,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify([{
-      id: 'plan-responsive', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false, highlights: [], name: 'الخطة الشهرية', durationDays: 30,
+      id: 'plan-responsive', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false name: 'الخطة الشهرية', durationDays: 30,
       sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES',
       allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
       priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' },

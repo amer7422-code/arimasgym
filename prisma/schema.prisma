@@ -1199,12 +1199,14 @@ model PosSale {
   cancelReason         String?          @map("cancel_reason") @db.VarChar(300)
   // Idempotency-Key of the cancellation, kept with it so a retried cancel returns the same result.
   cancelIdempotencyKey String?          @map("cancel_idempotency_key") @db.VarChar(100)
+  heldOrderId         String?          @unique @map("held_order_id") @db.Uuid
 
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member         Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
   invoice        Invoice?
   payments       Payment[]
   stockMovements StockMovement[]
+  heldOrder      PosHeldOrder? @relation("PosHeldOrderSale", fields: [heldOrderId], references: [id], onDelete: Restrict)
 
   @@unique([cashierId, idempotencyKey])
   @@index([branchId, createdAt])
@@ -1248,6 +1250,7 @@ model PosHeldOrder {
   heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
   claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
   finalizedBy User? @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
+  sale       PosSale? @relation("PosHeldOrderSale")
 
   @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])

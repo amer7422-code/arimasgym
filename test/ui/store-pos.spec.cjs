@@ -34,7 +34,30 @@ async function setup(page, permissions, sales) {
   await page.route('**/reports/summary**', (route) => json(route, { total: null, branches: [] }));
   await page.route('**/catalog/categories?**', (route) => json(route, []));
   await page.route('**/catalog/products?**', (route) => json(route, { items: [water], total: 1, page: 1, pageSize: 50 }));
-  await page.route('**/pos/sales**', (route) => sales(route));
+  const heldOrders = [];
+  await page.route('**/pos/held-orders**', async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() === 'GET') return json(route, { orders: heldOrders });
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON();
+      const order = {
+        id: body.id, branchId: body.branchId, heldAt: '2026-12-14T10:00:00.000Z',
+        heldBy: { id: 'staff-1', name: 'موظف تجريبي' },
+        lines: body.lines.map((line) => ({ ...line, name: water.name })),
+        member: null, discount: body.discount ?? null, method: body.method, reference: body.reference ?? '',
+      };
+      heldOrders.unshift(order);
+      return json(route, order, 201);
+    }
+    if (route.request().method() === 'DELETE') {
+      const id = url.pathname.split('/').pop();
+      const index = heldOrders.findIndex((order) => order.id === id);
+      if (index >= 0) heldOrders.splice(index, 1);
+      return json(route, { deleted: true });
+    }
+    return json(route, { message: 'unexpected method' }, 405);
+  });
+    await page.route('**/pos/sales**', (route) => sales(route));
   await page.goto('/admin-v2/');
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
@@ -120,7 +143,7 @@ test('orders can be cancelled with pos.cancel, and the menu hides what the role 
   expect(cancels[0].key).toMatch(/^pos-/);
 });
 
-test('a held cart survives a reload on this device and is resumed from the point-of-sale menu', async ({ page }) => {
+test('a held cart remains on the branch server across reload and is resumed from the point-of-sale menu', async ({ page }) => {
   const posts = [];
   await setup(page, ['product.read', 'pos.sell', 'order.read'], (route) => {
     if (route.request().method() === 'POST') posts.push(route.request().postDataJSON());

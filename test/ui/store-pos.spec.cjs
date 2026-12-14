@@ -119,3 +119,31 @@ test('orders can be cancelled with pos.cancel, and the menu hides what the role 
   expect(cancels[0].body).toEqual({ reason: 'طلب خاطئ', refundConfirmed: true });
   expect(cancels[0].key).toMatch(/^pos-/);
 });
+
+test('a held cart survives a reload on this device and is resumed from the point-of-sale menu', async ({ page }) => {
+  const posts = [];
+  await setup(page, ['product.read', 'pos.sell', 'order.read'], (route) => {
+    if (route.request().method() === 'POST') posts.push(route.request().postDataJSON());
+    return json(route, { items: [], total: 0, page: 1, pageSize: 25 });
+  });
+  await page.route('**/catalog/products/product-1', (route) => json(route, water));
+  const sidebar = page.getByRole('complementary');
+  await sidebar.hover();
+  await sidebar.getByRole('button', { name: 'نقطة البيع' }).click();
+  await page.mouse.move(640, 400);
+  const main = page.getByRole('main');
+  await main.getByRole('button', { name: 'إضافة مياه إلى السلة' }).click();
+  const cart = main.getByRole('complementary', { name: 'السلة' });
+  await cart.getByRole('button', { name: 'تعليق الطلب' }).click();
+  await expect(cart.getByText('السلة فارغة. اختر منتجًا لإضافته.')).toBeVisible();
+
+  await page.reload();
+  await page.getByRole('main').getByRole('button', { name: 'قائمة نقطة البيع' }).click();
+  const menu = page.getByRole('dialog', { name: 'قائمة نقطة البيع' });
+  await menu.getByRole('button', { name: 'الطلبات المعلقة' }).click();
+  const held = page.getByRole('dialog', { name: 'الطلبات المعلقة' });
+  await expect(held.getByText('مياه × 1')).toBeVisible();
+  await held.getByRole('button', { name: 'استئناف' }).click();
+  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2500.00 SDG').first()).toBeVisible();
+  expect(posts).toHaveLength(0);
+});

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, LoaderCircle, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
+import { CheckCircle2, CirclePause, LoaderCircle, Menu, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { catalogApi, categoryTree, unitName, type Category, type ProductListItem } from './catalogApi';
 import { SECONDARY_BUTTON } from './ProductEditor';
@@ -20,8 +21,10 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
+import { MAX_HELD_ORDERS, newHeldOrderId, readHeldOrders, writeHeldOrders, type HeldOrder, type HeldOrdersRead } from './heldOrders';
+import PosMenu from './PosMenu';
 
-type Props = { isArabic: boolean; onOpenOrders?: () => void };
+type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
 type CartLine = { product: ProductListItem; quantity: string };
 type PendingSale = { branchId: string; cashierId: string; fingerprint: string; key: string; body: SaleInput };
 
@@ -67,7 +70,7 @@ function addQuantity(current: string, step: number): string {
   return next <= 0 ? '0' : String(next);
 }
 
-export default function PosPage({ isArabic, onOpenOrders }: Props) {
+export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpenCash }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const cashierId = auth.user?.id ?? null;
@@ -104,6 +107,11 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const [busy, setBusy] = useState(false);
   const [completed, setCompleted] = useState<SaleSummary | null>(null);
   const [notSold, setNotSold] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [heldOpen, setHeldOpen] = useState(false);
+  const [held, setHeld] = useState<HeldOrdersRead>(() => readHeldOrders(branchId));
+  const [heldNotice, setHeldNotice] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   const t = {
     eyebrow: isArabic ? 'المتجر' : 'Store',
@@ -155,6 +163,28 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة، أو اطلب من الخادم حسم نتيجتها قبل بدء بيع آخر.'
       : 'The original sale details and key are preserved. Retry it, or ask the server to settle its result before starting another sale.',
     attemptKey: isArabic ? 'رقم المحاولة' : 'Attempt',
+    menu: isArabic ? 'قائمة نقطة البيع' : 'Point-of-sale menu',
+    hold: isArabic ? 'تعليق الطلب' : 'Hold order',
+    held: isArabic ? 'الطلبات المعلقة' : 'Held orders',
+    heldHelp: isArabic
+      ? 'محفوظة على هذا الجهاز فقط لهذا الفرع. الطلب المعلّق ليس بيعًا: لا فاتورة ولا دفع ولا حجز مخزون، والسعر يُحسب عند إتمام البيع.'
+      : 'Kept on this device only, for this branch. A held order is not a sale: no invoice, payment or stock reservation; prices are set when it is sold.',
+    heldEmpty: isArabic ? 'لا توجد طلبات معلقة.' : 'No held orders.',
+    heldSaved: isArabic ? 'عُلّق الطلب. تجده في «الطلبات المعلقة».' : 'Order held. Find it under Held orders.',
+    heldResumed: isArabic ? 'استُؤنف الطلب المعلّق بالأسعار الحالية.' : 'Held order resumed at current prices.',
+    heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
+    heldFull: isArabic ? `لا يمكن تعليق أكثر من ${MAX_HELD_ORDERS} طلبًا على هذا الجهاز.` : `No more than ${MAX_HELD_ORDERS} held orders on this device.`,
+    heldStorageFailed: isArabic ? 'تعذّر حفظ الطلبات المعلقة في هذا المتصفح.' : 'Held orders could not be saved in this browser.',
+    heldUnreadable: isArabic
+      ? 'تعذّرت قراءة الطلبات المعلقة المحفوظة على هذا الجهاز (سجل تالف أو المتصفح يمنع التخزين).'
+      : 'The held orders on this device could not be read (damaged record or blocked browser storage).',
+    resume: isArabic ? 'استئناف' : 'Resume',
+    resumeNeedsEmptyCart: isArabic ? 'أفرغ السلة أو علّقها قبل الاستئناف.' : 'Empty or hold the cart before resuming.',
+    remove: isArabic ? 'حذف' : 'Delete',
+    confirmRemove: isArabic ? 'تأكيد الحذف' : 'Confirm delete',
+    closeHeld: isArabic ? 'إغلاق' : 'Close',
+    lines: (n: number) => (isArabic ? `${n} صنف` : `${n} items`),
+    heldByLabel: isArabic ? 'بواسطة' : 'by',
     soldThenCancelled: isArabic
       ? 'نُفّذت هذه المحاولة كبيع، لكنه أُلغي لاحقًا من الطلبات.'
       : 'This attempt made a sale, which was later cancelled from Orders.',
@@ -292,6 +322,82 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     setPendingSaleState({ kind: 'none' });
   }
 
+  // Sets the current cart aside on this device. Nothing is sold, charged or reserved.
+  function holdCart() {
+    if (!branchId || cart.length === 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    if (held.orders.length >= MAX_HELD_ORDERS) {
+      setError(t.heldFull);
+      return;
+    }
+    const order: HeldOrder = {
+      id: newHeldOrderId(),
+      heldAt: new Date().toISOString(),
+      heldBy: { id: cashierId ?? '', name: auth.user?.fullName ?? null },
+      lines: cart.map((line) => ({ productId: line.product.id, name: line.product.name, quantity: line.quantity })),
+      member,
+      discount: can.discount && discountValue.trim() ? { type: discountType, value: discountValue.trim() } : null,
+      method,
+      reference: method !== 'CASH' ? reference.trim() : '',
+    };
+    const orders = [order, ...held.orders];
+    if (!writeHeldOrders(branchId, orders)) {
+      setError(t.heldStorageFailed);
+      return;
+    }
+    setHeld({ orders, unreadable: false });
+    setHeldNotice(t.heldSaved);
+    setError(null);
+    setCompleted(null);
+    resetCart();
+  }
+
+  function removeHeld(id: string) {
+    if (!branchId) return false;
+    const orders = held.orders.filter((order) => order.id !== id);
+    if (!writeHeldOrders(branchId, orders)) {
+      setError(t.heldStorageFailed);
+      return false;
+    }
+    setHeld({ orders, unreadable: false });
+    return true;
+  }
+
+  // Brings a held cart back with today's product data: the price shown and charged is the current one,
+  // and products that can no longer be sold here are left out and named.
+  async function resumeHeld(order: HeldOrder) {
+    if (!branchId || cart.length > 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const results = await Promise.allSettled(order.lines.map((line) => catalogApi.product(line.productId)));
+      const lines: CartLine[] = [];
+      const dropped: string[] = [];
+      results.forEach((result, index) => {
+        const line = order.lines[index];
+        if (!line) return;
+        const product = result.status === 'fulfilled' ? result.value : null;
+        if (product && product.branchId === branchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
+        else dropped.push(line.name);
+      });
+      if (!removeHeld(order.id)) return;
+      setCart(lines);
+      setMember(order.member);
+      if (order.discount && can.discount) {
+        setDiscountType(order.discount.type);
+        setDiscountValue(order.discount.value);
+      }
+      setMethod(order.method);
+      setReference(order.reference);
+      setCompleted(null);
+      setNotSold(false);
+      setHeldOpen(false);
+      setConfirmDelete(null);
+      setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function resetCart() {
     setCart([]);
     setMember(null);
@@ -380,11 +486,19 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
               <p className="mt-2 max-w-[60ch] text-sm leading-7 text-slate-400">{t.description}</p>
             </div>
           </div>
-          {onOpenOrders && (
-            <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenOrders} type="button">
-              <ReceiptText aria-hidden="true" className="h-[18px] w-[18px]" />{t.orders}
-            </button>
-          )}
+          <div className="flex flex-wrap gap-2">
+            {branchId && (
+              <button aria-label={t.menu} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={() => setMenuOpen(true)} type="button">
+                <Menu aria-hidden="true" className="h-[18px] w-[18px]" />{t.menu}
+                {held.orders.length > 0 && <span aria-hidden="true" className="rounded-full bg-amber-200 px-2 text-xs font-black text-amber-950" dir="ltr">{held.orders.length}</span>}
+              </button>
+            )}
+            {onOpenOrders && (
+              <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenOrders} type="button">
+                <ReceiptText aria-hidden="true" className="h-[18px] w-[18px]" />{t.orders}
+              </button>
+            )}
+          </div>
         </div>
       </section>
 
@@ -457,6 +571,12 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
           </div>
 
           <aside aria-label={t.cart} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+            {heldNotice && (
+              <div className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800" role="status">
+                <p>{heldNotice}</p>
+                <button aria-label={t.closeHeld} className="icon-button" onClick={() => setHeldNotice(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+              </div>
+            )}
             {saleRecoveryBlocked && (
               <div className="grid gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950" role="alert">
                 <p className="font-extrabold">{t.corruptPendingSale}</p>
@@ -493,7 +613,12 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
 
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
-              {cart.length > 0 && <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>}
+              {cart.length > 0 && (
+                <div className="flex items-center gap-3">
+                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={Boolean(pendingSale) || saleRecoveryBlocked || busy} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
+                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>
+                </div>
+              )}
             </div>
 
             {cart.length === 0 ? <p className="text-sm text-slate-500">{t.cartEmpty}</p> : (
@@ -619,6 +744,56 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
             </button>
           </aside>
         </div>
+      )}
+
+      {menuOpen && branchId && (
+        <PosMenu
+          branchId={branchId}
+          branchName={branch?.name ?? null}
+          canSeeCash={auth.hasPermission('cash.session')}
+          canSeeStock={can.stock}
+          currency={branch?.currency ?? ''}
+          heldCount={held.orders.length}
+          isArabic={isArabic}
+          onClose={() => setMenuOpen(false)}
+          onOpenCash={onOpenCash}
+          onOpenOrders={onOpenOrders}
+          onOpenProducts={onOpenProducts}
+          onShowHeld={() => { setHeld(readHeldOrders(branchId)); setHeldOpen(true); }}
+          userName={auth.user?.fullName ?? null}
+        />
+      )}
+
+      {heldOpen && (
+        <Modal closeLabel={t.closeHeld} onClose={() => { setHeldOpen(false); setConfirmDelete(null); }} title={t.held} wide>
+          <div className="grid gap-3">
+            <p className="text-sm text-slate-600">{t.heldHelp}</p>
+            {held.unreadable && <InlineAlert message={t.heldUnreadable} />}
+            {cart.length > 0 && held.orders.length > 0 && <p className="text-sm font-bold text-amber-800">{t.resumeNeedsEmptyCart}</p>}
+            {held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
+              <ul className="grid gap-2">
+                {held.orders.map((order) => (
+                  <li className="grid gap-2 rounded-2xl border border-slate-200 p-3" key={order.id}>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-extrabold text-slate-900">{new Date(order.heldAt).toLocaleString(isArabic ? 'ar' : 'en')}</span>
+                      <span className="text-slate-500">{t.lines(order.lines.length)}{order.heldBy.name ? ` · ${t.heldByLabel} ${order.heldBy.name}` : ''}</span>
+                    </div>
+                    <p className="text-sm text-slate-700">{order.lines.map((line) => `${line.name} × ${line.quantity}`).join('، ')}</p>
+                    {order.member && <p className="text-xs text-slate-500">{order.member.fullName}</p>}
+                    <div className="flex flex-wrap gap-2">
+                      <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
+                      {confirmDelete === order.id ? (
+                        <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { if (removeHeld(order.id)) setConfirmDelete(null); }} type="button">{t.confirmRemove}</button>
+                      ) : (
+                        <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => setConfirmDelete(order.id)} type="button">{t.remove}</button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </Modal>
       )}
     </div>
   );

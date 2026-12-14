@@ -94,7 +94,7 @@ beforeEach(() => {
     }
     if (path === '/pos/held-orders' && options?.method === 'POST') {
       const body = options.body;
-      if (!body) throw new Error('missing held-order request body');
+      if (!body?.id || !body.branchId || !body.lines || !body.method) throw new Error('missing held-order request body');
       const order: MockHeldOrder = {
         id: body.id, branchId: body.branchId, heldAt: '2026-12-14T10:00:00.000Z',
         heldBy: { id: 'u1', name: 'كاشير أول' },
@@ -216,6 +216,29 @@ describe('held orders', () => {
     expect(view.textContent).toContain('6000.00 SDG');
     expect(heldOrders).toHaveLength(0);
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
+  });
+
+  it('recovers a cart after the confirm response is lost and the page reloads', async () => {
+    heldOrders = [{ id: 'recover-1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+    heldConfirmFailure = true;
+    const firstView = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(firstView, 'قائمة نقطة البيع')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+    await settle();
+    expect(firstView.textContent).toContain('لا تُتم البيع الآن');
+    expect((buttonNamed(firstView, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
+    expect(heldOrders).toHaveLength(1);
+
+    if (root) act(() => root?.unmount());
+    container?.remove();
+    root = undefined;
+    container = undefined;
+    const recoveredView = await render(<PosPage isArabic />);
+    await settle();
+    expect(recoveredView.textContent).toContain('6000.00 SDG');
+    expect(heldOrders).toHaveLength(0);
+    expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();
   });
 
   it.each([

@@ -244,8 +244,13 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     const recovery = heldRecoveryRef.current;
     if (!recovery || recovery.branchId !== branchId || recovery.cashierId !== cashierId ||
         heldRecoveryPending || pendingSaleRef.current || cart.length > 0) return;
-    // An empty restored cart has nothing left to sell; an intentionally emptied cart is a discard.
-    clearHeldRecovery(recovery);
+    // An intentionally emptied restored cart is finalized centrally, not just forgotten by this browser.
+    void posApi.deleteHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken).then(() => {
+      clearHeldRecovery(recovery);
+    }).catch((cause) => {
+      setHeldRecoveryPending(true);
+      setError(messageOf(cause, t.heldStorageFailed));
+    });
   }, [branchId, cashierId, cart.length, heldRecoveryPending]);
 
   useEffect(() => {

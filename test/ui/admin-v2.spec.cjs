@@ -1753,7 +1753,7 @@ test('subscription plans workspace manages plan prices while administration mana
     roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage'],
     branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage'] }],
   });
-  let plan = { id: 'plan-1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false, highlights: [], name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
+  let plan = { id: 'plan-1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false,  name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
   let staff = { id: 'staff-1', fullName: 'موظف تجريبي', phone: '+249922222222', email: null, status: 'ACTIVE', lastLoginAt: null, staffAssignments: [{ role: 'TRAINER', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } }] };
   const calls = [];
   await page.route('**/branches**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: null, phone: null, isActive: true }]) }));

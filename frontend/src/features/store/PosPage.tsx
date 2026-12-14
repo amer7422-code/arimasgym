@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead } from './heldOrders';
+import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead } from './heldOrders';
 import PosMenu from './PosMenu';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
@@ -74,6 +74,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const auth = useAuth();
   const branchId = auth.branchId;
   const branchIdRef = useRef(branchId);
+  const previousBranchIdRef = useRef(branchId);
   branchIdRef.current = branchId;
   const cashierId = auth.user?.id ?? null;
   const branch = auth.branches.find((item) => item.id === branchId);
@@ -212,6 +213,18 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     out: isArabic ? 'نفذت الكمية' : 'Out of stock',
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
   };
+
+  useEffect(() => {
+    if (previousBranchIdRef.current === branchId) return;
+    previousBranchIdRef.current = branchId;
+    // A cart restored in one branch must never remain sellable after switching to another.
+    setCart([]);
+    setMember(null);
+    setMemberResults(null);
+    setDiscountValue('');
+    setReference('');
+    setHeldRecoveryPending(false);
+  }, [branchId]);
 
   useEffect(() => {
     const recovery = readHeldOrderRecovery(branchId, cashierId);
@@ -443,10 +456,17 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     }
   }
 
-  function clearHeldRecovery(recovery: HeldOrderRecovery) {
-    try { localStorage.removeItem(heldOrderRecoveryStorageKey(recovery.branchId, recovery.cashierId)); } catch { /* Server confirmation is idempotent. */ }
+  function clearHeldRecovery(recovery: HeldOrderRecovery): boolean {
+    try {
+      localStorage.removeItem(heldOrderRecoveryStorageKey(recovery.branchId, recovery.cashierId));
+    } catch {
+      setHeldRecoveryPending(true);
+      setError(t.heldStorageFailed);
+      return false;
+    }
     if (heldRecoveryRef.current?.claimToken === recovery.claimToken) heldRecoveryRef.current = null;
     setHeldRecoveryPending(false);
+    return true;
   }
 
   async function restoreHeldClaim(recovery: HeldOrderRecovery) {
@@ -462,7 +482,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       const order = await posApi.claimHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
       if (branchIdRef.current !== recovery.branchId) return;
       if (order.discount && !can.discount) {
-        clearHeldRecovery(recovery);
+        if (!clearHeldRecovery(recovery)) return;
         setError(t.heldDiscountPermission);
         return;
       }
@@ -495,7 +515,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setConfirmDelete(null);
       await posApi.confirmHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
       if (branchIdRef.current !== recovery.branchId) return;
-      clearHeldRecovery(recovery);
+      if (!clearHeldRecovery(recovery)) return;
       setHeld((current) => ({ orders: current.orders.filter((item) => item.id !== recovery.orderId), unreadable: false }));
       setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
       setError(null);
@@ -507,7 +527,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             setHeldRecoveryPending(true);
             setError(t.heldConfirmPending);
           } else {
-            clearHeldRecovery(recovery);
+            if (!clearHeldRecovery(recovery)) return;
             setError(cause.status === 409 ? t.heldClaimed : t.heldConflict);
           }
           void refreshHeldOrders();
@@ -530,7 +550,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (order.discount && !can.discount) { setError(t.heldDiscountPermission); return; }
     const existing = readHeldOrderRecovery(branchId, cashierId);
     if (!cashierId) return;
-    const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, cashierId, claimToken: newHeldOrderId() };
+    const token = existing?.orderId === order.id ? existing.claimToken : newHeldOrderClaimToken();
+    if (!token) { setError(t.heldStorageFailed); return; }
+    const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, cashierId, claimToken: token };
     if (existing && existing.orderId !== order.id) { setError(t.heldConfirmPending); return; }
     if (!existing && !saveHeldRecovery(recovery)) return;
     await restoreHeldClaim(recovery);

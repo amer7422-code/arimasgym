@@ -378,7 +378,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
                   <span className={`rounded-full px-2 py-0.5 font-bold ${pkg.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{pkg.isActive ? t.active : t.inactive}</span>
                 </p>
               </div>
-              {canEdit(pkg) && (
+              {canEdit(pkg) && !pkg.archivedAt && (
                 <button
                   aria-checked={pkg.isActive}
                   aria-label={t.toggle(pkg.name)}
@@ -412,7 +412,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <button aria-label={t.preview(pkg.name)} className="icon-button" onClick={() => setPreview(pkg)} type="button"><Eye aria-hidden="true" className="h-4 w-4" /></button>
-              {canEdit(pkg) && <button aria-label={t.edit(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'edit', pkg })} type="button"><Pencil aria-hidden="true" className="h-4 w-4" /></button>}
+              {canEdit(pkg) && !pkg.archivedAt && <button aria-label={t.edit(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'edit', pkg })} type="button"><Pencil aria-hidden="true" className="h-4 w-4" /></button>}
               {auth.isOwner && <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50" disabled={archiving !== null} onClick={() => void archivePackage(pkg)} type="button">{archiving === pkg.id ? '…' : pkg.archivedAt ? t.unarchive : t.archive}</button>}
               <button aria-label={t.duplicate(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'create', from: pkg })} type="button"><Copy aria-hidden="true" className="h-4 w-4" /></button>
             </div>

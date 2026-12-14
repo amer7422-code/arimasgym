@@ -69,6 +69,10 @@ export const posApi = {
     apiRequest<{ orders: HeldOrder[] }>(`/pos/held-orders?${new URLSearchParams({ branchId }).toString()}`),
   holdOrder: (body: { id: string; branchId: string; lines: { productId: string; quantity: string }[]; memberId?: string; discount?: { type: DiscountType; value: string }; method: PaymentMethod; reference?: string }) =>
     apiRequest<HeldOrder>('/pos/held-orders', { method: 'POST', body }),
+  claimHeldOrder: (id: string, branchId: string, claimToken: string) =>
+    apiRequest<HeldOrder & { claimExpiresAt: string }>(`/pos/held-orders/${q(id)}/claim`, { method: 'POST', body: { branchId, claimToken } }),
+  confirmHeldOrder: (id: string, branchId: string, claimToken: string) =>
+    apiRequest<{ confirmed: true }>(`/pos/held-orders/${q(id)}/confirm`, { method: 'POST', body: { branchId, claimToken } }),
   deleteHeldOrder: (id: string, branchId: string) =>
     apiRequest<{ deleted: true }>(`/pos/held-orders/${q(id)}?${new URLSearchParams({ branchId }).toString()}`, { method: 'DELETE' }),
   // The server refuses a cancellation unless the cashier confirms the money was actually handed back.

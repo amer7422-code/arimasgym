@@ -207,8 +207,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
 
   useEffect(() => {
     let live = true;
+    // Never keep the previous branch's held orders visible while the new branch list loads.
+    setHeld({ orders: [], unreadable: false });
     if (!branchId) {
-      setHeld({ orders: [], unreadable: false });
+      setHeldLoading(false);
       return () => { live = false; };
     }
     setHeldLoading(true);

@@ -30,7 +30,7 @@ export class PlansController {
 
   @Get('stats')
   @RequirePermission('plan.manage')
-  stats(@CurrentStaff() staff: StaffContext, @Query('branchId') branchId: string) {
+  stats(@CurrentStaff() staff: StaffContext, @Query('branchId', ParseUUIDPipe) branchId: string) {
     return this.subs.planStats(staff, branchId);
   }
 

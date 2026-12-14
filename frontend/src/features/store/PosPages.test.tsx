@@ -162,9 +162,58 @@ describe('point-of-sale page', () => {
     ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
     localStorage.setItem('arimas.pos.pending-sale:b1:u1', '{not-valid-json');
     const view = await render(<PosPage isArabic />);
-    expect(view.textContent).toContain('تعذر قراءة سجل محاولة بيع سابقة');
+    expect(view.textContent).toContain('تعذّرت قراءة سجل محاولة بيع سابقة');
+    expect(view.textContent).toContain('المتصفح يمنع الوصول إلى التخزين المحلي');
     expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
     expect((buttonNamed(view, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/pos/sales' && init?.method === 'POST')).toBe(false);
+  });
+
+  function storePendingSale(key: string) {
+    const body = { branchId: 'b1', items: [{ productId: 'p1', quantity: '1' }], method: 'CASH' };
+    localStorage.setItem('arimas.pos.pending-sale:b1:u1', JSON.stringify({ branchId: 'b1', cashierId: 'u1', fingerprint: JSON.stringify(body), key, body }));
+  }
+
+  it('settles a pending attempt on the server and shows the sale it made (SOLD)', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    storePendingSale('pos-attempt-sold-1');
+    const fallback = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
+      (path === '/pos/sales/attempts/pos-attempt-sold-1/resolve' ? { outcome: 'SOLD', sale: sold } : fallback?.(path, init)));
+    const view = await render(<PosPage isArabic />);
+    expect(view.textContent).toContain('pos-attempt-sold-1');
+    await act(async () => { buttonNamed(view, 'التحقق من نتيجة البيع')?.click(); });
+    const call = mocks.apiRequest.mock.calls.find(([path]) => path === '/pos/sales/attempts/pos-attempt-sold-1/resolve');
+    expect(call?.[1]).toMatchObject({ method: 'POST', body: { branchId: 'b1' } });
+    // It never sends the sale again: the server answered with the sale the attempt made.
+    expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/pos/sales' && init?.method === 'POST')).toBe(false);
+    expect(view.textContent).toContain('INV-KRT-000001');
+    expect(view.textContent).not.toContain('هناك محاولة بيع سابقة لم تُحسم نتيجتها');
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).toBeNull();
+  });
+
+  it('clears a pending attempt only when the server settles it as NOT_SOLD, and keeps it when settling fails', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    storePendingSale('pos-attempt-unsold-1');
+    let settles = 0;
+    const fallback = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path === '/pos/sales/attempts/pos-attempt-unsold-1/resolve') {
+        settles += 1;
+        if (settles === 1) throw new Error('network down');
+        return { outcome: 'NOT_SOLD', sale: null };
+      }
+      return fallback?.(path, init);
+    });
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'التحقق من نتيجة البيع')?.click(); });
+    // No answer from the server: the attempt stays, and selling stays blocked.
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).not.toBeNull();
+    expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
+    await act(async () => { buttonNamed(view, 'التحقق من نتيجة البيع')?.click(); });
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).toBeNull();
+    expect(view.textContent).toContain('تأكد الخادم أن المحاولة السابقة لم تُنفَّذ');
+    expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(false);
     expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/pos/sales' && init?.method === 'POST')).toBe(false);
   });
 

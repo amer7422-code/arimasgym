@@ -14009,6 +14009,213 @@
         "x-branch-scope": "The sale's branch must be in the caller scope for this permission; money is written only through the finance services and stock only through inventory."
       }
     },
+    "/pos/sales/attempts/{key}/resolve": {
+      "post": {
+        "operationId": "post_pos_sale_attempt_resolve",
+        "summary": "Settle the cashier's own sale attempt: SOLD with its sale, or NOT_SOLD recorded as final",
+        "description": "Waits for any request of the same attempt that is still running (per-attempt advisory lock), then returns the sale the attempt made, or records the attempt as not sold so a later request with its key is refused. Needs only access to the branch, not pos.sell. Safe to repeat; no Idempotency-Key.",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "x-idempotency": "not-applicable",
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "description": "The Idempotency-Key the sale was sent with.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveSaleAttemptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settled result of the attempt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosSaleAttemptResolution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, DTO validation failure, or a discount that would leave nothing to pay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial (a discount also needs pos.discount)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/pos/sales/attempts/resolve": {
+      "post": {
+        "operationId": "post_pos_sale_attempt_resolve_for_cashier",
+        "summary": "Settle a cashier's sale attempt as a manager (pos.cancel in the branch)",
+        "description": "Same result as the cashier route, for an attempt of another cashier, for example one who lost access.",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.cancel"
+        ],
+        "x-idempotency": "not-applicable",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveCashierSaleAttemptDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The settled result of the attempt",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosSaleAttemptResolution"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request, DTO validation failure, or a discount that would leave nothing to pay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial (a discount also needs pos.discount)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/pos/sales/{id}": {
       "get": {
         "operationId": "get_pos_sale",
@@ -21171,6 +21378,71 @@
           "IN_BRANCH"
         ],
         "description": "Owner-approved channels are branch sales, the online store and staff orders; only IN_BRANCH exists today."
+      },
+      "ResolveSaleAttemptDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ResolveCashierSaleAttemptDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "cashierId",
+          "idempotencyKey"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "cashierId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "idempotencyKey": {
+            "type": "string",
+            "minLength": 8,
+            "maxLength": 100,
+            "pattern": "^[A-Za-z0-9_-]{8,100}$"
+          }
+        }
+      },
+      "PosSaleAttemptResolution": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome",
+          "sale"
+        ],
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "SOLD",
+              "NOT_SOLD"
+            ]
+          },
+          "sale": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/PosSaleSummaryResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
       }
     }
   }

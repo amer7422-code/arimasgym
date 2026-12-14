@@ -204,6 +204,7 @@ model Branch {
   productStocks                      ProductStock[]
   stockMovements                     StockMovement[]
   posSales                           PosSale[]
+  posSaleAttemptVoids                PosSaleAttemptVoid[]
 
   @@map("branches")
 }
@@ -1205,4 +1206,20 @@ model PosSale {
   @@index([branchId, createdAt])
   @@index([memberId])
   @@map("pos_sales")
+}
+
+// A sale attempt settled as "not sold". The sale transaction and the settling request take the same
+// per-attempt advisory lock, and a sale whose key is here is refused, so a late or retried request can
+// never sell after the screen was told the sale did not happen. Rows are never changed or deleted.
+model PosSaleAttemptVoid {
+  cashierId      String   @map("cashier_id") @db.Uuid
+  idempotencyKey String   @map("idempotency_key") @db.VarChar(100)
+  branchId       String   @map("branch_id") @db.Uuid
+  voidedById     String   @map("voided_by_id") @db.Uuid
+  voidedAt       DateTime @default(now()) @map("voided_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([cashierId, idempotencyKey])
+  @@map("pos_sale_attempt_voids")
 }

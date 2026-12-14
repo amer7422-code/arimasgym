@@ -85,6 +85,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PosSalesController.list': { kind: 'permission', permissions: ['order.read'] },
   'PosSalesController.get': { kind: 'permission', permissions: ['order.read'] },
   'PosSalesController.cancel': { kind: 'permission', permissions: ['pos.cancel'] },
+  'PosSalesController.resolveOwnAttempt': { kind: 'staff' },
+  'PosSalesController.resolveCashierAttempt': { kind: 'permission', permissions: ['pos.cancel'] },
   'PlansController.list': { kind: 'staff' },
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },

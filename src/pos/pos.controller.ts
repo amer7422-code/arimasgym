@@ -1,9 +1,16 @@
-import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CancelSaleDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
-import type { PosSalePageResponse, PosSaleResponse } from './pos.response';
+import {
+  CancelSaleDto,
+  CreateSaleDto,
+  ResolveCashierSaleAttemptDto,
+  ResolveSaleAttemptDto,
+  SALE_ATTEMPT_KEY_PATTERN,
+  SaleListQueryDto,
+} from './pos.dto';
+import type { PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse } from './pos.response';
 import { PosService } from './pos.service';
 
 // Sell with pos.sell (a discount also needs pos.discount), cancel with pos.cancel, read orders with order.read.
@@ -23,6 +30,31 @@ export class PosSalesController {
     @Headers('idempotency-key') idempotencyKey: string,
   ): Promise<PosSaleResponse> {
     return this.pos.create(staff, dto, idempotencyKey);
+  }
+
+  // Settling an attempt is safe to repeat (it has one final answer), so it needs no Idempotency-Key.
+  // The cashier's own attempt: any signed-in staff member, for their own key only; branch access is checked
+  // in PosService. No pos.sell, so an attempt can still be settled after that permission was removed.
+  @Post('attempts/:key/resolve')
+  @HttpCode(HttpStatus.OK)
+  resolveOwnAttempt(
+    @CurrentStaff() staff: StaffContext,
+    @Param('key') key: string,
+    @Body() dto: ResolveSaleAttemptDto,
+  ): Promise<PosSaleAttemptResolution> {
+    if (!SALE_ATTEMPT_KEY_PATTERN.test(key)) throw new BadRequestException('Invalid sale attempt key');
+    return this.pos.resolveAttempt(staff, { cashierId: staff.userId, idempotencyKey: key, branchId: dto.branchId }, 'own');
+  }
+
+  // A manager settles another cashier's attempt in a branch where they hold pos.cancel.
+  @Post('attempts/resolve')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('pos.cancel')
+  resolveCashierAttempt(
+    @CurrentStaff() staff: StaffContext,
+    @Body() dto: ResolveCashierSaleAttemptDto,
+  ): Promise<PosSaleAttemptResolution> {
+    return this.pos.resolveAttempt(staff, { cashierId: dto.cashierId, idempotencyKey: dto.idempotencyKey, branchId: dto.branchId }, 'manager');
   }
 
   @Get()

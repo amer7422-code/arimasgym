@@ -34,6 +34,9 @@ export type SaleDetail = SaleSummary & {
 
 export type SalePage = { items: SaleSummary[]; total: number; page: number; pageSize: number };
 
+// The server's final answer for a sale attempt: SOLD with the sale it made, or NOT_SOLD (the key can never sell).
+export type SaleAttemptResolution = { outcome: 'SOLD'; sale: SaleSummary } | { outcome: 'NOT_SOLD'; sale: null };
+
 export type SaleInput = {
   branchId: string;
   memberId?: string;
@@ -48,6 +51,8 @@ export type MemberOption = { id: string; memberNo: number; fullName: string; pho
 const q = encodeURIComponent;
 
 export const posApi = {
+  resolveAttempt: (idempotencyKey: string, branchId: string) =>
+    apiRequest<SaleAttemptResolution>(`/pos/sales/attempts/${q(idempotencyKey)}/resolve`, { method: 'POST', body: { branchId } }),
   sell: (body: SaleInput, idempotencyKey: string) =>
     apiRequest<SaleDetail>('/pos/sales', { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),
   sales: (branchId: string, options: { status?: SaleStatus; q?: string; from?: string; to?: string; page?: number }) => {

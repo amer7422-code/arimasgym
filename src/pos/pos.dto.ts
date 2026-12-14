@@ -78,6 +78,27 @@ export class CreateSaleDto {
   reference?: string;
 }
 
+// Same shape as the Idempotency-Key header the sale was sent with.
+export const SALE_ATTEMPT_KEY_PATTERN = /^[A-Za-z0-9_-]{8,100}$/;
+
+// The cashier settles one of their own sale attempts.
+export class ResolveSaleAttemptDto {
+  @IsUUID()
+  branchId!: string;
+}
+
+// A manager (pos.cancel in the branch) settles a cashier's attempt, for example when the cashier lost access.
+export class ResolveCashierSaleAttemptDto {
+  @IsUUID()
+  branchId!: string;
+
+  @IsUUID()
+  cashierId!: string;
+
+  @Matches(SALE_ATTEMPT_KEY_PATTERN)
+  idempotencyKey!: string;
+}
+
 export class CancelSaleDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()

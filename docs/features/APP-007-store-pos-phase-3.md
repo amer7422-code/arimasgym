@@ -87,6 +87,19 @@ E2E tests make the response fail after commit and prove the retry neither sells 
 
 **Cash drawer lock:** every cash path (`POST /payments`, manual refund, point-of-sale sale and cancellation refund) reads the open session with `SELECT … FOR SHARE`. Closing takes `FOR UPDATE`, so a payment and a close never interleave: the payment either lands in a session its close counts, or waits for the close and gets 409. PostgreSQL concurrency tests (`test/cash-session-concurrency.e2e-spec.ts`) hold a close open, confirm each path is blocked on the lock, and check that nothing is written; with the lock removed, they fail. The fix to `POST /payments` and manual refund changes code already on `main` (pre-existing race found in review).
 
+**Settling an unknown sale result (owner-approved 2026-12-14):** an HTTP status alone never proves a sale did not happen (branch and permission checks run before the stored-key lookup, and a sale can commit before its response is lost). So the screen never clears a pending sale on an error. Only the server decides, by settling the attempt:
+
+- `POST /pos/sales/attempts/{key}/resolve` (`{ branchId }`): the cashier's own attempt. Any signed-in staff member with access to the branch, for their own key only; it does not need `pos.sell`, so an attempt can still be settled after that permission is removed.
+- `POST /pos/sales/attempts/resolve` (`{ branchId, cashierId, idempotencyKey }`): a manager with `pos.cancel` in the branch settles another cashier's attempt, for example when the cashier lost access. The screen shows the attempt key for this.
+
+Both take the attempt's advisory lock (`pg_advisory_xact_lock` on cashier + key) as the first statement of their transaction, as the sale transaction does. So settling waits for any request of the attempt still running, then:
+- the attempt made a sale: `SOLD` with that sale;
+- it did not: the key is recorded in `pos_sale_attempt_voids` and the answer is `NOT_SOLD`. A sale with that key is refused (409) from then on, so a request that arrives late can never sell after the screen was told it did not.
+
+Settling is safe to repeat and needs no Idempotency-Key. Audit: `POS_SALE_ATTEMPT_RESOLVED` (SOLD) and `POS_SALE_ATTEMPT_VOIDED` (NOT_SOLD). The screen clears the pending attempt only on one of these two answers; a failed settle keeps it and selling stays blocked.
+
+A recovery record the browser cannot read (damaged, or local storage blocked) still blocks selling on that browser, with a message naming both causes.
+
 **Walk-in accounting:** receivables lines without a member net to zero for every sale and cancellation. The debtors report joins members, so walk-in rows never show there.
 
 ## Guards on existing finance routes
@@ -102,6 +115,7 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
 
 **Additive:**
 - `pos_sales` table, with `idempotency_key` (unique per cashier) and `cancel_idempotency_key`.
+- `pos_sale_attempt_voids` table (primary key cashier + key, branch foreign key), append-only by trigger (`forbid_change()`), so a settled key is never deleted or reused.
 - `pos_sale_id` on `invoices` (unique), `payments` and `stock_movements`.
 - `product_id` on `invoice_lines`.
 - Enum values `InvoiceSource.POS_SALE` and `StockMovementReason.SALE`/`SALE_CANCELLED`, and new enums `PosSaleStatus`, `PosDiscountType` and `SalesChannel`.
@@ -121,7 +135,7 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
   The sale's branch and member are fixed, so these checks cannot race a change.
 
 **Rollback before any sale exists:**
-1. Drop the triggers and functions, the CHECKs, the new columns, `pos_sales` and the three new enums.
+1. Drop the triggers and functions, the CHECKs, the new columns, `pos_sale_attempt_voids`, `pos_sales` and the three new enums.
 2. Delete account `4100`.
 3. Restore `NOT NULL` on the two member columns.
 
@@ -169,6 +183,7 @@ Invoices and Cash pages show «زبون عابر» where there is no member.
   - concurrent cancellations;
   - refund confirmation and reference;
   - a lost response after commit never sells or refunds twice, and a reused key with a different body gets 422.
+- **E2E sale attempts:** `test/pos-sale-attempts.e2e-spec.ts`, 7 tests: SOLD after a lost response, NOT_SOLD is final (a late request gets 409), settling waits for a sale still running, a sales-versus-settling race never both sells and settles NOT_SOLD, who may settle, and settled rows are final. Without the lock in the sale transaction, or without its check of settled keys, these tests fail.
 - **E2E concurrency:** `test/cash-session-concurrency.e2e-spec.ts`, 4 tests against PostgreSQL locks (sale, cancel refund, collection and manual refund versus a drawer close, and a sales-versus-close race).
 - **Frontend unit:** `PosPages.test.tsx`.
 - **Browser:** `test/ui/store-pos.spec.cjs`.

@@ -16,8 +16,8 @@ import {
   type DiscountType,
   type MemberOption,
   type PaymentMethod,
-  type SaleDetail,
   type SaleInput,
+  type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
 
@@ -91,7 +91,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const [method, setMethod] = useState<PaymentMethod>('CASH');
   const [reference, setReference] = useState('');
   const [busy, setBusy] = useState(false);
-  const [completed, setCompleted] = useState<SaleDetail | null>(null);
+  const [completed, setCompleted] = useState<SaleSummary | null>(null);
+  const [notSold, setNotSold] = useState(false);
 
   const t = {
     eyebrow: isArabic ? 'المتجر' : 'Store',
@@ -139,9 +140,18 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     newSale: isArabic ? 'بيع جديد' : 'New sale',
     failed: isArabic ? 'تعذر إتمام البيع.' : 'The sale could not be completed.',
     pendingSale: isArabic ? 'هناك محاولة بيع سابقة لم تُحسم نتيجتها.' : 'A previous sale attempt has an unresolved result.',
-    pendingSaleHelp: isArabic ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة للتحقق من النتيجة بأمان قبل بدء بيع آخر.' : 'The original sale details and key are preserved. Retry to safely resolve its result before starting another sale.',
+    pendingSaleHelp: isArabic
+      ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة، أو اطلب من الخادم حسم نتيجتها قبل بدء بيع آخر.'
+      : 'The original sale details and key are preserved. Retry it, or ask the server to settle its result before starting another sale.',
+    attemptKey: isArabic ? 'رقم المحاولة' : 'Attempt',
+    settleSale: isArabic ? 'التحقق من نتيجة البيع' : 'Check the sale result',
+    notSold: isArabic
+      ? 'تأكد الخادم أن المحاولة السابقة لم تُنفَّذ، ولن تُنفَّذ لاحقًا. يمكنك البيع من جديد.'
+      : 'The server confirmed the previous attempt did not sell, and it never will. You can sell again.',
     retrySale: isArabic ? 'إعادة محاولة البيع السابق' : 'Retry previous sale',
-    corruptPendingSale: isArabic ? 'تعذر قراءة سجل محاولة بيع سابقة. أوقفنا البيع لحماية السجلات المالية؛ لا تبدأ بيعًا جديدًا، واطلب من المالك أو الدعم فحص سجل الاستعادة.' : 'A previous pending-sale recovery record is damaged or unavailable. Sales are blocked to protect financial records. Do not start another sale; ask the owner or support to inspect recovery.',
+    corruptPendingSale: isArabic
+      ? 'تعذّرت قراءة سجل محاولة بيع سابقة: إما أن السجل تالف، أو أن المتصفح يمنع الوصول إلى التخزين المحلي. أوقفنا البيع لحماية السجلات المالية؛ لا تبدأ بيعًا جديدًا، واطلب من المالك أو الدعم فحص الأمر.'
+      : 'A previous sale attempt could not be read: the record is damaged, or this browser blocks local storage. Sales are blocked to protect financial records. Do not start another sale; ask the owner or support to check.',
     storageFailed: isArabic ? 'تعذر حفظ محاولة البيع بأمان في هذا المتصفح؛ لم يُرسل الطلب.' : 'The pending sale could not be saved safely in this browser; the request was not sent.',
     out: isArabic ? 'نفذت الكمية' : 'Out of stock',
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
@@ -185,6 +195,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   function addToCart(product: ProductListItem) {
     if (pendingSaleRef.current || saleRecoveryBlocked) return;
     setCompleted(null);
+    setNotSold(false);
     setCart((lines) => {
       const existing = lines.find((line) => line.product.id === product.id);
       if (existing) return lines.map((line) => (line === existing ? { ...line, quantity: addQuantity(line.quantity, 1) } : line));
@@ -261,6 +272,45 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
   const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n &&
     !busy && !pendingSale && !saleRecoveryBlocked;
 
+  function clearPendingSale(owner: { branchId: string; cashierId: string }) {
+    try { localStorage.removeItem(pendingSaleStorageKey(owner.branchId, owner.cashierId)); } catch { /* Replaying or re-settling this key remains safe. */ }
+    pendingSaleRef.current = null;
+    setPendingSaleState({ kind: 'none' });
+  }
+
+  function resetCart() {
+    setCart([]);
+    setMember(null);
+    setMemberResults(null);
+    setMemberQuery('');
+    setDiscountValue('');
+    setReference('');
+  }
+
+  // Only the server decides an attempt's fate: it waits for any request of the attempt still running, then
+  // returns the sale it made, or records it as never sold. The screen clears the attempt only on that answer.
+  async function settleSale() {
+    const pending = pendingSaleRef.current;
+    if (!pending || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await posApi.resolveAttempt(pending.key, pending.branchId);
+      clearPendingSale(pending);
+      if (result.outcome === 'SOLD') {
+        setCompleted(result.sale);
+        resetCart();
+        void load();
+      } else {
+        setNotSold(true);
+      }
+    } catch (cause) {
+      setError(messageOf(cause, t.failed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function completeSale() {
     if (!branchId || !cashierId || saleRecoveryBlocked || (!ready && !pendingSaleRef.current)) return;
     let pending = pendingSaleRef.current;
@@ -287,18 +337,12 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     }
     setBusy(true);
     setError(null);
+    setNotSold(false);
     try {
       const sale = await posApi.sell(pending.body, pending.key);
-      try { localStorage.removeItem(pendingSaleStorageKey(branchId, cashierId)); } catch { /* Replaying this key remains safe if storage cannot be cleared. */ }
-      pendingSaleRef.current = null;
-      setPendingSaleState({ kind: 'none' });
+      clearPendingSale(pending);
       setCompleted(sale);
-      setCart([]);
-      setMember(null);
-      setMemberResults(null);
-      setMemberQuery('');
-      setDiscountValue('');
-      setReference('');
+      resetCart();
       void load();
     } catch (cause) {
       // Keep the original body and key. Do not let an edited cart become a second sale.
@@ -408,6 +452,13 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
               <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">
                 <p className="font-extrabold">{t.pendingSale}</p>
                 <p>{t.pendingSaleHelp}</p>
+                <p className="text-xs">{t.attemptKey}: <bdi dir="ltr">{pendingSale.key}</bdi></p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} disabled={busy} onClick={() => void settleSale()} type="button">{t.settleSale}</button>
+              </div>
+            )}
+            {notSold && !pendingSale && (
+              <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800" role="status">
+                <p className="font-bold">{t.notSold}</p>
               </div>
             )}
 

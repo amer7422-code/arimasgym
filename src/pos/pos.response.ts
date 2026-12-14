@@ -49,3 +49,10 @@ export interface PosSalePageResponse {
   page: number;
   pageSize: number;
 }
+
+// The settled result of a sale attempt. SOLD carries the sale that the attempt made; NOT_SOLD is final:
+// the attempt's key is recorded and can never make a sale.
+export interface PosSaleAttemptResolution {
+  outcome: 'SOLD' | 'NOT_SOLD';
+  sale: PosSaleSummaryResponse | null;
+}

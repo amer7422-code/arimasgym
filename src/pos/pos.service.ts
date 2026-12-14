@@ -13,7 +13,7 @@ import { FinanceService } from '../finance/finance.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CancelSaleDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
-import type { PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
+import type { PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
 import { mergeItems, priceSale } from './pos.rules';
 
 type Tx = Prisma.TransactionClient;
@@ -62,16 +62,70 @@ export class PosService {
     const earlier = await this.saleForKey(staff, idempotencyKey);
     if (earlier) return this.replay(staff, earlier, dto, items);
 
-    let saleId: string;
+    let result: { id: string; replayed: boolean };
     try {
-      saleId = await this.sell(staff, dto, items, idempotencyKey);
+      result = await this.sell(staff, dto, items, idempotencyKey);
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
       const raced = await this.saleForKey(staff, idempotencyKey);
       if (!raced) throw error;
       return this.replay(staff, raced, dto, items);
     }
-    return this.get(staff, saleId);
+    return result.replayed ? this.replay(staff, result, dto, items) : this.get(staff, result.id);
+  }
+
+  // One lock per sale attempt (cashier + Idempotency-Key), held until the transaction ends. The sale and
+  // the settling request both take it as their first statement, inside the transaction that does the work,
+  // so neither can see the other half done.
+  private async lockAttempt(tx: Tx, cashierId: string, idempotencyKey: string): Promise<void> {
+    const name = `pos-sale-attempt:${cashierId}:${idempotencyKey}`;
+    await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${name}, 0))) AS "attempt_lock"`;
+  }
+
+  // Settles a sale attempt whose result the screen does not know (lost response, refused retry, reload).
+  // It waits for any request of the same attempt that is still running, then:
+  // - if the attempt made a sale, returns it (SOLD);
+  // - otherwise records the key as settled (NOT_SOLD). A sale with that key is refused from then on, so a
+  //   request that arrives late can never sell after the screen was told it did not.
+  // mode 'own': the cashier's own attempt, needing only access to the branch (not pos.sell, which may have
+  // been removed since the attempt). mode 'manager': another cashier's attempt, needing pos.cancel there.
+  async resolveAttempt(
+    actor: StaffContext,
+    input: { cashierId: string; idempotencyKey: string; branchId: string },
+    mode: 'own' | 'manager',
+  ): Promise<PosSaleAttemptResolution> {
+    if (!canAccessBranch(actor, input.branchId)) throw new ForbiddenException('No access to this branch');
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockAttempt(tx, input.cashierId, input.idempotencyKey);
+      const where = { cashierId_idempotencyKey: { cashierId: input.cashierId, idempotencyKey: input.idempotencyKey } };
+      const sale = await tx.posSale.findUnique({ where, include: saleInclude });
+      if (sale) {
+        if (sale.branchId !== input.branchId) throw new UnprocessableEntityException('This sale attempt belongs to another branch');
+        await this.audit.record({
+          action: 'POS_SALE_ATTEMPT_RESOLVED',
+          entity: 'pos_sale',
+          entityId: sale.id,
+          branchId: sale.branchId,
+          data: { outcome: 'SOLD', cashierId: input.cashierId, idempotencyKey: input.idempotencyKey, mode },
+        }, tx);
+        return { outcome: 'SOLD', sale: this.summary(sale, await this.userNames([sale.cashierId])) };
+      }
+      const settled = await tx.posSaleAttemptVoid.findUnique({ where });
+      if (settled) {
+        if (settled.branchId !== input.branchId) throw new UnprocessableEntityException('This sale attempt belongs to another branch');
+        return { outcome: 'NOT_SOLD', sale: null };
+      }
+      await tx.posSaleAttemptVoid.create({
+        data: { cashierId: input.cashierId, idempotencyKey: input.idempotencyKey, branchId: input.branchId, voidedById: actor.userId },
+      });
+      await this.audit.record({
+        action: 'POS_SALE_ATTEMPT_VOIDED',
+        entity: 'pos_sale_attempt',
+        branchId: input.branchId,
+        data: { outcome: 'NOT_SOLD', cashierId: input.cashierId, idempotencyKey: input.idempotencyKey, mode },
+      }, tx);
+      return { outcome: 'NOT_SOLD', sale: null };
+    }, SALE_TX);
   }
 
   private saleForKey(staff: StaffContext, idempotencyKey: string) {
@@ -117,8 +171,17 @@ export class PosService {
     dto: CreateSaleDto,
     items: { productId: string; quantity: Prisma.Decimal }[],
     idempotencyKey: string,
-  ): Promise<string> {
+  ): Promise<{ id: string; replayed: boolean }> {
     return this.prisma.$transaction(async (tx) => {
+      // First, under the attempt's lock: a settled attempt never sells, and a committed one is returned.
+      await this.lockAttempt(tx, staff.userId, idempotencyKey);
+      const attempt = { cashierId_idempotencyKey: { cashierId: staff.userId, idempotencyKey } };
+      if (await tx.posSaleAttemptVoid.findUnique({ where: attempt, select: { cashierId: true } })) {
+        throw new ConflictException('This sale attempt was settled as not sold; start a new sale');
+      }
+      const already = await tx.posSale.findUnique({ where: attempt, select: { id: true } });
+      if (already) return { id: already.id, replayed: true };
+
       const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
@@ -204,7 +267,7 @@ export class PosService {
         branchId: branch.id, currency: branch.currency,
         payload: { saleId: id, invoiceId: invoice.id, paymentId: payment.id, memberId: member?.id ?? null, branchId: branch.id, total: fmt(totals.total), currency: branch.currency },
       });
-      return id;
+      return { id, replayed: false };
     }, SALE_TX);
   }
 

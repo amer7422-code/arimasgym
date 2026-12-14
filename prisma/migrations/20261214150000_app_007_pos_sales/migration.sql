@@ -175,3 +175,19 @@ CREATE TRIGGER payments_pos_sale_matches BEFORE INSERT OR UPDATE OF "pos_sale_id
   FOR EACH ROW EXECUTE FUNCTION pos_sale_row_matches_sale();
 CREATE TRIGGER stock_movements_pos_sale_matches BEFORE INSERT ON "stock_movements"
   FOR EACH ROW EXECUTE FUNCTION pos_sale_row_matches_sale();
+
+-- Sale attempts settled as "not sold" (POST /pos/sales/attempts/.../resolve). The sale transaction and the
+-- settling request take the same per-attempt advisory lock, and a sale whose key is here is refused.
+CREATE TABLE "pos_sale_attempt_voids" (
+    "cashier_id" UUID NOT NULL,
+    "idempotency_key" VARCHAR(100) NOT NULL,
+    "branch_id" UUID NOT NULL,
+    "voided_by_id" UUID NOT NULL,
+    "voided_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+    CONSTRAINT "pos_sale_attempt_voids_pkey" PRIMARY KEY ("cashier_id","idempotency_key")
+);
+ALTER TABLE "pos_sale_attempt_voids" ADD CONSTRAINT "pos_sale_attempt_voids_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- A settled attempt is final: never changed, never deleted, so a voided key can never be reused.
+CREATE TRIGGER pos_sale_attempt_voids_append_only BEFORE UPDATE OR DELETE ON "pos_sale_attempt_voids"
+  FOR EACH ROW EXECUTE FUNCTION forbid_change();

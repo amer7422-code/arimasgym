@@ -60,6 +60,7 @@ export interface PosSaleAttemptResolution {
 
 export interface PosHeldOrderResponse {
   id: string;
+  recoveryAvailable: boolean;
   branchId: string;
   heldAt: string;
   heldBy: { id: string; name: string | null };

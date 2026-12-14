@@ -11,6 +11,7 @@ export type Package = {
   typeName: string | null;
   archivedAt: string | null;
   showInApp: boolean;
+  highlights: string[];
   name: string;
   durationDays: number;
   sessions: number | null;
@@ -36,9 +37,10 @@ export type PackageInput = {
   allowedBranchIds?: string[];
   typeId?: string;
   showInApp?: boolean;
+  highlights?: string[];
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; highlights?: string[] };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

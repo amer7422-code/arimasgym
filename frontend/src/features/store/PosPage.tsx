@@ -73,6 +73,8 @@ function addQuantity(current: string, step: number): string {
 export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpenCash }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const branchIdRef = useRef(branchId);
+  branchIdRef.current = branchId;
   const cashierId = auth.user?.id ?? null;
   const branch = auth.branches.find((item) => item.id === branchId);
   const can = {
@@ -343,16 +345,19 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   }
 
   async function refreshHeldOrders() {
-    if (!branchId) return;
+    const requestedBranchId = branchId;
+    if (!requestedBranchId) return;
     setHeldLoading(true);
     try {
-      const result = await posApi.heldOrders(branchId);
-      setHeld({ orders: result.orders, unreadable: false });
+      const result = await posApi.heldOrders(requestedBranchId);
+      if (branchIdRef.current === requestedBranchId) setHeld({ orders: result.orders, unreadable: false });
     } catch {
-      setHeld({ orders: [], unreadable: true });
-      setError(t.heldStorageFailed);
+      if (branchIdRef.current === requestedBranchId) {
+        setHeld({ orders: [], unreadable: true });
+        setError(t.heldStorageFailed);
+      }
     } finally {
-      setHeldLoading(false);
+      if (branchIdRef.current === requestedBranchId) setHeldLoading(false);
     }
   }
 
@@ -363,17 +368,19 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setError(t.heldFull);
       return;
     }
+    const requestedBranchId = branchId;
     setBusy(true);
     try {
       const order = await posApi.holdOrder({
         id: newHeldOrderId(),
-        branchId,
+        branchId: requestedBranchId,
         lines: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         ...(member ? { memberId: member.id } : {}),
         ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
         method,
         reference: method !== 'CASH' ? reference.trim() : '',
       });
+      if (branchIdRef.current !== requestedBranchId) return;
       setHeld((current) => ({ orders: [order, ...current.orders.filter((item) => item.id !== order.id)], unreadable: false }));
       setHeldNotice(t.heldSaved);
       setError(null);
@@ -386,11 +393,11 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     }
   }
 
-  async function removeHeld(id: string) {
-    if (!branchId) return false;
+  async function removeHeld(id: string, requestedBranchId = branchId) {
+    if (!requestedBranchId) return false;
     try {
-      await posApi.deleteHeldOrder(id, branchId);
-      setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
+      await posApi.deleteHeldOrder(id, requestedBranchId);
+      if (branchIdRef.current === requestedBranchId) setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
       return true;
     } catch {
       setError(t.heldStorageFailed);
@@ -402,6 +409,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   // and products that can no longer be sold here are left out and named.
   async function resumeHeld(order: HeldOrder) {
     if (!branchId || cart.length > 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    const requestedBranchId = branchId;
     if (order.discount && !can.discount) {
       setError(t.heldDiscountPermission);
       return;

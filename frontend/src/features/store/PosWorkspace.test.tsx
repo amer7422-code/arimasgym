@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../api/client', () => ({
   ApiError: class ApiError extends Error {
-    constructor(public status: number, message: string) { super(message); }
+    constructor(message: string, public status: number) { super(message); }
   },
   apiRequest: mocks.apiRequest,
 }));
@@ -70,7 +70,7 @@ beforeEach(() => {
     if (product) {
       if (productFailure) throw productFailure;
       const found = current[decodeURIComponent(product[1] ?? '')];
-      if (!found) throw new ApiError(404, 'not found');
+      if (!found) throw new ApiError('not found', 404);
       return found;
     }
     if (path.startsWith('/cash-sessions?')) return { items: [{ isOpen: true, openingFloat: '250.00', openedAt: '2026-12-14T08:00:00.000Z' }], total: 1, page: 1, pageSize: 1 };

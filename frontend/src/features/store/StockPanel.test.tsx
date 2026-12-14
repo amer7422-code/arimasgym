@@ -9,7 +9,7 @@ vi.mock('../../api/client', () => ({
   apiRequest: mocks.apiRequest,
 }));
 
-import StockPanel from './StockPanel';
+import StockPanel, { movementTime } from './StockPanel';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -75,6 +75,32 @@ describe('stock panel', () => {
     await act(async () => { setValue(quantity, '2'); });
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     expect(mocks.apiRequest).toHaveBeenCalledWith('/inventory/products/p1/adjustments', { method: 'POST', body: { delta: '-2', reason: 'DAMAGED' } });
+  });
+
+  it('tells a failed history load apart from an empty one and can retry', async () => {
+    let failing = true;
+    mocks.apiRequest.mockImplementation(async (path: string) => {
+      if (path.includes('/movements')) {
+        if (failing) throw new Error('offline');
+        return { items: [], total: 0, page: 1, pageSize: 20 };
+      }
+      return {};
+    });
+    const view = await render(<StockPanel canAdjust={false} isArabic onChanged={() => undefined} productId="p1" stock={{ quantity: '5', lowStockThreshold: null, status: 'IN_STOCK' }} unitName="قطعة" />);
+    expect(view.textContent).toContain('تعذر تحميل سجل الحركات.');
+    expect(view.textContent).not.toContain('لا توجد حركات بعد.');
+    failing = false;
+    await act(async () => { button(view, 'إعادة المحاولة')?.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(view.textContent).toContain('لا توجد حركات بعد.');
+    expect(view.textContent).not.toContain('تعذر تحميل سجل الحركات.');
+  });
+
+  it('shows movement times in the branch time zone', () => {
+    const at = '2026-12-14T23:30:00.000Z';
+    expect(movementTime(at, false, 'Africa/Khartoum')).toContain('15 Dec 2026');
+    expect(movementTime(at, false, 'America/New_York')).toContain('14 Dec 2026');
+    expect(movementTime(at, false, 'Not/AZone')).toMatch(/Dec 2026/);
   });
 
   it('marks an empty product as out of stock', async () => {

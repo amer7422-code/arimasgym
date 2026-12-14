@@ -57,6 +57,42 @@ ALTER TABLE "product_stocks" ADD CONSTRAINT "product_stocks_threshold_non_negati
 ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_balance_non_negative" CHECK ("balance_after" >= 0);
 ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_delta_nonzero_unless_opening" CHECK ("delta" <> 0 OR "reason" = 'OPENING');
 
+-- A stock row and its movements always belong to the product's own branch.
+CREATE FUNCTION stock_branch_matches_product() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "products" WHERE "id" = NEW."product_id" AND "branch_id" = NEW."branch_id") THEN
+    RAISE EXCEPTION 'product_stocks.branch_id must match the product''s branch' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER product_stocks_branch_matches_product BEFORE INSERT OR UPDATE OF "product_id", "branch_id" ON "product_stocks"
+  FOR EACH ROW EXECUTE FUNCTION stock_branch_matches_product();
+
+CREATE FUNCTION stock_movement_branch_matches_stock() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM "product_stocks" WHERE "product_id" = NEW."product_id" AND "branch_id" = NEW."branch_id") THEN
+    RAISE EXCEPTION 'stock_movements.branch_id must match the stock row''s branch' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER stock_movements_branch_matches_stock BEFORE INSERT ON "stock_movements"
+  FOR EACH ROW EXECUTE FUNCTION stock_movement_branch_matches_stock();
+
+-- A product that tracks stock cannot move to another branch underneath its stock rows.
+CREATE FUNCTION product_branch_locked_by_stock() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF NEW."branch_id" IS DISTINCT FROM OLD."branch_id"
+     AND EXISTS (SELECT 1 FROM "product_stocks" WHERE "product_id" = OLD."id") THEN
+    RAISE EXCEPTION 'a product with stock cannot change branch' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$$;
+CREATE TRIGGER products_branch_locked_by_stock BEFORE UPDATE OF "branch_id" ON "products"
+  FOR EACH ROW EXECUTE FUNCTION product_branch_locked_by_stock();
+
 -- Stock movements are append-only, like the journal and the audit log.
 CREATE TRIGGER stock_movements_immutable BEFORE UPDATE OR DELETE ON "stock_movements"
   FOR EACH ROW EXECUTE FUNCTION forbid_change();

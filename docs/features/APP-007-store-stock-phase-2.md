@@ -74,13 +74,24 @@ The merge and the production migration each need a separate approval and a Neon 
 - The current balance and status.
 - Add/remove with a reason and a note.
 - The low-stock level.
-- The latest 20 movements, with actor and time.
+- The latest 20 movements, with actor and time. Times are shown in the product's branch time zone.
+- The history has three distinct states: loading, empty («لا توجد حركات بعد.»), and failed («تعذر تحميل سجل الحركات.» with «إعادة المحاولة»).
 
 ## Migration
 
 `20261214120000_app_007_stock_foundation` is additive only:
 - 1 enum and 2 tables;
 - CHECK constraints;
-- an immutability trigger reusing `forbid_change()`.
+- an immutability trigger reusing `forbid_change()`;
+- branch-integrity triggers (added after review): a `product_stocks` row must carry its product's branch, a `stock_movements` row must carry its stock row's branch, and a product that tracks stock cannot change branch.
 
-It changes no existing table. Rollback before any data: drop the two tables and the enum.
+The only change touching an existing table is the `products_branch_locked_by_stock` trigger; it adds no column or index and blocks only a branch change on a product with stock.
+
+Rollback before any data:
+1. Drop the `products_branch_locked_by_stock` trigger.
+2. Drop the three branch-integrity functions.
+3. Drop the two tables and the enum.
+
+## Invariant for later phases
+
+`InventoryService` is the only writer of `product_stocks` and `stock_movements`. POS (phase 3), purchases and returns must call it inside the same transaction as the sale or document. They must never update the balance directly.

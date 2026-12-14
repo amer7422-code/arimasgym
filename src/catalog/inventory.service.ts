@@ -101,7 +101,9 @@ export class InventoryService {
       const existing = await tx.productStock.findUnique({ where: { productId }, select: { productId: true } });
       if (existing) throw new ConflictException('Stock tracking has already started for this product');
       const quantity = new Prisma.Decimal(dto.quantity);
-      const threshold = dto.lowStockThreshold ? new Prisma.Decimal(dto.lowStockThreshold) : null;
+      const threshold = dto.lowStockThreshold === undefined || dto.lowStockThreshold === null
+        ? null
+        : new Prisma.Decimal(dto.lowStockThreshold);
       let stock;
       try {
         stock = await tx.productStock.create({ data: { productId, branchId: product.branchId, quantity, lowStockThreshold: threshold } });
@@ -118,7 +120,7 @@ export class InventoryService {
         },
       });
       await this.record(tx, staff, 'STOCK_OPENED', productId, product.branchId, {
-        quantity: formatQuantity(quantity), lowStockThreshold: threshold ? formatQuantity(threshold) : null,
+        quantity: formatQuantity(quantity), lowStockThreshold: threshold === null ? null : formatQuantity(threshold),
       });
       return this.response(stock);
     });
@@ -161,8 +163,8 @@ export class InventoryService {
       const threshold = dto.lowStockThreshold === null ? null : new Prisma.Decimal(dto.lowStockThreshold);
       const updated = await tx.productStock.update({ where: { productId }, data: { lowStockThreshold: threshold } });
       await this.record(tx, staff, 'STOCK_THRESHOLD_SET', productId, product.branchId, {
-        previous: stock.lowStockThreshold ? formatQuantity(stock.lowStockThreshold) : null,
-        lowStockThreshold: threshold ? formatQuantity(threshold) : null,
+        previous: stock.lowStockThreshold === null ? null : formatQuantity(stock.lowStockThreshold),
+        lowStockThreshold: threshold === null ? null : formatQuantity(threshold),
       });
       return this.response(updated);
     });

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Barcode as BarcodeIcon, ImagePlus, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
 import { InlineAlert } from '../../shared/ui/Primitives';
 import {
   catalogApi,
@@ -52,6 +53,8 @@ function initialInput(product: ProductDetail | null, units: Unit[]): ProductInpu
 }
 
 export default function ProductEditor({ isArabic, branchId, currency, units, categories, product, canEditMedia, canAdjustStock, onSaved }: Props) {
+  const { branches } = useAuth();
+  const branchTimeZone = branches.find((item) => item.id === branchId)?.timezone || undefined;
   const [input, setInput] = useState<ProductInput>(() => initialInput(product, units));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -265,6 +268,7 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
           onChanged={() => { void catalogApi.product(product.id).then(onSaved).catch(() => undefined); }}
           productId={product.id}
           stock={product.stock}
+          timeZone={branchTimeZone}
           unitName={unitName(product.baseUnit, isArabic)}
         />
       )}

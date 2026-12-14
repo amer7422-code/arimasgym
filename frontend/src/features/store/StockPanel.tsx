@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { LoaderCircle, Minus, Plus } from 'lucide-react';
 import { ApiError } from '../../api/client';
+import { formatDate } from '../../shared/formatters';
 import { InlineAlert } from '../../shared/ui/Primitives';
 import { catalogApi, type StockMovement, type StockReason, type StockStatus, type StockSummary } from './catalogApi';
 
@@ -10,8 +11,23 @@ type Props = {
   unitName: string;
   stock: StockSummary | null;
   canAdjust: boolean;
+  // The product's branch time zone; movement times are shown in it.
+  timeZone?: string;
   onChanged: () => void;
 };
+
+type History = { state: 'loading' } | { state: 'failed' } | { state: 'ready'; items: StockMovement[] };
+
+// Movement time in the branch's zone; falls back to the device zone if the zone name is invalid.
+export function movementTime(value: string, isArabic: boolean, timeZone?: string): string {
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const options: Intl.DateTimeFormatOptions = { dateStyle: 'medium', timeStyle: 'short' };
+  try {
+    return formatDate(value, locale, timeZone ? { ...options, timeZone } : options);
+  } catch {
+    return formatDate(value, locale, options);
+  }
+}
 
 const LABEL = 'grid gap-1.5 text-sm font-bold text-slate-700';
 const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
@@ -44,8 +60,8 @@ export function reasonLabel(reason: StockReason, isArabic: boolean): string {
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 
-export default function StockPanel({ isArabic, productId, unitName, stock, canAdjust, onChanged }: Props) {
-  const [movements, setMovements] = useState<StockMovement[] | null>(null);
+export default function StockPanel({ isArabic, productId, unitName, stock, canAdjust, timeZone, onChanged }: Props) {
+  const [history, setHistory] = useState<History>({ state: 'loading' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [opening, setOpening] = useState({ quantity: '', threshold: '' });
@@ -74,16 +90,20 @@ export default function StockPanel({ isArabic, productId, unitName, stock, canAd
     saveThreshold: isArabic ? 'حفظ حد التنبيه' : 'Save level',
     history: isArabic ? 'سجل الحركات' : 'Movement history',
     noHistory: isArabic ? 'لا توجد حركات بعد.' : 'No movements yet.',
+    loadingHistory: isArabic ? 'جاري تحميل السجل…' : 'Loading history…',
+    historyFailed: isArabic ? 'تعذر تحميل سجل الحركات.' : 'The movement history could not be loaded.',
+    retry: isArabic ? 'إعادة المحاولة' : 'Try again',
     by: isArabic ? 'بواسطة' : 'by',
     failed: isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.',
   };
 
   const loadMovements = useCallback(async () => {
     if (!stock) return;
+    setHistory({ state: 'loading' });
     try {
-      setMovements((await catalogApi.movements(productId)).items);
+      setHistory({ state: 'ready', items: (await catalogApi.movements(productId)).items });
     } catch {
-      setMovements([]);
+      setHistory({ state: 'failed' });
     }
   }, [productId, stock]);
 
@@ -191,17 +211,26 @@ export default function StockPanel({ isArabic, productId, unitName, stock, canAd
 
           <div className="grid gap-2">
             <p className="text-sm font-bold text-slate-700">{t.history}</p>
-            {movements === null ? <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-slate-400" /> : movements.length === 0 ? (
+            {history.state === 'loading' ? (
+              <p className="flex items-center gap-2 text-sm text-slate-500" role="status">
+                <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin text-slate-400" />{t.loadingHistory}
+              </p>
+            ) : history.state === 'failed' ? (
+              <div className="flex flex-wrap items-center gap-3">
+                <InlineAlert message={t.historyFailed} />
+                <button className={BUTTON} onClick={() => void loadMovements()} type="button">{t.retry}</button>
+              </div>
+            ) : history.items.length === 0 ? (
               <p className="text-sm text-slate-500">{t.noHistory}</p>
             ) : (
               <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
-                {movements.map((movement) => (
+                {history.items.map((movement) => (
                   <li className="grid gap-1 px-3 py-2 text-sm sm:grid-cols-[1fr_auto]" key={movement.id}>
                     <span>
                       <b className="text-slate-900">{reasonLabel(movement.reason, isArabic)}</b>
                       {movement.note && <span className="text-slate-500"> — {movement.note}</span>}
                       <span className="block text-xs text-slate-500">
-                        {new Date(movement.createdAt).toLocaleString(isArabic ? 'ar' : 'en')}{movement.actor.name ? ` · ${t.by} ${movement.actor.name}` : ''}
+                        {movementTime(movement.createdAt, isArabic, timeZone)}{movement.actor.name ? ` · ${t.by} ${movement.actor.name}` : ''}
                       </span>
                     </span>
                     <span className="font-mono text-slate-700" dir="ltr">

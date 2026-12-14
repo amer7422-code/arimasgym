@@ -105,4 +105,33 @@ describe('store inventory (e2e)', () => {
     await adjust(manager, productId, { delta: '1', reason: 'RECEIVED' }).expect(409);
     await api().post(`/catalog/products/${productId}/restore`).set(auth(manager)).expect(200);
   });
+
+  it('keeps a low-stock level of zero instead of dropping it', async () => {
+    const units = await api().get('/catalog/units').set(auth(owner)).expect(200);
+    const piece = units.body.find((unit: { code: string }) => unit.code === 'piece').id;
+    const id = (await api().post('/catalog/products').set(auth(manager)).send({ branchId: branchA, name: 'Zero level', price: '100', baseUnitId: piece }).expect(201)).body.id;
+    const opened = await api().post(`/inventory/products/${id}/opening`).set(auth(manager)).send({ quantity: '1', lowStockThreshold: '0' }).expect(201);
+    expect(opened.body).toMatchObject({ quantity: '1', lowStockThreshold: '0', status: 'IN_STOCK' });
+    const stored = await prisma.productStock.findUniqueOrThrow({ where: { productId: id } });
+    expect(stored.lowStockThreshold?.toString()).toBe('0');
+    await api().put(`/inventory/products/${id}/threshold`).set(auth(manager)).send({ lowStockThreshold: null }).expect(200);
+    const reset = await api().put(`/inventory/products/${id}/threshold`).set(auth(manager)).send({ lowStockThreshold: '0' }).expect(200);
+    expect(reset.body.lowStockThreshold).toBe('0');
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { entityId: id, action: 'STOCK_OPENED' } });
+    expect(audit.data).toMatchObject({ lowStockThreshold: '0' });
+  });
+
+  it('lets the database refuse stock rows that disagree with the product branch', async () => {
+    await expect(prisma.$executeRawUnsafe('UPDATE product_stocks SET branch_id = $1::uuid WHERE product_id = $2::uuid', branchB, productId))
+      .rejects.toThrow(/must match the product's branch/);
+    await expect(prisma.$executeRawUnsafe(
+      `INSERT INTO stock_movements (id, branch_id, product_id, reason, delta, balance_after, actor_user_id)
+       SELECT gen_random_uuid(), $1::uuid, product_id, 'RECEIVED', 1, 2, (SELECT actor_user_id FROM stock_movements LIMIT 1)
+       FROM product_stocks WHERE product_id = $2::uuid`, branchB, productId,
+    )).rejects.toThrow(/must match the stock row's branch/);
+    await expect(prisma.$executeRawUnsafe('UPDATE products SET branch_id = $1::uuid WHERE id = $2::uuid', branchB, productId))
+      .rejects.toThrow(/cannot change branch/);
+    const stock = await prisma.productStock.findUniqueOrThrow({ where: { productId } });
+    expect(stock.branchId).toBe(branchA);
+  });
 });

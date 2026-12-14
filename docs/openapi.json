@@ -21905,8 +21905,7 @@
                 "required": [
                   "id",
                   "memberNo",
-                  "fullName",
-                  "phone"
+                  "fullName"
                 ],
                 "properties": {
                   "id": {
@@ -21917,9 +21916,6 @@
                     "type": "integer"
                   },
                   "fullName": {
-                    "type": "string"
-                  },
-                  "phone": {
                     "type": "string"
                   }
                 }

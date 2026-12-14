@@ -190,9 +190,11 @@ export class SubscriptionsService {
     this.assertOwner(staff);
     if (dto.name.trim().length < 2) throw new BadRequestException('Package type name must contain at least 2 characters');
     try {
-      const type = await this.prisma.planType.create({ data: { name: dto.name.trim(), sortOrder: dto.sortOrder ?? 0 } });
-      await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, actorUserId: staff.userId, actorRoles: staff.roles, data: type as unknown as Prisma.InputJsonObject });
-      return type;
+      return await this.prisma.$transaction(async (tx) => {
+        const type = await tx.planType.create({ data: { name: dto.name.trim(), sortOrder: dto.sortOrder ?? 0 } });
+        await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, actorUserId: staff.userId, actorRoles: staff.roles, data: type as unknown as Prisma.InputJsonObject }, tx);
+        return type;
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
       throw error;
@@ -201,13 +203,15 @@ export class SubscriptionsService {
 
   async updatePlanType(staff: StaffContext, id: string, dto: { name?: string; sortOrder?: number; isActive?: boolean }) {
     this.assertOwner(staff);
-    const before = await this.prisma.planType.findUnique({ where: { id } });
-    if (!before) throw new NotFoundException('Package type not found');
     if (dto.name !== undefined && dto.name.trim().length < 2) throw new BadRequestException('Package type name must contain at least 2 characters');
     try {
-      const after = await this.prisma.planType.update({ where: { id }, data: { name: dto.name?.trim(), sortOrder: dto.sortOrder, isActive: dto.isActive } });
-      await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, actorUserId: staff.userId, actorRoles: staff.roles, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } });
-      return after;
+      return await this.prisma.$transaction(async (tx) => {
+        const before = await tx.planType.findUnique({ where: { id } });
+        if (!before) throw new NotFoundException('Package type not found');
+        const after = await tx.planType.update({ where: { id }, data: { name: dto.name?.trim(), sortOrder: dto.sortOrder, isActive: dto.isActive } });
+        await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, actorUserId: staff.userId, actorRoles: staff.roles, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } }, tx);
+        return after;
+      });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
       throw error;

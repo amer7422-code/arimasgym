@@ -12,11 +12,12 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 
 | # | Question | Owner decision |
 |---|---|---|
-| R1 | Scope | **Switch each permission on or off for the existing roles** (OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER, KIOSK). No new custom roles in this design |
+| R1 | Scope | **Switch each permission on or off for the existing roles** (OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER, KIOSK). Extended by R5 |
 | R2 | Per branch? | **Yes**: a role's permissions can differ per branch |
 | R3 | Permissions reserved for the OWNER? | **No: every permission can be granted** |
 | R4 | Finer permissions for new features? | **Yes, one permission per action**, with defaults equal to today's behaviour |
 | S1 | OWNER lock-out protection (§3) | **Approved (2026-12-14):** the OWNER role always holds every permission |
+| R5 | Custom roles? | **Yes (2026-12-14):** create, clone and delete roles, after the owner's reference screens. This extends R1: the six system roles stay, and custom roles are added (§4.3) |
 
 ## 2. Verified baseline
 
@@ -61,6 +62,38 @@ Columns: `role`, `branch_id`, `permission`, `before` (granted / not set), `after
 
 **Rollback:** drop both tables; behaviour returns to the code defaults.
 
+### 4.3 Custom roles (R5)
+
+**`custom_roles`**
+
+| Column | Type | Notes |
+|---|---|---|
+| `id` | uuid | |
+| `name` | varchar(60) | unique among roles that are not deleted; Arabic |
+| `description` | varchar(200) null | |
+| `base_role` | `StaffRole` | BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT or TRAINER. Not OWNER (S1 keeps OWNER as the one full role) and not KIOSK (a device role) |
+| `created_by_id`, `created_at`, `updated_at` | | |
+| `deleted_at`, `deleted_by_id` | null | soft delete, so history and audit keep the name |
+
+**Why a base role.** Some code checks the role itself, not a permission (six files use `StaffRole`: for example the trainer's own clients and the kiosk). A custom role behaves like its base role in those checks and differs only in permissions. The base role cannot be changed after creation.
+
+**`staff_assignments`:** a new nullable column `custom_role_id` (foreign key, restrict). When it is set, `role` holds the custom role's base role, so existing role checks keep working. Additive; existing rows are untouched.
+
+**Settings for custom roles.** `role_permission_settings` and `role_permission_changes` get a nullable `custom_role_id`; each row has exactly one of `role` or `custom_role_id` (check constraint). The unique key becomes (`role`, `custom_role_id`, `branch_id`, `permission`) with `NULLS NOT DISTINCT`.
+
+**A custom role has no code defaults.** On creation it is filled from the role chosen in «ابدأ من» (a system role's effective permissions, or another custom role's), written as one organization row per permission. A permission with no row is not granted. Branch overrides work as for system roles.
+
+**Lifecycle:**
+- **Create**: name, description, base role, «ابدأ من».
+- **Clone**: a new role with the same base role and a copy of all its rows, organization and branch.
+- **Rename / describe**: allowed; audited.
+- **Delete**: only when no staff assignment uses it; otherwise the screen lists who holds it. Soft delete.
+- System roles show «النظام»; they cannot be renamed or deleted. Their permissions can be changed (R1), except OWNER (S1).
+
+**Assigning a custom role.** The assigner needs the same permission as for its base role (`staff.assign.manager` for a BRANCH_MANAGER base, `staff.assign.accountant` for ACCOUNTANT, `staff.manage` for RECEPTIONIST and TRAINER). If the custom role holds `role.manage`, `staff.manage`, `branch.manage` or any `staff.assign.*`, the assigner also needs `role.manage`. This stops a manager from creating a role stronger than their own and giving it to someone.
+
+**Limit kept from today:** one assignment per user, branch and base role (the existing unique key). A user cannot hold two custom roles with the same base role in the same branch.
+
 ## 5. Resolution (server)
 
 For an assignment of role `R` acting in branch `B`:
@@ -70,8 +103,11 @@ effective(R, B, p) =
   OWNER and S1            → granted
   branch row (R, B, p)    → its value, else
   organization row (R, p) → its value, else
-  code default (R, p)
+  system role: code default (R, p)
+  custom role: not granted
 ```
+
+Here `R` is the assignment's custom role when `custom_role_id` is set, otherwise its system role.
 
 - **An assignment at one branch** (`branchId = B`): permissions are `effective(R, B, ·)`.
 - **An assignment at all branches** (`branchId = null`, for example an organization-wide accountant): permissions are evaluated per branch.
@@ -103,6 +139,13 @@ effective(R, B, p) =
 | `PUT /roles/{role}/permissions` | Body `{ branchId \| null, changes: [{ permission, granted \| null }], reason }`. `null` clears a setting back to the inherited value. Idempotency-Key; one transaction; audited |
 | `POST /roles/{role}/permissions/reset` | `{ branchId \| null, reason }`: remove the settings at that level |
 | `GET /roles/permissions/history?role=&branchId=` | The change history |
+| `GET /roles` | System and custom roles, with granted-permission counts and the number of staff holding each |
+| `POST /roles` | Create a custom role `{ name, description, baseRole, startFrom }` |
+| `POST /roles/{id}/clone` | `{ name }` |
+| `PATCH /roles/{id}` | `{ name, description }` (custom roles only) |
+| `DELETE /roles/{id}` | Custom role with no assignments only; otherwise 409 with the holders |
+
+`{role}` in the permission routes is a system role code (`BRANCH_MANAGER`) or a custom role id. Creating, cloning, renaming and deleting need `role.manage`. «قارن بدور موجود» is done in the screen from `GET /roles/permissions`.
 
 ## 7. Screen: «الأدوار والصلاحيات» (settings)
 
@@ -121,7 +164,9 @@ effective(R, B, p) =
 - search within the permissions, «اختيار الكل» and «إلغاء تحديد الكل», and a running count of granted permissions;
 - «ابدأ من» another role (copy its settings) and «قارن بدور موجود» (show the differences).
 
-Not taken: the platform markers (dashboard or staff app), since this system has one dashboard. The create, clone and delete role actions in the screenshots are custom roles, which R1 excludes; see §10.
+- the roles list's «إنشاء دور جديد», «عرض», «تعديل», «استنساخ» and «حذف» (custom roles only for delete), with filters «الكل», «النظام» and «مخصص» (R5, §4.3).
+
+Not taken: the platform markers (dashboard or staff app), since this system has one dashboard; and the separate colour per role card, since colours follow the visual identity.
 
 ## 8. Finer permissions for new features (R4)
 
@@ -145,12 +190,10 @@ PKG-02 phase 4 (which roles may see and sell a given package) stays separate: it
 
 | PR | Content | Approval |
 |---|---|---|
-| 1 | Settings tables, resolution in the guard and scope, API, audit, tests; no screen | R1–R4 and S1 decided; R5 open; migration approval, security review, Neon backup before merge |
+| 1 | Settings tables, resolution in the guard and scope, API, audit, tests; no screen | R1–R5 and S1 decided; migration approval, security review, Neon backup before merge |
 | 2 | «الأدوار والصلاحيات» screen | Review |
 | 3+ | Finer permissions added with each feature (§8) | With each feature |
 
-## 10. Open decision
+## 10. Decisions status
 
-**S1** is decided (approved, §1).
-
-**R5, custom roles (open).** The owner's reference screens show creating, cloning and deleting roles. R1 limits this design to the six existing roles. Custom roles would add a roles table, a role reference on staff assignments in place of the `StaffRole` enum, and rules for deleting a role that is still assigned. The owner decides whether custom roles are in scope; until then this design keeps R1.
+All decisions R1–R5 and S1 are made (§1). What remains before implementation: independent security review of this design, owner approval of the migration (§4, including §4.3), and a Neon backup before merge.

@@ -428,7 +428,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       });
       if (!await removeHeld(order.id)) return;
       setCart(lines);
-      setMember(order.member);
+      setMember(order.member ? { ...order.member, phone: '' } : null);
       if (order.discount && can.discount) {
         setDiscountType(order.discount.type);
         setDiscountValue(order.discount.value);

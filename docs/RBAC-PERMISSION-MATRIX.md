@@ -66,7 +66,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
-| `POST /plans`, `PATCH /plans/:id` | `plan.manage` |
+| `POST /plans`, `PATCH /plans/:id` | `plan.manage`, plus in the service (SEC-PLAN-01): organization-wide plans and access beyond the home branch are OWNER-only; any other caller manages only plans of a branch in their scope |
 | `POST /subscriptions` | `subscription.sell` |
 | `GET /subscriptions/:id` | `member.finance.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
@@ -123,4 +123,4 @@ The executable route-metadata test verifies that every registered controller han
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
 - This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
 
-| `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope |
+| `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope + OWNER (branch prices belong to organization-wide plans; SEC-PLAN-01) |

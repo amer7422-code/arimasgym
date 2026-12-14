@@ -18,14 +18,14 @@ export class PlansController {
 
   @Post()
   @RequirePermission('plan.manage')
-  create(@Body() dto: CreatePlanDto): Promise<PlanResponse> {
-    return this.subs.createPlan(dto);
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreatePlanDto): Promise<PlanResponse> {
+    return this.subs.createPlan(staff, dto);
   }
 
   @Patch(':id')
   @RequirePermission('plan.manage')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
-    return this.subs.updatePlan(id, dto);
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
+    return this.subs.updatePlan(staff, id, dto);
   }
 
   // F-53: list price of an organization-wide plan at one branch, in the branch's currency.

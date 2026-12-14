@@ -21787,7 +21787,7 @@
           "id": {
             "type": "string",
             "format": "uuid",
-            "description": "Client-generated stable id for a retry of the same hold request."
+            "description": "Client-generated unique request id. Reusing it for the same cashier and branch returns the existing held order."
           },
           "branchId": {
             "type": "string",

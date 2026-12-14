@@ -98,7 +98,11 @@ Both take the attempt's advisory lock (`pg_advisory_xact_lock` on cashier + key)
 
 Settling is safe to repeat and needs no Idempotency-Key. Audit: `POS_SALE_ATTEMPT_RESOLVED` (SOLD) and `POS_SALE_ATTEMPT_VOIDED` (NOT_SOLD). The screen clears the pending attempt only on one of these two answers; a failed settle keeps it and selling stays blocked.
 
-A recovery record the browser cannot read (damaged, or local storage blocked) still blocks selling on that browser, with a message naming both causes.
+The browser's recovery record carries a fingerprint of its version, branch, cashier, attempt key and request, and the key must match the server's key pattern. A record that does not match (a key changed alone, an invalid key, or the earlier request-only format, which was never released) is treated as unreadable: no retry and no settling under that key, so a wrong key can never be settled as NOT_SOLD while the real attempt sold.
+
+A recovery record the browser cannot read (damaged, mismatched, or local storage blocked) still blocks selling on that browser, with a message naming both causes. Support checks the cashier's sales in Orders before clearing it.
+
+If settling returns SOLD for a sale that was later cancelled from Orders, the screen says the attempt made a sale that was later cancelled, not that it completed.
 
 **Walk-in accounting:** receivables lines without a member net to zero for every sale and cancellation. The debtors report joins members, so walk-in rows never show there.
 

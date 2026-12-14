@@ -31,15 +31,26 @@ function pendingSaleStorageKey(branchId: string, cashierId: string): string {
 
 type PendingSaleRead = { kind: 'none' } | { kind: 'pending'; sale: PendingSale } | { kind: 'corrupt' };
 
+// Same pattern as the server's Idempotency-Key and sale attempt key.
+const ATTEMPT_KEY = /^[A-Za-z0-9_-]{8,100}$/;
+
+// The fingerprint covers everything the record is used for: its branch, cashier, key and request. A record
+// whose key changed alone no longer matches, so it can never be retried or settled under a different key.
+// Records in the earlier format (fingerprint of the request only) are treated as unreadable; that format was
+// never released.
+function pendingSaleFingerprint(sale: { branchId: string; cashierId: string; key: string; body: SaleInput }): string {
+  return JSON.stringify(['pos-pending-sale-v2', sale.branchId, sale.cashierId, sale.key, sale.body]);
+}
+
 function readPendingSale(branchId: string | null, cashierId: string | null): PendingSaleRead {
   if (!branchId || !cashierId) return { kind: 'none' };
   try {
     const raw = localStorage.getItem(pendingSaleStorageKey(branchId, cashierId));
     if (raw === null) return { kind: 'none' };
     const value = JSON.parse(raw) as Partial<PendingSale>;
-    if (value.branchId !== branchId || value.cashierId !== cashierId || typeof value.key !== 'string' || !value.key ||
+    if (value.branchId !== branchId || value.cashierId !== cashierId || typeof value.key !== 'string' || !ATTEMPT_KEY.test(value.key) ||
         typeof value.fingerprint !== 'string' || !value.body || value.body.branchId !== branchId ||
-        value.fingerprint !== JSON.stringify(value.body)) return { kind: 'corrupt' };
+        value.fingerprint !== pendingSaleFingerprint({ branchId, cashierId, key: value.key, body: value.body })) return { kind: 'corrupt' };
     return { kind: 'pending', sale: value as PendingSale };
   } catch {
     // A damaged or inaccessible recovery record must never be treated as proof that no sale is pending.
@@ -144,6 +155,9 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة، أو اطلب من الخادم حسم نتيجتها قبل بدء بيع آخر.'
       : 'The original sale details and key are preserved. Retry it, or ask the server to settle its result before starting another sale.',
     attemptKey: isArabic ? 'رقم المحاولة' : 'Attempt',
+    soldThenCancelled: isArabic
+      ? 'نُفّذت هذه المحاولة كبيع، لكنه أُلغي لاحقًا من الطلبات.'
+      : 'This attempt made a sale, which was later cancelled from Orders.',
     settleSale: isArabic ? 'التحقق من نتيجة البيع' : 'Check the sale result',
     notSold: isArabic
       ? 'تأكد الخادم أن المحاولة السابقة لم تُنفَّذ، ولن تُنفَّذ لاحقًا. يمكنك البيع من جديد.'
@@ -323,8 +337,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
         method,
         ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
       };
-      const fingerprint = JSON.stringify(body);
-      pending = { branchId, cashierId, body, fingerprint, key: newIdempotencyKey() };
+      const key = newIdempotencyKey();
+      pending = { branchId, cashierId, body, key, fingerprint: pendingSaleFingerprint({ branchId, cashierId, key, body }) };
       // Persist the exact payload and key before sending: a reload or lost response must retry the same intent.
       try {
         localStorage.setItem(pendingSaleStorageKey(branchId, cashierId), JSON.stringify(pending));
@@ -462,7 +476,14 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
               </div>
             )}
 
-            {completed && (
+            {completed?.status === 'CANCELLED' && (
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+                <p className="font-extrabold">{t.soldThenCancelled}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {completed.total} {completed.currency}</p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
+              </div>
+            )}
+            {completed && completed.status !== 'CANCELLED' && (
               <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
                 <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
                 <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {methodLabel(completed.method, isArabic)}</p>

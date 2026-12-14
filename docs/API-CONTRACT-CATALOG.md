@@ -109,6 +109,8 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/pos/sales` | staff | order.read | SaleListQueryDto | 200 |
 | `GET` | `/pos/sales/{id}` | staff | order.read | — | 200 |
 | `POST` | `/pos/sales/{id}/cancel` | staff | pos.cancel; Idempotency-Key | CancelSaleDto | 200 |
+| `POST` | `/pos/sales/attempts/{key}/resolve` | staff | Any signed-in staff, own attempts only (cashier = caller); access to the body's branch, no pos.sell needed; no Idempotency-Key (safe to repeat) | ResolveSaleAttemptDto `{ branchId }` | 200 `PosSaleAttemptResolution`: `SOLD` with the sale (summary, may be `CANCELLED` if cancelled later) or `NOT_SOLD` (final: the key is recorded and a sale with it gets 409); 403 no branch access; 422 attempt of another branch |
+| `POST` | `/pos/sales/attempts/resolve` | staff | pos.cancel in the body's branch (manager settles another cashier's attempt); no Idempotency-Key | ResolveCashierSaleAttemptDto `{ branchId, cashierId, idempotencyKey }` | 200 `PosSaleAttemptResolution` (as above); 403 without pos.cancel in the branch; 422 attempt of another branch |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |

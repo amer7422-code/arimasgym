@@ -169,10 +169,41 @@ describe('point-of-sale page', () => {
     expect(mocks.apiRequest.mock.calls.some(([path, init]) => path === '/pos/sales' && init?.method === 'POST')).toBe(false);
   });
 
-  function storePendingSale(key: string) {
-    const body = { branchId: 'b1', items: [{ productId: 'p1', quantity: '1' }], method: 'CASH' };
-    localStorage.setItem('arimas.pos.pending-sale:b1:u1', JSON.stringify({ branchId: 'b1', cashierId: 'u1', fingerprint: JSON.stringify(body), key, body }));
+  const pendingBody = { branchId: 'b1', items: [{ productId: 'p1', quantity: '1' }], method: 'CASH' };
+  const v2Fingerprint = (key: string) => JSON.stringify(['pos-pending-sale-v2', 'b1', 'u1', key, pendingBody]);
+  function storePendingSale(key: string, fingerprint = v2Fingerprint(key)) {
+    localStorage.setItem('arimas.pos.pending-sale:b1:u1', JSON.stringify({ branchId: 'b1', cashierId: 'u1', fingerprint, key, body: pendingBody }));
   }
+
+  it.each([
+    ['its key changed alone', () => storePendingSale('pos-attempt-other-1', v2Fingerprint('pos-attempt-original-1'))],
+    ['its key is not a valid attempt key', () => storePendingSale('bad key!')],
+    ['it uses the earlier, request-only fingerprint', () => storePendingSale('pos-attempt-legacy-1', JSON.stringify(pendingBody))],
+  ])('treats a pending record as unreadable when %s: no retry, no settling, no new sale', async (_case, store) => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    store();
+    const view = await render(<PosPage isArabic />);
+    expect(view.textContent).toContain('تعذّرت قراءة سجل محاولة بيع سابقة');
+    expect(buttonNamed(view, 'التحقق من نتيجة البيع')).toBeUndefined();
+    expect(buttonNamed(view, 'إعادة محاولة البيع السابق')).toBeUndefined();
+    expect((buttonNamed(view, 'إضافة مياه إلى السلة') as HTMLButtonElement).disabled).toBe(true);
+    expect((buttonNamed(view, 'إتمام البيع') as HTMLButtonElement).disabled).toBe(true);
+    expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
+  });
+
+  it('shows that a settled attempt\'s sale was later cancelled, not a completed sale', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    storePendingSale('pos-attempt-cancelled-1');
+    const fallback = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
+      (path === '/pos/sales/attempts/pos-attempt-cancelled-1/resolve' ? { outcome: 'SOLD', sale: { ...sold, status: 'CANCELLED' } } : fallback?.(path, init)));
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'التحقق من نتيجة البيع')?.click(); });
+    expect(view.textContent).toContain('نُفّذت هذه المحاولة كبيع، لكنه أُلغي لاحقًا من الطلبات.');
+    expect(view.textContent).toContain('INV-KRT-000001');
+    expect(view.textContent).not.toContain('تم البيع');
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).toBeNull();
+  });
 
   it('settles a pending attempt on the server and shows the sale it made (SOLD)', async () => {
     ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));

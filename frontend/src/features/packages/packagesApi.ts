@@ -1,12 +1,16 @@
 import { apiRequest } from '../../api/client';
 
 // Packages are the existing subscription plans (`/plans`), shown under their new name «الباقات».
-// The API, permissions (plan.manage) and stored data are unchanged.
+// Packages remain the existing subscription plans; PKG-02 extends their typed metadata.
 export type PackageAccess = 'HOME_BRANCH' | 'SELECTED_BRANCHES' | 'ALL_BRANCHES';
 
 export type Package = {
   id: string;
   branchId: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  archivedAt: string | null;
+  showInApp: boolean;
   name: string;
   durationDays: number;
   sessions: number | null;
@@ -30,9 +34,12 @@ export type PackageInput = {
   maxFreezeDays: number;
   branchId?: string;
   allowedBranchIds?: string[];
+  typeId?: string;
+  showInApp?: boolean;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean };
+export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;
 
@@ -40,6 +47,12 @@ export const packagesApi = {
   list: (branchId: string) => apiRequest<Package[]>(`/plans?branchId=${q(branchId)}&includeInactive=true`),
   create: (body: PackageInput) => apiRequest<Package>('/plans', { method: 'POST', body }),
   update: (id: string, body: PackageUpdate) => apiRequest<Package>(`/plans/${q(id)}`, { method: 'PATCH', body }),
+  archive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/archive`, { method: 'POST' }),
+  unarchive: (id: string) => apiRequest<Package>(`/plans/${q(id)}/unarchive`, { method: 'POST' }),
+  types: () => apiRequest<PackageType[]>('/plan-types'),
+  createType: (body: { name: string; sortOrder?: number }) => apiRequest<PackageType>('/plan-types', { method: 'POST', body }),
+  updateType: (id: string, body: { name?: string; sortOrder?: number; isActive?: boolean }) => apiRequest<PackageType>(`/plan-types/${q(id)}`, { method: 'PATCH', body }),
+  stats: (branchId: string) => apiRequest<{ branchId: string; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null }[] }>(`/plans/stats?branchId=${q(branchId)}`),
   setBranchPrice: (id: string, branchId: string, price: string) =>
     apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'PUT', body: { price } }),
   // 204 No Content: the caller updates its own list.

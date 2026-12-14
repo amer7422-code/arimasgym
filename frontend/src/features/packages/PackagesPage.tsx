@@ -120,7 +120,13 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
 
   // Every click on «إضافة باقة» opens the form and every click on «قائمة الباقات» returns to the list,
   // even when the page is already showing.
+  // Leaving a form this way also reloads, because branch prices are saved immediately in the edit view.
+  const viewKind = useRef(view.kind);
+  viewKind.current = view.kind;
+  const loadRef = useRef(load);
+  loadRef.current = load;
   useEffect(() => {
+    if (viewKind.current !== 'list') void loadRef.current();
     setView(startInCreate ? { kind: 'create' } : { kind: 'list' });
   }, [startInCreate, navigationRequest]);
 

@@ -35,7 +35,7 @@ The current system is one organization with several branches, not a multi-tenant
 - Card actions: an active switch (`PATCH /plans/{id}` with `isActive` only), preview (dialog with branch prices), edit and duplicate.
 - Edit and the switch appear only to the OWNER or on the package's own branch, as before. **Hiding them is not authorization.** Verified on main: the server requires `plan.manage` (OWNER only today) but `createPlan` and `updatePlan` do not check the package's branch. The owner approved closing this on 2026-12-14 in a separate backend PR (server-side branch check for create, edit and branch prices); until it merges, only the OWNER holds `plan.manage`, so no other role can reach these routes.
 - The switch keeps the card's branch sale price: the PATCH response has no branch context, so only `isActive` is taken from it.
-- Clicking «قائمة الباقات» again returns to the list from the form; «إضافة باقة» opens the form.
+- Clicking «قائمة الباقات» again returns to the list from the form and reloads it (branch prices may have been saved there); «إضافة باقة» opens the form.
 - States: loading, load error with retry, empty, no match, and no branch selected. Late responses from a previous branch are ignored.
 
 **Form (create, duplicate, edit), in cards:**
@@ -64,7 +64,7 @@ Evidence is the CI run on each head, recorded on PR #184.
   - the switch keeps the branch sale price on the card and in the average (added to the existing switch test);
   - removing a branch price reports success with no error;
   - a price the server would refuse (Arabic digits) is rejected before any request;
-  - «قائمة الباقات» returns to the list from the edit form;
+  - «قائمة الباقات» returns to the list from the edit form and reloads it;
   - a non-owner's duplicate of a foreign-currency package uses the branch currency.
 - Earlier tests:
   - average price in cents and rounding;

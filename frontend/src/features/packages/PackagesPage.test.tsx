@@ -172,8 +172,13 @@ describe('packages page', () => {
     const view = await render(<PackagesPage isArabic navigationRequest={1} />);
     await act(async () => { buttonNamed(view, 'تعديل: شهري')?.click(); });
     expect(view.querySelector('h1')?.textContent).toBe('تعديل باقة');
+    const listCalls = () => mocks.apiRequest.mock.calls.filter(([path]) => String(path).startsWith('/plans?')).length;
+    const before = listCalls();
     await act(async () => { root?.render(<PackagesPage isArabic navigationRequest={2} />); });
+    await act(async () => { await Promise.resolve(); });
     expect(view.querySelector('h1')?.textContent).toBe('الباقات');
+    // Branch prices may have been saved in the form, so the list is reloaded.
+    expect(listCalls()).toBe(before + 1);
   });
 
   it('prices a non-owner\'s duplicate of an organization package in the branch currency', async () => {

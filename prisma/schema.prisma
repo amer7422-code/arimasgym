@@ -1244,6 +1244,7 @@ model PosHeldOrder {
   heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
   claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
 
+  @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])
   @@index([claimExpiresAt])
   @@map("pos_held_orders")

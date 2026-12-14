@@ -143,6 +143,7 @@ export class SubscriptionsService {
       if (!before) throw new NotFoundException();
       // A plan's owning branch never changes, so checking it here covers the update below.
       this.assertCanManagePlan(staff, before.branchId);
+      if (before.archivedAt) throw new ConflictException('Restore the archived package before editing it');
       if (dto.typeId) {
         const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
         if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');

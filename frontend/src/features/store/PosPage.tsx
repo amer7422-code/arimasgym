@@ -75,6 +75,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const branchId = auth.branchId;
   const branchIdRef = useRef(branchId);
   const previousBranchIdRef = useRef(branchId);
+  const previousCashierIdRef = useRef(cashierId);
   branchIdRef.current = branchId;
   const cashierId = auth.user?.id ?? null;
   const branch = auth.branches.find((item) => item.id === branchId);
@@ -226,6 +227,18 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setReference('');
     setHeldRecoveryPending(false);
   }, [branchId]);
+
+  useEffect(() => {
+    if (previousCashierIdRef.current === cashierId) return;
+    previousCashierIdRef.current = cashierId;
+    // A cart restored by a different cashier must not remain active in this cashier's workspace.
+    setCart([]);
+    setMember(null);
+    setMemberResults(null);
+    setDiscountValue('');
+    setReference('');
+    setHeldRecoveryPending(false);
+  }, [cashierId]);
 
   useEffect(() => {
     const recovery = readHeldOrderRecovery(branchId, cashierId);

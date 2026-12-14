@@ -190,7 +190,7 @@ export class SubscriptionsService {
     this.assertOwner(staff);
     try {
       const type = await this.prisma.planType.create({ data: { name: dto.name.trim(), sortOrder: dto.sortOrder ?? 0 } });
-      await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, data: type as unknown as Prisma.InputJsonObject });
+      await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, actorUserId: staff.userId, actorRoles: staff.roles, data: type as unknown as Prisma.InputJsonObject });
       return type;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
@@ -204,7 +204,7 @@ export class SubscriptionsService {
     if (!before) throw new NotFoundException('Package type not found');
     try {
       const after = await this.prisma.planType.update({ where: { id }, data: { name: dto.name?.trim(), sortOrder: dto.sortOrder, isActive: dto.isActive } });
-      await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } });
+      await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, actorUserId: staff.userId, actorRoles: staff.roles, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } });
       return after;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');

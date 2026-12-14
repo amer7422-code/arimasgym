@@ -239,7 +239,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.packageType}
             <select className="form-control" name="typeId" onChange={(event) => setTypeId(event.target.value)} value={typeId}>
               <option value="">{t.noType}</option>
-              {types.filter((item) => item.isActive).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              {types.filter((item) => item.isActive || item.id === typeId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">

@@ -41,9 +41,9 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
 ## Held orders («تعليق الطلب» / «الطلبات المعلقة»)
 
 - «تعليق الطلب» sets the current cart aside: lines, customer, discount, payment method and reference. The cart is then cleared.
-- A held order is not a sale: no invoice, payment, stock change or reservation exists, and nothing is sent to the server.
+- A held order is not a sale: it is sent to the branch-scoped held-order API, but creates no invoice, payment, ledger entry, stock movement or reservation.
 - Held orders are stored on the server in `pos_held_orders`, scoped to one branch, and visible to authorized `pos.sell` staff across that branch's devices. The server enforces a maximum of 20 active held orders per branch. Each records who held it and when.
-- «استئناف» works only into an empty cart, and not while a sale attempt is unresolved. It reloads every product (`GET /catalog/products/{id}`):
+- «استئناف» works only into an empty cart, and not while a sale attempt is unresolved. It reads the branch list from `GET /pos/held-orders?branchId=...` and reloads every product (`GET /catalog/products/{id}`):
   - the cart uses today's price;
   - products that are archived, hidden from the point of sale or from another branch are left out and named.
   The held order is then removed. The server prices the sale again when it is completed.
@@ -57,11 +57,11 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
 - `frontend/src/features/store/PosWorkspace.test.tsx`, 8 test cases:
   - the menu lists only allowed screens and shows the drawer state and low-stock count;
   - nothing is requested without those permissions, and Escape closes the menu;
-  - holding makes no server call;
+  - holding writes a shared held-order record but makes no sale request or financial/inventory change;
   - resuming uses current prices;
   - unavailable products are left out and named;
   - resuming needs an empty cart, and deleting needs a confirmation;
-  - an unreadable list is reported.
+  - a server list failure is reported without showing an empty list.
 - `test/pos.e2e-spec.ts`: branch staff on separate authenticated sessions can see the same held order; users without `pos.sell` and users outside the branch are denied; concurrent deletes allow only one device to consume the order; holding leaves finance and stock unchanged.
 - `test/ui/store-pos.spec.cjs`: the held cart is served by the API and resumed from the menu with no sale request.
 

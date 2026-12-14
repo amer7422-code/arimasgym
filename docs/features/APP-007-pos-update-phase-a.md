@@ -52,9 +52,9 @@ Screens that do not exist yet, such as app orders, remaining payments and shift 
 
 **Assumption to confirm:** held orders are per device. If the owner wants them shared across the branch's devices, that needs a server table and a migration, which is a separate approval.
 
-## Tests (LOCAL ONLY)
+## Tests
 
-- `frontend/src/features/store/PosWorkspace.test.tsx`, 6 tests:
+- `frontend/src/features/store/PosWorkspace.test.tsx`, 8 test cases:
   - the menu lists only allowed screens and shows the drawer state and low-stock count;
   - nothing is requested without those permissions, and Escape closes the menu;
   - holding makes no server call;

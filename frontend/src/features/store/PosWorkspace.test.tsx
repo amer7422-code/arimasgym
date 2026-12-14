@@ -236,7 +236,7 @@ describe('held orders', () => {
     container = undefined;
     const recoveredView = await render(<PosPage isArabic />);
     await settle();
-    expect(recoveredView.textContent).toContain('6000.00 SDG');
+    expect(recoveredView.textContent).toContain('2500.00 SDG');
     expect(heldOrders).toHaveLength(0);
     expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();
   });

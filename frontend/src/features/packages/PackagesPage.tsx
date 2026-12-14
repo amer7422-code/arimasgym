@@ -306,7 +306,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-white px-4 text-sm font-extrabold text-slate-950 hover:bg-slate-100 disabled:opacity-60" disabled={!branchId} onClick={() => setView({ kind: 'create' })} type="button">
             <Plus aria-hidden="true" className="h-[18px] w-[18px]" />{t.create}
           </button>
-          <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={() => void openTypes()} type="button">{t.manageTypes}</button>
+          {auth.isOwner && <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={() => void openTypes()} type="button">{t.manageTypes}</button>}
           <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800 disabled:opacity-60" disabled={loading || packages.length === 0} onClick={printPriceList} type="button">
             <Printer aria-hidden="true" className="h-[18px] w-[18px]" />{t.print}
           </button>

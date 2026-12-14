@@ -419,9 +419,38 @@ describe('point of sale (e2e)', () => {
 
       await as(owner).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(409);
       await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
-      // A retry after a lost HTTP response is safe, even though the order is no longer in the active list.
+      // A retry after a lost HTTP response is safe; confirmed carts remain visible as recovery candidates.
       await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders.map((order: { id: string }) => order.id)).toContain(id);
+
+      // Another device can take over only after the first device's lease expires, then explicitly discard.
+      const nextToken = randomUUID();
+      await prisma.posHeldOrder.update({ where: { id }, data: { claimExpiresAt: new Date(Date.now() - 1_000) } });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: nextToken }).expect(200);
+      await as(tok.manager).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: nextToken }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${nextToken}`).expect(200);
       expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
+      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'DISCARDED', finalizedById: expect.any(String) });
+    });
+
+    it('finalizes a recovered held cart as SOLD in the same transaction as the sale', async () => {
+      const id = randomUUID();
+      const claimToken = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CARD',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken }).expect(200);
+      await as(tok.reception).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken }).expect(200);
+
+      const before = await counts();
+      await sell(tok.reception, {
+        branchId: ids.a, method: 'CARD', items: [{ productId: ids.water, quantity: '1' }],
+        heldOrderId: id, heldOrderClaimToken: claimToken,
+      }, idem()).expect(201);
+      expect((await counts()).sales).toBe(before.sales + 1);
+      expect((await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
+      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'SOLD', finalizedById: tok.receptionUserId ?? expect.any(String) });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(409);
     });
 
     it('allows a new cashier to take over only after a claim lease expires', async () => {

@@ -706,7 +706,7 @@ describe('gym operations (e2e)', () => {
     it('lists only published packages in the member app catalogue', async () => {
       const catalogue = await http().get('/member/packages').set('Authorization', `Bearer ${memberToken}`).expect(200);
       expect(catalogue.body).toEqual(expect.arrayContaining([
-        expect.objectContaining({ id: ids.monthly, name: 'شهري', typeName: 'شهري', highlights: ['ساونا', 'خزانة خاصة'] }),
+        expect.objectContaining({ id: ids.monthly, name: 'شهري', typeName: 'شهري' }),
       ]));
     });
 

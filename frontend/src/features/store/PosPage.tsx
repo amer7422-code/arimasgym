@@ -178,6 +178,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
     heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
     heldConflict: isArabic ? 'تم استئناف الطلب أو حذفه من جهاز آخر. حدّث القائمة.' : 'This order was already resumed or deleted on another device. Refresh the list.',
+    heldDiscountPermission: isArabic ? 'هذا الطلب يحتوي على خصم. يجب أن يستأنفه موظف لديه صلاحية الخصم.' : 'This order includes a discount. A staff member with discount permission must resume it.',
     heldUnreadable: isArabic
       ? 'تعذّر تحميل الطلبات المعلقة من الخادم. لم نعرض قائمة فارغة حتى لا تختفي الطلبات بسبب انقطاع الاتصال.'
       : 'Held orders could not be loaded from the server. The list is not shown as empty because the connection may be unavailable.',
@@ -399,6 +400,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   // and products that can no longer be sold here are left out and named.
   async function resumeHeld(order: HeldOrder) {
     if (!branchId || cart.length > 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    if (order.discount && !can.discount) {
+      setError(t.heldDiscountPermission);
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -826,7 +831,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     <p className="text-sm text-slate-700">{order.lines.map((line) => `${line.name} × ${line.quantity}`).join('، ')}</p>
                     {order.member && <p className="text-xs text-slate-500">{order.member.fullName}</p>}
                     <div className="flex flex-wrap gap-2">
-                      <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
+                      <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked || Boolean(order.discount && !can.discount)} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
                       {confirmDelete === order.id ? (
                         <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void removeHeld(order.id).then((removed) => { if (removed) setConfirmDelete(null); }); }} type="button">{t.confirmRemove}</button>
                       ) : (

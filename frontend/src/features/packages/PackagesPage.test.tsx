@@ -32,7 +32,7 @@ import { averagePrice, priceListHtml, type Package } from './packagesApi';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const pkg = (over: Partial<Package>): Package => ({
-  id: 'p1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
+  id: 'p1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
   typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false,

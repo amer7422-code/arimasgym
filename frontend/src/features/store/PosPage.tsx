@@ -820,7 +820,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             <p className="text-sm text-slate-600">{t.heldHelp}</p>
             {held.unreadable && <InlineAlert message={t.heldUnreadable} />}
             {cart.length > 0 && held.orders.length > 0 && <p className="text-sm font-bold text-amber-800">{t.resumeNeedsEmptyCart}</p>}
-            {heldLoading ? <LoadingState /> : held.unreadable ? null : held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
+            {heldLoading ? <LoadingState label={t.loading} /> : held.unreadable ? null : held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
               <ul className="grid gap-2">
                 {held.orders.map((order) => (
                   <li className="grid gap-2 rounded-2xl border border-slate-200 p-3" key={order.id}>

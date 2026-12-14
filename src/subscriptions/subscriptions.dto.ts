@@ -44,6 +44,17 @@ export class UpdatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
 }
 
+export class CreatePlanTypeDto {
+  @IsString() @Length(2, 60) name!: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sortOrder?: number;
+}
+
+export class UpdatePlanTypeDto {
+  @IsOptional() @IsString() @Length(2, 60) name?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100000) sortOrder?: number;
+  @IsOptional() @IsBoolean() isActive?: boolean;
+}
+
 export class SellSubscriptionDto {
   @IsUUID() memberId!: string;
   @IsUUID() planId!: string;

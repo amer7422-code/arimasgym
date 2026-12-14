@@ -845,7 +845,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
                   <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready || Boolean(heldRecoveryRef.current)} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
-                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={resetCart} type="button">{t.clear}</button>
+                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => void resetCart()} type="button">{t.clear}</button>
                 </div>
               )}
             </div>

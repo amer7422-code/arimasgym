@@ -361,22 +361,35 @@ export class PosService {
         }
         return existing;
       }
-      const branch = await tx.branch.findFirst({ where: { id: dto.branchId, isActive: true }, select: { id: true } });
+      const branch = await tx.branch.findFirst({ where: { id: dto.branchId, isActive: true }, select: { id: true, currency: true } });
       if (!branch) throw new BadRequestException('Unknown or inactive branch');
       const count = await tx.posHeldOrder.count({ where: { branchId: dto.branchId } });
       if (count >= MAX_HELD_ORDERS_PER_BRANCH) throw new ConflictException('This branch has reached its held-order limit');
 
       const products = await tx.product.findMany({
         where: { id: { in: items.map((item) => item.productId) } },
-        select: { id: true, branchId: true, name: true, status: true, showInPos: true },
+        select: { id: true, branchId: true, name: true, price: true, currency: true, status: true, showInPos: true },
       });
       const byId = new Map(products.map((product) => [product.id, product]));
       const lines = items.map((item) => {
         const product = byId.get(item.productId);
         if (!product || product.branchId !== dto.branchId) throw new NotFoundException('Product not found in this branch');
         if (product.status !== CatalogStatus.ACTIVE || !product.showInPos) throw new ConflictException(`${product.name} is not for sale at the point of sale`);
+        if (product.currency !== branch.currency) throw new ConflictException(`${product.name} is priced in another currency`);
         return { productId: item.productId, name: product.name, quantity: formatQuantity(item.quantity) };
       });
+
+      // Validate the held cart with the same current-price and discount rules as an actual sale.
+      // A cart that cannot be sold must not be parked as if it were ready to resume.
+      try {
+        priceSale(
+          items.map((item) => ({ ...item, unitPrice: (byId.get(item.productId) as { price: Prisma.Decimal }).price })),
+          dto.discount ? { type: dto.discount.type, value: toMoney(dto.discount.value) } : null,
+        );
+      } catch (error) {
+        if (error instanceof RangeError) throw new BadRequestException(error.message);
+        throw error;
+      }
 
       let member: HeldOrderPayload['member'] = null;
       if (dto.memberId) {

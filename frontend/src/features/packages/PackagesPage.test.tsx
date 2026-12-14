@@ -32,7 +32,7 @@ import { averagePrice, priceListHtml, type Package } from './packagesApi';
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const pkg = (over: Partial<Package>): Package => ({
-  id: 'p1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
+  id: 'p1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
 });
@@ -67,6 +67,8 @@ beforeEach(() => {
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string; body?: Record<string, unknown> }) => {
     if (path.startsWith('/plans?')) return list;
+    if (path.startsWith('/plans/stats?')) return { branchId: 'b1', archivedCount: 0, inAppCount: 0, items: list.map((item) => ({ planId: item.id, name: item.name, typeName: item.typeName, sold: 0, active: 0, activeMembers: 0, remainingSessions: 0, seatsLeft: null })) };
+    if (path === '/plan-types') return [];
     if (init?.method === 'PATCH') {
       // Mirrors the server: the PATCH response is the plan view with no branch, so priceAtBranch is null.
       const id = path.split('/')[2];

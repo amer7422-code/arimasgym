@@ -22095,6 +22095,7 @@
         "additionalProperties": false,
         "required": [
           "id",
+          "recoveryAvailable",
           "branchId",
           "heldAt",
           "heldBy",
@@ -22109,6 +22110,7 @@
             "type": "string",
             "format": "uuid"
           },
+          "recoveryAvailable": { "type": "boolean", "description": "True for a confirmed cart that remains recoverable across authorized devices until sold or discarded." },
           "branchId": {
             "type": "string",
             "format": "uuid"

@@ -1,6 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { StaffRole } from '@prisma/client';
-import type { StaffContext } from '../auth/staff-scope';
+import { narrowScopeToPermissions, type StaffContext } from '../auth/staff-scope';
 import type { Permission } from '../common/permissions';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
@@ -16,7 +16,9 @@ import { SubscriptionsService } from './subscriptions.service';
 
 const B1 = '11111111-1111-4111-8111-111111111111';
 const B2 = '22222222-2222-4222-8222-222222222222';
-const REACHED = new Error('authorization passed; the write was reached');
+// The mocked database rejects with this on the first read or write after the authorization checks,
+// so a test that sees it knows every check passed.
+const REACHED = new Error('authorization passed');
 
 function caller(roles: StaffRole[], branchIds: string[] | 'all'): StaffContext {
   return {
@@ -93,6 +95,38 @@ describe('plan authorization (server side)', () => {
     });
   });
 
+  describe('with the guard\'s scope narrowing', () => {
+    // A caller holding plan.manage in B1 and only another role's permissions in B2. The guard lets the
+    // request through (plan.manage is held somewhere) and narrows the scope to B1; the service must then
+    // refuse B2. This is the case most likely to break if role permissions change.
+    const mixed: StaffContext = {
+      userId: 'u2',
+      roles: ['BRANCH_MANAGER', 'RECEPTIONIST'],
+      permissions: new Set<Permission>(['plan.manage', 'member.read']),
+      branchScope: { kind: 'some', branchIds: [B1, B2] },
+      grants: [
+        { branchId: B1, permissions: new Set<Permission>(['plan.manage', 'member.read']) },
+        { branchId: B2, permissions: new Set<Permission>(['member.read']) },
+      ],
+    };
+    const narrowed = narrowScopeToPermissions(mixed, ['plan.manage']);
+
+    it('narrows to the branch where plan.manage is held', () => {
+      expect(narrowed.branchScope).toEqual({ kind: 'some', branchIds: [B1] });
+    });
+
+    it('refuses creating or editing a plan in the other branch, and allows the first', async () => {
+      const other = setup(B2);
+      await expect(other.service.createPlan(narrowed, plan({ branchId: B2 }))).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(other.service.updatePlan(narrowed, 'p1', { isActive: false })).rejects.toBeInstanceOf(ForbiddenException);
+      expect(other.tx.plan.create).not.toHaveBeenCalled();
+      expect(other.tx.plan.update).not.toHaveBeenCalled();
+      const own = setup(B1);
+      await expect(own.service.createPlan(narrowed, plan({ branchId: B1 }))).rejects.toBe(REACHED);
+      await expect(own.service.updatePlan(narrowed, 'p1', { isActive: false })).rejects.toBe(REACHED);
+    });
+  });
+
   describe('update', () => {
     it('refuses changes to an organization-wide plan by a non-owner, before the update', async () => {
       const { service, tx } = setup(null);
@@ -122,7 +156,7 @@ describe('plan authorization (server side)', () => {
       expect(prisma.$transaction).not.toHaveBeenCalled();
     });
 
-    it('reach the write for an owner', async () => {
+    it('pass authorization for an owner', async () => {
       const { service } = setup();
       await expect(service.setBranchPrice(owner, 'p1', B1, '10.00')).rejects.toBe(REACHED);
       await expect(service.removeBranchPrice(owner, 'p1', B1)).rejects.toBe(REACHED);

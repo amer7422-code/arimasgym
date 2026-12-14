@@ -36,7 +36,9 @@ Checks run before any write. For edits, the plan's owning branch is read inside 
 
 ## Tests
 
-- `src/subscriptions/plan-authorization.spec.ts` (unit, runs in CI): every forbidden case returns 403 before any write; every allowed case reaches the write. The service is tested directly because no role other than OWNER can reach these routes over HTTP today.
-- Existing e2e tests (`test/plan-branch-prices.e2e-spec.ts` and others) cover the OWNER paths and the 403 for a manager without `plan.manage`.
+- `src/subscriptions/plan-authorization.spec.ts` (unit, runs in CI): every forbidden case returns 403 before any write; every allowed case passes authorization. Includes a caller holding `plan.manage` in one branch and another role in a second branch, with the guard's scope narrowing (`narrowScopeToPermissions`) applied, refused in the second branch. The service is tested directly because no role other than OWNER can reach these routes over HTTP today.
+- Existing e2e tests cover the OWNER paths, and the guard's 403 for a manager without `plan.manage` on `POST /plans` (`test/operations.e2e-spec.ts`) and on branch prices (`test/plan-branch-prices.e2e-spec.ts`).
+
+**Known, out of scope:** an edit of a plan that does not exist returns 404 before the authorization check (plan ids are UUIDs and `plan.manage` is OWNER-only today); the server does not force a branch plan's currency to the branch currency (to be handled with PKG-02).
 
 Evidence: the CI run on the PR head, recorded on the PR.

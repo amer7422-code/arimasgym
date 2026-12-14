@@ -1,4 +1,5 @@
 import { apiRequest } from '../../api/client';
+import type { HeldOrder } from './heldOrders';
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
 export type SaleStatus = 'COMPLETED' | 'CANCELLED';
@@ -64,6 +65,12 @@ export const posApi = {
     return apiRequest<SalePage>(`/pos/sales?${params.toString()}`);
   },
   sale: (id: string) => apiRequest<SaleDetail>(`/pos/sales/${q(id)}`),
+  heldOrders: (branchId: string) =>
+    apiRequest<{ orders: HeldOrder[] }>(`/pos/held-orders?${new URLSearchParams({ branchId }).toString()}`),
+  holdOrder: (body: { id: string; branchId: string; lines: { productId: string; quantity: string }[]; memberId?: string; discount?: { type: DiscountType; value: string }; method: PaymentMethod; reference?: string }) =>
+    apiRequest<HeldOrder>('/pos/held-orders', { method: 'POST', body }),
+  deleteHeldOrder: (id: string, branchId: string) =>
+    apiRequest<{ deleted: true }>(`/pos/held-orders/${q(id)}?${new URLSearchParams({ branchId }).toString()}`, { method: 'DELETE' }),
   // The server refuses a cancellation unless the cashier confirms the money was actually handed back.
   cancel: (id: string, body: { reason: string; refundConfirmed: true; refundReference?: string }, idempotencyKey: string) =>
     apiRequest<SaleDetail>(`/pos/sales/${q(id)}/cancel`, { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),

@@ -35,7 +35,8 @@ const pkg = (over: Partial<Package>): Package => ({
   id: 'p1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
-});
+  typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false,
+} as Package);
 const monthly = pkg({});
 const pt = pkg({ id: 'p2', branchId: 'b1', name: 'تدريب شخصي 8 جلسات', sessions: 8, price: '2500.50', durationDays: 60, access: 'HOME_BRANCH', priceAtBranch: { branchId: 'b1', price: '2500.50', currency: 'SDG' } });
 const old = pkg({ id: 'p3', name: 'عرض قديم', isActive: false, price: '700.00', priceAtBranch: { branchId: 'b1', price: '700.00', currency: 'SDG' } });
@@ -67,6 +68,8 @@ beforeEach(() => {
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string; body?: Record<string, unknown> }) => {
     if (path.startsWith('/plans?')) return list;
+    if (path.startsWith('/plans/stats?')) return { branchId: 'b1', archivedCount: 0, inAppCount: 0, items: list.map((item) => ({ planId: item.id, name: item.name, typeName: item.typeName, sold: 0, active: 0, activeMembers: 0, remainingSessions: 0, seatsLeft: null })) };
+    if (path === '/plan-types') return [];
     if (init?.method === 'PATCH') {
       // Mirrors the server: the PATCH response is the plan view with no branch, so priceAtBranch is null.
       const id = path.split('/')[2];
@@ -206,7 +209,7 @@ describe('packages page', () => {
     await act(async () => { setValue(view.querySelector('input[name="price"]') as HTMLInputElement, '1100.00'); });
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PATCH');
-    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true });
+    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true, typeId: null, showInApp: false });
     expect(view.textContent).toContain('تم تحديث الباقة.');
   });
 
@@ -221,7 +224,7 @@ describe('packages page', () => {
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/plans' && init?.method === 'POST');
     expect(call?.[1].body).toEqual({
-      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1',
+      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1', showInApp: false
     });
     expect(view.textContent).toContain('تم إنشاء الباقة.');
   });

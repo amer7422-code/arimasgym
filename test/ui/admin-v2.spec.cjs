@@ -1753,12 +1753,14 @@ test('subscription plans workspace manages plan prices while administration mana
     roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage'],
     branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage'] }],
   });
-  let plan = { id: 'plan-1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
+  let plan = { id: 'plan-1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false,  name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
   let staff = { id: 'staff-1', fullName: 'موظف تجريبي', phone: '+249922222222', email: null, status: 'ACTIVE', lastLoginAt: null, staffAssignments: [{ role: 'TRAINER', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } }] };
   const calls = [];
   await page.route('**/branches**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum', address: null, phone: null, isActive: true }]) }));
+  await page.route('**/plan-types**', async (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
   await page.route('**/plans**', async (route) => {
     const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
+    if (request.method() === 'GET' && url.pathname === '/plans/stats') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ branchId: 'branch-1', archivedCount: 0, inAppCount: 0, items: [] }) });
     calls.push({ method: request.method(), path: url.pathname, query: Object.fromEntries(url.searchParams.entries()), body });
     if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([plan]) });
     if (request.method() === 'PUT' && url.pathname === '/plans/plan-1/branch-prices/branch-1') {
@@ -2733,6 +2735,7 @@ test('late plans response from the previous owner branch cannot replace the acti
   const planFor = (branchId) => ({
     id: `plan-${branchId}`,
     branchId,
+    typeId: null, typeName: null, archivedAt: null, showInApp: false,
     name: branchId === 'branch-1' ? 'خطة الفرع القديم' : 'خطة الفرع الجديد',
     durationDays: 30,
     sessions: null,
@@ -2749,6 +2752,7 @@ test('late plans response from the previous owner branch cannot replace the acti
   await page.route('**/plans**', async (route) => {
     const url = new URL(route.request().url());
     const branchId = url.searchParams.get('branchId');
+    if (url.pathname === '/plans/stats') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ branchId, archivedCount: 0, inAppCount: 0, items: [] }) });
     requestedBranches.push(branchId);
     if (branchId === 'branch-1') {
       await oldResponse;
@@ -2788,6 +2792,8 @@ test('plans workspace exposes retry and empty states without inventing plan reco
   let releaseFirstResponse;
   const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
   await page.route('**/plans**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/plans/stats') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ branchId: 'branch-1', archivedCount: 0, inAppCount: 0, items: [] }) });
     requests += 1;
     if (requests === 1) {
       await firstResponse;
@@ -2821,16 +2827,20 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     permissions: ['plan.manage'],
     branchPermissions: [{ branchId: null, permissions: ['plan.manage'] }],
   });
-  await page.route('**/plans**', (route) => route.fulfill({
+  await page.route('**/plans**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/plans/stats') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ branchId: 'branch-1', archivedCount: 0, inAppCount: 0, items: [] }) });
+    return route.fulfill({
     status: 200,
     contentType: 'application/json',
     body: JSON.stringify([{
-      id: 'plan-responsive', branchId: null, name: 'الخطة الشهرية', durationDays: 30,
+      id: 'plan-responsive', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false, name: 'الخطة الشهرية', durationDays: 30,
       sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES',
       allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
       priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' },
     }]),
-  }));
+  });
+  });
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })

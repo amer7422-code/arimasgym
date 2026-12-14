@@ -4,6 +4,10 @@ import type { SubscriptionState } from './state';
 export interface PlanResponse {
   id: string;
   branchId: string | null;
+  typeId: string | null;
+  typeName: string | null;
+  archivedAt: string | null;
+  showInApp: boolean;
   name: string;
   durationDays: number;
   sessions: number | null;

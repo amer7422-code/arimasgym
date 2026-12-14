@@ -18,11 +18,11 @@ import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, ReportsController } from '../reports/reports.controller';
-import { PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
-  PlansController, SubscriptionsController, MembersController, LeadsController,
+  PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
@@ -43,6 +43,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MemberAppController.me': { kind: 'member' },
   'MemberAppController.qr': { kind: 'member' },
   'MemberAppController.visits': { kind: 'member' },
+  'MemberAppController.packages': { kind: 'member' },
   'BranchesController.list': { kind: 'staff' },
   'BranchesController.create': { kind: 'permission', permissions: ['branch.manage'] },
   'BranchesController.update': { kind: 'permission', permissions: ['branch.manage'] },
@@ -90,6 +91,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.list': { kind: 'staff' },
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlansController.stats': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlansController.archive': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlansController.unarchive': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlanTypesController.list': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlanTypesController.create': { kind: 'permission', permissions: ['plan.manage'] },
+  'PlanTypesController.update': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.setBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.removeBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'SubscriptionsController.list': { kind: 'permission', permissions: ['member.read'] },

@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 77-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app, branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 84-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs and imports are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 
 ## 1.1 Response contract coverage
@@ -28,7 +28,7 @@ This is an implementation-derived operational API contract. Typed response schem
 | Branches and staff | `BranchResponse[]`, `BranchResponse`, `StaffResponse[]`, `StaffResponse`, `ResetStaffPasswordResponse` |
 | Members | `MemberPageResponse`, `MemberListItem`, `MemberDetailResponse`, `MemberStatementLine[]` |
 | Leads and CRM | `LeadPageResponse`, `LeadResponse`, `LeadWithFollowUpsResponse`, `MemberListItem` for conversion |
-| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
+| Plans and subscriptions | `PlanResponse[]`, `PlanResponse`, `PlanTypeResponse[]`, `PlanTypeResponse`, `PlanStatsResponse`, `SubscriptionResponse`, `SubscriptionSaleResponse`, `SubscriptionCancelResponse`, `SubscriptionRegisterResponse` |
 | Attendance | `CheckInResponse`, `CheckInPageResponse` |
 | Finance and invoices | cash-session, payment, allocation, invoice list/detail, credit-note and refund response schemas |
 | Reports | summary, expiring, debtors and trial-balance response schemas |
@@ -57,6 +57,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/member/me` | member | — | — | 200 |
 | `GET` | `/member/me/qr` | member | — | — | 200 |
 | `GET` | `/member/me/visits` | member | — | — | 200 |
+| `GET` | `/member/packages` | member | — | — | 200 |
 | `GET` | `/branches` | staff | — | — | 200 |
 | `POST` | `/branches` | staff | branch.manage | CreateBranchDto | 201 |
 | `PATCH` | `/branches/{id}` | staff | branch.manage | UpdateBranchDto | 200 |
@@ -74,6 +75,12 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/plans` | staff | — | — | 200 |
 | `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
+| `GET` | `/plans/stats` | staff | plan.manage (OWNER-only) | — | 200 |
+| `POST` | `/plans/{id}/archive` | staff | plan.manage (OWNER-only) | — | 201 |
+| `POST` | `/plans/{id}/unarchive` | staff | plan.manage (OWNER-only) | — | 201 |
+| `GET` | `/plan-types` | staff | plan.manage (OWNER-only) | — | 200 |
+| `POST` | `/plan-types` | staff | plan.manage (OWNER-only) | CreatePlanTypeDto | 201 |
+| `PATCH` | `/plan-types/{id}` | staff | plan.manage (OWNER-only) | UpdatePlanTypeDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |
 | `DELETE` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | — | 204 |
 | `GET` | `/membership-policies` | staff | membership.policy.manage (OWNER-only) | MembershipPolicyListQueryDto | 200 |

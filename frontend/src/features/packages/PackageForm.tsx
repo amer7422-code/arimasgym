@@ -3,7 +3,7 @@ import { ArrowRight, CalendarDays, Info, LoaderCircle, Save, SlidersHorizontal, 
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';
-import { DURATION_CHIPS, packagesApi, type Package, type PackageAccess } from './packagesApi';
+import { DURATION_CHIPS, packagesApi, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 export type PackageFormMode = { kind: 'create'; from?: Package } | { kind: 'edit'; pkg: Package };
 
@@ -53,6 +53,9 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     pricing: isArabic ? 'السعر والمدة' : 'Price & duration',
     name: isArabic ? 'اسم الباقة' : 'Package name',
     namePlaceholder: isArabic ? 'مثال: شهر VIP' : 'e.g. VIP month',
+    packageType: isArabic ? 'نوع الباقة' : 'Package type',
+    noType: isArabic ? 'بدون نوع' : 'No type',
+    showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
     ownership: isArabic ? 'ملكية الباقة' : 'Ownership',
     orgWide: isArabic ? 'باقة عامة للمؤسسة' : 'Organization-wide package',
     access: isArabic ? 'نطاق الوصول' : 'Access scope',
@@ -107,6 +110,9 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [sessions, setSessions] = useState(from?.sessions ? String(from.sessions) : '');
   const [freeze, setFreeze] = useState(String(editing?.maxFreezeDays ?? from?.maxFreezeDays ?? 30));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
+  const [types, setTypes] = useState<PackageType[]>([]);
+  const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
+  const [showInApp, setShowInApp] = useState(editing?.showInApp ?? from?.showInApp ?? false);
   const [ownerBranchId, setOwnerBranchId] = useState(auth.isOwner ? (from?.branchId ?? '') : (branchId ?? ''));
   const [access, setAccess] = useState<PackageAccess>(auth.isOwner ? (from?.access ?? 'HOME_BRANCH') : 'HOME_BRANCH');
   const [allowed, setAllowed] = useState<string[]>(from?.access === 'SELECTED_BRANCHES' ? from.allowedBranchIds : []);
@@ -116,6 +122,14 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [branchPrices, setBranchPrices] = useState(editing?.branchPrices ?? []);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    void packagesApi.types().then((result) => { if (active) setTypes(result); }).catch((cause) => {
+      if (active) setError(messageOf(cause, t.failed));
+    });
+    return () => { active = false; };
+  }, []);
 
   const accessLabel = (value: PackageAccess) => ({ HOME_BRANCH: t.accessHome, SELECTED_BRANCHES: t.accessSelected, ALL_BRANCHES: t.accessAll })[value];
 
@@ -129,7 +143,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     setBusy(true);
     try {
       if (editing) {
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -140,6 +154,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           currency: currency.trim().toUpperCase(),
           access,
           maxFreezeDays: Number(freeze || 30),
+          ...(typeId ? { typeId } : {}),
+          showInApp,
           ...(ownerBranchId ? { branchId: ownerBranchId } : {}),
           ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds: allowed } : {}),
         });
@@ -215,6 +231,16 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         <Card icon={<Tags aria-hidden="true" className="h-5 w-5 text-slate-500" />} title={t.details}>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.name}
             <input className="form-control" maxLength={100} minLength={2} name="name" onChange={(event) => setName(event.target.value)} placeholder={t.namePlaceholder} required value={name} />
+          </label>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.packageType}
+            <select className="form-control" name="typeId" onChange={(event) => setTypeId(event.target.value)} value={typeId}>
+              <option value="">{t.noType}</option>
+              {types.filter((item) => item.isActive || item.id === typeId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>
+          <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
+            <input checked={showInApp} onChange={(event) => setShowInApp(event.target.checked)} type="checkbox" />
+            {t.showInApp}
           </label>
           {editing ? (
             <dl className="grid gap-2 text-sm">

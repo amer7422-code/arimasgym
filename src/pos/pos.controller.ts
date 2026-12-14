@@ -5,6 +5,8 @@ import { Idempotent } from '../common/idempotency';
 import {
   CancelSaleDto,
   CreateHeldOrderDto,
+  ClaimHeldOrderDto,
+  ConfirmHeldOrderDto,
   HeldOrderBranchQueryDto,
   CreateSaleDto,
   ResolveCashierSaleAttemptDto,
@@ -12,7 +14,7 @@ import {
   SALE_ATTEMPT_KEY_PATTERN,
   SaleListQueryDto,
 } from './pos.dto';
-import type { PosHeldOrderListResponse, PosHeldOrderResponse, PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse } from './pos.response';
+import type { PosHeldOrderClaimResponse, PosHeldOrderListResponse, PosHeldOrderResponse, PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse } from './pos.response';
 import { PosService } from './pos.service';
 
 // Sell with pos.sell (a discount also needs pos.discount), cancel with pos.cancel, read orders with order.read.
@@ -102,6 +104,28 @@ export class PosHeldOrdersController {
   @RequirePermission('pos.sell')
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateHeldOrderDto): Promise<PosHeldOrderResponse> {
     return this.pos.createHeldOrder(staff, dto);
+  }
+
+  @Post(':id/claim')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('pos.sell')
+  claim(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ClaimHeldOrderDto,
+  ): Promise<PosHeldOrderClaimResponse> {
+    return this.pos.claimHeldOrder(staff, id, dto.branchId, dto.claimToken);
+  }
+
+  @Post(':id/confirm')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('pos.sell')
+  confirm(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ConfirmHeldOrderDto,
+  ): Promise<{ confirmed: true }> {
+    return this.pos.confirmHeldOrder(staff, id, dto.branchId, dto.claimToken);
   }
 
   @Delete(':id')

@@ -297,7 +297,7 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     setError(null);
     try {
       const sale = await posApi.sell(pending.body, pending.key);
-      try { localStorage.removeItem(pendingSaleStorageKey(branchId)); } catch { /* Replaying this key remains safe if storage cannot be cleared. */ }
+      try { localStorage.removeItem(pendingSaleStorageKey(branchId, cashierId)); } catch { /* Replaying this key remains safe if storage cannot be cleared. */ }
       pendingSaleRef.current = null;
       setPendingSale(null);
       setCompleted(sale);

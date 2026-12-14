@@ -42,6 +42,7 @@ function setup(existingPlanBranchId: string | null = null) {
   };
   const prisma = {
     branch: { count: jest.fn().mockResolvedValue(1) },
+    planType: { findMany: jest.fn().mockResolvedValue([{ id: 'type-1', name: 'شهري' }]) },
     $transaction: jest.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
   };
   const service = new SubscriptionsService(
@@ -60,6 +61,21 @@ const plan = (over: Partial<CreatePlanDto>): CreatePlanDto =>
 describe('plan authorization (server side)', () => {
   const manager = caller(['BRANCH_MANAGER'], [B1]);
   const owner = caller(['OWNER'], 'all');
+
+  describe('package type catalogue', () => {
+    it('allows a non-owner with plan.manage to read package types', async () => {
+      const { service, prisma } = setup();
+      await expect(service.listPlanTypes(manager)).resolves.toEqual([{ id: 'type-1', name: 'شهري' }]);
+      expect(prisma.planType.findMany).toHaveBeenCalledWith({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+    });
+
+    it('refuses package type reads when plan.manage is absent', async () => {
+      const { service, prisma } = setup();
+      const withoutPermission = { ...manager, permissions: new Set<Permission>() };
+      await expect(service.listPlanTypes(withoutPermission)).rejects.toBeInstanceOf(ForbiddenException);
+      expect(prisma.planType.findMany).not.toHaveBeenCalled();
+    });
+  });
 
   describe('create', () => {
     it('refuses an organization-wide plan to anyone but an owner, before any write', async () => {

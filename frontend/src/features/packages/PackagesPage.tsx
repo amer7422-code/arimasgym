@@ -231,6 +231,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
         days: `${item.durationDays} ${t.days}`,
         sessions: t.sessions(item.sessions),
         price: `${item.priceAtBranch?.price ?? ''} ${item.priceAtBranch?.currency ?? ''}`,
+        highlights: item.highlights.join(' · '),
       }));
     if (rows.length === 0) {
       setNotice(t.nothingToPrint);

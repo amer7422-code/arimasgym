@@ -448,7 +448,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setHeldNotice(t.heldSaved);
       setError(null);
       setCompleted(null);
-      resetCart();
+      await resetCart();
     } catch (cause) {
       if (branchIdRef.current === requestedBranchId) {
         setError(cause instanceof ApiError && cause.status === 409 && cause.message.includes('held-order limit') ? t.heldFull : messageOf(cause, t.heldStorageFailed));
@@ -595,16 +595,26 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldRecoveryRef.current = recovery;
     await restoreHeldClaim(recovery);
   }
-  function resetCart(): boolean {
+  async function resetCart(finalizedBySale = false): Promise<boolean> {
     const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
+    // Discard is a server-side terminal state. Never clear the only recovery token if the server did not confirm it.
+    if (recovery && !finalizedBySale) {
+      try {
+        await posApi.deleteHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
+      } catch (cause) {
+        setError(messageOf(cause, t.heldStorageFailed));
+        return false;
+      }
+    }
     const recoveryCleared = !recovery || clearHeldRecovery(recovery);
+    if (!recoveryCleared) return false;
     setCart([]);
     setMember(null);
     setMemberResults(null);
     setMemberQuery('');
     setDiscountValue('');
     setReference('');
-    return recoveryCleared;
+    return true;
   }
 
   // Only the server decides an attempt's fate: it waits for any request of the attempt still running, then
@@ -618,7 +628,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       const result = await posApi.resolveAttempt(pending.key, pending.branchId);
       if (result.outcome === 'SOLD') {
         setCompleted(result.sale);
-        if (resetCart()) clearPendingSale(pending);
+        if (await resetCart(true)) clearPendingSale(pending);
         else setError(t.heldStorageFailed);
         void load();
       } else {
@@ -641,8 +651,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (!branchId || !cashierId || saleRecoveryBlocked || heldRecoveryPending || (!ready && !pendingSaleRef.current)) return;
     let pending = pendingSaleRef.current;
     if (!pending) {
+      const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
       const body: SaleInput = {
         branchId,
+        ...(recovery ? { heldOrderId: recovery.orderId, heldOrderClaimToken: recovery.claimToken } : {}),
         ...(member ? { memberId: member.id } : {}),
         items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),

@@ -410,6 +410,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             </ul>
 
             {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
+            {pkg.highlights.length > 0 && <ul className="flex flex-wrap gap-1.5 text-xs text-slate-600">{pkg.highlights.map((item) => <li className="rounded-full bg-slate-50 px-2 py-1" key={item}>{item}</li>)}</ul>}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <button aria-label={t.preview(pkg.name)} className="icon-button" onClick={() => setPreview(pkg)} type="button"><Eye aria-hidden="true" className="h-4 w-4" /></button>
               {canEdit(pkg) && !pkg.archivedAt && <button aria-label={t.edit(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'edit', pkg })} type="button"><Pencil aria-hidden="true" className="h-4 w-4" /></button>}
@@ -448,6 +449,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'الجلسات' : 'Sessions'}</dt><dd className="font-bold">{t.sessions(preview.sessions)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{isArabic ? 'التجميد' : 'Freeze'}</dt><dd className="font-bold">{t.freeze(preview.maxFreezeDays)}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.access}</dt><dd className="font-bold">{accessLabel(preview.access)}</dd></div>
+            {preview.highlights.length > 0 && <div className="grid gap-1"><dt className="text-slate-500">{isArabic ? 'المميزات' : 'Highlights'}</dt><dd>{preview.highlights.join(' · ')}</dd></div>}
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.basePrice}</dt><dd className="font-bold" dir="ltr">{preview.price} {preview.currency}</dd></div>
             <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.salePrice}</dt><dd className="font-bold" dir="ltr">{preview.priceAtBranch ? `${preview.priceAtBranch.price} ${preview.priceAtBranch.currency}` : '—'}</dd></div>
             {preview.branchPrices.length > 0 && (

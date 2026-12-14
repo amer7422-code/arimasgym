@@ -364,6 +364,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   // Sets the current cart aside on the server for this branch. Nothing is sold, charged or reserved.
   async function holdCart() {
     if (!branchId || cart.length === 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    if (!totals.valid || totals.discount === null || totals.total <= 0n) {
+      setError(totals.discount === null ? t.badDiscount : t.badQuantity);
+      return;
+    }
     if (held.orders.length >= MAX_HELD_ORDERS) {
       setError(t.heldFull);
       return;
@@ -681,7 +685,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
-                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={Boolean(pendingSale) || saleRecoveryBlocked || busy} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
+                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
                   <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>
                 </div>
               )}

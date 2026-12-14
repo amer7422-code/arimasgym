@@ -50,6 +50,14 @@ export class CreateSaleDto {
 
   @IsOptional()
   @IsUUID()
+  heldOrderId?: string;
+
+  @IsOptional()
+  @IsUUID()
+  heldOrderClaimToken?: string;
+
+  @IsOptional()
+  @IsUUID()
   memberId?: string;
 
   @IsArray()
@@ -119,6 +127,10 @@ export class CreateHeldOrderDto {
 export class HeldOrderBranchQueryDto {
   @IsUUID()
   branchId!: string;
+
+  @IsOptional()
+  @IsUUID()
+  claimToken?: string;
 }
 
 export class ClaimHeldOrderDto {

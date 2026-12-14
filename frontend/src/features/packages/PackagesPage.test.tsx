@@ -35,7 +35,7 @@ const pkg = (over: Partial<Package>): Package => ({
   id: 'p1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
-  typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false,
+  typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false, highlights: over.highlights ?? [],
 });
 const monthly = pkg({});
 const pt = pkg({ id: 'p2', branchId: 'b1', name: 'تدريب شخصي 8 جلسات', sessions: 8, price: '2500.50', durationDays: 60, access: 'HOME_BRANCH', priceAtBranch: { branchId: 'b1', price: '2500.50', currency: 'SDG' } });
@@ -209,7 +209,7 @@ describe('packages page', () => {
     await act(async () => { setValue(view.querySelector('input[name="price"]') as HTMLInputElement, '1100.00'); });
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PATCH');
-    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true, typeId: null, showInApp: false });
+    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true, typeId: null, showInApp: false, highlights: [] });
     expect(view.textContent).toContain('تم تحديث الباقة.');
   });
 
@@ -224,7 +224,7 @@ describe('packages page', () => {
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([path, init]) => path === '/plans' && init?.method === 'POST');
     expect(call?.[1].body).toEqual({
-      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1', showInApp: false,
+      name: 'تدريب شخصي 8 جلسات - نسخة', durationDays: 90, sessions: 8, price: '2500.50', currency: 'SDG', access: 'HOME_BRANCH', maxFreezeDays: 30, branchId: 'b1', showInApp: false, highlights: [],
     });
     expect(view.textContent).toContain('تم إنشاء الباقة.');
   });

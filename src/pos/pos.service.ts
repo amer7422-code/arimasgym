@@ -353,7 +353,7 @@ export class PosService {
 
     const row = await this.prisma.$transaction(async (tx) => {
       // Serialize creates in one branch so simultaneous devices cannot exceed the shared limit.
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-orders:' + dto.branchId}, 0))`;
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-orders:' + dto.branchId}, 0))) AS "held_order_lock"`;
       const existing = await tx.posHeldOrder.findUnique({ where: { id: dto.id } });
       if (existing) {
         if (existing.branchId !== dto.branchId || existing.heldById !== staff.userId) {

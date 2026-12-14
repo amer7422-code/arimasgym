@@ -103,10 +103,11 @@ describe('package math', () => {
   });
 
   it('escapes package names in the printable price list', () => {
-    const html = priceListHtml({ title: 'قائمة', branchName: 'الخرطوم', isArabic: true, printedAt: 'اليوم', headers: ['أ', 'ب', 'ج', 'د'], rows: [{ name: '<img src=x onerror=alert(1)>', days: '30', sessions: '∞', price: '1 SDG' }] });
+    const html = priceListHtml({ title: 'قائمة', branchName: 'الخرطوم', isArabic: true, printedAt: 'اليوم', headers: ['أ', 'ب', 'ج', 'د'], rows: [{ name: '<img src=x onerror=alert(1)>', days: '30', sessions: '∞', price: '1 SDG', highlights: '<script>' }] });
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('dir="rtl"');
+    expect(html).toContain('&lt;script&gt;');
   });
 });
 

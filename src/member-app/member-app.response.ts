@@ -29,3 +29,14 @@ export interface MemberVisitResponse {
   at: Date;
   branch: string;
 }
+
+export interface MemberAppPackageCard {
+  id: string;
+  name: string;
+  typeName: string | null;
+  durationDays: number;
+  sessions: number | null;
+  price: string;
+  currency: string;
+  highlights: string[];
+}

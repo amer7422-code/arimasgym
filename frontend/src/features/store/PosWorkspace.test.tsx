@@ -239,6 +239,8 @@ describe('held orders', () => {
     await settle();
     expect(recoveredView.textContent).toContain('2500.00 SDG');
     expect(heldOrders).toHaveLength(0);
+    expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).not.toBeNull();
+    await act(async () => { buttonNamed(recoveredView, 'تفريغ السلة')?.click(); });
     expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();
   });
 

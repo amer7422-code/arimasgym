@@ -8,6 +8,7 @@ export interface PlanResponse {
   typeName: string | null;
   archivedAt: string | null;
   showInApp: boolean;
+  highlights: string[];
   name: string;
   durationDays: number;
   sessions: number | null;

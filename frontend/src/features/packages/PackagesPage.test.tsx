@@ -36,7 +36,7 @@ const pkg = (over: Partial<Package>): Package => ({
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
   typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false, highlights: over.highlights ?? [],
-});
+} as Package);
 const monthly = pkg({});
 const pt = pkg({ id: 'p2', branchId: 'b1', name: 'تدريب شخصي 8 جلسات', sessions: 8, price: '2500.50', durationDays: 60, access: 'HOME_BRANCH', priceAtBranch: { branchId: 'b1', price: '2500.50', currency: 'SDG' } });
 const old = pkg({ id: 'p3', name: 'عرض قديم', isActive: false, price: '700.00', priceAtBranch: { branchId: 'b1', price: '700.00', currency: 'SDG' } });

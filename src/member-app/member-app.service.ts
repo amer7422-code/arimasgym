@@ -170,7 +170,6 @@ export class MemberAppService {
         sessions: plan.sessions,
         price: fmt(price),
         currency,
-        highlights: plan.highlights,
       });
     }
     return cards;

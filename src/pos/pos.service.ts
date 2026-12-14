@@ -216,7 +216,13 @@ export class PosService {
       const sale = await tx.posSale.findUnique({ where: { id }, include: { invoice: true, payments: true, branch: true } });
       if (!sale || !canAccessBranch(staff, sale.branchId)) throw new NotFoundException('Sale not found');
       if (sale.status !== 'COMPLETED') {
-        if (sale.cancelIdempotencyKey === idempotencyKey && sale.cancelledById === staff.userId) return; // retried cancel
+        if (sale.cancelIdempotencyKey === idempotencyKey && sale.cancelledById === staff.userId) {
+          // A retry must describe the same cancellation, as for a sale.
+          if (sale.cancelReason !== dto.reason) {
+            throw new UnprocessableEntityException('This Idempotency-Key was already used for a different cancellation');
+          }
+          return;
+        }
         throw new ConflictException('The sale is already cancelled');
       }
       const payment = sale.payments.find((row) => row.kind === 'PAYMENT');

@@ -279,6 +279,20 @@ describe('point of sale (e2e)', () => {
       expect(retry.body.id).toBe(stored.id);
     });
 
+    it('replays a lost discounted sale with a fractional quantity by the same key', async () => {
+      const pos = app.get(PosService);
+      jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
+      const key = idem();
+      const body = { branchId: ids.a, method: 'CARD', discount: { type: 'PERCENT', value: '10' }, items: [{ productId: ids.towel, quantity: '1.5' }] };
+      const before = await counts();
+      await sell(tok.manager, body, key).expect(500);
+      // Values written differently but meaning the same sale still match the stored one.
+      const retry = await sell(tok.manager, { ...body, discount: { type: 'PERCENT', value: '10.0' }, items: [{ productId: ids.towel, quantity: '1.500' }] }, key).expect(201);
+      expect(retry.body.discount).toEqual({ type: 'PERCENT', value: '10.00' });
+      expect((await counts()).sales).toBe(before.sales + 1);
+      expect(retry.body.id).toBe((await prisma.posSale.findFirstOrThrow({ where: { idempotencyKey: key } })).id);
+    });
+
     it('never refunds twice when the cancellation committed but its response was lost', async () => {
       const sale = (await sell(tok.manager, { branchId: ids.a, method: 'CARD', items: [{ productId: ids.towel, quantity: '1' }] }).expect(201)).body;
       const pos = app.get(PosService);
@@ -286,6 +300,8 @@ describe('point of sale (e2e)', () => {
       const key = idem();
       const body = { reason: 'lost response', refundConfirmed: true };
       await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(500);
+      // The same key with a different reason is refused, not answered with the first cancellation.
+      await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, { ...body, reason: 'another reason' }, key).expect(422);
       const retry = await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(200);
       expect(retry.body).toMatchObject({ id: sale.id, status: 'CANCELLED' });
       expect(await prisma.payment.count({ where: { posSaleId: sale.id, kind: 'REFUND' } })).toBe(1);

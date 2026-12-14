@@ -156,7 +156,7 @@ Invoices and Cash pages show «زبون عابر» where there is no member.
 ## Tests
 
 - **Unit:** `src/pos/pos.rules.spec.ts` covers pricing, the discount spread to the cent, and limits.
-- **E2E:** `test/pos.e2e-spec.ts`, 13 tests:
+- **E2E:** `test/pos.e2e-spec.ts`, 14 tests:
   - permissions and idempotency;
   - a walk-in cash sale with ledger, stock and invoice checks;
   - a discount by role;
@@ -168,7 +168,7 @@ Invoices and Cash pages show «زبون عابر» where there is no member.
   - balanced books and database guards;
   - concurrent cancellations;
   - refund confirmation and reference;
-  - a lost response after commit never sells or refunds twice.
+  - a lost response after commit never sells or refunds twice, and a reused key with a different body gets 422.
 - **E2E concurrency:** `test/cash-session-concurrency.e2e-spec.ts`, 4 tests against PostgreSQL locks (sale, cancel refund, collection and manual refund versus a drawer close, and a sales-versus-close race).
 - **Frontend unit:** `PosPages.test.tsx`.
 - **Browser:** `test/ui/store-pos.spec.cjs`.

@@ -77,7 +77,7 @@ If any step fails, nothing is written. The journal is written only by `LedgerSer
 
 Two concurrent cancellations: exactly one succeeds and the other gets 409; an e2e test covers this.
 
-**Idempotency:** sale and cancel both need an `Idempotency-Key`. The POS persists the exact unresolved sale payload and its key in browser storage, scoped to branch and cashier. While the outcome is unknown, sale inputs remain locked and retries reuse that exact payload/key, including after a reload. The cashier can discard it only after checking Orders and explicitly confirming the sale was not recorded. Cancellation keeps its own idempotency key.
+**Idempotency:** sale and cancel both need an `Idempotency-Key`. The POS persists the exact unresolved sale payload and its key in browser storage, scoped to branch and cashier. While the outcome is unknown, sale inputs remain locked and retries reuse that exact payload/key, including after a reload. The cashier cannot discard an unresolved attempt from the POS. It remains locked until the same payload/key retry returns the stored sale. If the browser recovery record is damaged or unavailable, the POS blocks new sales and requires owner/support recovery; it must not silently treat the record as absent. Cancellation keeps its own idempotency key.
 
 The HTTP idempotency record is dropped when a request fails, including a failure after the transaction committed (for example while building the response). So the key is also stored with the money, in the same transaction:
 - `pos_sales.idempotency_key`, unique per cashier. A retry with the same key returns the stored sale; the same key with a different cart gets 422; a concurrent duplicate hits the unique index and returns the stored sale.

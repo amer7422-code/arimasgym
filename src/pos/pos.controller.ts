@@ -105,13 +105,14 @@ export class PosHeldOrdersController {
   }
 
   @Delete(':id')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @RequirePermission('pos.sell')
   async remove(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: HeldOrderBranchQueryDto,
-  ): Promise<void> {
+  ): Promise<{ deleted: true }> {
     await this.pos.deleteHeldOrder(staff, id, query.branchId);
+    return { deleted: true };
   }
 }

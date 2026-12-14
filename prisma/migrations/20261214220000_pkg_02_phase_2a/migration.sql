@@ -14,6 +14,7 @@ CREATE TABLE "plan_types" (
     "updated_at" TIMESTAMPTZ(6) NOT NULL,
     CONSTRAINT "plan_types_pkey" PRIMARY KEY ("id")
 );
+CREATE UNIQUE INDEX "plan_types_name_key" ON "plan_types" ("name");
 CREATE UNIQUE INDEX "plan_types_name_lower_key" ON "plan_types" (LOWER("name"));
 CREATE INDEX "plan_types_is_active_sort_order_idx" ON "plan_types" ("is_active", "sort_order", "name");
 

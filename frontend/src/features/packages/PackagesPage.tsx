@@ -60,6 +60,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     archiveConfirm: isArabic ? 'هل تريد أرشفة هذه الباقة؟ لن تظهر للبيع أو في التطبيق.' : 'Archive this package? It will no longer be available for sale or in the app.',
     sold: isArabic ? 'مبيعات الفرع' : 'Sold at branch',
     activeSubscriptions: isArabic ? 'اشتراكات نشطة' : 'Active subscriptions',
+    activeMembers: isArabic ? 'أعضاء نشطون' : 'Active members',
+    remainingSessions: isArabic ? 'الجلسات المتبقية' : 'Remaining sessions',
     seatsLeft: isArabic ? 'المقاعد المتبقية' : 'Seats left',
     print: isArabic ? 'طباعة قائمة الأسعار' : 'Print price list',
     refresh: isArabic ? 'تحديث' : 'Refresh',
@@ -194,6 +196,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       setTypeRows(rows);
       setTypeDrafts(Object.fromEntries(rows.map((item) => [item.id, { name: item.name, sortOrder: item.sortOrder }])));
       setNotice(isArabic ? 'تم تحديث نوع الباقة.' : 'Package type updated.');
+      void load();
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر حفظ نوع الباقة.' : 'Could not save package type.'));
     } finally {
@@ -209,6 +212,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       const rows = await packagesApi.types();
       setTypeRows(rows);
       setTypeDrafts(Object.fromEntries(rows.map((item) => [item.id, { name: item.name, sortOrder: item.sortOrder }])));
+      void load();
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر تحديث نوع الباقة.' : 'Could not update package type.'));
     } finally {
@@ -435,7 +439,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Snowflake aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.freeze(pkg.maxFreezeDays)} · {accessLabel(pkg.access)}</li>
             </ul>
 
-            {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
+            {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.activeMembers}: {stat.activeMembers} · {t.remainingSessions}: {stat.remainingSessions ?? '∞'} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
             {pkg.highlights.length > 0 && <ul className="flex flex-wrap gap-1.5 text-xs text-slate-600">{pkg.highlights.map((item) => <li className="rounded-full bg-slate-50 px-2 py-1" key={item}>{item}</li>)}</ul>}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <button aria-label={t.preview(pkg.name)} className="icon-button" onClick={() => setPreview(pkg)} type="button"><Eye aria-hidden="true" className="h-4 w-4" /></button>

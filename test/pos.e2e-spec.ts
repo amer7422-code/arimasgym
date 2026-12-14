@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PosService } from '../src/pos/pos.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
@@ -15,6 +16,7 @@ describe('point of sale (e2e)', () => {
       const r = http().post(url).set('Authorization', `Bearer ${token}`);
       return (key ? r.set('Idempotency-Key', key) : r).send(body);
     },
+    delete: (url: string) => http().delete(url).set('Authorization', `Bearer ${token}`),
   });
 
   const tok: Record<string, string> = {};
@@ -38,6 +40,7 @@ describe('point of sale (e2e)', () => {
     ids.b = (await as(tok.owner).post('/branches', { code: 'POSB', name: 'POS B' }).expect(201)).body.id;
     tok.manager = (await staffWithToken(app, prisma, '+249900000952', [{ role: 'BRANCH_MANAGER', branchId: ids.a }])).token;
     tok.reception = (await staffWithToken(app, prisma, '+249900000953', [{ role: 'RECEPTIONIST', branchId: ids.a }])).token;
+    tok.receptionB = (await staffWithToken(app, prisma, '+249900000956', [{ role: 'RECEPTIONIST', branchId: ids.b }])).token;
     tok.accountant = (await staffWithToken(app, prisma, '+249900000954', [{ role: 'ACCOUNTANT', branchId: ids.a }])).token;
     tok.trainer = (await staffWithToken(app, prisma, '+249900000955', [{ role: 'TRAINER', branchId: ids.a }])).token;
 
@@ -337,6 +340,50 @@ describe('point of sale (e2e)', () => {
       expect(await prisma.payment.count({ where: { posSaleId: sale.id, kind: 'REFUND' } })).toBe(1);
       const refund = await prisma.payment.findFirstOrThrow({ where: { posSaleId: sale.id, kind: 'REFUND' } });
       expect(refund.reference).toBe('CARD-REF-100');
+    });
+
+    it('shares held orders across devices in the same branch without financial or stock effects', async () => {
+      const before = await counts();
+      const id = randomUUID();
+      const body = { id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '2' }], memberId: ids.member, method: 'CARD', reference: 'AUTH-ONLY' };
+      const created = await as(tok.reception).post('/pos/held-orders', body).expect(201);
+      expect(created.body).toMatchObject({
+        id, branchId: ids.a, heldBy: { id: expect.any(String) },
+        lines: [{ productId: ids.water, name: 'مياه', quantity: '2' }],
+        member: { id: ids.member, fullName: 'عضو المتجر' }, method: 'CARD', reference: 'AUTH-ONLY',
+      });
+
+      // A different cashier/device in the same branch sees the same held order.
+      const listed = await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200);
+      expect(listed.body.orders).toHaveLength(1);
+      expect(listed.body.orders[0].id).toBe(id);
+      expect(await counts()).toEqual(before);
+      expect(await prisma.posSale.count()).toBe(before.sales);
+      expect(await stockOf(ids.water)).toBe('5');
+    });
+
+    it('enforces POS permission and branch isolation for shared held orders', async () => {
+      const id = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.accountant).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
+      await as(tok.receptionB).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
+      await as(tok.reception).get(`/pos/held-orders?branchId=${ids.b}`).expect(403);
+      await as(tok.receptionB).delete(`/pos/held-orders/${id}?branchId=${ids.b}`).expect(404);
+    });
+
+    it('allows only one device to consume a shared held order', async () => {
+      const id = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      const results = await Promise.all([
+        as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`),
+        as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}`),
+      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([200, 404]);
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
     });
   });
 });

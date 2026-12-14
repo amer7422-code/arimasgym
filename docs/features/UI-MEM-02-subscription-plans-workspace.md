@@ -1,5 +1,7 @@
 # UI-MEM-02 — Subscription Plans & Pricing Workspace
 
+> **Superseded (2026-12-14):** the workspace is renamed «الباقات» and rebuilt by PKG phase 1 (`docs/features/PKG-01-packages-phase-1.md`). Same API and permission; navigation moved to the «الباقات» group.
+
 **Status:** Ready for independent review in PR #150. CI evidence is tied to the exact commit recorded in the PR validation section; rerun CI after every subsequent code change.  
 **Domain:** Membership / Subscription products  
 **Route:** `#/plans`  

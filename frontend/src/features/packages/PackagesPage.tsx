@@ -121,8 +121,12 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     const version = ++requestVersion.current;
     setLoading(true);
     setError(null);
+    setServerStats(null);
     try {
-      const [result, statsResult] = await Promise.all([packagesApi.list(branchId), packagesApi.stats(branchId)]);
+      const [result, statsResult] = await Promise.all([
+        packagesApi.list(branchId),
+        packagesApi.stats(branchId).catch(() => null),
+      ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPackages(result);
       setServerStats(statsResult);

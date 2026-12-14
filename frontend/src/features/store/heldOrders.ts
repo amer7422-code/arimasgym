@@ -23,5 +23,8 @@ export const MAX_HELD_ORDERS = 20;
 export function newHeldOrderId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
-    : `held-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (char) => {
+        const value = Math.floor(Math.random() * 16);
+        return (char === 'x' ? value : (value & 0x3) | 0x8).toString(16);
+      });
 }

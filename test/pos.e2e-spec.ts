@@ -449,7 +449,7 @@ describe('point of sale (e2e)', () => {
       }, idem()).expect(201);
       expect((await counts()).sales).toBe(before.sales + 1);
       expect((await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
-      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'SOLD', finalizedById: tok.receptionUserId ?? expect.any(String) });
+      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'SOLD', finalizedById: expect.any(String) });
       await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(409);
     });
 

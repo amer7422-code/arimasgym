@@ -197,6 +197,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     resumeNeedsEmptyCart: isArabic ? 'أفرغ السلة أو علّقها قبل الاستئناف.' : 'Empty or hold the cart before resuming.',
     remove: isArabic ? 'حذف' : 'Delete',
     confirmRemove: isArabic ? 'تأكيد الحذف' : 'Confirm delete',
+    recoveryAvailable: isArabic ? 'قابل للاسترداد من جهاز آخر' : 'Recoverable from another device',
     closeHeld: isArabic ? 'إغلاق' : 'Close',
     lines: (n: number) => (isArabic ? `${n} صنف` : `${n} items`),
     heldByLabel: isArabic ? 'بواسطة' : 'by',
@@ -1008,14 +1009,15 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                       <span className="text-slate-500">{t.lines(order.lines.length)}{order.heldBy.name ? ` · ${t.heldByLabel} ${order.heldBy.name}` : ''}</span>
                     </div>
                     <p className="text-sm text-slate-700">{order.lines.map((line) => `${line.name} × ${line.quantity}`).join('، ')}</p>
+                    {order.recoveryAvailable && <p className="text-xs font-bold text-amber-700">{t.recoveryAvailable}</p>}
                     {order.member && <p className="text-xs text-slate-500">{order.member.fullName}</p>}
                     <div className="flex flex-wrap gap-2">
                       <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked || heldRecoveryPending || Boolean(order.discount && !can.discount)} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
-                      {confirmDelete === order.id ? (
+                      {!order.recoveryAvailable && (confirmDelete === order.id ? (
                         <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void removeHeld(order.id).then((removed) => { if (removed) setConfirmDelete(null); }); }} type="button">{t.confirmRemove}</button>
                       ) : (
                         <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => setConfirmDelete(order.id)} type="button">{t.remove}</button>
-                      )}
+                      ))}
                     </div>
                   </li>
                 ))}

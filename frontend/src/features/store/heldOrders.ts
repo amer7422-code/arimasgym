@@ -48,3 +48,11 @@ export function readHeldOrderRecovery(branchId: string | null, cashierId: string
     return null;
   }
 }
+
+export function newHeldOrderClaimToken(): string | null {
+  try {
+    return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;
+  } catch {
+    return null;
+  }
+}

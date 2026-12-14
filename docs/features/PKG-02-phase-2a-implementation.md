@@ -20,7 +20,7 @@
 - Package create/update accepts type, member-app visibility and up to 10 display-only highlights (80 characters each).
 - Member catalogue endpoint returns only active, unarchived, published packages for the member's home branch, within the configured display sale window, with remaining global sales capacity, and consistent with branch access scope. It is display-only; it does not create sales.
 - Owner-only per-branch statistics include sales, active subscriptions, distinct active members, remaining sessions and remaining global seats.
-- Audit and outbox events are recorded for archive/restore and package type changes.
+- Package type changes are audited with the owner identity; archive/restore are audited and publish outbox events.
 - The API contract catalogue and OpenAPI schemas/routes are updated.
 
 ## Explicitly deferred

@@ -1798,35 +1798,44 @@ test('subscription plans workspace manages plan prices while administration mana
   });
 
   await login(page);
-  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
-  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'قائمة الباقات' }).click();
+  await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
-  await page.getByLabel('شهري — الخرطوم price').fill('1250.00');
-  await page.getByRole('button', { name: 'حفظ' }).first().click();
+
+  await page.getByRole('button', { name: 'تعديل: شهري' }).click();
+  await expect(page.getByRole('heading', { name: 'تعديل باقة' })).toBeVisible();
+  await expect(page.getByText('تنطبق تعديلات الباقة على الاشتراكات الجديدة فقط')).toBeVisible();
+  const branchPrices = page.getByRole('region', { name: 'أسعار الباقة حسب الفرع' });
+  await branchPrices.getByLabel('شهري — الخرطوم').fill('1250.00');
+  await branchPrices.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'PUT' && item.path === '/plans/plan-1/branch-prices/branch-1' && item.body.price === '1250.00')).toBe(true);
-  await page.getByLabel('شهري — الخرطوم price').fill('');
-  await page.getByRole('button', { name: 'حفظ' }).first().click();
+  await branchPrices.getByLabel('شهري — الخرطوم').fill('');
+  await branchPrices.getByRole('button', { name: 'حفظ' }).first().click();
   await expect.poll(() => calls.some((item) => item.method === 'DELETE' && item.path === '/plans/plan-1/branch-prices/branch-1')).toBe(true);
 
-  await page.getByRole('button', { name: 'تعديل' }).first().click();
-  await page.locator('input[name="name"]').first().fill('شهري بلس');
-  await page.locator('input[name="price"]').first().fill('1300.00');
-  await page.locator('input[name="maxFreezeDays"]').first().fill('20');
-  await page.locator('select[name="isActive"]').first().selectOption('false');
-  await page.getByRole('button', { name: 'حفظ' }).first().click();
-  await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false)).toBe(true);
+  await page.locator('input[name="name"]').fill('شهري بلس');
+  await page.locator('input[name="price"]').fill('1300.00');
+  await page.locator('input[name="maxFreezeDays"]').fill('20');
+  await page.locator('select[name="isActive"]').selectOption('false');
+  await page.locator('form').getByRole('button', { name: 'حفظ' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/plans/plan-1' && item.body.isActive === false && item.body.name === 'شهري بلس')).toBe(true);
+  await expect(page.getByText('تم تحديث الباقة.')).toBeVisible();
 
-  const createPlanForm = page.locator('form').last();
-  await createPlanForm.getByLabel('اسم الخطة').fill('باقة تجريبية');
-  await createPlanForm.getByLabel('المدة بالأيام').fill('45');
-  await createPlanForm.getByLabel('السعر الأساسي').fill('2500.00');
-  await page.getByRole('button', { name: 'إنشاء خطة جديدة' }).click();
-  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية')).toBe(true);
-  await expect(page.getByText('تم إنشاء الخطة.')).toBeVisible();
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'إضافة باقة' }).click();
+  await expect(page).toHaveURL(/#\/plans\/new$/);
+  await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toBeVisible();
+  await page.getByLabel('اسم الباقة').fill('باقة تجريبية');
+  await page.getByRole('button', { name: '6 أشهر (180)' }).click();
+  await expect(page.getByLabel('المدة بالأيام')).toHaveValue('180');
+  await page.getByLabel('السعر الأساسي').fill('2500.00');
+  await page.getByRole('button', { name: 'إنشاء الباقة' }).click();
+  await expect.poll(() => calls.some((item) => item.method === 'POST' && item.path === '/plans' && item.body.name === 'باقة تجريبية' && item.body.durationDays === 180)).toBe(true);
+  await expect(page.getByText('تم إنشاء الباقة.')).toBeVisible();
+  await expect(page).toHaveURL(/#\/plans$/);
   expect(calls.find((item) => item.method === 'GET' && item.path === '/plans')?.query).toMatchObject({ branchId: 'branch-1', includeInactive: 'true' });
   await page.goto('/admin/#/plans');
   await expect(page).toHaveURL(/plans$/);
-  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
@@ -1982,7 +1991,7 @@ const roleNavigationScenarios = [
   {
     role: 'OWNER',
     permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'BRANCH_MANAGER',
@@ -2031,7 +2040,7 @@ for (const scenario of roleNavigationScenarios) {
     for (const label of scenario.visible) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
     }
-    const allWorkspaceLabels = ['الأعضاء', 'سجل الاشتراكات', 'خطط الاشتراك والأسعار', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    const allWorkspaceLabels = ['الأعضاء', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
     for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
@@ -2070,7 +2079,10 @@ test('branch manager sees only the administration sections granted to the role',
   expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);
   await page.goto('/admin/#/plans');
   await expect(page).toHaveURL(/#\/$/);
-  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toHaveCount(0);
+  await page.goto('/admin/#/plans/new');
+  await expect(page).toHaveURL(/#\/$/);
+  await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toHaveCount(0);
 });
 
 
@@ -2744,7 +2756,7 @@ test('late plans response from the previous owner branch cannot replace the acti
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
+    .getByRole('button', { name: 'قائمة الباقات' }).click();
   await expect.poll(() => requestedBranches).toContain('branch-1');
 
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
@@ -2785,12 +2797,12 @@ test('plans workspace exposes retry and empty states without inventing plan reco
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
-  await expect(page.getByRole('status')).toContainText('جارٍ تحميل الخطط');
+    .getByRole('button', { name: 'قائمة الباقات' }).click();
+  await expect(page.getByRole('status').filter({ hasText: 'جارٍ تحميل الباقات' })).toBeVisible();
   releaseFirstResponse();
   await expect(page.getByRole('alert')).toContainText('تعذر تحميل الخطط مؤقتًا');
   await page.getByRole('button', { name: 'إعادة المحاولة' }).click();
-  await expect(page.getByText('لا توجد خطط متاحة لهذا الفرع.')).toBeVisible();
+  await expect(page.getByText('لا توجد باقات متاحة لهذا الفرع.')).toBeVisible();
   expect(requests).toBe(2);
 });
 
@@ -2817,8 +2829,8 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
-    .getByRole('button', { name: 'خطط الاشتراك والأسعار' }).click();
-  await expect(page.getByRole('heading', { name: 'خطط الاشتراك والأسعار' })).toBeVisible();
+    .getByRole('button', { name: 'قائمة الباقات' }).click();
+  await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   for (const width of [320, 390, 768]) {
     await page.setViewportSize({ width, height: 900 });
@@ -2831,7 +2843,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
 
   await page.getByRole('button', { name: 'تغيير اللغة' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await expect(page.getByRole('heading', { name: 'Subscription plans & pricing' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Packages', level: 1 })).toBeVisible();
 });
 
 

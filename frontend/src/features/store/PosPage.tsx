@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { MAX_HELD_ORDERS, newHeldOrderId, readHeldOrders, writeHeldOrders, type HeldOrder, type HeldOrdersRead } from './heldOrders';
+import { MAX_HELD_ORDERS, newHeldOrderId, type HeldOrder, type HeldOrdersRead } from './heldOrders';
 import PosMenu from './PosMenu';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
@@ -109,7 +109,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [notSold, setNotSold] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [heldOpen, setHeldOpen] = useState(false);
-  const [held, setHeld] = useState<HeldOrdersRead>(() => readHeldOrders(branchId));
+  const [held, setHeld] = useState<HeldOrdersRead>({ orders: [], unreadable: false });
+  const [heldLoading, setHeldLoading] = useState(false);
   const [heldNotice, setHeldNotice] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
@@ -167,18 +168,18 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     hold: isArabic ? 'تعليق الطلب' : 'Hold order',
     held: isArabic ? 'الطلبات المعلقة' : 'Held orders',
     heldHelp: isArabic
-      ? 'محفوظة على هذا الجهاز فقط لهذا الفرع. الطلب المعلّق ليس بيعًا: لا فاتورة ولا دفع ولا حجز مخزون، والسعر يُحسب عند إتمام البيع.'
-      : 'Kept on this device only, for this branch. A held order is not a sale: no invoice, payment or stock reservation; prices are set when it is sold.',
+      ? 'تظهر لموظفي نقطة البيع المصرّح لهم في هذا الفرع على أجهزتهم. الطلب المعلّق ليس بيعًا: لا فاتورة ولا دفع ولا حجز مخزون، والسعر يُحسب عند إتمام البيع.'
+      : 'Shared with authorized point-of-sale staff across this branch’s devices. A held order is not a sale: no invoice, payment or stock reservation; prices are set when it is sold.',
     heldEmpty: isArabic ? 'لا توجد طلبات معلقة.' : 'No held orders.',
     heldSaved: isArabic ? 'عُلّق الطلب. تجده في «الطلبات المعلقة».' : 'Order held. Find it under Held orders.',
     heldResumed: isArabic ? 'استُؤنف الطلب المعلّق بالأسعار الحالية.' : 'Held order resumed at current prices.',
     heldResumeFailed: isArabic ? 'تعذّر التحقق من المنتجات الآن. بقي الطلب المعلق محفوظًا؛ حاول مرة أخرى.' : 'Could not verify products right now. The held order is still saved; please try again.',
     heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
-    heldFull: isArabic ? `لا يمكن تعليق أكثر من ${MAX_HELD_ORDERS} طلبًا على هذا الجهاز.` : `No more than ${MAX_HELD_ORDERS} held orders on this device.`,
-    heldStorageFailed: isArabic ? 'تعذّر حفظ الطلبات المعلقة في هذا المتصفح.' : 'Held orders could not be saved in this browser.',
+    heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
+    heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
     heldUnreadable: isArabic
-      ? 'تعذّرت قراءة الطلبات المعلقة المحفوظة على هذا الجهاز (سجل تالف أو المتصفح يمنع التخزين).'
-      : 'The held orders on this device could not be read (damaged record or blocked browser storage).',
+      ? 'تعذّر تحميل الطلبات المعلقة من الخادم. لم نعرض قائمة فارغة حتى لا تختفي الطلبات بسبب انقطاع الاتصال.'
+      : 'Held orders could not be loaded from the server. The list is not shown as empty because the connection may be unavailable.',
     resume: isArabic ? 'استئناف' : 'Resume',
     resumeNeedsEmptyCart: isArabic ? 'أفرغ السلة أو علّقها قبل الاستئناف.' : 'Empty or hold the cart before resuming.',
     remove: isArabic ? 'حذف' : 'Delete',
@@ -202,6 +203,20 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
   };
 
+  useEffect(() => {
+    let live = true;
+    if (!branchId) {
+      setHeld({ orders: [], unreadable: false });
+      return () => { live = false; };
+    }
+    setHeldLoading(true);
+    posApi.heldOrders(branchId).then((result) => {
+      if (live) setHeld({ orders: result.orders, unreadable: false });
+    }).catch(() => {
+      if (live) setHeld({ orders: [], unreadable: true });
+    }).finally(() => { if (live) setHeldLoading(false); });
+    return () => { live = false; };
+  }, [branchId]);
   const load = useCallback(async () => {
     if (!branchId) {
       setLoading(false);
@@ -323,46 +338,62 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setPendingSaleState({ kind: 'none' });
   }
 
-  // Sets the current cart aside on this device. Nothing is sold, charged or reserved.
-  function holdCart() {
+  async function refreshHeldOrders() {
+    if (!branchId) return;
+    setHeldLoading(true);
+    try {
+      const result = await posApi.heldOrders(branchId);
+      setHeld({ orders: result.orders, unreadable: false });
+    } catch {
+      setHeld({ orders: [], unreadable: true });
+      setError(t.heldStorageFailed);
+    } finally {
+      setHeldLoading(false);
+    }
+  }
+
+  // Sets the current cart aside on the server for this branch. Nothing is sold, charged or reserved.
+  async function holdCart() {
     if (!branchId || cart.length === 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
     if (held.orders.length >= MAX_HELD_ORDERS) {
       setError(t.heldFull);
       return;
     }
-    const order: HeldOrder = {
-      id: newHeldOrderId(),
-      heldAt: new Date().toISOString(),
-      heldBy: { id: cashierId ?? '', name: auth.user?.fullName ?? null },
-      lines: cart.map((line) => ({ productId: line.product.id, name: line.product.name, quantity: line.quantity })),
-      member,
-      discount: can.discount && discountValue.trim() ? { type: discountType, value: discountValue.trim() } : null,
-      method,
-      reference: method !== 'CASH' ? reference.trim() : '',
-    };
-    const orders = [order, ...held.orders];
-    if (!writeHeldOrders(branchId, orders)) {
-      setError(t.heldStorageFailed);
-      return;
+    setBusy(true);
+    try {
+      const order = await posApi.holdOrder({
+        id: newHeldOrderId(),
+        branchId,
+        lines: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        ...(member ? { memberId: member.id } : {}),
+        ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
+        method,
+        reference: method !== 'CASH' ? reference.trim() : '',
+      });
+      setHeld((current) => ({ orders: [order, ...current.orders.filter((item) => item.id !== order.id)], unreadable: false }));
+      setHeldNotice(t.heldSaved);
+      setError(null);
+      setCompleted(null);
+      resetCart();
+    } catch (cause) {
+      setError(cause instanceof ApiError && cause.status === 409 ? t.heldFull : t.heldStorageFailed);
+    } finally {
+      setBusy(false);
     }
-    setHeld({ orders, unreadable: false });
-    setHeldNotice(t.heldSaved);
-    setError(null);
-    setCompleted(null);
-    resetCart();
   }
 
-  function removeHeld(id: string) {
+  async function removeHeld(id: string) {
     if (!branchId) return false;
-    const orders = held.orders.filter((order) => order.id !== id);
-    if (!writeHeldOrders(branchId, orders)) {
+    try {
+      await posApi.deleteHeldOrder(id, branchId);
+      setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
+      return true;
+    } catch {
       setError(t.heldStorageFailed);
+      await refreshHeldOrders();
       return false;
     }
-    setHeld({ orders, unreadable: false });
-    return true;
   }
-
   // Brings a held cart back with today's product data: the price shown and charged is the current one,
   // and products that can no longer be sold here are left out and named.
   async function resumeHeld(order: HeldOrder) {
@@ -389,7 +420,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         if (product && product.branchId === branchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
         else dropped.push(line.name);
       });
-      if (!removeHeld(order.id)) return;
+      if (!await removeHeld(order.id)) return;
       setCart(lines);
       setMember(order.member);
       if (order.discount && can.discount) {
@@ -772,7 +803,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
           onOpenCash={onOpenCash}
           onOpenOrders={onOpenOrders}
           onOpenProducts={onOpenProducts}
-          onShowHeld={() => { setHeld(readHeldOrders(branchId)); setHeldOpen(true); }}
+          onShowHeld={() => { setHeldOpen(true); void refreshHeldOrders(); }}
           userName={auth.user?.fullName ?? null}
         />
       )}
@@ -783,7 +814,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
             <p className="text-sm text-slate-600">{t.heldHelp}</p>
             {held.unreadable && <InlineAlert message={t.heldUnreadable} />}
             {cart.length > 0 && held.orders.length > 0 && <p className="text-sm font-bold text-amber-800">{t.resumeNeedsEmptyCart}</p>}
-            {held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
+            {heldLoading ? <LoadingState /> : held.unreadable ? null : held.orders.length === 0 ? <EmptyState>{t.heldEmpty}</EmptyState> : (
               <ul className="grid gap-2">
                 {held.orders.map((order) => (
                   <li className="grid gap-2 rounded-2xl border border-slate-200 p-3" key={order.id}>
@@ -796,7 +827,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     <div className="flex flex-wrap gap-2">
                       <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
                       {confirmDelete === order.id ? (
-                        <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { if (removeHeld(order.id)) setConfirmDelete(null); }} type="button">{t.confirmRemove}</button>
+                        <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => { void removeHeld(order.id).then((removed) => { if (removed) setConfirmDelete(null); }); }} type="button">{t.confirmRemove}</button>
                       ) : (
                         <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => setConfirmDelete(order.id)} type="button">{t.remove}</button>
                       )}

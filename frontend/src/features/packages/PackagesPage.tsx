@@ -29,6 +29,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   const [serverStats, setServerStats] = useState<Awaited<ReturnType<typeof packagesApi.stats>> | null>(null);
   const [typesOpen, setTypesOpen] = useState(false);
   const [typeRows, setTypeRows] = useState<PackageType[]>([]);
+  const [typeDrafts, setTypeDrafts] = useState<Record<string, { name: string; sortOrder: number }>>({});
   const [typeName, setTypeName] = useState('');
   const [typeBusy, setTypeBusy] = useState(false);
   const [archiving, setArchiving] = useState<string | null>(null);
@@ -49,6 +50,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     create: isArabic ? 'إنشاء باقة' : 'Create package',
     manageTypes: isArabic ? 'أنواع الباقات' : 'Package types',
     createType: isArabic ? 'إضافة نوع' : 'Add type',
+    updateType: isArabic ? 'حفظ التعديل' : 'Save changes',
     typeName: isArabic ? 'اسم النوع' : 'Type name',
     noType: isArabic ? 'بدون نوع' : 'No type',
     archived: isArabic ? 'مؤرشفة' : 'Archived',
@@ -154,7 +156,9 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   async function openTypes() {
     setError(null);
     try {
-      setTypeRows(await packagesApi.types());
+      const rows = await packagesApi.types();
+      setTypeRows(rows);
+      setTypeDrafts(Object.fromEntries(rows.map((type) => [type.id, { name: type.name, sortOrder: type.sortOrder }])));
       setTypesOpen(true);
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر تحميل أنواع الباقات.' : 'Could not load package types.'));
@@ -169,8 +173,27 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     try {
       await packagesApi.createType({ name });
       setTypeName('');
-      setTypeRows(await packagesApi.types());
+      const rows = await packagesApi.types();
+      setTypeRows(rows);
+      setTypeDrafts(Object.fromEntries(rows.map((type) => [type.id, { name: type.name, sortOrder: type.sortOrder }])));
       setNotice(isArabic ? 'تم إنشاء نوع الباقة.' : 'Package type created.');
+    } catch (cause) {
+      setError(messageOf(cause, isArabic ? 'تعذر حفظ نوع الباقة.' : 'Could not save package type.'));
+    } finally {
+      setTypeBusy(false);
+    }
+  }
+
+  async function saveTypeDetails(type: PackageType) {
+    const draft = typeDrafts[type.id] ?? { name: type.name, sortOrder: type.sortOrder };
+    setTypeBusy(true);
+    setError(null);
+    try {
+      await packagesApi.updateType(type.id, { name: draft.name.trim(), sortOrder: draft.sortOrder });
+      const rows = await packagesApi.types();
+      setTypeRows(rows);
+      setTypeDrafts(Object.fromEntries(rows.map((item) => [item.id, { name: item.name, sortOrder: item.sortOrder }])));
+      setNotice(isArabic ? 'تم تحديث نوع الباقة.' : 'Package type updated.');
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر حفظ نوع الباقة.' : 'Could not save package type.'));
     } finally {
@@ -183,7 +206,9 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     setError(null);
     try {
       await packagesApi.updateType(type.id, { isActive: !type.isActive });
-      setTypeRows(await packagesApi.types());
+      const rows = await packagesApi.types();
+      setTypeRows(rows);
+      setTypeDrafts(Object.fromEntries(rows.map((item) => [item.id, { name: item.name, sortOrder: item.sortOrder }])));
     } catch (cause) {
       setError(messageOf(cause, isArabic ? 'تعذر تحديث نوع الباقة.' : 'Could not update package type.'));
     } finally {
@@ -431,9 +456,13 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
             </form>
             <ul className="grid gap-2">
               {typeRows.map((type) => (
-                <li className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3" key={type.id}>
-                  <span className="font-bold">{type.name}</span>
-                  <button className="text-xs font-bold underline" disabled={typeBusy} onClick={() => void toggleType(type)} type="button">{type.isActive ? t.active : t.inactive}</button>
+                <li className="grid gap-2 rounded-xl border border-slate-200 p-3" key={type.id}>
+                  <div className="grid grid-cols-[1fr_6rem_auto] gap-2">
+                    <input aria-label={t.typeName} className="form-control min-w-0" maxLength={60} minLength={2} onChange={(event) => setTypeDrafts((items) => ({ ...items, [type.id]: { ...(items[type.id] ?? { name: type.name, sortOrder: type.sortOrder }), name: event.target.value } }))} value={typeDrafts[type.id]?.name ?? type.name} />
+                    <input aria-label={isArabic ? 'الترتيب' : 'Sort order'} className="form-control" max={100000} min={0} onChange={(event) => setTypeDrafts((items) => ({ ...items, [type.id]: { ...(items[type.id] ?? { name: type.name, sortOrder: type.sortOrder }), sortOrder: Number(event.target.value) } }))} type="number" value={typeDrafts[type.id]?.sortOrder ?? type.sortOrder} />
+                    <button className="rounded-lg border border-slate-200 px-2 text-xs font-bold" disabled={typeBusy} onClick={() => void saveTypeDetails(type)} type="button">{t.updateType}</button>
+                  </div>
+                  <button className="justify-self-start text-xs font-bold underline" disabled={typeBusy} onClick={() => void toggleType(type)} type="button">{type.isActive ? t.active : t.inactive}</button>
                 </li>
               ))}
             </ul>

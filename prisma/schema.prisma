@@ -1238,11 +1238,15 @@ model PosHeldOrder {
   claimedById    String?   @map("claimed_by_id") @db.Uuid
   claimExpiresAt DateTime? @map("claim_expires_at") @db.Timestamptz(6)
   consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(6)
+  finalizedAt    DateTime? @map("finalized_at") @db.Timestamptz(6)
+  finalizedStatus String?  @map("finalized_status") @db.VarChar(16)
+  finalizedById  String?   @map("finalized_by_id") @db.Uuid
   createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
   heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
   claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
+  finalizedBy User? @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
 
   @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])

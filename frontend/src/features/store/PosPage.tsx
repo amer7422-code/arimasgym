@@ -573,7 +573,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   }
 
   async function completeSale() {
-    if (!branchId || !cashierId || saleRecoveryBlocked || (!ready && !pendingSaleRef.current)) return;
+    if (!branchId || !cashierId || saleRecoveryBlocked || heldRecoveryPending || (!ready && !pendingSaleRef.current)) return;
     let pending = pendingSaleRef.current;
     if (!pending) {
       const body: SaleInput = {

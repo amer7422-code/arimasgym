@@ -195,7 +195,7 @@ describe('held orders', () => {
     await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
     await settle();
     expect(heldOrders).toHaveLength(1);
-    expect(heldOrders[0].id).toBe('h1');
+    expect(heldOrders[0]?.id).toBe('h1');
     expect(view.textContent).toContain('تعذّر التحقق من المنتجات الآن');
     expect(view.querySelector('aside')?.textContent).toContain('السلة فارغة');
   });

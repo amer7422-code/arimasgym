@@ -1,6 +1,6 @@
 # PKG-02: Packages phase 2 and added features — design for review
 
-**Status:** proposal for owner decisions and independent review. **Nothing here is approved for implementation.** The migration, sale rules, access rules and anything touching money each need their own approval.
+**Status:** owner decisions D0–D6 recorded (2026-12-14, §8). Awaiting independent review. **Nothing here is approved for implementation yet.** The migration, sale rules, access rules and anything touching money each need their own approval.
 **Base:** `main @ 4bd4a1a`.
 **Driver:** Claude.
 **Reviewer:** ChatGPT.
@@ -58,7 +58,7 @@ Gender, age and first-subscription conditions are *eligibility*; entry days and 
 
 **Option B: express everything as Membership Policies** targeted at a package. This waits for the MEM-PKG-04 engine, which has no evaluation path on main yet, and is heavier for the reception desk.
 
-**Owner and reviewer decision needed: A or B.** The rest of this document assumes A.
+**Owner decision (2026-12-14): Option A.** The reviewer still checks that the MEM-PKG-04 spec records the same single map.
 
 ## 4. Data design (one additive migration, after approval)
 
@@ -100,7 +100,7 @@ All new columns default to today's behaviour: null or false means "no restrictio
 - `max_sales > 0`;
 - `0 <= min_age <= max_age <= 120`;
 - weekdays within 1–7 and not empty when set;
-- both minutes set or both null, with `from < to` (see D5);
+- both minutes set or both null, and `from <> to`. `from > to` means the window crosses midnight (D5);
 - `1 <= min_freeze_days <= 365`;
 - `0 <= guest_passes <= 100`;
 - `archived_at` and `archived_by_id` both set or both null.
@@ -142,6 +142,7 @@ New denial reasons:
 
 Rules:
 - They are evaluated in the **branch time zone**, from the subscription snapshot.
+- **A window that crosses midnight** (D5, for example 22:00–02:00) allows a local minute `m` when `m >= from` or `m < to`. The part after midnight belongs to the day the window **started**: at 01:00 on Tuesday, the weekday checked is Monday. Unit tests cover both edges, a daylight-saving shift in the branch zone, and a weekday list that includes or excludes the start day.
 - A member with several subscriptions is allowed if **any** usable subscription allows the moment. A session is consumed only from the subscription that allowed entry.
 - A denial is recorded like every other access decision.
 
@@ -212,14 +213,14 @@ Sale rules apply to every seller. A manual override is not offered in this phase
 | 4 | Per-package roles | Authorization |
 | — | Renewal reminders | After notifications merge |
 
-## 8. Owner decisions needed
+## 8. Owner decisions (2026-12-14)
 
-| # | Question | Proposed default |
+| # | Question | Owner decision |
 |---|---|---|
-| D0 | Option A (package attributes) or B (Membership Policies)? | A |
-| D1 | Archive: final, or reversible by the OWNER? | Reversible by the OWNER, audited |
-| D2 | A freeze ended before the minimum: count the minimum days, or refuse the early unfreeze? | Count the minimum (capped by the allowance) |
-| D3 | Seats: does a cancelled subscription free its seat? Total across branches, or per branch? | Cancelled frees the seat; total across branches |
-| D4 | "First subscription only" means: no previous non-cancelled subscription ever? | Yes, ever, at any branch |
-| D5 | Entry hours crossing midnight (for example 22:00–02:00)? | Not in this phase |
-| D6 | Upgrade credit basis and rounding | Days (sessions for session packages), cents rounded down |
+| D0 | Package attributes (A) or Membership Policies (B)? | **A**: typed package attributes. MEM-PKG-04 keeps cross-package rules; the stricter rule wins |
+| D1 | Archive: final, or reversible? | **Reversible by the OWNER**, audited |
+| D2 | Freeze ended before the minimum | **Counted as the minimum**, capped by the remaining allowance |
+| D3 | Seats | **A cancelled subscription frees its seat**; the limit is a total across branches |
+| D4 | "First subscription only" | **No previous non-cancelled subscription**, at any branch, ever |
+| D5 | Entry hours crossing midnight | **Supported** (§5.2) |
+| D6 | Upgrade credit | **Remaining days** (remaining sessions for session packages), cents rounded down. The member pays the difference. No upgrade of a frozen subscription; no downgrade or refund |

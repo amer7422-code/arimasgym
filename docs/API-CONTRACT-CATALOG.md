@@ -113,7 +113,9 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `POST` | `/pos/sales/attempts/resolve` | staff | pos.cancel in the body's branch (manager settles another cashier's attempt); no Idempotency-Key | ResolveCashierSaleAttemptDto `{ branchId, cashierId, idempotencyKey }` | 200 `PosSaleAttemptResolution` (as above); 403 without pos.cancel in the branch; 422 attempt of another branch |
 | `GET` | `/pos/held-orders` | staff | pos.sell in the requested branch | HeldOrderBranchQueryDto `{ branchId }` | 200 `PosHeldOrderListResponse`; only held orders in that branch |
 | `POST` | `/pos/held-orders` | staff | pos.sell in the body branch; a discount also needs pos.discount | CreateHeldOrderDto `{ id, branchId, lines, memberId?, discount?, method, reference? }` | 201 `PosHeldOrderResponse`; 409 when the branch has reached 20 held orders |
-| `DELETE` | `/pos/held-orders/{id}` | staff | pos.sell in the requested branch | `branchId` query | 200 `{ deleted: true }`; 404 if missing or not in that branch; atomic delete ensures only one device can consume an order |
+| `POST` | `/pos/held-orders/{id}/claim` | staff | pos.sell in the body branch | ClaimHeldOrderDto `{ branchId, claimToken }` | 200 `PosHeldOrderClaimResponse`; 409 if another device owns an unexpired lease; same cashier/token renews or recovers the claim |
+| `POST` | `/pos/held-orders/{id}/confirm` | staff | pos.sell in the body branch | ConfirmHeldOrderDto `{ branchId, claimToken }` | 200 `{ confirmed: true }`; idempotent for the same cashier/token; consumed tombstone retained up to 30 days |
+| `DELETE` | `/pos/held-orders/{id}` | staff | pos.sell in the requested branch | `branchId` query | 200 `{ deleted: true }`; 404 if missing/not active; 409 while an unexpired resume claim is held |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |

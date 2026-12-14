@@ -387,7 +387,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setCompleted(null);
       resetCart();
     } catch (cause) {
-      setError(cause instanceof ApiError && cause.status === 409 && cause.message.includes('held-order limit') ? t.heldFull : messageOf(cause, t.heldStorageFailed));
+      if (branchIdRef.current === requestedBranchId) {
+        setError(cause instanceof ApiError && cause.status === 409 && cause.message.includes('held-order limit') ? t.heldFull : messageOf(cause, t.heldStorageFailed));
+      }
     } finally {
       setBusy(false);
     }

@@ -37,6 +37,7 @@ const REASON_TEXT: Record<AccessReason, string> = {
   QR_EXPIRED: 'انتهت صلاحية الرمز',
   QR_REUSED: 'الرمز مستخدم من قبل',
   BRANCH_CLOSED: 'الفرع مغلق الآن',
+  OUTSIDE_ALLOWED_TIME: 'خارج أيام أو أوقات الدخول المسموحة لهذه الباقة',
 };
 
 @Injectable()

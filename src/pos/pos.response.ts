@@ -70,6 +70,10 @@ export interface PosHeldOrderResponse {
   reference: string;
 }
 
+export interface PosHeldOrderClaimResponse extends PosHeldOrderResponse {
+  claimExpiresAt: string;
+}
+
 export interface PosHeldOrderListResponse {
   orders: PosHeldOrderResponse[];
 }

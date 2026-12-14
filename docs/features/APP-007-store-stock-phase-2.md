@@ -85,6 +85,15 @@ The merge and the production migration each need a separate approval and a Neon 
 - an immutability trigger reusing `forbid_change()`;
 - branch-integrity triggers (added after review): a `product_stocks` row must carry its product's branch, a `stock_movements` row must carry its stock row's branch, and a product that tracks stock cannot change branch.
 
+The checks lock the parent row `FOR SHARE`, so they hold under concurrency. A parent `branch_id` change takes `FOR NO KEY UPDATE`, which conflicts with `FOR SHARE`, so whichever transaction comes second waits and then sees the first one's committed result. A plain `EXISTS` check, or the foreign key's own `KEY SHARE` lock, would let both commit and leave the rows inconsistent.
+
+`test/inventory.e2e-spec.ts` covers three races, each confirmed blocked on a row lock through `pg_stat_activity`:
+1. stock created during a product move;
+2. a product moved during stock creation;
+3. a movement recorded while the stock row is re-pointed.
+
+All three tests failed against the unlocked version.
+
 The only change touching an existing table is the `products_branch_locked_by_stock` trigger; it adds no column or index and blocks only a branch change on a product with stock.
 
 Rollback before any data:

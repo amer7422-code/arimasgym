@@ -58,9 +58,14 @@ ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_balance_non_negati
 ALTER TABLE "stock_movements" ADD CONSTRAINT "stock_movements_delta_nonzero_unless_opening" CHECK ("delta" <> 0 OR "reason" = 'OPENING');
 
 -- A stock row and its movements always belong to the product's own branch.
+-- The checks lock the parent row FOR SHARE. That conflicts with the FOR NO KEY UPDATE lock taken when the
+-- parent's branch_id changes, so a concurrent branch move waits for this transaction (and then sees its row),
+-- or this check waits for the move and re-reads the moved row under READ COMMITTED. A plain
+-- EXISTS check or the foreign key's KEY SHARE lock would let both commit.
 CREATE FUNCTION stock_branch_matches_product() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM "products" WHERE "id" = NEW."product_id" AND "branch_id" = NEW."branch_id") THEN
+  PERFORM 1 FROM "products" WHERE "id" = NEW."product_id" AND "branch_id" = NEW."branch_id" FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'product_stocks.branch_id must match the product''s branch' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
@@ -71,7 +76,8 @@ CREATE TRIGGER product_stocks_branch_matches_product BEFORE INSERT OR UPDATE OF 
 
 CREATE FUNCTION stock_movement_branch_matches_stock() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM "product_stocks" WHERE "product_id" = NEW."product_id" AND "branch_id" = NEW."branch_id") THEN
+  PERFORM 1 FROM "product_stocks" WHERE "product_id" = NEW."product_id" AND "branch_id" = NEW."branch_id" FOR SHARE;
+  IF NOT FOUND THEN
     RAISE EXCEPTION 'stock_movements.branch_id must match the stock row''s branch' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;

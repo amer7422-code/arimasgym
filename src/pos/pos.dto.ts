@@ -121,6 +121,16 @@ export class HeldOrderBranchQueryDto {
   branchId!: string;
 }
 
+export class ClaimHeldOrderDto {
+  @IsUUID()
+  branchId!: string;
+
+  @IsUUID()
+  claimToken!: string;
+}
+
+export class ConfirmHeldOrderDto extends ClaimHeldOrderDto {}
+
 export class CancelSaleDto {
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()

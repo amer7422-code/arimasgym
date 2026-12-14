@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   permissions: new Set<string>(),
   auth: {
     hasPermission: (permission: string) => mocks.permissions.has(permission),
+    user: { id: 'u1' },
     branches: [{ id: 'b1', code: 'KRT', name: 'الخرطوم', currency: 'SDG', timezone: 'Africa/Khartoum' }],
     branchId: 'b1' as string | null,
   },
@@ -64,7 +65,7 @@ function setValue(element: HTMLInputElement | HTMLTextAreaElement, value: string
 }
 
 beforeEach(() => {
-  localStorage.removeItem('arimas.pos.pending-sale:b1');
+  localStorage.removeItem('arimas.pos.pending-sale:b1:u1');
   mocks.permissions.clear();
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
@@ -153,7 +154,7 @@ describe('point-of-sale page', () => {
     expect(saleCalls[1]?.[1].body).toEqual(saleCalls[0]?.[1].body);
     expect(reloaded.textContent).toContain('INV-KRT-000001');
     expect(reloaded.textContent).toContain('السلة فارغة');
-    expect(localStorage.getItem('arimas.pos.pending-sale:b1')).toBeNull();
+    expect(localStorage.getItem('arimas.pos.pending-sale:b1:u1')).toBeNull();
   });
 
   it('shows categories as horizontal buttons that filter the products at once', async () => {

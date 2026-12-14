@@ -679,7 +679,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     try {
       const sale = await posApi.sell(pending.body, pending.key);
       setCompleted(sale);
-      if (resetCart()) clearPendingSale(pending);
+      if (await resetCart(true)) clearPendingSale(pending);
       else setError(t.heldStorageFailed);
       void load();
     } catch (cause) {

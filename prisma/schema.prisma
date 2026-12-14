@@ -493,7 +493,7 @@ model PlanType {
 
   plans Plan[]
 
-  @@index([isActive, sortOrder, name])
+  @@index([isActive, sortOrder, name], map: "plan_types_is_active_sort_order_idx")
   @@map("plan_types")
 }
 

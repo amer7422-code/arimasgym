@@ -73,11 +73,11 @@ function addQuantity(current: string, step: number): string {
 export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpenCash }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const cashierId = auth.user?.id ?? null;
   const branchIdRef = useRef(branchId);
   const previousBranchIdRef = useRef(branchId);
   const previousCashierIdRef = useRef(cashierId);
   branchIdRef.current = branchId;
-  const cashierId = auth.user?.id ?? null;
   const branch = auth.branches.find((item) => item.id === branchId);
   const can = {
     discount: auth.hasPermission('pos.discount'),

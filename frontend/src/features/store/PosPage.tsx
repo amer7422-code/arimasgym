@@ -183,6 +183,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
     heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
     heldConflict: isArabic ? 'تم استئناف الطلب أو حذفه من جهاز آخر. حدّث القائمة.' : 'This order was already resumed or deleted on another device. Refresh the list.',
+    heldConfirmPending: isArabic ? 'استُعيدت السلة، لكن لم يصل تأكيد الاستئناف إلى الخادم. لا تُتم البيع الآن؛ أعد محاولة التأكيد.' : 'The cart was restored, but the server has not confirmed the resume. Do not sell yet; retry confirmation.',
+    heldRecoveryRetry: isArabic ? 'إعادة تأكيد الاستئناف' : 'Retry resume confirmation',
+    heldClaimed: isArabic ? 'هذا الطلب قيد الاستئناف على جهاز آخر. حاول بعد قليل.' : 'This order is being resumed on another device. Try again shortly.',
     heldDiscountPermission: isArabic ? 'هذا الطلب يحتوي على خصم. يجب أن يستأنفه موظف لديه صلاحية الخصم.' : 'This order includes a discount. A staff member with discount permission must resume it.',
     heldUnreadable: isArabic
       ? 'تعذّر تحميل الطلبات المعلقة من الخادم. لم نعرض قائمة فارغة حتى لا تختفي الطلبات بسبب انقطاع الاتصال.'

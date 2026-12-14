@@ -15710,6 +15710,14 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "highlights": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
           }
         }
       },
@@ -15744,6 +15752,14 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "highlights": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
           }
         }
       },
@@ -17990,7 +18006,8 @@
           "maxFreezeDays",
           "isActive",
           "branchPrices",
-          "priceAtBranch"
+          "priceAtBranch",
+          "highlights"
         ],
         "properties": {
           "id": {
@@ -18144,6 +18161,14 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "highlights": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string",
+              "maxLength": 80
+            }
           }
         }
       },

@@ -364,7 +364,8 @@ export class PosService {
     const rows = await this.prisma.posHeldOrder.findMany({
       // Confirmed carts remain visible as recovery candidates until a sale or explicit discard finalizes them.
       where: { branchId, finalizedAt: null },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      // Null consumedAt rows (the 20 active holds) sort first; recovery tombstones follow them.
+      orderBy: [{ consumedAt: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
       take: MAX_HELD_ORDERS_PER_BRANCH * 2,
     });
     const names = await this.userNames(rows.map((row) => row.heldById));

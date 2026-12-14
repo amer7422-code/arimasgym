@@ -56,6 +56,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     packageType: isArabic ? 'نوع الباقة' : 'Package type',
     noType: isArabic ? 'بدون نوع' : 'No type',
     showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
+    invalidHighlights: isArabic ? 'أدخل حتى 10 مميزات، على ألا يتجاوز كل سطر 80 حرفًا.' : 'Enter up to 10 highlights, each no longer than 80 characters.',
     highlights: isArabic ? 'مميزات الباقة (سطر لكل ميزة، حتى 10)' : 'Package highlights (one per line, up to 10)',
     highlightsHelp: isArabic ? 'كل سطر حتى 80 حرفًا. هذه معلومات عرض فقط وليست رصيد خدمة.' : 'Each line is up to 80 characters. Display only; these are not service balances.',
     ownership: isArabic ? 'ملكية الباقة' : 'Ownership',
@@ -143,10 +144,15 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       setError(t.selectBranch);
       return;
     }
+    const highlightLines = highlights.split(/\r?\n/).map((item) => item.trim()).filter(Boolean);
+    if (highlightLines.length > 10 || highlightLines.some((item) => item.length > 80)) {
+      setError(t.invalidHighlights);
+      return;
+    }
     setBusy(true);
     try {
       if (editing) {
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, highlights: highlights.split(/\r?\n/).map((item) => item.trim()).filter(Boolean) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, highlights: highlightLines });
         onSaved(t.updated);
       } else {
         await packagesApi.create({

@@ -256,6 +256,7 @@ Inside the lock, the actor's and the target's effective permissions are **recomp
 - the start-up catalog comparison;
 - §6.2 and §6.3 rules, including: a custom role edited after assignment; a non-owner with every BRANCH permission refused on a user with an all-branch assignment; self-actions refused; a deleted custom role;
 - the kiosk user cannot hold another assignment;
+- for `plan.manage` given to a non-owner role: an e2e test through the real guard and controller (create, edit and branch prices across two branches), as asked in the review of #187;
 - every P1 case in §6.4;
 - KIOSK grants rejected at API and database;
 - concurrency: a role edit racing an assignment; two edits of one setting leave one value and two history rows;

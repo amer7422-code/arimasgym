@@ -13,7 +13,7 @@ import { subscriptionState } from './state';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
 
-const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true } as const;
+const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true, type: true } as const;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
 // F-53: the list price at a branch: its own row, else the plan price when the currencies match.
@@ -29,6 +29,10 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
   return {
     id: p.id,
     branchId: p.branchId,
+    typeId: p.typeId,
+    typeName: p.type?.name ?? null,
+    archivedAt: p.archivedAt?.toISOString() ?? null,
+    showInApp: p.showInApp,
     name: p.name,
     durationDays: p.durationDays,
     sessions: p.sessions,
@@ -99,9 +103,15 @@ export class SubscriptionsService {
     }
     try {
       return await this.prisma.$transaction(async (tx) => {
+        if (dto.typeId) {
+          const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
+          if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
+        }
         const plan = await tx.plan.create({
           data: {
             branchId: dto.branchId ?? null,
+            typeId: dto.typeId ?? null,
+            showInApp: dto.showInApp ?? false,
             name: dto.name.trim(),
             durationDays: dto.durationDays,
             sessions: dto.sessions ?? null,
@@ -133,9 +143,13 @@ export class SubscriptionsService {
       if (!before) throw new NotFoundException();
       // A plan's owning branch never changes, so checking it here covers the update below.
       this.assertCanManagePlan(staff, before.branchId);
+      if (dto.typeId) {
+        const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
+        if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
+      }
       const after = await tx.plan.update({
         where: { id },
-        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
+        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({
@@ -147,7 +161,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'maxFreezeDays'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays'] as const)
         .filter((field) => beforeView[field] !== afterView[field]);
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -158,6 +172,118 @@ export class SubscriptionsService {
       }
       return planView(after);
     });
+  }
+
+  private assertOwner(staff: StaffContext): void {
+    if (!staff.roles.includes('OWNER')) throw new ForbiddenException('Only the owner can manage package types and archive packages');
+  }
+
+  async listPlanTypes(staff: StaffContext) {
+    this.assertOwner(staff);
+    return this.prisma.planType.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+  }
+
+  async createPlanType(staff: StaffContext, dto: { name: string; sortOrder?: number }) {
+    this.assertOwner(staff);
+    try {
+      const type = await this.prisma.planType.create({ data: { name: dto.name.trim(), sortOrder: dto.sortOrder ?? 0 } });
+      await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, data: type as unknown as Prisma.InputJsonObject });
+      return type;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
+      throw error;
+    }
+  }
+
+  async updatePlanType(staff: StaffContext, id: string, dto: { name?: string; sortOrder?: number; isActive?: boolean }) {
+    this.assertOwner(staff);
+    const before = await this.prisma.planType.findUnique({ where: { id } });
+    if (!before) throw new NotFoundException('Package type not found');
+    try {
+      const after = await this.prisma.planType.update({ where: { id }, data: { name: dto.name?.trim(), sortOrder: dto.sortOrder, isActive: dto.isActive } });
+      await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } });
+      return after;
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
+      throw error;
+    }
+  }
+
+  async archivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
+    this.assertOwner(staff);
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
+      if (!before) throw new NotFoundException('Package not found');
+      if (before.archivedAt) throw new ConflictException('Package is already archived');
+      const after = await tx.plan.update({
+        where: { id },
+        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId },
+        include: PLAN_INCLUDE,
+      });
+      await this.audit.record({ action: 'PLAN_ARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
+      await this.outbox.append(tx, { eventType: 'membership.plan.archived', aggregateType: 'plan', aggregateId: id, branchId: after.branchId, payload: { planId: id, archivedAt: after.archivedAt?.toISOString() ?? null } });
+      return planView(after);
+    });
+  }
+
+  async unarchivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
+    this.assertOwner(staff);
+    return this.prisma.$transaction(async (tx) => {
+      const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
+      if (!before) throw new NotFoundException('Package not found');
+      if (!before.archivedAt) throw new ConflictException('Package is not archived');
+      const after = await tx.plan.update({
+        where: { id },
+        data: { isActive: true, archivedAt: null, archivedById: null },
+        include: PLAN_INCLUDE,
+      });
+      await this.audit.record({ action: 'PLAN_UNARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
+      await this.outbox.append(tx, { eventType: 'membership.plan.unarchived', aggregateType: 'plan', aggregateId: id, branchId: after.branchId, payload: { planId: id } });
+      return planView(after);
+    });
+  }
+
+  async planStats(staff: StaffContext, branchId: string) {
+    this.assertOwner(staff);
+    assertBranch(staff, branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const today = todayIn(branch.timezone);
+    const plans = await this.prisma.plan.findMany({
+      where: { OR: [{ branchId: null }, { branchId }] },
+      include: { type: { select: { name: true } } },
+      orderBy: [{ name: 'asc' }],
+    });
+    const items = await Promise.all(plans.map(async (plan) => {
+      const [branchRows, totalNonCancelled] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null }>>(Prisma.sql`
+          SELECT
+            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid)) AS sold,
+            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active,
+            COUNT(DISTINCT "member_id") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active_members,
+            CASE WHEN COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date) AND "remaining_sessions" IS NULL) > 0
+              THEN NULL
+              ELSE COALESCE(SUM("remaining_sessions") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)), 0)
+            END AS remaining_sessions
+          FROM "subscriptions" WHERE "plan_id" = CAST(${plan.id} AS uuid)
+        `),
+        this.prisma.subscription.count({ where: { planId: plan.id, status: { not: 'CANCELLED' } } }),
+      ]);
+      const row = branchRows[0];
+      return {
+        planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,
+        sold: Number(row?.sold ?? 0n), active: Number(row?.active ?? 0n),
+        activeMembers: Number(row?.active_members ?? 0n),
+        remainingSessions: row?.remaining_sessions === null || row?.remaining_sessions === undefined ? null : Number(row.remaining_sessions),
+        seatsLeft: plan.maxSales === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
+      };
+    }));
+    return {
+      branchId,
+      archivedCount: plans.filter((plan) => plan.archivedAt !== null).length,
+      inAppCount: plans.filter((plan) => plan.showInApp && plan.isActive && !plan.archivedAt).length,
+      items,
+    };
   }
 
   // F-53: set or change the list price of an organization-wide plan at one branch, in that branch's currency.

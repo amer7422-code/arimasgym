@@ -73,7 +73,22 @@ export class SubscriptionsService {
     return plans.map((plan) => planView(plan, branch ?? undefined));
   }
 
-  async createPlan(dto: CreatePlanDto): Promise<PlanResponse> {
+  // Who may change a plan (owner decision 2026-12-14). The guard has already checked plan.manage and
+  // narrowed the branch scope to the branches where the caller holds it.
+  // - An OWNER manages organization-wide plans and every branch's plans.
+  // - Anyone else manages only plans owned by a branch in their scope, sold to that branch's own members
+  //   (HOME_BRANCH access): organization-wide plans, multi-branch access and branch prices are OWNER-only.
+  private assertCanManagePlan(staff: StaffContext, planBranchId: string | null): void {
+    if (staff.roles.includes('OWNER')) return;
+    if (planBranchId === null) throw new ForbiddenException('Only an owner can manage organization-wide plans');
+    assertBranch(staff, planBranchId);
+  }
+
+  async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
+    this.assertCanManagePlan(staff, dto.branchId ?? null);
+    if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
+      throw new ForbiddenException('Only an owner can create plans that give access to other branches');
+    }
     const allowed = [...new Set(dto.allowedBranchIds ?? [])];
     if (dto.access === 'SELECTED_BRANCHES' && allowed.length === 0) throw new BadRequestException('SELECTED_BRANCHES needs allowedBranchIds');
     if (dto.access !== 'SELECTED_BRANCHES' && allowed.length > 0) throw new BadRequestException('allowedBranchIds is only for SELECTED_BRANCHES');
@@ -112,10 +127,12 @@ export class SubscriptionsService {
     }
   }
 
-  async updatePlan(id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
+  async updatePlan(staff: StaffContext, id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException();
+      // A plan's owning branch never changes, so checking it here covers the update below.
+      this.assertCanManagePlan(staff, before.branchId);
       const after = await tx.plan.update({
         where: { id },
         data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
@@ -145,6 +162,8 @@ export class SubscriptionsService {
 
   // F-53: set or change the list price of an organization-wide plan at one branch, in that branch's currency.
   async setBranchPrice(staff: StaffContext, planId: string, branchId: string, price: string): Promise<PlanResponse> {
+    // Branch prices belong to organization-wide plans, which only an OWNER manages.
+    this.assertCanManagePlan(staff, null);
     assertBranch(staff, branchId);
     return this.prisma.$transaction(async (tx) => {
       const [plan, branch] = await Promise.all([
@@ -182,6 +201,7 @@ export class SubscriptionsService {
 
   // F-53: back to the plan price at this branch (only sellable there if the currencies match).
   async removeBranchPrice(staff: StaffContext, planId: string, branchId: string): Promise<void> {
+    this.assertCanManagePlan(staff, null);
     assertBranch(staff, branchId);
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.planBranchPrice.findUnique({ where: { planId_branchId: { planId, branchId } } });

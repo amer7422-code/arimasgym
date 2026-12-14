@@ -14703,6 +14703,16 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "claimToken",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Required when explicitly discarding a confirmed recovery tombstone."
           }
         ],
         "responses": {
@@ -21541,6 +21551,8 @@
             "type": "string",
             "format": "uuid"
           },
+          "heldOrderId": { "type": "string", "format": "uuid", "description": "Required with heldOrderClaimToken when completing a recovered held cart." },
+          "heldOrderClaimToken": { "type": "string", "format": "uuid", "description": "Claim token proving ownership of the recovered cart." },
           "memberId": {
             "type": "string",
             "format": "uuid",

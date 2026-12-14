@@ -399,6 +399,14 @@ describe('gym operations (e2e)', () => {
       expect(archived.body.archivedAt).toBeTruthy();
       const restored = await as(tok.owner).post(`/plans/${b2Only.body.id}/unarchive`).expect(201);
       expect(restored.body).toMatchObject({ isActive: true, archivedAt: null });
+      const inactivePlan = await as(tok.owner).post('/plans', {
+        branchId: ids.b2, name: 'خطة مؤرشفة غير نشطة', durationDays: 30, price: '7000.00', access: 'HOME_BRANCH',
+      }).expect(201);
+      await as(tok.owner).patch(`/plans/${inactivePlan.body.id}`, { isActive: false }).expect(200);
+      const archivedInactive = await as(tok.owner).post(`/plans/${inactivePlan.body.id}/archive`).expect(201);
+      expect(archivedInactive.body).toMatchObject({ isActive: false });
+      const restoredInactive = await as(tok.owner).post(`/plans/${inactivePlan.body.id}/unarchive`).expect(201);
+      expect(restoredInactive.body).toMatchObject({ isActive: false, archivedAt: null });
     });
 
     it('a sale needs an Idempotency-Key and a repeat does not sell twice', async () => {

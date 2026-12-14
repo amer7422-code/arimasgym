@@ -105,7 +105,7 @@ beforeEach(() => {
       heldOrderRecords.set(order.id, order);
       return order;
     }
-    const claimHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\/claim$/.exec(path);
+    const claimHeld = /^\/pos\/held-orders\/([^/?]+)\/claim$/.exec(path);
     if (claimHeld && options?.method === 'POST') {
       const id = decodeURIComponent(claimHeld[1] ?? '');
       const token = options.body?.claimToken;
@@ -119,7 +119,7 @@ beforeEach(() => {
       heldOrderRecords.set(id, order);
       return { ...order, claimExpiresAt: '2026-12-14T10:02:00.000Z' };
     }
-    const confirmHeld = /^\\/pos\\/held-orders\\/([^/?]+)\\/confirm$/.exec(path);
+    const confirmHeld = /^\/pos\/held-orders\/([^/?]+)\/confirm$/.exec(path);
     if (confirmHeld && options?.method === 'POST') {
       const id = decodeURIComponent(confirmHeld[1] ?? '');
       const token = options.body?.claimToken;

@@ -485,7 +485,7 @@ model Plan {
 model PlanType {
   id        String   @id @default(uuid()) @db.Uuid
   // Case-insensitive uniqueness is enforced by the functional lower(name) index in the SQL migration.
-  name      String   @db.VarChar(60)
+  name      String   @unique(map: "plan_types_name_key") @db.VarChar(60)
   sortOrder Int      @default(0) @map("sort_order")
   isActive  Boolean  @default(true) @map("is_active")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)

@@ -17,7 +17,7 @@
 
 - Owner-only package type list/create/update/deactivate endpoints; no hard delete.
 - Owner-only archive/restore endpoints. Archive sets inactive and records actor/time; restore is audited and reactivates the package.
-- Package create/update accepts type, member-app visibility and up to 10 display-only highlights (80 characters each).
+- Package create/update accepts package type and member-app visibility. The `highlights` column is present in the additive schema but intentionally not exposed until phase 2d.
 - Member catalogue endpoint returns only active, unarchived, published packages for the member's home branch, within the configured display sale window, with remaining global sales capacity, and consistent with branch access scope. It is display-only; it does not create sales.
 - Owner-only per-branch statistics include sales, active subscriptions, distinct active members, remaining sessions and remaining global seats.
 - Package type changes are audited with the owner identity; archive/restore are audited and publish outbox events.
@@ -27,7 +27,7 @@
 
 - 2b: enforcing sale windows, seat limits, gender/age and first-subscription rules during sale.
 - 2c: enforcing access windows and minimum freeze rules.
-- 2d: services and package inclusions.
+- 2d: highlights, services and package inclusions.
 - PKG-03: upgrade flows.
 
 The schema fields required by 2b/2c are present as neutral snapshots/metadata only; this PR does not claim those rules are enforced.

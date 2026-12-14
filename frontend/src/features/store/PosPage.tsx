@@ -515,7 +515,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setConfirmDelete(null);
       await posApi.confirmHeldOrder(recovery.orderId, recovery.branchId, recovery.claimToken);
       if (branchIdRef.current !== recovery.branchId) return;
-      if (!clearHeldRecovery(recovery)) return;
+      // Keep the same token locally until the cashier completes the sale or explicitly clears the cart.
+      // If the tab closes after confirmation, the server's retained tombstone can restore the cart again.
+      setHeldRecoveryPending(false);
       setHeld((current) => ({ orders: current.orders.filter((item) => item.id !== recovery.orderId), unreadable: false }));
       setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
       setError(null);
@@ -565,6 +567,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     await restoreHeldClaim(recovery);
   }
   function resetCart() {
+    const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
+    if (recovery) clearHeldRecovery(recovery);
     setCart([]);
     setMember(null);
     setMemberResults(null);
@@ -788,7 +792,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
                   <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
-                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setCart([])} type="button">{t.clear}</button>
+                  <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={resetCart} type="button">{t.clear}</button>
                 </div>
               )}
             </div>

@@ -38,5 +38,4 @@ export interface MemberAppPackageCard {
   sessions: number | null;
   price: string;
   currency: string;
-  highlights: string[];
 }

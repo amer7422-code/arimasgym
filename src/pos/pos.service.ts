@@ -282,6 +282,7 @@ export class PosService {
         data: {
           invoiceNo: invoice.invoiceNo, receiptNo: payment.receiptNo, memberId: member?.id ?? null, method: dto.method,
           total: fmt(totals.total), discountTotal: fmt(totals.discountTotal), currency: branch.currency,
+          heldOrderId: recoveryOrder?.id ?? null,
           items: totals.lines.map((line) => ({ productId: line.productId, quantity: formatQuantity(line.quantity), total: fmt(line.total) })),
         },
       }, tx);
@@ -508,6 +509,13 @@ export class PosService {
         if (!claimToken || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
           throw new ConflictException('A valid recovery claim is required to discard this cart');
         }
+        await this.audit.record({
+          action: 'POS_HELD_ORDER_DISCARDED',
+          entity: 'pos_held_order',
+          entityId: id,
+          branchId,
+          data: { heldById: row.heldById, discardedById: staff.userId, recoveryClaim: true },
+        }, tx);
         await tx.posHeldOrder.update({ where: { id }, data: { finalizedAt: new Date(), finalizedStatus: 'DISCARDED', finalizedById: staff.userId } });
         return;
       }

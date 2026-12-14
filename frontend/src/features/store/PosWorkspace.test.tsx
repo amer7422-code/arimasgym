@@ -27,7 +27,6 @@ import PosPage from './PosPage';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const HELD_KEY = 'arimas.pos.held-orders:b1';
 const piece = { id: 'u1', code: 'piece', nameAr: 'قطعة', nameEn: 'Piece', isSystem: true, isActive: true };
 const water = {
   id: 'p1', branchId: 'b1', name: 'مياه', code: null, price: '2500.00', currency: 'SDG', category: null,

@@ -118,7 +118,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [heldRecoveryPending, setHeldRecoveryPending] = useState(false);
   const heldRecoveryRef = useRef<HeldOrderRecovery | null>(null);
-  const heldRecoveryInFlight = useRef<string | null>(null);
+  const heldRecoveryInFlight = useRef<Set<string>>(new Set());
 
   const t = {
     eyebrow: isArabic ? 'المتجر' : 'Store',
@@ -471,9 +471,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
 
   async function restoreHeldClaim(recovery: HeldOrderRecovery) {
     const recoveryKey = recovery.branchId + ':' + recovery.orderId + ':' + recovery.claimToken;
-    if (heldRecoveryInFlight.current === recoveryKey) return;
+    if (heldRecoveryInFlight.current.has(recoveryKey)) return;
     if (!cashierId || recovery.cashierId !== cashierId || recovery.branchId !== branchIdRef.current) return;
-    heldRecoveryInFlight.current = recoveryKey;
+    heldRecoveryInFlight.current.add(recoveryKey);
     let cartRestored = false;
     setBusy(true);
     setHeldRecoveryPending(true);
@@ -540,7 +540,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         }
       }
     } finally {
-      if (heldRecoveryInFlight.current === recoveryKey) heldRecoveryInFlight.current = null;
+      heldRecoveryInFlight.current.delete(recoveryKey);
       setBusy(false);
     }
   }

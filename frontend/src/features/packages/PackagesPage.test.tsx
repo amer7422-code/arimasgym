@@ -35,7 +35,7 @@ const pkg = (over: Partial<Package>): Package => ({
   id: 'p1', branchId: null, name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG',
   access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [],
   priceAtBranch: { branchId: 'b1', price: '1000.00', currency: 'SDG' }, ...over,
-  typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false, highlights: over.highlights ?? [],
+  typeId: over.typeId ?? null, typeName: over.typeName ?? null, archivedAt: over.archivedAt ?? null, showInApp: over.showInApp ?? false,
 } as Package);
 const monthly = pkg({});
 const pt = pkg({ id: 'p2', branchId: 'b1', name: 'تدريب شخصي 8 جلسات', sessions: 8, price: '2500.50', durationDays: 60, access: 'HOME_BRANCH', priceAtBranch: { branchId: 'b1', price: '2500.50', currency: 'SDG' } });
@@ -103,11 +103,10 @@ describe('package math', () => {
   });
 
   it('escapes package names in the printable price list', () => {
-    const html = priceListHtml({ title: 'قائمة', branchName: 'الخرطوم', isArabic: true, printedAt: 'اليوم', headers: ['أ', 'ب', 'ج', 'د'], rows: [{ name: '<img src=x onerror=alert(1)>', days: '30', sessions: '∞', price: '1 SDG', highlights: '<script>' }] });
+    const html = priceListHtml({ title: 'قائمة', branchName: 'الخرطوم', isArabic: true, printedAt: 'اليوم', headers: ['أ', 'ب', 'ج', 'د'], rows: [{ name: '<img src=x onerror=alert(1)>', days: '30', sessions: '∞', price: '1 SDG' }] });
     expect(html).not.toContain('<img');
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt;');
     expect(html).toContain('dir="rtl"');
-    expect(html).toContain('&lt;script&gt;');
   });
 });
 
@@ -210,7 +209,7 @@ describe('packages page', () => {
     await act(async () => { setValue(view.querySelector('input[name="price"]') as HTMLInputElement, '1100.00'); });
     await act(async () => { view.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PATCH');
-    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true, typeId: null, showInApp: false, highlights: [] });
+    expect(call?.[1].body).toEqual({ name: 'شهري', price: '1100.00', maxFreezeDays: 30, isActive: true, typeId: null, showInApp: false });
     expect(view.textContent).toContain('تم تحديث الباقة.');
   });
 

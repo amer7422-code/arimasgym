@@ -441,8 +441,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
           throw result.reason;
         }
         const product = result.value;
-        if (product && product.branchId === requestedBranchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
-        else dropped.push(line.name);
+        if (product && product.branchId === requestedBranchId && product.currency === branch?.currency &&
+            product.status === 'ACTIVE' && product.showInPos && product.stock?.status !== 'OUT') {
+          lines.push({ product, quantity: line.quantity });
+        } else dropped.push(line.name);
       });
       if (branchIdRef.current !== requestedBranchId) return;
       if (!await removeHeld(order.id, requestedBranchId)) return;

@@ -279,6 +279,19 @@ describe('point of sale (e2e)', () => {
       expect(retry.body.id).toBe(stored.id);
     });
 
+    it('rejects a lost-sale retry when the payment reference changes', async () => {
+      const pos = app.get(PosService);
+      jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
+      const key = idem();
+      const body = { branchId: ids.a, method: 'CARD', reference: 'CARD-ORIGINAL', items: [{ productId: ids.towel, quantity: '1' }] };
+      const before = await counts();
+      await sell(tok.manager, body, key).expect(500);
+      const mismatch = await sell(tok.manager, { ...body, reference: 'CARD-OTHER' }, key).expect(422);
+      expect(mismatch.body.message).toContain('different sale');
+      const retry = await sell(tok.manager, body, key).expect(201);
+      expect(retry.body.reference).toBe('CARD-ORIGINAL');
+      expect(await counts()).toMatchObject({ sales: before.sales + 1, invoices: before.invoices + 1, payments: before.payments + 1 });
+    });
     it('replays a lost discounted sale with a fractional quantity by the same key', async () => {
       const pos = app.get(PosService);
       jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
@@ -308,6 +321,22 @@ describe('point of sale (e2e)', () => {
       expect(await prisma.creditNote.count({ where: { invoice: { posSaleId: sale.id } } })).toBe(1);
       // A different key for the same, already cancelled sale is still a conflict.
       await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, idem()).expect(409);
+    });
+
+    it('rejects a lost-cancellation retry when the refund reference changes', async () => {
+      const sale = (await sell(tok.manager, { branchId: ids.a, method: 'CARD', items: [{ productId: ids.towel, quantity: '1' }] }).expect(201)).body;
+      const pos = app.get(PosService);
+      jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
+      const key = idem();
+      const body = { reason: 'reference retry', refundConfirmed: true, refundReference: 'CARD-REF-100' };
+      await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(500);
+      const mismatch = await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, { ...body, refundReference: 'CARD-REF-200' }, key).expect(422);
+      expect(mismatch.body.message).toContain('different cancellation');
+      const retry = await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(200);
+      expect(retry.body.status).toBe('CANCELLED');
+      expect(await prisma.payment.count({ where: { posSaleId: sale.id, kind: 'REFUND' } })).toBe(1);
+      const refund = await prisma.payment.findFirstOrThrow({ where: { posSaleId: sale.id, kind: 'REFUND' } });
+      expect(refund.reference).toBe('CARD-REF-100');
     });
   });
 });

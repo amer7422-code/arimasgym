@@ -94,6 +94,7 @@ export class PosService {
       branchId: dto.branchId,
       memberId: dto.memberId ?? null,
       method: dto.method,
+      reference: dto.reference ?? null,
       discount: dto.discount ? `${dto.discount.type}:${fmt(toMoney(dto.discount.value))}` : null,
       items: items.map((item) => `${item.productId}:${formatQuantity(item.quantity)}`).sort(),
     };
@@ -101,6 +102,7 @@ export class PosService {
       branchId: sale.branchId,
       memberId: sale.member?.id ?? null,
       method: sale.method,
+      reference: sale.reference ?? null,
       discount: sale.discount ? `${sale.discount.type}:${sale.discount.value}` : null,
       items: sale.lines.map((line) => `${line.productId}:${line.quantity}`).sort(),
     };
@@ -218,7 +220,8 @@ export class PosService {
       if (sale.status !== 'COMPLETED') {
         if (sale.cancelIdempotencyKey === idempotencyKey && sale.cancelledById === staff.userId) {
           // A retry must describe the same cancellation, as for a sale.
-          if (sale.cancelReason !== dto.reason) {
+          const originalRefund = sale.payments.find((payment) => payment.kind === 'REFUND');
+          if (sale.cancelReason !== dto.reason || (originalRefund?.reference ?? null) !== (dto.refundReference ?? null)) {
             throw new UnprocessableEntityException('This Idempotency-Key was already used for a different cancellation');
           }
           return;

@@ -278,6 +278,7 @@ model User {
   createdMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingCreatedBy")
   updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
+  heldPosOrders                               PosHeldOrder[]
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
@@ -1235,6 +1236,7 @@ model PosHeldOrder {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
 
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  heldBy User @relation(fields: [heldById], references: [id], onDelete: Restrict)
 
   @@index([branchId, createdAt])
   @@map("pos_held_orders")

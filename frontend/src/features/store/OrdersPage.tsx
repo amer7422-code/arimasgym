@@ -22,7 +22,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
   const branch = auth.branches.find((item) => item.id === branchId);
   const canCancel = auth.hasPermission('pos.cancel');
   const requestVersion = useRef(0);
-  const cancelKey = useRef<{ saleId: string; reason: string; key: string } | null>(null);
+  const cancelKey = useRef<{ saleId: string; fingerprint: string; key: string } | null>(null);
 
   const [data, setData] = useState<SalePage | null>(null);
   const [page, setPage] = useState(1);
@@ -37,6 +37,8 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
   const [detailBusy, setDetailBusy] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const [reason, setReason] = useState('');
+  const [refundConfirmed, setRefundConfirmed] = useState(false);
+  const [refundReference, setRefundReference] = useState('');
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -100,6 +102,9 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
       ? 'يُصدر إشعار دائن، ويُسترد المبلغ كاملًا بنفس طريقة الدفع، وتعود الكميات إلى المخزون. الاسترداد النقدي يحتاج صندوقًا مفتوحًا.'
       : 'Issues a credit note, refunds the full amount by the same method and returns the stock. A cash refund needs an open cash session.',
     reason: isArabic ? 'سبب الإلغاء' : 'Reason',
+    refundConfirm: isArabic ? 'أؤكد أن المبلغ أُعيد للعميل فعليًا' : 'I confirm the money was actually returned to the customer',
+    refundReference: isArabic ? 'مرجع الاسترداد (اختياري)' : 'Refund reference (optional)',
+    refundReferenceHelp: isArabic ? 'رقم عملية الاسترداد على البطاقة أو التحويل.' : 'The card or transfer refund transaction number.',
     confirmCancel: isArabic ? 'تأكيد الإلغاء' : 'Confirm cancellation',
     back: isArabic ? 'رجوع' : 'Back',
     failed: isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.',
@@ -143,6 +148,8 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
       setDetail(await posApi.sale(id));
       setCancelling(false);
       setReason('');
+      setRefundConfirmed(false);
+      setRefundReference('');
       setCancelError(null);
     } catch (cause) {
       setError(messageOf(cause, t.failed));
@@ -154,15 +161,22 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
   async function confirmCancel(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!detail) return;
+    if (!refundConfirmed) return;
     const text = reason.trim();
+    const reference = detail.method === 'CASH' ? '' : refundReference.trim();
+    const fingerprint = JSON.stringify([text, reference]);
     // A retry of the same cancellation reuses its key, so it can never refund twice.
-    if (cancelKey.current?.saleId !== detail.id || cancelKey.current.reason !== text) {
-      cancelKey.current = { saleId: detail.id, reason: text, key: newIdempotencyKey() };
+    if (cancelKey.current?.saleId !== detail.id || cancelKey.current.fingerprint !== fingerprint) {
+      cancelKey.current = { saleId: detail.id, fingerprint, key: newIdempotencyKey() };
     }
     setBusy(true);
     setCancelError(null);
     try {
-      const updated = await posApi.cancel(detail.id, text, cancelKey.current.key);
+      const updated = await posApi.cancel(
+        detail.id,
+        { reason: text, refundConfirmed: true, ...(reference ? { refundReference: reference } : {}) },
+        cancelKey.current.key,
+      );
       cancelKey.current = null;
       setDetail(updated);
       setCancelling(false);
@@ -317,9 +331,19 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
                 <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reason}
                   <textarea className="form-control min-h-20" maxLength={300} minLength={2} onChange={(event) => setReason(event.target.value)} required value={reason} />
                 </label>
+                {detail.method !== 'CASH' && (
+                  <label className="grid gap-1 text-sm font-bold text-slate-700">{t.refundReference}
+                    <input className="form-control" dir="ltr" maxLength={100} onChange={(event) => setRefundReference(event.target.value)} value={refundReference} />
+                    <span className="text-xs font-normal text-slate-500">{t.refundReferenceHelp}</span>
+                  </label>
+                )}
+                <label className="flex items-start gap-2 text-sm font-bold text-slate-800">
+                  <input checked={refundConfirmed} className="mt-0.5 h-4 w-4" onChange={(event) => setRefundConfirmed(event.target.checked)} required type="checkbox" />
+                  <span>{t.refundConfirm}</span>
+                </label>
                 {cancelError && <InlineAlert message={cancelError} />}
                 <div className="flex gap-2">
-                  <button className="primary-button" disabled={busy || reason.trim().length < 2} type="submit">{busy && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.confirmCancel}</button>
+                  <button className="primary-button" disabled={busy || reason.trim().length < 2 || !refundConfirmed} type="submit">{busy && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.confirmCancel}</button>
                   <button className={SECONDARY_BUTTON} disabled={busy} onClick={() => setCancelling(false)} type="button">{t.back}</button>
                 </div>
               </form>

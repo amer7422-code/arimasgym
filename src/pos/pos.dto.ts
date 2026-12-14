@@ -2,6 +2,7 @@ import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
+  Equals,
   IsArray,
   IsIn,
   IsOptional,
@@ -82,6 +83,18 @@ export class CancelSaleDto {
   @IsString()
   @Length(2, 300)
   reason!: string;
+
+  // The money was actually given back (cash from the drawer, or a card / bank / wallet refund done
+  // outside the system). The system records the refund; it does not send money.
+  @Equals(true, { message: 'Confirm that the money was actually refunded to the customer' })
+  refundConfirmed!: true;
+
+  // Reference of the external card, bank or wallet refund, when there is one.
+  @IsOptional()
+  @Transform(trimOrUndefined)
+  @IsString()
+  @MaxLength(100)
+  refundReference?: string;
 }
 
 export class SaleListQueryDto extends PaginationDto {

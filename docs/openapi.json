@@ -20805,13 +20805,26 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "reason"
+          "reason",
+          "refundConfirmed"
         ],
         "properties": {
           "reason": {
             "type": "string",
             "minLength": 2,
             "maxLength": 300
+          },
+          "refundConfirmed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ],
+            "description": "The cashier confirms the money was actually returned to the customer before the refund is recorded."
+          },
+          "refundReference": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Optional card or transfer refund transaction number, stored on the refund payment."
           }
         }
       },

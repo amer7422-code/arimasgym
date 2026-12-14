@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { PosService } from '../src/pos/pos.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -185,9 +186,14 @@ describe('point of sale (e2e)', () => {
   });
 
   it('cancels a whole sale: credit note, refund the same way, and the stock comes back', async () => {
-    await as(tok.reception).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'خطأ في الطلب' }, idem()).expect(403);
-    await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'خطأ في الطلب' }).expect(400);
-    const res = await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'خطأ في الطلب' }, idem()).expect(200);
+    const body = { reason: 'خطأ في الطلب', refundConfirmed: true };
+    await as(tok.reception).post(`/pos/sales/${ids.walkIn}/cancel`, body, idem()).expect(403);
+    await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, body).expect(400);
+    // The refund is done outside the system first; cancelling must confirm it.
+    const unconfirmed = await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'خطأ في الطلب' }, idem()).expect(400);
+    expect(JSON.stringify(unconfirmed.body)).toContain('actually refunded');
+    await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { ...body, refundConfirmed: false }, idem()).expect(400);
+    const res = await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, body, idem()).expect(200);
     expect(res.body).toMatchObject({ status: 'CANCELLED', cancellation: { reason: 'خطأ في الطلب', creditNoteNo: expect.stringMatching(/^CN-POSA-/), refundReceiptNo: expect.any(String) } });
     expect(await stockOf(ids.water)).toBe('2');
     const back = await prisma.stockMovement.findFirstOrThrow({ where: { posSaleId: ids.walkIn, reason: 'SALE_CANCELLED' } });
@@ -200,7 +206,7 @@ describe('point of sale (e2e)', () => {
     expect(refund.amount.toString()).toBe('15000');
     expect(refund.cashSessionId).not.toBeNull();
 
-    await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'again' }, idem()).expect(409);
+    await as(tok.manager).post(`/pos/sales/${ids.walkIn}/cancel`, { reason: 'again', refundConfirmed: true }, idem()).expect(409);
     const cancelled = await as(tok.reception).get(`/pos/sales?branchId=${ids.a}&status=CANCELLED`).expect(200);
     expect(cancelled.body.items.map((item: { id: string }) => item.id)).toEqual([ids.walkIn]);
     const audit = await prisma.auditLog.findMany({ where: { entityId: ids.walkIn }, orderBy: { createdAt: 'asc' } });
@@ -240,13 +246,52 @@ describe('point of sale (e2e)', () => {
   });
 
   it('cancels a sale only once when two cancellations race', async () => {
-    const cancel = () => as(tok.manager).post(`/pos/sales/${ids.memberSale}/cancel`, { reason: 'duplicate' }, idem());
+    const cancel = () => as(tok.manager).post(`/pos/sales/${ids.memberSale}/cancel`, { reason: 'duplicate', refundConfirmed: true, refundReference: 'CARD-RF-77' }, idem());
     const results = await Promise.all([cancel(), cancel()]);
     expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
     expect(await prisma.payment.count({ where: { posSaleId: ids.memberSale, kind: 'REFUND' } })).toBe(1);
+    const cardRefund = await prisma.payment.findFirstOrThrow({ where: { posSaleId: ids.memberSale, kind: 'REFUND' } });
+    expect(cardRefund).toMatchObject({ method: 'CARD', reference: 'CARD-RF-77' });
     expect(await prisma.creditNote.count({ where: { invoice: { posSaleId: ids.memberSale } } })).toBe(1);
     expect(await prisma.stockMovement.count({ where: { posSaleId: ids.memberSale, reason: 'SALE_CANCELLED' } })).toBe(1);
     const owed = await prisma.journalLine.aggregate({ where: { memberId: ids.member, accountCode: '1100' }, _sum: { debit: true, credit: true } });
     expect(Number(owed._sum.debit) - Number(owed._sum.credit)).toBe(0);
+  });
+
+  describe('a failure after the money committed', () => {
+    afterEach(() => jest.restoreAllMocks());
+
+    it('never sells twice when the sale committed but its response was lost', async () => {
+      const pos = app.get(PosService);
+      jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
+      const key = idem();
+      const body = { branchId: ids.a, method: 'CARD', items: [{ productId: ids.towel, quantity: '1' }] };
+      const before = await counts();
+      await sell(tok.reception, body, key).expect(500);
+      // The sale committed; the HTTP idempotency record was dropped by the failure.
+      expect((await counts()).sales).toBe(before.sales + 1);
+      // With the HTTP record gone, the same key for a different cart is refused by the sale itself.
+      const other = await sell(tok.reception, { ...body, items: [{ productId: ids.towel, quantity: '2' }] }, key).expect(422);
+      expect(other.body.message).toContain('different sale');
+      const retry = await sell(tok.reception, body, key).expect(201);
+      expect(await counts()).toMatchObject({ sales: before.sales + 1, invoices: before.invoices + 1, payments: before.payments + 1 });
+      const stored = await prisma.posSale.findFirstOrThrow({ where: { idempotencyKey: key } });
+      expect(retry.body.id).toBe(stored.id);
+    });
+
+    it('never refunds twice when the cancellation committed but its response was lost', async () => {
+      const sale = (await sell(tok.manager, { branchId: ids.a, method: 'CARD', items: [{ productId: ids.towel, quantity: '1' }] }).expect(201)).body;
+      const pos = app.get(PosService);
+      jest.spyOn(pos, 'get').mockRejectedValueOnce(new Error('response lost after commit'));
+      const key = idem();
+      const body = { reason: 'lost response', refundConfirmed: true };
+      await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(500);
+      const retry = await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, key).expect(200);
+      expect(retry.body).toMatchObject({ id: sale.id, status: 'CANCELLED' });
+      expect(await prisma.payment.count({ where: { posSaleId: sale.id, kind: 'REFUND' } })).toBe(1);
+      expect(await prisma.creditNote.count({ where: { invoice: { posSaleId: sale.id } } })).toBe(1);
+      // A different key for the same, already cancelled sale is still a conflict.
+      await as(tok.manager).post(`/pos/sales/${sale.id}/cancel`, body, idem()).expect(409);
+    });
   });
 });

@@ -59,8 +59,9 @@ export const posApi = {
     return apiRequest<SalePage>(`/pos/sales?${params.toString()}`);
   },
   sale: (id: string) => apiRequest<SaleDetail>(`/pos/sales/${q(id)}`),
-  cancel: (id: string, reason: string, idempotencyKey: string) =>
-    apiRequest<SaleDetail>(`/pos/sales/${q(id)}/cancel`, { method: 'POST', body: { reason }, headers: { 'Idempotency-Key': idempotencyKey } }),
+  // The server refuses a cancellation unless the cashier confirms the money was actually handed back.
+  cancel: (id: string, body: { reason: string; refundConfirmed: true; refundReference?: string }, idempotencyKey: string) =>
+    apiRequest<SaleDetail>(`/pos/sales/${q(id)}/cancel`, { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),
   members: (branchId: string, query: string) =>
     apiRequest<{ items: MemberOption[] }>(`/members?${new URLSearchParams({ branchId, q: query, page: '1', pageSize: '8' }).toString()}`),
 };

@@ -70,14 +70,22 @@ If any step fails, nothing is written. The journal is written only by `LedgerSer
 
 **A cancellation (`POST /pos/sales/{id}/cancel`)** runs in one transaction, holding the sale row lock:
 1. `InvoicesService.creditPosInvoice`: credit note for every line (Dr 4100, Cr 1100), which releases the allocation.
-2. `FinanceService.refundPosPayment`: the full amount back by the same method, through the same refund writer as manual refunds. A cash refund needs an open drawer.
+2. `FinanceService.refundPosPayment`: the full amount back by the same method, through the same refund writer as manual refunds. A cash refund needs an open drawer. The request must carry `refundConfirmed: true`: the cashier confirms the money was actually handed back before it is recorded. An optional `refundReference` (card or transfer refund number) is stored on the refund payment.
 3. `InventoryService.reverseSale`: SALE_CANCELLED movements put back exactly what the sale took.
-4. Sale marked CANCELLED, with time, actor and reason.
+4. Sale marked CANCELLED, with time, actor, reason and the cancellation's idempotency key.
 5. Audit `POS_SALE_CANCELLED` and outbox `pos.sale.cancelled`.
 
 Two concurrent cancellations: exactly one succeeds and the other gets 409; an e2e test covers this.
 
-**Idempotency:** sale and cancel both need an `Idempotency-Key`. The screens keep one key per cart or cancellation, so a retry never sells or refunds twice.
+**Idempotency:** sale and cancel both need an `Idempotency-Key`. The screens keep one key per cart or cancellation.
+
+The HTTP idempotency record is dropped when a request fails, including a failure after the transaction committed (for example while building the response). So the key is also stored with the money, in the same transaction:
+- `pos_sales.idempotency_key`, unique per cashier. A retry with the same key returns the stored sale; the same key with a different cart gets 422; a concurrent duplicate hits the unique index and returns the stored sale.
+- `pos_sales.cancel_idempotency_key`, written with the cancellation. A retry by the same cashier with the same key returns the cancelled sale; any other request on a cancelled sale gets 409.
+
+E2E tests make the response fail after commit and prove the retry neither sells nor refunds twice; with the stored key removed, both tests fail.
+
+**Cash drawer lock:** every cash path (`POST /payments`, manual refund, point-of-sale sale and cancellation refund) reads the open session with `SELECT … FOR SHARE`. Closing takes `FOR UPDATE`, so a payment and a close never interleave: the payment either lands in a session its close counts, or waits for the close and gets 409. PostgreSQL concurrency tests (`test/cash-session-concurrency.e2e-spec.ts`) hold a close open, confirm each path is blocked on the lock, and check that nothing is written; with the lock removed, they fail. The fix to `POST /payments` and manual refund changes code already on `main` (pre-existing race found in review).
 
 **Walk-in accounting:** receivables lines without a member net to zero for every sale and cancellation. The debtors report joins members, so walk-in rows never show there.
 
@@ -93,7 +101,7 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
 ## Migration `20261214150000_app_007_pos_sales`
 
 **Additive:**
-- `pos_sales` table.
+- `pos_sales` table, with `idempotency_key` (unique per cashier) and `cancel_idempotency_key`.
 - `pos_sale_id` on `invoices` (unique), `payments` and `stock_movements`.
 - `product_id` on `invoice_lines`.
 - Enum values `InvoiceSource.POS_SALE` and `StockMovementReason.SALE`/`SALE_CANCELLED`, and new enums `PosSaleStatus`, `PosDiscountType` and `SalesChannel`.
@@ -104,9 +112,9 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
 **Database guards:**
 - `invoices_pos_sale_source_chk`: exactly the POS_SALE invoices have a sale.
 - `stock_movements_pos_sale_reason_chk`: exactly SALE and SALE_CANCELLED movements have a sale.
-- Discount range and cancellation-field consistency CHECKs on `pos_sales`.
+- Discount range and cancellation-field consistency CHECKs on `pos_sales` (the cancel key is present exactly when the sale is cancelled).
 - Triggers:
-  - `pos_sales_identity_fixed`: branch, member, cashier, time, discount and channel never change, and a cancelled sale never changes again.
+  - `pos_sales_identity_fixed`: branch, member, cashier, time, discount, channel and idempotency key never change, and a cancelled sale never changes again.
   - `pos_sales_no_delete` (`forbid_change()`).
   - `invoices_pos_sale_matches`, `payments_pos_sale_matches`, `stock_movements_pos_sale_matches`: these carry the sale's branch, and money also carries the sale's member.
 
@@ -141,14 +149,14 @@ Every route checks its permission and the branch scope on the server. Hiding som
 **«الطلبات»:**
 - Search and filters, and the list.
 - Order dialog with lines and totals.
-- «إلغاء البيع» with a reason, then the credit note and refund numbers.
+- «إلغاء البيع» with a reason, a required check «أؤكد أن المبلغ أُعيد للعميل فعليًا», and a refund reference for card or transfer sales; then the credit note and refund numbers.
 
 Invoices and Cash pages show «زبون عابر» where there is no member.
 
 ## Tests
 
 - **Unit:** `src/pos/pos.rules.spec.ts` covers pricing, the discount spread to the cent, and limits.
-- **E2E:** `test/pos.e2e-spec.ts`, 11 tests:
+- **E2E:** `test/pos.e2e-spec.ts`, 13 tests:
   - permissions and idempotency;
   - a walk-in cash sale with ledger, stock and invoice checks;
   - a discount by role;
@@ -158,7 +166,10 @@ Invoices and Cash pages show «زبون عابر» where there is no member.
   - orders list and filters;
   - cancellation;
   - balanced books and database guards;
-  - concurrent cancellations.
+  - concurrent cancellations;
+  - refund confirmation and reference;
+  - a lost response after commit never sells or refunds twice.
+- **E2E concurrency:** `test/cash-session-concurrency.e2e-spec.ts`, 4 tests against PostgreSQL locks (sale, cancel refund, collection and manual refund versus a drawer close, and a sales-versus-close race).
 - **Frontend unit:** `PosPages.test.tsx`.
 - **Browser:** `test/ui/store-pos.spec.cjs`.
 

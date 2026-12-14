@@ -110,9 +110,12 @@ test('orders can be cancelled with pos.cancel, and the menu hides what the role 
   await expect(dialog.getByText('مياه')).toBeVisible();
   await dialog.getByRole('button', { name: 'إلغاء البيع' }).click();
   await dialog.getByLabel('سبب الإلغاء').fill('طلب خاطئ');
-  await dialog.getByRole('button', { name: 'تأكيد الإلغاء' }).click();
+  const confirm = dialog.getByRole('button', { name: 'تأكيد الإلغاء' });
+  await expect(confirm).toBeDisabled();
+  await dialog.getByLabel('أؤكد أن المبلغ أُعيد للعميل فعليًا').check();
+  await confirm.click();
   await expect(dialog.getByText('CN-KRT1-000001')).toBeVisible();
   expect(cancels).toHaveLength(1);
-  expect(cancels[0].body).toEqual({ reason: 'طلب خاطئ' });
+  expect(cancels[0].body).toEqual({ reason: 'طلب خاطئ', refundConfirmed: true });
   expect(cancels[0].key).toMatch(/^pos-/);
 });

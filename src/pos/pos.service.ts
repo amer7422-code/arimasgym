@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { CatalogStatus, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -47,7 +47,11 @@ export class PosService {
     private readonly outbox: OutboxService,
   ) {}
 
-  async create(staff: StaffContext, dto: CreateSaleDto): Promise<PosSaleResponse> {
+  // The Idempotency-Key is stored on the sale, unique per cashier, inside the sale transaction. The HTTP
+  // idempotency layer forgets a key when a request fails, even after the sale committed (for example when
+  // reading the result back fails); a retry with the same key then finds this sale here and returns it,
+  // so a sale is never made twice.
+  async create(staff: StaffContext, dto: CreateSaleDto, idempotencyKey: string): Promise<PosSaleResponse> {
     assertBranch(staff, dto.branchId);
     if (dto.discount && !hasPermission(staff, 'pos.discount', dto.branchId)) {
       throw new ForbiddenException('A discount needs pos.discount in this branch');
@@ -55,7 +59,64 @@ export class PosService {
     const items = mergeItems(dto.items.map((item) => ({ productId: item.productId, quantity: new Prisma.Decimal(item.quantity) })));
     if (items.some((item) => !item.quantity.greaterThan(0))) throw new BadRequestException('Every quantity must be greater than zero');
 
-    const saleId = await this.prisma.$transaction(async (tx) => {
+    const earlier = await this.saleForKey(staff, idempotencyKey);
+    if (earlier) return this.replay(staff, earlier, dto, items);
+
+    let saleId: string;
+    try {
+      saleId = await this.sell(staff, dto, items, idempotencyKey);
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error;
+      const raced = await this.saleForKey(staff, idempotencyKey);
+      if (!raced) throw error;
+      return this.replay(staff, raced, dto, items);
+    }
+    return this.get(staff, saleId);
+  }
+
+  private saleForKey(staff: StaffContext, idempotencyKey: string) {
+    return this.prisma.posSale.findUnique({
+      where: { cashierId_idempotencyKey: { cashierId: staff.userId, idempotencyKey } },
+      select: { id: true },
+    });
+  }
+
+  // The same key must describe the same sale; reusing it for a different cart is refused (422), as the
+  // HTTP idempotency layer does while it still has the key.
+  private async replay(
+    staff: StaffContext,
+    earlier: { id: string },
+    dto: CreateSaleDto,
+    items: { productId: string; quantity: Prisma.Decimal }[],
+  ): Promise<PosSaleResponse> {
+    const sale = await this.get(staff, earlier.id);
+    const asked = {
+      branchId: dto.branchId,
+      memberId: dto.memberId ?? null,
+      method: dto.method,
+      discount: dto.discount ? `${dto.discount.type}:${fmt(toMoney(dto.discount.value))}` : null,
+      items: items.map((item) => `${item.productId}:${formatQuantity(item.quantity)}`).sort(),
+    };
+    const stored = {
+      branchId: sale.branchId,
+      memberId: sale.member?.id ?? null,
+      method: sale.method,
+      discount: sale.discount ? `${sale.discount.type}:${sale.discount.value}` : null,
+      items: sale.lines.map((line) => `${line.productId}:${line.quantity}`).sort(),
+    };
+    if (JSON.stringify(asked) !== JSON.stringify(stored)) {
+      throw new UnprocessableEntityException('This Idempotency-Key was already used for a different sale');
+    }
+    return sale;
+  }
+
+  private async sell(
+    staff: StaffContext,
+    dto: CreateSaleDto,
+    items: { productId: string; quantity: Prisma.Decimal }[],
+    idempotencyKey: string,
+  ): Promise<string> {
+    return this.prisma.$transaction(async (tx) => {
       const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
       const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
@@ -93,6 +154,7 @@ export class PosService {
           discountType: dto.discount?.type ?? null,
           discountValue: dto.discount ? toMoney(dto.discount.value) : null,
           cashierId: staff.userId,
+          idempotencyKey,
         },
       });
       const names = new Map(products.map((product) => [product.id, product.name]));
@@ -142,31 +204,40 @@ export class PosService {
       });
       return id;
     }, SALE_TX);
-    return this.get(staff, saleId);
   }
 
-  async cancel(staff: StaffContext, id: string, dto: CancelSaleDto): Promise<PosSaleResponse> {
+  // The staff member first gives the money back outside the system (cash from the drawer, or a card,
+  // bank or wallet refund) and then records it here: the request must confirm that (refundConfirmed)
+  // and may carry the external refund reference. The cancellation key is stored with the cancellation,
+  // so a retry after any failure returns the cancelled sale instead of a conflict, and never refunds twice.
+  async cancel(staff: StaffContext, id: string, dto: CancelSaleDto, idempotencyKey: string): Promise<PosSaleResponse> {
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT 1 FROM "pos_sales" WHERE "id" = ${id}::uuid FOR UPDATE`;
       const sale = await tx.posSale.findUnique({ where: { id }, include: { invoice: true, payments: true, branch: true } });
       if (!sale || !canAccessBranch(staff, sale.branchId)) throw new NotFoundException('Sale not found');
-      if (sale.status !== 'COMPLETED') throw new ConflictException('The sale is already cancelled');
+      if (sale.status !== 'COMPLETED') {
+        if (sale.cancelIdempotencyKey === idempotencyKey && sale.cancelledById === staff.userId) return; // retried cancel
+        throw new ConflictException('The sale is already cancelled');
+      }
       const payment = sale.payments.find((row) => row.kind === 'PAYMENT');
       if (!sale.invoice || !payment) throw new ConflictException('The sale has no invoice or payment to reverse');
 
       const credit = await this.invoices.creditPosInvoice(tx, { invoiceId: sale.invoice.id, reason: dto.reason, createdById: staff.userId });
-      const refund = await this.finance.refundPosPayment(tx, staff, { paymentId: payment.id, reason: dto.reason });
+      const refund = await this.finance.refundPosPayment(tx, staff, { paymentId: payment.id, reason: dto.reason, reference: dto.refundReference });
       await this.inventory.reverseSale(tx, { branchId: sale.branchId, saleId: sale.id, actorUserId: staff.userId, note: dto.reason });
       await tx.posSale.update({
         where: { id },
-        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: staff.userId, cancelReason: dto.reason },
+        data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: staff.userId, cancelReason: dto.reason, cancelIdempotencyKey: idempotencyKey },
       });
       await this.audit.record({
         action: 'POS_SALE_CANCELLED',
         entity: 'pos_sale',
         entityId: id,
         branchId: sale.branchId,
-        data: { invoiceNo: sale.invoice.invoiceNo, creditNoteNo: credit.creditNoteNo, refundReceiptNo: refund.receiptNo, amount: fmt(credit.amount), reason: dto.reason },
+        data: {
+          invoiceNo: sale.invoice.invoiceNo, creditNoteNo: credit.creditNoteNo, refundReceiptNo: refund.receiptNo, amount: fmt(credit.amount),
+          reason: dto.reason, refundMethod: payment.method, refundConfirmed: true, refundReference: dto.refundReference ?? null,
+        },
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'pos.sale.cancelled', aggregateType: 'pos_sale', aggregateId: id,

@@ -115,18 +115,31 @@ describe('point-of-sale page', () => {
   it('shows categories as horizontal buttons that filter the products at once', async () => {
     ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
     const drinks = { id: 'c1', branchId: 'b1', parentId: null, name: 'مشروبات', description: null, sortOrder: 0, status: 'ACTIVE', productCount: 1 };
+    const juice = { ...water, id: 'p3', name: 'عصير', category: { id: 'c1', name: 'مشروبات' } };
     const fallback = mocks.apiRequest.getMockImplementation();
-    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
-      (path.startsWith('/catalog/categories?') ? [drinks] : fallback?.(path, init)));
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) => {
+      if (path.startsWith('/catalog/categories?')) return [drinks];
+      if (path.startsWith('/catalog/products?') && path.includes('categoryId=c1')) return { items: [juice], total: 1, page: 1, pageSize: 50 };
+      return fallback?.(path, init);
+    });
     const view = await render(<PosPage isArabic />);
     const group = view.querySelector('[role="group"][aria-label="الفئات"]') as HTMLElement;
     expect(Array.from(group.querySelectorAll('button')).map((button) => button.textContent)).toEqual(['الكل', 'مشروبات']);
     expect(buttonNamed(group, 'الكل')?.getAttribute('aria-pressed')).toBe('true');
     expect(view.querySelector('select')).toBeNull();
+    expect(buttonNamed(view, 'إضافة مياه إلى السلة')).toBeDefined();
+    expect(buttonNamed(view, 'إضافة عصير إلى السلة')).toBeUndefined();
     await act(async () => { buttonNamed(group, 'مشروبات')?.click(); });
     await act(async () => { await Promise.resolve(); });
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/catalog/products?') && String(path).includes('categoryId=c1'))).toBe(true);
     expect(buttonNamed(group, 'مشروبات')?.getAttribute('aria-pressed')).toBe('true');
+    // The grid now shows only the chosen category's products.
+    expect(buttonNamed(view, 'إضافة عصير إلى السلة')).toBeDefined();
+    expect(buttonNamed(view, 'إضافة مياه إلى السلة')).toBeUndefined();
+    await act(async () => { buttonNamed(group, 'الكل')?.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(buttonNamed(view, 'إضافة مياه إلى السلة')).toBeDefined();
+    expect(buttonNamed(view, 'إضافة عصير إلى السلة')).toBeUndefined();
   });
 
   it('finds a scanned barcode on the server when its product is not on screen, and loads more products on demand', async () => {
@@ -176,17 +189,43 @@ describe('orders page', () => {
     expect(buttonNamed(dialog, 'إلغاء البيع')).toBeUndefined();
   });
 
-  it('cancels a sale with a reason and an Idempotency-Key', async () => {
+  it('cancels a cash sale only after the refund is confirmed, with an Idempotency-Key', async () => {
     ['order.read', 'pos.cancel'].forEach((permission) => mocks.permissions.add(permission));
     const view = await render(<OrdersPage isArabic />);
     await act(async () => { buttonNamed(view, 'عرض: INV-KRT-000001')?.click(); });
     const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
     await act(async () => { buttonNamed(dialog, 'إلغاء البيع')?.click(); });
     await act(async () => { setValue(dialog.querySelector('textarea') as HTMLTextAreaElement, 'خطأ'); });
+    const confirm = buttonNamed(dialog, 'تأكيد الإلغاء') as HTMLButtonElement;
+    expect(confirm.disabled).toBe(true);
+    // A cash refund has no reference to enter.
+    expect(dialog.textContent).not.toContain('مرجع الاسترداد');
+    await act(async () => { dialog.querySelector('form')?.requestSubmit(); });
+    expect(mocks.apiRequest.mock.calls.some(([path]) => path === '/pos/sales/s1/cancel')).toBe(false);
+    await act(async () => { (dialog.querySelector('input[type="checkbox"]') as HTMLInputElement).click(); });
+    expect(confirm.disabled).toBe(false);
     await act(async () => { dialog.querySelector('form')?.requestSubmit(); });
     const call = mocks.apiRequest.mock.calls.find(([path]) => path === '/pos/sales/s1/cancel');
-    expect(call?.[1]).toMatchObject({ method: 'POST', body: { reason: 'خطأ' } });
+    expect(call?.[1]).toMatchObject({ method: 'POST', body: { reason: 'خطأ', refundConfirmed: true } });
+    expect(call?.[1].body).not.toHaveProperty('refundReference');
     expect(call?.[1].headers['Idempotency-Key']).toMatch(/^pos-/);
     expect(dialog.textContent).toContain('CN-KRT-000001');
+  });
+
+  it('sends the refund reference for a card sale', async () => {
+    ['order.read', 'pos.cancel'].forEach((permission) => mocks.permissions.add(permission));
+    const fallback = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
+      (path === '/pos/sales/s1' ? { ...sold, method: 'CARD' } : fallback?.(path, init)));
+    const view = await render(<OrdersPage isArabic />);
+    await act(async () => { buttonNamed(view, 'عرض: INV-KRT-000001')?.click(); });
+    const dialog = document.querySelector('[role="dialog"]') as HTMLElement;
+    await act(async () => { buttonNamed(dialog, 'إلغاء البيع')?.click(); });
+    await act(async () => { setValue(dialog.querySelector('textarea') as HTMLTextAreaElement, 'خطأ'); });
+    await act(async () => { setValue(dialog.querySelector('input[dir="ltr"]') as HTMLInputElement, ' RF-991 '); });
+    await act(async () => { (dialog.querySelector('input[type="checkbox"]') as HTMLInputElement).click(); });
+    await act(async () => { dialog.querySelector('form')?.requestSubmit(); });
+    const call = mocks.apiRequest.mock.calls.find(([path]) => path === '/pos/sales/s1/cancel');
+    expect(call?.[1].body).toEqual({ reason: 'خطأ', refundConfirmed: true, refundReference: 'RF-991' });
   });
 });

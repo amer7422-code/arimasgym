@@ -1177,18 +1177,23 @@ enum PosDiscountType {
 // one payment allocated to it, and on cancellation a credit note and a refund payment.
 // Stock is moved only through InventoryService (SALE / SALE_CANCELLED movements).
 model PosSale {
-  id            String           @id @default(uuid()) @db.Uuid
-  branchId      String           @map("branch_id") @db.Uuid
-  memberId      String?          @map("member_id") @db.Uuid
-  channel       SalesChannel     @default(IN_BRANCH)
-  status        PosSaleStatus    @default(COMPLETED)
-  discountType  PosDiscountType? @map("discount_type")
-  discountValue Decimal?         @map("discount_value") @db.Decimal(12, 2)
-  cashierId     String           @map("cashier_id") @db.Uuid
-  createdAt     DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
-  cancelledAt   DateTime?        @map("cancelled_at") @db.Timestamptz(6)
-  cancelledById String?          @map("cancelled_by_id") @db.Uuid
-  cancelReason  String?          @map("cancel_reason") @db.VarChar(300)
+  id                   String           @id @default(uuid()) @db.Uuid
+  branchId             String           @map("branch_id") @db.Uuid
+  memberId             String?          @map("member_id") @db.Uuid
+  channel              SalesChannel     @default(IN_BRANCH)
+  status               PosSaleStatus    @default(COMPLETED)
+  discountType         PosDiscountType? @map("discount_type")
+  discountValue        Decimal?         @map("discount_value") @db.Decimal(12, 2)
+  cashierId            String           @map("cashier_id") @db.Uuid
+  // Idempotency-Key of the sale, unique per cashier inside the sale transaction: a retry after any
+  // failure returns this sale instead of selling twice.
+  idempotencyKey       String           @map("idempotency_key") @db.VarChar(100)
+  createdAt            DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  cancelledAt          DateTime?        @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById        String?          @map("cancelled_by_id") @db.Uuid
+  cancelReason         String?          @map("cancel_reason") @db.VarChar(300)
+  // Idempotency-Key of the cancellation, kept with it so a retried cancel returns the same result.
+  cancelIdempotencyKey String?          @map("cancel_idempotency_key") @db.VarChar(100)
 
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member         Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
@@ -1196,6 +1201,7 @@ model PosSale {
   payments       Payment[]
   stockMovements StockMovement[]
 
+  @@unique([cashierId, idempotencyKey])
   @@index([branchId, createdAt])
   @@index([memberId])
   @@map("pos_sales")

@@ -46,13 +46,18 @@ CREATE TABLE "pos_sales" (
     "discount_type" "PosDiscountType",
     "discount_value" DECIMAL(12,2),
     "cashier_id" UUID NOT NULL,
+    "idempotency_key" VARCHAR(100) NOT NULL,
     "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "cancelled_at" TIMESTAMPTZ(6),
     "cancelled_by_id" UUID,
     "cancel_reason" VARCHAR(300),
+    "cancel_idempotency_key" VARCHAR(100),
 
     CONSTRAINT "pos_sales_pkey" PRIMARY KEY ("id")
 );
+
+-- CreateIndex
+CREATE UNIQUE INDEX "pos_sales_cashier_id_idempotency_key_key" ON "pos_sales"("cashier_id", "idempotency_key");
 
 -- CreateIndex
 CREATE INDEX "pos_sales_branch_id_created_at_idx" ON "pos_sales"("branch_id", "created_at");
@@ -113,9 +118,10 @@ ALTER TABLE "pos_sales" ADD CONSTRAINT "pos_sales_cancel_fields_chk" CHECK (
   ("status" = 'CANCELLED') = ("cancelled_at" IS NOT NULL)
   AND ("cancelled_at" IS NULL) = ("cancelled_by_id" IS NULL)
   AND ("cancelled_at" IS NULL) = ("cancel_reason" IS NULL)
+  AND ("cancelled_at" IS NULL) = ("cancel_idempotency_key" IS NULL)
 );
 
--- A sale's branch, member, cashier, time, discount and channel never change; only its cancellation is recorded later.
+-- A sale's branch, member, cashier, time, discount, channel and idempotency key never change; only its cancellation is recorded later.
 CREATE FUNCTION pos_sale_identity_fixed() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW."branch_id" IS DISTINCT FROM OLD."branch_id"
@@ -124,7 +130,8 @@ BEGIN
      OR NEW."created_at" IS DISTINCT FROM OLD."created_at"
      OR NEW."discount_type" IS DISTINCT FROM OLD."discount_type"
      OR NEW."discount_value" IS DISTINCT FROM OLD."discount_value"
-     OR NEW."channel" IS DISTINCT FROM OLD."channel" THEN
+     OR NEW."channel" IS DISTINCT FROM OLD."channel"
+     OR NEW."idempotency_key" IS DISTINCT FROM OLD."idempotency_key" THEN
     RAISE EXCEPTION 'a point-of-sale sale cannot be re-assigned' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD."status" = 'CANCELLED' THEN

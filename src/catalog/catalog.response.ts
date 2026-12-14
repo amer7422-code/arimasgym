@@ -1,5 +1,6 @@
 import type { BarcodeSymbology, CatalogStatus, ProductBarcodeSource, ProductBarcodeStatus } from '@prisma/client';
 import type { PageResult } from '../common/pagination';
+import type { StockSummary } from './inventory.rules';
 
 export interface UnitResponse {
   id: string;
@@ -62,6 +63,8 @@ export interface ProductListItem {
   primaryImageId: string | null;
   imageCount: number;
   barcodes: { id: string; value: string; symbology: BarcodeSymbology }[];
+  // Present only for callers with stock.read in the branch; null means stock is not tracked yet.
+  stock?: StockSummary | null;
   updatedAt: string;
 }
 

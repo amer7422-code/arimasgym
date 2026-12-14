@@ -201,6 +201,8 @@ model Branch {
   productCategories ProductCategory[]
   products          Product[]
   productBarcodes   ProductBarcode[]
+  productStocks     ProductStock[]
+  stockMovements    StockMovement[]
 
   @@map("branches")
 }
@@ -1019,6 +1021,7 @@ model Product {
   unitOptions ProductUnitOption[]
   barcodes    ProductBarcode[]
   images      ProductImage[]
+  stock       ProductStock?
 
   @@index([branchId, status, name])
   @@index([categoryId])
@@ -1081,4 +1084,55 @@ model ProductImage {
 
   @@index([productId, position])
   @@map("product_images")
+}
+
+
+// ---------- Inventory (APP-007 phase 2): stock balance and append-only movements ----------
+// A product has stock tracking once it has a ProductStock row (opening balance). Quantities are in the
+// product's base unit. The balance can never be negative; every change writes an immutable movement.
+
+enum StockMovementReason {
+  OPENING
+  RECEIVED
+  COUNT_CORRECTION
+  DAMAGED
+  EXPIRED
+  LOST
+  RETURNED
+  OTHER
+}
+
+model ProductStock {
+  productId         String   @id @map("product_id") @db.Uuid
+  branchId          String   @map("branch_id") @db.Uuid
+  quantity          Decimal  @db.Decimal(14, 3)
+  lowStockThreshold Decimal? @map("low_stock_threshold") @db.Decimal(14, 3)
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  branch    Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  movements StockMovement[]
+
+  @@index([branchId])
+  @@map("product_stocks")
+}
+
+model StockMovement {
+  id           String              @id @default(uuid()) @db.Uuid
+  branchId     String              @map("branch_id") @db.Uuid
+  productId    String              @map("product_id") @db.Uuid
+  reason       StockMovementReason
+  delta        Decimal             @db.Decimal(14, 3)
+  balanceAfter Decimal             @map("balance_after") @db.Decimal(14, 3)
+  note         String?             @db.VarChar(300)
+  actorUserId  String              @map("actor_user_id") @db.Uuid
+  createdAt    DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  stock  ProductStock @relation(fields: [productId], references: [productId], onDelete: Restrict)
+  branch Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([productId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("stock_movements")
 }

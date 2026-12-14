@@ -1,12 +1,14 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { CatalogStatus, Prisma, ProductBarcodeSource, ProductBarcodeStatus } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { assertBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { fmt } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { generateInStoreEan13, normalizeBarcode } from './barcodes';
 import { decodeImage, MAX_IMAGES_PER_PRODUCT } from './images';
+import { InventoryService } from './inventory.service';
+import { stockSummary } from './inventory.rules';
 import type {
   AddBarcodeDto,
   AddProductImageDto,
@@ -50,6 +52,7 @@ const listInclude = {
     select: { id: true, value: true, symbology: true },
   },
   images: { orderBy: { position: 'asc' }, select: { id: true, position: true, contentType: true, byteSize: true } },
+  stock: { select: { quantity: true, lowStockThreshold: true } },
 } satisfies Prisma.ProductInclude;
 
 const detailInclude = {
@@ -68,7 +71,11 @@ function isUniqueViolation(error: unknown): boolean {
 
 @Injectable()
 export class CatalogService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly inventory: InventoryService,
+  ) {}
 
   // ---------- Units ----------
 
@@ -210,9 +217,15 @@ export class CatalogService {
       if (!nodes.some((node) => node.id === query.categoryId)) throw new BadRequestException('Unknown category for this branch');
       categoryIds = this.subtreeIds(nodes, query.categoryId);
     }
+    let stockIds: string[] | undefined;
+    if (query.stock) {
+      if (!hasPermission(staff, 'stock.read', query.branchId)) throw new ForbiddenException('Stock filters need stock.read');
+      stockIds = await this.inventory.lowStockProductIds(this.prisma, query.branchId, query.stock === 'ATTENTION' ? undefined : query.stock);
+    }
     const search = query.search?.trim();
     const where: Prisma.ProductWhereInput = {
       branchId: query.branchId,
+      ...(stockIds ? { id: { in: stockIds } } : {}),
       status: query.status ?? CatalogStatus.ACTIVE,
       ...(categoryIds ? { categoryId: { in: categoryIds } } : {}),
       ...(search
@@ -230,14 +243,15 @@ export class CatalogService {
       this.prisma.product.findMany({ where, include: listInclude, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip, take }),
       this.prisma.product.count({ where }),
     ]);
-    return pageResult(rows.map((row) => this.listItem(row)), total, page, pageSize);
+    const showStock = hasPermission(staff, 'stock.read', query.branchId);
+    return pageResult(rows.map((row) => this.listItem(row, showStock)), total, page, pageSize);
   }
 
   async getProduct(staff: StaffContext, id: string): Promise<ProductDetailResponse> {
     const row = await this.prisma.product.findUnique({ where: { id }, include: detailInclude });
     if (!row) throw new NotFoundException('Product not found');
     assertBranch(staff, row.branchId);
-    return this.detail(row);
+    return this.detail(row, hasPermission(staff, 'stock.read', row.branchId));
   }
 
   async createProduct(staff: StaffContext, dto: CreateProductDto): Promise<ProductDetailResponse> {
@@ -575,7 +589,7 @@ export class CatalogService {
     };
   }
 
-  private listItem(row: ListRow): ProductListItem {
+  private listItem(row: ListRow, showStock: boolean): ProductListItem {
     const active = row.barcodes.filter((barcode) => !('status' in barcode) || barcode.status === ProductBarcodeStatus.ACTIVE);
     return {
       id: row.id,
@@ -592,18 +606,19 @@ export class CatalogService {
       primaryImageId: row.images[0]?.id ?? null,
       imageCount: row.images.length,
       barcodes: active.map((barcode) => ({ id: barcode.id, value: barcode.value, symbology: barcode.symbology })),
+      ...(showStock ? { stock: row.stock ? stockSummary(row.stock) : null } : {}),
       updatedAt: row.updatedAt.toISOString(),
     };
   }
 
-  private detail(row: DetailRow): ProductDetailResponse {
+  private detail(row: DetailRow, showStock: boolean): ProductDetailResponse {
     const history: BarcodeResponse[] = row.barcodes.map((barcode) => ({
       id: barcode.id, value: barcode.value, symbology: barcode.symbology, source: barcode.source, status: barcode.status,
       reuseReason: barcode.reuseReason, retireReason: barcode.retireReason, createdAt: barcode.createdAt.toISOString(),
       retiredAt: barcode.retiredAt?.toISOString() ?? null,
     }));
     return {
-      ...this.listItem(row),
+      ...this.listItem(row, showStock),
       description: row.description,
       unitOptions: row.unitOptions.map((option) => ({
         unit: option.unit, factor: option.factor.toFixed(3), forSale: option.forSale, forPurchase: option.forPurchase,

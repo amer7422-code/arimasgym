@@ -4,9 +4,10 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
-import { catalogApi, categoryTree, unitName, type CatalogStatus, type Category, type ProductDetail, type ProductListItem, type Unit } from './catalogApi';
+import { catalogApi, categoryTree, unitName, type CatalogStatus, type Category, type ProductDetail, type ProductListItem, type StockFilter, type Unit } from './catalogApi';
 import ProductEditor, { SECONDARY_BUTTON } from './ProductEditor';
 import { ProductImage } from './productImages';
+import { STOCK_BADGE, stockLabel } from './StockPanel';
 
 type Props = { isArabic: boolean; onOpenCategories: () => void };
 
@@ -21,6 +22,8 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     update: auth.hasPermission('product.update'),
     remove: auth.hasPermission('product.delete'),
     categories: auth.hasPermission('product.read'),
+    stock: auth.hasPermission('stock.read'),
+    adjustStock: auth.hasPermission('stock.adjust'),
   };
   const requestVersion = useRef(0);
 
@@ -32,6 +35,8 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
   const [appliedSearch, setAppliedSearch] = useState('');
   const [categoryId, setCategoryId] = useState('');
   const [status, setStatus] = useState<CatalogStatus>('ACTIVE');
+  const [stockFilter, setStockFilter] = useState<StockFilter | ''>('');
+  const [attention, setAttention] = useState(0);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +88,12 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     units: isArabic ? 'وحدات القياس' : 'Units',
     contains: (factor: string, unit: string) => (isArabic ? `= ${factor} ${unit}` : `= ${factor} ${unit}`),
     failed: isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.',
+    stockCol: isArabic ? 'المخزون' : 'Stock',
+    notTracked: isArabic ? 'غير متتبَّع' : 'Not tracked',
+    allStock: isArabic ? 'كل المخزون' : 'All stock',
+    attentionFilter: isArabic ? 'منخفض أو نافد' : 'Low or out',
+    outFilter: isArabic ? 'نفذت الكمية' : 'Out of stock',
+    attention: (n: number) => (isArabic ? `${n} منتج مخزون منخفض` : `${n} low-stock products`),
   };
 
   const load = useCallback(async () => {
@@ -94,22 +105,24 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     setLoading(true);
     setError(null);
     try {
-      const [page, unitList, categoryList] = await Promise.all([
-        catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status }),
+      const [page, unitList, categoryList, attentionCount] = await Promise.all([
+        catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status, stock: stockFilter || undefined }),
         catalogApi.units(),
         catalogApi.categories(branchId),
+        can.stock ? catalogApi.lowStock(branchId).then((report) => report.count).catch(() => 0) : Promise.resolve(0),
       ]);
       if (version !== requestVersion.current) return;
       setItems(page.items);
       setTotal(page.total);
       setUnits(unitList);
       setCategories(categoryList);
+      setAttention(attentionCount);
     } catch (cause) {
       if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
     } finally {
       if (version === requestVersion.current) setLoading(false);
     }
-  }, [appliedSearch, branchId, categoryId, isArabic, status]);
+  }, [appliedSearch, branchId, can.stock, categoryId, isArabic, status, stockFilter]);
 
   useEffect(() => {
     void load();
@@ -156,6 +169,11 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex min-h-8 items-center rounded-full border border-slate-700 bg-slate-900 px-3 text-xs font-bold text-slate-200">{t.count(total)}</span>
+            {can.stock && attention > 0 && (
+              <button className="inline-flex min-h-8 items-center rounded-full border border-amber-200 bg-amber-50 px-3 text-xs font-bold text-amber-800" onClick={() => { setStatus('ACTIVE'); setStockFilter('ATTENTION'); }} type="button">
+                {t.attention(attention)}
+              </button>
+            )}
             {can.categories && (
               <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenCategories} type="button">
                 <FolderTree aria-hidden="true" className="h-[18px] w-[18px]" />{t.categories}
@@ -173,7 +191,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <>
           <form
-            className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_14rem_auto]"
+            className={`grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 ${can.stock ? 'md:grid-cols-[1fr_12rem_11rem_auto]' : 'md:grid-cols-[1fr_14rem_auto]'}`}
             onSubmit={(event) => { event.preventDefault(); setAppliedSearch(search.trim()); }}
             role="search"
           >
@@ -189,6 +207,16 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                 {categoryTree(categories).map(({ category, depth }) => <option key={category.id} value={category.id}>{`${'— '.repeat(depth)}${category.name}`}</option>)}
               </select>
             </label>
+            {can.stock && (
+              <label>
+                <span className="sr-only">{t.stockCol}</span>
+                <select className="form-control" onChange={(event) => setStockFilter(event.target.value as StockFilter | '')} value={stockFilter}>
+                  <option value="">{t.allStock}</option>
+                  <option value="ATTENTION">{t.attentionFilter}</option>
+                  <option value="OUT">{t.outFilter}</option>
+                </select>
+              </label>
+            )}
             <div className="flex gap-2">
               <button className="primary-button" type="submit">{t.searchButton}</button>
               <button aria-label={t.refresh} className={SECONDARY_BUTTON} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" className="h-4 w-4" /></button>
@@ -208,7 +236,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
           {error && <InlineAlert message={error} />}
 
           {loading ? <LoadingState label={t.loading} /> : items.length === 0 ? (
-            <EmptyState>{appliedSearch || categoryId ? t.emptySearch : t.empty}</EmptyState>
+            <EmptyState>{appliedSearch || categoryId || stockFilter ? t.emptySearch : t.empty}</EmptyState>
           ) : (
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white" aria-label={t.title}>
               <div className="hidden grid-cols-[minmax(0,2.2fr)_1fr_1fr_1.2fr_1fr_auto] gap-4 border-b border-slate-200 bg-slate-50 px-4 py-3 text-xs font-extrabold text-slate-500 lg:grid">
@@ -222,6 +250,11 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                       <div className="min-w-0">
                         <p className="truncate font-extrabold text-slate-900">{item.name}</p>
                         <p className="truncate text-xs text-slate-500" dir="auto">{item.code ?? t.none}</p>
+                        {item.stock !== undefined && (
+                          <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-xs font-bold ${item.stock ? STOCK_BADGE[item.stock.status] : 'bg-slate-100 text-slate-500'}`}>
+                            {item.stock ? stockLabel(item.stock, isArabic) : t.notTracked}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="text-sm text-slate-600">{item.category?.name ?? t.none}</span>
@@ -253,6 +286,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
         <Modal closeLabel={t.close} onClose={() => { setEditing(null); void load(); }} title={editing.product ? t.editProduct : t.newProduct} wide>
           <ProductEditor
             branchId={branchId}
+            canAdjustStock={can.adjustStock}
             canEditMedia={can.update}
             categories={categories}
             currency={branch?.currency ?? editing.product?.currency ?? 'SDG'}
@@ -275,6 +309,9 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
             <dl className="grid gap-3 text-sm sm:grid-cols-2">
               <div><dt className="font-bold text-slate-500">{t.price}</dt><dd className="text-lg font-black text-slate-950">{previewing.price} {previewing.currency} <span className="text-sm font-normal text-slate-500">{t.perUnit(unitName(previewing.baseUnit, isArabic))}</span></dd></div>
               <div><dt className="font-bold text-slate-500">{t.category}</dt><dd>{previewing.category?.name ?? t.none}</dd></div>
+              {previewing.stock !== undefined && (
+                <div><dt className="font-bold text-slate-500">{t.stockCol}</dt><dd>{previewing.stock ? stockLabel(previewing.stock, isArabic) : t.notTracked}</dd></div>
+              )}
               <div><dt className="font-bold text-slate-500">{t.code}</dt><dd dir="auto">{previewing.code ?? t.none}</dd></div>
               <div><dt className="font-bold text-slate-500">{t.showsIn}</dt><dd className="flex items-center gap-2"><Store aria-hidden="true" className="h-4 w-4 text-slate-400" />{visibility(previewing)}</dd></div>
               <div className="sm:col-span-2"><dt className="font-bold text-slate-500">{t.barcode}</dt><dd className="font-mono" dir="ltr">{previewing.barcodes.map((barcode) => barcode.value).join('، ') || t.none}</dd></div>

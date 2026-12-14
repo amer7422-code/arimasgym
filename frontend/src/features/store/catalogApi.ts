@@ -3,6 +3,20 @@ import { apiRequest } from '../../api/client';
 export type CatalogStatus = 'ACTIVE' | 'ARCHIVED';
 export type BarcodeSymbology = 'EAN13' | 'UPCA' | 'CODE128' | 'QR';
 
+export type StockStatus = 'IN_STOCK' | 'LOW' | 'OUT';
+export type StockSummary = { quantity: string; lowStockThreshold: string | null; status: StockStatus };
+export type StockReason = 'OPENING' | 'RECEIVED' | 'COUNT_CORRECTION' | 'DAMAGED' | 'EXPIRED' | 'LOST' | 'RETURNED' | 'OTHER';
+export type StockMovement = {
+  id: string;
+  reason: StockReason;
+  delta: string;
+  balanceAfter: string;
+  note: string | null;
+  actor: { id: string; name: string | null };
+  createdAt: string;
+};
+export type StockFilter = 'LOW' | 'OUT' | 'ATTENTION';
+
 export type Unit = { id: string; code: string; nameAr: string; nameEn: string; isSystem: boolean; isActive: boolean };
 
 export type Category = {
@@ -32,6 +46,8 @@ export type ProductListItem = {
   primaryImageId: string | null;
   imageCount: number;
   barcodes: { id: string; value: string; symbology: BarcodeSymbology }[];
+  // Only present with stock.read; null = stock not tracked yet.
+  stock?: StockSummary | null;
   updatedAt: string;
 };
 
@@ -81,11 +97,12 @@ export const catalogApi = {
   updateCategory: (id: string, body: { name: string; parentId: string | null; sortOrder: number }) =>
     apiRequest<Category>(`/catalog/categories/${q(id)}`, { method: 'PATCH', ...json(body) }),
   archiveCategory: (id: string) => apiRequest<Category>(`/catalog/categories/${q(id)}/archive`, { method: 'POST' }),
-  products: (branchId: string, options: { search?: string; categoryId?: string; status?: CatalogStatus; page?: number }) => {
+  products: (branchId: string, options: { search?: string; categoryId?: string; status?: CatalogStatus; stock?: StockFilter; page?: number }) => {
     const params = new URLSearchParams({ branchId, pageSize: '50', page: String(options.page ?? 1) });
     if (options.search) params.set('search', options.search);
     if (options.categoryId) params.set('categoryId', options.categoryId);
     if (options.status) params.set('status', options.status);
+    if (options.stock) params.set('stock', options.stock);
     return apiRequest<ProductPage>(`/catalog/products?${params.toString()}`);
   },
   product: (id: string) => apiRequest<ProductDetail>(`/catalog/products/${q(id)}`),
@@ -105,6 +122,16 @@ export const catalogApi = {
     apiRequest<ProductDetail>(`/catalog/products/${q(id)}/images/order`, { method: 'PUT', ...json({ imageIds }) }),
   removeImage: (id: string, imageId: string) =>
     apiRequest<ProductDetail>(`/catalog/products/${q(id)}/images/${q(imageId)}`, { method: 'DELETE' }),
+  lowStock: (branchId: string) =>
+    apiRequest<{ count: number; items: ({ productId: string; name: string } & StockSummary)[] }>(`/inventory/low-stock?branchId=${q(branchId)}`),
+  movements: (id: string) =>
+    apiRequest<{ items: StockMovement[]; total: number; page: number; pageSize: number }>(`/inventory/products/${q(id)}/movements?pageSize=20`),
+  openStock: (id: string, body: { quantity: string; lowStockThreshold: string | null; note?: string }) =>
+    apiRequest<StockSummary>(`/inventory/products/${q(id)}/opening`, { method: 'POST', ...json(body) }),
+  adjustStock: (id: string, body: { delta: string; reason: StockReason; note?: string }) =>
+    apiRequest<StockSummary>(`/inventory/products/${q(id)}/adjustments`, { method: 'POST', ...json(body) }),
+  setThreshold: (id: string, lowStockThreshold: string | null) =>
+    apiRequest<StockSummary>(`/inventory/products/${q(id)}/threshold`, { method: 'PUT', ...json({ lowStockThreshold }) }),
   image: (id: string, imageId: string) =>
     apiRequest<{ id: string; contentType: string; dataBase64: string }>(`/catalog/products/${q(id)}/images/${q(imageId)}`),
 };

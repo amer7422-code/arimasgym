@@ -100,6 +100,11 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `PUT` | `/catalog/products/{id}/images/order` | staff | product.update | ReorderProductImagesDto | 200 |
 | `GET` | `/catalog/products/{id}/images/{imageId}` | staff | product.read | — | 200 |
 | `DELETE` | `/catalog/products/{id}/images/{imageId}` | staff | product.update | — | 200 |
+| `GET` | `/inventory/low-stock` | staff | stock.read | LowStockQueryDto | 200 |
+| `GET` | `/inventory/products/{id}/movements` | staff | stock.read | MovementListQueryDto | 200 |
+| `POST` | `/inventory/products/{id}/opening` | staff | stock.adjust | OpenStockDto | 201 |
+| `POST` | `/inventory/products/{id}/adjustments` | staff | stock.adjust | AdjustStockDto | 200 |
+| `PUT` | `/inventory/products/{id}/threshold` | staff | stock.adjust | SetThresholdDto | 200 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |

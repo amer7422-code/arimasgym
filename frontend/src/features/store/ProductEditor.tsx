@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { ArrowLeft, ArrowRight, Barcode as BarcodeIcon, ImagePlus, LoaderCircle, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
 import { InlineAlert } from '../../shared/ui/Primitives';
 import {
   catalogApi,
@@ -13,6 +14,7 @@ import {
   type Unit,
 } from './catalogApi';
 import { prepareImage, ProductImage } from './productImages';
+import StockPanel from './StockPanel';
 
 type Props = {
   isArabic: boolean;
@@ -22,6 +24,7 @@ type Props = {
   categories: Category[];
   product: ProductDetail | null;
   canEditMedia: boolean;
+  canAdjustStock: boolean;
   onSaved: (product: ProductDetail) => void;
 };
 
@@ -49,7 +52,9 @@ function initialInput(product: ProductDetail | null, units: Unit[]): ProductInpu
   };
 }
 
-export default function ProductEditor({ isArabic, branchId, currency, units, categories, product, canEditMedia, onSaved }: Props) {
+export default function ProductEditor({ isArabic, branchId, currency, units, categories, product, canEditMedia, canAdjustStock, onSaved }: Props) {
+  const { branches } = useAuth();
+  const branchTimeZone = branches.find((item) => item.id === branchId)?.timezone || undefined;
   const [input, setInput] = useState<ProductInput>(() => initialInput(product, units));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -254,6 +259,19 @@ export default function ProductEditor({ isArabic, branchId, currency, units, cat
       </form>
 
       {!product && <p className="text-sm text-slate-500">{t.saveFirst}</p>}
+
+      {product && product.stock !== undefined && (
+        <StockPanel
+          canAdjust={canAdjustStock && product.status === 'ACTIVE'}
+          isArabic={isArabic}
+          key={`${product.id}:${product.stock?.quantity ?? 'none'}:${product.stock?.lowStockThreshold ?? ''}`}
+          onChanged={() => { void catalogApi.product(product.id).then(onSaved).catch(() => undefined); }}
+          productId={product.id}
+          stock={product.stock}
+          timeZone={branchTimeZone}
+          unitName={unitName(product.baseUnit, isArabic)}
+        />
+      )}
 
       {product && canEditMedia && (
         <>

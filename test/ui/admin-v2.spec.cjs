@@ -2443,6 +2443,9 @@ test('subscription register exposes loading, retry and empty states', async ({ p
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
+  // The click leaves the pointer on the sidebar, which then stays hover-expanded over the content start
+  // and can cover the retry button. Move the pointer to the content, as a user would.
+  await page.mouse.move(640, 400);
   await expect(page.getByRole('status')).toContainText('جارٍ تحميل سجل الاشتراكات');
   releaseFirstResponse();
   await expect(page.getByRole('alert')).toContainText('الخدمة غير متاحة مؤقتًا');

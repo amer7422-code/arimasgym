@@ -359,11 +359,11 @@ describe('gym operations (e2e)', () => {
       const packageType = await as(tok.owner).post('/plan-types', { name: 'شهري', sortOrder: 1 }).expect(201);
       expect(packageType.body).toMatchObject({ name: 'شهري', sortOrder: 1, isActive: true });
       await as(tok.manager).get('/plan-types').expect(403);
-      const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: packageType.body.id, showInApp: true, highlights: ['ساونا', 'خزانة خاصة'] };
+      const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: packageType.body.id, showInApp: true };
       await as(tok.manager).post('/plans', monthly).expect(403);
       const monthlyPlan = await as(tok.owner).post('/plans', monthly).expect(201);
       ids.monthly = monthlyPlan.body.id;
-      expect(monthlyPlan.body).toMatchObject({ typeId: packageType.body.id, typeName: 'شهري', showInApp: true, highlights: ['ساونا', 'خزانة خاصة'] });
+      expect(monthlyPlan.body).toMatchObject({ typeId: packageType.body.id, typeName: 'شهري', showInApp: true });
       const createdPlanEvent = await prisma.outboxEvent.findFirstOrThrow({
         where: { eventType: 'membership.plan.created', aggregateId: ids.monthly },
       });

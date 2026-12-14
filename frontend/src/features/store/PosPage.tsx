@@ -186,6 +186,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldConflict: isArabic ? 'تم استئناف الطلب أو حذفه من جهاز آخر. حدّث القائمة.' : 'This order was already resumed or deleted on another device. Refresh the list.',
     heldConfirmPending: isArabic ? 'هناك عملية استعادة طلب معلّق لم تُحسم بعد. لا تُتم البيع الآن؛ أعد المحاولة.' : 'There is an unresolved held-order recovery. Do not complete a sale yet; retry the recovery.',
     heldRecoveryRetry: isArabic ? 'إعادة تأكيد الاستئناف' : 'Retry resume confirmation',
+    heldRecoveryActive: isArabic ? 'أكمل البيع أو أفرغ السلة قبل تعليق هذا الطلب مرة أخرى.' : 'Complete the sale or clear the cart before holding this restored order again.',
     heldClaimed: isArabic ? 'هذا الطلب قيد الاستئناف على جهاز آخر. حاول بعد قليل.' : 'This order is being resumed on another device. Try again shortly.',
     heldDiscountPermission: isArabic ? 'هذا الطلب يحتوي على خصم. يجب أن يستأنفه موظف لديه صلاحية الخصم.' : 'This order includes a discount. A staff member with discount permission must resume it.',
     heldUnreadable: isArabic
@@ -235,6 +236,12 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     }
     heldRecoveryRef.current = recovery;
     setHeldRecoveryPending(true);
+    const saleRecovery = readPendingSale(branchId, cashierId);
+    if (saleRecovery.kind !== 'none') {
+      // The durable sale attempt is authoritative; do not restore a cart while its outcome is unresolved.
+      setHeldRecoveryPending(false);
+      return;
+    }
     void restoreHeldClaim(recovery);
   }, [branchId, cashierId]);
   useEffect(() => {
@@ -394,6 +401,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   // Sets the current cart aside on the server for this branch. Nothing is sold, charged or reserved.
   async function holdCart() {
     if (!branchId || cart.length === 0 || pendingSaleRef.current || saleRecoveryBlocked || busy) return;
+    if (heldRecoveryRef.current) { setError(t.heldRecoveryActive); return; }
     if (!totals.valid || totals.discount === null || totals.total <= 0n) {
       setError(totals.discount === null ? t.badDiscount : t.badQuantity);
       return;
@@ -566,15 +574,16 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldRecoveryRef.current = recovery;
     await restoreHeldClaim(recovery);
   }
-  function resetCart() {
+  function resetCart(): boolean {
     const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
-    if (recovery) clearHeldRecovery(recovery);
+    const recoveryCleared = !recovery || clearHeldRecovery(recovery);
     setCart([]);
     setMember(null);
     setMemberResults(null);
     setMemberQuery('');
     setDiscountValue('');
     setReference('');
+    return recoveryCleared;
   }
 
   // Only the server decides an attempt's fate: it waits for any request of the attempt still running, then
@@ -586,13 +595,19 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setError(null);
     try {
       const result = await posApi.resolveAttempt(pending.key, pending.branchId);
-      clearPendingSale(pending);
       if (result.outcome === 'SOLD') {
         setCompleted(result.sale);
-        resetCart();
+        if (resetCart()) clearPendingSale(pending);
+        else setError(t.heldStorageFailed);
         void load();
       } else {
+        clearPendingSale(pending);
         setNotSold(true);
+        const recovery = heldRecoveryRef.current ?? readHeldOrderRecovery(branchId, cashierId);
+        if (recovery) {
+          setHeldRecoveryPending(true);
+          void restoreHeldClaim(recovery);
+        }
       }
     } catch (cause) {
       setError(messageOf(cause, t.failed));
@@ -630,9 +645,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setNotSold(false);
     try {
       const sale = await posApi.sell(pending.body, pending.key);
-      clearPendingSale(pending);
       setCompleted(sale);
-      resetCart();
+      if (resetCart()) clearPendingSale(pending);
+      else setError(t.heldStorageFailed);
       void load();
     } catch (cause) {
       // Keep the original body and key. Do not let an edited cart become a second sale.
@@ -791,7 +806,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
               {cart.length > 0 && (
                 <div className="flex items-center gap-3">
-                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
+                  <button className="inline-flex items-center gap-1 text-sm font-bold text-slate-700 underline disabled:no-underline disabled:opacity-50" disabled={!ready || Boolean(heldRecoveryRef.current)} onClick={holdCart} type="button"><CirclePause aria-hidden="true" className="h-4 w-4" />{t.hold}</button>
                   <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={resetCart} type="button">{t.clear}</button>
                 </div>
               )}

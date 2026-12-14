@@ -422,6 +422,31 @@ describe('point of sale (e2e)', () => {
       expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
     });
 
+    it('allows a new cashier to take over only after a claim lease expires', async () => {
+      const id = randomUUID();
+      const firstToken = randomUUID();
+      const nextToken = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, {
+        branchId: ids.a, claimToken: firstToken,
+      }).expect(200);
+      await prisma.posHeldOrder.update({
+        where: { id },
+        data: { claimExpiresAt: new Date(Date.now() - 1_000) },
+      });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, {
+        branchId: ids.a, claimToken: nextToken,
+      }).expect(200);
+      await as(tok.reception).post(`/pos/held-orders/${id}/confirm`, {
+        branchId: ids.a, claimToken: firstToken,
+      }).expect(409);
+      await as(tok.manager).post(`/pos/held-orders/${id}/confirm`, {
+        branchId: ids.a, claimToken: nextToken,
+      }).expect(200);
+    });
+
     it('allows only one device to consume a shared held order', async () => {
       const id = randomUUID();
       await as(tok.reception).post('/pos/held-orders', {

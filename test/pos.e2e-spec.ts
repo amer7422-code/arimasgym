@@ -364,6 +364,25 @@ describe('point of sale (e2e)', () => {
       await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 
+    it('rejects held carts that violate the actual sale quantity or discount rules', async () => {
+      const before = await prisma.posHeldOrder.count({ where: { branchId: ids.a } });
+      const base = {
+        id: randomUUID(), branchId: ids.a,
+        lines: [{ productId: ids.water, quantity: '1' }],
+        method: 'CARD',
+      };
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, discount: { type: 'PERCENT', value: '100' },
+      }).expect(400);
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, id: randomUUID(), discount: { type: 'AMOUNT', value: '2500.00' },
+      }).expect(400);
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, id: randomUUID(), lines: [{ productId: ids.water, quantity: '99999999' }],
+      }).expect(400);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before);
+    });
+
     it('enforces POS permission and branch isolation for shared held orders', async () => {
       const id = randomUUID();
       await as(tok.reception).post('/pos/held-orders', {

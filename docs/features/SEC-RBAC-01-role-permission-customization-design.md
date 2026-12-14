@@ -1,6 +1,6 @@
 # SEC-RBAC-01: Role permission customization and custom roles — design for review
 
-**Status:** owner decisions R1–R5, S1, P1 (owner protection) and K1 (kiosk) recorded (2026-12-14). Revised after the first independent security review (§12). Awaiting re-review. **Not approved for implementation.** This changes authorization for the whole system; the migration and the change itself each need explicit owner approval.
+**Status:** owner decisions R1–R5, S1, P1 (owner protection), K1 (kiosk) and X1 (precedence) recorded (2026-12-14). Revised after two independent security reviews (§12). Awaiting re-review. **Not approved for implementation.** This changes authorization for the whole system; the migration and the change itself each need explicit owner approval.
 **Base:** `main @ 4bd4a1a`.
 **Driver:** Claude.
 **Reviewer:** ChatGPT (security review).
@@ -15,22 +15,23 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 |---|---|---|
 | R1 | Scope | Switch each permission on or off for the six system roles (OWNER, BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT, TRAINER, KIOSK). Extended by R5 |
 | R2 | Per branch? | Yes: a role's permissions can differ per branch (branch-level permissions only, §5.1) |
-| R3 | Permissions reserved for the OWNER? | No permission is reserved. P1 and K1 below are protection rules on owner accounts and the kiosk; they are the owner's later decisions and take precedence where they differ |
+| R3 | Permissions reserved for the OWNER? | No permission is reserved, except as X1 below |
 | R4 | Finer permissions for new features? | Yes, one permission per action, defaults equal to today's behaviour |
 | R5 | Custom roles? | Yes: create, clone and delete roles (§4.3) |
-| S1 | OWNER lock-out protection | The OWNER role always holds every permission |
-| P1 | Protection of owner accounts | Only an owner may assign the OWNER role, remove an OWNER assignment, disable an owner, reset an owner's password, or change an owner's sensitive data (name, phone, email, assignments). No manager, employee, custom role or API path can do it. Removing or disabling an owner never leaves no active owner (§6.4) |
-| K1 | Kiosk account | Restricted, not "allowed with confirmation". KIOSK gets only what the device needs; enforced by the server (§6.5) |
+| S1 | OWNER lock-out protection | The OWNER role always holds every permission. Owner's words: «اوافق علي s1» |
+| P1 | Protection of owner accounts | Only an owner may remove an owner, disable an owner, reset an owner's password or change an owner's sensitive data; no branch manager or employee; no way around it through the API or a custom role; removing an owner must never leave the organization with no owner. Owner's words: «لا يستطيع إزالة مالك أو تعطيل حسابه أو إعادة تعيين كلمة مروره أو تعديل بياناته الحساسة إلا مالك آخر … لا يمكن التحايل على الحماية عبر API أو دور مخصص … لا يجوز أن تؤدي إزالة مالك إلى فقدان المؤسسة جميع المالكين» (§6.4) |
+| K1 | Kiosk account | Restricted: no staff or role management, no sensitive financial management, no branch or settings management; only what the device needs; enforced by the server. Owner's words: «أختار المنع، وليس السماح مع رسالة تأكيد … تُفرض القيود من Backend أيضاً» (§6.5) |
+| X1 | Precedence and owner-only powers | Owner confirmed (answer to a direct question): P1 and K1 take precedence over R3, and these stay owner-only: assigning a staff member to all branches, dashboard customization settings, and replaying failed events. Owner's answer: «أؤكد الكل» |
 | — | Upgrade of packages | Not part of this design (PKG-03) |
 
 ## 2. Verified baseline (main @ 4bd4a1a)
 
 - 35 permission codes; the role-to-permission map is a constant in `src/common/permissions.ts`.
-- The guard reads the user's assignments from the database on every request (`resolveStaffContext`). A route is reached when the permission is held in **any** assignment (`auth.guard.ts`); the branch scope is then narrowed to the branches where it is held. Routes that ignore that scope act organization-wide (for example `POST /branches`, `PATCH /branches/:id`, units, categories, membership policy).
+- The guard reads the user's assignments from the database on every request (`resolveStaffContext`). A route is reached when the permission is held in **any** assignment (`auth.guard.ts`); the branch scope is then narrowed to the branches where it is held. Routes that ignore that scope act organization-wide (for example `POST /branches`, `PATCH /branches/:id`, units). Some routes are mixed: they act in a branch, but also accept a null branch as an organization-wide write from a branch-scoped holder (`plan.manage` on main, closed by SEC-PLAN-01; `membership.policy.manage`). Categories and imports check the branch (`assertBranch`).
 - `branchPermissionsOf` and `/auth/me` give an all-branch assignment (`branchId` null) one permission set.
 - `OWNER_ONLY_ROLES` = OWNER, BRANCH_MANAGER, ACCOUNTANT (`permissions.ts`). `checkGrantable` lets only an OWNER grant those or any all-branch assignment. `loadManageable` lets a non-owner manage a user only when every assignment is in the actor's branches and not an owner-only role. `ensureOwnerRemains` refuses to remove or disable the last active owner.
 - The only role-identity checks in code are for OWNER: staff management above, the dashboard customization gate, and the outbox dead-letter replay. Dashboard customization settings are chosen by role (`subjectKey` = role). Audit and outbox record `actorRoles`.
-- `staff_assignments` unique (`user_id`, `branch_id`, `role`) is a plain index, so it does not stop duplicates when `branch_id` is null.
+- `staff_assignments` `@@unique` (`user_id`, `branch_id`, `role`) treats NULLs as distinct, so it does not stop duplicates when `branch_id` is null.
 - `users.session_version` exists and invalidates sessions when bumped.
 - KIOSK holds `checkin.record` only.
 
@@ -59,7 +60,7 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
 | `updated_by_id`, `updated_at` | | |
 
 - CHECK: exactly one of `role`, `custom_role_id`.
-- CHECK (enforced in the service and by a trigger on the catalog list): a branch row is allowed only for a branch-level permission (§5.1).
+- A trigger checks each row against `permission_catalog` (§4.5): the code must exist; a branch row is allowed only for a BRANCH permission; a KIOSK row only for a permission in the kiosk allow-list; no row for OWNER.
 - Unique (`role`, `custom_role_id`, `branch_id`, `permission`) `NULLS NOT DISTINCT`.
 - **No row means "use the default"** for system roles; for custom roles it means "not granted". An empty table is exactly today's behaviour.
 
@@ -84,20 +85,31 @@ The owner asked: «كل المميزات قابلة للتخصيص في الأد
   1. list every assignment with `custom_role_id` set; remove those assignments (or disable those users) and bump their `session_version`;
   2. list every row that removes a default permission; tell the owner which accesses will return;
   3. only then drop the column and the tables.
-- Owner approval of the migration, a rehearsal on a Neon branch copied from production, and a Neon backup just before the production migration.
+- **Rolling back the code is as dangerous as dropping the schema:** the previous release reads only `role` and `branch_id`, so it would give every custom-role holder the full base role and ignore every removal. The release runbook therefore requires steps 1 and 2 **before any code rollback**, not only before a schema rollback.
+- Owner approval of the migration, a rehearsal on a Neon branch copied from production, and a Neon backup just before the production migration. `NULLS NOT DISTINCT` needs PostgreSQL 15 or later; the rehearsal confirms the production version.
+
+### 4.5 `permission_catalog` (seeded by the migration)
+
+`code` (primary key), `level` (BRANCH, ORG, MIXED), `kiosk_allowed` bool. The migration seeds it from the code catalog; each later PR that adds or removes a permission updates it in its migration. At start-up the server compares it with the code catalog and refuses to start on a difference. The database checks in §4.1 and §6.5 read this table.
 
 ## 5. Resolution (server)
 
 ### 5.1 Permission levels
 
 Every permission in the catalog has a **level**:
-- **BRANCH:** the route acts within the branch scope the guard narrows to (for example `member.write`, `subscription.sell`, `pos.sell`, `cash.session`, `payment.collect`, `plan.manage` once SEC-PLAN-01 merges).
-- **ORG:** the route acts organization-wide (for example `branch.manage`, `unit.manage`, `category.manage`, `membership.policy.manage`, `import.run`, `role.manage`, `staff.assign.manager`, `staff.assign.accountant`).
+- **BRANCH:** every route using it acts within the branch scope the guard narrows to (for example `member.write`, `subscription.sell`, `pos.sell`, `cash.session`, `payment.collect`, `category.manage`, `import.run`).
+- **ORG:** the route acts organization-wide (for example `branch.manage`, `unit.manage`, `role.manage`, `staff.assign.manager`, `staff.assign.accountant`).
+- **MIXED:** the route writes either one branch's data or organization-wide data, chosen by a branch field in the request (`plan.manage`, `membership.policy.manage`). A branch write needs the permission at that branch; an organization-wide write (null branch) needs it at organization level (all-branch holding), and the service checks this. For `plan.manage`, SEC-PLAN-01 (#187) already goes further: organization-wide plans are OWNER-only. `plan.manage` cannot be given to any role other than OWNER until #187 merges, and PR 1 depends on #187.
 
 Rules:
-- An ORG permission is evaluated **only from the organization row** (or the code default) and is held **only through an all-branch assignment** (or OWNER). A branch-only assignment never holds an ORG permission, whatever its rows say.
-- Branch overrides of ORG permissions are rejected by the API and by a database check.
-- **Fail closed:** PR 1 classifies every one of the 35 codes by reading each route. A permission is BRANCH only if every route using it narrows to the branch scope; otherwise it is ORG. A test enumerates every `@RequirePermission` route and fails if a permission has no level.
+- An ORG permission (and the organization-wide half of a MIXED one) is evaluated **only from the organization row** (or the code default) and is held **only through an all-branch assignment** (or OWNER). A branch-only assignment never holds it, whatever its rows say.
+- Branch overrides of ORG permissions are rejected by the API and by the database (§4.5).
+- The classification above is a first reading; PR 1 classifies all 35 codes from the routes, and the defaults must still reproduce today's matrix (§10).
+
+**Fail closed, enforced by code and tests:**
+- Levels are typed `Record<Permission, Level>`, so a new code without a level does not compile; reviewers treat ORG as the default.
+- Each route declares its scope next to the permission (for example `@RequirePermission(p, { scope: 'branch' })`), including class-level decorators. A test reads every controller and fails when a BRANCH permission is on a route not declared branch-scoped, or a MIXED permission on a route without its service check.
+- Service code that calls `hasPermission(staff, p)` without a branch (union over all assignments) is listed and reviewed in PR 1; each call either names a branch or requires an ORG-level holding.
 
 ### 5.2 Effective permissions
 
@@ -140,11 +152,13 @@ No in-process cache. The settings are read from the database on every request, w
 
 At the time of every action on user T — update profile, reset password, set status, set assignments — the actor A must satisfy all of:
 1. If T holds an OWNER assignment: A is an OWNER (P1).
-2. Every assignment of T is in A's scope, as today.
-3. A holds `staff.manage` in each of T's branches.
-4. **Subset:** for each branch of T's assignments, T's effective permissions there are a subset of A's effective permissions there; or A holds `role.manage`.
+2. **If T holds any all-branch assignment: A is an OWNER** (today's rule in `loadManageable`, kept by X1). This closes the case where T holds ORG permissions that a per-branch comparison would never see.
+3. Every assignment of T is in A's scope, as today.
+4. A holds `staff.manage` in each of T's branches.
+5. **Subset:** for each branch of T's assignments, T's effective BRANCH permissions there are a subset of A's effective permissions there; and T's ORG permissions (none, after rule 2, unless A is an OWNER) are a subset of A's. A holder of `role.manage` passes this rule (threat 1: `role.manage` is full control, and one holder can act on another; accepted and audited).
+6. **Not on themselves:** A cannot change their own assignments, status or password through staff management (their own password goes through the normal change-password flow).
 
-The rule is checked against current settings at each action, so a role made stronger later is no longer manageable by weaker staff.
+The rules are checked against current settings at each action, recomputed inside the lock (§6.6), so a role made stronger later is no longer manageable by weaker staff.
 
 ### 6.3 Assigning a role (replaces `checkGrantable`)
 
@@ -153,26 +167,33 @@ For each requested assignment (role or custom role R, branch B):
 2. BRANCH_MANAGER base: A holds `staff.assign.manager`; ACCOUNTANT base: `staff.assign.accountant` (defaults: OWNER, as today's `OWNER_ONLY_ROLES`). RECEPTIONIST, TRAINER and KIOSK: `staff.manage`, as today.
 3. All-branch assignments (B null): A is an OWNER, as today.
 4. B is in A's scope.
-5. **Subset:** R's effective permissions at B are a subset of A's effective permissions at B; or A holds `role.manage`. This applies to system and custom roles alike.
+5. **Subset:** R's effective permissions **for the assignment being created** (branch-only at B, so no ORG permissions) are a subset of A's effective permissions at B; or A holds `role.manage`. This applies to system and custom roles alike.
+6. A custom role that is soft-deleted cannot be assigned (404); an existing assignment to a deleted role grants nothing in the guard.
+7. A user with a KIOSK assignment can hold no other assignment, and a user with other assignments cannot be given KIOSK (§6.5).
 
 ### 6.4 Owner protection (P1)
 
 - Assigning OWNER, removing an OWNER assignment, disabling an owner, resetting an owner's password, and changing an owner's name, phone, email or assignments: **only an OWNER**, checked by role identity in `OrgService`, not by a permission. No custom role can have an OWNER base, so no custom role passes this check.
 - `staff.assign.owner` from the first draft is dropped: assigning OWNER is not grantable (P1 supersedes R3 for this one action).
-- `ensureOwnerRemains` stays: removing or disabling an owner is refused when no other active owner would remain, checked inside the same transaction.
+- `ensureOwnerRemains` stays, but moves **inside the transaction and under the lock** (§6.6): on main it runs before the write, so two owners removing each other at the same moment could both pass.
 - Every such action is audited, and the owner's sessions are invalidated (`session_version`) when their password or status changes.
 - Tests: a manager, a user with every permission through a custom role, and a holder of `role.manage` each get 403 on every action above against an owner; the last owner cannot be removed or disabled; two owners removing each other concurrently leave one.
 
 ### 6.5 Kiosk (K1)
 
-- KIOSK can hold only the permissions in a fixed allow-list in code, `KIOSK_ALLOWED = ['checkin.record']` today. Any other grant to KIOSK (organization or branch row) is rejected by the API with 422 and by a database check.
+- KIOSK can hold only the permissions in a fixed allow-list in code, `KIOSK_ALLOWED = ['checkin.record']` today, mirrored in `permission_catalog.kiosk_allowed`. Any other grant to KIOSK (organization or branch row) is rejected by the API with 422 and by the database trigger (§4.1).
+- **The kiosk user is a kiosk only:** a user with a KIOSK assignment can hold no other assignment (system or custom role). Enforced in the service and by a trigger on `staff_assignments`. Otherwise a manager could give the device account a receptionist role, with member data and payments.
 - The screen shows KIOSK read-only, with the reason: «حساب الكشك يعمل على جهاز متاح للجمهور».
 - Adding a permission to `KIOSK_ALLOWED` is a code change that needs owner approval, for device functions only (never staff, role, branch, settings or money management).
 - No custom role can have a KIOSK base.
 
 ### 6.6 Concurrency
 
-Every role edit, role creation or deletion, and every assignment write takes one transaction-level advisory lock (`pg_advisory_xact_lock` on a fixed RBAC key) before reading settings. The check and the write happen in that transaction. These are rare admin actions, so one lock is enough, and a concurrent edit cannot slip a stronger permission past an assignment check. `before` values in the history are read under the same lock.
+Every one of these takes one transaction-level advisory lock (`pg_advisory_xact_lock` on a fixed RBAC key) before reading anything:
+- role permission edits and resets; role create, clone, rename and delete;
+- every staff action in §6.2 (update, reset password, set status, set assignments) and staff creation with assignments.
+
+Inside the lock, the actor's and the target's effective permissions are **recomputed from the database**, not taken from the request's staff context, and the checks, `ensureOwnerRemains` and the write all happen in that transaction. These are rare admin actions, so one lock is enough. The transaction has an explicit timeout. `before` values in the history are read under the same lock.
 
 ### 6.7 Audit
 
@@ -219,9 +240,11 @@ Every role edit, role creation or deletion, and every assignment write takes one
 
 ## 10. Tests (PR 1)
 
-- resolution order, ORG vs BRANCH, all-branch expansion, branch created later, deny overrides in `/auth/me` and `branchFilter`;
-- every `@RequirePermission` route has a level;
-- §6.2 and §6.3 subset rules, including a custom role edited after assignment;
+- resolution order, ORG vs BRANCH vs MIXED, all-branch expansion, branch created later, deny overrides in `/auth/me` and `branchFilter`;
+- every route declares its scope and matches its permission's level (§5.1);
+- the start-up catalog comparison;
+- §6.2 and §6.3 rules, including: a custom role edited after assignment; a non-owner with every BRANCH permission refused on a user with an all-branch assignment; self-actions refused; a deleted custom role;
+- the kiosk user cannot hold another assignment;
 - every P1 case in §6.4;
 - KIOSK grants rejected at API and database;
 - concurrency: a role edit racing an assignment; two edits of one setting leave one value and two history rows;
@@ -236,7 +259,24 @@ Every role edit, role creation or deletion, and every assignment write takes one
 | 2 | Screen | Review |
 | 3+ | Finer permissions with each feature (§9) | With each feature |
 
-## 12. Changes after the first independent security review (2026-12-14)
+## 12. Changes after the independent security reviews (2026-12-14)
+
+**Second review (head 39cbcce):**
+
+| Finding | Change |
+|---|---|
+| N1 all-branch targets | Only an OWNER manages a user with an all-branch assignment; ORG subset stated (§6.2) |
+| S-a classification | Examples corrected; MIXED level; §2 baseline corrected (§5.1) |
+| S-b fail closed | Typed levels, route scope declarations, a controller test, review of branchless `hasPermission` (§5.1) |
+| S-c code rollback | Runbook gate before any code rollback (§4.4) |
+| S-d kiosk user | Kiosk user holds no other assignment (§6.3, §6.5) |
+| S-e lock coverage | Lock for every staff action; recompute inside; `ensureOwnerRemains` in the transaction; timeout (§6.4, §6.6) |
+| S-f owner evidence | Owner's words for S1, P1, K1; X1 confirmed by the owner (§1) |
+| S-g subset details | Assignment-time set; deleted custom roles (§6.3) |
+| S-h database checks | `permission_catalog` table and start-up comparison (§4.5) |
+| Nits | Self-actions; `role.manage` holders; `@@unique` wording; `plan.manage` dependency on #187 |
+
+**First review (head 1d00d84):**
 
 | Finding | Change |
 |---|---|

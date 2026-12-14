@@ -107,6 +107,155 @@ export class InvoicesService {
     return invoice;
   }
 
+  // Point of sale: the sale's invoice. Dr receivables (the member, or none for a walk-in), Cr store sales revenue.
+  // Lines carry their share of the sale discount, so line totals add up to the invoice total.
+  async issuePosInvoice(
+    tx: Tx,
+    input: {
+      saleId: string;
+      branchId: string;
+      branchCode: string;
+      memberId: string | null;
+      currency: string;
+      issueDate: string;
+      subtotal: Prisma.Decimal;
+      discountTotal: Prisma.Decimal;
+      total: Prisma.Decimal;
+      lines: { productId: string; description: string; quantity: Prisma.Decimal; unitPrice: Prisma.Decimal; net: Prisma.Decimal; discount: Prisma.Decimal; total: Prisma.Decimal }[];
+      createdById: string;
+    },
+  ) {
+    const invoiceId = randomUUID();
+    const invoiceNo = await this.nextNumber(tx, input.branchId, input.branchCode, 'invoice', 'INV');
+    const journalEntryId = await this.ledger.post(tx, {
+      branchId: input.branchId,
+      currency: input.currency,
+      sourceType: 'INVOICE',
+      sourceId: invoiceId,
+      memo: `point-of-sale invoice ${invoiceNo}`,
+      createdById: input.createdById,
+      lines: [
+        { account: ACCOUNTS.RECEIVABLES, memberId: input.memberId, debit: input.total },
+        { account: ACCOUNTS.STORE_REVENUE, credit: input.total },
+      ],
+    });
+    const date = toDbDate(input.issueDate);
+    const invoice = await tx.invoice.create({
+      data: {
+        id: invoiceId,
+        invoiceNo,
+        branchId: input.branchId,
+        memberId: input.memberId,
+        posSaleId: input.saleId,
+        source: 'POS_SALE',
+        status: 'ISSUED',
+        issueDate: date,
+        dueDate: date,
+        currency: input.currency,
+        subtotal: input.subtotal,
+        discountTotal: input.discountTotal,
+        taxTotal: ZERO,
+        total: input.total,
+        journalEntryId,
+        createdById: input.createdById,
+        lines: {
+          create: input.lines.map((line, index) => ({
+            id: randomUUID(),
+            lineNo: index + 1,
+            kind: 'PRODUCT' as const,
+            description: line.description,
+            productId: line.productId,
+            quantity: line.quantity,
+            unitPrice: line.unitPrice,
+            discount: line.discount,
+            netAmount: line.total,
+            taxRate: ZERO,
+            taxAmount: ZERO,
+            lineTotal: line.total,
+            revenueAccount: ACCOUNTS.STORE_REVENUE,
+          })),
+        },
+      },
+    });
+    await this.audit.record({
+      action: 'INVOICE_ISSUED',
+      entity: 'invoice',
+      entityId: invoice.id,
+      branchId: input.branchId,
+      data: { invoiceNo, memberId: input.memberId, posSaleId: input.saleId, total: fmt(input.total), currency: input.currency },
+    }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.invoice.issued', aggregateType: 'invoice', aggregateId: invoice.id,
+      branchId: input.branchId, currency: input.currency,
+      payload: { invoiceId: invoice.id, invoiceNo, memberId: input.memberId, posSaleId: input.saleId, branchId: input.branchId, total: fmt(input.total), currency: input.currency },
+    });
+    return invoice;
+  }
+
+  // Point of sale: credits every line of a sale's invoice in one credit note (Dr store revenue, Cr receivables)
+  // and releases the sale payment's allocation, so the payment can then be refunded in full.
+  async creditPosInvoice(tx: Tx, input: { invoiceId: string; reason: string; createdById: string }) {
+    await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+    const invoice = await tx.invoice.findUniqueOrThrow({
+      where: { id: input.invoiceId },
+      include: { branch: true, lines: { include: { creditLines: true }, orderBy: { lineNo: 'asc' } } },
+    });
+    if (!invoice.posSaleId) throw new ConflictException('Only a point-of-sale invoice can be credited this way');
+    const paymentIds = await tx.paymentAllocation.findMany({
+      where: { invoiceId: invoice.id, reversedAt: null }, select: { paymentId: true }, distinct: ['paymentId'],
+    });
+    for (const paymentId of paymentIds.map((row) => row.paymentId).sort()) {
+      await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
+    }
+    const credits = invoice.lines
+      .map((line) => ({ line, amount: line.lineTotal.minus(line.creditLines.reduce((sum, row) => sum.plus(row.amount), ZERO)) }))
+      .filter((row) => row.amount.greaterThan(0));
+    const amount = credits.reduce((sum, row) => sum.plus(row.amount), ZERO);
+    if (!amount.greaterThan(0)) throw new ConflictException('The invoice is already fully credited');
+
+    const creditNoteId = randomUUID();
+    const creditNoteNo = await this.nextNumber(tx, invoice.branchId, invoice.branch.code, 'credit_note', 'CN');
+    const journalEntryId = await this.ledger.post(tx, {
+      branchId: invoice.branchId,
+      currency: invoice.currency,
+      sourceType: 'CREDIT_NOTE',
+      sourceId: creditNoteId,
+      memo: `credit note for ${invoice.invoiceNo}: ${input.reason}`,
+      createdById: input.createdById,
+      lines: [
+        { account: ACCOUNTS.STORE_REVENUE, debit: amount },
+        { account: ACCOUNTS.RECEIVABLES, memberId: invoice.memberId, credit: amount },
+      ],
+    });
+    const note = await tx.creditNote.create({
+      data: {
+        id: creditNoteId,
+        creditNoteNo,
+        invoiceId: invoice.id,
+        reason: input.reason,
+        total: amount,
+        journalEntryId,
+        createdById: input.createdById,
+        lines: { create: credits.map((row) => ({ id: randomUUID(), invoiceLineId: row.line.id, amount: row.amount })) },
+      },
+    });
+    const allCredits = await tx.creditNote.aggregate({ where: { invoiceId: invoice.id }, _sum: { total: true } });
+    await this.releaseExcessAllocations(tx, invoice.id, invoice.total.minus(allCredits._sum.total ?? ZERO), input.createdById, note.id);
+    await this.audit.record({
+      action: 'CREDIT_NOTE_ISSUED',
+      entity: 'credit_note',
+      entityId: note.id,
+      branchId: invoice.branchId,
+      data: { creditNoteNo, invoiceId: invoice.id, posSaleId: invoice.posSaleId, amount: fmt(amount), reason: input.reason },
+    }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.credit_note.issued', aggregateType: 'credit_note', aggregateId: note.id,
+      branchId: invoice.branchId, currency: invoice.currency,
+      payload: { creditNoteId: note.id, invoiceId: invoice.id, total: fmt(amount), currency: invoice.currency },
+    });
+    return { id: note.id, creditNoteNo, amount };
+  }
+
   async allocatePayment(
     tx: Tx,
     staff: StaffContext,
@@ -118,16 +267,21 @@ export class InvoicesService {
     const target = targetInvoiceId;
     let invoiceIds: string[];
     if (target) {
-      const invoice = await tx.invoice.findUnique({ where: { id: target }, select: { id: true, memberId: true, currency: true, branchId: true } });
+      const invoice = await tx.invoice.findUnique({ where: { id: target }, select: { id: true, memberId: true, currency: true, branchId: true, posSaleId: true } });
       if (!invoice || !canAccessBranch(staff, invoice.branchId)) throw new NotFoundException('Invoice not found');
+      if (invoice.posSaleId !== initialPayment.posSaleId) {
+        throw new ConflictException('A point-of-sale invoice is settled only by its own sale payment');
+      }
       if (invoice.memberId !== initialPayment.memberId || invoice.currency !== initialPayment.currency) {
         throw new BadRequestException('Payment and invoice must belong to the same member and currency');
       }
       invoiceIds = [invoice.id];
     } else {
+      if (initialPayment.posSaleId) throw new ConflictException('A point-of-sale payment is settled only against its own sale invoice');
       const candidates = await tx.invoice.findMany({
         where: {
           memberId: initialPayment.memberId,
+          posSaleId: null,
           currency: initialPayment.currency,
           status: 'ISSUED',
           ...(staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }),
@@ -215,6 +369,9 @@ export class InvoicesService {
         throw new NotFoundException('Allocation not found');
       }
       if (allocation.reversedAt) throw new ConflictException('Allocation is already reversed');
+      if (allocation.payment.posSaleId || allocation.invoice.posSaleId) {
+        throw new ConflictException('A point-of-sale sale is undone by cancelling the sale');
+      }
       const reversed = await tx.paymentAllocation.update({
         where: { id: allocationId },
         data: { reversedAt: new Date(), reversedById: staff.userId },
@@ -405,6 +562,7 @@ export class InvoicesService {
       branch: row.branch,
       memberId: row.memberId,
       member: row.member,
+      posSaleId: row.posSaleId,
       source: row.source,
       status: row.status,
       issueDate: fromDbDate(row.issueDate),

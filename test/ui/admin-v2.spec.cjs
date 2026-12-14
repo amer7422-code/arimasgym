@@ -1658,6 +1658,9 @@ test('React member import requires a successful dry run and commits the same val
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'استيراد الأعضاء' }).click();
+  // The click leaves the pointer on the sidebar, which then stays hover-expanded over the content start
+  // and covers the import buttons. Move the pointer to the content, as a user would.
+  await page.mouse.move(640, 400);
   const csvInput = page.getByLabel('محتوى CSV');
   await csvInput.fill('full_name,phone\nاسم غير صالح,BADPHONE');
   await page.getByRole('button', { name: 'فحص تجريبي' }).click();

@@ -4,8 +4,10 @@ export interface PaymentBaseResponse {
   id: string;
   kind: PaymentKind;
   receiptNo: string;
-  memberId: string;
+  // Null only for a walk-in point-of-sale payment or refund.
+  memberId: string | null;
   member?: { fullName: string; memberNo: number };
+  posSaleId: string | null;
   subscriptionId: string | null;
   branchId: string;
   branch?: { code: string; name: string };

@@ -1,0 +1,625 @@
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { CheckCircle2, LoaderCircle, Minus, Plus, ReceiptText, Search, ShoppingCart, Trash2, UserRound, X } from 'lucide-react';
+import { ApiError } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
+import { catalogApi, categoryTree, unitName, type Category, type ProductListItem } from './catalogApi';
+import { SECONDARY_BUTTON } from './ProductEditor';
+import { ProductImage } from './productImages';
+import {
+  discountCentsFor,
+  formatCents,
+  lineCents,
+  methodLabel,
+  newIdempotencyKey,
+  posApi,
+  type DiscountType,
+  type MemberOption,
+  type PaymentMethod,
+  type SaleInput,
+  type SaleSummary,
+} from './posApi';
+import { STOCK_BADGE, stockLabel } from './StockPanel';
+
+type Props = { isArabic: boolean; onOpenOrders?: () => void };
+type CartLine = { product: ProductListItem; quantity: string };
+type PendingSale = { branchId: string; cashierId: string; fingerprint: string; key: string; body: SaleInput };
+
+function pendingSaleStorageKey(branchId: string, cashierId: string): string {
+  return `arimas.pos.pending-sale:${branchId}:${cashierId}`;
+}
+
+type PendingSaleRead = { kind: 'none' } | { kind: 'pending'; sale: PendingSale } | { kind: 'corrupt' };
+
+// Same pattern as the server's Idempotency-Key and sale attempt key.
+const ATTEMPT_KEY = /^[A-Za-z0-9_-]{8,100}$/;
+
+// The fingerprint covers everything the record is used for: its branch, cashier, key and request. A record
+// whose key changed alone no longer matches, so it can never be retried or settled under a different key.
+// Records in the earlier format (fingerprint of the request only) are treated as unreadable; that format was
+// never released.
+function pendingSaleFingerprint(sale: { branchId: string; cashierId: string; key: string; body: SaleInput }): string {
+  return JSON.stringify(['pos-pending-sale-v2', sale.branchId, sale.cashierId, sale.key, sale.body]);
+}
+
+function readPendingSale(branchId: string | null, cashierId: string | null): PendingSaleRead {
+  if (!branchId || !cashierId) return { kind: 'none' };
+  try {
+    const raw = localStorage.getItem(pendingSaleStorageKey(branchId, cashierId));
+    if (raw === null) return { kind: 'none' };
+    const value = JSON.parse(raw) as Partial<PendingSale>;
+    if (value.branchId !== branchId || value.cashierId !== cashierId || typeof value.key !== 'string' || !ATTEMPT_KEY.test(value.key) ||
+        typeof value.fingerprint !== 'string' || !value.body || value.body.branchId !== branchId ||
+        value.fingerprint !== pendingSaleFingerprint({ branchId, cashierId, key: value.key, body: value.body })) return { kind: 'corrupt' };
+    return { kind: 'pending', sale: value as PendingSale };
+  } catch {
+    // A damaged or inaccessible recovery record must never be treated as proof that no sale is pending.
+    return { kind: 'corrupt' };
+  }
+}
+
+const QUANTITY = /^\d{1,10}(\.\d{1,3})?$/;
+const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
+const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
+
+function addQuantity(current: string, step: number): string {
+  const next = Math.round((Number(current) + step) * 1000) / 1000;
+  return next <= 0 ? '0' : String(next);
+}
+
+export default function PosPage({ isArabic, onOpenOrders }: Props) {
+  const auth = useAuth();
+  const branchId = auth.branchId;
+  const cashierId = auth.user?.id ?? null;
+  const branch = auth.branches.find((item) => item.id === branchId);
+  const can = {
+    discount: auth.hasPermission('pos.discount'),
+    members: auth.hasPermission('member.read'),
+    stock: auth.hasPermission('stock.read'),
+  };
+  const requestVersion = useRef(0);
+  const memberVersion = useRef(0);
+  const [pendingSaleState, setPendingSaleState] = useState<PendingSaleRead>(() => readPendingSale(branchId, cashierId));
+  const pendingSale = pendingSaleState.kind === 'pending' ? pendingSaleState.sale : null;
+  const saleRecoveryBlocked = pendingSaleState.kind === 'corrupt';
+  const pendingSaleRef = useRef<PendingSale | null>(pendingSale);
+
+  const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [nextPage, setNextPage] = useState<number | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [search, setSearch] = useState('');
+  const [appliedSearch, setAppliedSearch] = useState('');
+  const [categoryId, setCategoryId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [member, setMember] = useState<MemberOption | null>(null);
+  const [memberQuery, setMemberQuery] = useState('');
+  const [memberResults, setMemberResults] = useState<MemberOption[] | null>(null);
+  const [discountType, setDiscountType] = useState<DiscountType>('AMOUNT');
+  const [discountValue, setDiscountValue] = useState('');
+  const [method, setMethod] = useState<PaymentMethod>('CASH');
+  const [reference, setReference] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [completed, setCompleted] = useState<SaleSummary | null>(null);
+  const [notSold, setNotSold] = useState(false);
+
+  const t = {
+    eyebrow: isArabic ? 'المتجر' : 'Store',
+    title: isArabic ? 'نقطة البيع' : 'Point of sale',
+    description: isArabic
+      ? 'أضف المنتجات إلى السلة بالاسم أو الباركود، ثم اختر طريقة الدفع وأتمّ البيع. تُسجَّل الفاتورة والدفعة ويُخصم المخزون معًا.'
+      : 'Add products by name or barcode, choose how the customer pays and complete the sale. The invoice, payment and stock are recorded together.',
+    orders: isArabic ? 'الطلبات' : 'Orders',
+    search: isArabic ? 'ابحث بالاسم أو الكود أو امسح الباركود' : 'Search by name or code, or scan a barcode',
+    searchButton: isArabic ? 'بحث' : 'Search',
+    allCategories: isArabic ? 'الكل' : 'All',
+    categories: isArabic ? 'الفئات' : 'Categories',
+    loading: isArabic ? 'جارٍ تحميل المنتجات…' : 'Loading products…',
+    empty: isArabic ? 'لا توجد منتجات معروضة في نقطة البيع.' : 'No products are shown at the point of sale.',
+    emptySearch: isArabic ? 'لا توجد منتجات مطابقة.' : 'No matching products.',
+    noBranch: isArabic ? 'اختر فرعًا لبدء البيع.' : 'Select a branch to start selling.',
+    add: (name: string) => (isArabic ? `إضافة ${name} إلى السلة` : `Add ${name} to the cart`),
+    cart: isArabic ? 'السلة' : 'Cart',
+    cartEmpty: isArabic ? 'السلة فارغة. اختر منتجًا لإضافته.' : 'The cart is empty. Pick a product to add it.',
+    quantity: isArabic ? 'الكمية' : 'Quantity',
+    more: isArabic ? 'زيادة' : 'More',
+    less: isArabic ? 'إنقاص' : 'Less',
+    removeLine: (name: string) => (isArabic ? `إزالة ${name}` : `Remove ${name}`),
+    clear: isArabic ? 'تفريغ السلة' : 'Clear cart',
+    customer: isArabic ? 'العميل' : 'Customer',
+    walkIn: isArabic ? 'زبون عابر' : 'Walk-in customer',
+    findMember: isArabic ? 'ابحث عن عضو بالاسم أو الرقم أو الهاتف' : 'Find a member by name, number or phone',
+    noMembers: isArabic ? 'لا يوجد عضو مطابق.' : 'No matching member.',
+    removeMember: isArabic ? 'بيع لزبون عابر' : 'Sell to a walk-in customer',
+    discount: isArabic ? 'خصم على الفاتورة' : 'Sale discount',
+    amount: isArabic ? 'مبلغ' : 'Amount',
+    percent: isArabic ? 'نسبة %' : 'Percent %',
+    payment: isArabic ? 'طريقة الدفع' : 'Payment method',
+    reference: isArabic ? 'مرجع العملية (اختياري)' : 'Transaction reference (optional)',
+    subtotal: isArabic ? 'المجموع' : 'Subtotal',
+    discountLine: isArabic ? 'الخصم' : 'Discount',
+    total: isArabic ? 'الإجمالي' : 'Total',
+    badDiscount: isArabic ? 'قيمة الخصم غير صالحة، ولا يمكن أن تغطي الفاتورة كلها.' : 'The discount is not valid and cannot cover the whole sale.',
+    badQuantity: isArabic ? 'تحقق من الكميات.' : 'Check the quantities.',
+    complete: isArabic ? 'إتمام البيع' : 'Complete sale',
+    cashNote: isArabic ? 'الدفع النقدي يحتاج جلسة صندوق مفتوحة في الفرع.' : 'Cash needs an open cash session at the branch.',
+    done: isArabic ? 'تم البيع' : 'Sale completed',
+    invoice: isArabic ? 'رقم الفاتورة' : 'Invoice',
+    receipt: isArabic ? 'رقم الإيصال' : 'Receipt',
+    newSale: isArabic ? 'بيع جديد' : 'New sale',
+    failed: isArabic ? 'تعذر إتمام البيع.' : 'The sale could not be completed.',
+    pendingSale: isArabic ? 'هناك محاولة بيع سابقة لم تُحسم نتيجتها.' : 'A previous sale attempt has an unresolved result.',
+    pendingSaleHelp: isArabic
+      ? 'لن نغيّر محتوى الطلب أو مفتاحه. أعد المحاولة، أو اطلب من الخادم حسم نتيجتها قبل بدء بيع آخر.'
+      : 'The original sale details and key are preserved. Retry it, or ask the server to settle its result before starting another sale.',
+    attemptKey: isArabic ? 'رقم المحاولة' : 'Attempt',
+    soldThenCancelled: isArabic
+      ? 'نُفّذت هذه المحاولة كبيع، لكنه أُلغي لاحقًا من الطلبات.'
+      : 'This attempt made a sale, which was later cancelled from Orders.',
+    settleSale: isArabic ? 'التحقق من نتيجة البيع' : 'Check the sale result',
+    notSold: isArabic
+      ? 'تأكد الخادم أن المحاولة السابقة لم تُنفَّذ، ولن تُنفَّذ لاحقًا. يمكنك البيع من جديد.'
+      : 'The server confirmed the previous attempt did not sell, and it never will. You can sell again.',
+    retrySale: isArabic ? 'إعادة محاولة البيع السابق' : 'Retry previous sale',
+    corruptPendingSale: isArabic
+      ? 'تعذّرت قراءة سجل محاولة بيع سابقة: إما أن السجل تالف، أو أن المتصفح يمنع الوصول إلى التخزين المحلي. أوقفنا البيع لحماية السجلات المالية؛ لا تبدأ بيعًا جديدًا، واطلب من المالك أو الدعم فحص الأمر.'
+      : 'A previous sale attempt could not be read: the record is damaged, or this browser blocks local storage. Sales are blocked to protect financial records. Do not start another sale; ask the owner or support to check.',
+    storageFailed: isArabic ? 'تعذر حفظ محاولة البيع بأمان في هذا المتصفح؛ لم يُرسل الطلب.' : 'The pending sale could not be saved safely in this browser; the request was not sent.',
+    out: isArabic ? 'نفذت الكمية' : 'Out of stock',
+    moreProducts: isArabic ? 'عرض المزيد من المنتجات' : 'Show more products',
+  };
+
+  const load = useCallback(async () => {
+    if (!branchId) {
+      setLoading(false);
+      return;
+    }
+    const version = ++requestVersion.current;
+    setLoading(true);
+    setError(null);
+    try {
+      const [page, categoryList] = await Promise.all([
+        catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status: 'ACTIVE' }),
+        catalogApi.categories(branchId),
+      ]);
+      if (version !== requestVersion.current) return;
+      setProducts(page.items.filter((item) => item.showInPos));
+      setNextPage(page.page * page.pageSize < page.total ? page.page + 1 : null);
+      setCategories(categoryList);
+    } catch (cause) {
+      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
+    } finally {
+      if (version === requestVersion.current) setLoading(false);
+    }
+  }, [appliedSearch, branchId, categoryId, isArabic]);
+
+  useEffect(() => {
+    const stored = readPendingSale(branchId, cashierId);
+    pendingSaleRef.current = stored.kind === 'pending' ? stored.sale : null;
+    setPendingSaleState(stored);
+  }, [branchId, cashierId]);
+
+  useEffect(() => {
+    void load();
+    return () => { requestVersion.current += 1; };
+  }, [load]);
+
+  function addToCart(product: ProductListItem) {
+    if (pendingSaleRef.current || saleRecoveryBlocked) return;
+    setCompleted(null);
+    setNotSold(false);
+    setCart((lines) => {
+      const existing = lines.find((line) => line.product.id === product.id);
+      if (existing) return lines.map((line) => (line === existing ? { ...line, quantity: addQuantity(line.quantity, 1) } : line));
+      return [...lines, { product, quantity: '1' }];
+    });
+  }
+
+  function setLineQuantity(productId: string, quantity: string) {
+    if (pendingSaleRef.current) return;
+    setCart((lines) => lines.map((line) => (line.product.id === productId ? { ...line, quantity } : line)));
+  }
+
+  // The catalog is paged (50 a page); more pages are appended on demand.
+  async function loadMore() {
+    if (!branchId || nextPage === null) return;
+    const version = requestVersion.current;
+    setLoadingMore(true);
+    try {
+      const page = await catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status: 'ACTIVE', page: nextPage });
+      if (version !== requestVersion.current) return;
+      setProducts((current) => [...current, ...page.items.filter((item) => item.showInPos && !current.some((known) => known.id === item.id))]);
+      setNextPage(page.page * page.pageSize < page.total ? page.page + 1 : null);
+    } catch (cause) {
+      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
+    } finally {
+      setLoadingMore(false);
+    }
+  }
+
+  // A scanned barcode that matches exactly one sellable product goes straight into the cart, whether or not
+  // that product is on screen; anything else becomes an ordinary search.
+  async function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const value = search.trim();
+    const byBarcode = (items: ProductListItem[]) =>
+      items.filter((product) => product.showInPos && product.stock?.status !== 'OUT' && product.barcodes.some((barcode) => barcode.value === value));
+    let scanned = value ? byBarcode(products) : [];
+    if (value && scanned.length === 0 && branchId) {
+      try {
+        scanned = byBarcode((await catalogApi.products(branchId, { search: value, status: 'ACTIVE' })).items);
+      } catch {
+        scanned = [];
+      }
+    }
+    if (scanned.length === 1 && scanned[0]) {
+      addToCart(scanned[0]);
+      setSearch('');
+      return;
+    }
+    setAppliedSearch(value);
+  }
+
+  async function findMembers(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!branchId || !memberQuery.trim()) return;
+    const version = ++memberVersion.current;
+    try {
+      const result = await posApi.members(branchId, memberQuery.trim());
+      if (version === memberVersion.current) setMemberResults(result.items);
+    } catch (cause) {
+      if (version === memberVersion.current) setError(messageOf(cause, t.failed));
+    }
+  }
+
+  const totals = useMemo(() => {
+    const lines = cart.map((line) => ({ ...line, cents: lineCents(line.quantity, line.product.price) }));
+    const valid = lines.every((line) => line.cents !== null && line.cents > 0n);
+    const subtotal = lines.reduce((sum, line) => sum + (line.cents ?? 0n), 0n);
+    const discount = can.discount && discountValue.trim() ? discountCentsFor(subtotal, { type: discountType, value: discountValue.trim() }) : 0n;
+    return { lines, valid, subtotal, discount, total: subtotal - (discount ?? 0n) };
+  }, [can.discount, cart, discountType, discountValue]);
+
+  const currency = branch?.currency ?? cart[0]?.product.currency ?? '';
+  const ready = Boolean(branchId) && cart.length > 0 && totals.valid && totals.discount !== null && totals.total > 0n &&
+    !busy && !pendingSale && !saleRecoveryBlocked;
+
+  function clearPendingSale(owner: { branchId: string; cashierId: string }) {
+    try { localStorage.removeItem(pendingSaleStorageKey(owner.branchId, owner.cashierId)); } catch { /* Replaying or re-settling this key remains safe. */ }
+    pendingSaleRef.current = null;
+    setPendingSaleState({ kind: 'none' });
+  }
+
+  function resetCart() {
+    setCart([]);
+    setMember(null);
+    setMemberResults(null);
+    setMemberQuery('');
+    setDiscountValue('');
+    setReference('');
+  }
+
+  // Only the server decides an attempt's fate: it waits for any request of the attempt still running, then
+  // returns the sale it made, or records it as never sold. The screen clears the attempt only on that answer.
+  async function settleSale() {
+    const pending = pendingSaleRef.current;
+    if (!pending || busy) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await posApi.resolveAttempt(pending.key, pending.branchId);
+      clearPendingSale(pending);
+      if (result.outcome === 'SOLD') {
+        setCompleted(result.sale);
+        resetCart();
+        void load();
+      } else {
+        setNotSold(true);
+      }
+    } catch (cause) {
+      setError(messageOf(cause, t.failed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function completeSale() {
+    if (!branchId || !cashierId || saleRecoveryBlocked || (!ready && !pendingSaleRef.current)) return;
+    let pending = pendingSaleRef.current;
+    if (!pending) {
+      const body: SaleInput = {
+        branchId,
+        ...(member ? { memberId: member.id } : {}),
+        items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+        ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
+        method,
+        ...(method !== 'CASH' && reference.trim() ? { reference: reference.trim() } : {}),
+      };
+      const key = newIdempotencyKey();
+      pending = { branchId, cashierId, body, key, fingerprint: pendingSaleFingerprint({ branchId, cashierId, key, body }) };
+      // Persist the exact payload and key before sending: a reload or lost response must retry the same intent.
+      try {
+        localStorage.setItem(pendingSaleStorageKey(branchId, cashierId), JSON.stringify(pending));
+      } catch {
+        setError(t.storageFailed);
+        return;
+      }
+      pendingSaleRef.current = pending;
+      setPendingSaleState({ kind: 'pending', sale: pending });
+    }
+    setBusy(true);
+    setError(null);
+    setNotSold(false);
+    try {
+      const sale = await posApi.sell(pending.body, pending.key);
+      clearPendingSale(pending);
+      setCompleted(sale);
+      resetCart();
+      void load();
+    } catch (cause) {
+      // Keep the original body and key. Do not let an edited cart become a second sale.
+      setError(messageOf(cause, t.failed));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const money = (cents: bigint) => `${formatCents(cents)} ${currency}`;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <section aria-label={t.title} className="relative overflow-hidden rounded-3xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 px-5 py-6 text-white sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-5">
+          <div className="flex min-w-0 flex-[1_1_320px] items-start gap-4">
+            <span aria-hidden="true" className="grid size-14 shrink-0 place-items-center rounded-2xl border border-slate-700 bg-slate-900"><ShoppingCart className="h-7 w-7" /></span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-slate-400">{t.eyebrow}{branch ? ` · ${branch.name}` : ''}</p>
+              <h1 className="mt-1 text-2xl font-black sm:text-3xl">{t.title}</h1>
+              <p className="mt-2 max-w-[60ch] text-sm leading-7 text-slate-400">{t.description}</p>
+            </div>
+          </div>
+          {onOpenOrders && (
+            <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={onOpenOrders} type="button">
+              <ReceiptText aria-hidden="true" className="h-[18px] w-[18px]" />{t.orders}
+            </button>
+          )}
+        </div>
+      </section>
+
+      {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
+        <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
+          <div className="flex min-w-0 flex-col gap-4">
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={(event) => void submitSearch(event)} role="search">
+                <label className="relative">
+                  <span className="sr-only">{t.search}</span>
+                  <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                  <input autoFocus className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
+                </label>
+                <button className="primary-button" type="submit">{t.searchButton}</button>
+              </form>
+              {/* Owner-approved POS direction (APP-007 decision 22): categories as horizontal buttons; choosing one shows its products at once. */}
+              {categories.length > 0 && (
+                <div aria-label={t.categories} className="flex gap-2 overflow-x-auto pb-1" role="group">
+                  {[{ id: '', name: t.allCategories }, ...categoryTree(categories).map(({ category }) => category)].map((category) => (
+                    <button
+                      aria-pressed={categoryId === category.id}
+                      className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-bold ${categoryId === category.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'}`}
+                      key={category.id || 'all'}
+                      onClick={() => setCategoryId(category.id)}
+                      type="button"
+                    >
+                      {category.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {error && <InlineAlert message={error} />}
+
+            {loading ? <LoadingState label={t.loading} /> : products.length === 0 ? (
+              <EmptyState>{appliedSearch || categoryId ? t.emptySearch : t.empty}</EmptyState>
+            ) : (
+              <ul aria-label={t.title} className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-3">
+                {products.map((product) => {
+                  const out = product.stock?.status === 'OUT';
+                  return (
+                    <li key={product.id}>
+                      <button
+                        aria-label={t.add(product.name)}
+                        className="flex h-full w-full flex-col gap-2 rounded-2xl border border-slate-200 bg-white p-3 text-start hover:border-slate-400 disabled:cursor-not-allowed disabled:opacity-60"
+                        disabled={out || Boolean(pendingSale) || saleRecoveryBlocked}
+                        onClick={() => addToCart(product)}
+                        type="button"
+                      >
+                        <ProductImage alt="" className="aspect-square w-full rounded-xl" imageId={product.primaryImageId} productId={product.id} />
+                        <span className="line-clamp-2 font-extrabold text-slate-900">{product.name}</span>
+                        <span className="text-sm font-bold text-slate-700">{product.price} {product.currency} <span className="text-xs font-normal text-slate-500">/ {unitName(product.baseUnit, isArabic)}</span></span>
+                        {product.stock && (
+                          <span className={`self-start rounded-full px-2 py-0.5 text-xs font-bold ${STOCK_BADGE[product.stock.status]}`}>
+                            {out ? t.out : stockLabel(product.stock, isArabic)}
+                          </span>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+            {!loading && nextPage !== null && (
+              <button className={`${SECONDARY_BUTTON} self-center`} disabled={loadingMore} onClick={() => void loadMore()} type="button">
+                {loadingMore && <LoaderCircle aria-hidden="true" className="h-4 w-4 animate-spin" />}{t.moreProducts}
+              </button>
+            )}
+          </div>
+
+          <aside aria-label={t.cart} className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-4 xl:sticky xl:top-4">
+            {saleRecoveryBlocked && (
+              <div className="grid gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-950" role="alert">
+                <p className="font-extrabold">{t.corruptPendingSale}</p>
+              </div>
+            )}
+            {pendingSale && (
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="alert">
+                <p className="font-extrabold">{t.pendingSale}</p>
+                <p>{t.pendingSaleHelp}</p>
+                <p className="text-xs">{t.attemptKey}: <bdi dir="ltr">{pendingSale.key}</bdi></p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} disabled={busy} onClick={() => void settleSale()} type="button">{t.settleSale}</button>
+              </div>
+            )}
+            {notSold && !pendingSale && (
+              <div className="grid gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm text-slate-800" role="status">
+                <p className="font-bold">{t.notSold}</p>
+              </div>
+            )}
+
+            {completed?.status === 'CANCELLED' && (
+              <div className="grid gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950" role="status">
+                <p className="font-extrabold">{t.soldThenCancelled}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {completed.total} {completed.currency}</p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
+              </div>
+            )}
+            {completed && completed.status !== 'CANCELLED' && (
+              <div className="grid gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900" role="status">
+                <p className="flex items-center gap-2 font-extrabold"><CheckCircle2 aria-hidden="true" className="h-5 w-5" />{t.done} — {completed.total} {completed.currency}</p>
+                <p>{t.invoice}: <b dir="ltr">{completed.invoiceNo}</b> · {t.receipt}: <b dir="ltr">{completed.receiptNo}</b> · {methodLabel(completed.method, isArabic)}</p>
+                <button className={`${SECONDARY_BUTTON} justify-self-start`} onClick={() => setCompleted(null)} type="button">{t.newSale}</button>
+              </div>
+            )}
+
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-black text-slate-900">{t.cart}</h2>
+              {cart.length > 0 && <button className="text-sm font-bold text-slate-500 underline" disabled={Boolean(pendingSale)} onClick={() => setCart([])} type="button">{t.clear}</button>}
+            </div>
+
+            {cart.length === 0 ? <p className="text-sm text-slate-500">{t.cartEmpty}</p> : (
+              <ul className="divide-y divide-slate-100">
+                {totals.lines.map((line) => (
+                  <li className="grid gap-2 py-3" key={line.product.id}>
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-bold text-slate-900">{line.product.name}</span>
+                      <button aria-label={t.removeLine(line.product.name)} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setCart((lines) => lines.filter((item) => item.product.id !== line.product.id))} type="button"><Trash2 aria-hidden="true" className="h-4 w-4" /></button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1">
+                        <button aria-label={`${t.less}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setLineQuantity(line.product.id, addQuantity(line.quantity, -1))} type="button"><Minus aria-hidden="true" className="h-4 w-4" /></button>
+                        <label>
+                          <span className="sr-only">{`${t.quantity}: ${line.product.name}`}</span>
+                          <input
+                            aria-invalid={line.cents === null || line.cents <= 0n}
+                            className="form-control w-20! text-center"
+                            disabled={Boolean(pendingSale)}
+                            dir="ltr"
+                            inputMode="decimal"
+                            onChange={(event) => setLineQuantity(line.product.id, event.target.value.trim())}
+                            value={line.quantity}
+                          />
+                        </label>
+                        <button aria-label={`${t.more}: ${line.product.name}`} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setLineQuantity(line.product.id, QUANTITY.test(line.quantity) ? addQuantity(line.quantity, 1) : '1')} type="button"><Plus aria-hidden="true" className="h-4 w-4" /></button>
+                      </div>
+                      <span className="font-bold text-slate-900" dir="ltr">{line.cents !== null ? money(line.cents) : '—'}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            <section aria-label={t.customer} className="grid gap-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-700">{t.customer}</p>
+              {member ? (
+                <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
+                  <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" /><bdi>{member.memberNo} — {member.fullName}</bdi></span>
+                  <button aria-label={t.removeMember} className="icon-button" disabled={Boolean(pendingSale)} onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
+                </div>
+              ) : (
+                <>
+                  <p className="text-sm text-slate-600">{t.walkIn}</p>
+                  {can.members && (
+                    <form className="flex gap-2" onSubmit={(event) => void findMembers(event)} role="search">
+                      <label className="flex-1">
+                        <span className="sr-only">{t.findMember}</span>
+                        <input className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setMemberQuery(event.target.value)} placeholder={t.findMember} type="search" value={memberQuery} />
+                      </label>
+                      <button aria-label={t.searchButton} className={SECONDARY_BUTTON} disabled={Boolean(pendingSale)} type="submit"><Search aria-hidden="true" className="h-4 w-4" /></button>
+                    </form>
+                  )}
+                  {memberResults && (memberResults.length === 0 ? <p className="text-sm text-slate-500">{t.noMembers}</p> : (
+                    <ul className="grid gap-1">
+                      {memberResults.map((option) => (
+                        <li key={option.id}>
+                          <button className="w-full rounded-xl border border-slate-200 px-3 py-2 text-start text-sm hover:bg-slate-50" disabled={Boolean(pendingSale)} onClick={() => { setMember(option); setMemberResults(null); setMemberQuery(''); }} type="button">
+                            <bdi>{option.memberNo} — {option.fullName}</bdi> <span className="text-xs text-slate-500" dir="ltr">{option.phone}</span>
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+                </>
+              )}
+            </section>
+
+            {can.discount && (
+              <section aria-label={t.discount} className="grid gap-2 border-t border-slate-100 pt-4">
+                <p className="text-sm font-bold text-slate-700">{t.discount}</p>
+                <div className="grid grid-cols-[8rem_1fr] gap-2">
+                  <label>
+                    <span className="sr-only">{t.discount}</span>
+                    <select className="form-control" disabled={Boolean(pendingSale)} onChange={(event) => setDiscountType(event.target.value as DiscountType)} value={discountType}>
+                      <option value="AMOUNT">{t.amount}</option>
+                      <option value="PERCENT">{t.percent}</option>
+                    </select>
+                  </label>
+                  <label>
+                    <span className="sr-only">{discountType === 'AMOUNT' ? t.amount : t.percent}</span>
+                    <input aria-invalid={totals.discount === null} className="form-control" disabled={Boolean(pendingSale)} dir="ltr" inputMode="decimal" onChange={(event) => setDiscountValue(event.target.value)} placeholder="0" value={discountValue} />
+                  </label>
+                </div>
+                {totals.discount === null && cart.length > 0 && <p className="text-xs font-bold text-rose-700">{t.badDiscount}</p>}
+              </section>
+            )}
+
+            <section aria-label={t.payment} className="grid gap-2 border-t border-slate-100 pt-4">
+              <p className="text-sm font-bold text-slate-700">{t.payment}</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label={t.payment}>
+                {METHODS.map((value) => (
+                  <button
+                    aria-pressed={method === value}
+                    disabled={Boolean(pendingSale)}
+                    className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${method === value ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600'}`}
+                    key={value}
+                    onClick={() => setMethod(value)}
+                    type="button"
+                  >
+                    {methodLabel(value, isArabic)}
+                  </button>
+                ))}
+              </div>
+              {method === 'CASH' ? <p className="text-xs text-slate-500">{t.cashNote}</p> : (
+                <label className="grid gap-1 text-sm font-bold text-slate-700">{t.reference}
+                  <input className="form-control" disabled={Boolean(pendingSale)} maxLength={100} onChange={(event) => setReference(event.target.value)} value={reference} />
+                </label>
+              )}
+            </section>
+
+            <dl className="grid gap-1 border-t border-slate-100 pt-4 text-sm">
+              <div className="flex justify-between"><dt className="text-slate-500">{t.subtotal}</dt><dd dir="ltr">{money(totals.subtotal)}</dd></div>
+              {totals.discount !== null && totals.discount > 0n && (
+                <div className="flex justify-between"><dt className="text-slate-500">{t.discountLine}</dt><dd dir="ltr">-{money(totals.discount)}</dd></div>
+              )}
+              <div className="flex justify-between text-lg font-black text-slate-950"><dt>{t.total}</dt><dd dir="ltr">{money(totals.total > 0n ? totals.total : 0n)}</dd></div>
+            </dl>
+            {cart.length > 0 && !totals.valid && <p className="text-xs font-bold text-rose-700">{t.badQuantity}</p>}
+
+            <button className="primary-button min-h-12 justify-center text-base" disabled={busy || saleRecoveryBlocked || (!pendingSale && !ready)} onClick={() => void completeSale()} type="button">
+              {busy && <LoaderCircle aria-hidden="true" className="h-5 w-5 animate-spin" />}{pendingSale ? t.retrySale : t.complete}
+            </button>
+          </aside>
+        </div>
+      )}
+    </div>
+  );
+}

@@ -5,8 +5,10 @@ export interface InvoiceSummaryResponse {
   invoiceNo: string;
   branchId: string;
   branch: { id: string; code: string; name: string };
-  memberId: string;
-  member: { id: string; memberNo: number; fullName: string; phone: string };
+  // Null only for a walk-in point-of-sale invoice.
+  memberId: string | null;
+  member: { id: string; memberNo: number; fullName: string; phone: string } | null;
+  posSaleId: string | null;
   source: InvoiceSource;
   status: InvoiceStatus;
   issueDate: string;

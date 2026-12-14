@@ -13,7 +13,7 @@ import { FinanceService } from '../finance/finance.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CancelSaleDto, CreateHeldOrderDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
-import type { PosHeldOrderListResponse, PosHeldOrderResponse, PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
+import type { PosHeldOrderClaimResponse, PosHeldOrderListResponse, PosHeldOrderResponse, PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
 import { mergeItems, priceSale } from './pos.rules';
 
 type Tx = Prisma.TransactionClient;
@@ -41,6 +41,8 @@ type HeldOrderPayload = {
 };
 
 const MAX_HELD_ORDERS_PER_BRANCH = 20;
+const HELD_ORDER_CLAIM_MS = 2 * 60 * 1000;
+const HELD_ORDER_TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 
 
 // The point of sale owns pos_sales only. Money goes through FinanceService / InvoicesService (and so
@@ -331,11 +333,17 @@ export class PosService {
   }
 
 
-  // Held carts are branch-shared operational records. They never create a sale or touch finance/inventory.
+  // Held carts are branch-shared operational records. Claims are leases, not sales or reservations.
+  private async lockHeldOrder(tx: Tx, id: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-order:' + id}, 0))) AS "held_order_lock"`;
+  }
+
   async listHeldOrders(staff: StaffContext, branchId: string): Promise<PosHeldOrderListResponse> {
     assertBranch(staff, branchId);
+    const retentionCutoff = new Date(Date.now() - HELD_ORDER_TOMBSTONE_RETENTION_MS);
+    await this.prisma.posHeldOrder.deleteMany({ where: { branchId, consumedAt: { lt: retentionCutoff } } });
     const rows = await this.prisma.posHeldOrder.findMany({
-      where: { branchId },
+      where: { branchId, consumedAt: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: MAX_HELD_ORDERS_PER_BRANCH,
     });
@@ -352,7 +360,6 @@ export class PosService {
     if (items.some((item) => !item.quantity.greaterThan(0))) throw new BadRequestException('Every quantity must be greater than zero');
 
     const row = await this.prisma.$transaction(async (tx) => {
-      // Serialize creates in one branch so simultaneous devices cannot exceed the shared limit.
       await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-orders:' + dto.branchId}, 0))) AS "held_order_lock"`;
       const existing = await tx.posHeldOrder.findUnique({ where: { id: dto.id } });
       if (existing) {
@@ -363,7 +370,9 @@ export class PosService {
       }
       const branch = await tx.branch.findFirst({ where: { id: dto.branchId, isActive: true }, select: { id: true, currency: true } });
       if (!branch) throw new BadRequestException('Unknown or inactive branch');
-      const count = await tx.posHeldOrder.count({ where: { branchId: dto.branchId } });
+      const retentionCutoff = new Date(Date.now() - HELD_ORDER_TOMBSTONE_RETENTION_MS);
+      await tx.posHeldOrder.deleteMany({ where: { branchId: dto.branchId, consumedAt: { lt: retentionCutoff } } });
+      const count = await tx.posHeldOrder.count({ where: { branchId: dto.branchId, consumedAt: null } });
       if (count >= MAX_HELD_ORDERS_PER_BRANCH) throw new ConflictException('This branch has reached its held-order limit');
 
       const products = await tx.product.findMany({
@@ -379,8 +388,6 @@ export class PosService {
         return { productId: item.productId, name: product.name, quantity: formatQuantity(item.quantity) };
       });
 
-      // Validate the held cart with the same current-price and discount rules as an actual sale.
-      // A cart that cannot be sold must not be parked as if it were ready to resume.
       try {
         priceSale(
           items.map((item) => ({ ...item, unitPrice: (byId.get(item.productId) as { price: Prisma.Decimal }).price })),
@@ -417,11 +424,73 @@ export class PosService {
     return this.heldOrderResponse(row, names.get(row.heldById) ?? null);
   }
 
+  async claimHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken: string): Promise<PosHeldOrderClaimResponse> {
+    assertBranch(staff, branchId);
+    const row = await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const existing = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!existing) throw new NotFoundException('Held order not found');
+      if (existing.consumedAt) {
+        if (existing.claimToken === claimToken && existing.claimedById === staff.userId) return existing;
+        throw new ConflictException('This held order has already been consumed');
+      }
+      const now = new Date();
+      if (existing.claimToken === claimToken && existing.claimedById === staff.userId) {
+        return tx.posHeldOrder.update({
+          where: { id },
+          data: { claimExpiresAt: new Date(now.getTime() + HELD_ORDER_CLAIM_MS) },
+        });
+      }
+      const claimed = await tx.posHeldOrder.updateMany({
+        where: {
+          id, branchId, consumedAt: null,
+          OR: [{ claimToken: null }, { claimExpiresAt: { lte: now } }],
+        },
+        data: {
+          claimToken,
+          claimedById: staff.userId,
+          claimExpiresAt: new Date(now.getTime() + HELD_ORDER_CLAIM_MS),
+        },
+      });
+      if (claimed.count !== 1) throw new ConflictException('This held order is being resumed on another device');
+      return tx.posHeldOrder.findUniqueOrThrow({ where: { id } });
+    }, SALE_TX);
+    const names = await this.userNames([row.heldById]);
+    return {
+      ...this.heldOrderResponse(row, names.get(row.heldById) ?? null),
+      claimExpiresAt: row.claimExpiresAt?.toISOString() ?? new Date(Date.now() + HELD_ORDER_CLAIM_MS).toISOString(),
+    };
+  }
+
+  async confirmHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken: string): Promise<{ confirmed: true }> {
+    assertBranch(staff, branchId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!row) throw new NotFoundException('Held order not found');
+      if (row.consumedAt && row.claimToken === claimToken && row.claimedById === staff.userId) return;
+      if (row.consumedAt || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
+        throw new ConflictException('This held-order claim is no longer valid');
+      }
+      await tx.posHeldOrder.update({
+        where: { id },
+        data: { consumedAt: new Date() },
+      });
+    }, SALE_TX);
+    return { confirmed: true };
+  }
+
   async deleteHeldOrder(staff: StaffContext, id: string, branchId: string): Promise<void> {
     assertBranch(staff, branchId);
-    // DELETE is the claim: when two devices try to resume/delete the same order, exactly one can consume it.
-    const deleted = await this.prisma.posHeldOrder.deleteMany({ where: { id, branchId } });
-    if (deleted.count !== 1) throw new NotFoundException('Held order not found');
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!row || row.consumedAt) throw new NotFoundException('Held order not found');
+      if (row.claimToken && row.claimExpiresAt && row.claimExpiresAt > new Date()) {
+        throw new ConflictException('This held order is being resumed on another device');
+      }
+      await tx.posHeldOrder.delete({ where: { id } });
+    }, SALE_TX);
   }
 
   private heldOrderResponse(
@@ -442,7 +511,7 @@ export class PosService {
     };
   }
 
-  async list(staff: StaffContext, query: SaleListQueryDto): Promise<PosSalePageResponse> {
+    async list(staff: StaffContext, query: SaleListQueryDto): Promise<PosSalePageResponse> {
     assertBranch(staff, query.branchId);
     const branch = await this.prisma.branch.findUnique({ where: { id: query.branchId }, select: { timezone: true } });
     if (!branch) throw new NotFoundException('Branch not found');

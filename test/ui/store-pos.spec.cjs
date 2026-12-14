@@ -198,4 +198,11 @@ test('a held cart remains on the branch server across reload and is resumed from
   await held.getByRole('button', { name: 'استئناف' }).click();
   await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2500.00 SDG').first()).toBeVisible();
   expect(posts).toHaveLength(0);
+
+  // The consumed tombstone remains recoverable until the cashier sells or discards this cart.
+  await page.reload();
+  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('2500.00 SDG').first()).toBeVisible();
+  await page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByRole('button', { name: 'تفريغ السلة' }).click();
+  await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('السلة فارغة. اختر منتجًا لإضافته.')).toBeVisible();
+  expect(posts).toHaveLength(0);
 });

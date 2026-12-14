@@ -459,7 +459,7 @@ export class PosService {
       }
       const claimed = await tx.posHeldOrder.updateMany({
         where: {
-          id, branchId, consumedAt: null,
+          id, branchId, finalizedAt: null,
           OR: [{ claimToken: null }, { claimExpiresAt: { lte: now } }],
         },
         data: {

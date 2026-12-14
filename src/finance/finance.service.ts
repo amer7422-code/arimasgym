@@ -203,7 +203,7 @@ export class FinanceService {
         }
       }
       const session =
-        dto.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: branch.id, closedAt: null } }) : null;
+        dto.method === 'CASH' ? await this.lockOpenCashSession(tx, branch.id) : null;
       if (dto.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
 
       const paymentId = randomUUID();
@@ -302,7 +302,7 @@ export class FinanceService {
       reference?: string;
     },
   ): Promise<Payment> {
-    const session = input.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: input.branch.id, closedAt: null } }) : null;
+    const session = input.method === 'CASH' ? await this.lockOpenCashSession(tx, input.branch.id) : null;
     if (input.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
     const paymentId = randomUUID();
     const entryId = await this.ledger.post(tx, {
@@ -349,13 +349,17 @@ export class FinanceService {
   }
 
   // Cancelling a sale: after its credit note released the allocation, the whole payment goes back the same way.
-  async refundPosPayment(tx: Prisma.TransactionClient, staff: StaffContext, input: { paymentId: string; reason: string }): Promise<Payment> {
+  async refundPosPayment(
+    tx: Prisma.TransactionClient,
+    staff: StaffContext,
+    input: { paymentId: string; reason: string; reference?: string },
+  ): Promise<Payment> {
     await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${input.paymentId}::uuid FOR UPDATE`;
     const original = await tx.payment.findUniqueOrThrow({ where: { id: input.paymentId }, include: { branch: true } });
     if (original.kind !== 'PAYMENT' || !original.posSaleId) throw new ConflictException('Not a point-of-sale payment');
     const refundable = await this.refundable(tx, original);
     if (!refundable.equals(original.amount)) throw new ConflictException('The sale payment is not fully refundable');
-    return this.postRefund(tx, staff, original, refundable, input.reason);
+    return this.postRefund(tx, staff, original, refundable, input.reason, input.reference);
   }
 
   private async refundable(tx: Prisma.TransactionClient, original: Payment): Promise<Prisma.Decimal> {
@@ -366,6 +370,18 @@ export class FinanceService {
     return original.amount.minus(already._sum.amount ?? ZERO).minus(allocated._sum.amount ?? ZERO);
   }
 
+  // The branch's open cash session, locked FOR SHARE for the rest of the transaction. closeSession locks the
+  // session FOR UPDATE before it totals the drawer, so the two never interleave:
+  // - if a close is in progress, this waits for it and then finds no open session (READ COMMITTED re-checks
+  //   closed_at on the committed row), so the cash is refused instead of landing in a closed drawer;
+  // - if this comes first, the close waits for this transaction and then counts its cash.
+  // FOR SHARE lets cash payments in the same branch run side by side.
+  private async lockOpenCashSession(tx: Prisma.TransactionClient, branchId: string): Promise<{ id: string } | null> {
+    const rows = await tx.$queryRaw<{ id: string }[]>`
+      SELECT "id" FROM "cash_sessions" WHERE "branch_id" = ${branchId}::uuid AND "closed_at" IS NULL FOR SHARE`;
+    return rows[0] ?? null;
+  }
+
   // The one refund writer: Dr receivables (the payment's member, or none for a walk-in sale), Cr the original method.
   private async postRefund(
     tx: Prisma.TransactionClient,
@@ -373,9 +389,10 @@ export class FinanceService {
     original: Payment & { branch: { code: string } },
     amount: Prisma.Decimal,
     reason: string,
+    reference?: string,
   ): Promise<Payment> {
     const session =
-      original.method === 'CASH' ? await tx.cashSession.findFirst({ where: { branchId: original.branchId, closedAt: null } }) : null;
+      original.method === 'CASH' ? await this.lockOpenCashSession(tx, original.branchId) : null;
     if (original.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before refunding cash');
 
     const refundId = randomUUID();
@@ -406,6 +423,7 @@ export class FinanceService {
         amount,
         currency: original.currency,
         method: original.method,
+        reference,
         note: reason,
         receivedById: staff.userId,
       },

@@ -14672,7 +14672,9 @@
           }
         ],
         "x-branch-scope": "The branch must be in caller scope; products must belong to that branch. This operation stores a cart only and creates no sale, finance or inventory records."
-      },
+      }
+    },
+    "/pos/held-orders/{id}": {
       "delete": {
         "operationId": "delete_pos_held_order",
         "summary": "Delete or consume a held order in its branch",

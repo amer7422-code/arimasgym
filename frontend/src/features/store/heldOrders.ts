@@ -88,7 +88,7 @@ export function clearPendingHold(branchId: string, cashierId: string): void {
 export function sameHoldContent(a: Omit<HoldRequest, 'id'>, b: Omit<HoldRequest, 'id'>): boolean {
   const key = (r: Omit<HoldRequest, 'id'>) => JSON.stringify([
     r.branchId,
-    [...r.lines].map((line) => [line.productId, line.quantity]).sort((x, y) => x[0].localeCompare(y[0])),
+    [...r.lines].map((line): [string, string] => [line.productId, line.quantity]).sort((x, y) => x[0].localeCompare(y[0])),
     r.memberId ?? null,
     r.discount ? [r.discount.type, r.discount.value] : null,
     r.method,

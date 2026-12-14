@@ -279,6 +279,7 @@ model User {
   updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
   heldPosOrders                               PosHeldOrder[]
+  claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
@@ -1229,15 +1230,21 @@ model PosSaleAttemptVoid {
 // A branch-shared parked cart. It is operational data only: no sale, invoice, payment,
 // ledger entry, stock movement or stock reservation is created until a cashier completes a sale.
 model PosHeldOrder {
-  id        String   @id @default(uuid()) @db.Uuid
-  branchId  String   @map("branch_id") @db.Uuid
-  heldById  String   @map("held_by_id") @db.Uuid
-  payload   Json     @db.JsonB
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String    @id @default(uuid()) @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  heldById       String    @map("held_by_id") @db.Uuid
+  payload        Json      @db.JsonB
+  claimToken     String?   @map("claim_token") @db.Uuid
+  claimedById    String?   @map("claimed_by_id") @db.Uuid
+  claimExpiresAt DateTime? @map("claim_expires_at") @db.Timestamptz(6)
+  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(6)
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  heldBy User @relation(fields: [heldById], references: [id], onDelete: Restrict)
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
+  claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
 
-  @@index([branchId, createdAt])
+  @@index([branchId, consumedAt, createdAt])
+  @@index([claimExpiresAt])
   @@map("pos_held_orders")
 }

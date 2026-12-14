@@ -17,6 +17,12 @@
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
+| `product.read` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `product.create` | ✓ | ✓ | — | — | — | — |
+| `product.update` | ✓ | ✓ | — | — | — | — |
+| `product.delete` | ✓ | ✓ | — | — | — | — |
+| `category.manage` | ✓ | ✓ | — | — | — | — |
+| `unit.manage` | ✓ | — | — | — | — | — |
 | `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.cancel` | ✓ | ✓ | — | — | — | — |
@@ -63,6 +69,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /members/:id/statement` | `member.finance.read` |
 | `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
 | All `/membership-policies/*` operations, including capability settings and version history | `membership.policy.manage` (OWNER only) + branch scope for branch-specific settings |
+| `GET /catalog/units`, `GET /catalog/categories`, `GET /catalog/products`, `GET /catalog/products/:id`, `GET /catalog/products/:id/images/:imageId` | `product.read` + branch scope of the branch or record |
+| `POST/PATCH /catalog/units` | `unit.manage` (OWNER only); system units cannot change |
+| `POST /catalog/categories`, `PATCH /catalog/categories/:id`, `POST /catalog/categories/:id/archive` | `category.manage` + branch scope |
+| `POST /catalog/products` | `product.create` + branch scope |
+| `PATCH /catalog/products/:id`, barcode add/retire, image add/reorder/remove | `product.update` + branch scope |
+| `POST /catalog/products/:id/archive`, `POST /catalog/products/:id/restore` | `product.delete` + branch scope |
 | All `/leads/*` operations except conversion | `lead.manage` |
 | `POST /leads/:id/convert` | `lead.manage` and `member.write` |
 | All `/cash-sessions/*` operations | `cash.session` |

@@ -3,6 +3,7 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { AuthController } from './auth.controller';
+import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from './decorators';
 import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scopedBranchIds } from './staff-scope';
 import { HealthController } from '../health/health.controller';
@@ -22,6 +23,7 @@ const CONTROLLERS = [
   PlansController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
+  CatalogUnitsController, CatalogCategoriesController, CatalogProductsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -53,6 +55,25 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'StaffController.setAssignments': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.disable': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.enable': { kind: 'permission', permissions: ['staff.manage'] },
+  'CatalogUnitsController.list': { kind: 'permission', permissions: ['product.read'] },
+  'CatalogUnitsController.create': { kind: 'permission', permissions: ['unit.manage'] },
+  'CatalogUnitsController.update': { kind: 'permission', permissions: ['unit.manage'] },
+  'CatalogCategoriesController.list': { kind: 'permission', permissions: ['product.read'] },
+  'CatalogCategoriesController.create': { kind: 'permission', permissions: ['category.manage'] },
+  'CatalogCategoriesController.update': { kind: 'permission', permissions: ['category.manage'] },
+  'CatalogCategoriesController.archive': { kind: 'permission', permissions: ['category.manage'] },
+  'CatalogProductsController.list': { kind: 'permission', permissions: ['product.read'] },
+  'CatalogProductsController.get': { kind: 'permission', permissions: ['product.read'] },
+  'CatalogProductsController.create': { kind: 'permission', permissions: ['product.create'] },
+  'CatalogProductsController.update': { kind: 'permission', permissions: ['product.update'] },
+  'CatalogProductsController.archive': { kind: 'permission', permissions: ['product.delete'] },
+  'CatalogProductsController.restore': { kind: 'permission', permissions: ['product.delete'] },
+  'CatalogProductsController.addBarcode': { kind: 'permission', permissions: ['product.update'] },
+  'CatalogProductsController.retireBarcode': { kind: 'permission', permissions: ['product.update'] },
+  'CatalogProductsController.addImage': { kind: 'permission', permissions: ['product.update'] },
+  'CatalogProductsController.reorderImages': { kind: 'permission', permissions: ['product.update'] },
+  'CatalogProductsController.getImage': { kind: 'permission', permissions: ['product.read'] },
+  'CatalogProductsController.removeImage': { kind: 'permission', permissions: ['product.update'] },
   'PlansController.list': { kind: 'staff' },
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
@@ -120,14 +141,15 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
+    'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage',
   ],
   RECEPTIONIST: [
     'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
-    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record',
+    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',
-    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read',
+    'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read',
   ],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],

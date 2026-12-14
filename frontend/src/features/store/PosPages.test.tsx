@@ -112,6 +112,23 @@ describe('point-of-sale page', () => {
     expect(view.textContent).toContain('السلة فارغة');
   });
 
+  it('shows categories as horizontal buttons that filter the products at once', async () => {
+    ['pos.sell', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
+    const drinks = { id: 'c1', branchId: 'b1', parentId: null, name: 'مشروبات', description: null, sortOrder: 0, status: 'ACTIVE', productCount: 1 };
+    const fallback = mocks.apiRequest.getMockImplementation();
+    mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string }) =>
+      (path.startsWith('/catalog/categories?') ? [drinks] : fallback?.(path, init)));
+    const view = await render(<PosPage isArabic />);
+    const group = view.querySelector('[role="group"][aria-label="الفئات"]') as HTMLElement;
+    expect(Array.from(group.querySelectorAll('button')).map((button) => button.textContent)).toEqual(['الكل', 'مشروبات']);
+    expect(buttonNamed(group, 'الكل')?.getAttribute('aria-pressed')).toBe('true');
+    expect(view.querySelector('select')).toBeNull();
+    await act(async () => { buttonNamed(group, 'مشروبات')?.click(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/catalog/products?') && String(path).includes('categoryId=c1'))).toBe(true);
+    expect(buttonNamed(group, 'مشروبات')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('adds a scanned barcode straight to the cart and offers the discount with pos.discount', async () => {
     ['pos.sell', 'pos.discount', 'product.read'].forEach((permission) => mocks.permissions.add(permission));
     const view = await render(<PosPage isArabic />);

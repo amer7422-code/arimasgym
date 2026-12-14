@@ -21,6 +21,20 @@ Pushing (CI), merging and the production migration each still need the owner's a
 | Revenue account | New ledger account `4100 Store sales revenue`, separate from `4000 Membership revenue`. |
 | Cancellation | Whole sale only, by `pos.cancel`: credit note, refund by the same method, stock returned, reason required. |
 | Discount | Whole-sale amount or percentage, by `pos.discount` only, and it cannot cover the whole sale. |
+| Cash drawer | A cash sale and a cash refund need an open cash session in the branch, the same rule `main` already applies to every cash subscription payment and refund. Making the drawer optional (APP-007 decision 17) is built later with the drawer feature, for all cash at once. |
+| Channel | Every sale records its sales channel. Only `IN_BRANCH` exists now; the online store and staff orders (decision 1) add their own values later. |
+
+## Alignment with the recorded APP-007 decisions (Draft PR #178)
+
+| Decision | This phase |
+|---|---|
+| 1. Channels: branch, online store, staff orders | `pos_sales.channel`, `IN_BRANCH` only. The model does not block the other two. |
+| 2. Branch pricing; no membership pricing | The sale uses the branch product's price, the same for a member and a walk-in. |
+| 10. No negative stock on any channel, no bypass | Conditional update plus database CHECK. Concurrent last-unit sales are tested. |
+| 17. Cash drawer optional and owner-configurable | Not built yet; today's rule (open session for cash) applies, as above. |
+| 18. Configurable returns | Only whole-sale cancellation in this phase (owner decision). Partial returns and return policy come later. |
+| 19. Discount combination rules | One whole-sale discount only. Promotions come later. |
+| 22. POS UX: categories as horizontal buttons, product cards with images, visible cart | Implemented in «نقطة البيع». |
 
 ## Defaults
 
@@ -82,7 +96,7 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
 - `pos_sales` table.
 - `pos_sale_id` on `invoices` (unique), `payments` and `stock_movements`.
 - `product_id` on `invoice_lines`.
-- Enum values `InvoiceSource.POS_SALE` and `StockMovementReason.SALE`/`SALE_CANCELLED`, and new enums `PosSaleStatus` and `PosDiscountType`.
+- Enum values `InvoiceSource.POS_SALE` and `StockMovementReason.SALE`/`SALE_CANCELLED`, and new enums `PosSaleStatus`, `PosDiscountType` and `SalesChannel`.
 - Ledger account `4100`.
 
 **One relaxation:** `invoices.member_id` and `payments.member_id` become nullable. The CHECKs `invoices_member_or_pos_sale_chk` and `payments_member_or_pos_sale_chk` allow a null member only on point-of-sale money.
@@ -92,14 +106,14 @@ Member payments never pick a point-of-sale invoice in automatic allocation. The 
 - `stock_movements_pos_sale_reason_chk`: exactly SALE and SALE_CANCELLED movements have a sale.
 - Discount range and cancellation-field consistency CHECKs on `pos_sales`.
 - Triggers:
-  - `pos_sales_identity_fixed`: branch, member, cashier, time and discount never change, and a cancelled sale never changes again.
+  - `pos_sales_identity_fixed`: branch, member, cashier, time, discount and channel never change, and a cancelled sale never changes again.
   - `pos_sales_no_delete` (`forbid_change()`).
   - `invoices_pos_sale_matches`, `payments_pos_sale_matches`, `stock_movements_pos_sale_matches`: these carry the sale's branch, and money also carries the sale's member.
 
   The sale's branch and member are fixed, so these checks cannot race a change.
 
 **Rollback before any sale exists:**
-1. Drop the triggers and functions, the CHECKs, the new columns, `pos_sales` and the two new enums.
+1. Drop the triggers and functions, the CHECKs, the new columns, `pos_sales` and the three new enums.
 2. Delete account `4100`.
 3. Restore `NOT NULL` on the two member columns.
 

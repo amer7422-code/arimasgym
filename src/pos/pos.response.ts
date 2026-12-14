@@ -1,4 +1,4 @@
-import type { PaymentMethod, PosSaleStatus } from '@prisma/client';
+import type { PaymentMethod, PosSaleStatus, SalesChannel } from '@prisma/client';
 
 export interface PosSaleLineResponse {
   productId: string | null;
@@ -12,6 +12,8 @@ export interface PosSaleLineResponse {
 export interface PosSaleSummaryResponse {
   id: string;
   branchId: string;
+  // IN_BRANCH today; the online store and staff orders are approved channels for later phases.
+  channel: SalesChannel;
   status: PosSaleStatus;
   invoiceNo: string;
   receiptNo: string;

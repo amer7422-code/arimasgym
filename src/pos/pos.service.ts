@@ -88,6 +88,7 @@ export class PosService {
         data: {
           id,
           branchId: branch.id,
+          channel: 'IN_BRANCH',
           memberId: member?.id ?? null,
           discountType: dto.discount?.type ?? null,
           discountValue: dto.discount ? toMoney(dto.discount.value) : null,
@@ -253,6 +254,7 @@ export class PosService {
     return {
       id: row.id,
       branchId: row.branchId,
+      channel: row.channel,
       status: row.status,
       invoiceNo: row.invoice?.invoiceNo ?? '',
       receiptNo: payment?.receiptNo ?? '',

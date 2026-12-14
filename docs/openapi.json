@@ -20821,6 +20821,7 @@
         "required": [
           "id",
           "branchId",
+          "channel",
           "status",
           "invoiceNo",
           "receiptNo",
@@ -20840,6 +20841,9 @@
           "branchId": {
             "type": "string",
             "format": "uuid"
+          },
+          "channel": {
+            "$ref": "#/components/schemas/SalesChannel"
           },
           "status": {
             "$ref": "#/components/schemas/PosSaleStatus"
@@ -21147,6 +21151,13 @@
             "type": "integer"
           }
         }
+      },
+      "SalesChannel": {
+        "type": "string",
+        "enum": [
+          "IN_BRANCH"
+        ],
+        "description": "Owner-approved channels are branch sales, the online store and staff orders; only IN_BRANCH exists today."
       }
     }
   }

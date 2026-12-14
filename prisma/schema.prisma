@@ -1162,6 +1162,12 @@ enum PosSaleStatus {
   CANCELLED
 }
 
+// Owner-approved sales channels (APP-007 decision 1): branch sales, the online store and staff orders
+// for members. Only IN_BRANCH is sold today; the others are added with their own phase.
+enum SalesChannel {
+  IN_BRANCH
+}
+
 enum PosDiscountType {
   AMOUNT
   PERCENT
@@ -1174,6 +1180,7 @@ model PosSale {
   id            String           @id @default(uuid()) @db.Uuid
   branchId      String           @map("branch_id") @db.Uuid
   memberId      String?          @map("member_id") @db.Uuid
+  channel       SalesChannel     @default(IN_BRANCH)
   status        PosSaleStatus    @default(COMPLETED)
   discountType  PosDiscountType? @map("discount_type")
   discountValue Decimal?         @map("discount_value") @db.Decimal(12, 2)

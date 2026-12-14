@@ -73,7 +73,7 @@ describe('point of sale (e2e)', () => {
     }).expect(201);
     ids.walkIn = res.body.id;
     expect(res.body).toMatchObject({
-      status: 'COMPLETED', member: null, method: 'CASH', subtotal: '15000.00', discountTotal: '0.00', total: '15000.00', itemCount: 2,
+      channel: 'IN_BRANCH', status: 'COMPLETED', member: null, method: 'CASH', subtotal: '15000.00', discountTotal: '0.00', total: '15000.00', itemCount: 2,
       discount: null, cancellation: null,
     });
     expect(res.body.invoiceNo).toMatch(/^INV-POSA-/);

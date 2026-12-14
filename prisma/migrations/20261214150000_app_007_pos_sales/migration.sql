@@ -5,6 +5,9 @@ CREATE TYPE "PosSaleStatus" AS ENUM ('COMPLETED', 'CANCELLED');
 -- CreateEnum
 CREATE TYPE "PosDiscountType" AS ENUM ('AMOUNT', 'PERCENT');
 
+-- CreateEnum
+CREATE TYPE "SalesChannel" AS ENUM ('IN_BRANCH');
+
 -- AlterEnum
 ALTER TYPE "InvoiceSource" ADD VALUE 'POS_SALE';
 
@@ -38,6 +41,7 @@ CREATE TABLE "pos_sales" (
     "id" UUID NOT NULL,
     "branch_id" UUID NOT NULL,
     "member_id" UUID,
+    "channel" "SalesChannel" NOT NULL DEFAULT 'IN_BRANCH',
     "status" "PosSaleStatus" NOT NULL DEFAULT 'COMPLETED',
     "discount_type" "PosDiscountType",
     "discount_value" DECIMAL(12,2),
@@ -111,7 +115,7 @@ ALTER TABLE "pos_sales" ADD CONSTRAINT "pos_sales_cancel_fields_chk" CHECK (
   AND ("cancelled_at" IS NULL) = ("cancel_reason" IS NULL)
 );
 
--- A sale's branch, member, cashier and time never change; only its cancellation is recorded later.
+-- A sale's branch, member, cashier, time, discount and channel never change; only its cancellation is recorded later.
 CREATE FUNCTION pos_sale_identity_fixed() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW."branch_id" IS DISTINCT FROM OLD."branch_id"
@@ -119,7 +123,8 @@ BEGIN
      OR NEW."cashier_id" IS DISTINCT FROM OLD."cashier_id"
      OR NEW."created_at" IS DISTINCT FROM OLD."created_at"
      OR NEW."discount_type" IS DISTINCT FROM OLD."discount_type"
-     OR NEW."discount_value" IS DISTINCT FROM OLD."discount_value" THEN
+     OR NEW."discount_value" IS DISTINCT FROM OLD."discount_value"
+     OR NEW."channel" IS DISTINCT FROM OLD."channel" THEN
     RAISE EXCEPTION 'a point-of-sale sale cannot be re-assigned' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD."status" = 'CANCELLED' THEN

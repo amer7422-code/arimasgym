@@ -72,7 +72,8 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
     orders: isArabic ? 'الطلبات' : 'Orders',
     search: isArabic ? 'ابحث بالاسم أو الكود أو امسح الباركود' : 'Search by name or code, or scan a barcode',
     searchButton: isArabic ? 'بحث' : 'Search',
-    allCategories: isArabic ? 'كل الفئات' : 'All categories',
+    allCategories: isArabic ? 'الكل' : 'All',
+    categories: isArabic ? 'الفئات' : 'Categories',
     loading: isArabic ? 'جارٍ تحميل المنتجات…' : 'Loading products…',
     empty: isArabic ? 'لا توجد منتجات معروضة في نقطة البيع.' : 'No products are shown at the point of sale.',
     emptySearch: isArabic ? 'لا توجد منتجات مطابقة.' : 'No matching products.',
@@ -245,21 +246,32 @@ export default function PosPage({ isArabic, onOpenOrders }: Props) {
       {!branchId ? <EmptyState>{t.noBranch}</EmptyState> : (
         <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_26rem]">
           <div className="flex min-w-0 flex-col gap-4">
-            <form className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-[1fr_14rem_auto]" onSubmit={submitSearch} role="search">
-              <label className="relative">
-                <span className="sr-only">{t.search}</span>
-                <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                <input autoFocus className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
-              </label>
-              <label>
-                <span className="sr-only">{t.allCategories}</span>
-                <select className="form-control" onChange={(event) => setCategoryId(event.target.value)} value={categoryId}>
-                  <option value="">{t.allCategories}</option>
-                  {categoryTree(categories).map(({ category, depth }) => <option key={category.id} value={category.id}>{`${'— '.repeat(depth)}${category.name}`}</option>)}
-                </select>
-              </label>
-              <button className="primary-button" type="submit">{t.searchButton}</button>
-            </form>
+            <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4">
+              <form className="grid gap-3 md:grid-cols-[1fr_auto]" onSubmit={submitSearch} role="search">
+                <label className="relative">
+                  <span className="sr-only">{t.search}</span>
+                  <Search aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                  <input autoFocus className="form-control ps-11!" onChange={(event) => setSearch(event.target.value)} placeholder={t.search} type="search" value={search} />
+                </label>
+                <button className="primary-button" type="submit">{t.searchButton}</button>
+              </form>
+              {/* Owner-approved POS direction (APP-007 decision 22): categories as horizontal buttons; choosing one shows its products at once. */}
+              {categories.length > 0 && (
+                <div aria-label={t.categories} className="flex gap-2 overflow-x-auto pb-1" role="group">
+                  {[{ id: '', name: t.allCategories }, ...categoryTree(categories).map(({ category }) => category)].map((category) => (
+                    <button
+                      aria-pressed={categoryId === category.id}
+                      className={`min-h-10 shrink-0 rounded-full border px-4 text-sm font-bold ${categoryId === category.id ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400'}`}
+                      key={category.id || 'all'}
+                      onClick={() => setCategoryId(category.id)}
+                      type="button"
+                    >
+                      {category.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             {error && <InlineAlert message={error} />}
 

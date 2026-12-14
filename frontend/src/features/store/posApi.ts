@@ -7,6 +7,8 @@ export type DiscountType = 'AMOUNT' | 'PERCENT';
 export type SaleSummary = {
   id: string;
   branchId: string;
+  // IN_BRANCH today; online store and staff orders come later.
+  channel: 'IN_BRANCH';
   status: SaleStatus;
   invoiceNo: string;
   receiptNo: string;

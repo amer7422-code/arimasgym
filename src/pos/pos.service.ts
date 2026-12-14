@@ -40,6 +40,27 @@ type HeldOrderPayload = {
   reference: string;
 };
 
+// The parts of a hold request that define the cart, in a stable form, so a retry can be told apart
+// from a different cart sent with the same id. Line order and display names do not matter.
+function holdSignature(lines: { productId: string; quantity: string }[], memberId: string | null, discount: { type: string; value: string } | null, method: string, reference: string): string {
+  const sorted = [...lines].map((line) => [line.productId, line.quantity]).sort((a, b) => a[0].localeCompare(b[0]));
+  return JSON.stringify([sorted, memberId, discount ? [discount.type, discount.value] : null, method, method === 'CASH' ? '' : reference]);
+}
+
+function heldOrderSignature(payload: HeldOrderPayload): string {
+  return holdSignature(payload.lines, payload.member?.id ?? null, payload.discount, payload.method, payload.reference);
+}
+
+function requestSignature(items: { productId: string; quantity: Prisma.Decimal }[], dto: CreateHeldOrderDto): string {
+  return holdSignature(
+    items.map((item) => ({ productId: item.productId, quantity: formatQuantity(item.quantity) })),
+    dto.memberId ?? null,
+    dto.discount ? { type: dto.discount.type, value: fmt(toMoney(dto.discount.value)) } : null,
+    dto.method,
+    dto.reference ?? '',
+  );
+}
+
 const MAX_HELD_ORDERS_PER_BRANCH = 20;
 const HELD_ORDER_CLAIM_MS = 2 * 60 * 1000;
 const HELD_ORDER_TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -372,7 +393,7 @@ export class PosService {
       orderBy: [{ consumedAt: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
     });
     const names = await this.userNames(rows.map((row) => row.heldById));
-    return { orders: rows.map((row) => this.heldOrderResponse(row, names.get(row.heldById) ?? null)) };
+    return { orders: rows.map((row) => this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null)) };
   }
 
   async createHeldOrder(staff: StaffContext, dto: CreateHeldOrderDto): Promise<PosHeldOrderResponse> {
@@ -389,6 +410,11 @@ export class PosService {
       if (existing) {
         if (existing.branchId !== dto.branchId || existing.heldById !== staff.userId) {
           throw new ConflictException('This held-order id is already in use');
+        }
+        // A retry after a lost response resends the same id and content and gets the saved order back.
+        // The same id with different content is a different request, not a retry.
+        if (heldOrderSignature(existing.payload as unknown as HeldOrderPayload) !== requestSignature(items, dto)) {
+          throw new ConflictException('This held-order id was already used for a different cart');
         }
         return existing;
       }
@@ -445,7 +471,7 @@ export class PosService {
       });
     }, SALE_TX);
     const names = await this.userNames([row.heldById]);
-    return this.heldOrderResponse(row, names.get(row.heldById) ?? null);
+    return this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null);
   }
 
   async claimHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken: string): Promise<PosHeldOrderClaimResponse> {
@@ -478,7 +504,7 @@ export class PosService {
     }, SALE_TX);
     const names = await this.userNames([row.heldById]);
     return {
-      ...this.heldOrderResponse(row, names.get(row.heldById) ?? null),
+      ...this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null),
       claimExpiresAt: row.claimExpiresAt?.toISOString() ?? new Date(Date.now() + HELD_ORDER_CLAIM_MS).toISOString(),
     };
   }
@@ -530,11 +556,20 @@ export class PosService {
     }, SALE_TX);
   }
 
+  // A held order may name a member. Their number and name are shown only to a caller who holds
+  // member.read in the order's branch; anyone else sees that a member is attached, not who.
   private heldOrderResponse(
+    staff: StaffContext,
     row: { id: string; branchId: string; heldById: string; createdAt: Date; consumedAt: Date | null; finalizedAt: Date | null; payload: Prisma.JsonValue },
     heldByName: string | null,
   ): PosHeldOrderResponse {
     const payload = row.payload as unknown as HeldOrderPayload;
+    const canReadMembers = hasPermission(staff, 'member.read', row.branchId);
+    const member: PosHeldOrderResponse['member'] = payload.member
+      ? canReadMembers
+        ? { id: payload.member.id, memberNo: payload.member.memberNo, fullName: payload.member.fullName, hidden: false }
+        : { id: payload.member.id, memberNo: null, fullName: null, hidden: true }
+      : null;
     return {
       id: row.id,
       recoveryAvailable: Boolean(row.consumedAt && !row.finalizedAt),
@@ -542,7 +577,7 @@ export class PosService {
       heldAt: row.createdAt.toISOString(),
       heldBy: { id: row.heldById, name: heldByName },
       lines: payload.lines,
-      member: payload.member,
+      member,
       discount: payload.discount,
       method: payload.method,
       reference: payload.reference,

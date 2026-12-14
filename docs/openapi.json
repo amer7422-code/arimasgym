@@ -21551,8 +21551,16 @@
             "type": "string",
             "format": "uuid"
           },
-          "heldOrderId": { "type": "string", "format": "uuid", "description": "Required with heldOrderClaimToken when completing a recovered held cart." },
-          "heldOrderClaimToken": { "type": "string", "format": "uuid", "description": "Claim token proving ownership of the recovered cart." },
+          "heldOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required with heldOrderClaimToken when completing a recovered held cart."
+          },
+          "heldOrderClaimToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Claim token proving ownership of the recovered cart."
+          },
           "memberId": {
             "type": "string",
             "format": "uuid",
@@ -22110,7 +22118,10 @@
             "type": "string",
             "format": "uuid"
           },
-          "recoveryAvailable": { "type": "boolean", "description": "True for a confirmed cart that remains recoverable across authorized devices until sold or discarded." },
+          "recoveryAvailable": {
+            "type": "boolean",
+            "description": "True for a confirmed cart that remains recoverable across authorized devices until sold or discarded."
+          },
           "branchId": {
             "type": "string",
             "format": "uuid"
@@ -22172,10 +22183,12 @@
               {
                 "type": "object",
                 "additionalProperties": false,
+                "description": "When hidden is true the caller lacks member.read in this branch, and memberNo and fullName are null.",
                 "required": [
                   "id",
                   "memberNo",
-                  "fullName"
+                  "fullName",
+                  "hidden"
                 ],
                 "properties": {
                   "id": {
@@ -22183,10 +22196,19 @@
                     "format": "uuid"
                   },
                   "memberNo": {
-                    "type": "integer"
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   },
                   "fullName": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
                   }
                 }
               },
@@ -22351,10 +22373,12 @@
               {
                 "type": "object",
                 "additionalProperties": false,
+                "description": "When hidden is true the caller lacks member.read in this branch, and memberNo and fullName are null.",
                 "required": [
                   "id",
                   "memberNo",
-                  "fullName"
+                  "fullName",
+                  "hidden"
                 ],
                 "properties": {
                   "id": {
@@ -22362,10 +22386,19 @@
                     "format": "uuid"
                   },
                   "memberNo": {
-                    "type": "integer"
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
                   },
                   "fullName": {
-                    "type": "string"
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
                   }
                 }
               },

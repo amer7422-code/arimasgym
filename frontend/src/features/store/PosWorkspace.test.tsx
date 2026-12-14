@@ -43,7 +43,7 @@ let productFailure: Error | null = null;
 type MockHeldOrder = {
   id: string; recoveryAvailable?: boolean; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number; fullName: string } | null;
+  member: { id: string; memberNo: number | null; fullName: string | null; hidden: boolean } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference: string;
 };
@@ -58,6 +58,10 @@ let heldClaims = new Map<string, string>();
 let consumedClaims = new Map<string, string>();
 let heldConfirmFailure = false;
 let heldLoadFailure = false;
+// Number of hold requests whose response is lost after the server has saved the order.
+let holdResponsesLost = 0;
+let holdRefusal: Error | null = null;
+const holdPosts = () => mocks.apiRequest.mock.calls.filter(([path, init]) => path === '/pos/held-orders' && init?.method === 'POST').map(([, init]) => init.body as MockHeldOrderInput);
 
 async function render(node: React.ReactNode) {
   container = document.createElement('div');
@@ -85,6 +89,8 @@ beforeEach(() => {
   consumedClaims = new Map();
   heldConfirmFailure = false;
   heldLoadFailure = false;
+  holdResponsesLost = 0;
+  holdRefusal = null;
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Partial<MockHeldOrderInput> & { claimToken?: string } }) => {
     if (path.startsWith('/catalog/products?')) return { items: [water, towel], total: 2, page: 1, pageSize: 50 };
@@ -95,6 +101,15 @@ beforeEach(() => {
     if (path === '/pos/held-orders' && options?.method === 'POST') {
       const body = options.body;
       if (!body?.id || !body.branchId || !body.lines || !body.method) throw new Error('missing held-order request body');
+      if (holdRefusal) throw holdRefusal;
+      // Like the server: the same id returns the order already saved, never a second one.
+      const saved = heldOrderRecords.get(body.id);
+      if (saved) {
+        if (JSON.stringify(saved.lines.map((line) => [line.productId, line.quantity])) !== JSON.stringify(body.lines.map((line) => [line.productId, line.quantity]))) {
+          throw new ApiError('This held-order id was already used for a different cart', 409);
+        }
+        return saved;
+      }
       const order: MockHeldOrder = {
         id: body.id, branchId: body.branchId, heldAt: '2026-12-14T10:00:00.000Z',
         heldBy: { id: 'u1', name: 'كاشير أول' },
@@ -103,6 +118,7 @@ beforeEach(() => {
       };
       heldOrders = [order, ...heldOrders];
       heldOrderRecords.set(order.id, order);
+      if (holdResponsesLost > 0) { holdResponsesLost -= 1; throw new TypeError('Failed to fetch'); }
       return order;
     }
     const claimHeld = /^\/pos\/held-orders\/([^/?]+)\/claim$/.exec(path);
@@ -217,6 +233,72 @@ describe('held orders', () => {
     expect(view.textContent).toContain('6000.00 SDG');
     expect(heldOrders).toHaveLength(1);
     expect(mocks.apiRequest.mock.calls.some(([path]) => String(path).startsWith('/pos/sales'))).toBe(false);
+  });
+
+  it('resends the same hold after the response is lost, so the server keeps one order', async () => {
+    holdResponsesLost = 1;
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(view, 'تعليق الطلب')?.click(); });
+    // The server saved it, but the answer never arrived: the cart stays and the request is kept.
+    expect(heldOrders).toHaveLength(1);
+    expect(view.textContent).toContain('لم يصل رد الخادم');
+    expect(view.textContent).not.toContain('السلة فارغة');
+    const pending = JSON.parse(localStorage.getItem('arimas.pos.pending-hold:b1:u1') ?? 'null');
+    expect(pending?.request.id).toBe(holdPosts()[0]?.id);
+
+    await act(async () => { buttonNamed(view, 'تعليق الطلب')?.click(); });
+    const posts = holdPosts();
+    expect(posts).toHaveLength(2);
+    expect(posts[1]).toEqual(posts[0]);
+    expect(heldOrders).toHaveLength(1);
+    expect(localStorage.getItem('arimas.pos.pending-hold:b1:u1')).toBeNull();
+    expect(view.textContent).toContain('السلة فارغة');
+  });
+
+  it('survives a reload: the pending hold is sent again with its stored id', async () => {
+    holdResponsesLost = 1;
+    const first = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(first, 'إضافة مياه إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(first, 'تعليق الطلب')?.click(); });
+    const firstId = holdPosts()[0]?.id;
+    if (root) act(() => root?.unmount());
+    container?.remove();
+    root = undefined;
+    container = undefined;
+
+    // After the reload the cashier builds another cart; the earlier hold is settled first, with its own id.
+    const second = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(second, 'إضافة منشفة إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(second, 'تعليق الطلب')?.click(); });
+    const posts = holdPosts();
+    expect(posts).toHaveLength(3);
+    expect(posts[1]?.id).toBe(firstId);
+    expect(posts[2]?.id).not.toBe(firstId);
+    expect(heldOrders.map((order) => order.lines[0]?.productId).sort()).toEqual(['p1', 'p2']);
+    expect(localStorage.getItem('arimas.pos.pending-hold:b1:u1')).toBeNull();
+  });
+
+  it('drops the pending hold when the server refuses it, since nothing was saved', async () => {
+    holdRefusal = new ApiError('This branch has reached its held-order limit', 409);
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'إضافة مياه إلى السلة')?.click(); });
+    await act(async () => { buttonNamed(view, 'تعليق الطلب')?.click(); });
+    expect(view.textContent).toContain('وصل الفرع إلى الحد الأقصى');
+    expect(localStorage.getItem('arimas.pos.pending-hold:b1:u1')).toBeNull();
+    expect(heldOrders).toHaveLength(0);
+  });
+
+  it('shows that a member is attached without their details when the server hides them', async () => {
+    heldOrders = [{ id: 'h-member', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u2', name: null }, member: { id: 'm1', memberNo: null, fullName: null, hidden: true }, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+    const dialog = dialogNamed('الطلبات المعلقة') as HTMLElement;
+    expect(dialog.textContent).toContain('البيانات مخفية');
+    await act(async () => { buttonNamed(dialog, 'استئناف')?.click(); });
+    await settle();
+    expect(view.querySelector('section[aria-label="العميل"]')?.textContent ?? view.textContent).toContain('البيانات مخفية');
   });
 
   it('recovers a cart after the confirm response is lost and the page reloads', async () => {

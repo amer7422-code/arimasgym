@@ -1,7 +1,10 @@
-import type { DiscountType, MemberOption, PaymentMethod } from './posApi';
+import type { DiscountType, PaymentMethod } from './posApi';
 
 // Shared, branch-scoped parked carts. A held order is not a sale and has no financial or stock effects.
 export type HeldLine = { productId: string; name: string; quantity: string };
+
+// hidden: the cashier lacks member.read in this branch; the server sends no member number or name.
+export type HeldMember = { id: string; memberNo: number | null; fullName: string | null; hidden: boolean };
 
 export type HeldOrder = {
   id: string;
@@ -10,7 +13,7 @@ export type HeldOrder = {
   heldAt: string;
   heldBy: { id: string; name: string | null };
   lines: HeldLine[];
-  member: Pick<MemberOption, 'id' | 'memberNo' | 'fullName'> | null;
+  member: HeldMember | null;
   discount: { type: DiscountType; value: string } | null;
   method: PaymentMethod;
   reference: string;
@@ -30,6 +33,69 @@ export function newHeldOrderId(): string {
       });
 }
 
+
+// A hold request that was sent but whose answer was not received (for example the connection dropped
+// after the server saved it). It is written before sending and reused, with the same id and content,
+// on the next attempt, so a retry never creates a second held order.
+export type HoldRequest = {
+  id: string;
+  branchId: string;
+  lines: { productId: string; quantity: string }[];
+  memberId?: string;
+  discount?: { type: DiscountType; value: string };
+  method: PaymentMethod;
+  reference: string;
+};
+export type PendingHold = { branchId: string; cashierId: string; request: HoldRequest };
+
+export function pendingHoldStorageKey(branchId: string, cashierId: string): string {
+  return `arimas.pos.pending-hold:${branchId}:${cashierId}`;
+}
+
+export function readPendingHold(branchId: string | null, cashierId: string | null): PendingHold | null {
+  if (!branchId || !cashierId) return null;
+  try {
+    const raw = localStorage.getItem(pendingHoldStorageKey(branchId, cashierId));
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<PendingHold>;
+    const request = value.request;
+    if (value.branchId !== branchId || value.cashierId !== cashierId || !request || typeof request.id !== 'string' ||
+        request.branchId !== branchId || !Array.isArray(request.lines) || typeof request.method !== 'string') return null;
+    return { branchId, cashierId, request };
+  } catch {
+    return null;
+  }
+}
+
+export function writePendingHold(pending: PendingHold): boolean {
+  try {
+    localStorage.setItem(pendingHoldStorageKey(pending.branchId, pending.cashierId), JSON.stringify(pending));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearPendingHold(branchId: string, cashierId: string): void {
+  try {
+    localStorage.removeItem(pendingHoldStorageKey(branchId, cashierId));
+  } catch {
+    // A leftover entry is harmless: resending it returns the same saved order.
+  }
+}
+
+// Same cart, ignoring the id: a retry of the pending request rather than a new hold.
+export function sameHoldContent(a: Omit<HoldRequest, 'id'>, b: Omit<HoldRequest, 'id'>): boolean {
+  const key = (r: Omit<HoldRequest, 'id'>) => JSON.stringify([
+    r.branchId,
+    [...r.lines].map((line) => [line.productId, line.quantity]).sort((x, y) => x[0].localeCompare(y[0])),
+    r.memberId ?? null,
+    r.discount ? [r.discount.type, r.discount.value] : null,
+    r.method,
+    r.method === 'CASH' ? '' : r.reference,
+  ]);
+  return key(a) === key(b);
+}
 
 export type HeldOrderRecovery = { orderId: string; branchId: string; cashierId: string; claimToken: string };
 

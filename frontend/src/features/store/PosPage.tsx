@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead } from './heldOrders';
+import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, readPendingHold, writePendingHold, clearPendingHold, sameHoldContent, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead, type HoldRequest } from './heldOrders';
 import PosMenu from './PosMenu';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
@@ -101,7 +101,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
-  const [member, setMember] = useState<MemberOption | null>(null);
+  // memberNo and fullName are null for a member restored from a held order the cashier may not read.
+  const [member, setMember] = useState<{ id: string; memberNo: number | null; fullName: string | null } | null>(null);
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState<MemberOption[] | null>(null);
   const [discountType, setDiscountType] = useState<DiscountType>('AMOUNT');
@@ -184,6 +185,13 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
     heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
     heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
+    heldRetry: isArabic
+      ? 'لم يصل رد الخادم، وربما حُفظ الطلب. اضغط «تعليق الطلب» مرة أخرى؛ ستُرسل العملية نفسها ولن يتكرر الطلب.'
+      : 'No answer from the server; the order may have been saved. Press Hold again: the same request is resent and the order is not duplicated.',
+    heldPendingUnresolved: isArabic
+      ? 'طلب معلّق سابق لم يصل رده بعد. أعد المحاولة عند عودة الاتصال قبل تعليق سلة أخرى.'
+      : 'An earlier hold has not been answered yet. Try again when the connection is back before holding another cart.',
+    memberHidden: isArabic ? 'عضو مرتبط (البيانات مخفية لعدم وجود صلاحية عرض الأعضاء)' : 'Linked member (details hidden: no member.read permission)',
     heldConflict: isArabic ? 'تم استئناف الطلب أو حذفه من جهاز آخر. حدّث القائمة.' : 'This order was already resumed or deleted on another device. Refresh the list.',
     heldConfirmPending: isArabic ? 'هناك عملية استعادة طلب معلّق لم تُحسم بعد. لا تُتم البيع الآن؛ أعد المحاولة.' : 'There is an unresolved held-order recovery. Do not complete a sale yet; retry the recovery.',
     heldRecoveryRetry: isArabic ? 'إعادة تأكيد الاستئناف' : 'Retry resume confirmation',
@@ -437,30 +445,63 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setError(t.heldFull);
       return;
     }
+    if (!cashierId) return;
     const requestedBranchId = branchId;
+    const content: Omit<HoldRequest, 'id'> = {
+      branchId: requestedBranchId,
+      lines: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
+      ...(member ? { memberId: member.id } : {}),
+      ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
+      method,
+      reference: method !== 'CASH' ? reference.trim() : '',
+    };
     setBusy(true);
     try {
-      const order = await posApi.holdOrder({
-        id: newHeldOrderId(),
-        branchId: requestedBranchId,
-        lines: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-        ...(member ? { memberId: member.id } : {}),
-        ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
-        method,
-        reference: method !== 'CASH' ? reference.trim() : '',
-      });
+      // An earlier hold whose answer never arrived is settled first, with its own id and content: the
+      // server either returns the order it already saved or saves it now, never a second copy.
+      const earlier = readPendingHold(requestedBranchId, cashierId);
+      if (earlier && !sameHoldContent(earlier.request, content)) {
+        const settled = await sendHold(earlier.request, requestedBranchId, cashierId);
+        if (branchIdRef.current !== requestedBranchId) return;
+        if (settled === 'lost') { setError(t.heldPendingUnresolved); return; }
+        if (settled !== 'rejected') setHeld((current) => ({ orders: [settled, ...current.orders.filter((item) => item.id !== settled.id)], unreadable: false }));
+      }
+      // This cart: reuse the pending id when it is a retry of the same cart, otherwise a new id.
+      const request: HoldRequest = earlier && sameHoldContent(earlier.request, content) ? earlier.request : { id: newHeldOrderId(), ...content };
+      if (!writePendingHold({ branchId: requestedBranchId, cashierId, request })) {
+        setError(t.heldStorageFailed);
+        return;
+      }
+      const order = await sendHold(request, requestedBranchId, cashierId, true);
       if (branchIdRef.current !== requestedBranchId) return;
+      if (order === 'lost' || order === 'rejected') return;
       setHeld((current) => ({ orders: [order, ...current.orders.filter((item) => item.id !== order.id)], unreadable: false }));
       setHeldNotice(t.heldSaved);
       setError(null);
       setCompleted(null);
       await resetCart();
-    } catch (cause) {
-      if (branchIdRef.current === requestedBranchId) {
-        setError(cause instanceof ApiError && cause.status === 409 && cause.message.includes('held-order limit') ? t.heldFull : messageOf(cause, t.heldStorageFailed));
-      }
     } finally {
       setBusy(false);
+    }
+  }
+
+  // Sends one hold request. The pending copy is cleared only when the server has answered:
+  // with the saved order, or with a 4xx refusal (nothing was saved). A network failure or a 5xx keeps
+  // it, so the next attempt resends the same id and content.
+  async function sendHold(request: HoldRequest, requestedBranchId: string, requestedCashierId: string, report = false): Promise<HeldOrder | 'lost' | 'rejected'> {
+    try {
+      const order = await posApi.holdOrder(request);
+      clearPendingHold(requestedBranchId, requestedCashierId);
+      return order;
+    } catch (cause) {
+      const status = cause instanceof ApiError ? cause.status : 0;
+      const refused = status >= 400 && status < 500;
+      if (refused) clearPendingHold(requestedBranchId, requestedCashierId);
+      if (report && branchIdRef.current === requestedBranchId) {
+        const limit = status === 409 && cause instanceof Error && cause.message.includes('held-order limit');
+        setError(refused ? (limit ? t.heldFull : messageOf(cause, t.heldStorageFailed)) : t.heldRetry);
+      }
+      return refused ? 'rejected' : 'lost';
     }
   }
 
@@ -538,7 +579,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       });
       if (branchIdRef.current !== recovery.branchId) return;
       setCart(lines);
-      setMember(order.member ? { ...order.member, phone: '' } : null);
+      setMember(order.member ? { id: order.member.id, memberNo: order.member.memberNo, fullName: order.member.fullName } : null);
       if (order.discount && can.discount) { setDiscountType(order.discount.type); setDiscountValue(order.discount.value); }
       else setDiscountValue('');
       setMethod(order.method);
@@ -887,7 +928,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
               <p className="text-sm font-bold text-slate-700">{t.customer}</p>
               {member ? (
                 <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2 text-sm">
-                  <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" /><bdi>{member.memberNo} — {member.fullName}</bdi></span>
+                  <span className="flex items-center gap-2"><UserRound aria-hidden="true" className="h-4 w-4 text-slate-500" />{member.fullName ? <bdi>{member.memberNo} — {member.fullName}</bdi> : <span>{t.memberHidden}</span>}</span>
                   <button aria-label={t.removeMember} className="icon-button" disabled={Boolean(pendingSale) || heldRecoveryPending} onClick={() => setMember(null)} type="button"><X aria-hidden="true" className="h-4 w-4" /></button>
                 </div>
               ) : (
@@ -1010,7 +1051,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
                     </div>
                     <p className="text-sm text-slate-700">{order.lines.map((line) => `${line.name} × ${line.quantity}`).join('، ')}</p>
                     {order.recoveryAvailable && <p className="text-xs font-bold text-amber-700">{t.recoveryAvailable}</p>}
-                    {order.member && <p className="text-xs text-slate-500">{order.member.fullName}</p>}
+                    {order.member && <p className="text-xs text-slate-500">{order.member.fullName ?? t.memberHidden}</p>}
                     <div className="flex flex-wrap gap-2">
                       <button className="primary-button" disabled={busy || cart.length > 0 || Boolean(pendingSale) || saleRecoveryBlocked || heldRecoveryPending || Boolean(order.discount && !can.discount)} onClick={() => void resumeHeld(order)} type="button">{t.resume}</button>
                       {!order.recoveryAvailable && (confirmDelete === order.id ? (

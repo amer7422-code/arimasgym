@@ -65,7 +65,8 @@ export interface PosHeldOrderResponse {
   heldAt: string;
   heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number; fullName: string } | null;
+  // hidden: the caller lacks member.read in this branch, so memberNo and fullName are null.
+  member: { id: string; memberNo: number | null; fullName: string | null; hidden: boolean } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: PaymentMethod;
   reference: string;

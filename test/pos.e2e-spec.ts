@@ -364,6 +364,24 @@ describe('point of sale (e2e)', () => {
       await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
     });
 
+    it('returns the saved held order when a hold is retried after a lost response, and refuses the id for a different cart', async () => {
+      const id = randomUUID();
+      const body = { id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }, { productId: ids.water, quantity: '1' }], method: 'CASH' };
+      const before = await prisma.posHeldOrder.count({ where: { branchId: ids.a } });
+      // First attempt: the server saves it (the client never sees this answer).
+      const first = await as(tok.reception).post('/pos/held-orders', body).expect(201);
+      // Retry with the same id and content: the same order comes back, nothing new is saved.
+      const retry = await as(tok.reception).post('/pos/held-orders', { ...body, lines: [{ productId: ids.water, quantity: '2' }] }).expect(201);
+      expect(retry.body).toEqual(first.body);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before + 1);
+      // The same id with a different cart is not a retry.
+      const other = await as(tok.reception).post('/pos/held-orders', { ...body, lines: [{ productId: ids.water, quantity: '3' }] }).expect(409);
+      expect(other.body.message).toContain('different cart');
+      await as(tok.reception).post('/pos/held-orders', { ...body, method: 'CARD', reference: 'X-1' }).expect(409);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before + 1);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
+    });
+
     it('rejects held carts that violate the actual sale quantity or discount rules', async () => {
       const before = await prisma.posHeldOrder.count({ where: { branchId: ids.a } });
       const base = {

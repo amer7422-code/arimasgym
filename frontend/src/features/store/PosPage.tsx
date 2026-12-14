@@ -172,6 +172,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldEmpty: isArabic ? 'لا توجد طلبات معلقة.' : 'No held orders.',
     heldSaved: isArabic ? 'عُلّق الطلب. تجده في «الطلبات المعلقة».' : 'Order held. Find it under Held orders.',
     heldResumed: isArabic ? 'استُؤنف الطلب المعلّق بالأسعار الحالية.' : 'Held order resumed at current prices.',
+    heldResumeFailed: isArabic ? 'تعذّر التحقق من المنتجات الآن. بقي الطلب المعلق محفوظًا؛ حاول مرة أخرى.' : 'Could not verify products right now. The held order is still saved; please try again.',
     heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
     heldFull: isArabic ? `لا يمكن تعليق أكثر من ${MAX_HELD_ORDERS} طلبًا على هذا الجهاز.` : `No more than ${MAX_HELD_ORDERS} held orders on this device.`,
     heldStorageFailed: isArabic ? 'تعذّر حفظ الطلبات المعلقة في هذا المتصفح.' : 'Held orders could not be saved in this browser.',
@@ -375,7 +376,16 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       results.forEach((result, index) => {
         const line = order.lines[index];
         if (!line) return;
-        const product = result.status === 'fulfilled' ? result.value : null;
+        if (result.status === 'rejected') {
+          // A confirmed 404 means the product is gone. Network/server failures are temporary:
+          // abort the resume and preserve the held order so the cashier can retry safely.
+          if (result.reason instanceof ApiError && result.reason.status === 404) {
+            dropped.push(line.name);
+            return;
+          }
+          throw result.reason;
+        }
+        const product = result.value;
         if (product && product.branchId === branchId && product.status === 'ACTIVE' && product.showInPos) lines.push({ product, quantity: line.quantity });
         else dropped.push(line.name);
       });
@@ -393,6 +403,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       setHeldOpen(false);
       setConfirmDelete(null);
       setHeldNotice(dropped.length > 0 ? t.heldDropped(dropped.join('، ')) : t.heldResumed);
+    } catch {
+      // Do not consume the held order when the catalog could not be checked reliably.
+      setError(t.heldResumeFailed);
     } finally {
       setBusy(false);
     }

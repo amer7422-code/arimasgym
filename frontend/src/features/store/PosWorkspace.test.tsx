@@ -43,7 +43,7 @@ let productFailure: Error | null = null;
 type MockHeldOrder = {
   id: string; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number; fullName: string; phone: string } | null;
+  member: { id: string; memberNo: number; fullName: string } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference: string;
 };

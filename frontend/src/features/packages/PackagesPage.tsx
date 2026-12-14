@@ -4,7 +4,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import PackageForm, { type PackageFormMode } from './PackageForm';
-import { averagePrice, packagesApi, priceListHtml, type Package, type PackageAccess } from './packagesApi';
+import { averagePrice, packagesApi, priceListHtml, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 type Props = { isArabic: boolean; startInCreate?: boolean; navigationRequest?: number; onCreateDone?: () => void };
 type View = { kind: 'list' } | PackageFormMode;
@@ -26,6 +26,12 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   const requestVersion = useRef(0);
 
   const [packages, setPackages] = useState<Package[]>([]);
+  const [serverStats, setServerStats] = useState<Awaited<ReturnType<typeof packagesApi.stats>> | null>(null);
+  const [typesOpen, setTypesOpen] = useState(false);
+  const [typeRows, setTypeRows] = useState<PackageType[]>([]);
+  const [typeName, setTypeName] = useState('');
+  const [typeBusy, setTypeBusy] = useState(false);
+  const [archiving, setArchiving] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -41,6 +47,18 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     title: isArabic ? 'الباقات' : 'Packages',
     subtitle: isArabic ? 'إدارة باقات الاشتراك: المدة والجلسات والتجميد ونطاق الوصول والأسعار.' : 'Manage subscription packages: duration, sessions, freeze, access and prices.',
     create: isArabic ? 'إنشاء باقة' : 'Create package',
+    manageTypes: isArabic ? 'أنواع الباقات' : 'Package types',
+    createType: isArabic ? 'إضافة نوع' : 'Add type',
+    typeName: isArabic ? 'اسم النوع' : 'Type name',
+    noType: isArabic ? 'بدون نوع' : 'No type',
+    archived: isArabic ? 'مؤرشفة' : 'Archived',
+    inApp: isArabic ? 'ظاهرة في التطبيق' : 'Shown in app',
+    archive: isArabic ? 'أرشفة' : 'Archive',
+    unarchive: isArabic ? 'استعادة' : 'Restore',
+    archiveConfirm: isArabic ? 'هل تريد أرشفة هذه الباقة؟ لن تظهر للبيع أو في التطبيق.' : 'Archive this package? It will no longer be available for sale or in the app.',
+    sold: isArabic ? 'مبيعات الفرع' : 'Sold at branch',
+    activeSubscriptions: isArabic ? 'اشتراكات نشطة' : 'Active subscriptions',
+    seatsLeft: isArabic ? 'المقاعد المتبقية' : 'Seats left',
     print: isArabic ? 'طباعة قائمة الأسعار' : 'Print price list',
     refresh: isArabic ? 'تحديث' : 'Refresh',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
@@ -100,9 +118,10 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     setLoading(true);
     setError(null);
     try {
-      const result = await packagesApi.list(branchId);
+      const [result, statsResult] = await Promise.all([packagesApi.list(branchId), packagesApi.stats(branchId)]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPackages(result);
+      setServerStats(statsResult);
     } catch (cause) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(messageOf(cause, isArabic ? 'تعذر تحميل الباقات.' : 'Could not load packages.'));
@@ -131,6 +150,62 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }, [startInCreate, navigationRequest]);
 
   const canEdit = (pkg: Package) => auth.isOwner || pkg.branchId === branchId;
+
+  async function openTypes() {
+    setError(null);
+    try {
+      setTypeRows(await packagesApi.types());
+      setTypesOpen(true);
+    } catch (cause) {
+      setError(messageOf(cause, isArabic ? 'تعذر تحميل أنواع الباقات.' : 'Could not load package types.'));
+    }
+  }
+
+  async function saveType() {
+    const name = typeName.trim();
+    if (!name) return;
+    setTypeBusy(true);
+    setError(null);
+    try {
+      await packagesApi.createType({ name });
+      setTypeName('');
+      setTypeRows(await packagesApi.types());
+      setNotice(isArabic ? 'تم إنشاء نوع الباقة.' : 'Package type created.');
+    } catch (cause) {
+      setError(messageOf(cause, isArabic ? 'تعذر حفظ نوع الباقة.' : 'Could not save package type.'));
+    } finally {
+      setTypeBusy(false);
+    }
+  }
+
+  async function toggleType(type: PackageType) {
+    setTypeBusy(true);
+    setError(null);
+    try {
+      await packagesApi.updateType(type.id, { isActive: !type.isActive });
+      setTypeRows(await packagesApi.types());
+    } catch (cause) {
+      setError(messageOf(cause, isArabic ? 'تعذر تحديث نوع الباقة.' : 'Could not update package type.'));
+    } finally {
+      setTypeBusy(false);
+    }
+  }
+
+  async function archivePackage(pkg: Package) {
+    if (!pkg.archivedAt && !window.confirm(t.archiveConfirm)) return;
+    setArchiving(pkg.id);
+    setError(null);
+    try {
+      const updated = pkg.archivedAt ? await packagesApi.unarchive(pkg.id) : await packagesApi.archive(pkg.id);
+      setPackages((items) => items.map((item) => item.id === pkg.id ? { ...item, isActive: updated.isActive, archivedAt: updated.archivedAt } : item));
+      setNotice(pkg.archivedAt ? (isArabic ? 'تمت استعادة الباقة.' : 'Package restored.') : (isArabic ? 'تمت أرشفة الباقة.' : 'Package archived.'));
+      void load();
+    } catch (cause) {
+      setError(messageOf(cause, isArabic ? 'تعذر أرشفة الباقة.' : 'Could not archive package.'));
+    } finally {
+      setArchiving(null);
+    }
+  }
 
   async function toggleActive(pkg: Package) {
     setToggling(pkg.id);
@@ -231,6 +306,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] bg-white px-4 text-sm font-extrabold text-slate-950 hover:bg-slate-100 disabled:opacity-60" disabled={!branchId} onClick={() => setView({ kind: 'create' })} type="button">
             <Plus aria-hidden="true" className="h-[18px] w-[18px]" />{t.create}
           </button>
+          <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={() => void openTypes()} type="button">{t.manageTypes}</button>
           <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800 disabled:opacity-60" disabled={loading || packages.length === 0} onClick={printPriceList} type="button">
             <Printer aria-hidden="true" className="h-[18px] w-[18px]" />{t.print}
           </button>
@@ -255,6 +331,8 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           { label: t.activeCount, value: String(stats.active) },
           { label: t.inactiveCount, value: String(stats.inactive) },
           { label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
+          { label: t.archived, value: String(serverStats?.archivedCount ?? 0) },
+          { label: t.inApp, value: String(serverStats?.inAppCount ?? 0) },
         ].map((card) => (
           <div className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={card.label}>
             <p className="text-xs font-bold text-slate-500">{card.label}</p>
@@ -294,6 +372,9 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
                 <h3 className="truncate text-lg font-black text-slate-950">{pkg.name}</h3>
                 <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-700">{pkg.branchId ? t.branchOwned : t.orgOwned}</span>
+                  {pkg.typeName && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">{pkg.typeName}</span>}
+                  {pkg.showInApp && <span className="rounded-full bg-sky-50 px-2 py-0.5 font-bold text-sky-700">{t.inApp}</span>}
+                  {pkg.archivedAt && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">{t.archived}</span>}
                   <span className={`rounded-full px-2 py-0.5 font-bold ${pkg.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{pkg.isActive ? t.active : t.inactive}</span>
                 </p>
               </div>
@@ -328,14 +409,35 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Snowflake aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.freeze(pkg.maxFreezeDays)} · {accessLabel(pkg.access)}</li>
             </ul>
 
+            {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <button aria-label={t.preview(pkg.name)} className="icon-button" onClick={() => setPreview(pkg)} type="button"><Eye aria-hidden="true" className="h-4 w-4" /></button>
               {canEdit(pkg) && <button aria-label={t.edit(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'edit', pkg })} type="button"><Pencil aria-hidden="true" className="h-4 w-4" /></button>}
+              {auth.isOwner && <button className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-bold text-slate-700 disabled:opacity-50" disabled={archiving !== null} onClick={() => void archivePackage(pkg)} type="button">{archiving === pkg.id ? '…' : pkg.archivedAt ? t.unarchive : t.archive}</button>}
               <button aria-label={t.duplicate(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'create', from: pkg })} type="button"><Copy aria-hidden="true" className="h-4 w-4" /></button>
             </div>
           </article>
         ))}
       </section>
+
+      {typesOpen && (
+        <Modal closeLabel={t.close} onClose={() => setTypesOpen(false)} title={t.manageTypes}>
+          <div className="grid gap-4">
+            <form className="flex gap-2" onSubmit={(event) => { event.preventDefault(); void saveType(); }}>
+              <input className="form-control min-w-0 flex-1" maxLength={60} minLength={2} onChange={(event) => setTypeName(event.target.value)} placeholder={t.typeName} value={typeName} />
+              <button className="primary-button" disabled={typeBusy || typeName.trim().length < 2} type="submit">{t.createType}</button>
+            </form>
+            <ul className="grid gap-2">
+              {typeRows.map((type) => (
+                <li className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3" key={type.id}>
+                  <span className="font-bold">{type.name}</span>
+                  <button className="text-xs font-bold underline" disabled={typeBusy} onClick={() => void toggleType(type)} type="button">{type.isActive ? t.active : t.inactive}</button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Modal>
+      )}
 
       {preview && (
         <Modal closeLabel={t.close} onClose={() => setPreview(null)} title={preview.name}>

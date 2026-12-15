@@ -12,6 +12,7 @@ const THEME_SWATCHES: Record<SidebarTheme, string> = {
   dark: '#1d2125',
   navy: '#0f172a',
   light: '#ffffff',
+  glass: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(203,213,225,0.55))',
 };
 
 function optionClass(selected: boolean): string {
@@ -20,8 +21,8 @@ function optionClass(selected: boolean): string {
 
 export default function SidebarAppearanceSelector({ isArabic, theme, side, onThemeChange, onSideChange }: SidebarAppearanceSelectorProps) {
   const themeLabels: Record<SidebarTheme, string> = isArabic
-    ? { dark: 'داكن', navy: 'كحلي ARIMAS', light: 'فاتح' }
-    : { dark: 'Dark', navy: 'ARIMAS navy', light: 'Light' };
+    ? { dark: 'داكن', navy: 'كحلي ARIMAS', light: 'فاتح', glass: 'زجاجي شفاف' }
+    : { dark: 'Dark', navy: 'ARIMAS navy', light: 'Light', glass: 'Clear glass' };
   // "start" is the reading-start edge: right in Arabic, left in English.
   const sideLabels: Record<SidebarSide, string> = isArabic
     ? { start: 'على اليمين', end: 'على اليسار' }
@@ -31,7 +32,7 @@ export default function SidebarAppearanceSelector({ isArabic, theme, side, onThe
     <div className="space-y-3">
       <div className="space-y-1" role="group" aria-label={isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}>
         <p className="px-2 text-xs font-bold text-slate-500">{isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}</p>
-        {(['dark', 'navy', 'light'] as const).map((option) => (
+        {(['dark', 'navy', 'light', 'glass'] as const).map((option) => (
           <button aria-pressed={theme === option} className={optionClass(theme === option)} key={option} onClick={() => onThemeChange(option)} type="button">
             <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full ring-1 ring-slate-300" style={{ background: THEME_SWATCHES[option] }} />
             {themeLabels[option]}

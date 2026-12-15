@@ -33,6 +33,12 @@ describe('sidebar preference', () => {
     expect(readSidebarSide('u2', storage)).toBe('start');
   });
 
+  it('keeps the clear glass colour', () => {
+    const storage = memoryStorage();
+    persistSidebarTheme('u1', 'glass', storage);
+    expect(readSidebarTheme('u1', storage)).toBe('glass');
+  });
+
   it('ignores unknown stored values', () => {
     const storage = memoryStorage();
     storage.setItem(sidebarThemeStorageKey('u1'), 'purple');

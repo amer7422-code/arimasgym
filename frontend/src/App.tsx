@@ -622,7 +622,7 @@ function DashboardShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
-      {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
+      {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
         data-sidebar-side={sidebarSide}
@@ -637,7 +637,7 @@ function DashboardShell() {
         }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-1 overflow-hidden">
-          <Brand compactDesktop={sidebarCollapsed} inverse={sidebarTheme !== 'light'} />
+          <Brand compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} aria-pressed={sidebarPinned} className={`icon-button hidden lg:inline-flex ${sidebarCollapsed ? 'lg:h-8 lg:w-8 lg:p-1' : ''}`} onClick={toggleSidebarPin} title={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} type="button">
               {sidebarPinned ? <PinOff className="h-5 w-5" aria-hidden="true" /> : <Pin className="h-5 w-5" aria-hidden="true" />}

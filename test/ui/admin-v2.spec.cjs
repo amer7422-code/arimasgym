@@ -2328,6 +2328,13 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'navy');
   await expect.poll(() => background(sidebar)).toBe('rgb(15, 23, 42)');
 
+  // Clear glass: see-through white with a blur behind it; the current page keeps the brand navy.
+  await colours.getByRole('button', { name: 'زجاجي شفاف' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'glass');
+  await expect.poll(() => background(sidebar)).toBe('rgba(255, 255, 255, 0.52)');
+  await expect.poll(() => sidebar.evaluate((element) => globalThis.getComputedStyle(element).backdropFilter)).toContain('blur');
+  await expect.poll(() => background(currentPage)).toBe('rgba(15, 23, 42, 0.88)');
+
   // Light sidebar: the current page flips to navy with white text, still the brand pair.
   await colours.getByRole('button', { name: 'فاتح' }).click();
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'light');

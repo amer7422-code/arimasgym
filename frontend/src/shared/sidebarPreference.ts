@@ -1,10 +1,10 @@
 // Per-user, per-device sidebar appearance: its colour and which side of the screen it sits on.
 // Stored locally like the accent preference; nothing is sent to the server.
 
-export type SidebarTheme = 'dark' | 'navy' | 'light';
+export type SidebarTheme = 'dark' | 'navy' | 'light' | 'glass';
 export type SidebarSide = 'start' | 'end';
 
-export const SIDEBAR_THEMES: readonly SidebarTheme[] = ['dark', 'navy', 'light'];
+export const SIDEBAR_THEMES: readonly SidebarTheme[] = ['dark', 'navy', 'light', 'glass'];
 export const SIDEBAR_SIDES: readonly SidebarSide[] = ['start', 'end'];
 
 type SidebarStorage = Pick<Storage, 'getItem' | 'setItem'>;

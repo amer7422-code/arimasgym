@@ -1,5 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { EnrollmentService } from '../src/enrollment/enrollment.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -184,6 +185,10 @@ describe('add member and subscription (e2e)', () => {
     // A minor needs a guardian, and nobody can override that.
     const minor = member({ birthDate: '2014-01-01', identityType: 'OTHER', identityNumber: 'SCH-0001' });
     await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: minor, overrideReason: 'test' }, idem()).expect(400);
+    // Leaving the birth date empty does not skip the guardian rule.
+    const noBirthDate = { ...member({ identityType: 'OTHER', identityNumber: 'NB-0001' }), birthDate: undefined };
+    const skipped = await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: noBirthDate, overrideReason: 'test' }, idem()).expect(400);
+    expect(JSON.stringify(skipped.body)).toContain('Enter the birth date');
     await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: { ...minor, guardianName: 'ولي الأمر', guardianPhone: '+249950099999', guardianRelation: 'الأب' } }, idem()).expect(201);
 
     // Personal training for a new member needs a gym subscription: only an override passes it.
@@ -210,14 +215,19 @@ describe('add member and subscription (e2e)', () => {
     expect(ok.body.subscription.sellerId).toBe(ids.owner);
   });
 
-  it('keeps drafts per branch, and deletes the draft when the member is saved', async () => {
+  it('keeps drafts per branch and per staff member, and deletes the draft when the member is saved', async () => {
     const draft = await as(tok.rec).post('/enrollments/drafts', { branchId: ids.b1, title: 'سارة', data: { step: 1, member: { fullName: 'سارة' } } }).expect(201);
     expect(draft.body).toMatchObject({ title: 'سارة', data: { step: 1 } });
     const updated = await as(tok.rec).put(`/enrollments/drafts/${draft.body.id}`, { title: 'سارة أحمد', data: { step: 2 } }).expect(200);
     expect(updated.body).toMatchObject({ title: 'سارة أحمد', data: { step: 2 } });
-    const list = await as(tok.manager).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
+    const list = await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
     expect(list.body.map((d: { id: string }) => d.id)).toContain(draft.body.id);
     expect(list.body[0]).not.toHaveProperty('data');
+    // Another staff member of the same branch neither lists nor opens it.
+    const others = await as(tok.manager).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
+    expect(others.body.map((d: { id: string }) => d.id)).not.toContain(draft.body.id);
+    await as(tok.manager).get(`/enrollments/drafts/${draft.body.id}`).expect(404);
+    await as(tok.manager).put(`/enrollments/drafts/${draft.body.id}`, { title: 'x', data: {} }).expect(404);
     await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b2}`).expect(403);
     await as(tok.rec).post('/enrollments/drafts', { branchId: ids.b1, title: 'كبير', data: { blob: 'x'.repeat(70_000) } }).expect(400);
 
@@ -229,15 +239,21 @@ describe('add member and subscription (e2e)', () => {
     await prisma.memberEnrollmentDraft.create({ data: { branchId: ids.b1, createdById: ids.rec, title: 'قديم', data: {}, expiresAt: new Date(Date.now() - 1000) } });
     const after = await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
     expect(after.body.map((d: { title: string }) => d.title)).not.toContain('قديم');
+    // The scheduled sweep deletes it from the database, not only from the list.
+    expect(await app.get(EnrollmentService).purgeExpiredDrafts()).toBeGreaterThanOrEqual(1);
+    expect(await prisma.memberEnrollmentDraft.count({ where: { title: 'قديم' } })).toBe(0);
   });
 
   it('records identity and guardian on the member profile and lets them be edited', async () => {
     const res = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ guardianName: 'الأم', guardianPhone: '+249950088888' }) }, idem()).expect(201);
     const id = res.body.member.id;
     const detail = await as(tok.rec).get(`/members/${id}`).expect(200);
-    expect(detail.body).toMatchObject({ guardianName: 'الأم', guardianPhone: '+249950088888', identityType: null, identityNumber: null });
+    expect(detail.body).toMatchObject({ guardianName: 'الأم', guardianPhone: '+249950088888', identityType: null, identityNumber: null, identityOnFile: false });
     const edited = await as(tok.rec).patch(`/members/${id}`, { identityType: 'PASSPORT', identityNumber: 'a1 234 567', guardianName: '' }).expect(200);
-    expect(edited.body).toMatchObject({ identityType: 'PASSPORT', identityNumber: 'A1234567', guardianName: null });
+    // Reception can enter the number but not read it back; the owner (member.identity.read) can.
+    expect(edited.body).toMatchObject({ identityType: 'PASSPORT', identityNumber: null, identityOnFile: true, guardianName: null });
+    const asOwner = await as(tok.owner).get(`/members/${id}`).expect(200);
+    expect(asOwner.body).toMatchObject({ identityNumber: 'A1234567', identityOnFile: true });
     await as(tok.rec).patch(`/members/${id}`, { identityNumber: 'B7654321' }).expect(400);
   });
 });

@@ -41,7 +41,9 @@ export interface MemberDetailResponse {
   emergencyContactPhone: string | null;
   // MEM-ADD-001.
   identityType: IdentityDocumentType | null;
+  // Null for staff without member.identity.read; identityOnFile still says whether one is stored.
   identityNumber: string | null;
+  identityOnFile: boolean;
   guardianName: string | null;
   guardianPhone: string | null;
   guardianRelation: string | null;

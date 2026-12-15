@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   // MEM-ADD-001. OWNER only by default.
   'discount.unlimited',
   'member.identity.override',
+  'member.identity.read',
   'subscription.settings.manage',
   // MEM-ADD-002. Follow-ups go to managers and reception by default; health data stays with the owner
   // until the owner grants it to a role.
@@ -95,6 +96,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'discount.apply': 'BRANCH',
   'discount.unlimited': 'BRANCH',
   'member.identity.override': 'BRANCH',
+  'member.identity.read': 'BRANCH',
   'subscription.settings.manage': 'ORG',
   'member.followup.manage': 'BRANCH',
   'member.health.read': 'BRANCH',

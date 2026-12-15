@@ -24636,6 +24636,7 @@
           "createdAt",
           "identityType",
           "identityNumber",
+          "identityOnFile",
           "guardianName",
           "guardianPhone",
           "guardianRelation"
@@ -24769,6 +24770,10 @@
               "string",
               "null"
             ]
+          },
+          "identityOnFile": {
+            "type": "boolean",
+            "description": "An identity document is stored; the number shows only with member.identity.read"
           }
         }
       },
@@ -33561,6 +33566,7 @@
                     "IDENTITY_REQUIRED",
                     "HEALTH_PROFILE_REQUIRED",
                     "GUARDIAN_REQUIRED",
+                    "GUARDIAN_BIRTH_DATE_REQUIRED",
                     "PLAN_GENDER_REQUIRED",
                     "PLAN_GENDER",
                     "PLAN_BIRTH_DATE_REQUIRED",

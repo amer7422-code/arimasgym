@@ -409,6 +409,33 @@ describe('gym operations (e2e)', () => {
       expect(restoredInactive.body).toMatchObject({ isActive: false, archivedAt: null });
     });
 
+    it('serializes plan edits with archive and never edits a plan after it is archived', async () => {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const plan = await as(tok.owner).post('/plans', {
+          branchId: ids.b2,
+          name: `Concurrent lifecycle ${attempt}`,
+          durationDays: 30,
+          price: '9000.00',
+          access: 'HOME_BRANCH',
+        }).expect(201);
+
+        const [edit, archive] = await Promise.all([
+          as(tok.owner).patch(`/plans/${plan.body.id}`, { isActive: false }),
+          as(tok.owner).post(`/plans/${plan.body.id}/archive`),
+        ]);
+        expect(archive.status).toBe(201);
+        expect([200, 409]).toContain(edit.status);
+
+        const archived = await prisma.plan.findUniqueOrThrow({ where: { id: plan.body.id } });
+        expect(archived.archivedAt).not.toBeNull();
+        expect(archived.isActive).toBe(false);
+        expect(archived.archivedWasActive).toBe(edit.status === 200 ? false : true);
+
+        const restored = await as(tok.owner).post(`/plans/${plan.body.id}/unarchive`).expect(201);
+        expect(restored.body.isActive).toBe(edit.status === 200 ? false : true);
+      }
+    });
+
     it('a sale needs an Idempotency-Key and a repeat does not sell twice', async () => {
       const body = { memberId: ids.m1, planId: ids.monthly, branchId: ids.b1 };
       await as(tok.rec1).post('/subscriptions', body).expect(400);

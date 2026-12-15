@@ -139,6 +139,7 @@ export class SubscriptionsService {
 
   async updatePlan(staff: StaffContext, id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException();
       // A plan's owning branch never changes, so checking it here covers the update below.
@@ -173,6 +174,12 @@ export class SubscriptionsService {
       }
       return planView(after);
     });
+  }
+
+  // Serialize plan lifecycle transitions with edits. Under READ COMMITTED, the
+  // following read sees the committed row state after a competing lock holder exits.
+  private async lockPlan(tx: Prisma.TransactionClient, planId: string): Promise<void> {
+    await tx.$queryRaw(Prisma.sql`SELECT \"id\" FROM \"plans\" WHERE \"id\" = CAST(${planId} AS uuid) FOR UPDATE`);
   }
 
   private assertOwner(staff: StaffContext): void {
@@ -219,6 +226,7 @@ export class SubscriptionsService {
   async archivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
     this.assertOwner(staff);
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException('Package not found');
       if (before.archivedAt) throw new ConflictException('Package is already archived');
@@ -236,6 +244,7 @@ export class SubscriptionsService {
   async unarchivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
     this.assertOwner(staff);
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException('Package not found');
       if (!before.archivedAt) throw new ConflictException('Package is not archived');

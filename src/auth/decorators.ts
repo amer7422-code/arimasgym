@@ -1,4 +1,4 @@
-import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
+import { applyDecorators, createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common';
 import type { Request } from 'express';
 import type { Permission } from '../common/permissions';
 import type { StaffContext } from './staff-scope';
@@ -17,9 +17,19 @@ export const MemberRoute = (): MethodDecorator & ClassDecorator => SetMetadata(I
 // Allows only the minimal authenticated routes needed to complete an administrator-forced password change.
 export const AllowPasswordChange = (): MethodDecorator => SetMetadata(ALLOW_PASSWORD_CHANGE, true);
 
-// The staff member needs every listed permission (OWNER has all).
-export const RequirePermission = (...permissions: Permission[]): MethodDecorator & ClassDecorator =>
-  SetMetadata(REQUIRED_PERMISSIONS, permissions);
+// How a route uses its permission (SEC-RBAC-01 §5.1), declared next to it and checked against the permission's
+// level by a test: 'branch' acts inside the narrowed branch scope; 'org' acts organization-wide and needs an
+// organization-level holding; 'mixed' acts in a branch or organization-wide, and its service checks the latter.
+export type RouteScope = 'branch' | 'org' | 'mixed';
+export const ROUTE_SCOPE = 'auth:routeScope';
+
+// The staff member needs every listed permission (OWNER has all), e.g.
+// @RequirePermission('member.write', { scope: 'branch' }).
+export const RequirePermission = (...items: (Permission | { scope: RouteScope })[]): MethodDecorator & ClassDecorator => {
+  const permissions = items.filter((item): item is Permission => typeof item === 'string');
+  const scope = items.find((item): item is { scope: RouteScope } => typeof item === 'object')?.scope;
+  return applyDecorators(SetMetadata(REQUIRED_PERMISSIONS, permissions), SetMetadata(ROUTE_SCOPE, scope));
+};
 
 export type AuthedRequest = Request & { staff?: StaffContext; memberId?: string };
 

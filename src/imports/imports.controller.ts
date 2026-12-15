@@ -13,7 +13,7 @@ export class ImportMembersDto {
 }
 
 @Controller('imports')
-@RequirePermission('import.run')
+@RequirePermission('import.run', { scope: 'branch' })
 export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 

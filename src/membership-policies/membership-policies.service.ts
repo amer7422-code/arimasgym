@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { MembershipPolicyStatus, Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { assertBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, assertOrganizationLevel, type StaffContext } from '../auth/staff-scope';
 import { pageResult, pageWindow } from '../common/pagination';
 import { PrismaService } from '../prisma/prisma.service';
 import { validateMembershipPolicyDefinition } from './membership-policy-definition';
@@ -67,6 +67,7 @@ export class MembershipPoliciesService {
 
   async create(staff: StaffContext, dto: CreateMembershipPolicyDto): Promise<MembershipPolicyResponse> {
     const branchId = dto.branchId ?? null;
+    this.assertPolicyWrite(staff, branchId);
     if (branchId) {
       assertBranch(staff, branchId);
       const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
@@ -120,7 +121,7 @@ export class MembershipPoliciesService {
     return this.prisma.$transaction(async (tx) => {
       const policy = await tx.membershipPolicy.findUnique({ where: { id } });
       if (!policy) throw new NotFoundException('Membership policy not found');
-      this.assertPolicyScope(staff, policy.branchId);
+      this.assertPolicyWrite(staff, policy.branchId);
       if (policy.status !== MembershipPolicyStatus.DRAFT) throw new ConflictException('Only DRAFT policies can receive a new draft version');
       if (policy.currentVersion !== dto.expectedCurrentVersion) {
         throw new ConflictException('Membership policy version is stale; reload before creating a new version');
@@ -151,6 +152,13 @@ export class MembershipPoliciesService {
 
   private assertPolicyScope(staff: StaffContext, branchId: string | null): void {
     if (branchId !== null) assertBranch(staff, branchId);
+  }
+
+  // membership.policy.manage is MIXED (SEC-RBAC-01 §5.1): an organization-wide policy (no branch) is written only
+  // by a holder at organization level; a branch policy needs the permission at that branch.
+  private assertPolicyWrite(staff: StaffContext, branchId: string | null): void {
+    if (branchId === null) assertOrganizationLevel(staff, 'membership.policy.manage');
+    else assertBranch(staff, branchId);
   }
 
   private listItem(policy: {

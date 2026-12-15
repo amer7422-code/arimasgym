@@ -1,6 +1,6 @@
 # SEC-RBAC-01: Role permission customization and custom roles — design for review
 
-**Status:** owner decisions R1–R5, S1, P1 (owner protection), K1 (kiosk) and X1 (precedence) recorded (2026-12-14). Revised after two independent security reviews (§12). Awaiting re-review. **Not approved for implementation.** This changes authorization for the whole system; the migration and the change itself each need explicit owner approval.
+**Status:** owner decisions R1–R5, S1, P1 (owner protection), K1 (kiosk) and X1 (precedence) recorded (2026-12-14). Revised after two independent security reviews (§12). Awaiting re-review. Step 1 (PR 1: migration, server resolution, staff/owner/kiosk rules, roles API, no screen) started on the owner's instruction on 2026-12-15 as a Draft PR. Merging it and running its migration in production each still need the owner's explicit authorization, after an independent security review.
 **Base:** `main @ 4bd4a1a`.
 **Driver:** Claude.
 **Reviewer:** ChatGPT (security review).

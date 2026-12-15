@@ -14,19 +14,19 @@ export class DashboardCustomizationController {
   }
 
   @Get('settings')
-  @RequirePermission('staff.manage')
+  @RequirePermission('staff.manage', { scope: 'branch' })
   getSettings(@CurrentStaff() staff: StaffContext) {
     return this.service.getSettings(staff);
   }
 
   @Delete('settings')
-  @RequirePermission('staff.manage')
+  @RequirePermission('staff.manage', { scope: 'branch' })
   deleteSetting(@CurrentStaff() staff: StaffContext, @Query('subjectType') subjectType: 'ROLE' | 'USER', @Query('subjectKey') subjectKey: string) {
     return this.service.deleteSetting(staff, subjectType, subjectKey);
   }
 
   @Put('settings')
-  @RequirePermission('staff.manage')
+  @RequirePermission('staff.manage', { scope: 'branch' })
   setSetting(@CurrentStaff() staff: StaffContext, @Body() dto: SetDashboardCustomizationAccessDto) {
     return this.service.setSetting(staff, dto);
   }

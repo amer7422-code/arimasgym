@@ -1,0 +1,66 @@
+import type { Permission } from './permissions';
+
+// SEC-RBAC-01: how the roles screen shows each permission. Every permission sits in one group and has a
+// short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
+// fail to compile, so a future function cannot be added without becoming customizable and explained.
+
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'REPORTS';
+
+export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
+  { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
+  { key: 'STAFF_ROLES', name: 'الموظفون والأدوار', description: 'إدارة حسابات الموظفين وتعيين الأدوار وتخصيص الصلاحيات.' },
+  { key: 'MEMBERS', name: 'الأعضاء والعملاء المحتملون', description: 'ملفات الأعضاء وبياناتهم ومتابعة العملاء المحتملين.' },
+  { key: 'SUBSCRIPTIONS', name: 'الباقات والاشتراكات', description: 'الباقات وسياسات العضوية وبيع الاشتراكات وتجميدها وإلغاؤها.' },
+  { key: 'FINANCE', name: 'المالية', description: 'التحصيل والاسترداد والفواتير والخزينة.' },
+  { key: 'ATTENDANCE', name: 'الحضور', description: 'تسجيل دخول الأعضاء إلى الفرع.' },
+  { key: 'STORE', name: 'المتجر والمخزون', description: 'المنتجات والأصناف والمخزون ونقطة البيع.' },
+  { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
+];
+
+export interface PermissionInfo {
+  group: PermissionGroup;
+  label: string;
+  description: string;
+}
+
+export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
+  'branch.manage': { group: 'ORGANIZATION', label: 'إدارة الفروع', description: 'إنشاء الفروع وتعديلها وضبط ساعات العمل والإغلاقات، وإعادة تشغيل الأحداث المتعثرة.' },
+  'unit.manage': { group: 'ORGANIZATION', label: 'وحدات القياس', description: 'إضافة وحدات القياس المستخدمة في المنتجات لكل الفروع.' },
+  'staff.manage': { group: 'STAFF_ROLES', label: 'إدارة الموظفين', description: 'إضافة موظفين في الفرع وتعديل بياناتهم وكلمات مرورهم وتفعيلهم أو إيقافهم.' },
+  'staff.assign.manager': { group: 'STAFF_ROLES', label: 'تعيين مديري الفروع', description: 'منح دور مدير الفرع لموظف أو إدارة من يحمله.' },
+  'staff.assign.accountant': { group: 'STAFF_ROLES', label: 'تعيين المحاسبين', description: 'منح دور المحاسب لموظف أو إدارة من يحمله.' },
+  'staff.self.update': { group: 'STAFF_ROLES', label: 'تعديل بياناتي بنفسي', description: 'يسمح لمن يدير الموظفين بتعديل اسمه ورقم هاتفه (اسم الدخول) وبريده بنفسه. المالك يملكها دائما.' },
+  'role.manage': { group: 'STAFF_ROLES', label: 'تخصيص الأدوار والصلاحيات', description: 'تشغيل الصلاحيات وإيقافها لكل دور وإنشاء أدوار مخصصة. من يملكها يتحكم فعليا في النظام.' },
+  'member.read': { group: 'MEMBERS', label: 'عرض الأعضاء', description: 'البحث عن الأعضاء وفتح ملفاتهم دون البيانات المالية.' },
+  'member.finance.read': { group: 'MEMBERS', label: 'عرض البيانات المالية للأعضاء', description: 'رؤية أرصدة الأعضاء وكشوف حساباتهم واشتراكاتهم.' },
+  'member.write': { group: 'MEMBERS', label: 'إضافة الأعضاء وتعديلهم', description: 'تسجيل أعضاء جدد وتعديل بياناتهم ونقلهم بين الفروع.' },
+  'lead.manage': { group: 'MEMBERS', label: 'العملاء المحتملون', description: 'تسجيل العملاء المحتملين ومتابعتهم وتحويلهم إلى أعضاء.' },
+  'plan.manage': { group: 'SUBSCRIPTIONS', label: 'إدارة الباقات', description: 'إنشاء باقات الفرع وتعديلها وأرشفتها. الباقات العامة لكل الفروع للمالك فقط.' },
+  'membership.policy.manage': { group: 'SUBSCRIPTIONS', label: 'سياسات العضوية', description: 'ضبط قواعد التجميد والإلغاء وغيرها للفرع أو للمؤسسة.' },
+  'subscription.sell': { group: 'SUBSCRIPTIONS', label: 'بيع الاشتراكات', description: 'بيع اشتراك جديد أو تجديده لعضو.' },
+  'subscription.freeze': { group: 'SUBSCRIPTIONS', label: 'تجميد الاشتراكات', description: 'تجميد اشتراك عضو وإعادة تشغيله.' },
+  'subscription.cancel': { group: 'SUBSCRIPTIONS', label: 'إلغاء الاشتراكات', description: 'إلغاء اشتراك عضو.' },
+  'discount.apply': { group: 'SUBSCRIPTIONS', label: 'خصم على الاشتراك', description: 'منح خصم عند بيع اشتراك.' },
+  'payment.collect': { group: 'FINANCE', label: 'تحصيل المدفوعات', description: 'استلام دفعات الأعضاء وتسجيلها.' },
+  'payment.refund': { group: 'FINANCE', label: 'استرداد المدفوعات', description: 'إرجاع مبلغ مدفوع إلى العضو.' },
+  'payment.allocate': { group: 'FINANCE', label: 'توزيع المدفوعات', description: 'ربط الدفعات بالفواتير أو التراجع عن هذا الربط.' },
+  'invoice.read': { group: 'FINANCE', label: 'عرض الفواتير', description: 'فتح الفواتير والبحث فيها.' },
+  'invoice.issue': { group: 'FINANCE', label: 'إصدار الفواتير', description: 'إصدار فاتورة جديدة.' },
+  'credit_note.issue': { group: 'FINANCE', label: 'إشعارات دائنة', description: 'إصدار إشعار دائن لتصحيح فاتورة.' },
+  'cash.session': { group: 'FINANCE', label: 'الخزينة', description: 'فتح وردية الخزينة وإغلاقها.' },
+  'checkin.record': { group: 'ATTENDANCE', label: 'تسجيل الحضور', description: 'تسجيل دخول العضو إلى الفرع. وهي الصلاحية الوحيدة المسموحة لجهاز الكشك.' },
+  'product.read': { group: 'STORE', label: 'عرض المنتجات', description: 'رؤية المنتجات والأصناف والأسعار.' },
+  'product.create': { group: 'STORE', label: 'إضافة المنتجات', description: 'إضافة منتج جديد.' },
+  'product.update': { group: 'STORE', label: 'تعديل المنتجات', description: 'تعديل المنتج وصوره وأكواده.' },
+  'product.delete': { group: 'STORE', label: 'أرشفة المنتجات', description: 'أرشفة منتج أو استعادته.' },
+  'category.manage': { group: 'STORE', label: 'أصناف المنتجات', description: 'إنشاء أصناف المنتجات وتعديلها.' },
+  'stock.read': { group: 'STORE', label: 'عرض المخزون', description: 'رؤية الكميات وحركات المخزون.' },
+  'stock.adjust': { group: 'STORE', label: 'تعديل المخزون', description: 'إدخال رصيد افتتاحي أو تسوية أو حد إعادة الطلب.' },
+  'pos.sell': { group: 'STORE', label: 'البيع في نقطة البيع', description: 'إتمام بيع منتجات في نقطة البيع.' },
+  'pos.discount': { group: 'STORE', label: 'خصم في نقطة البيع', description: 'منح خصم على بيع في نقطة البيع.' },
+  'pos.cancel': { group: 'STORE', label: 'إلغاء بيع', description: 'إلغاء عملية بيع في نقطة البيع.' },
+  'order.read': { group: 'STORE', label: 'عرض المبيعات', description: 'رؤية عمليات البيع السابقة.' },
+  'report.view': { group: 'REPORTS', label: 'التقارير', description: 'فتح التقارير المالية والتشغيلية للفرع.' },
+  'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
+  'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },
+};

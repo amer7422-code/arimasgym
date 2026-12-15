@@ -27,13 +27,13 @@ export class AttendanceController {
   // Used by reception (manual or scanner) and by kiosk accounts (KIOSK role).
   // Returns 201 with result ALLOWED or DENIED; a denial is a normal outcome, not an error.
   @Post()
-  @RequirePermission('checkin.record')
+  @RequirePermission('checkin.record', { scope: 'branch' })
   checkIn(@CurrentStaff() staff: StaffContext, @Body() dto: CheckInDto): Promise<CheckInResponse> {
     return this.attendance.checkIn(staff, dto);
   }
 
   @Get()
-  @RequirePermission('checkin.record')
+  @RequirePermission('checkin.record', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto): Promise<CheckInPageResponse> {
     return this.attendance.list(staff, query.branchId, query.date, query);
   }

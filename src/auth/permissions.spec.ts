@@ -6,10 +6,11 @@ import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { InventoryController } from '../catalog/inventory.controller';
 import { PosSalesController } from '../pos/pos.controller';
-import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS } from './decorators';
+import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, ROUTE_SCOPE } from './decorators';
+import { RolesController } from '../roles/roles.controller';
 import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scopedBranchIds } from './staff-scope';
 import { HealthController } from '../health/health.controller';
-import { PERMISSIONS, ROLE_PERMISSIONS, permissionsFor } from '../common/permissions';
+import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
 import { ImportsController } from '../imports/imports.controller';
@@ -26,6 +27,7 @@ const CONTROLLERS = [
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
+  RolesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -141,6 +143,15 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.setSetting': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.deleteSetting': { kind: 'permission', permissions: ['staff.manage'] },
+  'RolesController.list': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.permissions': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.history': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.setPermissions': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.reset': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.create': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.clone': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.update': { kind: 'permission', permissions: ['role.manage'] },
+  'RolesController.remove': { kind: 'permission', permissions: ['role.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };
@@ -256,6 +267,26 @@ describe('RBAC policy metadata', () => {
 
     const globalAssignment = resolveStaffContext('global-1', [{ role: 'TRAINER', branchId: null }]);
     expect(globalAssignment.branchScope).toEqual({ kind: 'all' });
+  });
+
+  // SEC-RBAC-01 §5.1: every permission route declares how it uses its permissions, and the declaration
+  // matches the permission levels. A BRANCH permission is used inside the narrowed branch scope; an ORG
+  // permission only on an 'org' route; a MIXED permission on a 'mixed' route, whose service checks the
+  // organization-wide half.
+  it('declares a route scope on every permission route that matches the permission levels', () => {
+    const mismatches: string[] = [];
+    for (const controller of CONTROLLERS) {
+      for (const { name, handler } of routesFor(controller)) {
+        const required = (Reflect.getMetadata(REQUIRED_PERMISSIONS, handler)
+          ?? Reflect.getMetadata(REQUIRED_PERMISSIONS, controller)) as Permission[] | undefined;
+        if (!required || required.length === 0) continue;
+        const scope = Reflect.getMetadata(ROUTE_SCOPE, handler) ?? Reflect.getMetadata(ROUTE_SCOPE, controller);
+        const levels = new Set(required.map((p) => PERMISSION_LEVELS[p]));
+        const expected = levels.has('ORG') ? 'org' : levels.has('MIXED') ? 'mixed' : 'branch';
+        if (scope !== expected) mismatches.push(controller.name + '.' + name + ': expected ' + expected + ', got ' + String(scope));
+      }
+    }
+    expect(mismatches).toEqual([]);
   });
 
   it('requires lead conversion to carry both CRM and member-write permissions', () => {

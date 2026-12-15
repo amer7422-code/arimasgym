@@ -27,7 +27,7 @@ export class PosSalesController {
 
   @Post()
   @Idempotent()
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   create(
     @CurrentStaff() staff: StaffContext,
     @Body() dto: CreateSaleDto,
@@ -53,7 +53,7 @@ export class PosSalesController {
   // A manager settles another cashier's attempt in a branch where they hold pos.cancel.
   @Post('attempts/resolve')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('pos.cancel')
+  @RequirePermission('pos.cancel', { scope: 'branch' })
   resolveCashierAttempt(
     @CurrentStaff() staff: StaffContext,
     @Body() dto: ResolveCashierSaleAttemptDto,
@@ -62,13 +62,13 @@ export class PosSalesController {
   }
 
   @Get()
-  @RequirePermission('order.read')
+  @RequirePermission('order.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: SaleListQueryDto): Promise<PosSalePageResponse> {
     return this.pos.list(staff, query);
   }
 
   @Get(':id')
-  @RequirePermission('order.read')
+  @RequirePermission('order.read', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PosSaleResponse> {
     return this.pos.get(staff, id);
   }
@@ -76,7 +76,7 @@ export class PosSalesController {
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @RequirePermission('pos.cancel')
+  @RequirePermission('pos.cancel', { scope: 'branch' })
   cancel(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -95,20 +95,20 @@ export class PosHeldOrdersController {
   constructor(private readonly pos: PosService) {}
 
   @Get()
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: HeldOrderBranchQueryDto): Promise<PosHeldOrderListResponse> {
     return this.pos.listHeldOrders(staff, query.branchId);
   }
 
   @Post()
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateHeldOrderDto): Promise<PosHeldOrderResponse> {
     return this.pos.createHeldOrder(staff, dto);
   }
 
   @Post(':id/claim')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   claim(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -119,7 +119,7 @@ export class PosHeldOrdersController {
 
   @Post(':id/confirm')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   confirm(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -130,7 +130,7 @@ export class PosHeldOrdersController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('pos.sell')
+  @RequirePermission('pos.sell', { scope: 'branch' })
   async remove(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,

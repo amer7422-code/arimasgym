@@ -31,7 +31,7 @@ class AuditQuery extends PaginationDto {
 }
 
 @Controller('reports')
-@RequirePermission('report.view')
+@RequirePermission('report.view', { scope: 'branch' })
 export class ReportsController {
   constructor(private readonly reports: ReportsService) {}
 
@@ -57,7 +57,7 @@ export class ReportsController {
 }
 
 @Controller('audit-logs')
-@RequirePermission('audit.read')
+@RequirePermission('audit.read', { scope: 'branch' })
 export class AuditLogsController {
   constructor(private readonly prisma: PrismaService) {}
 

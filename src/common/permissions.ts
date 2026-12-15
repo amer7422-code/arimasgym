@@ -1,7 +1,9 @@
 import type { StaffRole } from '@prisma/client';
 
-// Fixed permission codes. Roles map to permissions in code; there are no
-// custom roles in this release. Branch scope is checked separately.
+// Permission codes (SEC-RBAC-01). ROLE_PERMISSIONS below are the code defaults for the six system roles.
+// The owner can switch a permission on or off per role, and per branch for BRANCH permissions
+// (role_permission_settings); with no settings rows, access is exactly these defaults.
+// Every code is mirrored in the permission_catalog table, which the server checks at start-up.
 export const PERMISSIONS = [
   'branch.manage',
   'staff.manage',
@@ -41,9 +43,74 @@ export const PERMISSIONS = [
   'pos.discount',
   'pos.cancel',
   'order.read',
+  // Roles and permissions (SEC-RBAC-01). Organization-level; OWNER only by default.
+  'role.manage',
+  'staff.assign.manager',
+  'staff.assign.accountant',
+  // Editing one's own name, phone (the login) and email on the staff screen. OWNER only by default.
+  'staff.self.update',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
+
+// SEC-RBAC-01 §5.1. BRANCH: every route acts inside the branch scope the guard narrows to.
+// ORG: the route acts organization-wide; held only through an all-branch assignment, from the
+// organization setting or the code default, never from a branch override. MIXED: the request names
+// either a branch or the whole organization; the service checks organization-level holding for the latter.
+// A new code without a level does not compile.
+export type PermissionLevel = 'BRANCH' | 'ORG' | 'MIXED';
+export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
+  'branch.manage': 'ORG',
+  'staff.manage': 'BRANCH',
+  'member.read': 'BRANCH',
+  'member.finance.read': 'BRANCH',
+  'member.write': 'BRANCH',
+  'lead.manage': 'BRANCH',
+  'plan.manage': 'MIXED',
+  'membership.policy.manage': 'MIXED',
+  'subscription.sell': 'BRANCH',
+  'subscription.freeze': 'BRANCH',
+  'subscription.cancel': 'BRANCH',
+  'discount.apply': 'BRANCH',
+  'payment.collect': 'BRANCH',
+  'payment.refund': 'BRANCH',
+  'invoice.read': 'BRANCH',
+  'invoice.issue': 'BRANCH',
+  'credit_note.issue': 'BRANCH',
+  'payment.allocate': 'BRANCH',
+  'cash.session': 'BRANCH',
+  'checkin.record': 'BRANCH',
+  'report.view': 'BRANCH',
+  'import.run': 'BRANCH',
+  'audit.read': 'BRANCH',
+  'product.read': 'BRANCH',
+  'product.create': 'BRANCH',
+  'product.update': 'BRANCH',
+  'product.delete': 'BRANCH',
+  'category.manage': 'BRANCH',
+  'unit.manage': 'ORG',
+  'stock.read': 'BRANCH',
+  'stock.adjust': 'BRANCH',
+  'pos.sell': 'BRANCH',
+  'pos.discount': 'BRANCH',
+  'pos.cancel': 'BRANCH',
+  'order.read': 'BRANCH',
+  'role.manage': 'ORG',
+  'staff.assign.manager': 'ORG',
+  'staff.assign.accountant': 'ORG',
+  'staff.self.update': 'BRANCH',
+};
+
+// K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
+// settings say; the database rejects any other kiosk row. Adding one needs the owner's approval.
+export const KIOSK_ALLOWED: readonly Permission[] = ['checkin.record'];
+
+// R5: a custom role is built on one of these. Never OWNER (S1, P1) and never KIOSK (K1).
+export const CUSTOM_ROLE_BASES: readonly StaffRole[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER'];
+
+export function isPermission(value: string): value is Permission {
+  return (PERMISSIONS as readonly string[]).includes(value);
+}
 
 export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   OWNER: PERMISSIONS,
@@ -101,10 +168,17 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   KIOSK: ['checkin.record'],
 };
 
-// Roles only an OWNER may grant. A branch manager may grant the others,
-// and only for branches in their own scope.
-export const OWNER_ONLY_ROLES: readonly StaffRole[] = ['OWNER', 'BRANCH_MANAGER', 'ACCOUNTANT'];
+// The permission an assigner needs to give each base role (SEC-RBAC-01 §6.3). OWNER is never grantable
+// through a permission: only an owner assigns it (P1).
+export const ASSIGN_PERMISSION: Record<Exclude<StaffRole, 'OWNER'>, Permission> = {
+  BRANCH_MANAGER: 'staff.assign.manager',
+  ACCOUNTANT: 'staff.assign.accountant',
+  RECEPTIONIST: 'staff.manage',
+  TRAINER: 'staff.manage',
+  KIOSK: 'staff.manage',
+};
 
+// Code defaults only, without settings. Kept for tests and for the empty-settings case.
 export function permissionsFor(roles: readonly StaffRole[]): Set<Permission> {
   const set = new Set<Permission>();
   for (const role of roles) for (const permission of ROLE_PERMISSIONS[role]) set.add(permission);

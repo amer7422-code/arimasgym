@@ -6,6 +6,7 @@ import type { AppEnv } from '../config/env';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
+import { PermissionCatalogCheck } from './permission-catalog.check';
 import { TokensService } from './tokens.service';
 
 @Module({
@@ -21,7 +22,7 @@ import { TokensService } from './tokens.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, TokensService, { provide: APP_GUARD, useClass: AuthGuard }],
+  providers: [AuthService, TokensService, PermissionCatalogCheck, { provide: APP_GUARD, useClass: AuthGuard }],
   exports: [TokensService],
 })
 export class AuthModule {}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@prisma/client';
+import { actorRolesOf } from '../auth/staff-scope';
 import { currentStore } from '../common/request-context';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -43,7 +44,7 @@ export class AuditService {
         entity: entry.entity,
         entityId: entry.entityId ?? null,
         actorUserId: entry.actorUserId ?? store?.staff?.userId ?? null,
-        actorRoles: entry.actorRoles ?? store?.staff?.roles ?? (store?.memberId ? ['MEMBER'] : []),
+        actorRoles: entry.actorRoles ?? (store?.staff ? actorRolesOf(store.staff) : null) ?? (store?.memberId ? ['MEMBER'] : []),
         branchId: entry.branchId ?? null,
         requestId: store?.requestId ?? null,
         data: entry.data,

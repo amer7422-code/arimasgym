@@ -1,6 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import { Prisma, type OutboxStatus } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
+import { actorRolesOf } from '../auth/staff-scope';
 import { currentStore } from '../common/request-context';
 import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -61,7 +62,7 @@ export class OutboxService {
       id: eventId, eventType: input.eventType, schemaVersion: 1, occurredAt: new Date(),
       aggregateType: input.aggregateType, aggregateId: input.aggregateId, aggregateVersion,
       branchId: input.branchId ?? null, actorUserId: store?.staff?.userId ?? null,
-      actorRoles: store?.staff?.roles ?? (store?.memberId ? ['MEMBER'] : []),
+      actorRoles: (store?.staff ? actorRolesOf(store.staff) : null) ?? (store?.memberId ? ['MEMBER'] : []),
       correlationId: store?.requestId ?? null, causationId: input.causationId ?? null,
       currency: input.currency ?? null, payload: input.payload,
     } });

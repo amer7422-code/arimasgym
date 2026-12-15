@@ -66,7 +66,9 @@ describe('whatsapp send queue (e2e)', () => {
   let queue: WhatsappMessagesService;
   const fake = new FakeWebQr();
   let owner: ReturnType<typeof client>;
-  const start = Date.now();
+  // The test clock runs a minute ahead of the real one, so a message queued or released during the test (whose
+  // not_before is the real time) is always due at the first pass.
+  const start = Date.now() + 60_000;
   const at = (seconds: number) => new Date(start + seconds * 1000);
   const rules = { defaultCountryCode: '249', timezone: 'Africa/Khartoum', quietStartHour: 0, quietEndHour: 0, minGapSeconds: 5, maxGapSeconds: 5 };
 

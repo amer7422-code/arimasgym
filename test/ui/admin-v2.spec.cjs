@@ -2309,15 +2309,15 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
 
   const sidebar = page.locator('aside');
   const currentPage = sidebar.getByRole('button', { name: 'نظرة عامة' });
-  const background = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const background = (locator) => locator.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor);
 
   // Default: dark sidebar on the reading-start side (right in Arabic); current page white with navy text.
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
   await expect(sidebar).toHaveAttribute('data-sidebar-side', 'start');
   await expect(currentPage).toHaveAttribute('aria-current', 'page');
   await expect.poll(() => background(currentPage)).toBe('rgb(255, 255, 255)');
-  await expect.poll(() => currentPage.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
-  const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  await expect.poll(() => currentPage.evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
+  const layoutWidth = await page.evaluate(() => globalThis.document.documentElement.clientWidth);
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth);
 
   await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
@@ -2342,8 +2342,8 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
 
   // The choices are kept for this user on this device.
   const stored = await page.evaluate(() => [
-    localStorage.getItem('arimas.sidebar-theme:owner-sidebar-appearance'),
-    localStorage.getItem('arimas.sidebar-side:owner-sidebar-appearance'),
+    globalThis.localStorage.getItem('arimas.sidebar-theme:owner-sidebar-appearance'),
+    globalThis.localStorage.getItem('arimas.sidebar-side:owner-sidebar-appearance'),
   ]);
   expect(stored).toEqual(['light', 'end']);
 });

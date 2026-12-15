@@ -74,14 +74,14 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
   it('shows the custom role name and keeps it when assignments are saved', async () => {
     await act(async () => root.render(<AdministrationPage isArabic={false} />));
     await flush();
-    expect(document.body.textContent).toContain('Head coach (MAIN)');
+    expect(document.body.textContent).toContain('Head coach (custom, based on Trainer) (MAIN)');
 
     const name = Array.from(document.querySelectorAll('h3')).find((h) => h.textContent === 'Senior Trainer')!;
     const edit = name.parentElement!.nextElementSibling!.querySelector('button')!;
     await act(async () => edit.click());
     const roleSelect = document.querySelector('select[aria-label="Staff role"]') as HTMLSelectElement;
     expect(roleSelect.value).toBe(`custom:${CUSTOM}`);
-    expect(Array.from(roleSelect.options).map((o) => o.textContent)).toContain('Head coach (Trainer)');
+    expect(Array.from(roleSelect.options).map((o) => o.textContent)).toContain('Head coach (custom, based on Trainer)');
 
     const add = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Add assignment'))!;
     const save = add.nextElementSibling as HTMLButtonElement;
@@ -98,5 +98,11 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     await act(async () => root.render(<AdministrationPage isArabic={false} />));
     await flush();
     expect(mocks.apiRequest).not.toHaveBeenCalledWith('/roles');
+    // The held custom role is still shown in the picker, not replaced by the first system role.
+    const name = Array.from(document.querySelectorAll('h3')).find((h) => h.textContent === 'Senior Trainer')!;
+    await act(async () => name.parentElement!.nextElementSibling!.querySelector('button')!.click());
+    const roleSelect = document.querySelector('select[aria-label="Staff role"]') as HTMLSelectElement;
+    expect(roleSelect.value).toBe(`custom:${CUSTOM}`);
+    expect(roleSelect.selectedOptions[0]?.textContent).toBe('Head coach (custom, based on Trainer)');
   });
 });

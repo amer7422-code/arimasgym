@@ -6,7 +6,7 @@ import { fromRoleChoice, roleChoice, systemRoleName, type CustomRoleOption } fro
 
 type BranchRow = Branch & { timezone: string; currency: string; address: string | null; phone: string | null; isActive: boolean };
 type Assignment = { role: string; branchId: string | null; branch: { code: string; name: string } | null; customRoleId?: string | null; customRole?: { name: string } | null };
-type AssignmentDraft = { role: string; branchId: string; customRoleId: string | null };
+type AssignmentDraft = { role: string; branchId: string; customRoleId: string | null; customRoleName?: string | null };
 type Staff = { id: string; fullName: string | null; phone: string; email: string | null; status: string; lastLoginAt: string | null; staffAssignments: Assignment[] };
 type DashboardAccessSettings = { roles: { role: string; enabled: boolean }[]; staffOverrides: { userId: string; enabled: boolean; updatedAt: string }[] };
 type Schedule = { branchId: string; timezone: string; openNow: boolean; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { id: string; startsOn: string; endsOn: string; reason: string }[] };
@@ -52,16 +52,22 @@ export default function AdministrationPage({ isArabic }: Props) {
   const [createBranchId, setCreateBranchId] = useState(branchId ?? '');
 
   // System roles the caller may give, then custom roles. A custom role is sent with its base role.
-  const roleChoices = (
+  // A custom role is always marked as such, with its base role (security review, finding 7).
+  const customLabel = (name: string, baseRole: string) => isArabic ? `${name} (دور مخصص، مبني على ${systemRoleName(baseRole, true)})` : `${name} (custom, based on ${systemRoleName(baseRole, false)})`;
+  const roleChoicesFor = (current?: { value: string; label: string }) => (
     <>
+      {current && !roleOptions.includes(current.value) && !customRoles.some((r) => `custom:${r.key}` === current.value) && (
+        <option value={current.value}>{current.label}</option>
+      )}
       {roleOptions.map((role) => <option key={role} value={role}>{systemRoleName(role, isArabic)}</option>)}
       {customRoles.length > 0 && (
         <optgroup label={isArabic ? 'أدوار مخصصة' : 'Custom roles'}>
-          {customRoles.map((r) => <option key={r.key} value={`custom:${r.key}`}>{`${r.name} (${systemRoleName(r.baseRole, isArabic)})`}</option>)}
+          {customRoles.map((r) => <option key={r.key} value={`custom:${r.key}`}>{customLabel(r.name, r.baseRole)}</option>)}
         </optgroup>
       )}
     </>
   );
+  const roleChoices = roleChoicesFor();
 
   const t = {
     title: isArabic ? 'الإدارة والإعدادات' : 'Administration',
@@ -242,7 +248,7 @@ export default function AdministrationPage({ isArabic }: Props) {
 
   function openStaff(staffMember: Staff) {
     setExpandedStaff(expandedStaff === staffMember.id ? null : staffMember.id);
-    setAssignmentDrafts(staffMember.staffAssignments.map((item) => ({ role: item.role, branchId: item.branchId ?? 'ALL', customRoleId: item.customRoleId ?? null })));
+    setAssignmentDrafts(staffMember.staffAssignments.map((item) => ({ role: item.role, branchId: item.branchId ?? 'ALL', customRoleId: item.customRoleId ?? null, customRoleName: item.customRole?.name ?? null })));
     setTemporaryPassword('');
   }
 
@@ -330,7 +336,7 @@ export default function AdministrationPage({ isArabic }: Props) {
       {canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.staff}</h2></div>
         {staff.map((member) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={member.id}>
-          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{member.fullName || member.phone}</h3><p className="text-xs text-slate-500" dir="ltr">{member.phone} · {member.staffAssignments.map((item) => `${item.customRole?.name ?? systemRoleName(item.role, isArabic)} (${item.branch?.code ?? (isArabic ? 'كل الفروع' : 'All branches')})`).join('، ')} · {member.status}</p></div><div className="flex gap-2"><button className="secondary-button" onClick={() => openStaff(member)} type="button">{expandedStaff === member.id ? (isArabic ? 'إغلاق' : 'Close') : t.edit}</button>{member.id !== auth.user?.id && <button className="secondary-button" disabled={busy} onClick={() => void toggleStaff(member)} type="button">{member.status === 'ACTIVE' ? (isArabic ? 'تعطيل' : 'Disable') : (isArabic ? 'تفعيل' : 'Enable')}</button>}</div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{member.fullName || member.phone}</h3><p className="text-xs text-slate-500" dir="ltr">{member.phone} · {member.staffAssignments.map((item) => `${item.customRole ? customLabel(item.customRole.name, item.role) : systemRoleName(item.role, isArabic)} (${item.branch?.code ?? (isArabic ? 'كل الفروع' : 'All branches')})`).join('، ')} · {member.status}</p></div><div className="flex gap-2"><button className="secondary-button" onClick={() => openStaff(member)} type="button">{expandedStaff === member.id ? (isArabic ? 'إغلاق' : 'Close') : t.edit}</button>{member.id !== auth.user?.id && <button className="secondary-button" disabled={busy} onClick={() => void toggleStaff(member)} type="button">{member.status === 'ACTIVE' ? (isArabic ? 'تعطيل' : 'Disable') : (isArabic ? 'تفعيل' : 'Enable')}</button>}</div></div>
           {expandedStaff === member.id && <div className="space-y-4 rounded-lg bg-slate-50 p-4">
             <form className="grid gap-2 sm:grid-cols-2" onSubmit={(event) => void saveStaffProfile(event,member)}><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" defaultValue={member.fullName ?? ''} name="fullName" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" defaultValue={member.phone} name="phone" required /></label><label className="space-y-1 text-sm sm:col-span-2"><span>{isArabic ? 'البريد' : 'Email'}</span><input className="form-control" defaultValue={member.email ?? ''} name="email" type="email" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit">{t.save}</button></form>
             {auth.isOwner && <div className="space-y-2 border-t border-slate-200 pt-3">
@@ -344,7 +350,7 @@ export default function AdministrationPage({ isArabic }: Props) {
                 <span className="text-xs text-slate-500">{isArabic ? 'إعداد الموظف يتقدم على إعداد الدور.' : 'Employee override takes precedence over role settings.'}</span>
               </div>
             </div>}
-            {member.id !== auth.user?.id && !member.staffAssignments.some((item) => item.role === 'OWNER') && <div className="space-y-2 border-t border-slate-200 pt-3"><h4 className="font-bold">{isArabic ? 'الأدوار والفروع' : 'Roles and branches'}</h4>{assignmentDrafts.map((assignment,index) => <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" key={index}><select aria-label={isArabic ? 'دور الموظف' : 'Staff role'} className="form-control" value={roleChoice(assignment)} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, ...fromRoleChoice(event.target.value, customRoles) } : item))}>{roleChoices}</select><select className="form-control" value={assignment.branchId} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, branchId: event.target.value } : item))}>{auth.isOwner && <option value="ALL">{isArabic ? 'كل الفروع' : 'All branches'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button className="secondary-button" disabled={assignmentDrafts.length === 1} onClick={() => setAssignmentDrafts((items) => items.filter((_,i) => i !== index))} type="button">{isArabic ? 'حذف' : 'Remove'}</button></div>)}<div className="flex flex-wrap gap-2"><button className="secondary-button" onClick={() => setAssignmentDrafts((items) => [...items,{ role: roleOptions[0] ?? 'RECEPTIONIST', branchId: branchId ?? auth.branches[0]?.id ?? '', customRoleId: null }])} type="button"><Plus className="h-4 w-4" />{isArabic ? 'إضافة تعيين' : 'Add assignment'}</button><button className="primary-button" disabled={busy} onClick={() => void saveAssignments(member)} type="button">{t.save}</button></div></div>}
+            {member.id !== auth.user?.id && !member.staffAssignments.some((item) => item.role === 'OWNER') && <div className="space-y-2 border-t border-slate-200 pt-3"><h4 className="font-bold">{isArabic ? 'الأدوار والفروع' : 'Roles and branches'}</h4>{assignmentDrafts.map((assignment,index) => <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" key={index}><select aria-label={isArabic ? 'دور الموظف' : 'Staff role'} className="form-control" value={roleChoice(assignment)} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, ...fromRoleChoice(event.target.value, customRoles) } : item))}>{roleChoicesFor(assignment.customRoleId ? { value: roleChoice(assignment), label: customLabel(assignment.customRoleName ?? '?', assignment.role) } : undefined)}</select><select className="form-control" value={assignment.branchId} onChange={(event) => setAssignmentDrafts((items) => items.map((item,i) => i === index ? { ...item, branchId: event.target.value } : item))}>{auth.isOwner && <option value="ALL">{isArabic ? 'كل الفروع' : 'All branches'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select><button className="secondary-button" disabled={assignmentDrafts.length === 1} onClick={() => setAssignmentDrafts((items) => items.filter((_,i) => i !== index))} type="button">{isArabic ? 'حذف' : 'Remove'}</button></div>)}<div className="flex flex-wrap gap-2"><button className="secondary-button" onClick={() => setAssignmentDrafts((items) => [...items,{ role: roleOptions[0] ?? 'RECEPTIONIST', branchId: branchId ?? auth.branches[0]?.id ?? '', customRoleId: null }])} type="button"><Plus className="h-4 w-4" />{isArabic ? 'إضافة تعيين' : 'Add assignment'}</button><button className="primary-button" disabled={busy} onClick={() => void saveAssignments(member)} type="button">{t.save}</button></div></div>}
             {member.id !== auth.user?.id && <form className="grid gap-2 border-t border-slate-200 pt-3 sm:grid-cols-[1fr_auto]" onSubmit={(event) => { event.preventDefault(); void resetStaffPassword(member); }}><label className="space-y-1 text-sm"><span>{isArabic ? 'كلمة مرور مؤقتة (12 حرفاً على الأقل)' : 'Temporary password (12+ characters)'}</span><input className="form-control" minLength={12} type="password" value={temporaryPassword} onChange={(event) => setTemporaryPassword(event.target.value)} /></label><button className="secondary-button self-end" disabled={busy || temporaryPassword.length < 12} type="submit">{isArabic ? 'إعادة تعيين كلمة المرور' : 'Reset password'}</button></form>}
           </div>}
         </article>)}

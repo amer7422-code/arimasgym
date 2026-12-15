@@ -3086,3 +3086,45 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:owner-liquid-glass'))).toBe('liquid');
 });
 
+
+test.describe('narrow sidebar on a touch screen', () => {
+  test.use({ hasTouch: true });
+
+  test('the first tap only opens the narrow sidebar, the next tap goes to the page', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page, {
+      id: 'owner-touch-sidebar',
+      fullName: 'مالك تجريبي',
+      phone: '+249900000000',
+      roles: ['OWNER'],
+      permissions: ['member.read', 'report.view'],
+    });
+    await login(page);
+
+    const sidebar = page.locator('aside');
+    const width = () => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width));
+    const members = sidebar.getByRole('button', { name: 'الأعضاء', exact: true });
+    await expect.poll(width).toBe(80);
+    const hashBefore = await page.evaluate(() => globalThis.location.hash);
+
+    // First tap: the sidebar opens and the page stays where it was.
+    await members.tap();
+    await expect.poll(width).toBe(288);
+    expect(await page.evaluate(() => globalThis.location.hash)).toBe(hashBefore);
+    await expect(members).not.toHaveAttribute('aria-current', 'page');
+
+    // Second tap, with the sidebar open: the page opens and the sidebar folds back.
+    await members.tap();
+    await expect.poll(() => page.evaluate(() => globalThis.location.hash)).toBe('#/members');
+    await expect(members).toHaveAttribute('aria-current', 'page');
+    await expect.poll(width).toBe(80);
+
+    // A tap outside closes a sidebar that was opened by touch.
+    await members.tap();
+    await expect.poll(width).toBe(288);
+    await page.getByRole('main').tap({ position: { x: 20, y: 20 } });
+    await expect.poll(width).toBe(80);
+  });
+});
+

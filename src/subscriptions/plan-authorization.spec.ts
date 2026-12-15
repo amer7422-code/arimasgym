@@ -32,6 +32,8 @@ function caller(roles: StaffRole[], branchIds: string[] | 'all'): StaffContext {
 
 function setup(existingPlanBranchId: string | null = null) {
   const tx = {
+    // Plan edits now take a PostgreSQL row lock before reading the current state.
+    $queryRaw: jest.fn().mockResolvedValue([]),
     plan: {
       create: jest.fn().mockRejectedValue(REACHED),
       findUnique: jest.fn().mockResolvedValue({ id: 'p1', branchId: existingPlanBranchId, branchPrices: [] }),

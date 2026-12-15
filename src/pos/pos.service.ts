@@ -570,7 +570,10 @@ export class PosService {
         await tx.posHeldOrder.update({ where: { id }, data: { finalizedAt: new Date(), finalizedStatus: 'DISCARDED', finalizedById: staff.userId } });
         return;
       }
-      if (row.claimToken && row.claimExpiresAt && row.claimExpiresAt > new Date()) {
+      // An unexpired claim blocks others, but not the cashier holding it: when nothing in the order can be
+      // sold, the browser keeps its claim token so that cashier can delete the order at once.
+      const ownClaim = Boolean(claimToken) && row.claimToken === claimToken && row.claimedById === staff.userId;
+      if (!ownClaim && row.claimToken && row.claimExpiresAt && row.claimExpiresAt > new Date()) {
         throw new ConflictException('This held order is being resumed on another device');
       }
       await tx.posHeldOrder.delete({ where: { id } });

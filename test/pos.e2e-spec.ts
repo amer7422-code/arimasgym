@@ -502,6 +502,21 @@ describe('point of sale (e2e)', () => {
       await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${nextToken}`).expect(200);
     });
 
+    it('lets the cashier holding an unconfirmed claim delete the held order at once, and no one else', async () => {
+      // The browser keeps its claim when nothing in the order can be sold, so the cashier can delete it now.
+      const id = randomUUID();
+      const token = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: token }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(409);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${token}`).expect(409);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${randomUUID()}`).expect(409);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${token}`).expect(200);
+      expect(await prisma.posHeldOrder.findUnique({ where: { id } })).toBeNull();
+    });
+
     it('allows only one device to consume a shared held order', async () => {
       const id = randomUUID();
       await as(tok.reception).post('/pos/held-orders', {

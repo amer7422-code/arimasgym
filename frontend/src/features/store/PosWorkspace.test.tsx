@@ -150,7 +150,8 @@ beforeEach(() => {
     if (removeHeld && options?.method === 'DELETE') {
       const id = decodeURIComponent(removeHeld[1] ?? '');
       const query = new URLSearchParams(path.slice(path.indexOf('?') + 1));
-      if (heldClaims.has(id) && !consumedClaims.has(id)) throw new ApiError('conflict', 409);
+      // Like the server: an unexpired claim blocks deletion, except by the claim's own token.
+      if (heldClaims.has(id) && !consumedClaims.has(id) && query.get('claimToken') !== heldClaims.get(id)) throw new ApiError('conflict', 409);
       if (consumedClaims.has(id) && query.get('claimToken') !== heldClaims.get(id)) throw new ApiError('conflict', 409);
       const before = heldOrders.length;
       heldOrders = heldOrders.filter((order) => order.id !== decodeURIComponent(removeHeld[1] ?? ''));
@@ -388,6 +389,15 @@ describe('held orders', () => {
     expect(heldOrders.map((order) => order.id)).toEqual(['h-all']);
     expect(heldConfirms()).toHaveLength(0);
     expect(heldDeletes()).toHaveLength(0);
+
+    // The cashier can delete it at once: the browser sends the claim it still holds, so the lease does not block it.
+    const dialog = dialogNamed('الطلبات المعلقة') as HTMLElement;
+    await act(async () => { buttonNamed(dialog, 'حذف')?.click(); });
+    await act(async () => { buttonNamed(dialog, 'تأكيد الحذف')?.click(); });
+    await settle();
+    expect(heldDeletes()).toHaveLength(1);
+    expect(String(heldDeletes()[0]?.[0])).toContain('claimToken=');
+    expect(heldOrders).toHaveLength(0);
   });
 
   it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {

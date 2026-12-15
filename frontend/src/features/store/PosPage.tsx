@@ -64,6 +64,7 @@ function readPendingSale(branchId: string | null, cashierId: string | null): Pen
 const QUANTITY = /^\d{1,10}(\.\d{1,3})?$/;
 const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
+const unresumedClaimKey = (branchId: string, cashierId: string | null, orderId: string) => `${branchId}:${cashierId ?? ''}:${orderId}`;
 
 function addQuantity(current: string, step: number): string {
   const next = Math.round((Number(current) + step) * 1000) / 1000;
@@ -122,6 +123,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [heldRecoveryPending, setHeldRecoveryPending] = useState(false);
   const heldRecoveryRef = useRef<HeldOrderRecovery | null>(null);
   const heldRecoveryInFlight = useRef<Set<string>>(new Set());
+  // Claims this cashier still holds on held orders that could not be resumed because nothing in them
+  // can be sold. The server lease lasts two minutes; keeping the token lets this cashier delete or
+  // retry the order at once instead of waiting for it to expire. Not an active recovery.
+  const unresumedClaims = useRef<Map<string, string>>(new Map());
 
   const t = {
     eyebrow: isArabic ? 'المتجر' : 'Store',
@@ -512,8 +517,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
 
   async function removeHeld(id: string, requestedBranchId = branchId) {
     if (!requestedBranchId) return false;
+    const claimKey = unresumedClaimKey(requestedBranchId, cashierId, id);
     try {
-      await posApi.deleteHeldOrder(id, requestedBranchId);
+      await posApi.deleteHeldOrder(id, requestedBranchId, unresumedClaims.current.get(claimKey));
+      unresumedClaims.current.delete(claimKey);
       if (branchIdRef.current === requestedBranchId) setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
       return true;
     } catch (cause) {
@@ -586,7 +593,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       if (lines.length === 0) {
         // Nothing in it can be sold now. Do not restore or confirm it: an empty restored cart would read
         // as one the cashier cleared and be discarded. The held order stays on the list until a cashier
-        // deletes it on purpose.
+        // deletes it on purpose. This cashier keeps the claim token, so «حذف» or «استئناف» works at once
+        // rather than after the two-minute server lease expires.
+        unresumedClaims.current.set(unresumedClaimKey(recovery.branchId, recovery.cashierId, recovery.orderId), recovery.claimToken);
         if (!clearHeldRecovery(recovery)) return;
         setHeldRecoveryPending(false);
         setError(t.heldAllUnavailable(dropped.join('، ')));
@@ -643,7 +652,11 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (order.discount && !can.discount) { setError(t.heldDiscountPermission); return; }
     const existing = readHeldOrderRecovery(branchId, cashierId);
     if (!cashierId) return;
-    const token = existing?.orderId === order.id ? existing.claimToken : newHeldOrderClaimToken();
+    // Retrying an order this cashier could not resume reuses its claim, which the server accepts at once.
+    const keptKey = unresumedClaimKey(branchId, cashierId, order.id);
+    const kept = unresumedClaims.current.get(keptKey);
+    unresumedClaims.current.delete(keptKey);
+    const token = existing?.orderId === order.id ? existing.claimToken : kept ?? newHeldOrderClaimToken();
     if (!token) { setError(t.heldStorageFailed); return; }
     const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, cashierId, claimToken: token };
     if (existing && existing.orderId !== order.id) { setError(t.heldConfirmPending); return; }

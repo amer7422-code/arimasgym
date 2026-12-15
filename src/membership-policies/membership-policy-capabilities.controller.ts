@@ -4,7 +4,7 @@ import type { StaffContext } from '../auth/staff-scope';
 import { MembershipPolicyCapabilityScopeQueryDto,UpdateMembershipPolicyCapabilitySettingDto } from './membership-policy-capabilities.dto';
 import { MembershipPolicyCapabilitiesService } from './membership-policy-capabilities.service';
 @Controller('membership-policies/capabilities')
-@RequirePermission('membership.policy.manage')
+@RequirePermission('membership.policy.manage', { scope: 'mixed' })
 export class MembershipPolicyCapabilitiesController{
 constructor(private readonly service:MembershipPolicyCapabilitiesService){}
 @Get() list(@CurrentStaff() staff:StaffContext,@Query() q:MembershipPolicyCapabilityScopeQueryDto){return this.service.list(staff,q);}

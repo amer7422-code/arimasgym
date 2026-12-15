@@ -12,9 +12,12 @@ export interface BranchResponse {
 }
 
 export interface StaffAssignmentResponse {
+  // For a custom role: its base role (SEC-RBAC-01 §4.3).
   role: StaffRole;
   branchId: string | null;
   branch: { code: string; name: string } | null;
+  customRoleId: string | null;
+  customRole: { name: string } | null;
 }
 
 export interface StaffResponse {

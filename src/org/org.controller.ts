@@ -20,13 +20,13 @@ export class BranchesController {
   }
 
   @Post()
-  @RequirePermission('branch.manage')
+  @RequirePermission('branch.manage', { scope: 'org' })
   create(@Body() dto: CreateBranchDto): Promise<BranchResponse> {
     return this.org.createBranch(dto);
   }
 
   @Patch(':id')
-  @RequirePermission('branch.manage')
+  @RequirePermission('branch.manage', { scope: 'org' })
   update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateBranchDto): Promise<BranchResponse> {
     return this.org.updateBranch(id, dto);
   }
@@ -39,19 +39,19 @@ export class BranchesController {
 
   // Replaces the whole week; an empty list means always open.
   @Put(':id/hours')
-  @RequirePermission('branch.manage')
+  @RequirePermission('branch.manage', { scope: 'org' })
   setHours(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetBranchHoursDto): Promise<BranchScheduleResponse> {
     return this.schedule.setHours(staff, id, dto);
   }
 
   @Post(':id/closures')
-  @RequirePermission('branch.manage')
+  @RequirePermission('branch.manage', { scope: 'org' })
   addClosure(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CreateBranchClosureDto): Promise<BranchClosureResponse> {
     return this.schedule.addClosure(staff, id, dto);
   }
 
   @Delete(':id/closures/:closureId')
-  @RequirePermission('branch.manage')
+  @RequirePermission('branch.manage', { scope: 'org' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeClosure(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('closureId', ParseUUIDPipe) closureId: string): Promise<void> {
     await this.schedule.removeClosure(staff, id, closureId);
@@ -59,7 +59,7 @@ export class BranchesController {
 }
 
 @Controller('staff')
-@RequirePermission('staff.manage')
+@RequirePermission('staff.manage', { scope: 'branch' })
 export class StaffController {
   constructor(private readonly org: OrgService) {}
 

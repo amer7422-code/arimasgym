@@ -17,38 +17,38 @@ export class PlansController {
   }
 
   @Post()
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreatePlanDto): Promise<PlanResponse> {
     return this.subs.createPlan(staff, dto);
   }
 
   @Patch(':id')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.subs.updatePlan(staff, id, dto);
   }
 
   @Get('stats')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   stats(@CurrentStaff() staff: StaffContext, @Query('branchId', ParseUUIDPipe) branchId: string) {
     return this.subs.planStats(staff, branchId);
   }
 
   @Post(':id/archive')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   archive(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PlanResponse> {
     return this.subs.archivePlan(staff, id);
   }
 
   @Post(':id/unarchive')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   unarchive(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PlanResponse> {
     return this.subs.unarchivePlan(staff, id);
   }
 
   // F-53: list price of an organization-wide plan at one branch, in the branch's currency.
   @Put(':id/branch-prices/:branchId')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   setBranchPrice(
     @CurrentStaff() staff: StaffContext,
     @Param('id', ParseUUIDPipe) id: string,
@@ -59,7 +59,7 @@ export class PlansController {
   }
 
   @Delete(':id/branch-prices/:branchId')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeBranchPrice(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('branchId', ParseUUIDPipe) branchId: string): Promise<void> {
     await this.subs.removeBranchPrice(staff, id, branchId);
@@ -72,19 +72,19 @@ export class PlanTypesController {
   constructor(private readonly subs: SubscriptionsService) {}
 
   @Get()
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   list(@CurrentStaff() staff: StaffContext) {
     return this.subs.listPlanTypes(staff);
   }
 
   @Post()
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreatePlanTypeDto) {
     return this.subs.createPlanType(staff, dto);
   }
 
   @Patch(':id')
-  @RequirePermission('plan.manage')
+  @RequirePermission('plan.manage', { scope: 'mixed' })
   update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanTypeDto) {
     return this.subs.updatePlanType(staff, id, dto);
   }
@@ -95,41 +95,41 @@ export class SubscriptionsController {
   constructor(private readonly subs: SubscriptionsService) {}
 
   @Get()
-  @RequirePermission('member.read')
+  @RequirePermission('member.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto): Promise<SubscriptionRegisterResponse> {
     return this.subs.listRegister(staff, query);
   }
 
   @Post()
   @Idempotent()
-  @RequirePermission('subscription.sell')
+  @RequirePermission('subscription.sell', { scope: 'branch' })
   sell(@CurrentStaff() staff: StaffContext, @Body() dto: SellSubscriptionDto): Promise<SubscriptionSaleResponse> {
     return this.subs.sell(staff, dto);
   }
 
   @Get(':id')
-  @RequirePermission('member.finance.read')
+  @RequirePermission('member.finance.read', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
     return this.subs.get(staff, id);
   }
 
   @Post(':id/freeze')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('subscription.freeze')
+  @RequirePermission('subscription.freeze', { scope: 'branch' })
   freeze(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FreezeDto): Promise<SubscriptionResponse> {
     return this.subs.freeze(staff, id, dto.reason);
   }
 
   @Post(':id/unfreeze')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('subscription.freeze')
+  @RequirePermission('subscription.freeze', { scope: 'branch' })
   unfreeze(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
     return this.subs.unfreeze(staff, id);
   }
 
   @Post(':id/cancel')
   @HttpCode(HttpStatus.OK)
-  @RequirePermission('subscription.cancel')
+  @RequirePermission('subscription.cancel', { scope: 'branch' })
   cancel(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto): Promise<SubscriptionCancelResponse> {
     return this.subs.cancel(staff, id, dto.reason);
   }

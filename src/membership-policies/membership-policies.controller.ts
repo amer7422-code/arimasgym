@@ -6,7 +6,7 @@ import { MembershipPoliciesService } from './membership-policies.service';
 import type { MembershipPolicyPageResponse, MembershipPolicyResponse } from './membership-policies.response';
 
 @Controller('membership-policies')
-@RequirePermission('membership.policy.manage')
+@RequirePermission('membership.policy.manage', { scope: 'mixed' })
 export class MembershipPoliciesController {
   constructor(private readonly policies: MembershipPoliciesService) {}
 

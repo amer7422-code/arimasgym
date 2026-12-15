@@ -1,9 +1,9 @@
 # RBAC Permission Matrix
 
-**Version:** 1.0  
-**Date:** 2026-12-06  
+**Version:** 1.1  
+**Date:** 2026-12-15 (SEC-RBAC-01 PR 1)  
 **Source of truth:** `src/common/permissions.ts`, `src/auth/auth.guard.ts`, controller decorators and service-level branch-scope checks.  
-**Model:** one organization with multiple branches. Roles are fixed in code; custom roles and tenant isolation are not implemented.
+**Model:** one organization with multiple branches. The table below is the code default of each system role. Since SEC-RBAC-01 PR 1 the owner (or a holder of `role.manage` for all branches) can switch a permission on or off per role, organization-wide or per branch for BRANCH-level permissions, and create custom roles (§5). With no settings rows, access is exactly this table. Tenant isolation is not implemented.
 
 ## 1. Role-to-permission matrix
 
@@ -44,6 +44,9 @@
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |
 | `audit.read` | ✓ | ✓ | — | ✓ | — | — |
+| `role.manage` | ✓ | — | — | — | — | — |
+| `staff.assign.manager` | ✓ | — | — | — | — | — |
+| `staff.assign.accountant` | ✓ | — | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -97,6 +100,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |
+| All `/roles/*` operations (SEC-RBAC-01) | `role.manage` for all branches (organization level); the OWNER role and kiosk permissions outside the allow-list cannot be edited |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
 
 The executable route-metadata test verifies that every registered controller handler is classified as public, member-audience, staff-auth-only (explicit allowlist), or permission-protected. A newly added handler cannot silently inherit an undocumented access policy.
@@ -121,6 +125,16 @@ The executable route-metadata test verifies that every registered controller han
 - `src/auth/staff-scope.spec.ts` and `test/permissions-per-branch.e2e-spec.ts` lock per-branch permission narrowing (reports, staff management, discounts, audit logs, `/auth/me`).
 - `test/operations.e2e-spec.ts` and `test/auth.e2e-spec.ts` provide negative cross-branch, IDOR, role and token-audience coverage for concrete data workflows.
 - Every new route must update this matrix, controller metadata tests, OpenAPI and the relevant branch-scope E2E case in the same change.
-- This matrix documents current code; it does not create custom-role support or substitute for service-level branch checks.
+- This matrix documents current code; it does not substitute for service-level branch checks.
+- `src/auth/permissions.spec.ts` also checks that every permission route declares a route scope (`branch`, `org` or `mixed`) that matches its permissions' levels; `src/auth/rbac-resolution.spec.ts`, `src/org/staff-rules.spec.ts` and `test/roles.e2e-spec.ts` lock the SEC-RBAC-01 rules.
+
+## 5. Role settings and custom roles (SEC-RBAC-01)
+
+1. **Levels.** Each permission has a level in `PERMISSION_LEVELS` and in the `permission_catalog` table, which the server checks at start-up. BRANCH permissions can be set per branch; ORG permissions (`branch.manage`, `unit.manage`, `role.manage`, `staff.assign.*`) are held only through an all-branch assignment; MIXED permissions (`plan.manage`, `membership.policy.manage`) act in a branch, and their organization-wide half needs an organization-level holding.
+2. **Resolution.** For an assignment: OWNER holds everything; a branch setting, then the organization setting, then the code default (a custom role has no default: not granted). A kiosk never holds a permission outside `KIOSK_ALLOWED`.
+3. **`all` scope** is given only through an organization-level grant that no branch setting removes; otherwise the guard builds an explicit list of branches.
+4. **Staff rules.** Only an owner manages an owner, gives the owner role or gives an all-branch assignment, and the last owner cannot be removed. Giving or managing BRANCH_MANAGER or ACCOUNTANT needs `staff.assign.manager` / `staff.assign.accountant` (owner by default, as before). Other actors may give or manage only permissions they hold themselves in that branch. Refusals stay 404 on staff records, as before. A kiosk user holds no other assignment.
+5. **Concurrency.** Role setting changes and staff assignment changes take one advisory lock and recompute the actor's permissions inside the transaction.
+6. **History.** Every change is written to `role_permission_changes` (append-only) and audited.
 
 | `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope + OWNER (branch prices belong to organization-wide plans; SEC-PLAN-01) |

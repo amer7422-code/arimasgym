@@ -43,8 +43,11 @@ export class UpdateBranchDto {
 }
 
 export class AssignmentDto {
+  // For a custom role, the role's base role (SEC-RBAC-01 §4.3).
   @IsIn(ROLES) role!: StaffRole;
   @IsOptional() @IsUUID() branchId?: string | null;
+  // A custom role (not deleted). Its base role must equal `role`.
+  @IsOptional() @IsUUID() customRoleId?: string | null;
 }
 
 export class CreateStaffDto {

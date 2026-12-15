@@ -21,6 +21,7 @@ import { OutboxModule } from './events/outbox.module';
 import { DashboardCustomizationModule } from './dashboard-customization/dashboard-customization.module';
 import { CatalogModule } from './catalog/catalog.module';
 import { PosModule } from './pos/pos.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { PosModule } from './pos/pos.module';
     DashboardCustomizationModule,
     CatalogModule,
     PosModule,
+    RolesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

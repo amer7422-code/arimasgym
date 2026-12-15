@@ -188,6 +188,7 @@ model Branch {
   updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   staffAssignments                   StaffAssignment[]
+  rolePermissionSettings             RolePermissionSetting[]
   homeMembers                        Member[]
   plans                              Plan[]
   planBranches                       PlanBranch[]
@@ -298,14 +299,106 @@ model StaffAssignment {
   userId    String    @map("user_id") @db.Uuid
   branchId  String?   @map("branch_id") @db.Uuid
   role      StaffRole
+  // SEC-RBAC-01: set for a custom role; `role` then holds the custom role's base role, which grants nothing by
+  // itself. A NULL-safe unique index (raw SQL, migration 20261215040000) also stops duplicates when branch_id
+  // or custom_role_id is null.
+  customRoleId String?  @map("custom_role_id") @db.Uuid
   createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  branch Branch? @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  branch     Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  customRole CustomRole? @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
 
-  @@unique([userId, branchId, role])
+  @@unique([userId, branchId, role, customRoleId])
   @@index([branchId])
+  @@index([customRoleId])
   @@map("staff_assignments")
+}
+
+// SEC-RBAC-01 §4.5. Every permission code the server knows, with its level. Seeded by migrations; the server
+// compares it with src/common/permissions.ts at start-up and refuses to start on a difference. The database
+// checks on role_permission_settings read it.
+model PermissionCatalog {
+  code         String  @id @db.VarChar(64)
+  // BRANCH, ORG or MIXED (CHECK constraint).
+  level        String  @db.VarChar(8)
+  kioskAllowed Boolean @default(false) @map("kiosk_allowed")
+
+  settings RolePermissionSetting[]
+
+  @@map("permission_catalog")
+}
+
+// SEC-RBAC-01 §4.3. A role the owner builds. Its permissions come only from its settings rows; the base role is
+// used by assignment rules, audit and dashboard customization. Never OWNER or KIOSK (CHECK constraint).
+// Live names are unique without regard to case (raw-SQL index on LOWER(name) where deleted_at is null).
+model CustomRole {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @db.VarChar(60)
+  description String?   @db.VarChar(200)
+  baseRole    StaffRole @map("base_role")
+  createdById String    @map("created_by_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  deletedAt   DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedById String?   @map("deleted_by_id") @db.Uuid
+
+  assignments StaffAssignment[]
+  settings    RolePermissionSetting[]
+
+  @@map("custom_roles")
+}
+
+// SEC-RBAC-01 §4.1. One switch: a permission granted or not, for a system role (role) or a custom role
+// (custom_role_id), for the whole organization (branch_id null) or one branch. No row means the code default
+// for a system role and "not granted" for a custom role, so an empty table is today's behaviour.
+// A trigger checks each row against permission_catalog; a NULL-safe unique index (raw SQL) keeps one row per switch.
+model RolePermissionSetting {
+  id           String     @id @default(uuid()) @db.Uuid
+  role         StaffRole?
+  customRoleId String?    @map("custom_role_id") @db.Uuid
+  branchId     String?    @map("branch_id") @db.Uuid
+  permission   String     @db.VarChar(64)
+  granted      Boolean
+  updatedById  String     @map("updated_by_id") @db.Uuid
+  updatedAt    DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  customRole CustomRole?       @relation(fields: [customRoleId], references: [id], onDelete: Restrict)
+  branch     Branch?           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  catalog    PermissionCatalog @relation(fields: [permission], references: [code], onDelete: Restrict)
+
+  @@index([role])
+  @@index([customRoleId])
+  @@map("role_permission_settings")
+}
+
+enum RolePermissionOperation {
+  EDIT
+  RESET
+  CREATE
+  CLONE
+  START_FROM
+  DELETE
+}
+
+// SEC-RBAC-01 §4.2. Append-only (database trigger): every change of a settings row. before/after: true granted,
+// false not granted, null no row (the default applies).
+model RolePermissionChange {
+  id           String                  @id @default(uuid()) @db.Uuid
+  role         StaffRole?
+  customRoleId String?                 @map("custom_role_id") @db.Uuid
+  branchId     String?                 @map("branch_id") @db.Uuid
+  permission   String                  @db.VarChar(64)
+  before       Boolean?
+  after        Boolean?
+  operation    RolePermissionOperation
+  reason       String?                 @db.VarChar(300)
+  changedById  String                  @map("changed_by_id") @db.Uuid
+  changedAt    DateTime                @default(now()) @map("changed_at") @db.Timestamptz(6)
+
+  @@index([role, changedAt])
+  @@index([customRoleId, changedAt])
+  @@map("role_permission_changes")
 }
 
 // Opaque refresh tokens, stored only as SHA-256 hashes.

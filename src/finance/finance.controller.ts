@@ -8,7 +8,7 @@ import { FinanceService } from './finance.service';
 import type { CashSessionPageResponse, CashSessionResponse, PaymentCollectionResponse, PaymentDetailResponse, PaymentPageResponse, PaymentRefundResponse, PaymentAllocationResult } from './finance.response';
 
 @Controller('cash-sessions')
-@RequirePermission('cash.session')
+@RequirePermission('cash.session', { scope: 'branch' })
 export class CashSessionsController {
   constructor(private readonly finance: FinanceService) {}
 
@@ -35,19 +35,19 @@ export class PaymentsController {
 
   @Post()
   @Idempotent()
-  @RequirePermission('payment.collect')
+  @RequirePermission('payment.collect', { scope: 'branch' })
   collect(@CurrentStaff() staff: StaffContext, @Body() dto: CollectPaymentDto): Promise<PaymentCollectionResponse> {
     return this.finance.collect(staff, dto);
   }
 
   @Get()
-  @RequirePermission('payment.collect')
+  @RequirePermission('payment.collect', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListPaymentsDto): Promise<PaymentPageResponse> {
     return this.finance.listPayments(staff, query);
   }
 
   @Get(':id')
-  @RequirePermission('payment.collect')
+  @RequirePermission('payment.collect', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PaymentDetailResponse> {
     return this.finance.getPayment(staff, id);
   }
@@ -55,14 +55,14 @@ export class PaymentsController {
   @Post(':id/allocations')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @RequirePermission('payment.allocate')
+  @RequirePermission('payment.allocate', { scope: 'branch' })
   allocate(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: AllocatePaymentDto): Promise<PaymentAllocationResult> {
     return this.finance.allocate(staff, id, dto.invoiceId);
   }
 
   @Post(':id/refund')
   @Idempotent()
-  @RequirePermission('payment.refund')
+  @RequirePermission('payment.refund', { scope: 'branch' })
   refund(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: RefundDto): Promise<PaymentRefundResponse> {
     return this.finance.refund(staff, id, dto);
   }

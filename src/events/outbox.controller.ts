@@ -17,7 +17,7 @@ class ReplayDeadLetterDto {
 
 // Owner-only operations. Event payloads are intentionally not exposed by the list endpoint.
 @Controller('outbox/dead-letters')
-@RequirePermission('branch.manage')
+@RequirePermission('branch.manage', { scope: 'org' })
 export class OutboxDeadLettersController {
   constructor(
     private readonly prisma: PrismaService,

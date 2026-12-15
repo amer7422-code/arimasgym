@@ -8,7 +8,7 @@ import type { InvoiceDetailResponse, InvoicePageResponse } from './invoices.resp
 import type { PaymentAllocationReversalResponse } from './finance.response';
 
 @Controller('invoices')
-@RequirePermission('invoice.read')
+@RequirePermission('invoice.read', { scope: 'branch' })
 export class InvoicesController {
   constructor(private readonly invoices: InvoicesService) {}
 
@@ -30,7 +30,7 @@ export class PaymentAllocationsController {
   @Post(':id/reverse')
   @HttpCode(HttpStatus.OK)
   @Idempotent()
-  @RequirePermission('payment.allocate')
+  @RequirePermission('payment.allocate', { scope: 'branch' })
   reverse(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PaymentAllocationReversalResponse> {
     return this.invoices.reverseAllocation(staff, id);
   }

@@ -22,6 +22,8 @@ export type ClubPalette = {
 };
 
 export const LOGO_SIZE = 160;
+/** The longest logo the server keeps (a data URL), matching its own limit. */
+export const LOGO_MAX_CHARS = 80_000;
 const STORAGE_KEY = 'arimas.club-identity.v1';
 
 type IdentityStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -169,15 +171,22 @@ export async function prepareLogo(file: File): Promise<{ logo: string; colours: 
       element.onerror = () => reject(new Error('image'));
       element.src = url;
     });
-    const scale = Math.min(1, LOGO_SIZE / Math.max(image.naturalWidth, image.naturalHeight, 1));
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext('2d');
-    if (!context) throw new Error('canvas');
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    const colours = dominantColours(context.getImageData(0, 0, canvas.width, canvas.height).data);
-    return { logo: canvas.toDataURL('image/png'), colours };
+    let colours: string[] | null = null;
+    // The server keeps logos up to LOGO_MAX_CHARS; a busy picture is tried smaller, then as WebP.
+    for (const size of [LOGO_SIZE, 112, 80]) {
+      const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight, 1));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('canvas');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      colours ??= dominantColours(context.getImageData(0, 0, canvas.width, canvas.height).data);
+      for (const encoded of [canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', 0.85)]) {
+        if (encoded.length <= LOGO_MAX_CHARS && /^data:image\/(png|webp);base64,/.test(encoded)) return { logo: encoded, colours };
+      }
+    }
+    throw new Error('too large');
   } finally {
     URL.revokeObjectURL(url);
   }

@@ -23,6 +23,7 @@ import { CatalogModule } from './catalog/catalog.module';
 import { PosModule } from './pos/pos.module';
 import { RolesModule } from './roles/roles.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
+import { BrandingModule } from './branding/branding.module';
 
 @Module({
   imports: [
@@ -43,6 +44,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     ImportsModule,
     OutboxModule,
     DashboardCustomizationModule,
+    BrandingModule,
     CatalogModule,
     PosModule,
     RolesModule,

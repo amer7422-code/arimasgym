@@ -59,9 +59,10 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-import { CLUB_ACCENT_SCOPE, persistAccentMode, readClubAccentMode, type AccentMode } from './shared/accentPreference';
+import { readAccentMode, type AccentMode } from './shared/accentPreference';
+import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import StaffMenu from './shared/StaffMenu';
-import { generateClubPalette, paletteCssVariables, persistClubIdentity, readClubIdentity, type ClubIdentity } from './shared/clubIdentity';
+import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
   persistSidebarSide,
   persistSidebarTheme,
@@ -352,9 +353,12 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<AccentMode>(() => readClubAccentMode(auth.isOwner ? auth.user?.id : null, localStorage));
-  // The club identity (name, logo, two colours) is kept on this device; the club style needs one.
-  const [clubIdentity, setClubIdentity] = useState<ClubIdentity | null>(() => readClubIdentity(localStorage));
+  // The club identity and colour style come from the server, so every device shows the same. Until a
+  // club-wide colour style is chosen, each person keeps the style they picked before (kept on their device).
+  const [branding, setBranding] = useState<ClubBranding>(() => readBrandingCache(localStorage));
+  const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
+  const clubIdentity = branding.identity;
+  const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
   const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
   const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
     ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
@@ -394,6 +398,19 @@ function DashboardShell() {
   // and the admin parts inside check their own permissions.
   const canOpenAdministration = auth.hasPermission('settings.view');
   const canManageBranding = auth.hasPermission('branding.manage');
+  const signedInUserId = auth.user?.id;
+  useEffect(() => {
+    if (!signedInUserId) return;
+    let cancelled = false;
+    fetchBranding()
+      .then((loaded) => {
+        if (cancelled) return;
+        setBranding(loaded);
+        writeBrandingCache(loaded, localStorage);
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [signedInUserId]);
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
   const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
@@ -601,18 +618,12 @@ function DashboardShell() {
     localStorage.setItem(sidebarPinKey, String(next));
   }
 
-  // The colour style applies to everyone on this browser, so only the owner may change it.
-  function changeAccentMode(mode: AccentMode) {
-    if (!canManageBranding) return;
-    setAccentMode(mode);
-    persistAccentMode(CLUB_ACCENT_SCOPE, mode, localStorage);
-  }
-
-  // The club identity is shared by everyone on this browser, so only the owner may change it.
-  function changeClubIdentity(identity: ClubIdentity | null) {
-    if (!canManageBranding) return;
-    setClubIdentity(identity);
-    persistClubIdentity(identity, localStorage);
+  // Saves the club identity and colour style for every staff member. Needs branding.manage; the server checks it too.
+  async function changeBranding(next: ClubBranding): Promise<void> {
+    if (!canManageBranding) throw new Error(isArabic ? 'تعديل الهوية يحتاج صلاحية العلامة التجارية والهوية.' : 'Changing the identity needs the brand and identity permission.');
+    const saved = await saveBranding(next);
+    setBranding(saved);
+    writeBrandingCache(saved, localStorage);
   }
 
   function openSettingsLink(link: SettingsLink) {
@@ -848,14 +859,14 @@ function DashboardShell() {
               }}
               branding={{
                 accentMode: effectiveAccentMode,
-                onAccentModeChange: changeAccentMode,
+                clubAccentMode: branding.accentMode,
                 sidebarTheme,
                 sidebarSide,
                 onSidebarThemeChange: changeSidebarTheme,
                 onSidebarSideChange: changeSidebarSide,
                 clubIdentity,
                 canEditIdentity: canManageBranding,
-                onClubIdentityChange: changeClubIdentity,
+                onBrandingChange: changeBranding,
               }}
               isArabic={isArabic}
               onNavigate={openSettingsLink}

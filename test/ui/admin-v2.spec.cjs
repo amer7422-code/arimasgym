@@ -23,8 +23,29 @@ function withSettingsDefaults(user) {
   };
 }
 
-async function mockApi(page, givenUser) {
+function brandingStore(initial = {}) {
+  return { identity: null, accentMode: null, updatedAt: null, puts: [], ...initial };
+}
+
+async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
   const user = withSettingsDefaults(givenUser);
+  const permitted = (permission) => (user.permissions ?? []).includes(permission)
+    || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
+  await page.route('**/settings/branding', async (route) => {
+    const request = route.request();
+    if (request.method() === 'PUT') {
+      if (!permitted('branding.manage')) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
+      const body = request.postDataJSON();
+      branding.puts.push(body);
+      branding.identity = body.primaryColor
+        ? { name: body.clubName ?? '', logo: body.logo ?? null, primary: body.primaryColor, secondary: body.secondaryColor }
+        : null;
+      branding.accentMode = body.accentMode ?? null;
+      branding.updatedAt = '2026-12-16T00:00:00.000Z';
+    }
+    const { identity, accentMode, updatedAt } = branding;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ identity, accentMode, updatedAt }) });
+  });
   await page.route('**/auth/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/staff/login') {
@@ -3086,13 +3107,14 @@ test('calm functional colours give every section its own colour within its group
 test('liquid glass style gives frosted surfaces and iOS-style gradient icon tiles', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore();
   await mockApi(page, {
     id: 'owner-liquid-glass',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
     permissions: ['member.read', 'report.view', 'invoice.read'],
-  });
+  }, { branding });
   await login(page);
 
   const sidebar = page.locator('aside');
@@ -3118,7 +3140,7 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await expect.poll(() => style(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
 
   // The choice is kept for this user on this device.
-  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:club'))).toBe('liquid');
+  expect(branding.accentMode).toBe('liquid');
 });
 
 
@@ -3248,24 +3270,20 @@ test('settings hold the brand and identity: the club identity is generated from 
 test('without the brand and identity permission, staff who open settings see the club identity and colour style read-only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const stored = JSON.stringify({ name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' });
-  await page.addInitScript((value) => {
-    if (!globalThis.localStorage.getItem('arimas.club-identity.v1')) globalThis.localStorage.setItem('arimas.club-identity.v1', value);
-    if (!globalThis.localStorage.getItem('arimas.accent-mode:club')) globalThis.localStorage.setItem('arimas.accent-mode:club', 'club');
-  }, stored);
+  const branding = brandingStore({ identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' }, accentMode: 'club' });
   await mockApi(page, {
     id: 'staff-club-identity',
     fullName: 'موظف استقبال',
     phone: '+249922222223',
     roles: ['RECEPTIONIST'],
     permissions: ['member.read', 'settings.view'],
-  });
+  }, { branding });
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
 
   await openAppearanceSettings(page);
-  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه ونمط ألوان الواجهة للمالك فقط.')).toBeVisible();
+  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه ونمط ألوان الواجهة يحتاج صلاحية «العلامة التجارية والهوية».')).toBeVisible();
   await expect(page.getByLabel('اسم النادي')).toHaveCount(0);
   await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveCount(0);
   await expect(page.locator('#club-logo')).toHaveCount(0);
@@ -3273,16 +3291,50 @@ test('without the brand and identity permission, staff who open settings see the
   await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toHaveCount(0);
 
-  // The owner's colour style applies to them and cannot be changed; the sidebar stays theirs to choose.
+  // The club-wide colour style applies to them and cannot be changed; the sidebar stays theirs to choose.
   await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
   const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
   await expect(styles.getByRole('button', { name: 'هوية النادي' })).toHaveAttribute('aria-pressed', 'true');
   for (const name of ['هوية النادي', 'الألوان الوظيفية الهادئة']) await expect(styles.getByRole('button', { name })).toBeDisabled();
-  await expect(page.getByText('يختار المالك نمط الألوان للجميع.')).toBeVisible();
+  await expect(page.getByText('يختار نمط الألوان من يملك صلاحية العلامة التجارية والهوية، ويسري على الجميع.')).toBeVisible();
   await expect(page.locator('aside')).toContainText('Optimum Gym');
   await expect(page.getByRole('group', { name: 'لون القائمة الجانبية' })).toBeVisible();
 
-  // The stored identity and colour style are untouched.
-  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.club-identity.v1'))).toBe(stored);
-  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:club'))).toBe('club');
+  // Nothing was sent to change the identity, and a direct attempt is refused by the server.
+  expect(branding.puts).toHaveLength(0);
+  const refused = await page.evaluate(async () => (await globalThis.fetch('/settings/branding', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ primaryColor: null, secondaryColor: null, accentMode: null }) })).status);
+  expect(refused).toBe(403);
+  expect(branding.identity).toMatchObject({ name: 'Optimum Gym' });
+});
+
+test('a club identity the owner saves on one device shows on another staff member’s device', async ({ browser, baseURL }) => {
+  const branding = brandingStore();
+  const ownerContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const staffContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const owner = await ownerContext.newPage();
+    await mockApi(owner, { id: 'owner-shared-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+    await login(owner);
+    await openAppearanceSettings(owner);
+    await owner.getByLabel('اسم النادي').fill('Optimum Gym');
+    await owner.getByLabel('اللون الأساسي', { exact: true }).fill('#2c888b');
+    await owner.getByLabel('اللون الثانوي', { exact: true }).fill('#f53433');
+    await owner.getByRole('button', { name: 'توليد الهوية' }).click();
+    await owner.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+    await expect(owner.getByText('حُفظت هوية النادي وطُبّقت على الواجهة في كل الأجهزة.')).toBeVisible();
+    expect(branding.puts.at(-1)).toMatchObject({ clubName: 'Optimum Gym', primaryColor: '#2c888b', secondaryColor: '#f53433', accentMode: 'club' });
+
+    // A receptionist on another device, with nothing stored there, gets the same identity from the server.
+    const staff = await staffContext.newPage();
+    await mockApi(staff, { id: 'staff-shared-identity', fullName: 'موظف استقبال', phone: '+249922222224', roles: ['RECEPTIONIST'], permissions: ['member.read'] }, { branding });
+    await login(staff);
+    await staff.getByLabel('الفرع').selectOption('branch-2');
+    await staff.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+    await expect(staff.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+    await expect(staff.locator('aside')).toContainText('Optimum Gym');
+    await expect.poll(() => staff.locator('[data-accent-mode]').evaluate((element) => element.style.getPropertyValue('--club-secondary'))).toBe('#f53433');
+  } finally {
+    await ownerContext.close();
+    await staffContext.close();
+  }
 });

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { BrandingController } from '../branding/branding.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { InventoryController } from '../catalog/inventory.controller';
@@ -34,7 +35,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, BrandingController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -154,6 +155,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxWorkersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'DashboardCustomizationController.getAccess': { kind: 'staff' },
+  'BrandingController.get': { kind: 'staff' },
+  'BrandingController.update': { kind: 'permission', permissions: ['branding.manage'] },
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.setSetting': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.deleteSetting': { kind: 'permission', permissions: ['staff.manage'] },

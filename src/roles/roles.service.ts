@@ -12,6 +12,18 @@ import type { CatalogEntry, DeleteCustomRoleResponse, RoleMatrixEntry, RolePermi
 
 type Tx = Prisma.TransactionClient;
 const SYSTEM_ROLES = Object.values(StaffRole) as StaffRole[];
+// A custom role may not take a system role's name, in Arabic, English or code, so that the staff screen can
+// never show a custom role as, say, the owner (security review, finding 7).
+const RESERVED_NAMES = new Set([
+  'OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER', 'KIOSK',
+  'owner', 'branch manager', 'receptionist', 'accountant', 'trainer', 'kiosk',
+  'المالك', 'مدير الفرع', 'موظف الاستقبال', 'المحاسب', 'المدرب', 'جهاز الكشك', 'الكشك', 'مالك',
+].map((n) => n.toLowerCase()));
+
+function assertNameAllowed(name: string): void {
+  if (RESERVED_NAMES.has(name.trim().toLowerCase())) throw new UnprocessableEntityException('This name belongs to a system role');
+}
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // A role addressed by the routes: a system role by name, or a live custom role by id.
@@ -169,7 +181,10 @@ export class RolesService {
     await this.withLock(actor, async (tx) => {
       const before = await this.customRole(tx, id);
       const data: { name?: string; description?: string | null } = {};
-      if (dto.name !== undefined) data.name = dto.name.trim();
+      if (dto.name !== undefined) {
+        assertNameAllowed(dto.name);
+        data.name = dto.name.trim();
+      }
       if (dto.description !== undefined) data.description = dto.description;
       if (Object.keys(data).length === 0) return;
       try {
@@ -265,6 +280,7 @@ export class RolesService {
   }
 
   private async insertCustomRole(tx: Tx, actor: StaffContext, name: string, description: string | null, baseRole: StaffRole) {
+    assertNameAllowed(name);
     try {
       return await tx.customRole.create({ data: { name: name.trim(), description, baseRole, createdById: actor.userId } });
     } catch (error) {

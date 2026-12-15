@@ -519,10 +519,14 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (!requestedBranchId) return false;
     const claimKey = unresumedClaimKey(requestedBranchId, cashierId, id);
     try {
-      const claimToken = unresumedClaims.current.get(claimKey) ?? readUnresumedClaim(requestedBranchId, cashierId, id) ?? undefined;
+      // A recovery record for this order is left only when storage refused its unresumed claim token.
+      const leftover = readHeldOrderRecovery(requestedBranchId, cashierId);
+      const leftoverToken = leftover?.orderId === id && heldRecoveryRef.current?.orderId !== id ? leftover.claimToken : undefined;
+      const claimToken = unresumedClaims.current.get(claimKey) ?? readUnresumedClaim(requestedBranchId, cashierId, id) ?? leftoverToken;
       await posApi.deleteHeldOrder(id, requestedBranchId, claimToken);
       unresumedClaims.current.delete(claimKey);
       clearUnresumedClaim(requestedBranchId, cashierId, id);
+      if (leftover && leftoverToken) clearHeldRecovery(leftover);
       if (branchIdRef.current === requestedBranchId) setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
       return true;
     } catch (cause) {
@@ -598,8 +602,14 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         // deletes it on purpose. This cashier keeps the claim token, so «حذف» or «استئناف» works at once
         // rather than after the two-minute server lease expires. The token is stored too, so a reload keeps it.
         unresumedClaims.current.set(unresumedClaimKey(recovery.branchId, recovery.cashierId, recovery.orderId), recovery.claimToken);
-        saveUnresumedClaim(recovery.branchId, recovery.cashierId, recovery.orderId, recovery.claimToken);
-        if (!clearHeldRecovery(recovery)) return;
+        if (saveUnresumedClaim(recovery.branchId, recovery.cashierId, recovery.orderId, recovery.claimToken)) {
+          if (!clearHeldRecovery(recovery)) return;
+        } else if (heldRecoveryRef.current?.claimToken === recovery.claimToken) {
+          // Storage refused the token, so the recovery record stays as its only durable copy: a reload
+          // reclaims this order with the same token. Only this tab lets go of the active recovery, so the
+          // empty cart is not taken for one the cashier cleared.
+          heldRecoveryRef.current = null;
+        }
         setHeldRecoveryPending(false);
         setError(t.heldAllUnavailable(dropped.join('، ')));
         void refreshHeldOrders();
@@ -663,6 +673,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, cashierId, claimToken: token };
     if (existing && existing.orderId !== order.id) { setError(t.heldConfirmPending); return; }
     if (!existing && !saveHeldRecovery(recovery)) return;
+    if (existing) heldRecoveryRef.current = existing;
     // The kept claim now lives in the recovery record, which the resume path keeps or clears.
     unresumedClaims.current.delete(keptKey);
     clearUnresumedClaim(branchId, cashierId, order.id);

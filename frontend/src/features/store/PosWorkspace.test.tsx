@@ -450,6 +450,63 @@ describe('held orders', () => {
       expect(view.querySelector('aside')?.textContent).toContain('مياه');
       expect(localStorage.getItem('arimas.pos.unresumed-claims:b1:u1')).toBeNull();
     });
+
+    describe('when storage refuses the unresumed claim token', () => {
+      let failingStorage: { mockRestore: () => void } | undefined;
+      beforeEach(() => {
+        const setItem = Storage.prototype.setItem;
+        failingStorage = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, key: string, value: string) {
+          if (key.startsWith('arimas.pos.unresumed-claims:')) throw new DOMException('quota', 'QuotaExceededError');
+          setItem.call(this, key, value);
+        });
+      });
+      afterEach(() => { failingStorage?.mockRestore(); });
+
+      async function resumeAllUnavailable() {
+        heldOrders = [{ id: 'h-all', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+        current.p1 = null;
+        const view = await render(<PosPage isArabic />);
+        await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+        await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+        await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+        await settle();
+        expect(view.textContent).toContain('كل منتجاته غير متاحة للبيع الآن');
+        return view;
+      }
+
+      it('keeps the recovery record, and a reload resumes the order with the same claim', async () => {
+        await resumeAllUnavailable();
+        expect(localStorage.getItem('arimas.pos.unresumed-claims:b1:u1')).toBeNull();
+        expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toContain('h-all');
+        expect(heldDeletes()).toHaveLength(0);
+        expect(heldOrders.map((order) => order.id)).toEqual(['h-all']);
+
+        if (root) act(() => root?.unmount());
+        container?.remove();
+        root = undefined;
+        container = undefined;
+        current.p1 = water;
+        const view = await render(<PosPage isArabic />);
+        await settle();
+        const tokens = claimTokens();
+        expect(tokens).toHaveLength(2);
+        expect(tokens[1]).toBe(tokens[0]);
+        expect(heldConfirms()).toHaveLength(1);
+        expect(view.querySelector('aside')?.textContent).toContain('مياه');
+      });
+
+      it('still lets the cashier delete it at once, and then drops the recovery record', async () => {
+        await resumeAllUnavailable();
+        const dialog = dialogNamed('الطلبات المعلقة') as HTMLElement;
+        await act(async () => { buttonNamed(dialog, 'حذف')?.click(); });
+        await act(async () => { buttonNamed(dialog, 'تأكيد الحذف')?.click(); });
+        await settle();
+        expect(heldDeletes()).toHaveLength(1);
+        expect(String(heldDeletes()[0]?.[0])).toContain(`claimToken=${claimTokens()[0]}`);
+        expect(heldOrders).toHaveLength(0);
+        expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();
+      });
+    });
   });
 
   it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {

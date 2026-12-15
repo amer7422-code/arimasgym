@@ -57,8 +57,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
     delayHelp: isArabic ? 'تنتظر الرسالة هذه المدة بعد الحدث.' : 'The message waits this long after the event.',
     memberCode: isArabic ? 'أرسل صورة باركود العضو مع الرسالة' : "Send the member's barcode image with the message",
     memberCodeHelp: isArabic
-      ? 'تخرج الرسالة صورة رمز QR فيها رقم العضوية، والنص تحتها. يمسحها جهاز الاستقبال عند الدخول. اضغط حفظ بعد التغيير.'
-      : 'The message goes out as a QR code image of the membership number with the text under it. Reception scans it at the door. Press save after changing it.',
+      ? 'تخرج الرسالة صورة فيها رمز QR وباركود لرقم العضوية الذي يُعطى للعضو تلقائياً عند تسجيله، والنص تحتها. يمسحها جهاز الاستقبال عند الدخول. اضغط حفظ بعد التغيير.'
+      : 'The message goes out as an image with a QR code and a barcode of the membership number the member gets automatically when registered, with the text under it. Reception scans it at the door. Press save after changing it.',
     on: isArabic ? 'مفعّلة' : 'On',
     off: isArabic ? 'مطفأة' : 'Off',
     since: isArabic ? 'منذ' : 'since',

@@ -19,7 +19,7 @@ export type AssignmentRow = {
 };
 
 export function toAssignmentLike(row: AssignmentRow): AssignmentLike {
-  return { role: row.role, branchId: row.branchId, customRoleId: row.customRoleId, customRoleDeleted: row.customRoleId !== null && row.customRole?.deletedAt != null };
+  return { role: row.role, branchId: row.branchId, customRoleId: row.customRoleId, customRoleDeleted: row.customRoleId !== null && Boolean(row.customRole?.deletedAt) };
 }
 
 // The settings rows of the roles these assignments use. Read on every request (§5.4: no cache), so a change,

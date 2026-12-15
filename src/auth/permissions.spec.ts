@@ -14,6 +14,7 @@ import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type 
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
 import { ImportsController } from '../imports/imports.controller';
+import { OutboxWorkersController } from '../events/outbox-workers.controller';
 import { OutboxDeadLettersController } from '../events/outbox.controller';
 import { MemberAppController } from '../member-app/member-app.controller';
 import { LeadsController, MembersController } from '../members/members.controller';
@@ -22,6 +23,7 @@ import { AuditLogsController, ReportsController } from '../reports/reports.contr
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import {
   WhatsappAccountsController,
+  WhatsappAutomationsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
   WhatsappSettingsController,
@@ -32,12 +34,13 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
+  WhatsappAutomationsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -149,6 +152,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
   'OutboxDeadLettersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
+  'OutboxWorkersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'DashboardCustomizationController.getAccess': { kind: 'staff' },
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.setSetting': { kind: 'permission', permissions: ['staff.manage'] },
@@ -187,6 +191,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.create': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.release': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

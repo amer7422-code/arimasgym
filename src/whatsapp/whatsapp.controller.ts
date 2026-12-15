@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patc
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { WhatsappAccountsService } from './accounts.service';
+import { WhatsappAutomationsService } from './automations.service';
 import { WhatsappConsentService } from './consent.service';
 import { WhatsappMessagesService } from './messages.service';
 import {
@@ -12,6 +13,8 @@ import {
   SendWhatsappTestMessageDto,
   SetWhatsappConsentDto,
   StartWhatsappLinkDto,
+  UpdateWhatsappAutomationDto,
+  WhatsappAutomationParamsDto,
   TemplateListQueryDto,
   UpdateWhatsappAccountDto,
   UpdateWhatsappSettingsDto,
@@ -23,6 +26,7 @@ import type {
   LoadDefaultTemplatesResponse,
   WhatsappAccountListResponse,
   WhatsappAccountResponse,
+  WhatsappAutomationResponse,
   WhatsappConsentResponse,
   WhatsappLinkStateResponse,
   WhatsappMessageListResponse,
@@ -234,5 +238,27 @@ export class WhatsappMessagesController {
   @RequirePermission('whatsapp.message.manage', { scope: 'org' })
   cancel(@CurrentStaff() staff: StaffContext, @Param('id', new ParseUUIDPipe()) id: string): Promise<WhatsappMessageResponse> {
     return this.messages.cancel(staff, id);
+  }
+}
+
+// WA-004: automatic messages on events. Settings of the module, so they share whatsapp.settings.manage.
+@Controller('whatsapp/automations')
+export class WhatsappAutomationsController {
+  constructor(private readonly automations: WhatsappAutomationsService) {}
+
+  @Get()
+  @RequirePermission('whatsapp.settings.manage', { scope: 'org' })
+  list(): Promise<WhatsappAutomationResponse[]> {
+    return this.automations.list();
+  }
+
+  @Put(':trigger')
+  @RequirePermission('whatsapp.settings.manage', { scope: 'org' })
+  update(
+    @CurrentStaff() staff: StaffContext,
+    @Param() params: WhatsappAutomationParamsDto,
+    @Body() dto: UpdateWhatsappAutomationDto,
+  ): Promise<WhatsappAutomationResponse> {
+    return this.automations.update(staff, params.trigger, dto);
   }
 }

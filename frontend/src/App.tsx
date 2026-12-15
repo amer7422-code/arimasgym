@@ -23,6 +23,7 @@ import {
   Smartphone,
   UserCheck,
   MessageSquareText,
+  Zap,
   Globe2,
   LayoutDashboard,
   LoaderCircle,
@@ -63,10 +64,11 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappConsentsPage = lazy(() => import('./features/whatsapp/WhatsappConsentsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
+const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 import { persistAccentMode, readAccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappConsents' | 'whatsappMessages';
+type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappConsents' | 'whatsappMessages' | 'whatsappAutomations';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -96,6 +98,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   whatsappAccounts: '#/marketing/whatsapp/accounts',
   whatsappConsents: '#/marketing/whatsapp/consents',
   whatsappMessages: '#/marketing/whatsapp/messages',
+  whatsappAutomations: '#/marketing/whatsapp/automations',
 };
 
 const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -402,6 +405,7 @@ function DashboardShell() {
   const showingWhatsappAccounts = activeSection === 'whatsappAccounts' && canOpenWhatsappAccounts;
   const showingWhatsappConsents = activeSection === 'whatsappConsents' && canOpenWhatsappConsents;
   const showingWhatsappMessages = activeSection === 'whatsappMessages' && canOpenWhatsappMessages;
+  const showingWhatsappAutomations = activeSection === 'whatsappAutomations' && canOpenWhatsappSettings;
   const navigationGroups: DashboardNavigationGroup[] = [
     {
       id: 'club',
@@ -439,6 +443,7 @@ function DashboardShell() {
         { id: 'whatsappAccounts', label: isArabic ? 'حسابات واتساب' : 'WhatsApp numbers', icon: Smartphone, allowed: canOpenWhatsappAccounts },
         { id: 'whatsappConsents', label: isArabic ? 'موافقات واتساب' : 'WhatsApp consent', icon: UserCheck, allowed: canOpenWhatsappConsents },
         { id: 'whatsappMessages', label: isArabic ? 'رسائل واتساب' : 'WhatsApp messages', icon: MessageSquareText, allowed: canOpenWhatsappMessages },
+        { id: 'whatsappAutomations', label: isArabic ? 'رسائل تلقائية' : 'Automatic messages', icon: Zap, allowed: canOpenWhatsappSettings },
         { id: 'whatsappSettings', label: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings', icon: PlugZap, allowed: canOpenWhatsappSettings },
       ],
     },
@@ -525,6 +530,7 @@ function DashboardShell() {
         whatsappAccounts: canOpenWhatsappAccounts,
         whatsappConsents: canOpenWhatsappConsents,
         whatsappMessages: canOpenWhatsappMessages,
+        whatsappAutomations: canOpenWhatsappSettings,
       };
       const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
@@ -585,6 +591,7 @@ function DashboardShell() {
       whatsappAccounts: 'marketing',
       whatsappConsents: 'marketing',
       whatsappMessages: 'marketing',
+      whatsappAutomations: 'marketing',
     };
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
@@ -743,6 +750,8 @@ function DashboardShell() {
             <Suspense fallback={null}><WhatsappConsentsPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappMessages ? (
             <Suspense fallback={null}><WhatsappMessagesPage isArabic={isArabic} /></Suspense>
+          ) : showingWhatsappAutomations ? (
+            <Suspense fallback={null}><WhatsappAutomationsPage isArabic={isArabic} /></Suspense>
           ) : showingPolicies ? (
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (

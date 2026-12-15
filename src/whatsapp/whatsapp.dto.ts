@@ -1,4 +1,5 @@
 import {
+  WhatsappAutomationTrigger,
   WhatsappConsentKind,
   WhatsappConsentStatus,
   WhatsappMediaType,
@@ -339,4 +340,30 @@ export class ReleaseWhatsappMessagesDto {
   @ArrayMaxSize(500)
   @IsUUID('all', { each: true })
   ids?: string[];
+}
+
+// ---------- WA-004: automatic messages ----------
+
+export class WhatsappAutomationParamsDto {
+  @IsEnum(WhatsappAutomationTrigger)
+  trigger!: WhatsappAutomationTrigger;
+}
+
+export class UpdateWhatsappAutomationDto {
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
+
+  // null clears the template, which also needs enabled false.
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsUUID()
+  templateId?: string | null;
+
+  // How long after the event the message becomes due, so staff can record consent first.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1440)
+  delayMinutes?: number;
 }

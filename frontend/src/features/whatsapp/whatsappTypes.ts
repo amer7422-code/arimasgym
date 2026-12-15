@@ -188,7 +188,7 @@ export type WhatsappMessage = {
   accountLabel: string | null;
   toPhone: string;
   consentKind: ConsentKind;
-  source: 'MANUAL' | 'TEST';
+  source: 'MANUAL' | 'TEST' | 'AUTOMATION';
   templateId: string | null;
   body: string;
   status: MessageStatus;
@@ -220,5 +220,22 @@ export const MESSAGE_REASON_LABELS: Record<string, { ar: string; en: string }> =
   SEND_FAILED: { ar: 'تعذر الإرسال بعد 3 محاولات', en: 'Could not send after 3 tries' },
   INTERRUPTED: { ar: 'انقطع الخادم أثناء الإرسال، وقد تكون وصلت', en: 'The server stopped mid-send; it may have arrived' },
   CONSENT_WITHDRAWN: { ar: 'سحب صاحب الرقم موافقته', en: 'The contact withdrew consent' },
+  NO_CONSENT: { ar: 'لم يسجّل صاحب الرقم موافقته', en: 'The contact has no recorded consent' },
   CANCELLED_BY_STAFF: { ar: 'ألغاها موظف', en: 'Cancelled by staff' },
+};
+
+// WA-004: automatic messages on club events.
+export type AutomationTrigger = 'MEMBER_CREATED' | 'SUBSCRIPTION_SOLD';
+
+export type WhatsappAutomation = {
+  trigger: AutomationTrigger;
+  eventType: string;
+  category: TemplateCategory;
+  enabled: boolean;
+  enabledAt: string | null;
+  delayMinutes: number;
+  templateId: string | null;
+  templateName: string | null;
+  templateArchived: boolean;
+  updatedAt: string | null;
 };

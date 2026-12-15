@@ -127,3 +127,12 @@ export function templateProblems(draft: TemplateDraft): string[] {
 export function renderSample(body: string): string {
   return body.replace(PLACEHOLDER_PATTERN, (whole, key: string) => BY_KEY.get(key)?.sample ?? whole);
 }
+
+// WA-004: the text with every {key} replaced by its real value. A key without a value becomes empty, and the
+// spaces it leaves are tidied, so a message never shows a raw {key} to a member.
+export function renderTemplate(body: string, values: Readonly<Record<string, string | null | undefined>>): string {
+  return body
+    .replace(PLACEHOLDER_PATTERN, (_whole, key: string) => values[key] ?? '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}

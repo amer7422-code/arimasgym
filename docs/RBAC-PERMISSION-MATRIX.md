@@ -49,7 +49,7 @@
 | `staff.assign.accountant` | ✓ | — | — | — | — | — |
 | `staff.self.update` (edit your own name, phone and email; needs `staff.manage` to reach the route) | ✓ | — | — | — | — | — |
 | `whatsapp.template.manage` (WA-001: WhatsApp template library; organization-level; sends nothing) | ✓ | — | — | — | — | — |
-| `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; organization-level) | ✓ | — | — | — | — | — |
+| `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; WA-004: turn automatic messages on or off, pick their template and delay; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.consent.manage` (WA-002: record or withdraw a contact's service and marketing consent; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |

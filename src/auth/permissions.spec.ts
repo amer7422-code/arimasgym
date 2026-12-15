@@ -23,6 +23,7 @@ import { AuditLogsController, ReportsController } from '../reports/reports.contr
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
 import {
   WhatsappAccountsController,
+  WhatsappAutomationsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
   WhatsappSettingsController,
@@ -39,6 +40,7 @@ const CONTROLLERS = [
   WhatsappAccountsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
+  WhatsappAutomationsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -189,6 +191,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.create': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.release': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

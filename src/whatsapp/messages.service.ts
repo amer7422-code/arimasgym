@@ -11,6 +11,7 @@ import {
 import {
   Prisma,
   WhatsappAccountStatus,
+  WhatsappAutomationTrigger,
   WhatsappConsentKind,
   WhatsappMessageSource,
   WhatsappMessageStatus,
@@ -156,6 +157,38 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     });
   }
 
+  // WA-004: a message from an automation. Consent is checked when the message is due, not now, so staff have the
+  // automation's delay to record a new member's consent. A redelivered event finds its message and adds nothing.
+  async enqueueAutomatic(input: {
+    outboxEventId: string;
+    trigger: WhatsappAutomationTrigger;
+    toPhone: string;
+    templateId: string;
+    body: string;
+    notBefore: Date;
+  }): Promise<boolean> {
+    const place = placement(await this.autoSendAccount());
+    const result = await this.prisma.whatsappMessage.createMany({
+      data: [
+        {
+          accountId: place.accountId,
+          toPhone: input.toPhone,
+          consentKind: WhatsappConsentKind.SERVICE,
+          source: WhatsappMessageSource.AUTOMATION,
+          templateId: input.templateId,
+          body: input.body,
+          status: place.status,
+          reason: place.reason,
+          notBefore: input.notBefore,
+          outboxEventId: input.outboxEventId,
+          automationTrigger: input.trigger,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return result.count === 1;
+  }
+
   async list(query: WhatsappMessageListQueryDto): Promise<WhatsappMessageListResponse> {
     const [grouped, rows] = await Promise.all([
       this.prisma.whatsappMessage.groupBy({ by: ['status'], _count: { _all: true } }),
@@ -287,7 +320,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     if (!consent.granted) {
       await this.prisma.whatsappMessage.update({
         where: { id: messageId },
-        data: { ...released, status: WhatsappMessageStatus.CANCELLED, reason: 'CONSENT_WITHDRAWN' },
+        data: { ...released, status: WhatsappMessageStatus.CANCELLED, reason: consent.consentId ? 'CONSENT_WITHDRAWN' : 'NO_CONSENT' },
       });
       return false;
     }

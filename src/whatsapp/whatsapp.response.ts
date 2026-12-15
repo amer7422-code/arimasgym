@@ -1,5 +1,6 @@
 import type {
   WhatsappAccountStatus,
+  WhatsappAutomationTrigger,
   WhatsappConsentKind,
   WhatsappConsentSource,
   WhatsappConsentStatus,
@@ -165,4 +166,21 @@ export interface WhatsappMessageListResponse {
 export interface WhatsappReleaseResponse {
   queued: number;
   stillHeld: number;
+}
+
+// ---------- WA-004 ----------
+
+export interface WhatsappAutomationResponse {
+  trigger: WhatsappAutomationTrigger;
+  // The outbox event that starts it, and the template category it needs.
+  eventType: string;
+  category: WhatsappTemplateCategory;
+  enabled: boolean;
+  // Only events from this moment on send a message.
+  enabledAt: string | null;
+  delayMinutes: number;
+  templateId: string | null;
+  templateName: string | null;
+  templateArchived: boolean;
+  updatedAt: string | null;
 }

@@ -24,12 +24,15 @@ export class OutboxDispatcher {
     batchSize = 25,
     leaseSeconds = 60,
     concurrency = 5,
+    // Narrows the claim to these registered types; types without a handler are ignored.
+    onlyEventTypes?: readonly string[],
   ): Promise<OutboxDispatchResult> {
     if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_DISPATCH_CONCURRENCY) {
       throw new Error(`concurrency must be an integer between 1 and ${MAX_DISPATCH_CONCURRENCY}`);
     }
 
-    const eventTypes = this.handlers.eventTypes();
+    const registered = this.handlers.eventTypes();
+    const eventTypes = onlyEventTypes ? registered.filter((type) => onlyEventTypes.includes(type)) : registered;
     // An empty registry is a safe idle state: do not claim events that cannot
     // be handled, and never acknowledge an event without a real consumer.
     if (eventTypes.length === 0) {

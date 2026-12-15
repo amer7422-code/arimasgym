@@ -19868,6 +19868,246 @@
           }
         ]
       }
+    },
+    "/whatsapp/automations": {
+      "get": {
+        "operationId": "get_whatsapp_automations",
+        "summary": "List the automatic messages and whether each is on",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List the automatic messages and whether each is on",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WhatsappAutomationResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
+      }
+    },
+    "/whatsapp/automations/{trigger}": {
+      "put": {
+        "operationId": "put_whatsapp_automation",
+        "summary": "Turn an automatic message on or off, choose its template and its delay",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "trigger",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MEMBER_CREATED",
+                "SUBSCRIPTION_SOLD"
+              ]
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappAutomationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Turn an automatic message on or off, choose its template and its delay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappAutomationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No template (TEMPLATE_REQUIRED), a missing or archived one (TEMPLATE_NOT_FOUND), or one of another category (TEMPLATE_CATEGORY_MISMATCH)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
+      }
     }
   },
   "components": {
@@ -29203,7 +29443,8 @@
             "type": "string",
             "enum": [
               "MANUAL",
-              "TEST"
+              "TEST",
+              "AUTOMATION"
             ]
           },
           "templateId": {
@@ -29232,7 +29473,7 @@
               "string",
               "null"
             ],
-            "description": "NO_AUTO_SEND_ACCOUNT, ACCOUNT_DISCONNECTED, RETRYING, SEND_FAILED, INTERRUPTED, CONSENT_WITHDRAWN or CANCELLED_BY_STAFF"
+            "description": "NO_AUTO_SEND_ACCOUNT, ACCOUNT_DISCONNECTED, RETRYING, SEND_FAILED, INTERRUPTED, NO_CONSENT, CONSENT_WITHDRAWN or CANCELLED_BY_STAFF"
           },
           "attempts": {
             "type": "integer",
@@ -29426,6 +29667,107 @@
             "items": {
               "$ref": "#/components/schemas/WorkerHeartbeatSummary"
             }
+          }
+        }
+      },
+      "UpdateWhatsappAutomationDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Turning on records the time; only events from then on send"
+          },
+          "templateId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "A live template of the category the trigger needs"
+          },
+          "delayMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440,
+            "description": "Minutes after the event before the message is due"
+          }
+        }
+      },
+      "WhatsappAutomationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "trigger",
+          "eventType",
+          "category",
+          "enabled",
+          "enabledAt",
+          "delayMinutes",
+          "templateId",
+          "templateName",
+          "templateArchived",
+          "updatedAt"
+        ],
+        "properties": {
+          "trigger": {
+            "type": "string",
+            "enum": [
+              "MEMBER_CREATED",
+              "SUBSCRIPTION_SOLD"
+            ]
+          },
+          "eventType": {
+            "type": "string",
+            "enum": [
+              "member.created",
+              "membership.subscription.sold"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "WELCOME",
+              "PAYMENT_CONFIRMATION"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "enabledAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "delayMinutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "templateId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "templateName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "templateArchived": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       }

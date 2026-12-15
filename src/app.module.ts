@@ -22,6 +22,7 @@ import { DashboardCustomizationModule } from './dashboard-customization/dashboar
 import { CatalogModule } from './catalog/catalog.module';
 import { PosModule } from './pos/pos.module';
 import { RolesModule } from './roles/roles.module';
+import { WhatsappModule } from './whatsapp/whatsapp.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { RolesModule } from './roles/roles.module';
     CatalogModule,
     PosModule,
     RolesModule,
+    WhatsappModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

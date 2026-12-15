@@ -1,0 +1,68 @@
+import type { WhatsappTemplateCategory } from '@prisma/client';
+
+// WA-001: the built-in templates the owner can load in one step. Each becomes an ordinary template that can
+// be edited or archived; defaultKey stops a second load from adding copies. None has a provider mapping:
+// approved template names are given by the owner after Meta approves them.
+export interface DefaultTemplate {
+  key: string;
+  name: string;
+  category: WhatsappTemplateCategory;
+  body: string;
+}
+
+export const DEFAULT_TEMPLATES: readonly DefaultTemplate[] = [
+  {
+    key: 'welcome',
+    name: 'رسالة ترحيبية',
+    category: 'WELCOME',
+    body: 'مرحباً {name}، أهلاً بك في {gym_name} - {branch_name}. رقم عضويتك: {barcode}. نتمنى لك تمريناً ممتعاً!',
+  },
+  {
+    key: 'subscription_confirmation',
+    name: 'تأكيد الاشتراك',
+    category: 'PAYMENT_CONFIRMATION',
+    body: 'مرحباً {name}، تم تسجيل اشتراكك في {package} من {start_date} إلى {end_date} ({days} يوماً). شكراً لاختيارك {gym_name}.',
+  },
+  {
+    key: 'renewal_reminder',
+    name: 'تذكير التجديد',
+    category: 'RENEWAL_REMINDER',
+    body: 'مرحباً {name}، اشتراكك في {package} ينتهي في {end_date}. يسعدنا تجديده لك في {branch_name}.',
+  },
+  {
+    key: 'guardian_check_in',
+    name: 'إشعار حضور لولي الأمر',
+    category: 'ATTENDANCE',
+    body: 'مرحباً {parent_name}، سجّل {name} حضوره في {branch_name} الساعة {time} بتاريخ {date}.',
+  },
+  {
+    key: 'guardian_check_out',
+    name: 'إشعار انصراف لولي الأمر',
+    category: 'ATTENDANCE',
+    body: 'مرحباً {parent_name}، سجّل {name} انصرافه من {branch_name} الساعة {time} بتاريخ {date}.',
+  },
+  {
+    key: 'session_recorded',
+    name: 'تسجيل جلسة تدريب',
+    category: 'TRAINING_SESSIONS',
+    body: 'مرحباً {name}، تم تسجيل جلسة مع المدرب {coach_name}. الجلسات المنفذة {sessions_taken} من {total_sessions}، والمتبقي {sessions_remaining}.',
+  },
+  {
+    key: 'sessions_completed',
+    name: 'اكتمال الجلسات',
+    category: 'TRAINING_SESSIONS',
+    body: 'مرحباً {name}، أكملت جميع جلساتك ({total_sessions}) مع المدرب {coach_name}. يسعدنا تجديد باقتك في {branch_name}.',
+  },
+  {
+    key: 'guest_invitation',
+    name: 'دعوة زيارة',
+    category: 'INVITATION',
+    body: 'مرحباً {friend_name}، يدعوك {name} لزيارة {gym_name} - {branch_name}. ننتظرك!',
+  },
+  {
+    key: 'daily_summary',
+    name: 'الملخص اليومي للمدربين',
+    category: 'DAILY_SUMMARY',
+    body: 'ملخص {period} ({date}) - {gym_name}\nإجمالي الجلسات: {total_sessions}\nمكتملة: {completed_sessions} | معلقة: {pending_sessions} | ملغاة: {cancelled_sessions}\nعدد المدربين: {coaches_count}\n{coach_breakdown}',
+  },
+];

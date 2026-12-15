@@ -16,8 +16,16 @@ describe('parseEnv', () => {
         accessTokenTtlSeconds: 900,
         refreshTokenTtlDays: 30,
         otpSender: 'log',
+        whatsappCloudTokenConfigured: false,
       },
     });
+  });
+
+  it('records only whether the WhatsApp Cloud API token is set, never its value', () => {
+    const result = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_CLOUD_ACCESS_TOKEN: 'EAAG-secret-value' });
+    expect(result).toMatchObject({ ok: true, env: { whatsappCloudTokenConfigured: true } });
+    expect(JSON.stringify(result)).not.toContain('EAAG-secret-value');
+    expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_CLOUD_ACCESS_TOKEN: '   ' })).toMatchObject({ ok: true, env: { whatsappCloudTokenConfigured: false } });
   });
 
   it('accepts a full production config', () => {

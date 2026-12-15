@@ -20,6 +20,7 @@ import { LeadsController, MembersController } from '../members/members.controlle
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { WhatsappSettingsController, WhatsappTemplatesController } from '../whatsapp/whatsapp.controller';
 
 const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
@@ -27,7 +28,7 @@ const CONTROLLERS = [
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
   AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, DashboardCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
-  RolesController,
+  RolesController, WhatsappTemplatesController, WhatsappSettingsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -152,6 +153,17 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'RolesController.clone': { kind: 'permission', permissions: ['role.manage'] },
   'RolesController.update': { kind: 'permission', permissions: ['role.manage'] },
   'RolesController.remove': { kind: 'permission', permissions: ['role.manage'] },
+  'WhatsappTemplatesController.list': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.placeholders': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.create': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.loadDefaults': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.get': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.update': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.duplicate': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.archive': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappTemplatesController.restore': { kind: 'permission', permissions: ['whatsapp.template.manage'] },
+  'WhatsappSettingsController.get': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'WhatsappSettingsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

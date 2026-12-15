@@ -7,6 +7,7 @@ export interface AppEnv {
   accessTokenTtlSeconds: number;
   refreshTokenTtlDays: number;
   otpSender: 'disabled' | 'log' | 'memory';
+  whatsappCloudTokenConfigured: boolean;
 }
 
 export type EnvResult =
@@ -67,11 +68,15 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   if (!['disabled', 'log', 'memory'].includes(otpSender)) errors.push('OTP_SENDER must be disabled, log or memory');
   else if (nodeEnv === 'production' && otpSender !== 'disabled') errors.push('OTP_SENDER log/memory is not allowed in production');
 
+  // WA-001: the WhatsApp Cloud API access token. Only whether it is set is kept; the value is never read
+  // into the app config, stored, logged or returned. Nothing sends messages yet.
+  const whatsappCloudTokenConfigured = (source.WHATSAPP_CLOUD_ACCESS_TOKEN ?? '').trim().length > 0;
+
   if (errors.length > 0 || !nodeEnv || port === null || accessTokenTtlSeconds === null || refreshTokenTtlDays === null) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays, otpSender },
+    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays, otpSender, whatsappCloudTokenConfigured },
   };
 }

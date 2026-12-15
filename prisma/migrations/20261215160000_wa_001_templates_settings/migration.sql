@@ -17,6 +17,7 @@ CREATE TYPE "WhatsappMediaType" AS ENUM ('NONE', 'IMAGE', 'DOCUMENT', 'VIDEO');
 CREATE TYPE "WhatsappProvider" AS ENUM ('META_CLOUD_API');
 
 -- ---------- whatsapp_templates ----------
+-- provider_template_name: PostgreSQL regex bounds stop at 255, so its 512-character limit comes from VARCHAR(512).
 CREATE TABLE "whatsapp_templates" (
     "id" UUID NOT NULL,
     "name" VARCHAR(80) NOT NULL,
@@ -37,7 +38,7 @@ CREATE TABLE "whatsapp_templates" (
     CONSTRAINT "whatsapp_templates_pkey" PRIMARY KEY ("id"),
     CONSTRAINT "whatsapp_templates_name_not_blank" CHECK (char_length(btrim("name")) >= 1),
     CONSTRAINT "whatsapp_templates_body_not_blank" CHECK (char_length(btrim("body")) >= 1),
-    CONSTRAINT "whatsapp_templates_provider_name_format" CHECK ("provider_template_name" IS NULL OR "provider_template_name" ~ '^[a-z0-9_]{1,512}$'),
+    CONSTRAINT "whatsapp_templates_provider_name_format" CHECK ("provider_template_name" IS NULL OR "provider_template_name" ~ '^[a-z0-9_]+$'),
     CONSTRAINT "whatsapp_templates_header_variables_max" CHECK (cardinality("header_variables") <= 1)
 );
 

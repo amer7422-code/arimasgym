@@ -108,6 +108,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /imports/members` | `import.run` |
 | All `/roles/*` operations (SEC-RBAC-01) | `role.manage` for all branches (organization level); the OWNER role and kiosk permissions outside the allow-list cannot be edited |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
+| `GET /outbox/workers` | `branch.manage` (OWNER only); bounded heartbeat metadata projection, no event payloads or member data |
 
 The executable route-metadata test verifies that every registered controller handler is classified as public, member-audience, staff-auth-only (explicit allowlist), or permission-protected. A newly added handler cannot silently inherit an undocumented access policy.
 

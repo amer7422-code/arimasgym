@@ -21,7 +21,9 @@ describe('WhatsApp placeholders (WA-001)', () => {
     expect(placeholderAllowed('DAILY_SUMMARY', 'coach_breakdown')).toBe(true);
     expect(placeholderAllowed('DAILY_SUMMARY', 'name')).toBe(false);
     expect(placeholderAllowed('GENERAL', 'made_up')).toBe(false);
-    expect(placeholdersFor('INVITATION').map((p) => p.key)).toContain('friend_name');
+    expect(placeholdersFor('INVITATION').map((p) => p.key)).toEqual(expect.arrayContaining(['friend_name', 'client_name', 'package', 'gym_name']));
+    expect(placeholdersFor('TRAINING_SESSIONS').map((p) => p.key)).toEqual(expect.arrayContaining(['coach_name', 'package', 'date', 'rate_link', 'total_sessions']));
+    expect(placeholdersFor('ATTENDANCE').map((p) => p.key)).toEqual(expect.arrayContaining(['parent_name', 'client_name', 'date', 'time', 'branch_name', 'gym_name']));
   });
 
   it('accepts a plain template and rejects unknown or out-of-category placeholders', () => {

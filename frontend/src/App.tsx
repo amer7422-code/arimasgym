@@ -35,7 +35,6 @@ import {
   ScrollText,
   Users,
   Wallet,
-  X,
 } from 'lucide-react';
 import {
   AuthProvider,
@@ -67,6 +66,15 @@ const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMess
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 import { persistAccentMode, readAccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
+import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
+import {
+  persistSidebarSide,
+  persistSidebarTheme,
+  readSidebarSide,
+  readSidebarTheme,
+  type SidebarSide,
+  type SidebarTheme,
+} from './shared/sidebarPreference';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappConsents' | 'whatsappMessages' | 'whatsappAutomations';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
@@ -171,15 +179,16 @@ function FullPageStatus({ label }: { label: string }) {
   );
 }
 
-function Brand({ compactDesktop = false }: { compactDesktop?: boolean }) {
+function Brand({ compactDesktop = false, inverse = false }: { compactDesktop?: boolean; inverse?: boolean }) {
+  // inverse: the same ARIMAS GYM mark and name, drawn for the dark sidebar.
   return (
     <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-3 lg:gap-1' : 'gap-3'}`}>
-      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-slate-900 text-white ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
+      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white ${inverse ? 'bg-white/10 ring-1 ring-white/15' : 'bg-slate-900'} ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
         <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />
       </div>
       <div className={`min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ${compactDesktop ? 'lg:max-w-0 lg:opacity-0' : 'lg:max-w-32 lg:opacity-100'}`}>
-        <p className="truncate text-sm font-extrabold tracking-[0.12em] text-slate-950">ARIMAS GYM</p>
-        <p className="mt-0.5 text-xs text-slate-500">نظام إدارة النادي</p>
+        <p className={`truncate text-sm font-extrabold tracking-[0.12em] ${inverse ? 'text-white' : 'text-slate-950'}`}>ARIMAS GYM</p>
+        <p className={`mt-0.5 text-xs ${inverse ? 'text-slate-400' : 'text-slate-500'}`}>نظام إدارة النادي</p>
       </div>
     </div>
   );
@@ -348,6 +357,8 @@ function DashboardShell() {
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
   const [appearanceOpen, setAppearanceOpen] = useState(false);
+  const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
+  const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
   const sidebarPinKey = `arimas.sidebar-pinned.v1.${auth.user?.id ?? 'unknown'}`;
   const [sidebarPinned, setSidebarPinned] = useState(() => localStorage.getItem(sidebarPinKey) === 'true');
@@ -478,6 +489,17 @@ function DashboardShell() {
     .filter((group) => group.items.length > 0);
 
 
+  // With no close button in the drawer, the phone menu closes by tapping outside it,
+  // by choosing a page, or with the Escape key.
+  useEffect(() => {
+    if (!mobileNavigationOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileNavigationOpen(false);
+    }
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [mobileNavigationOpen]);
+
   useEffect(() => {
     document.documentElement.lang = locale;
     document.documentElement.dir = isArabic ? 'rtl' : 'ltr';
@@ -564,6 +586,17 @@ function DashboardShell() {
     setAppearanceOpen(false);
   }
 
+  // The sidebar colour and side stay open in the menu, so both can be tried in one visit.
+  function changeSidebarTheme(theme: SidebarTheme) {
+    setSidebarTheme(theme);
+    persistSidebarTheme(auth.user?.id, theme, localStorage);
+  }
+
+  function changeSidebarSide(side: SidebarSide) {
+    setSidebarSide(side);
+    persistSidebarSide(auth.user?.id, side, localStorage);
+  }
+
   function changeLocale() {
     setLocale((current) => current === 'ar' ? 'en' : 'ar');
   }
@@ -604,9 +637,11 @@ function DashboardShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
-      {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="fixed inset-0 z-30 bg-slate-950/40 lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button" />}
+      {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
-        className={`fixed inset-y-0 start-0 z-40 flex w-72 flex-col border-e border-slate-200 bg-white p-5 transition-[width,transform] duration-200 lg:translate-x-0 ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
+        className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
+        data-sidebar-side={sidebarSide}
+        data-sidebar-theme={sidebarTheme}
         onMouseEnter={() => setSidebarHovered(true)}
         onMouseLeave={() => setSidebarHovered(false)}
         onFocusCapture={(event) => {
@@ -617,21 +652,27 @@ function DashboardShell() {
         }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-1 overflow-hidden">
-          <Brand compactDesktop={sidebarCollapsed} />
+          <Brand compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} aria-pressed={sidebarPinned} className={`icon-button hidden lg:inline-flex ${sidebarCollapsed ? 'lg:h-8 lg:w-8 lg:p-1' : ''}`} onClick={toggleSidebarPin} title={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} type="button">
               {sidebarPinned ? <PinOff className="h-5 w-5" aria-hidden="true" /> : <Pin className="h-5 w-5" aria-hidden="true" />}
             </button>
-            <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(false)} type="button"><X className="h-5 w-5" /></button>
           </div>
         </div>
-        <div className="mt-5 min-h-0 flex-1 overflow-y-auto">
-          <p className={`flex h-4 items-center px-3 text-xs font-bold text-slate-400 ${sidebarCollapsed ? 'lg:invisible' : ''}`}>{isArabic ? 'مساحة العمل' : 'WORKSPACE'}</p>
-          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="mt-3 space-y-3">
-            <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
-              <LayoutDashboard className="nav-section-icon h-5 w-5 shrink-0" aria-hidden="true" />
-              <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
-            </button>
+        <div className="sidebar-divider mt-4" aria-hidden="true" />
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto">
+          <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="space-y-4">
+            <section className="space-y-1">
+              {/* Invisible, not removed, on the collapsed rail so the groups below do not move when it opens. */}
+              <p className={`sidebar-group-heading ${sidebarCollapsed ? 'lg:invisible' : ''}`}>
+                <span className="min-w-0 truncate">{isArabic ? 'الرئيسية' : 'Main'}</span>
+                <span className="sidebar-group-rule" aria-hidden="true" />
+              </p>
+              <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
+                <span className="nav-icon-tile" aria-hidden="true"><LayoutDashboard className="nav-section-icon h-[18px] w-[18px]" /></span>
+                <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
+              </button>
+            </section>
             {visibleNavigationGroups.map((group) => {
               return (
               <section className="space-y-1" key={group.id}>
@@ -639,15 +680,16 @@ function DashboardShell() {
                   aria-label={group.label}
                   aria-controls={`navigation-group-${group.id}`}
                   aria-expanded={expandedNavigationGroups[group.id]}
-                  className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-start text-xs font-extrabold text-slate-500 transition hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400 ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
+                  className={`sidebar-group-heading sidebar-group-toggle ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
                   onClick={() => setExpandedNavigationGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
                   title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
-                  <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{group.label}</span>
+                  <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{group.label}</span>
+                  <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
-                <div className="space-y-1 ps-2" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
+                <div className="space-y-1" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
                   {group.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -660,8 +702,8 @@ function DashboardShell() {
                         title={sidebarCollapsed ? item.label : undefined}
                         type="button"
                       >
-                        <Icon className="nav-section-icon h-5 w-5 shrink-0" aria-hidden="true" />
-                        <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{item.label}</span>
+                        <span className="nav-icon-tile" aria-hidden="true"><Icon className="nav-section-icon h-[18px] w-[18px]" /></span>
+                        <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
                       </button>
                     );
                   })}
@@ -671,13 +713,13 @@ function DashboardShell() {
             })}
           </nav>
         </div>
-        <div className={`mt-auto rounded-2xl bg-slate-50 p-4 ${sidebarCollapsed ? 'lg:flex lg:justify-center lg:px-2' : ''}`}>
-          <div className="flex items-center gap-2 text-xs font-bold text-slate-600"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'بيئة تشغيل آمنة' : 'Protected workspace'}</span></div>
-          <p className={`mt-2 text-xs leading-6 text-slate-500 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{isArabic ? 'الصلاحيات ونطاق الفروع يظلان خاضعين للتحقق من الخادم.' : 'Permissions and branch scope remain server-enforced.'}</p>
+        <div className={`sidebar-footer-card mt-4 rounded-2xl p-4 ${sidebarCollapsed ? 'lg:flex lg:justify-center lg:px-2' : ''}`}>
+          <div className="sidebar-footer-title flex items-center gap-2 text-xs font-bold"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'بيئة تشغيل آمنة' : 'Protected workspace'}</span></div>
+          <p className={`sidebar-footer-text mt-2 text-xs leading-6 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{isArabic ? 'الصلاحيات ونطاق الفروع يظلان خاضعين للتحقق من الخادم.' : 'Permissions and branch scope remain server-enforced.'}</p>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:ps-20">
+      <div className={`min-h-screen ${sidebarSide === 'end' ? 'lg:pe-20' : 'lg:ps-20'}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
@@ -699,9 +741,11 @@ function DashboardShell() {
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
             <div className="relative">
               <button aria-label={isArabic ? 'إعدادات مظهر الألوان' : 'Color appearance settings'} aria-expanded={appearanceOpen} className="icon-button" onClick={() => setAppearanceOpen((open) => !open)} title={isArabic ? 'مظهر الألوان' : 'Color appearance'} type="button"><Palette className="h-5 w-5" aria-hidden="true" /></button>
-              {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
+              {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 max-h-[80vh] w-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
                 <p className="px-2 pb-2 text-xs font-bold text-slate-500">{isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'}</p>
                 <AccentModeSelector isArabic={isArabic} mode={accentMode} onChange={changeAccentMode} />
+                <div className="my-3 h-px bg-slate-200" aria-hidden="true" />
+                <SidebarAppearanceSelector isArabic={isArabic} onSideChange={changeSidebarSide} onThemeChange={changeSidebarTheme} side={sidebarSide} theme={sidebarTheme} />
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>

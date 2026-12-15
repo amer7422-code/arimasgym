@@ -112,6 +112,161 @@ select:focus-visible {
   color: #0f172a;
 }
 
+/* Dashboard sidebar (App.tsx): headings with a rule, icons on tiles, filled current page.
+   Three colours (data-sidebar-theme: dark, navy, light), all driven by the variables below.
+   The current page uses the ARIMAS GYM brand pair, navy #0f172a and white, the same pair as the logo tile:
+   white with navy text on the dark and navy sidebars, navy with white text on the light one.
+   Scoped to .app-sidebar so the rest of the interface keeps its look. */
+.app-sidebar {
+  --sb-bg: #1d2125;
+  --sb-border: rgba(255, 255, 255, 0.06);
+  --sb-text: #e2e8f0;
+  --sb-heading: #f1f5f9;
+  --sb-muted: #94a3b8;
+  --sb-hover: rgba(255, 255, 255, 0.06);
+  --sb-rule: rgba(255, 255, 255, 0.12);
+  --sb-tile: rgba(255, 255, 255, 0.08);
+  --sb-focus: #cbd5e1;
+  --sb-active-bg: #ffffff;
+  --sb-active-text: #0f172a;
+  --sb-active-tile: rgba(15, 23, 42, 0.08);
+  --sb-card-bg: rgba(255, 255, 255, 0.05);
+  --sb-card-ring: rgba(255, 255, 255, 0.1);
+  --sb-card-title: #e2e8f0;
+  --sb-card-text: #94a3b8;
+  background: var(--sb-bg);
+  border-color: var(--sb-border);
+  color: var(--sb-text);
+}
+
+.app-sidebar[data-sidebar-theme="navy"] {
+  --sb-bg: #0f172a;
+  --sb-border: rgba(255, 255, 255, 0.08);
+  --sb-tile: rgba(255, 255, 255, 0.09);
+}
+
+.app-sidebar[data-sidebar-theme="light"] {
+  --sb-bg: #ffffff;
+  --sb-border: #e2e8f0;
+  --sb-text: #334155;
+  --sb-heading: #0f172a;
+  --sb-muted: #64748b;
+  --sb-hover: #f1f5f9;
+  --sb-rule: #e2e8f0;
+  --sb-tile: #f1f5f9;
+  --sb-focus: #0f172a;
+  --sb-active-bg: #0f172a;
+  --sb-active-text: #ffffff;
+  --sb-active-tile: rgba(255, 255, 255, 0.14);
+  --sb-card-bg: #f8fafc;
+  --sb-card-ring: #e2e8f0;
+  --sb-card-title: #475569;
+  --sb-card-text: #64748b;
+}
+
+/* Clear white glass: see-through frosted white over whatever is behind the sidebar, with a bright
+   edge and soft highlights. The current page keeps the ARIMAS navy and white. */
+.app-sidebar[data-sidebar-theme="glass"] {
+  --sb-bg: rgba(255, 255, 255, 0.52);
+  --sb-border: rgba(255, 255, 255, 0.7);
+  --sb-text: #1e293b;
+  --sb-heading: #0f172a;
+  --sb-muted: #475569;
+  --sb-hover: rgba(255, 255, 255, 0.55);
+  --sb-rule: rgba(15, 23, 42, 0.1);
+  --sb-tile: rgba(255, 255, 255, 0.6);
+  --sb-focus: #0f172a;
+  --sb-active-bg: rgba(15, 23, 42, 0.88);
+  --sb-active-text: #ffffff;
+  --sb-active-tile: rgba(255, 255, 255, 0.16);
+  --sb-card-bg: rgba(255, 255, 255, 0.45);
+  --sb-card-ring: rgba(255, 255, 255, 0.7);
+  --sb-card-title: #334155;
+  --sb-card-text: #475569;
+  background:
+    linear-gradient(160deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.18) 45%, rgba(255, 255, 255, 0.4) 100%),
+    var(--sb-bg);
+  -webkit-backdrop-filter: blur(28px) saturate(180%);
+  backdrop-filter: blur(28px) saturate(180%);
+  box-shadow: inset 1px 0 0 rgba(255, 255, 255, 0.8), 0 10px 40px -12px rgba(15, 23, 42, 0.25);
+}
+
+.app-sidebar[data-sidebar-theme="glass"] .nav-icon-tile {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.08);
+}
+
+.app-sidebar[data-sidebar-theme="glass"] .nav-item-active {
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+}
+
+/* Without backdrop blur the glass would be hard to read, so it falls back to near-solid white. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .app-sidebar[data-sidebar-theme="glass"] { --sb-bg: rgba(255, 255, 255, 0.94); }
+}
+
+.app-sidebar .icon-button { color: var(--sb-muted); }
+.app-sidebar .icon-button:hover { background: var(--sb-hover); color: var(--sb-heading); }
+
+.app-sidebar .sidebar-divider { height: 1px; background: var(--sb-rule); }
+
+.sidebar-group-heading {
+  display: flex;
+  width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.85rem;
+  color: var(--sb-heading, #0f172a);
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: start;
+}
+
+.sidebar-group-toggle { border-radius: 0.75rem; transition: background-color 150ms ease; }
+.sidebar-group-toggle:hover { background: var(--sb-hover); }
+.sidebar-group-toggle:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 1px; }
+.sidebar-group-toggle svg { color: var(--sb-muted); }
+
+/* The rule fills the space after the heading, so every heading lines up the same way. */
+.sidebar-group-rule { height: 1px; flex: 1 1 0%; min-width: 1rem; background: var(--sb-rule, #e2e8f0); }
+
+.app-sidebar .nav-item {
+  min-height: 44px;
+  gap: 0.7rem;
+  padding: 0.45rem 0.6rem;
+  color: var(--sb-text);
+  font-size: 0.875rem;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.app-sidebar .nav-item:hover { background: var(--sb-hover); color: var(--sb-heading); }
+.app-sidebar .nav-item:focus-visible { outline: 2px solid var(--sb-focus); outline-offset: 1px; }
+
+.nav-icon-tile {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: var(--sb-tile, #f1f5f9);
+  color: inherit;
+}
+
+.app-sidebar .nav-item-active,
+.app-sidebar .nav-item-active:hover {
+  background: var(--sb-active-bg);
+  color: var(--sb-active-text);
+  box-shadow: 0 6px 18px -10px rgba(15, 23, 42, 0.55);
+}
+
+.app-sidebar .nav-item-active .nav-icon-tile { background: var(--sb-active-tile); }
+
+.app-sidebar .sidebar-footer-card { background: var(--sb-card-bg); box-shadow: inset 0 0 0 1px var(--sb-card-ring); }
+.app-sidebar .sidebar-footer-title { color: var(--sb-card-title); }
+.app-sidebar .sidebar-footer-text { color: var(--sb-card-text); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -278,3 +433,7 @@ select:focus-visible {
 @keyframes wh-a-draw{0%{stroke-dashoffset:24}40%,100%{stroke-dashoffset:0}}
 @keyframes wh-a-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 @keyframes wh-a-hit{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-6px)}}
+
+/* Sidebar: section accents (functional mode) stay on the icons, but the current page icon uses the brand text colour
+   on its filled background. Placed last so it wins over the functional accent rules above. */
+.app-sidebar .nav-item-active .nav-section-icon { color: var(--sb-active-text); }

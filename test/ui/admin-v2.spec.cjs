@@ -253,7 +253,13 @@ test('owner enters the dashboard directly and can switch branches on desktop and
   await expect(sidebar).not.toBeInViewport();
   await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  // The drawer has no X button; it closes by tapping outside it or with Escape.
+  await expect(sidebar.getByRole('button', { name: 'إغلاق القائمة' })).toHaveCount(0);
+  await page.locator('button.fixed.inset-0').click({ position: { x: 20, y: 420 } });
+  await expect(sidebar).not.toBeInViewport();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
   await branchPicker.selectOption('branch-1');
   await expect(page.getByText('الفرع النشط: الخرطوم')).toBeVisible();
@@ -2197,14 +2203,15 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
   await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
-  const mobileCloseButton = sidebar.getByRole('button', { name: 'إغلاق القائمة' });
-  const mobileCloseTop = await mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top);
+  await expect(sidebar.getByRole('button', { name: 'إغلاق القائمة' })).toHaveCount(0);
+  const brandName = sidebar.getByText('ARIMAS GYM');
+  const brandTop = await brandName.evaluate((element) => element.getBoundingClientRect().top);
   await sidebar.hover();
-  await expect.poll(() => mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top)).toBe(mobileCloseTop);
+  await expect.poll(() => brandName.evaluate((element) => element.getBoundingClientRect().top)).toBe(brandTop);
   await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
 
-  // Close the RTL drawer before changing direction, then verify the LTR drawer independently.
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  // Close the RTL drawer by tapping outside it, then verify the LTR drawer independently.
+  await page.locator('button.fixed.inset-0').click({ position: { x: 20, y: 420 } });
   await expect(sidebar).not.toBeInViewport();
   await page.getByRole('button', { name: 'تغيير اللغة' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -2215,7 +2222,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   await sidebar.getByRole('button', { name: 'Club management' }).click();
   await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toHaveCount(0);
-  await sidebar.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Close navigation' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
 });
 
@@ -2272,7 +2280,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(membersLink).toBeVisible();
 
-  // Tablet (< lg): the sidebar behaves as a drawer with both backdrop and close-button dismissal.
+  // Tablet (< lg): the sidebar behaves as a drawer that closes from the backdrop or with Escape (no X button).
   await page.setViewportSize({ width: 820, height: 900 });
   await expect(sidebar).not.toBeInViewport();
   await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeVisible();
@@ -2283,8 +2291,68 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
 
   await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
+});
+
+test('sidebar colour and side can be changed and the current page uses the ARIMAS GYM navy and white', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-sidebar-appearance',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const currentPage = sidebar.getByRole('button', { name: 'نظرة عامة' });
+  const background = (locator) => locator.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor);
+
+  // Default: dark sidebar on the reading-start side (right in Arabic); current page white with navy text.
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  await expect(sidebar).toHaveAttribute('data-sidebar-side', 'start');
+  await expect(currentPage).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => background(currentPage)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => currentPage.evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
+  const layoutWidth = await page.evaluate(() => globalThis.document.documentElement.clientWidth);
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth);
+
+  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  const colours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
+  const sides = page.getByRole('group', { name: 'موضع القائمة الجانبية' });
+
+  await colours.getByRole('button', { name: 'كحلي ARIMAS' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'navy');
+  await expect.poll(() => background(sidebar)).toBe('rgb(15, 23, 42)');
+
+  // Clear glass: see-through white with a blur behind it; the current page keeps the brand navy.
+  await colours.getByRole('button', { name: 'زجاجي شفاف' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'glass');
+  await expect.poll(() => background(sidebar)).toBe('rgba(255, 255, 255, 0.52)');
+  await expect.poll(() => sidebar.evaluate((element) => globalThis.getComputedStyle(element).backdropFilter)).toContain('blur');
+  await expect.poll(() => background(currentPage)).toBe('rgba(15, 23, 42, 0.88)');
+
+  // Light sidebar: the current page flips to navy with white text, still the brand pair.
+  await colours.getByRole('button', { name: 'فاتح' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'light');
+  await expect(colours.getByRole('button', { name: 'فاتح' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => background(sidebar)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => background(currentPage)).toBe('rgb(15, 23, 42)');
+
+  // Move the sidebar to the other side; the page content moves its margin with it.
+  await sides.getByRole('button', { name: 'على اليسار' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-side', 'end');
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().left))).toBe(0);
+
+  // The choices are kept for this user on this device.
+  const stored = await page.evaluate(() => [
+    globalThis.localStorage.getItem('arimas.sidebar-theme:owner-sidebar-appearance'),
+    globalThis.localStorage.getItem('arimas.sidebar-side:owner-sidebar-appearance'),
+  ]);
+  expect(stored).toEqual(['light', 'end']);
 });
 
 

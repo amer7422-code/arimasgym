@@ -127,9 +127,10 @@ describe('subscription actions (e2e)', () => {
     await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, { startDate: threeDaysAgo }).expect(403);
     await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: addDays(today, 1) }).expect(400);
     await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: addDays(today, -8) }).expect(400);
-    await entered(sub.memberId, sub.id, new Date(Date.now() - 86_400_000));
-    await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: threeDaysAgo }).expect(409);
-    await prisma.accessDecision.deleteMany({ where: { subscriptionId: sub.id } });
+    // Access decisions are append-only, so the refused case uses a member of its own.
+    const came = await sell(await newMember('عضو حضر بعد اليوم'), addDays(today, -10));
+    await entered(came.memberId, came.id, new Date(Date.now() - 86_400_000));
+    await as(tok.owner).post(`/subscriptions/${came.id}/freeze`, { startDate: threeDaysAgo }).expect(409);
 
     const frozen = await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: threeDaysAgo, reason: 'مرض' }).expect(200);
     expect(frozen.body.state).toBe('FROZEN');

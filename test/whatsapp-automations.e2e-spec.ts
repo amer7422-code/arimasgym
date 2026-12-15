@@ -285,8 +285,12 @@ describe('whatsapp automations on events (e2e)', () => {
     const listed = (await owner.get('/whatsapp/automations').expect(200)).body as { trigger: string; supportsMemberCode: boolean; attachMemberCode: boolean }[];
     expect(listed.find((item) => item.trigger === 'SUBSCRIPTION_SOLD')).toMatchObject({ supportsMemberCode: false, attachMemberCode: false });
 
+    // Earlier tests left member events waiting while the welcome was off; a pass takes ten, so drain them all.
+    const drain = async () => {
+      for (let pass = 0; pass < 20; pass += 1) if ((await automations.runOnce()) === 0) return;
+    };
     const memberId = await createMember('ليلى حسن', '+249912300001');
-    await automations.runOnce();
+    await drain();
     const memberNo = (await prisma.member.findUniqueOrThrow({ where: { id: memberId } })).memberNo;
     const queued = await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912300001' } });
     expect(queued).toMatchObject({ automationTrigger: 'MEMBER_CREATED', memberCode: String(memberNo), status: 'QUEUED' });
@@ -307,7 +311,7 @@ describe('whatsapp automations on events (e2e)', () => {
     const off = await owner.put('/whatsapp/automations/MEMBER_CREATED', { attachMemberCode: false }).expect(200);
     expect(off.body).toMatchObject({ enabled: true, attachMemberCode: false });
     await createMember('خالد', '+249912300002');
-    await automations.runOnce();
+    await drain();
     expect((await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912300002' } })).memberCode).toBeNull();
   });
 });

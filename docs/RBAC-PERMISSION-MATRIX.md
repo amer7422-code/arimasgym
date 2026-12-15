@@ -32,7 +32,10 @@
 | `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.cancel` | ✓ | ✓ | — | — | — | — |
-| `discount.apply` | ✓ | ✓ | — | — | — | — |
+| `discount.apply` (MEM-ADD-001: within the plan's `max_discount_percent` when one is set) | ✓ | ✓ | — | — | — | — |
+| `discount.unlimited` (MEM-ADD-001: a discount past the plan's cap; recorded in the sale's audit row) | ✓ | — | — | — | — | — |
+| `member.identity.override` (MEM-ADD-001: save past an identity, birth-date or personal-training rule with a written reason; the plan's own age and gender rules and the guardian rule are never overridden) | ✓ | — | — | — | — | — |
+| `subscription.settings.manage` (MEM-ADD-001: organization-wide subscription settings; organization-level) | ✓ | — | — | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |

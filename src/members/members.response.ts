@@ -1,4 +1,4 @@
-import type { BranchAccess, Gender, MemberStatus } from '@prisma/client';
+import type { BranchAccess, Gender, IdentityDocumentType, MemberStatus } from '@prisma/client';
 import type { SubscriptionState } from '../subscriptions/state';
 
 export interface MemberListItem {
@@ -39,6 +39,12 @@ export interface MemberDetailResponse {
   birthDate: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  // MEM-ADD-001.
+  identityType: IdentityDocumentType | null;
+  identityNumber: string | null;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  guardianRelation: string | null;
   status: MemberStatus;
   notes: string | null;
   homeBranchId: string;

@@ -21,6 +21,7 @@ import { LeadsController, MembersController } from '../members/members.controlle
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
 import {
   WhatsappAccountsController,
   WhatsappAutomationsController,
@@ -41,6 +42,7 @@ const CONTROLLERS = [
   WhatsappConsentsController,
   WhatsappMessagesController,
   WhatsappAutomationsController,
+  EnrollmentsController, SubscriptionSettingsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -193,6 +195,16 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'EnrollmentsController.options': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.quote': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.create': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.listDrafts': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.createDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.getDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.updateDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.deleteDraft': { kind: 'permission', permissions: ['member.write'] },
+  'SubscriptionSettingsController.get': { kind: 'permission', permissions: ['subscription.settings.manage'] },
+  'SubscriptionSettingsController.update': { kind: 'permission', permissions: ['subscription.settings.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

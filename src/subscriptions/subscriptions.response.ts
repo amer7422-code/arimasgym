@@ -16,6 +16,8 @@ export interface PlanResponse {
   access: BranchAccess;
   allowedBranchIds: string[];
   maxFreezeDays: number;
+  // MEM-ADD-001: largest discount in percent, e.g. "20.00"; null = no cap.
+  maxDiscountPercent: string | null;
   isActive: boolean;
   // F-53: list prices at branches that override the plan price (organization-wide plans only).
   branchPrices: { branchId: string; price: string; currency: string }[];
@@ -39,6 +41,10 @@ export interface SubscriptionResponse {
   remainingSessions: number | null;
   frozenDaysUsed: number;
   maxFreezeDays: number;
+  // MEM-ADD-001.
+  sellerId: string | null;
+  trainerId: string | null;
+  source: string | null;
 }
 
 export interface SubscriptionSaleResponse extends SubscriptionResponse {

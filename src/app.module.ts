@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { EnvModule } from './config/env.module';
 import {
   AttendanceModule,
+  EnrollmentModule,
   FinanceModule,
   ImportsModule,
   MemberAppModule,
@@ -36,6 +37,7 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     FinanceModule,
     MembersModule,
     SubscriptionsModule,
+    EnrollmentModule,
     MembershipPoliciesModule,
     AttendanceModule,
     MemberAppModule,

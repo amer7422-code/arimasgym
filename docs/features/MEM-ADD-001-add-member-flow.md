@@ -1,0 +1,93 @@
+# MEM-ADD-001 — Add member and subscription (two-step flow), phase 1
+
+Status: owner-approved scope (2026-12-15, «Build phase 1»). Implementation in a draft PR. Merge, backup and
+production migration need the owner's separate word.
+
+Source: the owner's specification of 2026-12-15 (PRD + UI/UX + backend and RBAC) and four screenshots: the
+add-subscription screen, the subscription permissions list and the subscription settings screen.
+
+## 1. What phase 1 delivers
+
+| Spec item | Phase 1 |
+|---|---|
+| Two-step wizard: member details, then subscription details | Built (`#/members/new`) |
+| Breadcrumb Dashboard › Members › Add member | Built |
+| Buttons: Cancel, Save draft, Previous, Next, Save member | Built |
+| Live summary sidebar (member, plan, dates, payment method, price, discount, final price) | Built |
+| Package type cards with plan counts, plan list filtered by type | Built (types are `plan_types`) |
+| Seller, trainers with suggestion, subscription source | Built (seller, trainer and source saved on the subscription) |
+| Payment method, payment type full / partial, discount % ⇄ amount, final price, split payment, notes | Built (payment date is the moment of saving) |
+| Start date and auto end date | Built (end date = start + duration − 1, not editable) |
+| Identity document and guardian | Built (type + number, unique per type; guardian name, phone, relation) |
+| Validation and override rules | Built (see §3) |
+| Server price calculation, Idempotency-Key, audit log | Built |
+| WhatsApp welcome and member code after save | Unchanged events (`member.created`, `membership.subscription.sold`, `finance.payment.collected`) feed the existing automations |
+| Drafts saved on the server | Built (30 days, deleted on save) |
+| Subscription settings screen with 13 policy sections | Section 1 (basic behaviour) built at `#/plans/subscription-settings`; the other 12 are listed as "later". Package form gets a "highest discount allowed" field |
+| RBAC: 25 rows of the permissions list | 3 new codes; the rest map to existing codes or come with their features (§4) |
+
+Not in phase 1 (each needs its own decision or feature): next follow-up, sport and health profile (privacy
+decision), ID scanning (OCR provider, possible cost), self-registration QR (MEM-REG-001, draft PR 165),
+explainer video, wallet balance for an existing member (a new member has none), installment schedules,
+editable end date, payment date in the past, dark mode (the app has none yet), the other 12 settings
+sections, freeze in the past, upgrade, transfer, invitations, deletion requests, update seller.
+
+## 2. API
+
+| Route | Permission | Notes |
+|---|---|---|
+| `GET /enrollments/options?branchId=` | `member.write` | settings, package types, plans with branch price, sellers, trainers (fewest active members first), caller's rights, cash drawer open |
+| `POST /enrollments/quote` | `member.write` (+ `subscription.sell` in the service) | price, discount, end date, eligibility notes; writes nothing |
+| `POST /enrollments` | `member.write` (+ the rights below in the service) | `Idempotency-Key` required; one transaction |
+| `GET/POST /enrollments/drafts`, `GET/PUT/DELETE /enrollments/drafts/{id}` | `member.write` | per branch; data at most 60 KB |
+| `GET/PUT /subscription-settings` | `subscription.settings.manage` (organization level) | |
+
+`POST /enrollments` writes only through the existing services: `MembersService.create`, `SubscriptionsService.sell`
+(invoice, ledger, `membership.subscription.sold`) and `FinanceService.collect` for each payment. Inside it:
+a subscription needs `subscription.sell`, a payment `payment.collect`, a discount `discount.apply`, a discount past
+the plan cap `discount.unlimited`, and a rule override `member.identity.override` with `overrideReason`.
+FULL payment must equal the server's final price; PARTIAL must be less, and the rest stays owed on the member's
+account. Cash still needs an open drawer.
+
+`POST /subscriptions` now also accepts `sellerId`, `trainerId` and `source`, and applies the plan's discount cap.
+Plans take `maxDiscountPercent` (null = no cap, which keeps today's behaviour for every existing plan).
+
+## 3. Rules (subscription settings, defaults keep today's behaviour)
+
+| Setting (default) | Rule | Override |
+|---|---|---|
+| Subscription optional (on) | off: a member cannot be saved without a subscription | — |
+| Require identity (off) | identity type and number required | yes, with reason |
+| Guardian for minors (off) | under 18: guardian name and phone required | no |
+| PT needs gym membership (off), PT minimum age 16, PT package types | PT plan: birth date, age ≥ 16 and a current gym subscription (a new member has none) | yes, with reason |
+| Plan `eligibleGender` | gender must match | no |
+| Plan `minAge` / `maxAge` | birth date needed; age in range | birth date: yes; range: no |
+
+Every override is recorded in the `MEMBER_ENROLLED` audit row (codes and reason) and on the sale's audit row.
+
+## 4. Permissions (spec table → code)
+
+| Spec row | Code |
+|---|---|
+| Add Clients | `member.write` |
+| Edit Client Data | `member.write` |
+| Update Client Identity via OCR | later (no OCR yet) |
+| Override Client Identity Requirements | `member.identity.override` (new, owner only) |
+| Client Feeds and Subscriptions | `member.read` / `member.finance.read` |
+| Subscription Management | `subscription.sell` |
+| Customize Subscriptions Page | `subscription.settings.manage` (new, owner only) |
+| Freeze and Unfreeze | `subscription.freeze` |
+| Print Invoice | `invoice.read` |
+| Subscription Discounting | `discount.apply` |
+| Unlimited Discount (Bypass Package Limit) | `discount.unlimited` (new, owner only) |
+| Activate/Deactivate Subscription | `subscription.cancel` |
+| Expiring Subscriptions Management | `report.view` |
+| Freeze in the past, Invitations, Invitations History, Upgrade, Subscription Edit, Transfer (and its two approvals), Update Seller, Deletion Requests (submit, review) | later, with their features |
+
+## 5. Database (migration `20261216000000_mem_add_001_enrollment`, additive)
+
+members: `identity_type`, `identity_number` (unique per type, partial index), `guardian_name`, `guardian_phone`,
+`guardian_relation`. plans: `max_discount_percent`. subscriptions: `seller_id`, `trainer_id`, `source`.
+New tables `subscription_settings` (one row) and `member_enrollment_drafts`. Three `permission_catalog` rows.
+Rollback steps are in the migration header. Personal data added: identity number and guardian contact on the
+member; draft data (expires after 30 days).

@@ -50,6 +50,14 @@ enum Gender {
   FEMALE
 }
 
+// MEM-ADD-001: the kind of identity document recorded at registration.
+enum IdentityDocumentType {
+  NATIONAL_ID
+  PASSPORT
+  RESIDENCE_PERMIT
+  OTHER
+}
+
 enum BranchAccess {
   HOME_BRANCH
   SELECTED_BRANCHES
@@ -213,6 +221,7 @@ model Branch {
   posSales                           PosSale[]
   posSaleAttemptVoids                PosSaleAttemptVoid[]
   posHeldOrders                      PosHeldOrder[]
+  enrollmentDrafts                   MemberEnrollmentDraft[]
 
   @@map("branches")
 }
@@ -289,6 +298,9 @@ model User {
   claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
   finalizedPosHeldOrders                      PosHeldOrder[]                   @relation("PosHeldOrderFinalizedBy")
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
+  soldSubscriptions                           Subscription[]                   @relation("SubscriptionSeller")
+  trainedSubscriptions                        Subscription[]                   @relation("SubscriptionTrainer")
+  enrollmentDrafts                            MemberEnrollmentDraft[]
 
   @@map("users")
 }
@@ -479,6 +491,12 @@ model Member {
   birthDate             DateTime?    @map("birth_date") @db.Date
   emergencyContactName  String?      @map("emergency_contact_name")
   emergencyContactPhone String?      @map("emergency_contact_phone")
+  // MEM-ADD-001: identity document and guardian (for a minor). Unique per document type (raw SQL partial index).
+  identityType          IdentityDocumentType? @map("identity_type")
+  identityNumber        String?      @map("identity_number") @db.VarChar(40)
+  guardianName          String?      @map("guardian_name") @db.VarChar(120)
+  guardianPhone         String?      @map("guardian_phone") @db.VarChar(30)
+  guardianRelation      String?      @map("guardian_relation") @db.VarChar(40)
   status                MemberStatus @default(ACTIVE)
   notes                 String?
   createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
@@ -566,6 +584,9 @@ model Plan {
   freezeMinimumExtends  FreezeMinimumExtension @default(ACTUAL_DAYS) @map("freeze_minimum_extends")
   guestPasses           Int                    @default(0) @map("guest_passes") @db.SmallInt
   highlights            String[]               @default([]) @db.VarChar(80)
+  // MEM-ADD-001: the largest discount a seller may give on this plan, in percent. Null = no cap.
+  // discount.unlimited lets a holder go past it.
+  maxDiscountPercent    Decimal?               @map("max_discount_percent") @db.Decimal(5, 2)
   createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -648,6 +669,10 @@ model Subscription {
   status                SubscriptionStatus     @default(ACTIVE)
   cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz(6)
   createdById       String?            @map("created_by_id") @db.Uuid
+  // MEM-ADD-001: who sold it (defaults to the creator), the assigned trainer and where the member came from.
+  sellerId          String?            @map("seller_id") @db.Uuid
+  trainerId         String?            @map("trainer_id") @db.Uuid
+  source            String?            @db.VarChar(60)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -658,7 +683,10 @@ model Subscription {
   accessDecisions AccessDecision[]
   freezes         SubscriptionFreeze[]
   invoiceLines    InvoiceLine[]
+  seller          User?                @relation("SubscriptionSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  trainer         User?                @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
 
+  @@index([trainerId])
   @@index([memberId, status, endDate])
   @@index([soldAtBranchId])
   @@index([planId])
@@ -1663,4 +1691,46 @@ model WorkerHeartbeat {
   @@index([lastPollAt])
   @@index([lastSuccessfulPollAt])
   @@map("worker_heartbeats")
+}
+
+// MEM-ADD-001: subscription settings, one organization-wide row (id = 1). Only the basic behaviour section is
+// built; the other policy sections of the settings screen come with their features.
+model SubscriptionSettings {
+  id                       Int      @id @default(1) @db.SmallInt
+  // A new member may be saved without a subscription.
+  subscriptionOptional     Boolean  @default(true) @map("subscription_optional")
+  // Registration needs an identity document unless the staff member may override it (with a reason).
+  requireIdentity          Boolean  @default(false) @map("require_identity")
+  // A member younger than 18 needs a guardian's name and phone.
+  requireGuardianForMinors Boolean  @default(false) @map("require_guardian_for_minors")
+  // Personal training (plans of the types below) needs a current gym subscription and a minimum age.
+  ptRequiresGymMembership  Boolean  @default(false) @map("pt_requires_gym_membership")
+  ptMinAge                 Int      @default(16) @map("pt_min_age") @db.SmallInt
+  ptPlanTypeIds            String[] @default([]) @map("pt_plan_type_ids") @db.Uuid
+  // Choices for "subscription source"; free text is still accepted.
+  sources                  String[] @default([]) @db.VarChar(60)
+  updatedById              String?  @map("updated_by_id") @db.Uuid
+  updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("subscription_settings")
+}
+
+// MEM-ADD-001: an unfinished "add member" form saved by staff. Holds personal data, so it expires after 30 days
+// and is deleted when the member is saved.
+model MemberEnrollmentDraft {
+  id          String   @id @default(uuid()) @db.Uuid
+  branchId    String   @map("branch_id") @db.Uuid
+  createdById String   @map("created_by_id") @db.Uuid
+  title       String   @db.VarChar(120)
+  data        Json     @db.JsonB
+  expiresAt   DateTime @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch    Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([branchId, updatedAt])
+  @@index([expiresAt])
+  @@map("member_enrollment_drafts")
 }

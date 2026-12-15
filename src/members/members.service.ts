@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma, type IdentityDocumentType } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
@@ -33,6 +33,28 @@ function uniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
+// MEM-ADD-001: which unique rule a P2002 broke. The identity index is a raw partial index, so its name shows
+// in the error's target or message rather than as a field list.
+function duplicateMessage(error: unknown): string {
+  const known = error as Prisma.PrismaClientKnownRequestError;
+  const text = `${JSON.stringify(known.meta ?? {})} ${known.message ?? ''}`;
+  return text.includes('identity') ? 'A member with this identity document already exists' : 'A member with this phone already exists';
+}
+
+// Identity numbers are compared without spaces or dashes and in upper case, so the same card cannot be
+// registered twice by typing it differently.
+export function normalizeIdentityNumber(raw: string): string {
+  return raw.replace(/[\s-]/g, '').toUpperCase();
+}
+
+function identityPair(type?: string | null, number?: string | null): { identityType?: IdentityDocumentType; identityNumber?: string } {
+  const cleaned = number ? normalizeIdentityNumber(number) : '';
+  if (!type && !cleaned) return {};
+  if (!type || !cleaned) throw new BadRequestException('identityType and identityNumber go together');
+  if (cleaned.length < 3) throw new BadRequestException('identityNumber is too short');
+  return { identityType: type as IdentityDocumentType, identityNumber: cleaned };
+}
+
 // A member is managed by staff of the member's home branch. Cross-branch use is
 // governed by the subscription's branch access, checked at the door.
 @Injectable()
@@ -60,6 +82,10 @@ export class MembersService {
           emergencyContactName: dto.emergencyContactName,
           emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
           notes: dto.notes,
+          ...identityPair(dto.identityType, dto.identityNumber),
+          guardianName: dto.guardianName?.trim() || undefined,
+          guardianPhone: dto.guardianPhone ? phoneOrThrow(dto.guardianPhone, 'guardianPhone') : undefined,
+          guardianRelation: dto.guardianRelation?.trim() || undefined,
         },
         select: MEMBER_LIST_SELECT,
       });
@@ -73,7 +99,7 @@ export class MembersService {
     try {
       return db ? await createWithAudit(db) : await this.prisma.$transaction(createWithAudit);
     } catch (error) {
-      if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
+      if (uniqueViolation(error)) throw new ConflictException(duplicateMessage(error));
       throw error;
     }
   }
@@ -127,6 +153,11 @@ export class MembersService {
       birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
       emergencyContactName: member.emergencyContactName,
       emergencyContactPhone: member.emergencyContactPhone,
+      identityType: member.identityType,
+      identityNumber: member.identityNumber,
+      guardianName: member.guardianName,
+      guardianPhone: member.guardianPhone,
+      guardianRelation: member.guardianRelation,
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,
@@ -162,6 +193,10 @@ export class MembersService {
             emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
             notes: dto.notes,
             status: dto.status,
+            ...(dto.identityType !== undefined || dto.identityNumber !== undefined ? identityPair(dto.identityType, dto.identityNumber) : {}),
+            guardianName: dto.guardianName === undefined ? undefined : dto.guardianName.trim() || null,
+            guardianPhone: dto.guardianPhone === undefined ? undefined : dto.guardianPhone.trim() ? phoneOrThrow(dto.guardianPhone, 'guardianPhone') : null,
+            guardianRelation: dto.guardianRelation === undefined ? undefined : dto.guardianRelation.trim() || null,
           },
         });
         await this.audit.record({
@@ -177,7 +212,7 @@ export class MembersService {
         });
       });
     } catch (error) {
-      if (uniqueViolation(error)) throw new ConflictException('A member with this phone already exists');
+      if (uniqueViolation(error)) throw new ConflictException(duplicateMessage(error));
       throw error;
     }
     return this.get(staff, id);

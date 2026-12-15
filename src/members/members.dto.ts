@@ -1,6 +1,8 @@
 import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
-import type { Gender, LeadStatus, MemberStatus } from '@prisma/client';
+import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { PaginationDto } from '../common/pagination';
+
+export const IDENTITY_TYPES: IdentityDocumentType[] = ['NATIONAL_ID', 'PASSPORT', 'RESIDENCE_PERMIT', 'OTHER'];
 
 export class CreateMemberDto {
   @IsString() @Length(2, 120) fullName!: string;
@@ -11,6 +13,12 @@ export class CreateMemberDto {
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string;
   @IsOptional() @IsString() @MaxLength(30) emergencyContactPhone?: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
+  // MEM-ADD-001: identity document (type and number together) and a guardian for a minor.
+  @IsOptional() @IsIn(IDENTITY_TYPES) identityType?: IdentityDocumentType;
+  @IsOptional() @IsString() @Length(3, 40) identityNumber?: string;
+  @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
+  @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
 }
 
 export class UpdateMemberDto {
@@ -22,6 +30,11 @@ export class UpdateMemberDto {
   @IsOptional() @IsString() @MaxLength(30) emergencyContactPhone?: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
   @IsOptional() @IsIn(['ACTIVE', 'INACTIVE', 'BLOCKED']) status?: MemberStatus;
+  @IsOptional() @IsIn(IDENTITY_TYPES) identityType?: IdentityDocumentType;
+  @IsOptional() @IsString() @Length(3, 40) identityNumber?: string;
+  @IsOptional() @IsString() @MaxLength(120) guardianName?: string;
+  @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
 }
 
 export class TransferMemberDto {

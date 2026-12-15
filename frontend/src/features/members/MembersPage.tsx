@@ -145,6 +145,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     search: isArabic ? 'ابحث بالاسم أو الهاتف أو رقم العضوية' : 'Search name, phone or member number',
     searchButton: isArabic ? 'بحث' : 'Search',
     add: isArabic ? 'إضافة عضو' : 'Add member',
+    quickAdd: isArabic ? 'تسجيل سريع' : 'Quick add',
     count: isArabic ? 'عضو' : 'members',
     empty: isArabic ? 'لا يوجد أعضاء في هذا الفرع.' : 'No members in this branch yet.',
     noResults: isArabic ? 'لا توجد نتائج مطابقة للبحث.' : 'No members match this search.',
@@ -402,7 +403,12 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
           <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         </div>
-        {canWrite && <button className="primary-button" onClick={startCreate} type="button"><Plus className="h-4 w-4" />{text.add}</button>}
+        {canWrite && (
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>
+            <a className="primary-button" href="#/members/new"><Plus className="h-4 w-4" />{text.add}</a>
+          </div>
+        )}
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">

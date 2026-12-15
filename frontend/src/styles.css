@@ -325,12 +325,14 @@ select:focus-visible {
   --acc-home: #4776c7;
   /* Club: teal */
   --acc-members: #23948b;
+  --acc-memberCreate: #1f8a7a;
   --acc-subscriptions: #2a87a6;
   --acc-leads: #3a9f86;
   --acc-import: #5e8c88;
   /* Packages: violet */
   --acc-plans: #8870bd;
   --acc-packageCreate: #9a6cc4;
+  --acc-subscriptionSettings: #7a63b0;
   /* Store: orange */
   --acc-products: #c98243;
   --acc-categories: #c0684c;
@@ -358,11 +360,13 @@ select:focus-visible {
 /* Section colour for a sidebar link or dashboard shortcut (by data-section). */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="home"] { --item-accent: var(--acc-home); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="members"] { --item-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="memberCreate"] { --item-accent: var(--acc-memberCreate); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptions"] { --item-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="leads"] { --item-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="import"] { --item-accent: var(--acc-import); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="plans"] { --item-accent: var(--acc-plans); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="packageCreate"] { --item-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptionSettings"] { --item-accent: var(--acc-subscriptionSettings); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="products"] { --item-accent: var(--acc-products); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="categories"] { --item-accent: var(--acc-categories); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="pos"] { --item-accent: var(--acc-pos); }
@@ -382,11 +386,13 @@ select:focus-visible {
 
 /* Colour of the page that is open (page title dot, welcome hero). Adding a page keeps the blue overview colour. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="members"] { --section-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="memberCreate"] { --section-accent: var(--acc-memberCreate); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptions"] { --section-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="leads"] { --section-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="import"] { --section-accent: var(--acc-import); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="plans"] { --section-accent: var(--acc-plans); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="packageCreate"] { --section-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptionSettings"] { --section-accent: var(--acc-subscriptionSettings); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="products"] { --section-accent: var(--acc-products); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="categories"] { --section-accent: var(--acc-categories); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="pos"] { --section-accent: var(--acc-pos); }

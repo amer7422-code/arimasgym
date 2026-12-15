@@ -211,6 +211,7 @@ The runtime uses the shared NestJS `ValidationPipe`:
 The following operations have `@Idempotent()` and require the `Idempotency-Key` header:
 
 - `POST /subscriptions`
+- `POST /enrollments` (MEM-ADD-001: member, subscription and payments in one transaction)
 - `POST /payments`
 - `POST /payments/{id}/allocations`
 - `POST /payments/{id}/refund`

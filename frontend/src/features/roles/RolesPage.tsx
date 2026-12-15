@@ -3,6 +3,7 @@ import { Copy, Info, Plus, RefreshCw, RotateCcw, Save, ShieldCheck, Trash2 } fro
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
+import { SYSTEM_ROLE_NAMES } from './roleNames';
 
 // SEC-RBAC-01 step 2: the roles and permissions screen. Every permission is shown in its group with its
 // Arabic name and explanation, as the server returns them, so a permission added later appears here without
@@ -26,14 +27,6 @@ type GroupEntry = { key: string; name: string; description: string };
 export type RolePermissions = { branchId: string | null; groups: GroupEntry[]; catalog: CatalogEntry[]; roles: RoleRow[] };
 type Props = { isArabic: boolean };
 
-const SYSTEM_ROLE_NAMES: Record<string, [string, string]> = {
-  OWNER: ['المالك', 'Owner'],
-  BRANCH_MANAGER: ['مدير الفرع', 'Branch manager'],
-  RECEPTIONIST: ['موظف الاستقبال', 'Receptionist'],
-  ACCOUNTANT: ['المحاسب', 'Accountant'],
-  TRAINER: ['المدرب', 'Trainer'],
-  KIOSK: ['جهاز الكشك', 'Kiosk'],
-};
 const CUSTOM_BASES = ['BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER'];
 
 const errorText = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);

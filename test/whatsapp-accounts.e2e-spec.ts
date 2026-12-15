@@ -101,11 +101,11 @@ describe('whatsapp accounts with QR linking switched off (e2e)', () => {
     const account = await owner.post('/whatsapp/accounts', { label: 'رقم الاستقبال' }).expect(201);
     expect(account.body).toMatchObject({ provider: 'WEB_QR', status: 'NOT_LINKED', isAutoSend: false, dailyLimit: 30, phoneNumber: null });
     const refused = await owner.post(`/whatsapp/accounts/${account.body.id}/link`, { method: 'QR' }).expect(409);
-    expect(refused.body.reason).toBe('WHATSAPP_WEB_DISABLED');
+    expect(refused.body.error).toBe('WHATSAPP_WEB_DISABLED');
 
     const official = await owner.post('/whatsapp/accounts', { label: 'Official', provider: 'META_CLOUD_API' }).expect(201);
     const slot = await owner.post(`/whatsapp/accounts/${official.body.id}/link`, { method: 'QR' }).expect(409);
-    expect(slot.body.reason).toBe('OFFICIAL_PROVIDER_NOT_CONNECTED');
+    expect(slot.body.error).toBe('OFFICIAL_PROVIDER_NOT_CONNECTED');
 
     const settings = await owner.get('/whatsapp/settings').expect(200);
     expect(settings.body.stopKeywords).toEqual(['إيقاف', 'ايقاف', 'الغاء', 'إلغاء', 'stop']);
@@ -168,7 +168,7 @@ describe('whatsapp accounts, linking and consent (e2e)', () => {
     await fake.handlers?.onStatus({ accountId: id, status: 'CONNECTED', phoneNumber: '+249922222222' });
 
     const noConsent = await owner.post(`/whatsapp/accounts/${id}/test-message`, { to: '0912000000', text: 'hello' }).expect(422);
-    expect(noConsent.body.reason).toBe('NO_SERVICE_CONSENT');
+    expect(noConsent.body.error).toBe('NO_SERVICE_CONSENT');
 
     await owner.put('/whatsapp/consents', { kind: 'SERVICE', status: 'GRANTED' }).expect(400);
     await owner.put('/whatsapp/consents', { phone: 'not a phone', kind: 'SERVICE', status: 'GRANTED' }).expect(400);
@@ -180,7 +180,7 @@ describe('whatsapp accounts, linking and consent (e2e)', () => {
     expect(sent.body).toEqual({ sent: true, providerMessageId: expect.any(String), sentToday: 1, dailyLimit: 1 });
     expect(fake.sent).toContainEqual({ accountId: id, to: '+249912000000', text: 'مرحباً' });
     const limited = await owner.post(`/whatsapp/accounts/${id}/test-message`, { to: '+249912000000', text: 'again' }).expect(422);
-    expect(limited.body.reason).toBe('DAILY_LIMIT_REACHED');
+    expect(limited.body.error).toBe('DAILY_LIMIT_REACHED');
 
     await fake.handlers?.onInbound({ accountId: id, fromPhone: '+249912000000', text: 'لا أريد الإيقاف الآن' });
     expect((await owner.get('/whatsapp/consents?phone=0912000000').expect(200)).body.service.status).toBe('GRANTED');
@@ -190,7 +190,7 @@ describe('whatsapp accounts, linking and consent (e2e)', () => {
 
     await owner.patch(`/whatsapp/accounts/${id}`, { dailyLimit: 10 }).expect(200);
     const revoked = await owner.post(`/whatsapp/accounts/${id}/test-message`, { to: '+249912000000', text: 'again' }).expect(422);
-    expect(revoked.body.reason).toBe('NO_SERVICE_CONSENT');
+    expect(revoked.body.error).toBe('NO_SERVICE_CONSENT');
 
     const changes = await prisma.auditLog.findMany({ where: { action: 'WHATSAPP_CONSENT_CHANGED' }, select: { data: true } });
     expect(changes).toHaveLength(3);

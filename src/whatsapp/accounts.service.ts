@@ -32,6 +32,7 @@ import type {
 } from './whatsapp.response';
 
 // WA-002: WhatsApp numbers, how they are linked, and who holds each connection.
+// Refusals carry a machine-readable reason in the error envelope's `error` field (e.g. NO_SERVICE_CONSENT).
 // One server instance holds a number's connection at a time, through a lease on the account row renewed while
 // connected; if that instance stops, another takes the number over once the lease has run out.
 
@@ -183,13 +184,13 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     const account = await this.liveAccount(this.prisma, id);
     const provider = this.providers[account.provider];
     const availability = provider.available();
-    if (!availability.ok) throw new ConflictException({ message: 'Linking is not available on this server', reason: availability.reason });
+    if (!availability.ok) throw new ConflictException({ message: 'Linking is not available on this server', error: availability.reason });
     if (account.status === WhatsappAccountStatus.CONNECTED && provider.isRunning(id)) {
-      throw new ConflictException({ message: 'This number is already connected; unlink it first', reason: 'ALREADY_CONNECTED' });
+      throw new ConflictException({ message: 'This number is already connected; unlink it first', error: 'ALREADY_CONNECTED' });
     }
     const pairingPhone = dto.method === 'PAIRING_CODE' ? await this.consent.normalize(dto.phoneNumber ?? '') : null;
     if (!(await this.takeLease(id))) {
-      throw new ConflictException({ message: 'Another server instance holds this number; try again in a minute', reason: 'HELD_ELSEWHERE' });
+      throw new ConflictException({ message: 'Another server instance holds this number; try again in a minute', error: 'HELD_ELSEWHERE' });
     }
     await provider.stop(id, { logout: false });
     await clearStoredSession(this.prisma, id);
@@ -205,7 +206,7 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     } catch (error) {
       await this.releaseLease(id);
       await this.prisma.whatsappAccount.update({ where: { id }, data: { status: WhatsappAccountStatus.NOT_LINKED, lastDisconnectReason: 'LINK_FAILED' } });
-      if (error instanceof ProviderUnavailableError) throw new ConflictException({ message: 'Linking is not available on this server', reason: error.reason });
+      if (error instanceof ProviderUnavailableError) throw new ConflictException({ message: 'Linking is not available on this server', error: error.reason });
       throw error;
     }
     return this.linkState(id);
@@ -245,24 +246,24 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     const account = await this.liveAccount(this.prisma, id);
     const provider = this.providers[account.provider];
     if (account.status !== WhatsappAccountStatus.CONNECTED || !provider.isRunning(id)) {
-      throw new ConflictException({ message: 'This number is not connected on this server', reason: 'NOT_CONNECTED' });
+      throw new ConflictException({ message: 'This number is not connected on this server', error: 'NOT_CONNECTED' });
     }
     const to = await this.consent.normalize(dto.to);
     const consent = await this.consent.hasConsent(to, WhatsappConsentKind.SERVICE);
     if (!consent.granted) {
-      throw new UnprocessableEntityException({ message: 'This number has not given service consent', reason: 'NO_SERVICE_CONSENT' });
+      throw new UnprocessableEntityException({ message: 'This number has not given service consent', error: 'NO_SERVICE_CONSENT' });
     }
     const sentToday = await this.prisma.auditLog.count({
       where: { action: 'WHATSAPP_TEST_MESSAGE_SENT', entity: 'whatsapp_account', entityId: id, createdAt: { gte: startOfToday() } },
     });
     if (sentToday >= account.dailyLimit) {
-      throw new UnprocessableEntityException({ message: 'The daily limit for this number is reached', reason: 'DAILY_LIMIT_REACHED' });
+      throw new UnprocessableEntityException({ message: 'The daily limit for this number is reached', error: 'DAILY_LIMIT_REACHED' });
     }
     let providerMessageId: string | null;
     try {
       ({ providerMessageId } = await provider.sendText(id, to, dto.text));
     } catch (error) {
-      if (error instanceof NotConnectedError) throw new ConflictException({ message: 'This number is not connected on this server', reason: 'NOT_CONNECTED' });
+      if (error instanceof NotConnectedError) throw new ConflictException({ message: 'This number is not connected on this server', error: 'NOT_CONNECTED' });
       throw error;
     }
     await this.record(this.prisma, staff, 'WHATSAPP_TEST_MESSAGE_SENT', id, { consentId: consent.consentId, characters: [...dto.text].length });

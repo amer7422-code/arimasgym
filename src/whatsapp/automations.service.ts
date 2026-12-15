@@ -30,6 +30,7 @@ import { OutboxDispatcher } from '../events/outbox.dispatcher';
 import type { ClaimedOutboxEvent } from '../events/outbox.service';
 import { WorkerHeartbeatService } from '../events/worker-heartbeat.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { WhatsappDailySummaryService } from './daily-summary.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
 import { renderTemplate } from './placeholders';
@@ -140,6 +141,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly messages: WhatsappMessagesService,
+    private readonly summary: WhatsappDailySummaryService,
     private readonly registry: OutboxHandlerRegistry,
     private readonly dispatcher: OutboxDispatcher,
     private readonly heartbeat: WorkerHeartbeatService,
@@ -250,6 +252,8 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
         this.lastScheduledAt = now.getTime();
         await this.runScheduled(now).catch((error: Error) => this.logger.error(`scheduled pass failed: ${error.message}`));
       }
+      // WA-007: the daily summary rides the same tick; it throttles itself and is off until the owner turns it on.
+      await this.summary.runOnce(now).catch((error: Error) => this.logger.error(`daily summary pass failed: ${error.message}`));
       const eventTypes = enabled.flatMap((row) => {
         const def = TRIGGERS[row.trigger];
         return def.kind === 'EVENT' ? [def.eventType] : [];

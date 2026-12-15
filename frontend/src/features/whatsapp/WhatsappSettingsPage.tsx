@@ -7,6 +7,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { formatDate } from '../../shared/formatters';
 import { WhatsappAutomationsSection } from './WhatsappAutomationsPage';
+import { WhatsappDailySummaryCard } from './WhatsappDailySummaryCard';
 import type { WhatsappAccountList, WhatsappSettings } from './whatsappTypes';
 
 type Props = {
@@ -410,6 +411,8 @@ export default function WhatsappSettingsPage({ isArabic, canManageAccounts = fal
           {settings.updatedAt && <span className="text-xs text-slate-500">{t.updated}: {formatDate(settings.updatedAt, locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
         </div>
       </form>
+
+      <WhatsappDailySummaryCard isArabic={isArabic} />
 
       <WhatsappAutomationsSection isArabic={isArabic} />
     </div>

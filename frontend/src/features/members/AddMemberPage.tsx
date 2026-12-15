@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, type PendingRequest } from '../../shared/pendingRequest';
 import {
   AlertCircle, BadgePercent, Box, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
   Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
@@ -61,6 +62,8 @@ function newKey(): string {
   return `enroll-${crypto.randomUUID()}`;
 }
 
+type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null }>;
+
 export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId ?? '';
@@ -81,8 +84,10 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const [showProblems, setShowProblems] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
-  // One key per request body, so a repeated tap or a lost response cannot save twice; a changed body gets a new key.
-  const keys = useRef(new Map<string, string>());
+  // A save whose answer never arrived is kept in the browser with its Idempotency-Key and form, so after a page
+  // reload the same save can be sent again and the server returns the member it already created.
+  const pendingScope = `enroll.${branchId}`;
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => (branchId ? loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null : null));
 
   const loadDrafts = useCallback(async () => {
     if (!branchId) return;
@@ -249,16 +254,18 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   async function save() {
     if (!form || !canSave) return;
     const body = enrollmentBody(form, branchId, draftId);
-    const fingerprint = JSON.stringify(body);
-    const key = keys.current.get(fingerprint) ?? newKey();
-    keys.current.set(fingerprint, key);
+    const key = pendingKeyFor(pendingScope, body, { restore: { form, draftId }, newKey });
     setSaving(true);
     setMessage(null);
     try {
       const result = await apiRequest<Saved>('/enrollments', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+      clearPending(pendingScope);
+      setPendingSave(null);
       setSaved(result);
-      keys.current.clear();
     } catch (error) {
+      // Only a clear refusal proves nothing was saved; otherwise the key stays for the retry.
+      if (error instanceof ApiError && isDefiniteRefusal(error.status)) clearPending(pendingScope);
+      setPendingSave(loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
       setMessage({ kind: 'error', text: errorText(error, t.saveFailed) });
     } finally {
       setSaving(false);
@@ -394,6 +401,16 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           )}
         </div>
       </header>
+
+      {pendingSave?.restore && !saving && (
+        <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          <p>{t.pendingSave}</p>
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" onClick={() => { const r = pendingSave.restore!; setForm(normalizeForm(r.form, options.today)); setDraftId(r.draftId); setShowProblems(false); }} type="button">{t.restorePending}</button>
+            <button className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold" onClick={() => { clearPending(pendingScope); setPendingSave(null); }} type="button">{t.discardPending}</button>
+          </div>
+        </div>
+      )}
 
       {message && (
         <div className={`rounded-2xl p-4 text-sm ${message.kind === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`} role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</div>
@@ -759,6 +776,7 @@ function text(ar: boolean) {
     issue: {
       IDENTITY_REQUIRED: pick('وثيقة الهوية مطلوبة', 'An identity document is required'),
       GUARDIAN_REQUIRED: pick('العضو دون 18 سنة ويحتاج ولي أمر', 'A member under 18 needs a guardian'),
+      GUARDIAN_BIRTH_DATE_REQUIRED: pick('أدخل تاريخ الميلاد أو بيانات ولي الأمر', "Enter the birth date or the guardian's details"),
       PLAN_GENDER_REQUIRED: pick('الباقة لجنس محدد؛ اختر الجنس', 'The plan is for one gender; choose the gender'),
       PLAN_GENDER: pick('الباقة للجنس الآخر', 'The plan is for the other gender'),
       PLAN_BIRTH_DATE_REQUIRED: pick('للباقة شرط سن؛ اكتب تاريخ الميلاد', 'The plan has an age rule; enter the birth date'),
@@ -780,6 +798,9 @@ function text(ar: boolean) {
     next: pick('التالي', 'Next'),
     saveMember: pick('حفظ إضافة العضو', 'Save member'),
     saveFailed: pick('تعذر حفظ العضو.', 'Could not save the member.'),
+    pendingSave: pick('لم تصل نتيجة حفظ سابق لعضو، وربما تم. استرجع البيانات واضغط حفظ مرة أخرى: إن كان قد تم فستظهر بيانات العضو المحفوظ دون تكرار.', 'An earlier save got no answer and may have gone through. Restore it and save again: if it went through, you get the saved member without a second one.'),
+    restorePending: pick('استرجاع البيانات', 'Restore it'),
+    discardPending: pick('تحققت، تجاهلها', 'Checked, discard it'),
     savedTitle: pick('تمت إضافة العضو', 'Member added'),
     memberNo: pick('رقم العضوية', 'Member number'),
     receipt: pick('إيصال', 'Receipt'),

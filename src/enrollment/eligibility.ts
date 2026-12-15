@@ -10,6 +10,7 @@ export type EligibilityCode =
   | 'IDENTITY_REQUIRED'
   | 'HEALTH_PROFILE_REQUIRED'
   | 'GUARDIAN_REQUIRED'
+  | 'GUARDIAN_BIRTH_DATE_REQUIRED'
   | 'PLAN_GENDER_REQUIRED'
   | 'PLAN_GENDER'
   | 'PLAN_BIRTH_DATE_REQUIRED'
@@ -62,8 +63,13 @@ export function checkEligibility(
   if (settings.requireIdentity && !member.hasIdentity) {
     issues.push({ code: 'IDENTITY_REQUIRED', overridable: true, message: 'An identity document is required' });
   }
-  if (settings.requireGuardianForMinors && age !== null && age < ADULT_AGE && !member.hasGuardian) {
-    issues.push({ code: 'GUARDIAN_REQUIRED', overridable: false, message: "A member under 18 needs a guardian's name and phone" });
+  if (settings.requireGuardianForMinors && !member.hasGuardian) {
+    // Without a birth date the age is unknown, so leaving it empty must not skip the guardian rule.
+    if (age === null) {
+      issues.push({ code: 'GUARDIAN_BIRTH_DATE_REQUIRED', overridable: false, message: "Enter the birth date, or a guardian's name and phone" });
+    } else if (age < ADULT_AGE) {
+      issues.push({ code: 'GUARDIAN_REQUIRED', overridable: false, message: "A member under 18 needs a guardian's name and phone" });
+    }
   }
   if (!plan) return issues;
 

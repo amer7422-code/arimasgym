@@ -143,6 +143,7 @@ export class MembersService {
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
     const today = todayIn(member.homeBranch.timezone);
     const canReadFinancials = hasPermission(staff, 'member.finance.read', member.homeBranchId);
+    const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
     const balance = canReadFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : null;
     return {
       id: member.id,
@@ -154,7 +155,8 @@ export class MembersService {
       emergencyContactName: member.emergencyContactName,
       emergencyContactPhone: member.emergencyContactPhone,
       identityType: member.identityType,
-      identityNumber: member.identityNumber,
+      identityNumber: canReadIdentity ? member.identityNumber : null,
+      identityOnFile: member.identityNumber !== null,
       guardianName: member.guardianName,
       guardianPhone: member.guardianPhone,
       guardianRelation: member.guardianRelation,

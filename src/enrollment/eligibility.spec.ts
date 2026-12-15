@@ -60,6 +60,14 @@ describe('MEM-ADD-001 eligibility', () => {
     expect(checkEligibility({ ...settings, requireGuardianForMinors: true }, { ...minor, hasGuardian: true }, null, '2026-12-16')).toEqual([]);
   });
 
+  it('does not let an empty birth date skip the guardian rule', () => {
+    const on = { ...settings, requireGuardianForMinors: true };
+    expect(checkEligibility(on, newMember, null, '2026-12-16')).toEqual([expect.objectContaining({ code: 'GUARDIAN_BIRTH_DATE_REQUIRED', overridable: false })]);
+    expect(checkEligibility(on, { ...newMember, hasGuardian: true }, null, '2026-12-16')).toEqual([]);
+    expect(checkEligibility(on, { ...newMember, birthDate: '1990-01-01' }, null, '2026-12-16')).toEqual([]);
+    expect(checkEligibility(settings, newMember, null, '2026-12-16')).toEqual([]);
+  });
+
   it('keeps the plan age and gender rules even for an override holder', () => {
     const plan = { typeId: null, eligibleGender: 'FEMALE' as const, minAge: 18, maxAge: null };
     const issues = checkEligibility(settings, { ...newMember, gender: 'MALE', birthDate: '2015-01-01' }, plan, '2026-12-16');

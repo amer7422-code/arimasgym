@@ -5,11 +5,11 @@
 --   * subscriptions: seller_id, trainer_id, source (nullable; existing rows keep created_by_id as their seller);
 --   * subscription_settings: one organization-wide row, defaults keep today's behaviour;
 --   * member_enrollment_drafts: unfinished add-member forms, deleted on save, expire after 30 days;
---   * three permission_catalog rows, OWNER only by default.
+--   * four permission_catalog rows, OWNER only by default.
 --
 -- Rollback (nothing else depends on these):
---   1. DELETE FROM "role_permission_settings" WHERE "permission" IN ('member.identity.override', 'discount.unlimited', 'subscription.settings.manage');
---   2. DELETE FROM "permission_catalog" WHERE "code" IN ('member.identity.override', 'discount.unlimited', 'subscription.settings.manage');
+--   1. DELETE FROM "role_permission_settings" WHERE "permission" IN ('member.identity.override', 'member.identity.read', 'discount.unlimited', 'subscription.settings.manage');
+--   2. DELETE FROM "permission_catalog" WHERE "code" IN ('member.identity.override', 'member.identity.read', 'discount.unlimited', 'subscription.settings.manage');
 --   3. DROP TABLE "member_enrollment_drafts"; DROP TABLE "subscription_settings";
 --   4. ALTER TABLE "subscriptions" DROP COLUMN "seller_id", DROP COLUMN "trainer_id", DROP COLUMN "source";
 --   5. ALTER TABLE "plans" DROP COLUMN "max_discount_percent";
@@ -101,5 +101,6 @@ ALTER TABLE "member_enrollment_drafts" ADD CONSTRAINT "member_enrollment_drafts_
 -- ---------- permissions (SEC-RBAC-01 catalog) ----------
 INSERT INTO "permission_catalog" ("code", "level", "kiosk_allowed") VALUES
   ('member.identity.override', 'BRANCH', false),
+  ('member.identity.read', 'BRANCH', false),
   ('discount.unlimited', 'BRANCH', false),
   ('subscription.settings.manage', 'ORG', false);

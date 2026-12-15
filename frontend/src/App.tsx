@@ -772,7 +772,7 @@ function DashboardShell() {
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
             {/* Phones have no sidebar on screen; this opens it. Sign out is in the staff menu. */}
-            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
+            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </header>
 

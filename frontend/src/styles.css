@@ -612,3 +612,8 @@ select:focus-visible {
 .staff-menu-head { background: linear-gradient(155deg, #1e293b 0%, #0f172a 100%); }
 .staff-menu-head .staff-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .staff-menu-tile { background: #f1f5f9; color: #0f172a; }
+
+/* .icon-button sets display, which wins over Tailwind's lg:hidden, so the phone-only drawer button hides here. */
+@media (min-width: 1024px) {
+  .icon-button.phone-only { display: none; }
+}

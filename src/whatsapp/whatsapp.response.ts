@@ -1,4 +1,12 @@
-import type { WhatsappMediaType, WhatsappProvider, WhatsappTemplateCategory } from '@prisma/client';
+import type {
+  WhatsappAccountStatus,
+  WhatsappConsentKind,
+  WhatsappConsentSource,
+  WhatsappConsentStatus,
+  WhatsappMediaType,
+  WhatsappProvider,
+  WhatsappTemplateCategory,
+} from '@prisma/client';
 import type { PlaceholderSource } from './placeholders';
 
 export interface WhatsappPlaceholderResponse {
@@ -44,8 +52,67 @@ export interface WhatsappSettingsResponse {
   phoneNumberId: string | null;
   businessAccountId: string | null;
   displayPhoneNumber: string | null;
+  stopKeywords: string[];
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
   updatedAt: string | null;
+}
+
+// ---------- WA-002 ----------
+
+export interface WhatsappAccountResponse {
+  id: string;
+  label: string;
+  provider: WhatsappProvider;
+  phoneNumber: string | null;
+  status: WhatsappAccountStatus;
+  isAutoSend: boolean;
+  dailyLimit: number;
+  lastConnectedAt: string | null;
+  lastDisconnectReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface WhatsappAccountListResponse {
+  // Whether numbers can be linked by QR scan or pairing code on this server, and why not.
+  linkingAvailable: boolean;
+  linkingUnavailableReason: string | null;
+  summary: { total: number; connected: number; disconnected: number; notLinked: number };
+  items: WhatsappAccountResponse[];
+}
+
+export interface WhatsappLinkStateResponse {
+  account: WhatsappAccountResponse;
+  // An SVG image of the QR to scan from WhatsApp > Linked devices; null when none is waiting.
+  qrSvg: string | null;
+  pairingCode: string | null;
+  lastError: string | null;
+  // False when this server does not hold the connection (another instance does, or it is not running).
+  runningHere: boolean;
+}
+
+export interface WhatsappTestMessageResponse {
+  sent: true;
+  providerMessageId: string | null;
+  sentToday: number;
+  dailyLimit: number;
+}
+
+export interface WhatsappConsentEntryResponse {
+  id: string;
+  kind: WhatsappConsentKind;
+  status: WhatsappConsentStatus;
+  source: WhatsappConsentSource;
+  note: string | null;
+  recordedAt: string;
+}
+
+export interface WhatsappConsentResponse {
+  phone: string;
+  memberId: string | null;
+  memberName: string | null;
+  service: WhatsappConsentEntryResponse | null;
+  marketing: WhatsappConsentEntryResponse | null;
 }

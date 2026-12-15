@@ -1,6 +1,6 @@
-import { WhatsappMediaType, WhatsappTemplateCategory } from '@prisma/client';
+import { WhatsappConsentKind, WhatsappConsentStatus, WhatsappMediaType, WhatsappProvider, WhatsappTemplateCategory } from '@prisma/client';
 import { Transform } from 'class-transformer';
-import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 // Optional text that may be cleared: '' or null becomes null.
@@ -142,4 +142,117 @@ export class UpdateWhatsappSettingsDto {
   @ValidateIf((_o, value) => value !== null)
   @Matches(/^\+?[0-9 ]{6,19}$/, { message: 'displayPhoneNumber must be a phone number' })
   displayPhoneNumber?: string | null;
+
+  // WA-002: an incoming message that is exactly one of these words withdraws the sender's consent.
+  @IsOptional()
+  @Transform(trimList)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 30, { each: true })
+  stopKeywords?: string[];
+}
+
+// ---------- WA-002: accounts, linking and consent ----------
+
+export class CreateWhatsappAccountDto {
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  label!: string;
+
+  @IsOptional()
+  @IsEnum(WhatsappProvider)
+  provider?: WhatsappProvider;
+
+  @IsOptional()
+  @IsBoolean()
+  isAutoSend?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  dailyLimit?: number;
+}
+
+export class UpdateWhatsappAccountDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(1, 60)
+  label?: string;
+
+  @IsOptional()
+  @IsBoolean()
+  isAutoSend?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(1000)
+  dailyLimit?: number;
+}
+
+export class StartWhatsappLinkDto {
+  @IsIn(['QR', 'PAIRING_CODE'])
+  method!: 'QR' | 'PAIRING_CODE';
+
+  // The number to pair, as staff type it. Required for PAIRING_CODE.
+  @ValidateIf((o: StartWhatsappLinkDto) => o.method === 'PAIRING_CODE')
+  @Transform(trim)
+  @IsString()
+  @Length(6, 20)
+  phoneNumber?: string;
+}
+
+export class SendWhatsappTestMessageDto {
+  @Transform(trim)
+  @IsString()
+  @Length(6, 20)
+  to!: string;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 1000)
+  text!: string;
+}
+
+export class WhatsappConsentQueryDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(6, 20)
+  phone?: string;
+
+  @IsOptional()
+  @IsUUID()
+  memberId?: string;
+}
+
+export class SetWhatsappConsentDto {
+  // One of phone or memberId; with memberId the member's phone is used.
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(6, 20)
+  phone?: string;
+
+  @IsOptional()
+  @IsUUID()
+  memberId?: string;
+
+  @IsEnum(WhatsappConsentKind)
+  kind!: WhatsappConsentKind;
+
+  @IsEnum(WhatsappConsentStatus)
+  status!: WhatsappConsentStatus;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @IsString()
+  @MaxLength(200)
+  note?: string | null;
 }

@@ -8,6 +8,8 @@ export interface AppEnv {
   refreshTokenTtlDays: number;
   otpSender: 'disabled' | 'log' | 'memory';
   whatsappCloudTokenConfigured: boolean;
+  whatsappWebEnabled: boolean;
+  whatsappSessionKey: Buffer | null;
 }
 
 export type EnvResult =
@@ -72,11 +74,28 @@ export function parseEnv(source: Record<string, string | undefined>): EnvResult 
   // into the app config, stored, logged or returned. Nothing sends messages yet.
   const whatsappCloudTokenConfigured = (source.WHATSAPP_CLOUD_ACCESS_TOKEN ?? '').trim().length > 0;
 
+  // WA-002: linking numbers by QR scan or pairing code (WhatsApp Web protocol). Off unless WHATSAPP_WEB_ENABLED=true.
+  // The linked device's keys are encrypted at rest with WHATSAPP_SESSION_KEY: 32 random bytes, base64. Neither value
+  // is echoed back in an error.
+  const rawWebEnabled = (source.WHATSAPP_WEB_ENABLED ?? 'false').trim().toLowerCase();
+  if (rawWebEnabled !== 'true' && rawWebEnabled !== 'false') errors.push('WHATSAPP_WEB_ENABLED must be true or false');
+  const whatsappWebEnabled = rawWebEnabled === 'true';
+  const rawSessionKey = (source.WHATSAPP_SESSION_KEY ?? '').trim();
+  let whatsappSessionKey: Buffer | null = null;
+  if (rawSessionKey.length > 0) {
+    const decoded = /^[A-Za-z0-9+/]+={0,2}$/.test(rawSessionKey) ? Buffer.from(rawSessionKey, 'base64') : Buffer.alloc(0);
+    if (decoded.length === 32) whatsappSessionKey = decoded;
+    else errors.push('WHATSAPP_SESSION_KEY must be 32 random bytes in base64 (44 characters)');
+  } else if (whatsappWebEnabled) {
+    errors.push('WHATSAPP_SESSION_KEY is required when WHATSAPP_WEB_ENABLED is true');
+  }
+
   if (errors.length > 0 || !nodeEnv || port === null || accessTokenTtlSeconds === null || refreshTokenTtlDays === null) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays, otpSender, whatsappCloudTokenConfigured },
+    env: { nodeEnv, port, corsOrigins, databaseConfigured, jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlDays, otpSender, whatsappCloudTokenConfigured,
+      whatsappWebEnabled, whatsappSessionKey },
   };
 }

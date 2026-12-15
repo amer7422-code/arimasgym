@@ -1422,6 +1422,7 @@ enum WhatsappMediaType {
 
 enum WhatsappProvider {
   META_CLOUD_API
+  WEB_QR
 }
 
 // Organization-wide. Live names are unique without regard to case (raw-SQL index on LOWER(name) where
@@ -1455,8 +1456,95 @@ model WhatsappSettings {
   phoneNumberId      String?          @map("phone_number_id") @db.VarChar(32)
   businessAccountId  String?          @map("business_account_id") @db.VarChar(32)
   displayPhoneNumber String?          @map("display_phone_number") @db.VarChar(20)
+  stopKeywords       String[]         @default(["إيقاف", "ايقاف", "الغاء", "إلغاء", "stop"]) @map("stop_keywords")
   updatedById        String?          @map("updated_by_id") @db.Uuid
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("whatsapp_settings")
+}
+
+// WA-002: linked WhatsApp numbers, their encrypted session data and contact consent.
+// A number is linked through a provider. WEB_QR links a phone by QR scan or pairing code (WhatsApp Web
+// protocol, unofficial: the owner chose it on 2026-12-15 knowing the number can be banned). META_CLOUD_API
+// is the official provider; its adapter is a ready slot and sends nothing yet.
+
+enum WhatsappAccountStatus {
+  NOT_LINKED
+  LINKING
+  CONNECTED
+  DISCONNECTED
+  LOGGED_OUT
+}
+
+enum WhatsappConsentKind {
+  SERVICE
+  MARKETING
+}
+
+enum WhatsappConsentStatus {
+  GRANTED
+  REVOKED
+}
+
+enum WhatsappConsentSource {
+  STAFF
+  STOP_WORD
+}
+
+// At most one live account is the automatic sender (raw-SQL partial unique index). The lease columns let one
+// server instance hold a number's connection at a time.
+model WhatsappAccount {
+  id                   String                @id @default(uuid()) @db.Uuid
+  label                String                @db.VarChar(60)
+  provider             WhatsappProvider      @default(WEB_QR)
+  phoneNumber          String?               @map("phone_number") @db.VarChar(16)
+  status               WhatsappAccountStatus @default(NOT_LINKED)
+  isAutoSend           Boolean               @default(false) @map("is_auto_send")
+  dailyLimit           Int                   @default(30) @map("daily_limit")
+  lastConnectedAt      DateTime?             @map("last_connected_at") @db.Timestamptz(6)
+  lastDisconnectReason String?               @map("last_disconnect_reason") @db.VarChar(40)
+  leaseOwner           String?               @map("lease_owner") @db.VarChar(64)
+  leaseExpiresAt       DateTime?             @map("lease_expires_at") @db.Timestamptz(6)
+  createdById          String?               @map("created_by_id") @db.Uuid
+  updatedById          String?               @map("updated_by_id") @db.Uuid
+  archivedAt           DateTime?             @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sessionEntries WhatsappSessionEntry[]
+
+  @@index([archivedAt, status])
+  @@map("whatsapp_accounts")
+}
+
+// The linked device's keys, one row per key, encrypted with AES-256-GCM (WHATSAPP_SESSION_KEY from the
+// environment). value = 12-byte IV, 16-byte tag, then the ciphertext. Removed when the number is unlinked.
+model WhatsappSessionEntry {
+  accountId String   @map("account_id") @db.Uuid
+  key       String   @db.VarChar(200)
+  value     Bytes
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account WhatsappAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@id([accountId, key])
+  @@map("whatsapp_session_entries")
+}
+
+// The current consent for one phone number and kind. Being a member or having a number is not consent.
+// Every change is also written to the audit log.
+model WhatsappConsent {
+  id           String                @id @default(uuid()) @db.Uuid
+  phone        String                @db.VarChar(16)
+  kind         WhatsappConsentKind
+  status       WhatsappConsentStatus
+  source       WhatsappConsentSource
+  memberId     String?               @map("member_id") @db.Uuid
+  note         String?               @db.VarChar(200)
+  recordedById String?               @map("recorded_by_id") @db.Uuid
+  recordedAt   DateTime              @default(now()) @map("recorded_at") @db.Timestamptz(6)
+
+  @@unique([phone, kind])
+  @@index([memberId])
+  @@map("whatsapp_consents")
 }

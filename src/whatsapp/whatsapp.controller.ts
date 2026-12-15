@@ -1,13 +1,31 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateWhatsappTemplateDto, TemplateListQueryDto, UpdateWhatsappSettingsDto, UpdateWhatsappTemplateDto } from './whatsapp.dto';
+import { WhatsappAccountsService } from './accounts.service';
+import { WhatsappConsentService } from './consent.service';
+import {
+  CreateWhatsappAccountDto,
+  CreateWhatsappTemplateDto,
+  SendWhatsappTestMessageDto,
+  SetWhatsappConsentDto,
+  StartWhatsappLinkDto,
+  TemplateListQueryDto,
+  UpdateWhatsappAccountDto,
+  UpdateWhatsappSettingsDto,
+  UpdateWhatsappTemplateDto,
+  WhatsappConsentQueryDto,
+} from './whatsapp.dto';
 import type {
   LoadDefaultTemplatesResponse,
+  WhatsappAccountListResponse,
+  WhatsappAccountResponse,
+  WhatsappConsentResponse,
+  WhatsappLinkStateResponse,
   WhatsappPlaceholderResponse,
   WhatsappSettingsResponse,
   WhatsappTemplateListResponse,
   WhatsappTemplateResponse,
+  WhatsappTestMessageResponse,
 } from './whatsapp.response';
 import { WhatsappService } from './whatsapp.service';
 
@@ -89,5 +107,93 @@ export class WhatsappSettingsController {
   @RequirePermission('whatsapp.settings.manage', { scope: 'org' })
   update(@CurrentStaff() staff: StaffContext, @Body() dto: UpdateWhatsappSettingsDto): Promise<WhatsappSettingsResponse> {
     return this.whatsapp.updateSettings(staff, dto);
+  }
+}
+
+// WA-002: linked numbers and contact consent. OWNER only by default.
+
+@Controller('whatsapp/accounts')
+export class WhatsappAccountsController {
+  constructor(private readonly accounts: WhatsappAccountsService) {}
+
+  @Get()
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  list(): Promise<WhatsappAccountListResponse> {
+    return this.accounts.list();
+  }
+
+  @Post()
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateWhatsappAccountDto): Promise<WhatsappAccountResponse> {
+    return this.accounts.create(staff, dto);
+  }
+
+  @Patch(':id')
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  update(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: UpdateWhatsappAccountDto,
+  ): Promise<WhatsappAccountResponse> {
+    return this.accounts.update(staff, id, dto);
+  }
+
+  @Post(':id/link')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  startLink(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: StartWhatsappLinkDto,
+  ): Promise<WhatsappLinkStateResponse> {
+    return this.accounts.startLink(staff, id, dto);
+  }
+
+  @Get(':id/link')
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  linkState(@Param('id', new ParseUUIDPipe()) id: string): Promise<WhatsappLinkStateResponse> {
+    return this.accounts.linkState(id);
+  }
+
+  @Post(':id/unlink')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  unlink(@CurrentStaff() staff: StaffContext, @Param('id', new ParseUUIDPipe()) id: string): Promise<WhatsappAccountResponse> {
+    return this.accounts.unlink(staff, id);
+  }
+
+  @Post(':id/archive')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  archive(@CurrentStaff() staff: StaffContext, @Param('id', new ParseUUIDPipe()) id: string): Promise<WhatsappAccountResponse> {
+    return this.accounts.archive(staff, id);
+  }
+
+  @Post(':id/test-message')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.account.manage', { scope: 'org' })
+  sendTest(
+    @CurrentStaff() staff: StaffContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: SendWhatsappTestMessageDto,
+  ): Promise<WhatsappTestMessageResponse> {
+    return this.accounts.sendTest(staff, id, dto);
+  }
+}
+
+@Controller('whatsapp/consents')
+export class WhatsappConsentsController {
+  constructor(private readonly consents: WhatsappConsentService) {}
+
+  @Get()
+  @RequirePermission('whatsapp.consent.manage', { scope: 'org' })
+  get(@Query() query: WhatsappConsentQueryDto): Promise<WhatsappConsentResponse> {
+    return this.consents.get(query);
+  }
+
+  @Put()
+  @RequirePermission('whatsapp.consent.manage', { scope: 'org' })
+  set(@CurrentStaff() staff: StaffContext, @Body() dto: SetWhatsappConsentDto): Promise<WhatsappConsentResponse> {
+    return this.consents.set(staff, dto);
   }
 }

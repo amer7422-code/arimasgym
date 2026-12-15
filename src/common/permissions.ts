@@ -52,6 +52,8 @@ export const PERMISSIONS = [
   // WhatsApp (WA-001). Organization-level; OWNER only by default. Phase 1 sends no message.
   'whatsapp.template.manage',
   'whatsapp.settings.manage',
+  'whatsapp.account.manage',
+  'whatsapp.consent.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -104,6 +106,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'staff.self.update': 'BRANCH',
   'whatsapp.template.manage': 'ORG',
   'whatsapp.settings.manage': 'ORG',
+  'whatsapp.account.manage': 'ORG',
+  'whatsapp.consent.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

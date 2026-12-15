@@ -1,5 +1,5 @@
 import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
-import { ImagePlus, Palette, PanelsTopLeft, RotateCcw, Sparkles, Type, Wand2 } from 'lucide-react';
+import { ImagePlus, Lock, Palette, PanelsTopLeft, RotateCcw, Sparkles, Type, Wand2 } from 'lucide-react';
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
 import type { AccentMode } from '../../shared/accentPreference';
@@ -15,6 +15,8 @@ type Props = {
   onSidebarThemeChange: (theme: SidebarTheme) => void;
   onSidebarSideChange: (side: SidebarSide) => void;
   clubIdentity: ClubIdentity | null;
+  /** Only the owner changes the club name, logo and colours; everyone else sees them read-only. */
+  canEditIdentity: boolean;
   /** Saves the identity (null clears it). */
   onClubIdentityChange: (identity: ClubIdentity | null) => void;
 };
@@ -68,7 +70,7 @@ function ColourField({ id, label, hint, value, onChange }: { id: string; label: 
 }
 
 export default function BrandIdentityPanel(props: Props) {
-  const { isArabic, clubIdentity } = props;
+  const { isArabic, clubIdentity, canEditIdentity } = props;
   const [name, setName] = useState(clubIdentity?.name ?? '');
   const [logo, setLogo] = useState<string | null>(clubIdentity?.logo ?? null);
   const [logoColours, setLogoColours] = useState<string[]>([]);
@@ -112,12 +114,14 @@ export default function BrandIdentityPanel(props: Props) {
   }
 
   function apply() {
+    if (!canEditIdentity) return;
     props.onClubIdentityChange({ name: name.trim().slice(0, 60), logo, primary, secondary });
     props.onAccentModeChange('club');
     setMessage(isArabic ? 'طُبّقت هوية النادي على الواجهة في هذا الجهاز.' : 'The club identity now styles the interface on this device.');
   }
 
   function restoreDefault() {
+    if (!canEditIdentity) return;
     props.onClubIdentityChange(null);
     if (props.accentMode === 'club') props.onAccentModeChange('current');
     setName('');
@@ -157,6 +161,11 @@ export default function BrandIdentityPanel(props: Props) {
           </div>
         </div>
 
+        {!canEditIdentity && (
+          <p className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-700" role="note"><Lock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />{isArabic ? 'تعديل اسم النادي وشعاره وألوانه للمالك فقط.' : 'Only the owner can change the club name, logo and colours.'}</p>
+        )}
+
+        {canEditIdentity && (<>
         <div className="space-y-1.5">
           <label className="flex items-center gap-2 text-sm font-bold" htmlFor="club-name"><Type className="h-4 w-4 text-slate-400" aria-hidden="true" />{isArabic ? 'اسم النادي' : 'Club name'}</label>
           <input className="form-control" id="club-name" maxLength={60} onChange={(event) => { setName(event.target.value); setGenerated(false); }} placeholder="Optimum Gym" value={name} />
@@ -178,8 +187,10 @@ export default function BrandIdentityPanel(props: Props) {
           <ColourField hint={isArabic ? 'لون الأزرار والصفحة الحالية والأيقونات.' : 'Buttons, current page and icons.'} id="club-primary" label={isArabic ? 'اللون الأساسي' : 'Primary colour'} onChange={(value) => { setPrimary(value); setGenerated(false); }} value={primary} />
           <ColourField hint={isArabic ? 'لون التدرّج واللمسات المميزة.' : 'Gradients and highlights.'} id="club-secondary" label={isArabic ? 'اللون الثانوي' : 'Secondary colour'} onChange={(value) => { setSecondary(value); setGenerated(false); }} value={secondary} />
         </div>
+        </>)}
       </Card>
 
+      {canEditIdentity && (
       <Card icon={<Wand2 className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'توليد هوية النادي' : 'Generate the club identity'} hint={isArabic ? 'تُشتق ألوان كاملة متناسقة من لونَي النادي، وتُضبط الأزرار لتبقى مقروءة.' : 'A full, matching set of colours is derived from the two club colours, keeping buttons readable.'}>
         {generated && (
           <div className="space-y-3" aria-label={isArabic ? 'ألوان الهوية المولّدة' : 'Generated identity colours'} role="group">
@@ -205,6 +216,7 @@ export default function BrandIdentityPanel(props: Props) {
           <button className="secondary-button" onClick={restoreDefault} type="button"><RotateCcw className="h-4 w-4" aria-hidden="true" />{isArabic ? 'استعادة المظهر الافتراضي' : 'Restore the default look'}</button>
         </div>
       </Card>
+      )}
 
       <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={isArabic ? 'يُحفظ اختيارك لك على هذا الجهاز.' : 'Your choice is kept for you on this device.'}>
         <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} mode={props.accentMode} onChange={props.onAccentModeChange} />

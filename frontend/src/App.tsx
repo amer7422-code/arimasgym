@@ -605,7 +605,9 @@ function DashboardShell() {
     persistAccentMode(auth.user?.id, mode, localStorage);
   }
 
+  // The club identity is shared by everyone on this browser, so only the owner may change it.
   function changeClubIdentity(identity: ClubIdentity | null) {
+    if (!auth.isOwner) return;
     setClubIdentity(identity);
     persistClubIdentity(identity, localStorage);
   }
@@ -849,6 +851,7 @@ function DashboardShell() {
                 onSidebarThemeChange: changeSidebarTheme,
                 onSidebarSideChange: changeSidebarSide,
                 clubIdentity,
+                canEditIdentity: auth.isOwner,
                 onClubIdentityChange: changeClubIdentity,
               }}
               isArabic={isArabic}

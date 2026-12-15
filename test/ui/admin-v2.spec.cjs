@@ -3228,3 +3228,40 @@ test('settings hold the brand and identity: the club identity is generated from 
   await expect(page.locator('aside')).toContainText('ARIMAS GYM');
 });
 
+test('only the owner changes the club identity: other staff see it read-only and keep their own colour style', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const stored = JSON.stringify({ name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' });
+  await page.addInitScript((value) => {
+    if (!globalThis.localStorage.getItem('arimas.club-identity.v1')) globalThis.localStorage.setItem('arimas.club-identity.v1', value);
+  }, stored);
+  await mockApi(page, {
+    id: 'staff-club-identity',
+    fullName: 'موظف استقبال',
+    phone: '+249922222223',
+    roles: ['RECEPTIONIST'],
+    permissions: ['member.read'],
+  });
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-2');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await openAppearanceSettings(page);
+  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه للمالك فقط.')).toBeVisible();
+  await expect(page.getByLabel('اسم النادي')).toHaveCount(0);
+  await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveCount(0);
+  await expect(page.locator('#club-logo')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'توليد الهوية' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toHaveCount(0);
+
+  // The colour style and the sidebar stay theirs to choose, including the club style the owner set.
+  const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
+  await styles.getByRole('button', { name: 'هوية النادي' }).click();
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+  await expect(page.locator('aside')).toContainText('Optimum Gym');
+  await expect(page.getByRole('group', { name: 'لون القائمة الجانبية' })).toBeVisible();
+
+  // The stored identity is untouched.
+  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.club-identity.v1'))).toBe(stored);
+});

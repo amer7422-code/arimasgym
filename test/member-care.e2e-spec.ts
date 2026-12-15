@@ -58,6 +58,8 @@ describe('member follow-ups and health profile (e2e)', () => {
     expect(upcoming.body.total).toBe(1);
     const mine = await as(tok.rec).get(`/member-follow-ups?branchId=${ids.b1}&mine=true`).expect(200);
     expect(mine.body.total).toBe(1);
+    const everyone = await as(tok.rec).get(`/member-follow-ups?branchId=${ids.b1}&mine=false`).expect(200);
+    expect(everyone.body.total).toBe(2);
 
     const done = await as(tok.rec).patch(`/member-follow-ups/${created.body.id}`, { status: 'DONE', outcome: 'سيحضر غدًا' }).expect(200);
     expect(done.body).toMatchObject({ status: 'DONE', outcome: 'سيحضر غدًا', doneBy: { id: ids.rec } });

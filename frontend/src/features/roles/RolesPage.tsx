@@ -52,6 +52,8 @@ export default function RolesPage({ isArabic }: Props) {
     allBranches: ar ? 'كل الفروع (المؤسسة)' : 'All branches (organization)',
     scope: ar ? 'نطاق التعديل' : 'Scope',
     branchOnly: ar ? 'هذه الصلاحية تُضبط للمؤسسة كلها فقط.' : 'Set for the whole organization only.',
+    orgOnlyNote: ar ? 'تعمل فقط لمن عُيّن في هذا الدور لكل الفروع، لا لمن عُيّن لفرع واحد.' : 'Works only for staff assigned to this role for all branches, not for one branch.',
+    mixedNote: ar ? 'داخل الفرع تعمل لأي تعيين؛ أما على مستوى المؤسسة كلها فتحتاج تعيينا لكل الفروع.' : 'Works in a branch for any assignment; organization-wide use needs an all-branch assignment.',
     reason: ar ? 'سبب التغيير (يُحفظ في السجل)' : 'Reason (kept in the history)',
     save: ar ? 'حفظ التغييرات' : 'Save changes',
     reset: ar ? 'إرجاع للافتراضي' : 'Reset to defaults',
@@ -337,6 +339,9 @@ export default function RolesPage({ isArabic }: Props) {
                                 {entry.code in draft && ` · ${ar ? 'تغيير لم يُحفظ' : 'unsaved'}`}
                                 {branchId && entry.level !== 'BRANCH' && ` · ${t.branchOnly}`}
                               </span>
+                              {entry.level !== 'BRANCH' && (
+                                <span className="mt-1 block text-xs text-amber-700">{entry.level === 'ORG' ? t.orgOnlyNote : t.mixedNote}</span>
+                              )}
                             </label>
                           </li>
                         );

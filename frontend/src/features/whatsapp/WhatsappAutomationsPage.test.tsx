@@ -50,6 +50,14 @@ function setValue(element: HTMLInputElement | HTMLSelectElement, value: string) 
   element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
 }
 
+const LIVE_WELCOME_ID = '11111111-1111-4111-8111-111111111111';
+
+function cardAt(index: number): HTMLElement {
+  const card = document.querySelectorAll<HTMLElement>('[data-testid="whatsapp-automation"]')[index];
+  if (!card) throw new Error(`no automation card at ${index}`);
+  return card;
+}
+
 const flush = () => act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
 
 describe('WhatsApp automations page (WA-004)', () => {
@@ -78,8 +86,8 @@ describe('WhatsApp automations page (WA-004)', () => {
     act(() => root.render(<WhatsappAutomationsPage isArabic />));
     await flush();
 
-    const cards = [...document.querySelectorAll('[data-testid="whatsapp-automation"]')];
-    expect(cards).toHaveLength(2);
+    expect(document.querySelectorAll('[data-testid="whatsapp-automation"]')).toHaveLength(2);
+    const cards = [cardAt(0), cardAt(1)] as const;
     expect(cards[0].textContent).toContain('ترحيب العضو الجديد');
     expect(cards[0].textContent).toContain('مطفأة');
     expect(cards[1].textContent).toContain('مؤرشف');
@@ -92,7 +100,7 @@ describe('WhatsApp automations page (WA-004)', () => {
     const turnOn = [...cards[0].querySelectorAll('button')].find((b) => b.textContent?.includes('تفعيل')) as HTMLButtonElement;
     expect(turnOn.disabled).toBe(true);
 
-    act(() => setValue(select, templates[0].id));
+    act(() => setValue(select, LIVE_WELCOME_ID));
     act(() => setValue(cards[0].querySelector('input') as HTMLInputElement, '30'));
     expect(turnOn.disabled).toBe(false);
 
@@ -101,9 +109,9 @@ describe('WhatsApp automations page (WA-004)', () => {
 
     expect(mocks.apiRequest).toHaveBeenCalledWith('/whatsapp/automations/MEMBER_CREATED', {
       method: 'PUT',
-      body: { enabled: true, templateId: templates[0].id, delayMinutes: 30 },
+      body: { enabled: true, templateId: LIVE_WELCOME_ID, delayMinutes: 30 },
     });
-    const updated = document.querySelectorAll('[data-testid="whatsapp-automation"]')[0];
+    const updated = cardAt(0);
     expect(updated.textContent).toContain('مفعّلة');
     expect(updated.textContent).toContain('إيقاف');
   });
@@ -111,9 +119,9 @@ describe('WhatsApp automations page (WA-004)', () => {
   it('shows the server message when saving fails', async () => {
     const { ApiError } = await import('../../api/client');
     mocks.apiRequest.mockImplementation((path: string, options?: { method?: string }) => {
-      if (path === '/whatsapp/automations') return Promise.resolve([{ ...welcome, templateId: templates[0].id }]);
+      if (path === '/whatsapp/automations') return Promise.resolve([{ ...welcome, templateId: LIVE_WELCOME_ID }]);
       if (path === '/whatsapp/templates') return Promise.resolve({ items: templates });
-      if (options?.method === 'PUT') return Promise.reject(new ApiError('القالب غير موجود'));
+      if (options?.method === 'PUT') return Promise.reject(new ApiError('القالب غير موجود', 422));
       return Promise.reject(new Error(`unexpected ${path}`));
     });
 

@@ -7,6 +7,7 @@ import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_TEMPLATES } from './default-templates';
 import { CATEGORY_SOURCES, PLACEHOLDERS, placeholderAllowed, templateProblems } from './placeholders';
+import { DEFAULT_STOP_KEYWORDS } from './stop-words';
 import type { CreateWhatsappTemplateDto, TemplateListQueryDto, UpdateWhatsappSettingsDto, UpdateWhatsappTemplateDto } from './whatsapp.dto';
 import type {
   LoadDefaultTemplatesResponse,
@@ -259,11 +260,13 @@ export class WhatsappService {
         phoneNumberId: dto.phoneNumberId === undefined ? (before?.phoneNumberId ?? null) : dto.phoneNumberId,
         businessAccountId: dto.businessAccountId === undefined ? (before?.businessAccountId ?? null) : dto.businessAccountId,
         displayPhoneNumber: dto.displayPhoneNumber === undefined ? (before?.displayPhoneNumber ?? null) : dto.displayPhoneNumber,
+        stopKeywords: dto.stopKeywords ?? before?.stopKeywords ?? [...DEFAULT_STOP_KEYWORDS],
         updatedById: staff.userId,
       };
       const row = await tx.whatsappSettings.upsert({ where: { id: SETTINGS_ID }, create: { id: SETTINGS_ID, ...data }, update: data });
-      const changed = (['defaultCountryCode', 'phoneNumberId', 'businessAccountId', 'displayPhoneNumber'] as const)
+      const changed: string[] = (['defaultCountryCode', 'phoneNumberId', 'businessAccountId', 'displayPhoneNumber'] as const)
         .filter((field) => (before?.[field] ?? null) !== row[field]);
+      if ((before?.stopKeywords ?? DEFAULT_STOP_KEYWORDS).join('|') !== row.stopKeywords.join('|')) changed.push('stopKeywords');
       await this.record(tx, staff, 'WHATSAPP_SETTINGS_UPDATED', 'whatsapp_settings', String(SETTINGS_ID), { changed });
       return this.settingsResponse(row);
     });
@@ -278,6 +281,7 @@ export class WhatsappService {
       phoneNumberId: row?.phoneNumberId ?? null,
       businessAccountId: row?.businessAccountId ?? null,
       displayPhoneNumber: row?.displayPhoneNumber ?? null,
+      stopKeywords: row?.stopKeywords ?? [...DEFAULT_STOP_KEYWORDS],
       accessTokenConfigured,
       status: identified && accessTokenConfigured ? 'CONFIGURED_NOT_CONNECTED' : 'NOT_CONFIGURED',
       sendingAvailable: false,

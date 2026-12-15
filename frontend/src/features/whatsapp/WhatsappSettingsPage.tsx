@@ -7,7 +7,7 @@ import type { WhatsappSettings } from './whatsappTypes';
 
 type Props = { isArabic: boolean };
 
-type Form = { defaultCountryCode: string; phoneNumberId: string; businessAccountId: string; displayPhoneNumber: string };
+type Form = { defaultCountryCode: string; phoneNumberId: string; businessAccountId: string; displayPhoneNumber: string; stopKeywords: string };
 
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -20,6 +20,7 @@ function formFrom(settings: WhatsappSettings): Form {
     phoneNumberId: settings.phoneNumberId ?? '',
     businessAccountId: settings.businessAccountId ?? '',
     displayPhoneNumber: settings.displayPhoneNumber ?? '',
+    stopKeywords: (settings.stopKeywords ?? []).join('، '),
   };
 }
 
@@ -67,6 +68,10 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
     loading: isArabic ? 'جارٍ تحميل الإعدادات…' : 'Loading settings…',
     loadFailed: isArabic ? 'تعذر تحميل الإعدادات.' : 'Could not load the settings.',
     saveFailed: isArabic ? 'تعذر حفظ الإعدادات.' : 'Could not save the settings.',
+    stopKeywords: isArabic ? 'كلمات الإيقاف' : 'Stop words',
+    stopHelp: isArabic
+      ? 'إذا أرسل شخص إحدى هذه الكلمات وحدها، تُسحب موافقته على الرسائل الخدمية والتسويقية فوراً. افصل بينها بفاصلة.'
+      : 'When someone sends one of these words on its own, their service and marketing consent is withdrawn at once. Separate them with commas.',
   };
 
   useEffect(() => {
@@ -89,6 +94,7 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
     setSaving(true);
     setSaveError(null);
     setNotice(null);
+    const stopKeywords = form.stopKeywords.split(/[,،\n]/).map((word) => word.trim()).filter((word) => word.length > 0);
     try {
       const result = await apiRequest<WhatsappSettings>('/whatsapp/settings', {
         method: 'PUT',
@@ -97,6 +103,7 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
           phoneNumberId: form.phoneNumberId.trim() || null,
           businessAccountId: form.businessAccountId.trim() || null,
           displayPhoneNumber: form.displayPhoneNumber.trim() || null,
+          ...(stopKeywords.length > 0 ? { stopKeywords } : {}),
         },
       });
       setSettings(result);
@@ -164,6 +171,11 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
             <span>{t.countryCode}</span>
             <input className="form-control" dir="ltr" inputMode="numeric" onChange={(e) => setForm({ ...form, defaultCountryCode: e.target.value })} pattern="[1-9][0-9]{0,3}" required value={form.defaultCountryCode} />
             <span className="block text-xs font-normal text-slate-500">{t.countryHelp}</span>
+          </label>
+          <label className="block space-y-2 text-sm font-semibold text-slate-700 sm:col-span-2">
+            <span>{t.stopKeywords}</span>
+            <input className="form-control" onChange={(e) => setForm({ ...form, stopKeywords: e.target.value })} value={form.stopKeywords} />
+            <span className="block text-xs font-normal text-slate-500">{t.stopHelp}</span>
           </label>
         </div>
         <p className="text-xs text-slate-500">{t.idsHelp}</p>

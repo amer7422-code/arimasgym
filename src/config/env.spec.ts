@@ -17,6 +17,8 @@ describe('parseEnv', () => {
         refreshTokenTtlDays: 30,
         otpSender: 'log',
         whatsappCloudTokenConfigured: false,
+        whatsappWebEnabled: false,
+        whatsappSessionKey: null,
       },
     });
   });
@@ -26,6 +28,22 @@ describe('parseEnv', () => {
     expect(result).toMatchObject({ ok: true, env: { whatsappCloudTokenConfigured: true } });
     expect(JSON.stringify(result)).not.toContain('EAAG-secret-value');
     expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_CLOUD_ACCESS_TOKEN: '   ' })).toMatchObject({ ok: true, env: { whatsappCloudTokenConfigured: false } });
+  });
+
+  it('keeps QR linking off by default and needs a 32-byte session key to switch it on', () => {
+    const key = Buffer.alloc(32, 7).toString('base64');
+    const on = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'true', WHATSAPP_SESSION_KEY: key });
+    expect(on.ok).toBe(true);
+    if (on.ok) {
+      expect(on.env.whatsappWebEnabled).toBe(true);
+      expect(on.env.whatsappSessionKey?.equals(Buffer.alloc(32, 7))).toBe(true);
+    }
+    const missing = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'true' });
+    expect(missing).toEqual({ ok: false, errors: ['WHATSAPP_SESSION_KEY is required when WHATSAPP_WEB_ENABLED is true'] });
+    const short = parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_SESSION_KEY: 'c2hvcnQta2V5' });
+    expect(short.ok).toBe(false);
+    expect(JSON.stringify(short)).not.toContain('c2hvcnQta2V5');
+    expect(parseEnv({ JWT_ACCESS_SECRET: SECRET, WHATSAPP_WEB_ENABLED: 'yes' }).ok).toBe(false);
   });
 
   it('accepts a full production config', () => {

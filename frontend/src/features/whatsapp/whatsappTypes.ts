@@ -29,11 +29,12 @@ export type Placeholder = {
 };
 
 export type WhatsappSettings = {
-  provider: 'META_CLOUD_API';
+  provider: 'META_CLOUD_API' | 'WEB_QR';
   defaultCountryCode: string;
   phoneNumberId: string | null;
   businessAccountId: string | null;
   displayPhoneNumber: string | null;
+  stopKeywords: string[];
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
@@ -102,3 +103,64 @@ export function renderPreview(body: string, placeholders: Placeholder[]): string
   const byKey = new Map(placeholders.map((p) => [p.key, p.sample]));
   return body.replace(PLACEHOLDER_PATTERN, (whole, key: string) => byKey.get(key) ?? whole);
 }
+
+// WA-002: shapes returned by /whatsapp/accounts and /whatsapp/consents.
+
+export type AccountStatus = 'NOT_LINKED' | 'LINKING' | 'CONNECTED' | 'DISCONNECTED' | 'LOGGED_OUT';
+
+export type WhatsappAccount = {
+  id: string;
+  label: string;
+  provider: 'META_CLOUD_API' | 'WEB_QR';
+  phoneNumber: string | null;
+  status: AccountStatus;
+  isAutoSend: boolean;
+  dailyLimit: number;
+  lastConnectedAt: string | null;
+  lastDisconnectReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type WhatsappAccountList = {
+  linkingAvailable: boolean;
+  linkingUnavailableReason: string | null;
+  summary: { total: number; connected: number; disconnected: number; notLinked: number };
+  items: WhatsappAccount[];
+};
+
+export type WhatsappLinkState = {
+  account: WhatsappAccount;
+  qrSvg: string | null;
+  pairingCode: string | null;
+  lastError: string | null;
+  runningHere: boolean;
+};
+
+export type ConsentKind = 'SERVICE' | 'MARKETING';
+export type ConsentStatus = 'GRANTED' | 'REVOKED';
+
+export type ConsentEntry = {
+  id: string;
+  kind: ConsentKind;
+  status: ConsentStatus;
+  source: 'STAFF' | 'STOP_WORD';
+  note: string | null;
+  recordedAt: string;
+};
+
+export type WhatsappConsent = {
+  phone: string;
+  memberId: string | null;
+  memberName: string | null;
+  service: ConsentEntry | null;
+  marketing: ConsentEntry | null;
+};
+
+export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, { ar: string; en: string; tone: string }> = {
+  NOT_LINKED: { ar: 'غير مربوط', en: 'Not linked', tone: 'bg-slate-100 text-slate-700' },
+  LINKING: { ar: 'بانتظار الربط', en: 'Waiting to link', tone: 'bg-amber-50 text-amber-800' },
+  CONNECTED: { ar: 'متصل', en: 'Connected', tone: 'bg-emerald-50 text-emerald-800' },
+  DISCONNECTED: { ar: 'منقطع', en: 'Disconnected', tone: 'bg-rose-50 text-rose-700' },
+  LOGGED_OUT: { ar: 'خرج من الهاتف', en: 'Logged out', tone: 'bg-rose-50 text-rose-700' },
+};

@@ -66,4 +66,6 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },
   'whatsapp.template.manage': { group: 'MARKETING', label: 'قوالب واتساب', description: 'إنشاء قوالب رسائل واتساب وتعديلها وأرشفتها لكل الفروع. لا ترسل أي رسالة بنفسها.' },
   'whatsapp.settings.manage': { group: 'MARKETING', label: 'إعدادات واتساب', description: 'ضبط بيانات الربط مع واجهة واتساب الرسمية ورمز الدولة الافتراضي لكل الفروع.' },
+  'whatsapp.account.manage': { group: 'MARKETING', label: 'حسابات واتساب', description: 'إضافة أرقام واتساب وربطها بمسح QR أو برمز ربط، وفك ربطها، وإرسال رسالة تجريبية لرقم موافق.' },
+  'whatsapp.consent.manage': { group: 'MARKETING', label: 'موافقات واتساب', description: 'تسجيل موافقة العضو أو سحبها على الرسائل الخدمية والتسويقية عبر واتساب.' },
 };

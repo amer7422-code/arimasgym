@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, readPendingHold, writePendingHold, clearPendingHold, sameHoldContent, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead, type HoldRequest } from './heldOrders';
+import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, readUnresumedClaim, saveUnresumedClaim, clearUnresumedClaim, readPendingHold, writePendingHold, clearPendingHold, sameHoldContent, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead, type HoldRequest } from './heldOrders';
 import PosMenu from './PosMenu';
 
 type Props = { isArabic: boolean; onOpenOrders?: () => void; onOpenProducts?: () => void; onOpenCash?: () => void };
@@ -519,8 +519,10 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (!requestedBranchId) return false;
     const claimKey = unresumedClaimKey(requestedBranchId, cashierId, id);
     try {
-      await posApi.deleteHeldOrder(id, requestedBranchId, unresumedClaims.current.get(claimKey));
+      const claimToken = unresumedClaims.current.get(claimKey) ?? readUnresumedClaim(requestedBranchId, cashierId, id) ?? undefined;
+      await posApi.deleteHeldOrder(id, requestedBranchId, claimToken);
       unresumedClaims.current.delete(claimKey);
+      clearUnresumedClaim(requestedBranchId, cashierId, id);
       if (branchIdRef.current === requestedBranchId) setHeld((current) => ({ orders: current.orders.filter((order) => order.id !== id), unreadable: false }));
       return true;
     } catch (cause) {
@@ -594,8 +596,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         // Nothing in it can be sold now. Do not restore or confirm it: an empty restored cart would read
         // as one the cashier cleared and be discarded. The held order stays on the list until a cashier
         // deletes it on purpose. This cashier keeps the claim token, so «حذف» or «استئناف» works at once
-        // rather than after the two-minute server lease expires.
+        // rather than after the two-minute server lease expires. The token is stored too, so a reload keeps it.
         unresumedClaims.current.set(unresumedClaimKey(recovery.branchId, recovery.cashierId, recovery.orderId), recovery.claimToken);
+        saveUnresumedClaim(recovery.branchId, recovery.cashierId, recovery.orderId, recovery.claimToken);
         if (!clearHeldRecovery(recovery)) return;
         setHeldRecoveryPending(false);
         setError(t.heldAllUnavailable(dropped.join('، ')));
@@ -654,13 +657,15 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     if (!cashierId) return;
     // Retrying an order this cashier could not resume reuses its claim, which the server accepts at once.
     const keptKey = unresumedClaimKey(branchId, cashierId, order.id);
-    const kept = unresumedClaims.current.get(keptKey);
-    unresumedClaims.current.delete(keptKey);
+    const kept = unresumedClaims.current.get(keptKey) ?? readUnresumedClaim(branchId, cashierId, order.id);
     const token = existing?.orderId === order.id ? existing.claimToken : kept ?? newHeldOrderClaimToken();
     if (!token) { setError(t.heldStorageFailed); return; }
     const recovery = existing?.orderId === order.id ? existing : { orderId: order.id, branchId, cashierId, claimToken: token };
     if (existing && existing.orderId !== order.id) { setError(t.heldConfirmPending); return; }
     if (!existing && !saveHeldRecovery(recovery)) return;
+    // The kept claim now lives in the recovery record, which the resume path keeps or clears.
+    unresumedClaims.current.delete(keptKey);
+    clearUnresumedClaim(branchId, cashierId, order.id);
     await restoreHeldClaim(recovery);
   }
 

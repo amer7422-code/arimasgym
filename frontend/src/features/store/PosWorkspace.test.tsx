@@ -400,6 +400,58 @@ describe('held orders', () => {
     expect(heldOrders).toHaveLength(0);
   });
 
+  describe('after the page reloads during the claim lease of an order it could not resume', () => {
+    const claimTokens = () => mocks.apiRequest.mock.calls
+      .filter(([path, init]) => /\/claim$/.test(String(path)) && init?.method === 'POST')
+      .map(([, init]) => (init as { body?: { claimToken?: string } } | undefined)?.body?.claimToken);
+
+    async function resumeAllUnavailableThenReload() {
+      heldOrders = [{ id: 'h-all', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+      current.p1 = null;
+      const first = await render(<PosPage isArabic />);
+      await act(async () => { buttonNamed(first, 'قائمة نقطة البيع')?.click(); });
+      await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+      await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+      await settle();
+      expect(first.textContent).toContain('كل منتجاته غير متاحة للبيع الآن');
+      expect(localStorage.getItem('arimas.pos.held-order-recovery:b1:u1')).toBeNull();
+      expect(localStorage.getItem('arimas.pos.unresumed-claims:b1:u1')).toContain('h-all');
+      if (root) act(() => root?.unmount());
+      container?.remove();
+      root = undefined;
+      container = undefined;
+      const view = await render(<PosPage isArabic />);
+      await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+      await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+      return view;
+    }
+
+    it('lets the same cashier delete it at once with the stored claim', async () => {
+      await resumeAllUnavailableThenReload();
+      const dialog = dialogNamed('الطلبات المعلقة') as HTMLElement;
+      await act(async () => { buttonNamed(dialog, 'حذف')?.click(); });
+      await act(async () => { buttonNamed(dialog, 'تأكيد الحذف')?.click(); });
+      await settle();
+      expect(heldDeletes()).toHaveLength(1);
+      expect(String(heldDeletes()[0]?.[0])).toContain(`claimToken=${claimTokens()[0]}`);
+      expect(heldOrders).toHaveLength(0);
+      expect(localStorage.getItem('arimas.pos.unresumed-claims:b1:u1')).toBeNull();
+    });
+
+    it('lets the same cashier resume it at once once its product is back', async () => {
+      const view = await resumeAllUnavailableThenReload();
+      current.p1 = water;
+      await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+      await settle();
+      const tokens = claimTokens();
+      expect(tokens).toHaveLength(2);
+      expect(tokens[1]).toBe(tokens[0]);
+      expect(heldConfirms()).toHaveLength(1);
+      expect(view.querySelector('aside')?.textContent).toContain('مياه');
+      expect(localStorage.getItem('arimas.pos.unresumed-claims:b1:u1')).toBeNull();
+    });
+  });
+
   it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {
     heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     const view = await render(<PosPage isArabic />);

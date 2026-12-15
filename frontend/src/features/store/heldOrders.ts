@@ -116,6 +116,66 @@ export function readHeldOrderRecovery(branchId: string | null, cashierId: string
   }
 }
 
+// A claim this cashier made but could not resume (every product unavailable). The server keeps the claim's
+// lease for two minutes and accepts only its own token until then, so the token is kept across a reload
+// to let the same cashier delete or retry the order at once. Entries older than the lease are useless and
+// are dropped after ten minutes.
+const UNRESUMED_CLAIM_TTL_MS = 10 * 60_000;
+type UnresumedClaims = Record<string, { claimToken: string; savedAt: number }>;
+
+export function unresumedClaimsStorageKey(branchId: string, cashierId: string): string {
+  return `arimas.pos.unresumed-claims:${branchId}:${cashierId}`;
+}
+
+function readUnresumedClaims(branchId: string, cashierId: string, now = Date.now()): UnresumedClaims {
+  try {
+    const raw = localStorage.getItem(unresumedClaimsStorageKey(branchId, cashierId));
+    if (!raw) return {};
+    const value = JSON.parse(raw) as unknown;
+    if (!value || typeof value !== 'object') return {};
+    const claims: UnresumedClaims = {};
+    for (const [orderId, entry] of Object.entries(value as Record<string, unknown>)) {
+      const item = entry as Partial<{ claimToken: unknown; savedAt: unknown }> | null;
+      if (item && typeof item.claimToken === 'string' && typeof item.savedAt === 'number' && now - item.savedAt < UNRESUMED_CLAIM_TTL_MS) {
+        claims[orderId] = { claimToken: item.claimToken, savedAt: item.savedAt };
+      }
+    }
+    return claims;
+  } catch {
+    return {};
+  }
+}
+
+function writeUnresumedClaims(branchId: string, cashierId: string, claims: UnresumedClaims): boolean {
+  try {
+    const key = unresumedClaimsStorageKey(branchId, cashierId);
+    if (Object.keys(claims).length === 0) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(claims));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function readUnresumedClaim(branchId: string | null, cashierId: string | null, orderId: string): string | null {
+  if (!branchId || !cashierId) return null;
+  return readUnresumedClaims(branchId, cashierId)[orderId]?.claimToken ?? null;
+}
+
+export function saveUnresumedClaim(branchId: string, cashierId: string, orderId: string, claimToken: string): boolean {
+  const claims = readUnresumedClaims(branchId, cashierId);
+  claims[orderId] = { claimToken, savedAt: Date.now() };
+  return writeUnresumedClaims(branchId, cashierId, claims);
+}
+
+export function clearUnresumedClaim(branchId: string | null, cashierId: string | null, orderId: string): void {
+  if (!branchId || !cashierId) return;
+  const claims = readUnresumedClaims(branchId, cashierId);
+  if (!(orderId in claims)) return;
+  delete claims[orderId];
+  writeUnresumedClaims(branchId, cashierId, claims);
+}
+
 export function newHeldOrderClaimToken(): string | null {
   try {
     return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function' ? crypto.randomUUID() : null;

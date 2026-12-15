@@ -7,7 +7,24 @@ const branches = [
   { id: 'branch-2', code: 'OMD1', name: 'أم درمان', isActive: true },
 ];
 
-async function mockApi(page, user) {
+// The server's code defaults for the settings permissions (owner decision 2026-12-16): the owner holds both,
+// a branch manager opens settings. Tests that list permissions by hand get them the way the server would.
+const SETTINGS_DEFAULTS = { OWNER: ['settings.view', 'branding.manage'], BRANCH_MANAGER: ['settings.view'] };
+function withSettingsDefaults(user) {
+  const extra = [...new Set((user.roles ?? []).flatMap((role) => SETTINGS_DEFAULTS[role] ?? []))];
+  if (extra.length === 0) return user;
+  const add = (list) => [...new Set([...(list ?? []), ...extra])];
+  return {
+    ...user,
+    permissions: add(user.permissions),
+    ...(Array.isArray(user.branchPermissions)
+      ? { branchPermissions: user.branchPermissions.map((grant) => ({ ...grant, permissions: add(grant.permissions) })) }
+      : {}),
+  };
+}
+
+async function mockApi(page, givenUser) {
+  const user = withSettingsDefaults(givenUser);
   await page.route('**/auth/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/staff/login') {
@@ -2028,17 +2045,17 @@ const roleNavigationScenarios = [
   {
     role: 'RECEPTIONIST',
     permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
   },
   {
     role: 'ACCOUNTANT',
     permissions: ['member.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير'],
   },
   {
     role: 'TRAINER',
     permissions: ['member.read'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'سجل الاشتراكات'],
   },
   {
     role: 'KIOSK',
@@ -3228,7 +3245,7 @@ test('settings hold the brand and identity: the club identity is generated from 
   await expect(page.locator('aside')).toContainText('ARIMAS GYM');
 });
 
-test('only the owner changes the club identity and colour style: other staff see them read-only', async ({ page }) => {
+test('without the brand and identity permission, staff who open settings see the club identity and colour style read-only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const stored = JSON.stringify({ name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' });
@@ -3241,7 +3258,7 @@ test('only the owner changes the club identity and colour style: other staff see
     fullName: 'موظف استقبال',
     phone: '+249922222223',
     roles: ['RECEPTIONIST'],
-    permissions: ['member.read'],
+    permissions: ['member.read', 'settings.view'],
   });
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-2');

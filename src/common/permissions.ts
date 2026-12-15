@@ -55,6 +55,10 @@ export const PERMISSIONS = [
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
   'whatsapp.message.manage',
+  // Settings screen (owner decision 2026-12-16). settings.view opens it; branding.manage changes the club name,
+  // logo, colours and the colour style everyone sees. Neither guards a server route: the identity is kept in the browser.
+  'settings.view',
+  'branding.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -110,6 +114,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
   'whatsapp.message.manage': 'ORG',
+  'settings.view': 'BRANCH',
+  'branding.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -157,6 +163,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'pos.discount',
     'pos.cancel',
     'order.read',
+    'settings.view',
   ],
   RECEPTIONIST: [
     'member.read',

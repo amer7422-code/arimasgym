@@ -392,7 +392,8 @@ function DashboardShell() {
   const canOpenImport = auth.hasPermission('import.run');
   // Settings open for every staff member but the kiosk device: the look of the app is theirs to choose,
   // and the admin parts inside check their own permissions.
-  const canOpenAdministration = !(auth.user && auth.user.roles.length > 0 && auth.user.roles.every((role) => role === 'KIOSK'));
+  const canOpenAdministration = auth.hasPermission('settings.view');
+  const canManageBranding = auth.hasPermission('branding.manage');
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
   const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
@@ -602,14 +603,14 @@ function DashboardShell() {
 
   // The colour style applies to everyone on this browser, so only the owner may change it.
   function changeAccentMode(mode: AccentMode) {
-    if (!auth.isOwner) return;
+    if (!canManageBranding) return;
     setAccentMode(mode);
     persistAccentMode(CLUB_ACCENT_SCOPE, mode, localStorage);
   }
 
   // The club identity is shared by everyone on this browser, so only the owner may change it.
   function changeClubIdentity(identity: ClubIdentity | null) {
-    if (!auth.isOwner) return;
+    if (!canManageBranding) return;
     setClubIdentity(identity);
     persistClubIdentity(identity, localStorage);
   }
@@ -853,7 +854,7 @@ function DashboardShell() {
                 onSidebarThemeChange: changeSidebarTheme,
                 onSidebarSideChange: changeSidebarSide,
                 clubIdentity,
-                canEditIdentity: auth.isOwner,
+                canEditIdentity: canManageBranding,
                 onClubIdentityChange: changeClubIdentity,
               }}
               isArabic={isArabic}

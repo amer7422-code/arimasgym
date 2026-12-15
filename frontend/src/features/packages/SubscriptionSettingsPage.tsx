@@ -18,6 +18,8 @@ type Settings = {
   defaultFollowUpDays: number | null;
   helpVideoUrl: string | null;
   trainerCapacity: number;
+  freezeBackdateMaxDays: number;
+  expiringWindowDays: number;
   updatedAt: string;
 };
 
@@ -64,6 +66,9 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     followUpDaysHint: isArabic ? 'اتركه فارغاً لعدم الاقتراح.' : 'Leave empty to suggest none.',
     trainerCapacity: isArabic ? 'الحد الأقصى لمشتركي المدرب' : 'Most members per trainer',
     trainerCapacityHint: isArabic ? 'يُقترح المدرب الأقل انشغالاً ممن لم يصل لهذا الحد.' : 'The least busy trainer below this limit is suggested.',
+    backdate: isArabic ? 'أقصى عدد أيام للتجميد بأثر رجعي' : 'Most days a freeze may start in the past',
+    backdateHint: isArabic ? 'لمن لديه صلاحية التجميد بأثر رجعي. صفر يمنعه.' : 'For staff allowed to backdate freezes. Zero turns it off.',
+    expiringWindow: isArabic ? 'قائمة الاشتراكات التي تنتهي قريباً تعرض (أيام)' : 'The expiring list looks ahead (days)',
     videoUrl: isArabic ? 'رابط فيديو الشرح للموظفين (https)' : 'Staff walkthrough video link (https)',
     savedOk: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
     loading: isArabic ? 'جارٍ التحميل…' : 'Loading…',
@@ -109,6 +114,7 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
         subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources,
         healthProfileMode: settings.healthProfileMode, defaultFollowUpDays: settings.defaultFollowUpDays,
         helpVideoUrl: settings.helpVideoUrl ?? '', trainerCapacity: settings.trainerCapacity,
+        freezeBackdateMaxDays: settings.freezeBackdateMaxDays, expiringWindowDays: settings.expiringWindowDays,
       };
       const next = await apiRequest<Settings>('/subscription-settings', { method: 'PUT', body });
       setSettings(next);
@@ -183,6 +189,15 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                   <span className="text-sm font-bold">{t.trainerCapacity}</span>
                   <input className="form-control" max={1000} min={1} onChange={(event) => patch({ trainerCapacity: Math.max(1, Math.min(1000, Number(event.target.value) || 1)) })} type="number" value={settings.trainerCapacity} />
                   <span className="text-xs text-slate-500">{t.trainerCapacityHint}</span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.backdate}</span>
+                  <input className="form-control" max={60} min={0} onChange={(event) => patch({ freezeBackdateMaxDays: Math.max(0, Math.min(60, Number(event.target.value) || 0)) })} type="number" value={settings.freezeBackdateMaxDays} />
+                  <span className="text-xs text-slate-500">{t.backdateHint}</span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.expiringWindow}</span>
+                  <input className="form-control" max={90} min={1} onChange={(event) => patch({ expiringWindowDays: Math.max(1, Math.min(90, Number(event.target.value) || 1)) })} type="number" value={settings.expiringWindowDays} />
                 </label>
                 <label className="block space-y-1.5">
                   <span className="text-sm font-bold">{t.videoUrl}</span>

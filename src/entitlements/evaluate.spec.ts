@@ -33,6 +33,7 @@ describe('evaluateEntitlement: ENTER_BRANCH', () => {
     ['expired', [terms({ endDate: toDbDate('2026-12-03') })], 'NO_VALID_SUBSCRIPTION'],
     ['not started', [terms({ startDate: toDbDate('2026-12-05') })], 'NO_VALID_SUBSCRIPTION'],
     ['cancelled', [terms({ status: 'CANCELLED' })], 'NO_VALID_SUBSCRIPTION'],
+    ['suspended', [terms({ status: 'SUSPENDED' })], 'NO_VALID_SUBSCRIPTION'],
     ['frozen', [terms({ status: 'FROZEN' })], 'SUBSCRIPTION_FROZEN'],
     ['other branch', [terms({ allowedBranchIds: [B2] })], 'BRANCH_NOT_ALLOWED'],
     ['no sessions left', [terms({ remainingSessions: 0 })], 'NO_SESSIONS_LEFT'],

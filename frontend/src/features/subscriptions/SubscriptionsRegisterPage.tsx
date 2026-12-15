@@ -4,8 +4,8 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 
-type SubscriptionState = 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED';
-type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+type SubscriptionState = 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'EXPIRED' | 'CANCELLED';
+type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'CANCELLED';
 
 type RegisterRow = {
   id: string;
@@ -53,6 +53,7 @@ function stateLabel(state: SubscriptionState, isArabic: boolean): string {
     UPCOMING: ['قادم', 'Upcoming'],
     ACTIVE: ['نشط', 'Active'],
     FROZEN: ['مجمّد', 'Frozen'],
+    SUSPENDED: ['موقوف', 'Suspended'],
     EXPIRED: ['منتهي', 'Expired'],
     CANCELLED: ['ملغي', 'Cancelled'],
   };
@@ -63,6 +64,7 @@ function statusLabel(status: PersistedStatus, isArabic: boolean): string {
   const labels: Record<PersistedStatus, [string, string]> = {
     ACTIVE: ['نشط', 'Active'],
     FROZEN: ['مجمّد', 'Frozen'],
+    SUSPENDED: ['موقوف', 'Suspended'],
     CANCELLED: ['ملغي', 'Cancelled'],
   };
   return labels[status][isArabic ? 0 : 1];
@@ -92,6 +94,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     allStatuses: isArabic ? 'كل الحالات' : 'All statuses',
     active: isArabic ? 'نشط' : 'Active',
     frozen: isArabic ? 'مجمّد' : 'Frozen',
+    suspended: isArabic ? 'موقوف' : 'Suspended',
     cancelled: isArabic ? 'ملغي' : 'Cancelled',
     startFrom: isArabic ? 'البداية من' : 'Start from',
     startTo: isArabic ? 'البداية إلى' : 'Start to',
@@ -202,6 +205,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
                 <option value="">{words.allStatuses}</option>
                 <option value="ACTIVE">{words.active}</option>
                 <option value="FROZEN">{words.frozen}</option>
+                <option value="SUSPENDED">{words.suspended}</option>
                 <option value="CANCELLED">{words.cancelled}</option>
               </select>
             </label>

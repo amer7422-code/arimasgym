@@ -50,6 +50,8 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     defaultFollowUpDays: s.defaultFollowUpDays,
     helpVideoUrl: s.helpVideoUrl,
     trainerCapacity: s.trainerCapacity,
+    freezeBackdateMaxDays: s.freezeBackdateMaxDays,
+    expiringWindowDays: s.expiringWindowDays,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -119,6 +121,8 @@ export class EnrollmentService {
           // An empty string clears the video link.
           helpVideoUrl: dto.helpVideoUrl === undefined ? undefined : dto.helpVideoUrl?.trim() || null,
           trainerCapacity: dto.trainerCapacity,
+          freezeBackdateMaxDays: dto.freezeBackdateMaxDays,
+          expiringWindowDays: dto.expiringWindowDays,
           updatedById: staff.userId,
         },
       });

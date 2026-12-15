@@ -67,7 +67,7 @@ export interface SubscriptionRegisterRow {
   soldAtBranchId: string;
   startDate: string;
   endDate: string;
-  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  status: 'ACTIVE' | 'FROZEN' | 'CANCELLED' | 'SUSPENDED';
   state: SubscriptionState;
   price?: string;
   currency?: string;
@@ -82,4 +82,32 @@ export interface SubscriptionRegisterResponse {
   page: number;
   pageSize: number;
   total: number;
+}
+
+// MEM-ADD-003: subscriptions ending soon or ended lately.
+export interface ExpiringSubscriptionRow {
+  subscriptionId: string;
+  member: { id: string; memberNo: number; fullName: string; phone: string | null };
+  plan: { id: string; name: string };
+  startDate: string;
+  endDate: string;
+  // Days from today to the end date; negative once it ended.
+  daysLeft: number;
+  state: SubscriptionState;
+  remainingSessions: number | null;
+  sellerId: string | null;
+  trainerId: string | null;
+  // The member already holds a later subscription.
+  renewed: boolean;
+}
+
+export interface ExpiringSubscriptionsResponse {
+  items: ExpiringSubscriptionRow[];
+  page: number;
+  pageSize: number;
+  total: number;
+  withinDays: number;
+  expiredDays: number;
+  // More subscriptions matched than one request reads; narrow the window.
+  truncated: boolean;
 }

@@ -103,6 +103,7 @@ function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'
     INACTIVE: ['غير نشط', 'Inactive'],
     BLOCKED: ['محظور', 'Blocked'],
     FROZEN: ['مجمّد', 'Frozen'],
+    SUSPENDED: ['موقوف', 'Suspended'],
     EXPIRED: ['منتهي', 'Expired'],
     CANCELLED: ['ملغي', 'Cancelled'],
     UPCOMING: ['قادم', 'Upcoming'],
@@ -512,6 +513,10 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
+                canEdit={auth.hasPermission('subscription.edit')}
+                canChangeSeller={auth.hasPermission('subscription.seller.update')}
+                canActivate={auth.hasPermission('subscription.activation')}
+                canBackdateFreeze={auth.hasPermission('subscription.freeze.backdate')}
                 canReadFinancials={canReadFinancials}
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}

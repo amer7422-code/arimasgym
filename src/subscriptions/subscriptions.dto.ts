@@ -1,4 +1,4 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
@@ -79,6 +79,8 @@ export class SellSubscriptionDto {
 
 export class FreezeDto {
   @IsOptional() @IsString() @MaxLength(500) reason?: string;
+  // MEM-ADD-003: a past start day needs subscription.freeze.backdate and stays within the settings limit.
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate?: string;
 }
 
 export class CancelDto {
@@ -98,10 +100,41 @@ const REGISTER_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export class SubscriptionRegisterQueryDto extends PaginationDto {
   @IsUUID() branchId!: string;
   @IsOptional() @IsString() @MaxLength(100) q?: string;
-  @IsOptional() @IsIn(['ACTIVE', 'FROZEN', 'CANCELLED']) status?: 'ACTIVE' | 'FROZEN' | 'CANCELLED';
+  @IsOptional() @IsIn(['ACTIVE', 'FROZEN', 'CANCELLED', 'SUSPENDED']) status?: 'ACTIVE' | 'FROZEN' | 'CANCELLED' | 'SUSPENDED';
   @IsOptional() @IsUUID() planId?: string;
   @IsOptional() @Matches(REGISTER_DATE) startDateFrom?: string;
   @IsOptional() @Matches(REGISTER_DATE) startDateTo?: string;
   @IsOptional() @Matches(REGISTER_DATE) endDateFrom?: string;
   @IsOptional() @Matches(REGISTER_DATE) endDateTo?: string;
+}
+
+// ---------- MEM-ADD-003: subscription actions ----------
+
+export class EditSubscriptionDto {
+  // null removes the trainer.
+  @IsOptional() @IsUUID() trainerId?: string | null;
+  @IsOptional() @IsString() @MaxLength(60) source?: string;
+  @IsOptional() @IsIn(['MORNING', 'AFTERNOON', 'EVENING']) preferredTime?: 'MORNING' | 'AFTERNOON' | 'EVENING' | null;
+  @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
+  // Moves the whole period; allowed only before the first check-in, and needs a reason.
+  @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) startDate?: string;
+  @IsOptional() @IsString() @Length(3, 300) reason?: string;
+}
+
+export class UpdateSellerDto {
+  @IsUUID() sellerId!: string;
+  @IsString() @Length(3, 300) reason!: string;
+}
+
+export class SuspendSubscriptionDto {
+  @IsString() @Length(3, 300) reason!: string;
+}
+
+export class ExpiringSubscriptionsQueryDto extends PaginationDto {
+  @IsUUID() branchId!: string;
+  // Days ahead (default from the settings) and days back for already expired ones.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) withinDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) expiredDays?: number;
+  // Members who already bought a later subscription are left out unless asked for.
+  @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() includeRenewed?: boolean;
 }

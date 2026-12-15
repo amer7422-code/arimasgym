@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import SubscriptionActions from './SubscriptionActions';
 
 type SubscriptionSummary = {
   id: string;
@@ -34,6 +35,11 @@ type Props = {
   canFreeze: boolean;
   canCancel: boolean;
   canReadFinancials: boolean;
+  // MEM-ADD-003.
+  canEdit?: boolean;
+  canChangeSeller?: boolean;
+  canActivate?: boolean;
+  canBackdateFreeze?: boolean;
   isArabic: boolean;
   onChanged: () => Promise<void>;
 };
@@ -48,6 +54,7 @@ function stateName(state: string, isArabic: boolean): string {
     ACTIVE: ['نشط', 'Active'],
     UPCOMING: ['قادم', 'Upcoming'],
     FROZEN: ['مجمّد', 'Frozen'],
+    SUSPENDED: ['موقوف', 'Suspended'],
     EXPIRED: ['منتهي', 'Expired'],
     CANCELLED: ['ملغي', 'Cancelled'],
   };
@@ -74,6 +81,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [freezeTarget, setFreezeTarget] = useState<string | null>(null);
   const [freezeReason, setFreezeReason] = useState('');
+  const [freezeStart, setFreezeStart] = useState('');
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
   const saleKey = useRef<{ signature: string; key: string } | null>(null);
@@ -94,6 +102,8 @@ export default function SubscriptionsPanel(props: Props) {
     cancel: isArabic ? 'إلغاء الاشتراك' : 'Cancel subscription',
     reason: isArabic ? 'السبب' : 'Reason',
     optionalReason: isArabic ? 'سبب التجميد (اختياري)' : 'Freeze reason (optional)',
+    freezeFrom: isArabic ? 'يبدأ التجميد من (لتجميد بأثر رجعي)' : 'Freeze starts on (for a past day)',
+    freezeFromHint: isArabic ? 'اتركه فارغاً ليبدأ اليوم. يُسمح فقط بأيام لم يحضر فيها العضو، وفي حدود إعدادات الاشتراكات.' : 'Leave blank to start today. Only days the member did not come, within the subscription settings.',
     cancelReason: isArabic ? 'سبب الإلغاء (مطلوب)' : 'Cancellation reason (required)',
     confirmFreeze: isArabic ? 'تأكيد التجميد' : 'Confirm freeze',
     confirmCancel: isArabic ? 'تأكيد الإلغاء' : 'Confirm cancellation',
@@ -189,7 +199,7 @@ export default function SubscriptionsPanel(props: Props) {
     try {
       await apiRequest(`/subscriptions/${subscriptionId}/freeze`, {
         method: 'POST',
-        body: freezeReason.trim() ? { reason: freezeReason.trim() } : {},
+        body: { ...(freezeReason.trim() ? { reason: freezeReason.trim() } : {}), ...(props.canBackdateFreeze && freezeStart ? { startDate: freezeStart } : {}) },
       });
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر تجميد الاشتراك.' : 'Could not freeze subscription.'));
@@ -198,6 +208,7 @@ export default function SubscriptionsPanel(props: Props) {
     }
     setFreezeTarget(null);
     setFreezeReason('');
+    setFreezeStart('');
     setActionNeedsRefresh(true);
     setNotice(words.actionDone);
     try {
@@ -327,7 +338,7 @@ export default function SubscriptionsPanel(props: Props) {
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
-                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setFreezeStart(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
                 )}
                 {canFreeze && subscription.state === 'FROZEN' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
@@ -336,9 +347,25 @@ export default function SubscriptionsPanel(props: Props) {
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
+              {(props.canEdit || props.canChangeSeller || props.canActivate) && (
+                <div className="mt-2">
+                  <SubscriptionActions
+                    branchId={branchId}
+                    canActivate={props.canActivate ?? false}
+                    canChangeSeller={props.canChangeSeller ?? false}
+                    canEdit={props.canEdit ?? false}
+                    disabled={busy || actionNeedsRefresh}
+                    isArabic={isArabic}
+                    onDone={async () => { setNotice(words.actionDone); await onChanged(); }}
+                    state={subscription.state}
+                    subscriptionId={subscription.id}
+                  />
+                </div>
+              )}
               {freezeTarget === subscription.id && (
                 <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void freeze(subscription.id); }}>
                   <label className="block space-y-1"><span className="text-xs font-bold">{words.optionalReason}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeReason(event.target.value)} value={freezeReason} /></label>
+                  {props.canBackdateFreeze && <label className="block space-y-1"><span className="text-xs font-bold">{words.freezeFrom}</span><input className="form-control" max={new Date().toISOString().slice(0, 10)} onChange={(event) => setFreezeStart(event.target.value)} type="date" value={freezeStart} /><span className="block text-xs text-slate-500">{words.freezeFromHint}</span></label>}
                   <div className="flex gap-2"><button className="primary-button" disabled={busy || actionNeedsRefresh} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
                 </form>
               )}

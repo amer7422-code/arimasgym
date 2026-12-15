@@ -253,7 +253,13 @@ test('owner enters the dashboard directly and can switch branches on desktop and
   await expect(sidebar).not.toBeInViewport();
   await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  // The drawer has no X button; it closes by tapping outside it or with Escape.
+  await expect(sidebar.getByRole('button', { name: 'إغلاق القائمة' })).toHaveCount(0);
+  await page.locator('button.fixed.inset-0').click({ position: { x: 20, y: 420 } });
+  await expect(sidebar).not.toBeInViewport();
+  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  await expect(sidebar).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
   await branchPicker.selectOption('branch-1');
   await expect(page.getByText('الفرع النشط: الخرطوم')).toBeVisible();
@@ -2197,14 +2203,15 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
   await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
-  const mobileCloseButton = sidebar.getByRole('button', { name: 'إغلاق القائمة' });
-  const mobileCloseTop = await mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top);
+  await expect(sidebar.getByRole('button', { name: 'إغلاق القائمة' })).toHaveCount(0);
+  const brandName = sidebar.getByText('ARIMAS GYM');
+  const brandTop = await brandName.evaluate((element) => element.getBoundingClientRect().top);
   await sidebar.hover();
-  await expect.poll(() => mobileCloseButton.evaluate((element) => element.getBoundingClientRect().top)).toBe(mobileCloseTop);
+  await expect.poll(() => brandName.evaluate((element) => element.getBoundingClientRect().top)).toBe(brandTop);
   await expect(sidebar.getByText('ARIMAS GYM')).toBeVisible();
 
-  // Close the RTL drawer before changing direction, then verify the LTR drawer independently.
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  // Close the RTL drawer by tapping outside it, then verify the LTR drawer independently.
+  await page.locator('button.fixed.inset-0').click({ position: { x: 20, y: 420 } });
   await expect(sidebar).not.toBeInViewport();
   await page.getByRole('button', { name: 'تغيير اللغة' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
@@ -2215,7 +2222,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   await sidebar.getByRole('button', { name: 'Club management' }).click();
   await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toHaveCount(0);
-  await sidebar.getByRole('button', { name: 'Close navigation' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Close navigation' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
 });
 
@@ -2272,7 +2280,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
   await expect(clubGroup).toHaveAttribute('aria-expanded', 'true');
   await expect(membersLink).toBeVisible();
 
-  // Tablet (< lg): the sidebar behaves as a drawer with both backdrop and close-button dismissal.
+  // Tablet (< lg): the sidebar behaves as a drawer that closes from the backdrop or with Escape (no X button).
   await page.setViewportSize({ width: 820, height: 900 });
   await expect(sidebar).not.toBeInViewport();
   await expect(page.getByRole('button', { name: 'فتح القائمة' })).toBeVisible();
@@ -2283,7 +2291,7 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
 
   await page.getByRole('button', { name: 'فتح القائمة' }).click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
-  await sidebar.getByRole('button', { name: 'إغلاق القائمة' }).click();
+  await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
 });
 

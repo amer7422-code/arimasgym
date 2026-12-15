@@ -112,6 +112,72 @@ select:focus-visible {
   color: #0f172a;
 }
 
+/* Dashboard sidebar (App.tsx): dark surface, headings with a rule, icons on tiles, filled active page.
+   Scoped to .app-sidebar so the rest of the interface keeps its light look. */
+.app-sidebar {
+  background: #1d2125;
+  border-color: rgba(255, 255, 255, 0.06);
+  color: #e2e8f0;
+}
+
+.app-sidebar .icon-button { color: #cbd5e1; }
+.app-sidebar .icon-button:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; }
+
+.app-sidebar .sidebar-divider { height: 1px; background: rgba(255, 255, 255, 0.08); }
+
+.sidebar-group-heading {
+  display: flex;
+  width: 100%;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.85rem;
+  color: #f1f5f9;
+  font-size: 0.85rem;
+  font-weight: 800;
+  text-align: start;
+}
+
+.sidebar-group-toggle { border-radius: 0.75rem; transition: background-color 150ms ease; }
+.sidebar-group-toggle:hover { background: rgba(255, 255, 255, 0.05); }
+.sidebar-group-toggle:focus-visible { outline: 2px solid #5fc4ba; outline-offset: 1px; }
+.sidebar-group-toggle svg { color: #94a3b8; }
+
+/* The rule fills the space after the heading, so every heading lines up the same way. */
+.sidebar-group-rule { height: 1px; flex: 1 1 0%; min-width: 1rem; background: rgba(255, 255, 255, 0.12); }
+
+.app-sidebar .nav-item {
+  min-height: 44px;
+  gap: 0.7rem;
+  padding: 0.45rem 0.6rem;
+  color: #e2e8f0;
+  font-size: 0.875rem;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+
+.app-sidebar .nav-item:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
+.app-sidebar .nav-item:focus-visible { outline: 2px solid #5fc4ba; outline-offset: 1px; }
+
+.nav-icon-tile {
+  display: inline-grid;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 0.6rem;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+.app-sidebar .nav-item-active,
+.app-sidebar .nav-item-active:hover {
+  background: #1d7d75;
+  color: #ffffff;
+  box-shadow: 0 6px 18px -8px rgba(29, 125, 117, 0.7);
+}
+
+.app-sidebar .nav-item-active .nav-icon-tile { background: rgba(255, 255, 255, 0.16); }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -278,3 +344,7 @@ select:focus-visible {
 @keyframes wh-a-draw{0%{stroke-dashoffset:24}40%,100%{stroke-dashoffset:0}}
 @keyframes wh-a-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
 @keyframes wh-a-hit{0%,100%{transform:translate(0,0)}50%{transform:translate(6px,-6px)}}
+
+/* Dark sidebar: section accents (functional mode) stay on the icons, but the active page's icon is white
+   on its filled background. Placed last so it wins over the functional accent rules above. */
+.app-sidebar .nav-item-active .nav-section-icon { color: #ffffff; }

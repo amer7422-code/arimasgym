@@ -121,7 +121,7 @@ export class SubscriptionsService {
             currency: dto.currency ?? 'SDG',
             access: dto.access,
             maxFreezeDays: dto.maxFreezeDays ?? 30,
-            maxDiscountPercent: dto.maxDiscountPercent == null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
+            maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
           include: PLAN_INCLUDE,

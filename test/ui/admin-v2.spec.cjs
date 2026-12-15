@@ -2080,7 +2080,9 @@ test('branch manager sees only the administration sections granted to the role',
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.locator('select[name="role"] option')).toHaveCount(3);
-  expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
+  // Role names are shown in the interface language; the values sent to the API stay the role codes.
+  expect(await page.locator('select[name="role"] option').allTextContents()).toEqual(['موظف الاستقبال', 'المدرب', 'جهاز الكشك']);
+  expect(await page.locator('select[name="role"] option').evaluateAll((options) => options.map((o) => o.value))).toEqual(['RECEPTIONIST', 'TRAINER', 'KIOSK']);
   await expect(page.getByRole('heading', { name: 'الفروع' })).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'خطط الاشتراك' })).toHaveCount(0);
   expect(requests).toEqual([{ method: 'GET', path: '/staff' }]);

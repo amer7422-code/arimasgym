@@ -78,7 +78,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/plans/stats` | staff | plan.manage (OWNER-only) | — | 200 |
 | `POST` | `/plans/{id}/archive` | staff | plan.manage (OWNER-only) | — | 201 |
 | `POST` | `/plans/{id}/unarchive` | staff | plan.manage (OWNER-only) | — | 201 |
-| `GET` | `/plan-types` | staff | plan.manage (OWNER-only) | — | 200 |
+| `GET` | `/plan-types` | staff | plan.manage | — | 200 |
 | `POST` | `/plan-types` | staff | plan.manage (OWNER-only) | CreatePlanTypeDto | 201 |
 | `PATCH` | `/plan-types/{id}` | staff | plan.manage (OWNER-only) | UpdatePlanTypeDto | 200 |
 | `PUT` | `/plans/{id}/branch-prices/{branchId}` | staff | plan.manage | SetPlanBranchPriceDto | 200 |

@@ -139,6 +139,7 @@ export class SubscriptionsService {
 
   async updatePlan(staff: StaffContext, id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException();
       // A plan's owning branch never changes, so checking it here covers the update below.
@@ -175,12 +176,18 @@ export class SubscriptionsService {
     });
   }
 
+  // Serialize plan lifecycle transitions with edits. Under READ COMMITTED, the
+  // following read sees the committed row state after a competing lock holder exits.
+  private async lockPlan(tx: Prisma.TransactionClient, planId: string): Promise<void> {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "plans" WHERE "id" = CAST(${planId} AS uuid) FOR UPDATE`);
+  }
+
   private assertOwner(staff: StaffContext): void {
     if (!staff.roles.includes('OWNER')) throw new ForbiddenException('Only the owner can manage package types and archive packages');
   }
 
   async listPlanTypes(staff: StaffContext) {
-    this.assertOwner(staff);
+    if (!hasPermission(staff, 'plan.manage')) throw new ForbiddenException('Missing plan.manage permission');
     return this.prisma.planType.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
   }
 
@@ -219,12 +226,13 @@ export class SubscriptionsService {
   async archivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
     this.assertOwner(staff);
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException('Package not found');
       if (before.archivedAt) throw new ConflictException('Package is already archived');
       const after = await tx.plan.update({
         where: { id },
-        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId },
+        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId, archivedWasActive: before.isActive },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({ action: 'PLAN_ARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
@@ -236,12 +244,13 @@ export class SubscriptionsService {
   async unarchivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
     this.assertOwner(staff);
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException('Package not found');
       if (!before.archivedAt) throw new ConflictException('Package is not archived');
       const after = await tx.plan.update({
         where: { id },
-        data: { isActive: true, archivedAt: null, archivedById: null },
+        data: { isActive: before.archivedWasActive ?? true, archivedAt: null, archivedById: null, archivedWasActive: null },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({ action: 'PLAN_UNARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);

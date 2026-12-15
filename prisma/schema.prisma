@@ -455,6 +455,7 @@ model Plan {
   isActive              Boolean                @default(true) @map("is_active")
   archivedAt            DateTime?              @map("archived_at") @db.Timestamptz(6)
   archivedById          String?                @map("archived_by_id") @db.Uuid
+  archivedWasActive     Boolean?               @map("archived_was_active")
   showInApp             Boolean                @default(false) @map("show_in_app")
   saleStartsOn          DateTime?              @map("sale_starts_on") @db.Date
   saleEndsOn            DateTime?              @map("sale_ends_on") @db.Date

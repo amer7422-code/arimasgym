@@ -32,6 +32,8 @@ const DRAFT_DAYS = 30;
 const DRAFT_MAX_BYTES = 60_000;
 // The add-member save writes the member, the sale, its invoice and up to five payments in one transaction.
 const ENROLL_TX = { timeout: 20_000, maxWait: 10_000 } as const;
+// The registration sources the migration starts with; also used if the settings row has to be recreated.
+const DEFAULT_SOURCES = ['زيارة مباشرة', 'ترشيح من صديق', 'إنستغرام', 'فيسبوك', 'واتساب', 'تيك توك', 'جوجل', 'أخرى'];
 
 function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
   return {
@@ -76,8 +78,8 @@ export class EnrollmentService {
   private async loadSettings(db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<SubscriptionSettings> {
     const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
     if (row) return row;
-    // The migration inserts the row; recreate it with the defaults if it was ever removed.
-    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} });
+    // The migration inserts the row; recreate it with the same defaults if it was ever removed.
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES }, update: {} });
   }
 
   async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {

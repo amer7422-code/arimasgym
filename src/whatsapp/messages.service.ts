@@ -173,8 +173,10 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     notBefore: Date;
     // WA-006: a member number to send as a QR image, with the body as its caption.
     memberCode?: string | null;
+    // WA-008: the member's branch; its own connected number sends the message when it has one.
+    branchId?: string | null;
   }): Promise<boolean> {
-    const place = placement(await this.autoSendAccount());
+    const place = placement(await this.sendingAccount(input.branchId ?? null));
     const result = await this.prisma.whatsappMessage.createMany({
       data: [
         {
@@ -396,6 +398,18 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       ]);
       return false;
     }
+  }
+
+  // WA-008: a branch's own number while it is connected, else the auto-send number.
+  private async sendingAccount(branchId: string | null): Promise<WhatsappAccount | null> {
+    if (branchId) {
+      const own = await this.prisma.whatsappAccount.findFirst({
+        where: { branchId, archivedAt: null, status: WhatsappAccountStatus.CONNECTED },
+        orderBy: [{ createdAt: 'asc' }],
+      });
+      if (own) return own;
+    }
+    return this.autoSendAccount();
   }
 
   private async autoSendAccount(): Promise<WhatsappAccount | null> {

@@ -99,8 +99,8 @@ interface Target {
   extra?: Record<string, string>;
 }
 
-const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranch: { select: { name: true } } } as const;
-const subscriptionSelect = { startDate: true, endDate: true, plan: { select: { name: true } }, soldAtBranch: { select: { name: true } } } as const;
+const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranchId: true, homeBranch: { select: { name: true } } } as const;
+const subscriptionSelect = { startDate: true, endDate: true, plan: { select: { name: true } }, soldAtBranchId: true, soldAtBranch: { select: { name: true } } } as const;
 
 function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTemplate | null, sent: number, waiting: number): WhatsappAutomationResponse {
   const def = TRIGGERS[trigger];
@@ -299,6 +299,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       body: message.body,
       notBefore: new Date(Math.max(now.getTime(), event.occurredAt.getTime() + automation.delayMinutes * 60_000)),
       memberCode: automation.attachMemberCode && MEMBER_CODE_TRIGGERS.includes(trigger) ? message.memberCode : null,
+      branchId: message.branchId,
     });
   }
 
@@ -335,6 +336,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
           templateId: automation.template.id,
           body: message.body,
           notBefore: due,
+          branchId: message.branchId,
         });
         if (added) queued += 1;
       }
@@ -466,7 +468,13 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   }
 
   // The member's number and the template filled for them, or null when there is nothing to send.
-  private async compose(template: TemplateRef, timing: Timing, now: Date, target: Target): Promise<{ toPhone: string; body: string; memberCode: string } | null> {
+  // WA-008: branchId is the branch whose own number sends it: the subscription's branch, else the member's.
+  private async compose(
+    template: TemplateRef,
+    timing: Timing,
+    now: Date,
+    target: Target,
+  ): Promise<{ toPhone: string; body: string; memberCode: string; branchId: string } | null> {
     const member = await this.prisma.member.findUnique({ where: { id: target.memberId }, select: memberSelect });
     if (!member) return null;
     const toPhone = toE164(member.phone, timing.defaultCountryCode);
@@ -485,9 +493,11 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       date: todayIn(timing.timezone, now),
       time: new Intl.DateTimeFormat('en-GB', { timeZone: timing.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now),
     };
+    let branchId = member.homeBranchId;
     if (target.subscriptionId) {
       const subscription = await this.prisma.subscription.findUnique({ where: { id: target.subscriptionId }, select: subscriptionSelect });
       if (!subscription) return null;
+      branchId = subscription.soldAtBranchId;
       const start = fromDbDate(subscription.startDate);
       const end = fromDbDate(subscription.endDate);
       values.package = subscription.plan.name;
@@ -499,6 +509,6 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     Object.assign(values, target.extra ?? {});
     const body = renderTemplate(template.body, values);
     if (body === '') return null;
-    return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo) };
+    return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo), branchId };
   }
 }

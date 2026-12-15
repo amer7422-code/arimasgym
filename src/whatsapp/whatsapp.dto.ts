@@ -240,6 +240,12 @@ export class CreateWhatsappAccountDto {
   @Min(1)
   @Max(1000)
   dailyLimit?: number;
+
+  // WA-008: the branch whose automatic messages this number sends. null or absent: no branch.
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsUUID()
+  branchId?: string | null;
 }
 
 export class UpdateWhatsappAccountDto {
@@ -258,6 +264,12 @@ export class UpdateWhatsappAccountDto {
   @Min(1)
   @Max(1000)
   dailyLimit?: number;
+
+  // WA-008: the branch whose automatic messages this number sends; null removes it.
+  @IsOptional()
+  @ValidateIf((_o, value) => value !== null)
+  @IsUUID()
+  branchId?: string | null;
 }
 
 export class StartWhatsappLinkDto {

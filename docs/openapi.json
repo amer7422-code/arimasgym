@@ -29128,6 +29128,12 @@
             "minimum": 1,
             "maximum": 1000,
             "default": 30
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The branch whose automatic messages this number sends while connected; null for none. 422 BRANCH_NOT_FOUND for a missing or inactive branch"
           }
         }
       },
@@ -29147,6 +29153,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The branch whose automatic messages this number sends while connected; null for none. 422 BRANCH_NOT_FOUND for a missing or inactive branch"
           }
         }
       },
@@ -29245,6 +29257,7 @@
           "phoneNumber",
           "status",
           "isAutoSend",
+          "branchId",
           "dailyLimit",
           "lastConnectedAt",
           "lastDisconnectReason",
@@ -29285,6 +29298,12 @@
           },
           "isAutoSend": {
             "type": "boolean"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "The branch whose automatic messages this number sends, or null"
           },
           "dailyLimit": {
             "type": "integer"

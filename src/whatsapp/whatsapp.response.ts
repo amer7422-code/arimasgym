@@ -82,6 +82,8 @@ export interface WhatsappAccountResponse {
   phoneNumber: string | null;
   status: WhatsappAccountStatus;
   isAutoSend: boolean;
+  // WA-008: the branch whose automatic messages this number sends, or null.
+  branchId: string | null;
   dailyLimit: number;
   lastConnectedAt: string | null;
   lastDisconnectReason: string | null;

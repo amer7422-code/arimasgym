@@ -812,7 +812,7 @@ function DashboardShell() {
           ) : showingWhatsappSettings ? (
             <Suspense fallback={null}><WhatsappSettingsPage canManageAccounts={canOpenWhatsappAccounts} canManageMessages={canOpenWhatsappMessages} canManageTemplates={canOpenWhatsappTemplates} isArabic={isArabic} /></Suspense>
           ) : showingWhatsappAccounts ? (
-            <Suspense fallback={null}><WhatsappAccountsPage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={null}><WhatsappAccountsPage branches={auth.branches} isArabic={isArabic} /></Suspense>
           ) : showingWhatsappMessages ? (
             <Suspense fallback={null}><WhatsappMessagesPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappAutomations ? (

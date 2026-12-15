@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { persistAccentMode, readAccentMode } from './accentPreference';
+import { CLUB_ACCENT_SCOPE, persistAccentMode, readAccentMode, readClubAccentMode } from './accentPreference';
 
 function createMemoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -48,5 +48,26 @@ describe('per-user accent preference', () => {
     storage.setItem('arimas.accent-mode:user-a', 'unexpected');
 
     expect(readAccentMode('user-a', storage)).toBe('current');
+  });
+});
+
+describe('readClubAccentMode', () => {
+  function memory() {
+    const values = new Map<string, string>();
+    return { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  }
+
+  it('gives every user the style the owner saved for the club', () => {
+    const storage = memory();
+    persistAccentMode(CLUB_ACCENT_SCOPE, 'liquid', storage);
+    expect(readClubAccentMode(null, storage)).toBe('liquid');
+    expect(readClubAccentMode('owner-1', storage)).toBe('liquid');
+  });
+
+  it("carries the owner's earlier personal choice until a club style is saved", () => {
+    const storage = memory();
+    persistAccentMode('owner-1', 'functional', storage);
+    expect(readClubAccentMode('owner-1', storage)).toBe('functional');
+    expect(readClubAccentMode(null, storage)).toBe('current');
   });
 });

@@ -59,7 +59,7 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
+import { CLUB_ACCENT_SCOPE, persistAccentMode, readClubAccentMode, type AccentMode } from './shared/accentPreference';
 import StaffMenu from './shared/StaffMenu';
 import { generateClubPalette, paletteCssVariables, persistClubIdentity, readClubIdentity, type ClubIdentity } from './shared/clubIdentity';
 import {
@@ -352,7 +352,7 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
+  const [accentMode, setAccentMode] = useState<AccentMode>(() => readClubAccentMode(auth.isOwner ? auth.user?.id : null, localStorage));
   // The club identity (name, logo, two colours) is kept on this device; the club style needs one.
   const [clubIdentity, setClubIdentity] = useState<ClubIdentity | null>(() => readClubIdentity(localStorage));
   const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
@@ -600,9 +600,11 @@ function DashboardShell() {
     localStorage.setItem(sidebarPinKey, String(next));
   }
 
+  // The colour style applies to everyone on this browser, so only the owner may change it.
   function changeAccentMode(mode: AccentMode) {
+    if (!auth.isOwner) return;
     setAccentMode(mode);
-    persistAccentMode(auth.user?.id, mode, localStorage);
+    persistAccentMode(CLUB_ACCENT_SCOPE, mode, localStorage);
   }
 
   // The club identity is shared by everyone on this browser, so only the owner may change it.

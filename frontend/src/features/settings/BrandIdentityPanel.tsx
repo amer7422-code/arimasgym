@@ -162,7 +162,7 @@ export default function BrandIdentityPanel(props: Props) {
         </div>
 
         {!canEditIdentity && (
-          <p className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-700" role="note"><Lock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />{isArabic ? 'تعديل اسم النادي وشعاره وألوانه للمالك فقط.' : 'Only the owner can change the club name, logo and colours.'}</p>
+          <p className="flex items-center gap-2 rounded-xl bg-slate-50 p-3 text-sm text-slate-700" role="note"><Lock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />{isArabic ? 'تعديل اسم النادي وشعاره وألوانه ونمط ألوان الواجهة للمالك فقط.' : 'Only the owner can change the club name, logo, colours and colour style.'}</p>
         )}
 
         {canEditIdentity && (<>
@@ -218,8 +218,8 @@ export default function BrandIdentityPanel(props: Props) {
       </Card>
       )}
 
-      <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={isArabic ? 'يُحفظ اختيارك لك على هذا الجهاز.' : 'Your choice is kept for you on this device.'}>
-        <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} mode={props.accentMode} onChange={props.onAccentModeChange} />
+      <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={canEditIdentity ? (isArabic ? 'يسري اختيارك على كل الموظفين في هذا المتصفح.' : 'Your choice applies to all staff on this browser.') : (isArabic ? 'يختار المالك نمط الألوان للجميع.' : 'The owner chooses the colour style for everyone.')}>
+        <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} readOnly={!canEditIdentity} mode={props.accentMode} onChange={props.onAccentModeChange} />
       </Card>
 
       <Card icon={<PanelsTopLeft className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'القائمة الجانبية' : 'Sidebar'} hint={isArabic ? 'لون القائمة وموضعها.' : 'Its colour and side.'}>

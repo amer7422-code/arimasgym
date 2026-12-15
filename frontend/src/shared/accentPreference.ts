@@ -16,6 +16,17 @@ export function readAccentMode(userId: string | null | undefined, storage: Pick<
   return ACCENT_MODES.find((mode) => mode === stored) ?? 'current';
 }
 
+/** The colour style is chosen by the owner for everyone on this browser, so it is kept under one shared key. */
+export const CLUB_ACCENT_SCOPE = 'club';
+
+/** Reads the shared colour style. Until the owner has saved one, the owner's earlier personal choice carries over. */
+export function readClubAccentMode(ownerUserId: string | null | undefined, storage: Pick<AccentStorage, 'getItem'>): AccentMode {
+  const shared = storage.getItem(accentModeStorageKey(CLUB_ACCENT_SCOPE));
+  const found = ACCENT_MODES.find((mode) => mode === shared);
+  if (found) return found;
+  return ownerUserId ? readAccentMode(ownerUserId, storage) : 'current';
+}
+
 export function persistAccentMode(
   userId: string | null | undefined,
   mode: AccentMode,

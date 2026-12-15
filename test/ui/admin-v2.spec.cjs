@@ -3101,7 +3101,7 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await expect.poll(() => style(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
 
   // The choice is kept for this user on this device.
-  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:owner-liquid-glass'))).toBe('liquid');
+  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:club'))).toBe('liquid');
 });
 
 
@@ -3228,12 +3228,13 @@ test('settings hold the brand and identity: the club identity is generated from 
   await expect(page.locator('aside')).toContainText('ARIMAS GYM');
 });
 
-test('only the owner changes the club identity: other staff see it read-only and keep their own colour style', async ({ page }) => {
+test('only the owner changes the club identity and colour style: other staff see them read-only', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const stored = JSON.stringify({ name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' });
   await page.addInitScript((value) => {
     if (!globalThis.localStorage.getItem('arimas.club-identity.v1')) globalThis.localStorage.setItem('arimas.club-identity.v1', value);
+    if (!globalThis.localStorage.getItem('arimas.accent-mode:club')) globalThis.localStorage.setItem('arimas.accent-mode:club', 'club');
   }, stored);
   await mockApi(page, {
     id: 'staff-club-identity',
@@ -3247,7 +3248,7 @@ test('only the owner changes the club identity: other staff see it read-only and
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
 
   await openAppearanceSettings(page);
-  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه للمالك فقط.')).toBeVisible();
+  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه ونمط ألوان الواجهة للمالك فقط.')).toBeVisible();
   await expect(page.getByLabel('اسم النادي')).toHaveCount(0);
   await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveCount(0);
   await expect(page.locator('#club-logo')).toHaveCount(0);
@@ -3255,13 +3256,16 @@ test('only the owner changes the club identity: other staff see it read-only and
   await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toHaveCount(0);
 
-  // The colour style and the sidebar stay theirs to choose, including the club style the owner set.
-  const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
-  await styles.getByRole('button', { name: 'هوية النادي' }).click();
+  // The owner's colour style applies to them and cannot be changed; the sidebar stays theirs to choose.
   await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+  const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
+  await expect(styles.getByRole('button', { name: 'هوية النادي' })).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['هوية النادي', 'الألوان الوظيفية الهادئة']) await expect(styles.getByRole('button', { name })).toBeDisabled();
+  await expect(page.getByText('يختار المالك نمط الألوان للجميع.')).toBeVisible();
   await expect(page.locator('aside')).toContainText('Optimum Gym');
   await expect(page.getByRole('group', { name: 'لون القائمة الجانبية' })).toBeVisible();
 
-  // The stored identity is untouched.
+  // The stored identity and colour style are untouched.
   expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.club-identity.v1'))).toBe(stored);
+  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:club'))).toBe('club');
 });

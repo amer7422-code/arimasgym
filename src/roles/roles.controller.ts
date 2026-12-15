@@ -60,8 +60,8 @@ export class RolesController {
   }
 
   @Patch(':id')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomRoleDto): Promise<RoleSummary> {
-    return this.roles.updateCustomRole(id, dto);
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateCustomRoleDto): Promise<RoleSummary> {
+    return this.roles.updateCustomRole(staff, id, dto);
   }
 
   @Delete(':id')

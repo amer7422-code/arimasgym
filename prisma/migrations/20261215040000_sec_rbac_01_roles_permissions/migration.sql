@@ -11,6 +11,30 @@
 -- role_permission_changes; role_permission_settings; custom_roles; permission_catalog last (the triggers
 -- read it); then restore staff_assignments_user_id_branch_id_role_key on (user_id, branch_id, role).
 
+-- ---------- Existing data (security review, finding 3) ----------
+-- The new rules are checked by triggers on future writes and by a unique index. Stop here, with a clear
+-- message, if the data already breaks them, instead of failing half-way or leaving bad rows in place.
+DO $$
+DECLARE
+  kiosk_mixed integer;
+  duplicates integer;
+BEGIN
+  SELECT count(DISTINCT k."user_id") INTO kiosk_mixed
+  FROM "staff_assignments" k
+  WHERE k."role" = 'KIOSK'
+    AND EXISTS (SELECT 1 FROM "staff_assignments" o WHERE o."user_id" = k."user_id" AND o."id" <> k."id");
+  IF kiosk_mixed > 0 THEN
+    RAISE EXCEPTION 'SEC-RBAC-01: % kiosk user(s) hold other assignments; remove them before this migration (K1)', kiosk_mixed;
+  END IF;
+  SELECT count(*) INTO duplicates FROM (
+    SELECT 1 FROM "staff_assignments" GROUP BY "user_id", "role", COALESCE("branch_id", '00000000-0000-0000-0000-000000000000'::uuid)
+    HAVING count(*) > 1
+  ) d;
+  IF duplicates > 0 THEN
+    RAISE EXCEPTION 'SEC-RBAC-01: % duplicate staff assignment(s) (same user, role and branch); remove them before this migration', duplicates;
+  END IF;
+END $$;
+
 -- ---------- permission_catalog (§4.5) ----------
 
 CREATE TABLE "permission_catalog" (
@@ -59,7 +83,8 @@ INSERT INTO "permission_catalog" ("code", "level", "kiosk_allowed") VALUES
   ('order.read', 'BRANCH', false),
   ('role.manage', 'ORG', false),
   ('staff.assign.manager', 'ORG', false),
-  ('staff.assign.accountant', 'ORG', false);
+  ('staff.assign.accountant', 'ORG', false),
+  ('staff.self.update', 'BRANCH', false);
 
 -- ---------- custom_roles (§4.3) ----------
 

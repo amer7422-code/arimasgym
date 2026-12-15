@@ -1,7 +1,8 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { Prisma, StaffRole, type RolePermissionOperation } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
-import { effectivePermission, RoleSettings, type AssignmentLike, type StaffContext } from '../auth/staff-scope';
+import { assertOrganizationLevel, effectivePermission, RoleSettings, type AssignmentLike, type StaffContext } from '../auth/staff-scope';
+import { loadStaffContext } from '../auth/staff-loader';
 import { CUSTOM_ROLE_BASES, isPermission, KIOSK_ALLOWED, PERMISSION_LEVELS, PERMISSIONS, type Permission } from '../common/permissions';
 import { PERMISSION_GROUPS, PERMISSION_INFO } from '../common/permission-info';
 import { lockRbac, RBAC_TRANSACTION_TIMEOUT_MS } from '../org/rbac-lock';
@@ -93,7 +94,7 @@ export class RolesService {
 
   async setPermissions(actor: StaffContext, roleKey: string, dto: SetRolePermissionsDto): Promise<RolePermissionsResponse> {
     const branchId = dto.branchId ?? null;
-    await this.withLock(async (tx) => {
+    await this.withLock(actor, async (tx) => {
       const ref = await this.editableRole(tx, roleKey);
       if (branchId) await this.assertBranchExists(tx, branchId);
       const seen = new Set<string>();
@@ -122,7 +123,7 @@ export class RolesService {
 
   async resetPermissions(actor: StaffContext, roleKey: string, dto: ResetRolePermissionsDto): Promise<RolePermissionsResponse> {
     const branchId = dto.branchId ?? null;
-    await this.withLock(async (tx) => {
+    await this.withLock(actor, async (tx) => {
       const ref = await this.editableRole(tx, roleKey);
       if (branchId) await this.assertBranchExists(tx, branchId);
       const rows = await tx.rolePermissionSetting.findMany({ where: { ...owner(ref), branchId } });
@@ -137,8 +138,12 @@ export class RolesService {
 
   async createCustomRole(actor: StaffContext, dto: CreateCustomRoleDto): Promise<RoleSummary> {
     if (!CUSTOM_ROLE_BASES.includes(dto.baseRole)) throw new UnprocessableEntityException('A custom role is based on BRANCH_MANAGER, RECEPTIONIST, ACCOUNTANT or TRAINER');
-    const id = await this.withLock(async (tx) => {
+    const id = await this.withLock(actor, async (tx) => {
       const source = dto.startFrom ? await this.anyRole(tx, dto.startFrom) : null;
+      // The owner's permissions are never copied into a custom role (S1), and the kiosk is not a base (K1).
+      if (source?.kind === 'SYSTEM' && (source.role === 'OWNER' || source.role === 'KIOSK')) {
+        throw new UnprocessableEntityException('A custom role cannot start from the owner or kiosk role');
+      }
       const role = await this.insertCustomRole(tx, actor, dto.name, dto.description ?? null, dto.baseRole);
       const ref: RoleRef = { kind: 'CUSTOM', id: role.id, baseRole: role.baseRole, name: role.name, description: role.description };
       if (source) await this.copySettings(tx, source, ref, 'START_FROM', actor.userId);
@@ -149,7 +154,7 @@ export class RolesService {
   }
 
   async cloneCustomRole(actor: StaffContext, id: string, dto: CloneCustomRoleDto): Promise<RoleSummary> {
-    const newId = await this.withLock(async (tx) => {
+    const newId = await this.withLock(actor, async (tx) => {
       const source = await this.customRole(tx, id);
       const role = await this.insertCustomRole(tx, actor, dto.name, source.description, source.baseRole);
       const ref: RoleRef = { kind: 'CUSTOM', id: role.id, baseRole: role.baseRole, name: role.name, description: role.description };
@@ -160,8 +165,8 @@ export class RolesService {
     return this.summaryOf(newId);
   }
 
-  async updateCustomRole(id: string, dto: UpdateCustomRoleDto): Promise<RoleSummary> {
-    await this.withLock(async (tx) => {
+  async updateCustomRole(actor: StaffContext, id: string, dto: UpdateCustomRoleDto): Promise<RoleSummary> {
+    await this.withLock(actor, async (tx) => {
       const before = await this.customRole(tx, id);
       const data: { name?: string; description?: string | null } = {};
       if (dto.name !== undefined) data.name = dto.name.trim();
@@ -179,7 +184,7 @@ export class RolesService {
 
   // Only a role nobody holds can be deleted; otherwise 409 lists the holders. Soft delete: the history stays.
   async deleteCustomRole(actor: StaffContext, id: string): Promise<DeleteCustomRoleResponse> {
-    await this.withLock(async (tx) => {
+    await this.withLock(actor, async (tx) => {
       const role = await this.customRole(tx, id);
       const holders = await tx.staffAssignment.findMany({ where: { customRoleId: id }, select: { userId: true, user: { select: { fullName: true } } }, distinct: ['userId'] });
       if (holders.length > 0) {
@@ -198,9 +203,12 @@ export class RolesService {
 
   // ---------- helpers ----------
 
-  private withLock<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
+  // Takes the RBAC lock, then checks role.manage again from the database: the guard checked it before the
+  // lock, and the owner may have withdrawn it in between (security review, finding 1).
+  private withLock<T>(actor: StaffContext, work: (tx: Tx) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await lockRbac(tx);
+      assertOrganizationLevel(await loadStaffContext(tx, actor.userId), 'role.manage');
       return work(tx);
     }, { timeout: RBAC_TRANSACTION_TIMEOUT_MS });
   }

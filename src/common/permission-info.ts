@@ -29,6 +29,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'staff.manage': { group: 'STAFF_ROLES', label: 'إدارة الموظفين', description: 'إضافة موظفين في الفرع وتعديل بياناتهم وكلمات مرورهم وتفعيلهم أو إيقافهم.' },
   'staff.assign.manager': { group: 'STAFF_ROLES', label: 'تعيين مديري الفروع', description: 'منح دور مدير الفرع لموظف أو إدارة من يحمله.' },
   'staff.assign.accountant': { group: 'STAFF_ROLES', label: 'تعيين المحاسبين', description: 'منح دور المحاسب لموظف أو إدارة من يحمله.' },
+  'staff.self.update': { group: 'STAFF_ROLES', label: 'تعديل بياناتي بنفسي', description: 'يسمح لمن يدير الموظفين بتعديل اسمه ورقم هاتفه (اسم الدخول) وبريده بنفسه. المالك يملكها دائما.' },
   'role.manage': { group: 'STAFF_ROLES', label: 'تخصيص الأدوار والصلاحيات', description: 'تشغيل الصلاحيات وإيقافها لكل دور وإنشاء أدوار مخصصة. من يملكها يتحكم فعليا في النظام.' },
   'member.read': { group: 'MEMBERS', label: 'عرض الأعضاء', description: 'البحث عن الأعضاء وفتح ملفاتهم دون البيانات المالية.' },
   'member.finance.read': { group: 'MEMBERS', label: 'عرض البيانات المالية للأعضاء', description: 'رؤية أرصدة الأعضاء وكشوف حساباتهم واشتراكاتهم.' },

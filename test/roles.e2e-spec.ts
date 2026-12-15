@@ -37,6 +37,7 @@ describe('roles and permissions (e2e)', () => {
     ids.b2 = (await auth(tok.owner).post('/branches', { code: 'OMD1', name: 'Omdurman 1' }).expect(201)).body.id;
     const manager = await staffWithToken(app, prisma, '+249900000202', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }]);
     tok.manager = manager.token;
+    ids.manager = manager.userId;
     const receptionist = await staffWithToken(app, prisma, '+249900000203', [
       { role: 'RECEPTIONIST', branchId: ids.b1 },
       { role: 'RECEPTIONIST', branchId: ids.b2 },
@@ -138,6 +139,24 @@ describe('roles and permissions (e2e)', () => {
     await auth(tok.owner).put(`/staff/${ids.trainer}/assignments`, {
       assignments: [{ role: 'TRAINER', branchId: ids.b1, customRoleId: ids.custom }],
     }).expect(404);
+  });
+
+  it('refuses a custom role that starts from the owner or the kiosk, and a blank name', async () => {
+    await auth(tok.owner).post('/roles', { name: 'Almost owner', baseRole: 'BRANCH_MANAGER', startFrom: 'OWNER' }).expect(422);
+    await auth(tok.owner).post('/roles', { name: 'Almost kiosk', baseRole: 'TRAINER', startFrom: 'KIOSK' }).expect(422);
+    await auth(tok.owner).post('/roles', { name: '    ', baseRole: 'TRAINER' }).expect(400);
+  });
+
+  it('lets a non-owner edit their own profile only with staff.self.update', async () => {
+    await auth(tok.manager).patch(`/staff/${ids.manager}`, { fullName: 'Manager Renamed' }).expect(403);
+    await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
+      changes: [{ permission: 'staff.self.update', granted: true }],
+      reason: 'Managers keep their own contact details',
+    }).expect(200);
+    await auth(tok.manager).patch(`/staff/${ids.manager}`, { fullName: 'Manager Renamed' }).expect(200);
+    // Still never their own roles, status or password through the staff routes.
+    await auth(tok.manager).post(`/staff/${ids.manager}/disable`).expect(403);
+    await auth(tok.owner).post('/roles/BRANCH_MANAGER/permissions/reset', { reason: 'Back to the defaults' }).expect(200);
   });
 
   it('protects the owner from staff managers (P1) and keeps the last owner', async () => {

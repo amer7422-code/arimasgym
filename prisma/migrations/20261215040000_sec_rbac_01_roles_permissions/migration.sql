@@ -122,12 +122,17 @@ CREATE TABLE "role_permission_settings" (
 CREATE INDEX "role_permission_settings_role_idx" ON "role_permission_settings"("role");
 CREATE INDEX "role_permission_settings_custom_role_id_idx" ON "role_permission_settings"("custom_role_id");
 -- One row per switch. NULL-safe, so the organization row (branch_id null) cannot be stored twice.
-CREATE UNIQUE INDEX "role_permission_settings_switch_key" ON "role_permission_settings" (
-  COALESCE("role"::text, ''),
-  COALESCE("custom_role_id", '00000000-0000-0000-0000-000000000000'::uuid),
+-- Two partial indexes, one per kind of role, because an enum-to-text cast is not allowed in an index.
+CREATE UNIQUE INDEX "role_permission_settings_system_switch_key" ON "role_permission_settings" (
+  "role",
   COALESCE("branch_id", '00000000-0000-0000-0000-000000000000'::uuid),
   "permission"
-);
+) WHERE "role" IS NOT NULL;
+CREATE UNIQUE INDEX "role_permission_settings_custom_switch_key" ON "role_permission_settings" (
+  "custom_role_id",
+  COALESCE("branch_id", '00000000-0000-0000-0000-000000000000'::uuid),
+  "permission"
+) WHERE "custom_role_id" IS NOT NULL;
 
 ALTER TABLE "role_permission_settings" ADD CONSTRAINT "role_permission_settings_custom_role_id_fkey" FOREIGN KEY ("custom_role_id") REFERENCES "custom_roles"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "role_permission_settings" ADD CONSTRAINT "role_permission_settings_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -360,7 +360,11 @@ function DashboardShell() {
   const [sidebarPinned, setSidebarPinned] = useState(() => localStorage.getItem(sidebarPinKey) === 'true');
   const [sidebarHovered, setSidebarHovered] = useState(false);
   const [sidebarKeyboardFocused, setSidebarKeyboardFocused] = useState(false);
-  const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarKeyboardFocused;
+  // On a touch screen the narrow sidebar has no hover: the first tap only opens it, the next tap chooses a page.
+  const [sidebarTouchOpen, setSidebarTouchOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const swallowNextSidebarClick = useRef(false);
+  const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarKeyboardFocused || sidebarTouchOpen;
   const sidebarCollapsed = !sidebarExpanded;
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
   // Counts navigation clicks, so a page can return to its list when its own menu item is clicked again.
@@ -491,6 +495,23 @@ function DashboardShell() {
     window.addEventListener('keydown', closeOnEscape);
     return () => window.removeEventListener('keydown', closeOnEscape);
   }, [mobileNavigationOpen]);
+
+  // A sidebar opened by touch closes again on a touch outside it, or with the Escape key.
+  useEffect(() => {
+    if (!sidebarTouchOpen) return;
+    function closeOnOutsidePointer(event: PointerEvent) {
+      if (!sidebarRef.current?.contains(event.target as Node | null)) setSidebarTouchOpen(false);
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSidebarTouchOpen(false);
+    }
+    window.addEventListener('pointerdown', closeOnOutsidePointer);
+    window.addEventListener('keydown', closeOnEscape);
+    return () => {
+      window.removeEventListener('pointerdown', closeOnOutsidePointer);
+      window.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [sidebarTouchOpen]);
 
   useEffect(() => {
     document.documentElement.lang = locale;
@@ -623,6 +644,7 @@ function DashboardShell() {
     const nextHash = DASHBOARD_SECTION_HASHES[section];
     if (window.location.hash !== nextHash) window.location.hash = nextHash;
     setMobileNavigationOpen(false);
+    setSidebarTouchOpen(false);
   }
 
   return (
@@ -632,8 +654,23 @@ function DashboardShell() {
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
         data-sidebar-side={sidebarSide}
         data-sidebar-theme={sidebarTheme}
-        onMouseEnter={() => setSidebarHovered(true)}
-        onMouseLeave={() => setSidebarHovered(false)}
+        ref={sidebarRef}
+        /* Only a real mouse opens the narrow sidebar by hovering; a touch screen's pretend hover does not. */
+        onPointerEnter={(event) => { if (event.pointerType === 'mouse') setSidebarHovered(true); }}
+        onPointerLeave={(event) => { if (event.pointerType === 'mouse') setSidebarHovered(false); }}
+        onPointerDownCapture={(event) => {
+          const narrowSidebarShown = typeof window.matchMedia === 'function' && window.matchMedia('(min-width: 1024px)').matches;
+          if (event.pointerType !== 'mouse' && narrowSidebarShown && !sidebarExpanded) {
+            setSidebarTouchOpen(true);
+            swallowNextSidebarClick.current = true;
+          }
+        }}
+        onClickCapture={(event) => {
+          if (!swallowNextSidebarClick.current) return;
+          swallowNextSidebarClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }}
         onFocusCapture={(event) => {
           if ((event.target as HTMLElement).matches(':focus-visible')) setSidebarKeyboardFocused(true);
         }}

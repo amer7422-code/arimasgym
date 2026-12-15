@@ -47,6 +47,7 @@ import ImportPage from './features/imports/ImportPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
+import RolesPage from './features/roles/RolesPage';
 // Store pages load on first use so they stay out of the main bundle.
 const ProductsPage = lazy(() => import('./features/store/ProductsPage'));
 const CategoriesPage = lazy(() => import('./features/store/CategoriesPage'));
@@ -55,7 +56,7 @@ const OrdersPage = lazy(() => import('./features/store/OrdersPage'));
 import { persistAccentMode, readAccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'policies' | 'products' | 'categories' | 'pos' | 'orders';
+type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -74,6 +75,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reports: '#/reports',
   import: '#/club/import',
   administration: '#/system/administration',
+  roles: '#/system/roles',
   policies: '#/system/membership-policies',
   products: '#/store/products',
   categories: '#/store/categories',
@@ -355,6 +357,7 @@ function DashboardShell() {
   const canOpenImport = auth.hasPermission('import.run');
   const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('staff.manage');
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
+  const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
   const canOpenPos = auth.hasPermission('pos.sell') && auth.hasPermission('product.read');
   const canOpenOrders = auth.hasPermission('order.read');
@@ -369,6 +372,7 @@ function DashboardShell() {
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
   const showingPolicies = activeSection === 'policies' && canOpenPolicies;
+  const showingRoles = activeSection === 'roles' && canOpenRoles;
   const showingProducts = activeSection === 'products' && canOpenStore;
   const showingCategories = activeSection === 'categories' && canOpenStore;
   const showingPos = activeSection === 'pos' && canOpenPos;
@@ -423,6 +427,7 @@ function DashboardShell() {
       items: [
         { id: 'audit', label: isArabic ? 'سجل التدقيق' : 'Audit log', icon: ScrollText, allowed: canOpenAudit },
         { id: 'administration', label: isArabic ? 'الإدارة والإعدادات' : 'Administration', icon: Settings, allowed: canOpenAdministration },
+        { id: 'roles', label: isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions', icon: ShieldCheck, allowed: canOpenRoles },
         { id: 'policies', label: isArabic ? 'سياسات العضوية' : 'Membership policies', icon: ScrollText, allowed: canOpenPolicies },
       ],
     },
@@ -473,6 +478,7 @@ function DashboardShell() {
         reports: canOpenReports,
         import: canOpenImport,
         administration: canOpenAdministration,
+        roles: canOpenRoles,
         policies: canOpenPolicies,
         products: canOpenStore,
         categories: canOpenStore,
@@ -496,7 +502,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders]);
 
 
   function toggleSidebarPin() {
@@ -529,6 +535,7 @@ function DashboardShell() {
       reports: 'insights',
       audit: 'system',
       administration: 'system',
+      roles: 'system',
       policies: 'system',
       products: 'store',
       categories: 'store',
@@ -622,7 +629,7 @@ function DashboardShell() {
           <div className="flex min-w-0 items-center gap-3">
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
             <div className="min-w-0">
-              <p className="workspace-title truncate text-sm font-extrabold">{showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'الباقات' : 'Packages') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingProducts ? (isArabic ? 'المنتجات' : 'Products') : showingCategories ? (isArabic ? 'الفئات' : 'Categories') : showingPos ? (isArabic ? 'نقطة البيع' : 'Point of sale') : showingOrders ? (isArabic ? 'الطلبات' : 'Orders') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
+              <p className="workspace-title truncate text-sm font-extrabold">{showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'الباقات' : 'Packages') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingRoles ? (isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions') : showingProducts ? (isArabic ? 'المنتجات' : 'Products') : showingCategories ? (isArabic ? 'الفئات' : 'Categories') : showingPos ? (isArabic ? 'نقطة البيع' : 'Point of sale') : showingOrders ? (isArabic ? 'الطلبات' : 'Orders') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
               <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
             </div>
           </div>
@@ -682,6 +689,8 @@ function DashboardShell() {
             <Suspense fallback={null}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
           ) : showingPolicies ? (
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+          ) : showingRoles ? (
+            <RolesPage isArabic={isArabic} />
           ) : showingAdministration ? (
             <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : (

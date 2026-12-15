@@ -7,7 +7,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
-  amountFromPercent, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
+  amountFromPercent, withFirstAmount, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
   stepOneProblems, toCents, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
 
@@ -257,19 +257,19 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
       planId,
       discountAmount: '',
       discountPercent: '',
-      payments: sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? [{ ...sub.payments[0], amount: price }] : sub?.payments ?? [],
+      payments: sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, price) : sub?.payments ?? [],
     });
   }
 
   function setDiscountPercent(value: string) {
     const amount = amountFromPercent(listPrice, value);
-    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? [{ ...sub.payments[0], amount: finalPrice(listPrice, amount) }] : sub?.payments;
+    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, finalPrice(listPrice, amount)) : sub?.payments;
     setSub({ discountPercent: value, discountAmount: amount, ...(payments ? { payments } : {}) });
   }
 
   function setDiscountAmount(value: string) {
     const percent = percentFromAmount(listPrice, value);
-    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? [{ ...sub.payments[0], amount: finalPrice(listPrice, value) }] : sub?.payments;
+    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, finalPrice(listPrice, value)) : sub?.payments;
     setSub({ discountAmount: value, discountPercent: percent, ...(payments ? { payments } : {}) });
   }
 
@@ -460,7 +460,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4">
                         <div>
                           <p className="font-bold text-sky-900">{t.trainerSuggestion}</p>
-                          <p className="text-sm text-sky-800">{options.trainers[0].name} · {t.activeMembers(options.trainers[0].activeMembers)}</p>
+                          <p className="text-sm text-sky-800">{options.trainers[0]?.name} · {t.activeMembers(options.trainers[0]?.activeMembers ?? 0)}</p>
                         </div>
                         <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={sub.trainerId === options.suggestedTrainerId} onClick={() => setSub({ trainerId: options.suggestedTrainerId ?? '' })} type="button"><UserCheck className="h-4 w-4" />{t.useSuggested}</button>
                       </div>
@@ -490,7 +490,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                         <legend className={label}>{t.paymentType}</legend>
                         <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200">
                           {(['FULL', 'PARTIAL'] as const).map((mode) => (
-                            <button aria-pressed={sub.paymentMode === mode} className={`px-3 py-2 text-sm font-bold ${sub.paymentMode === mode ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}`} disabled={!caps.canCollect} key={mode} onClick={() => setSub({ paymentMode: mode, ...(mode === 'FULL' && sub.payments.length === 1 ? { payments: [{ ...sub.payments[0], amount: finalShown }] } : {}) })} type="button">
+                            <button aria-pressed={sub.paymentMode === mode} className={`px-3 py-2 text-sm font-bold ${sub.paymentMode === mode ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}`} disabled={!caps.canCollect} key={mode} onClick={() => setSub({ paymentMode: mode, ...(mode === 'FULL' && sub.payments.length === 1 ? { payments: withFirstAmount(sub.payments, finalShown) } : {}) })} type="button">
                               {mode === 'FULL' ? t.full : t.installment}
                             </button>
                           ))}

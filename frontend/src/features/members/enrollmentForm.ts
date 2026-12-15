@@ -21,6 +21,12 @@ export type MemberStep = {
 
 export type PaymentLine = { method: PaymentMethod; amount: string; reference: string };
 
+// Set the amount of the first payment line, keeping its method and reference.
+export function withFirstAmount(payments: PaymentLine[], amount: string): PaymentLine[] {
+  const [first, ...rest] = payments;
+  return first ? [{ ...first, amount }, ...rest] : payments;
+}
+
 export type SubscriptionStep = {
   enabled: boolean;
   typeId: string;
@@ -100,8 +106,8 @@ export function endDateOf(startDate: string, durationDays: number): string {
 
 export function ageOn(birthDate: string, day: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate) || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return null;
-  const [by, bm, bd] = birthDate.split('-').map(Number);
-  const [y, m, d] = day.split('-').map(Number);
+  const [by = 0, bm = 0, bd = 0] = birthDate.split('-').map(Number);
+  const [y = 0, m = 0, d = 0] = day.split('-').map(Number);
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 

@@ -47,6 +47,8 @@ export const PERMISSIONS = [
   'role.manage',
   'staff.assign.manager',
   'staff.assign.accountant',
+  // Editing one's own name, phone (the login) and email on the staff screen. OWNER only by default.
+  'staff.self.update',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -96,6 +98,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'role.manage': 'ORG',
   'staff.assign.manager': 'ORG',
   'staff.assign.accountant': 'ORG',
+  'staff.self.update': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

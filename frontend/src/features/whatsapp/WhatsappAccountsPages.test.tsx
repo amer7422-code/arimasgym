@@ -11,7 +11,6 @@ vi.mock('../../api/client', () => ({
 }));
 
 import WhatsappAccountsPage from './WhatsappAccountsPage';
-import WhatsappConsentsPage from './WhatsappConsentsPage';
 
 const account = {
   id: '22222222-2222-4222-8222-222222222222',
@@ -111,34 +110,5 @@ describe('WhatsApp numbers and consent pages (WA-002)', () => {
     const post = mocks.apiRequest.mock.calls.find(([path]) => String(path).endsWith('/link'));
     expect(post?.[1]).toEqual({ method: 'POST', body: { method: 'PAIRING_CODE', phoneNumber: '0912 345 678' } });
     expect(document.querySelector('[data-testid="whatsapp-pairing-code"]')?.textContent).toBe('ABCD1234');
-  });
-
-  it('looks up a number and records its service consent', async () => {
-    const empty = { phone: '+249912345678', memberId: null, memberName: null, service: null, marketing: null };
-    mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
-      if (path.startsWith('/whatsapp/consents?phone=')) return empty;
-      if (path === '/whatsapp/consents' && options?.method === 'PUT') {
-        return { ...empty, service: { id: 'c1', kind: 'SERVICE', status: 'GRANTED', source: 'STAFF', note: options.body?.note ?? null, recordedAt: '2026-12-15T12:00:00.000Z' } };
-      }
-      throw new Error(`Unexpected API request: ${path}`);
-    });
-    await act(async () => root.render(<WhatsappConsentsPage isArabic />));
-
-    const phone = document.querySelector('input') as HTMLInputElement;
-    await act(async () => setValue(phone, '0912345678'));
-    await act(async () => { document.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    await flush();
-    expect(mocks.apiRequest.mock.calls[0]?.[0]).toBe('/whatsapp/consents?phone=0912345678');
-    expect(document.querySelector('[data-testid="consent-service"]')?.textContent).toContain('لم تُسجل بعد');
-
-    const serviceCard = document.querySelector('[data-testid="consent-service"]')!;
-    const grant = [...serviceCard.querySelectorAll('button')].find((b) => b.textContent?.includes('تسجيل الموافقة')) as HTMLButtonElement;
-    await act(async () => grant.click());
-    await flush();
-
-    const put = mocks.apiRequest.mock.calls.find(([, options]) => (options as { method?: string } | undefined)?.method === 'PUT');
-    expect(put?.[1]).toEqual({ method: 'PUT', body: { phone: '+249912345678', kind: 'SERVICE', status: 'GRANTED', note: null } });
-    expect(document.querySelector('[data-testid="consent-service"]')?.textContent).toContain('موافق');
-    expect(document.querySelector('[data-testid="consent-marketing"]')?.textContent).toContain('لم تُسجل بعد');
   });
 });

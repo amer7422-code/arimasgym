@@ -1464,6 +1464,11 @@ model WhatsappSettings {
   quietEndHour       Int              @default(8) @map("quiet_end_hour")
   minGapSeconds      Int              @default(20) @map("min_gap_seconds")
   maxGapSeconds      Int              @default(60) @map("max_gap_seconds")
+  // WA-005: timing of the scheduled automatic messages (local time in `timezone`).
+  expiryReminderDays Int              @default(3) @map("expiry_reminder_days")
+  winBackDays        Int              @default(7) @map("win_back_days")
+  inactiveDays       Int              @default(14) @map("inactive_days")
+  automationHour     Int              @default(10) @map("automation_hour")
   updatedById        String?          @map("updated_by_id") @db.Uuid
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1594,6 +1599,8 @@ model WhatsappMessage {
   // WA-004: the outbox event an automatic message came from; unique so a redelivered event queues nothing twice.
   outboxEventId     String?               @unique @map("outbox_event_id") @db.Uuid
   automationTrigger WhatsappAutomationTrigger? @map("automation_trigger")
+  // WA-005: one scheduled automatic message per target and occasion, e.g. SUBSCRIPTION_EXPIRING:<subscription>:<end date>.
+  automationKey     String?               @unique @map("automation_key") @db.VarChar(160)
   sentAt            DateTime?             @map("sent_at") @db.Timestamptz(6)
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -1609,6 +1616,11 @@ model WhatsappMessage {
 enum WhatsappAutomationTrigger {
   MEMBER_CREATED
   SUBSCRIPTION_SOLD
+  SUBSCRIPTION_EXPIRING
+  SUBSCRIPTION_EXPIRED
+  MEMBER_WIN_BACK
+  MEMBER_INACTIVE
+  MEMBER_BIRTHDAY
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened

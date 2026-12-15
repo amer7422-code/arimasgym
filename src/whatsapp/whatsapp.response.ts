@@ -61,6 +61,12 @@ export interface WhatsappSettingsResponse {
   quietEndHour: number;
   minGapSeconds: number;
   maxGapSeconds: number;
+  // WA-005: days before a subscription ends for the reminder, days after it ended for the come-back message,
+  // days without a visit for the absence message, and the local hour the scheduled messages are queued.
+  expiryReminderDays: number;
+  winBackDays: number;
+  inactiveDays: number;
+  automationHour: number;
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
@@ -172,8 +178,10 @@ export interface WhatsappReleaseResponse {
 
 export interface WhatsappAutomationResponse {
   trigger: WhatsappAutomationTrigger;
-  // The outbox event that starts it, and the template category it needs.
-  eventType: string;
+  // EVENT: started by an outbox event (eventType). SCHEDULE: checked daily at the automation hour (WA-005).
+  kind: 'EVENT' | 'SCHEDULE';
+  eventType: string | null;
+  // The template category it needs.
   category: WhatsappTemplateCategory;
   enabled: boolean;
   // Only events from this moment on send a message.
@@ -182,5 +190,8 @@ export interface WhatsappAutomationResponse {
   templateId: string | null;
   templateName: string | null;
   templateArchived: boolean;
+  // WA-005: messages of this automation sent in the last 30 days, and those waiting (queued or held) now.
+  sentLast30Days: number;
+  waiting: number;
   updatedAt: string | null;
 }

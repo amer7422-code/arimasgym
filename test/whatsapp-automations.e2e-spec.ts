@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
@@ -12,8 +13,9 @@ import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvide
 import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
 import { resetDatabase, staffWithToken } from './helpers';
 
-// WA-004 phase 4: automatic messages from outbox events, consumed inside the web service. The background passes
-// are stopped; the test runs each pass itself. CI never connects to WhatsApp.
+// WA-004 phase 4: automatic messages from outbox events, consumed inside the web service. WA-005: scheduled
+// automatic messages, and a registered member's number counts as consenting. The background passes are stopped;
+// the test runs each pass itself. CI never connects to WhatsApp.
 
 class FakeWebQr implements WhatsappChannelProvider {
   readonly kind = 'WEB_QR' as const;
@@ -95,11 +97,16 @@ describe('whatsapp automations on events (e2e)', () => {
   const createMember = async (fullName: string, phone: string) =>
     (await owner.post('/members', { fullName, phone, homeBranchId: branchId }).expect(201)).body.id as string;
 
-  it('lists both automations off, and checks the template before turning one on', async () => {
+  it('lists every automation off, and checks the template before turning one on', async () => {
     const listed = await owner.get('/whatsapp/automations').expect(200);
     expect(listed.body).toEqual([
-      expect.objectContaining({ trigger: 'MEMBER_CREATED', eventType: 'member.created', category: 'WELCOME', enabled: false, templateId: null, delayMinutes: 10 }),
-      expect.objectContaining({ trigger: 'SUBSCRIPTION_SOLD', eventType: 'membership.subscription.sold', category: 'PAYMENT_CONFIRMATION', enabled: false }),
+      expect.objectContaining({ trigger: 'MEMBER_CREATED', kind: 'EVENT', eventType: 'member.created', category: 'WELCOME', enabled: false, templateId: null, delayMinutes: 10, sentLast30Days: 0, waiting: 0 }),
+      expect.objectContaining({ trigger: 'SUBSCRIPTION_SOLD', kind: 'EVENT', eventType: 'membership.subscription.sold', category: 'PAYMENT_CONFIRMATION', enabled: false }),
+      expect.objectContaining({ trigger: 'SUBSCRIPTION_EXPIRING', kind: 'SCHEDULE', eventType: null, category: 'RENEWAL_REMINDER', enabled: false }),
+      expect.objectContaining({ trigger: 'SUBSCRIPTION_EXPIRED', kind: 'SCHEDULE', category: 'RENEWAL_REMINDER' }),
+      expect.objectContaining({ trigger: 'MEMBER_WIN_BACK', kind: 'SCHEDULE', category: 'INVITATION' }),
+      expect.objectContaining({ trigger: 'MEMBER_INACTIVE', kind: 'SCHEDULE', category: 'ATTENDANCE' }),
+      expect.objectContaining({ trigger: 'MEMBER_BIRTHDAY', kind: 'SCHEDULE', category: 'GENERAL' }),
     ]);
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true }).expect(422)).body.error).toBe('TEMPLATE_REQUIRED');
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true, templateId: paymentId }).expect(422)).body.error).toBe('TEMPLATE_CATEGORY_MISMATCH');
@@ -110,7 +117,7 @@ describe('whatsapp automations on events (e2e)', () => {
     expect(await automations.runOnce()).toBe(0);
   });
 
-  it('welcomes only members registered after it was turned on, once per event, and the queue checks consent when due', async () => {
+  it('welcomes only members registered after it was turned on, once per event, and a stop withdraws consent when due', async () => {
     const before = await createMember('عضو قديم', '+249912100001');
     const on = await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true, templateId: welcomeId, delayMinutes: 0 }).expect(200);
     expect(on.body).toMatchObject({ enabled: true, templateName: 'ترحيب' });
@@ -119,14 +126,14 @@ describe('whatsapp automations on events (e2e)', () => {
     const again = await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true }).expect(200);
     expect(again.body.enabledAt).toBe(on.body.enabledAt);
 
-    const noConsent = await createMember('سارة أحمد', '+249912100002');
+    const withdrawn = await createMember('سارة أحمد', '+249912100002');
     expect(await automations.runOnce()).toBe(2);
     const oldEvent = await prisma.outboxEvent.findFirstOrThrow({ where: { eventType: 'member.created', aggregateId: before } });
     expect(oldEvent.status).toBe('DELIVERED');
     expect(await prisma.whatsappMessage.count({ where: { toPhone: '+249912100001' } })).toBe(0);
 
     const queued = await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912100002' } });
-    const memberNo = (await prisma.member.findUniqueOrThrow({ where: { id: noConsent } })).memberNo;
+    const memberNo = (await prisma.member.findUniqueOrThrow({ where: { id: withdrawn } })).memberNo;
     expect(queued).toMatchObject({
       source: 'AUTOMATION',
       automationTrigger: 'MEMBER_CREATED',
@@ -138,16 +145,18 @@ describe('whatsapp automations on events (e2e)', () => {
     });
 
     // A redelivered event adds nothing.
-    const event = await prisma.outboxEvent.findFirstOrThrow({ where: { eventType: 'member.created', aggregateId: noConsent } });
+    const event = await prisma.outboxEvent.findFirstOrThrow({ where: { eventType: 'member.created', aggregateId: withdrawn } });
     await automations.handle('MEMBER_CREATED', { ...event, leaseToken: 'x', leaseExpiresAt: new Date() } as unknown as ClaimedOutboxEvent);
     expect(await prisma.whatsappMessage.count({ where: { toPhone: '+249912100002' } })).toBe(1);
 
-    // With a connected number: the member without consent is cancelled when due, the one with consent receives it.
+    // With a connected number: a member's number counts as consenting with nothing recorded, and the member who
+    // withdrew consent before the message was due is skipped.
     const accountId = (await owner.post('/whatsapp/accounts', { label: 'Auto', isAutoSend: true }).expect(201)).body.id as string;
     await owner.post(`/whatsapp/accounts/${accountId}/link`, { method: 'QR' }).expect(200);
     await fake.handlers?.onStatus({ accountId, status: 'CONNECTED', phoneNumber: '+249955555555' });
-    await owner.put('/whatsapp/consents', { phone: '+249912100003', kind: 'SERVICE', status: 'GRANTED' }).expect(200);
+    await owner.put('/whatsapp/consents', { phone: '+249912100002', kind: 'SERVICE', status: 'REVOKED' }).expect(200);
     await createMember('عمر', '+249912100003');
+    expect(await prisma.whatsappConsent.count({ where: { phone: '+249912100003' } })).toBe(0);
     expect(await automations.runOnce()).toBe(1);
     expect((await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912100003' } })).status).toBe('QUEUED');
 
@@ -159,7 +168,7 @@ describe('whatsapp automations on events (e2e)', () => {
     const outcomes = await prisma.whatsappMessage.findMany({ where: { source: 'AUTOMATION' }, select: { toPhone: true, status: true, reason: true } });
     expect(outcomes).toEqual(
       expect.arrayContaining([
-        { toPhone: '+249912100002', status: 'CANCELLED', reason: 'NO_CONSENT' },
+        { toPhone: '+249912100002', status: 'CANCELLED', reason: 'CONSENT_WITHDRAWN' },
         { toPhone: '+249912100003', status: 'SENT', reason: null },
       ]),
     );
@@ -173,5 +182,93 @@ describe('whatsapp automations on events (e2e)', () => {
 
     const audit = await prisma.auditLog.count({ where: { action: 'WHATSAPP_AUTOMATION_UPDATED' } });
     expect(audit).toBe(4);
+  });
+  it('queues scheduled messages once per occasion: before and after a subscription ends, come-back, absence and birthday', async () => {
+    const bad = await owner.put('/whatsapp/settings', { defaultCountryCode: '249', expiryReminderDays: 0 }).expect(400);
+    expect(bad.body).toBeDefined();
+    const settings = await owner
+      .put('/whatsapp/settings', { defaultCountryCode: '249', expiryReminderDays: 5, winBackDays: 7, inactiveDays: 14, automationHour: 10 })
+      .expect(200);
+    expect(settings.body).toMatchObject({ expiryReminderDays: 5, winBackDays: 7, inactiveDays: 14, automationHour: 10 });
+
+    const template = async (name: string, category: string, body: string) =>
+      (await owner.post('/whatsapp/templates', { name, category, body }).expect(201)).body.id as string;
+    const reminder = await template('قبل الانتهاء', 'RENEWAL_REMINDER', 'باقي {days} أيام على نهاية {package} يوم {end_date}');
+    const ended = await template('بعد الانتهاء', 'RENEWAL_REMINDER', 'انتهى اشتراكك في {package} يا {name}');
+    const comeBack = await template('العودة', 'INVITATION', 'نفتقدك يا {name}، جدد اشتراكك');
+    const absence = await template('الغياب', 'ATTENDANCE', 'لم نرك منذ مدة يا {name}');
+    const birthday = await template('الميلاد', 'GENERAL', 'كل عام وأنت بخير يا {name}');
+    for (const [trigger, templateId] of [
+      ['SUBSCRIPTION_EXPIRING', reminder],
+      ['SUBSCRIPTION_EXPIRED', ended],
+      ['MEMBER_WIN_BACK', comeBack],
+      ['MEMBER_INACTIVE', absence],
+      ['MEMBER_BIRTHDAY', birthday],
+    ] as const) {
+      await owner.put(`/whatsapp/automations/${trigger}`, { enabled: true, templateId }).expect(200);
+    }
+
+    const plan = await prisma.plan.create({ data: { name: 'شهري', durationDays: 30, price: new Prisma.Decimal(100) } });
+    const subscribe = (memberId: string, start: string, end: string) =>
+      prisma.subscription.create({
+        data: {
+          memberId,
+          planId: plan.id,
+          soldAtBranchId: branchId,
+          startDate: new Date(`${start}T00:00:00.000Z`),
+          endDate: new Date(`${end}T00:00:00.000Z`),
+          listPrice: new Prisma.Decimal(100),
+          price: new Prisma.Decimal(100),
+          currency: 'SDG',
+          access: 'HOME_BRANCH',
+          allowedBranchIds: [],
+          maxFreezeDays: 30,
+        },
+      });
+    const visit = (memberId: string, subscriptionId: string, at: string) =>
+      prisma.accessDecision.create({ data: { branchId, memberId, subscriptionId, method: 'MANUAL', result: 'ALLOWED', reason: 'OK', decidedAt: new Date(at) } });
+
+    // "Today" is 2027-03-10 in Khartoum.
+    const now = new Date('2027-03-10T09:00:00.000Z');
+    const expiring = await createMember('ليلى', '+249912200001');
+    const expiringSub = await subscribe(expiring, '2027-02-14', '2027-03-15');
+    const renewed = await createMember('مجدي', '+249912200002');
+    await subscribe(renewed, '2027-02-14', '2027-03-15');
+    await subscribe(renewed, '2027-03-16', '2027-04-14');
+    const expired = await createMember('هالة', '+249912200003');
+    await subscribe(expired, '2027-02-08', '2027-03-09');
+    const lapsed = await createMember('ياسر', '+249912200004');
+    await subscribe(lapsed, '2027-02-01', '2027-03-02');
+    const absent = await createMember('نادر', '+249912200005');
+    const absentSub = await subscribe(absent, '2027-02-01', '2027-04-30');
+    await visit(absent, absentSub.id, '2027-02-24T10:00:00.000Z');
+    const back = await createMember('رنا', '+249912200006');
+    const backSub = await subscribe(back, '2027-02-01', '2027-04-30');
+    await visit(back, backSub.id, '2027-02-24T10:00:00.000Z');
+    await visit(back, backSub.id, '2027-03-05T10:00:00.000Z');
+    const born = await createMember('سلمى', '+249912200007');
+    await prisma.member.update({ where: { id: born }, data: { birthDate: new Date('1995-03-10T00:00:00.000Z') } });
+
+    expect(await automations.runScheduled(now)).toBe(5);
+    // A second pass the same day adds nothing.
+    expect(await automations.runScheduled(new Date(now.getTime() + 15 * 60_000))).toBe(0);
+
+    const scheduledMessages = await prisma.whatsappMessage.findMany({
+      where: { automationKey: { not: null } },
+      select: { toPhone: true, automationTrigger: true, automationKey: true, consentKind: true, body: true },
+      orderBy: { toPhone: 'asc' },
+    });
+    expect(scheduledMessages).toEqual([
+      { toPhone: '+249912200001', automationTrigger: 'SUBSCRIPTION_EXPIRING', automationKey: `SUBSCRIPTION_EXPIRING:${expiringSub.id}:2027-03-15`, consentKind: 'SERVICE', body: 'باقي 5 أيام على نهاية شهري يوم 2027-03-15' },
+      { toPhone: '+249912200003', automationTrigger: 'SUBSCRIPTION_EXPIRED', automationKey: expect.any(String), consentKind: 'SERVICE', body: 'انتهى اشتراكك في شهري يا هالة' },
+      { toPhone: '+249912200004', automationTrigger: 'MEMBER_WIN_BACK', automationKey: expect.any(String), consentKind: 'MARKETING', body: 'نفتقدك يا ياسر، جدد اشتراكك' },
+      { toPhone: '+249912200005', automationTrigger: 'MEMBER_INACTIVE', automationKey: `MEMBER_INACTIVE:${absent}:2027-02-24`, consentKind: 'SERVICE', body: 'لم نرك منذ مدة يا نادر' },
+      { toPhone: '+249912200007', automationTrigger: 'MEMBER_BIRTHDAY', automationKey: `MEMBER_BIRTHDAY:${born}:2027`, consentKind: 'SERVICE', body: 'كل عام وأنت بخير يا سلمى' },
+    ]);
+
+    const listed = await owner.get('/whatsapp/automations').expect(200);
+    const byTrigger = new Map((listed.body as { trigger: string; sentLast30Days: number; waiting: number }[]).map((item) => [item.trigger, item]));
+    expect(byTrigger.get('MEMBER_CREATED')?.sentLast30Days).toBe(1);
+    expect(byTrigger.get('MEMBER_BIRTHDAY')?.waiting).toBe(1);
   });
 });

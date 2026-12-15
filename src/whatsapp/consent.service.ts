@@ -7,9 +7,12 @@ import { toE164 } from './phone';
 import type { SetWhatsappConsentDto, WhatsappConsentQueryDto } from './whatsapp.dto';
 import type { WhatsappConsentEntryResponse, WhatsappConsentResponse } from './whatsapp.response';
 
-// WA-002: service and marketing consent per phone number, kept apart (NOT-001). Having a number or a
-// membership is not consent. Staff record it; a stop keyword from the contact withdraws both. Every change
-// is in the audit log; the table keeps the current state.
+// WA-002: service and marketing consent per phone number, kept apart (NOT-001). A stop keyword from the
+// contact withdraws both. Every change is in the audit log; the table keeps the current state.
+//
+// WA-005: the owner decided on 2026-12-15 that registering at the club is consent: a member's own phone number
+// counts as GRANTED for both kinds unless a row for it says otherwise. A stop keyword still writes REVOKED rows,
+// and those win. Numbers that are not a member's (leads, others) still need a GRANTED row.
 
 // PrismaService or a transaction client.
 type Db = Prisma.TransactionClient;
@@ -109,7 +112,9 @@ export class WhatsappConsentService {
 
   async hasConsent(phone: string, kind: WhatsappConsentKind, db: Db = this.prisma): Promise<{ granted: boolean; consentId: string | null }> {
     const row = await db.whatsappConsent.findUnique({ where: { phone_kind: { phone, kind } }, select: { id: true, status: true } });
-    return { granted: row?.status === WhatsappConsentStatus.GRANTED, consentId: row?.id ?? null };
+    if (row) return { granted: row.status === WhatsappConsentStatus.GRANTED, consentId: row.id };
+    const member = await db.member.findUnique({ where: { phone }, select: { id: true } });
+    return { granted: member !== null, consentId: null };
   }
 
   private async resolveTarget(

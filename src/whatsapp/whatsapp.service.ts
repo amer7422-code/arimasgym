@@ -8,7 +8,7 @@ import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_TEMPLATES } from './default-templates';
 import { CATEGORY_SOURCES, PLACEHOLDERS, placeholderAllowed, templateProblems } from './placeholders';
-import { DEFAULT_SEND_RULES } from './send-rules';
+import { AUTOMATION_TIMING_DEFAULTS, DEFAULT_SEND_RULES } from './send-rules';
 import { DEFAULT_STOP_KEYWORDS } from './stop-words';
 import type { CreateWhatsappTemplateDto, TemplateListQueryDto, UpdateWhatsappSettingsDto, UpdateWhatsappTemplateDto } from './whatsapp.dto';
 import type {
@@ -272,6 +272,10 @@ export class WhatsappService {
         quietEndHour: dto.quietEndHour ?? before?.quietEndHour ?? DEFAULT_SEND_RULES.quietEndHour,
         minGapSeconds,
         maxGapSeconds,
+        expiryReminderDays: dto.expiryReminderDays ?? before?.expiryReminderDays ?? AUTOMATION_TIMING_DEFAULTS.expiryReminderDays,
+        winBackDays: dto.winBackDays ?? before?.winBackDays ?? AUTOMATION_TIMING_DEFAULTS.winBackDays,
+        inactiveDays: dto.inactiveDays ?? before?.inactiveDays ?? AUTOMATION_TIMING_DEFAULTS.inactiveDays,
+        automationHour: dto.automationHour ?? before?.automationHour ?? AUTOMATION_TIMING_DEFAULTS.automationHour,
         updatedById: staff.userId,
       };
       const row = await tx.whatsappSettings.upsert({ where: { id: SETTINGS_ID }, create: { id: SETTINGS_ID, ...data }, update: data });
@@ -286,6 +290,10 @@ export class WhatsappService {
           'quietEndHour',
           'minGapSeconds',
           'maxGapSeconds',
+          'expiryReminderDays',
+          'winBackDays',
+          'inactiveDays',
+          'automationHour',
         ] as const
       ).filter((field) => (before?.[field] ?? null) !== row[field]);
       if ((before?.stopKeywords ?? DEFAULT_STOP_KEYWORDS).join('|') !== row.stopKeywords.join('|')) changed.push('stopKeywords');
@@ -309,6 +317,10 @@ export class WhatsappService {
       quietEndHour: row?.quietEndHour ?? DEFAULT_SEND_RULES.quietEndHour,
       minGapSeconds: row?.minGapSeconds ?? DEFAULT_SEND_RULES.minGapSeconds,
       maxGapSeconds: row?.maxGapSeconds ?? DEFAULT_SEND_RULES.maxGapSeconds,
+      expiryReminderDays: row?.expiryReminderDays ?? AUTOMATION_TIMING_DEFAULTS.expiryReminderDays,
+      winBackDays: row?.winBackDays ?? AUTOMATION_TIMING_DEFAULTS.winBackDays,
+      inactiveDays: row?.inactiveDays ?? AUTOMATION_TIMING_DEFAULTS.inactiveDays,
+      automationHour: row?.automationHour ?? AUTOMATION_TIMING_DEFAULTS.automationHour,
       accessTokenConfigured,
       status: identified && accessTokenConfigured ? 'CONFIGURED_NOT_CONNECTED' : 'NOT_CONFIGURED',
       sendingAvailable: false,

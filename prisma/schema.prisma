@@ -223,6 +223,7 @@ model Branch {
   posHeldOrders                      PosHeldOrder[]
   enrollmentDrafts                   MemberEnrollmentDraft[]
   memberFollowUps                    MemberFollowUp[]
+  whatsappAccounts                   WhatsappAccount[]
 
   @@map("branches")
 }
@@ -1554,6 +1555,9 @@ model WhatsappAccount {
   phoneNumber          String?               @map("phone_number") @db.VarChar(16)
   status               WhatsappAccountStatus @default(NOT_LINKED)
   isAutoSend           Boolean               @default(false) @map("is_auto_send")
+  // WA-008: a branch's own number. A branch's automatic messages go out from it while it is connected; the
+  // auto-send number covers everything else.
+  branchId             String?               @map("branch_id") @db.Uuid
   dailyLimit           Int                   @default(30) @map("daily_limit")
   lastConnectedAt      DateTime?             @map("last_connected_at") @db.Timestamptz(6)
   lastDisconnectReason String?               @map("last_disconnect_reason") @db.VarChar(40)
@@ -1566,10 +1570,12 @@ model WhatsappAccount {
   createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  branch         Branch?                @relation(fields: [branchId], references: [id], onDelete: SetNull)
   sessionEntries WhatsappSessionEntry[]
   messages       WhatsappMessage[]
 
   @@index([archivedAt, status])
+  @@index([branchId])
   @@map("whatsapp_accounts")
 }
 

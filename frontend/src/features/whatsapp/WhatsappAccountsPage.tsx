@@ -4,7 +4,9 @@ import { ApiError, apiRequest } from '../../api/client';
 import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ACCOUNT_STATUS_LABELS, type WhatsappAccount, type WhatsappAccountList, type WhatsappLinkState } from './whatsappTypes';
 
-type Props = { isArabic: boolean };
+// WA-008: the branches a number can be assigned to (from the signed-in session).
+type BranchOption = { id: string; name: string };
+type Props = { isArabic: boolean; branches?: BranchOption[] };
 
 type Linking = { accountId: string; method: 'QR' | 'PAIRING_CODE'; state: WhatsappLinkState | null; phone: string; error: string | null; busy: boolean };
 type TestForm = { accountId: string; to: string; text: string; result: string | null; error: string | null; busy: boolean };
@@ -19,7 +21,7 @@ function messageFor(error: unknown, fallback: string): string {
 
 // WA-002: WhatsApp numbers linked by QR scan or pairing code (the unofficial WhatsApp Web method the owner chose),
 // with the official Cloud API kept as a slot for later. Linking works only when the server switches it on.
-export default function WhatsappAccountsPage({ isArabic }: Props) {
+export default function WhatsappAccountsPage({ isArabic, branches = [] }: Props) {
   const [list, setList] = useState<WhatsappAccountList | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -27,6 +29,7 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
   const [label, setLabel] = useState('');
   const [dailyLimit, setDailyLimit] = useState('30');
   const [isAutoSend, setIsAutoSend] = useState(false);
+  const [branchId, setBranchId] = useState('');
   const [adding, setAdding] = useState(false);
   const [linking, setLinking] = useState<Linking | null>(null);
   const [test, setTest] = useState<TestForm | null>(null);
@@ -56,6 +59,11 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
     limit: isArabic ? 'الحد اليومي للرسائل' : 'Daily message limit',
     autoSend: isArabic ? 'يرسل الرسائل التلقائية' : 'Sends automatic messages',
     autoTag: isArabic ? 'الإرسال التلقائي' : 'Automatic sender',
+    branch: isArabic ? 'رقم فرع' : 'Branch number',
+    noBranch: isArabic ? 'بدون فرع' : 'No branch',
+    branchHelp: isArabic
+      ? 'رقم الفرع يرسل رسائل أعضاء فرعه التلقائية ما دام متصلاً، والرقم التلقائي يرسل الباقي.'
+      : "A branch number sends its branch members' automatic messages while connected; the automatic sender covers the rest.",
     empty: isArabic ? 'لا توجد أرقام بعد.' : 'No numbers yet.',
     linkQr: isArabic ? 'ربط بـ QR' : 'Link by QR',
     linkCode: isArabic ? 'ربط برمز' : 'Link by code',
@@ -125,10 +133,11 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
     try {
       await apiRequest<WhatsappAccount>('/whatsapp/accounts', {
         method: 'POST',
-        body: { label: label.trim(), dailyLimit: Number(dailyLimit), isAutoSend },
+        body: { label: label.trim(), dailyLimit: Number(dailyLimit), isAutoSend, branchId: branchId || null },
       });
       setLabel('');
       setIsAutoSend(false);
+      setBranchId('');
       await load();
     } catch (error) {
       setActionError(messageFor(error, t.failed));
@@ -152,6 +161,16 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
       await load();
     } catch (error) {
       setLinking({ accountId, method, state: null, phone, error: messageFor(error, t.failed), busy: false });
+    }
+  }
+
+  async function changeBranch(account: WhatsappAccount, next: string) {
+    setActionError(null);
+    try {
+      await apiRequest<WhatsappAccount>(`/whatsapp/accounts/${account.id}`, { method: 'PATCH', body: { branchId: next || null } });
+      await load();
+    } catch (error) {
+      setActionError(messageFor(error, t.failed));
     }
   }
 
@@ -225,10 +244,20 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
           <input checked={isAutoSend} onChange={(e) => setIsAutoSend(e.target.checked)} type="checkbox" />
           {t.autoSend}
         </label>
+        {branches.length > 0 && (
+          <label className="block w-48 space-y-2 text-sm font-semibold text-slate-700">
+            <span>{t.branch}</span>
+            <select className="form-control" data-testid="whatsapp-new-account-branch" onChange={(e) => setBranchId(e.target.value)} value={branchId}>
+              <option value="">{t.noBranch}</option>
+              {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+            </select>
+          </label>
+        )}
         <button className="primary-button disabled:opacity-50" disabled={adding || label.trim() === ''} type="submit">
           {adding && <LoaderCircle aria-hidden="true" className="me-1 inline h-4 w-4 animate-spin" />}{t.add}
         </button>
       </form>
+      {branches.length > 0 && <p className="-mt-3 px-1 text-xs text-slate-500">{t.branchHelp}</p>}
 
       {actionError && <InlineAlert message={actionError} />}
 
@@ -250,6 +279,18 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
                   <span className={`rounded-full px-3 py-1 text-xs font-bold ${status.tone}`}>{isArabic ? status.ar : status.en}</span>
                   {account.isAutoSend && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">{t.autoTag}</span>}
                   <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}</span>
+                  {branches.length > 0 && (
+                    <select
+                      aria-label={t.branch}
+                      className="form-control w-auto py-1 text-xs"
+                      data-testid="whatsapp-account-branch"
+                      onChange={(e) => void changeBranch(account, e.target.value)}
+                      value={account.branchId ?? ''}
+                    >
+                      <option value="">{t.noBranch}</option>
+                      {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
+                    </select>
+                  )}
                   <div className="ms-auto flex flex-wrap gap-2">
                     {account.status !== 'CONNECTED' && (
                       <>

@@ -214,7 +214,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
-    'pos.sell', 'pos.discount', 'pos.cancel', 'order.read',
+    'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
   ],
   RECEPTIONIST: [
     'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',

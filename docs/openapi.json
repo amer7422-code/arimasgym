@@ -20113,6 +20113,228 @@
         ],
         "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
       }
+    },
+    "/whatsapp/daily-summary": {
+      "get": {
+        "operationId": "get_whatsapp_daily_summary",
+        "summary": "Read the club's daily summary settings, who can receive it and a preview of yesterday",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read the club's daily summary settings, who can receive it and a preview of yesterday",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappDailySummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
+      },
+      "put": {
+        "operationId": "put_whatsapp_daily_summary",
+        "summary": "Turn the club's daily summary on or off, set its hour and choose who receives it",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappDailySummaryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Turn the club's daily summary on or off, set its hour and choose who receives it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappDailySummaryResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No template (TEMPLATE_REQUIRED), a missing or archived one (TEMPLATE_NOT_FOUND), or one of another category (TEMPLATE_CATEGORY_MISMATCH)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
+      }
     }
   },
   "components": {
@@ -29497,7 +29719,8 @@
             "enum": [
               "MANUAL",
               "TEST",
-              "AUTOMATION"
+              "AUTOMATION",
+              "SUMMARY"
             ]
           },
           "templateId": {
@@ -29869,6 +30092,117 @@
               "null"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "UpdateWhatsappDailySummaryDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "hour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Local hour (WhatsApp settings time zone) from which the summary of the day before is sent"
+          },
+          "userIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Staff members who receive it; replaces the list. 422 RECIPIENT_NOT_STAFF for anyone who is not active staff"
+          }
+        }
+      },
+      "WhatsappDailySummaryRecipient": {
+        "type": "object",
+        "required": [
+          "userId",
+          "fullName",
+          "roles",
+          "branchNames",
+          "allBranches",
+          "phoneEnding",
+          "selected"
+        ],
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "branchNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "allBranches": {
+            "type": "boolean"
+          },
+          "phoneEnding": {
+            "type": "string",
+            "description": "Last four digits of the phone"
+          },
+          "selected": {
+            "type": "boolean"
+          }
+        }
+      },
+      "WhatsappDailySummaryResponse": {
+        "type": "object",
+        "required": [
+          "enabled",
+          "hour",
+          "timezone",
+          "day",
+          "preview",
+          "recipients",
+          "sentLast30Days",
+          "waiting"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "hour": {
+            "type": "integer"
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The day the preview covers (yesterday in timezone)"
+          },
+          "preview": {
+            "type": "string"
+          },
+          "recipients": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsappDailySummaryRecipient"
+            }
+          },
+          "sentLast30Days": {
+            "type": "integer"
+          },
+          "waiting": {
+            "type": "integer"
           }
         }
       }

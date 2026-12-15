@@ -36,6 +36,11 @@ const template = {
   updatedAt: '2026-12-15T12:00:00.000Z',
 };
 
+const dailySummary = {
+  enabled: false, hour: 9, timezone: 'Africa/Khartoum', day: '2026-12-14', preview: 'ملخص ARIMAS GYM ليوم 2026-12-14',
+  recipients: [], sentLast30Days: 0, waiting: 0,
+};
+
 function setValue(element: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
   const prototype = element instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
@@ -98,6 +103,7 @@ describe('WhatsApp pages (WA-001)', () => {
       if (path === '/whatsapp/settings' && options?.method === 'PUT') return { ...settings, ...options.body, updatedAt: '2026-12-15T12:00:00.000Z' };
       if (path === '/whatsapp/settings') return settings;
       if (path === '/whatsapp/automations') return [];
+      if (path === '/whatsapp/daily-summary') return dailySummary;
       if (path === '/whatsapp/templates') return { items: [], total: 0 };
       throw new Error(`Unexpected API request: ${path}`);
     });
@@ -112,6 +118,7 @@ describe('WhatsApp pages (WA-001)', () => {
     expect(document.querySelector('[data-testid="whatsapp-auto-send"]')).toBeNull();
     expect(document.querySelector('[data-testid="whatsapp-hub"] a')).toBeNull();
     expect(document.querySelector('[data-testid="whatsapp-automations-section"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="whatsapp-daily-summary"]')).not.toBeNull();
     const country = document.querySelector('select[name="defaultCountryCode"]') as HTMLSelectElement;
     expect(country.value).toBe('249');
 
@@ -159,6 +166,7 @@ describe('WhatsApp pages (WA-001)', () => {
         return list().items.find((account) => account.id === id);
       }
       if (path === '/whatsapp/automations') return [];
+      if (path === '/whatsapp/daily-summary') return dailySummary;
       if (path === '/whatsapp/templates') return { items: [], total: 0 };
       throw new Error(`Unexpected API request: ${path}`);
     });

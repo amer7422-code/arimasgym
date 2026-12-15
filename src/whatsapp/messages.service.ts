@@ -198,6 +198,29 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     return result.count === 1;
   }
 
+  // WA-007: the club's daily summary to a staff member the owner chose. Keyed per person and day, so a repeated
+  // pass queues nothing twice. Sent through the same queue, quiet hours, gaps and daily limit as any message.
+  async enqueueSummary(input: { automationKey: string; toPhone: string; body: string; notBefore: Date }): Promise<boolean> {
+    const place = placement(await this.autoSendAccount());
+    const result = await this.prisma.whatsappMessage.createMany({
+      data: [
+        {
+          accountId: place.accountId,
+          toPhone: input.toPhone,
+          consentKind: WhatsappConsentKind.SERVICE,
+          source: WhatsappMessageSource.SUMMARY,
+          body: input.body.slice(0, 4096),
+          status: place.status,
+          reason: place.reason,
+          notBefore: input.notBefore,
+          automationKey: input.automationKey,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return result.count === 1;
+  }
+
   async list(query: WhatsappMessageListQueryDto): Promise<WhatsappMessageListResponse> {
     const [grouped, rows] = await Promise.all([
       this.prisma.whatsappMessage.groupBy({ by: ['status'], _count: { _all: true } }),
@@ -326,7 +349,10 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     const message = await this.prisma.whatsappMessage.findUniqueOrThrow({ where: { id: messageId } });
     const released = { claimedBy: null, claimedUntil: null };
     const consent = await this.consent.hasConsent(message.toPhone, message.consentKind);
-    if (!consent.granted) {
+    // WA-007: a daily summary goes to staff the owner chose; it needs no recorded consent, but a stop word sent
+    // from that number (a REVOKED row) still stops it.
+    const summaryAllowed = message.source === WhatsappMessageSource.SUMMARY && !consent.consentId;
+    if (!consent.granted && !summaryAllowed) {
       await this.prisma.whatsappMessage.update({
         where: { id: messageId },
         data: { ...released, status: WhatsappMessageStatus.CANCELLED, reason: consent.consentId ? 'CONSENT_WITHDRAWN' : 'NO_CONSENT' },

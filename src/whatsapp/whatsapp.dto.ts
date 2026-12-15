@@ -397,3 +397,24 @@ export class UpdateWhatsappAutomationDto {
   @IsBoolean()
   attachMemberCode?: boolean;
 }
+
+// WA-007: the club's daily summary on WhatsApp.
+export class UpdateWhatsappDailySummaryDto {
+  @IsOptional()
+  @IsBoolean()
+  enabled?: boolean;
+
+  // Local hour (WhatsApp settings time zone) from which the summary of the day before is sent.
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  hour?: number;
+
+  // The staff members who receive it; replaces the whole list.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsUUID('all', { each: true })
+  userIds?: string[];
+}

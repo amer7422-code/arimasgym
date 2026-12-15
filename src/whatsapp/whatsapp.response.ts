@@ -198,3 +198,30 @@ export interface WhatsappAutomationResponse {
   waiting: number;
   updatedAt: string | null;
 }
+
+// WA-007: a staff member who can receive the daily summary.
+export interface WhatsappDailySummaryRecipient {
+  userId: string;
+  fullName: string;
+  // Role names (custom role name where one is set).
+  roles: string[];
+  // Branches they are assigned to; empty with allBranches true for an organization-wide assignment.
+  branchNames: string[];
+  allBranches: boolean;
+  // Last four digits of their phone, to tell people apart without showing the whole number.
+  phoneEnding: string;
+  selected: boolean;
+}
+
+export interface WhatsappDailySummaryResponse {
+  enabled: boolean;
+  hour: number;
+  timezone: string;
+  // The day the preview covers (yesterday, YYYY-MM-DD in timezone).
+  day: string;
+  // The text for that day across every active branch.
+  preview: string;
+  recipients: WhatsappDailySummaryRecipient[];
+  sentLast30Days: number;
+  waiting: number;
+}

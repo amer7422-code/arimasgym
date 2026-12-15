@@ -1469,6 +1469,10 @@ model WhatsappSettings {
   winBackDays        Int              @default(7) @map("win_back_days")
   inactiveDays       Int              @default(14) @map("inactive_days")
   automationHour     Int              @default(10) @map("automation_hour")
+  // WA-007: the club's daily summary on WhatsApp, about the day before, to the staff chosen here.
+  dailySummaryEnabled Boolean         @default(false) @map("daily_summary_enabled")
+  dailySummaryHour   Int              @default(9) @map("daily_summary_hour")
+  dailySummaryUserIds String[]        @default([]) @map("daily_summary_user_ids") @db.Uuid
   updatedById        String?          @map("updated_by_id") @db.Uuid
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1576,6 +1580,7 @@ enum WhatsappMessageSource {
   MANUAL
   TEST
   AUTOMATION
+  SUMMARY
 }
 
 // WA-003: every outgoing WhatsApp message and where it stands. Sent one at a time per number, with random gaps,

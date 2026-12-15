@@ -681,10 +681,12 @@ function DashboardShell() {
                   aria-controls={`navigation-group-${group.id}`}
                   aria-expanded={expandedNavigationGroups[group.id]}
                   className={`sidebar-group-heading sidebar-group-toggle ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
+                  data-group={group.id}
                   onClick={() => setExpandedNavigationGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
                   title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
+                  <span className="sidebar-group-dot" aria-hidden="true" />
                   <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{group.label}</span>
                   <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />

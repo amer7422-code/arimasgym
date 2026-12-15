@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   Activity,
   FolderTree,
@@ -10,7 +10,6 @@ import {
   Pin,
   PlusCircle,
   PinOff,
-  Palette,
   FileText,
   FileUp,
   ArrowLeft,
@@ -46,7 +45,7 @@ import InvoicesPage from './features/invoices/InvoicesPage';
 import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
-import AdministrationPage from './features/administration/AdministrationPage';
+import SettingsPage, { type SettingsLink } from './features/settings/SettingsPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import RolesPage from './features/roles/RolesPage';
@@ -61,9 +60,8 @@ const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAcco
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
-import AccentModeSelector from './shared/AccentModeSelector';
 import StaffMenu from './shared/StaffMenu';
-import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
+import { generateClubPalette, paletteCssVariables, persistClubIdentity, readClubIdentity, type ClubIdentity } from './shared/clubIdentity';
 import {
   persistSidebarSide,
   persistSidebarTheme,
@@ -175,15 +173,18 @@ function FullPageStatus({ label }: { label: string }) {
   );
 }
 
-function Brand({ compactDesktop = false, inverse = false }: { compactDesktop?: boolean; inverse?: boolean }) {
+function Brand({ compactDesktop = false, inverse = false, club = null }: { compactDesktop?: boolean; inverse?: boolean; club?: ClubIdentity | null }) {
   // inverse: the same ARIMAS GYM mark and name, drawn for the dark sidebar.
+  // club: with the club identity style on, the club's logo and name take the place of ARIMAS GYM.
   return (
     <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-3 lg:gap-1' : 'gap-3'}`}>
-      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white ${inverse ? 'bg-white/10 ring-1 ring-white/15' : 'bg-slate-900'} ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
-        <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />
+      <div className={`grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl text-white ${club?.logo ? 'bg-white ring-1 ring-slate-200' : club ? 'club-brand-mark' : inverse ? 'bg-white/10 ring-1 ring-white/15' : 'bg-slate-900'} ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
+        {club?.logo
+          ? <img alt="" className="h-full w-full object-contain" src={club.logo} />
+          : <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />}
       </div>
       <div className={`min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ${compactDesktop ? 'lg:max-w-0 lg:opacity-0' : 'lg:max-w-32 lg:opacity-100'}`}>
-        <p className={`truncate text-sm font-extrabold tracking-[0.12em] ${inverse ? 'text-white' : 'text-slate-950'}`}>ARIMAS GYM</p>
+        <p className={`truncate text-sm font-extrabold ${club?.name ? '' : 'tracking-[0.12em]'} ${inverse ? 'text-white' : 'text-slate-950'}`}>{club?.name || 'ARIMAS GYM'}</p>
         <p className={`mt-0.5 text-xs ${inverse ? 'text-slate-400' : 'text-slate-500'}`}>نظام إدارة النادي</p>
       </div>
     </div>
@@ -352,7 +353,12 @@ function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
   const [accentMode, setAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // The club identity (name, logo, two colours) is kept on this device; the club style needs one.
+  const [clubIdentity, setClubIdentity] = useState<ClubIdentity | null>(() => readClubIdentity(localStorage));
+  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
+  const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
+    ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
+    : undefined;
   const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
   const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -384,7 +390,9 @@ function DashboardShell() {
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenImport = auth.hasPermission('import.run');
-  const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('staff.manage');
+  // Settings open for every staff member but the kiosk device: the look of the app is theirs to choose,
+  // and the admin parts inside check their own permissions.
+  const canOpenAdministration = !(auth.user && auth.user.roles.length > 0 && auth.user.roles.every((role) => role === 'KIOSK'));
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
   const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
@@ -595,7 +603,15 @@ function DashboardShell() {
   function changeAccentMode(mode: AccentMode) {
     setAccentMode(mode);
     persistAccentMode(auth.user?.id, mode, localStorage);
-    setAppearanceOpen(false);
+  }
+
+  function changeClubIdentity(identity: ClubIdentity | null) {
+    setClubIdentity(identity);
+    persistClubIdentity(identity, localStorage);
+  }
+
+  function openSettingsLink(link: SettingsLink) {
+    navigate(link);
   }
 
   // The sidebar colour and side stay open in the menu, so both can be tried in one visit.
@@ -648,7 +664,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
@@ -679,7 +695,7 @@ function DashboardShell() {
         }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-1 overflow-hidden">
-          <Brand compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
+          <Brand club={effectiveAccentMode === 'club' ? clubIdentity : null} compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} aria-pressed={sidebarPinned} className={`icon-button hidden lg:inline-flex ${sidebarCollapsed ? 'lg:h-8 lg:w-8 lg:p-1' : ''}`} onClick={toggleSidebarPin} title={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} type="button">
               {sidebarPinned ? <PinOff className="h-5 w-5" aria-hidden="true" /> : <Pin className="h-5 w-5" aria-hidden="true" />}
@@ -761,15 +777,6 @@ function DashboardShell() {
               </label>
             )}
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
-            <div className="relative">
-              <button aria-label={isArabic ? 'إعدادات مظهر الألوان' : 'Color appearance settings'} aria-expanded={appearanceOpen} className="icon-button" onClick={() => setAppearanceOpen((open) => !open)} title={isArabic ? 'مظهر الألوان' : 'Color appearance'} type="button"><Palette className="h-5 w-5" aria-hidden="true" /></button>
-              {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 max-h-[80vh] w-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
-                <p className="px-2 pb-2 text-xs font-bold text-slate-500">{isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'}</p>
-                <AccentModeSelector isArabic={isArabic} mode={accentMode} onChange={changeAccentMode} />
-                <div className="my-3 h-px bg-slate-200" aria-hidden="true" />
-                <SidebarAppearanceSelector isArabic={isArabic} onSideChange={changeSidebarSide} onThemeChange={changeSidebarTheme} side={sidebarSide} theme={sidebarTheme} />
-              </div>}
-            </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
             {/* Phones have no sidebar on screen; this opens it. Sign out is in the staff menu. */}
             <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
@@ -822,7 +829,31 @@ function DashboardShell() {
           ) : showingRoles ? (
             <RolesPage isArabic={isArabic} />
           ) : showingAdministration ? (
-            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+            <SettingsPage
+              key={auth.branchId ?? 'no-branch'}
+              access={{
+                branches: auth.hasPermission('branch.manage'),
+                staff: auth.hasPermission('staff.manage'),
+                dashboard: auth.isOwner && auth.hasPermission('staff.manage'),
+                roles: canOpenRoles,
+                policies: canOpenPolicies,
+                plans: canOpenPlans,
+                whatsappSettings: canOpenWhatsappSettings,
+                whatsappTemplates: canOpenWhatsappTemplates,
+              }}
+              branding={{
+                accentMode: effectiveAccentMode,
+                onAccentModeChange: changeAccentMode,
+                sidebarTheme,
+                sidebarSide,
+                onSidebarThemeChange: changeSidebarTheme,
+                onSidebarSideChange: changeSidebarSide,
+                clubIdentity,
+                onClubIdentityChange: changeClubIdentity,
+              }}
+              isArabic={isArabic}
+              onNavigate={openSettingsLink}
+            />
           ) : (
             <DashboardPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onNavigate={navigate} />
           )}

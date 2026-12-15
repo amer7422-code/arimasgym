@@ -1,3 +1,4 @@
+import { PanelLeft, PanelRight } from 'lucide-react';
 import type { SidebarSide, SidebarTheme } from './sidebarPreference';
 
 type SidebarAppearanceSelectorProps = {
@@ -15,8 +16,23 @@ const THEME_SWATCHES: Record<SidebarTheme, string> = {
   glass: 'linear-gradient(135deg, rgba(255,255,255,0.95), rgba(203,213,225,0.55))',
 };
 
-function optionClass(selected: boolean): string {
-  return `flex w-full items-center gap-2 rounded-xl px-3 py-2 text-start text-sm transition hover:bg-slate-50 ${selected ? 'bg-slate-100 font-bold text-slate-900' : 'text-slate-600'}`;
+function tileClass(selected: boolean): string {
+  return `flex min-w-0 flex-col items-center gap-2 rounded-2xl border p-3 text-center text-xs transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 ${selected ? 'border-slate-900 bg-slate-50 font-bold text-slate-900 shadow-sm' : 'border-slate-200 text-slate-600'}`;
+}
+
+/** A small picture of a sidebar in that colour: a panel with menu lines and the current page. */
+function SidebarSwatch({ theme }: { theme: SidebarTheme }) {
+  const darkInk = theme === 'dark' || theme === 'navy';
+  const line = darkInk ? 'bg-white/35' : 'bg-slate-300';
+  const active = darkInk ? 'bg-white' : 'bg-slate-900';
+  return (
+    <span aria-hidden="true" className="flex h-12 w-9 flex-col gap-1 rounded-lg p-1.5 ring-1 ring-slate-300" style={{ background: THEME_SWATCHES[theme] }}>
+      <span className={`h-1 w-4 rounded-full ${line}`} />
+      <span className={`h-1.5 w-full rounded ${active}`} />
+      <span className={`h-1 w-5 rounded-full ${line}`} />
+      <span className={`h-1 w-4 rounded-full ${line}`} />
+    </span>
+  );
 }
 
 export default function SidebarAppearanceSelector({ isArabic, theme, side, onThemeChange, onSideChange }: SidebarAppearanceSelectorProps) {
@@ -27,25 +43,35 @@ export default function SidebarAppearanceSelector({ isArabic, theme, side, onThe
   const sideLabels: Record<SidebarSide, string> = isArabic
     ? { start: 'على اليمين', end: 'على اليسار' }
     : { start: 'On the left', end: 'On the right' };
+  // The icon shows the panel on the side it will sit on screen.
+  const sideIcon = (option: SidebarSide) => ((option === 'start') === isArabic ? PanelRight : PanelLeft);
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-1" role="group" aria-label={isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}>
-        <p className="px-2 text-xs font-bold text-slate-500">{isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}</p>
-        {(['dark', 'navy', 'light', 'glass'] as const).map((option) => (
-          <button aria-pressed={theme === option} className={optionClass(theme === option)} key={option} onClick={() => onThemeChange(option)} type="button">
-            <span aria-hidden="true" className="h-4 w-4 shrink-0 rounded-full ring-1 ring-slate-300" style={{ background: THEME_SWATCHES[option] }} />
-            {themeLabels[option]}
-          </button>
-        ))}
+    <div className="space-y-4">
+      <div role="group" aria-label={isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}>
+        <p className="pb-2 text-xs font-bold text-slate-500">{isArabic ? 'لون القائمة الجانبية' : 'Sidebar color'}</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {(['dark', 'navy', 'light', 'glass'] as const).map((option) => (
+            <button aria-pressed={theme === option} className={tileClass(theme === option)} key={option} onClick={() => onThemeChange(option)} type="button">
+              <SidebarSwatch theme={option} />
+              <span className="truncate">{themeLabels[option]}</span>
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="space-y-1" role="group" aria-label={isArabic ? 'موضع القائمة الجانبية' : 'Sidebar position'}>
-        <p className="px-2 text-xs font-bold text-slate-500">{isArabic ? 'موضع القائمة الجانبية' : 'Sidebar position'}</p>
-        {(['start', 'end'] as const).map((option) => (
-          <button aria-pressed={side === option} className={optionClass(side === option)} key={option} onClick={() => onSideChange(option)} type="button">
-            {sideLabels[option]}
-          </button>
-        ))}
+      <div role="group" aria-label={isArabic ? 'موضع القائمة الجانبية' : 'Sidebar position'}>
+        <p className="pb-2 text-xs font-bold text-slate-500">{isArabic ? 'موضع القائمة الجانبية' : 'Sidebar position'}</p>
+        <div className="grid grid-cols-2 gap-2 sm:max-w-xs">
+          {(['start', 'end'] as const).map((option) => {
+            const Icon = sideIcon(option);
+            return (
+              <button aria-pressed={side === option} className={tileClass(side === option)} key={option} onClick={() => onSideChange(option)} type="button">
+                <Icon className="h-7 w-7" aria-hidden="true" />
+                <span>{sideLabels[option]}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );

@@ -4,6 +4,7 @@ import type { StaffContext } from '../auth/staff-scope';
 import { WhatsappAccountsService } from './accounts.service';
 import { WhatsappAutomationsService } from './automations.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappDailySummaryService } from './daily-summary.service';
 import { WhatsappMessagesService } from './messages.service';
 import {
   CreateWhatsappAccountDto,
@@ -14,6 +15,7 @@ import {
   SetWhatsappConsentDto,
   StartWhatsappLinkDto,
   UpdateWhatsappAutomationDto,
+  UpdateWhatsappDailySummaryDto,
   WhatsappAutomationParamsDto,
   TemplateListQueryDto,
   UpdateWhatsappAccountDto,
@@ -28,6 +30,7 @@ import type {
   WhatsappAccountResponse,
   WhatsappAutomationResponse,
   WhatsappConsentResponse,
+  WhatsappDailySummaryResponse,
   WhatsappLinkStateResponse,
   WhatsappMessageListResponse,
   WhatsappMessageResponse,
@@ -260,5 +263,23 @@ export class WhatsappAutomationsController {
     @Body() dto: UpdateWhatsappAutomationDto,
   ): Promise<WhatsappAutomationResponse> {
     return this.automations.update(staff, params.trigger, dto);
+  }
+}
+
+// WA-007: the club's daily summary to chosen staff. A module setting, so it shares whatsapp.settings.manage.
+@Controller('whatsapp/daily-summary')
+export class WhatsappDailySummaryController {
+  constructor(private readonly summary: WhatsappDailySummaryService) {}
+
+  @Get()
+  @RequirePermission('whatsapp.settings.manage', { scope: 'org' })
+  get(): Promise<WhatsappDailySummaryResponse> {
+    return this.summary.get();
+  }
+
+  @Put()
+  @RequirePermission('whatsapp.settings.manage', { scope: 'org' })
+  update(@CurrentStaff() staff: StaffContext, @Body() dto: UpdateWhatsappDailySummaryDto): Promise<WhatsappDailySummaryResponse> {
+    return this.summary.update(staff, dto);
   }
 }

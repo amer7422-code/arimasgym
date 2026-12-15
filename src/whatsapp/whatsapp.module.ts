@@ -3,6 +3,7 @@ import { OutboxModule } from '../events/outbox.module';
 import { WhatsappAccountsService } from './accounts.service';
 import { WhatsappAutomationsService } from './automations.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappDailySummaryService } from './daily-summary.service';
 import { WhatsappMessagesService } from './messages.service';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { WebQrProvider } from './providers/web-qr.provider';
@@ -10,6 +11,7 @@ import {
   WhatsappAccountsController,
   WhatsappAutomationsController,
   WhatsappConsentsController,
+  WhatsappDailySummaryController,
   WhatsappMessagesController,
   WhatsappSettingsController,
   WhatsappTemplatesController,
@@ -28,6 +30,7 @@ import { WhatsappService } from './whatsapp.service';
     WhatsappConsentsController,
     WhatsappMessagesController,
     WhatsappAutomationsController,
+    WhatsappDailySummaryController,
   ],
   imports: [OutboxModule],
   providers: [
@@ -36,6 +39,7 @@ import { WhatsappService } from './whatsapp.service';
     WhatsappAccountsService,
     WhatsappMessagesService,
     WhatsappAutomationsService,
+    WhatsappDailySummaryService,
     WebQrProvider,
     MetaCloudProvider,
   ],

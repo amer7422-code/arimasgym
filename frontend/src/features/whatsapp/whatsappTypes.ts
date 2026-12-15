@@ -192,7 +192,7 @@ export type WhatsappMessage = {
   accountLabel: string | null;
   toPhone: string;
   consentKind: ConsentKind;
-  source: 'MANUAL' | 'TEST' | 'AUTOMATION';
+  source: 'MANUAL' | 'TEST' | 'AUTOMATION' | 'SUMMARY';
   templateId: string | null;
   body: string;
   status: MessageStatus;
@@ -255,4 +255,26 @@ export type WhatsappAutomation = {
   sentLast30Days: number;
   waiting: number;
   updatedAt: string | null;
+};
+
+// WA-007: the club's daily summary to chosen staff.
+export type WhatsappDailySummaryRecipient = {
+  userId: string;
+  fullName: string;
+  roles: string[];
+  branchNames: string[];
+  allBranches: boolean;
+  phoneEnding: string;
+  selected: boolean;
+};
+
+export type WhatsappDailySummary = {
+  enabled: boolean;
+  hour: number;
+  timezone: string;
+  day: string;
+  preview: string;
+  recipients: WhatsappDailySummaryRecipient[];
+  sentLast30Days: number;
+  waiting: number;
 };

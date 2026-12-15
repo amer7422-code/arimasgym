@@ -9,7 +9,15 @@ import {
   type OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WhatsappAccountStatus, WhatsappConsentKind, WhatsappProvider, type WhatsappAccount } from '@prisma/client';
+import {
+  Prisma,
+  WhatsappAccountStatus,
+  WhatsappConsentKind,
+  WhatsappMessageSource,
+  WhatsappMessageStatus,
+  WhatsappProvider,
+  type WhatsappAccount,
+} from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import { AuditService } from '../audit/audit.service';
@@ -18,10 +26,12 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { sendRules } from './messages.service';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { clearStoredSession } from './providers/prisma-auth-state';
 import { type InboundText, NotConnectedError, ProviderUnavailableError, type StatusChange, type WhatsappChannelProvider } from './providers/provider';
 import { WebQrProvider } from './providers/web-qr.provider';
+import { startOfLocalDay } from './send-rules';
 import { DEFAULT_STOP_KEYWORDS, isStopMessage } from './stop-words';
 import type { CreateWhatsappAccountDto, SendWhatsappTestMessageDto, StartWhatsappLinkDto, UpdateWhatsappAccountDto } from './whatsapp.dto';
 import type {
@@ -57,11 +67,6 @@ function toResponse(row: WhatsappAccount): WhatsappAccountResponse {
 
 function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
-}
-
-function startOfToday(): Date {
-  const now = new Date();
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
 }
 
 @Injectable()
@@ -112,16 +117,30 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
   async list(): Promise<WhatsappAccountListResponse> {
     const rows = await this.prisma.whatsappAccount.findMany({ where: { archivedAt: null }, orderBy: [{ createdAt: 'asc' }] });
     const availability = this.providers.WEB_QR.available();
+    const dayStart = startOfLocalDay(new Date(), (await sendRules(this.prisma)).timezone);
+    const [sentGroups, heldMessages] = await Promise.all([
+      this.prisma.whatsappMessage.groupBy({
+        by: ['accountId'],
+        where: { status: WhatsappMessageStatus.SENT, sentAt: { gte: dayStart } },
+        _count: { _all: true },
+      }),
+      this.prisma.whatsappMessage.count({ where: { status: WhatsappMessageStatus.HELD } }),
+    ]);
+    const sentByAccount = new Map(sentGroups.map((group) => [group.accountId, group._count._all]));
+    const connected = rows.filter((row) => row.status === WhatsappAccountStatus.CONNECTED);
     return {
       linkingAvailable: availability.ok,
       linkingUnavailableReason: availability.ok ? null : availability.reason,
       summary: {
         total: rows.length,
-        connected: rows.filter((row) => row.status === WhatsappAccountStatus.CONNECTED).length,
+        connected: connected.length,
         disconnected: rows.filter((row) => row.status === WhatsappAccountStatus.DISCONNECTED || row.status === WhatsappAccountStatus.LOGGED_OUT).length,
         notLinked: rows.filter((row) => row.status === WhatsappAccountStatus.NOT_LINKED || row.status === WhatsappAccountStatus.LINKING).length,
+        capacityToday: connected.reduce((sum, row) => sum + row.dailyLimit, 0),
+        sentToday: connected.reduce((sum, row) => sum + (sentByAccount.get(row.id) ?? 0), 0),
+        heldMessages,
       },
-      items: rows.map(toResponse),
+      items: rows.map((row) => ({ ...toResponse(row), sentToday: sentByAccount.get(row.id) ?? 0 })),
     };
   }
 
@@ -241,7 +260,8 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
 
   // ---------- test message ----------
 
-  // A manual message to one number that has given service consent, counted against the account's daily limit.
+  // A manual message to one number that has given service consent, sent at once (not queued), logged in
+  // whatsapp_messages and counted against the account's daily limit.
   async sendTest(staff: StaffContext, id: string, dto: SendWhatsappTestMessageDto): Promise<WhatsappTestMessageResponse> {
     const account = await this.liveAccount(this.prisma, id);
     const provider = this.providers[account.provider];
@@ -253,8 +273,9 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     if (!consent.granted) {
       throw new UnprocessableEntityException({ message: 'This number has not given service consent', error: 'NO_SERVICE_CONSENT' });
     }
-    const sentToday = await this.prisma.auditLog.count({
-      where: { action: 'WHATSAPP_TEST_MESSAGE_SENT', entity: 'whatsapp_account', entityId: id, createdAt: { gte: startOfToday() } },
+    const dayStart = startOfLocalDay(new Date(), (await sendRules(this.prisma)).timezone);
+    const sentToday = await this.prisma.whatsappMessage.count({
+      where: { accountId: id, status: WhatsappMessageStatus.SENT, sentAt: { gte: dayStart } },
     });
     if (sentToday >= account.dailyLimit) {
       throw new UnprocessableEntityException({ message: 'The daily limit for this number is reached', error: 'DAILY_LIMIT_REACHED' });
@@ -266,7 +287,26 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
       if (error instanceof NotConnectedError) throw new ConflictException({ message: 'This number is not connected on this server', error: 'NOT_CONNECTED' });
       throw error;
     }
-    await this.record(this.prisma, staff, 'WHATSAPP_TEST_MESSAGE_SENT', id, { consentId: consent.consentId, characters: [...dto.text].length });
+    const message = await this.prisma.whatsappMessage.create({
+      data: {
+        accountId: id,
+        toPhone: to,
+        consentKind: WhatsappConsentKind.SERVICE,
+        source: WhatsappMessageSource.TEST,
+        body: dto.text,
+        status: WhatsappMessageStatus.SENT,
+        attempts: 1,
+        sentAt: new Date(),
+        providerMessageId,
+        createdById: staff.userId,
+      },
+      select: { id: true },
+    });
+    await this.record(this.prisma, staff, 'WHATSAPP_TEST_MESSAGE_SENT', id, {
+      consentId: consent.consentId,
+      messageId: message.id,
+      characters: [...dto.text].length,
+    });
     return { sent: true, providerMessageId, sentToday: sentToday + 1, dailyLimit: account.dailyLimit };
   }
 

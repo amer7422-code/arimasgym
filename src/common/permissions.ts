@@ -54,6 +54,7 @@ export const PERMISSIONS = [
   'whatsapp.settings.manage',
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
+  'whatsapp.message.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -108,6 +109,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.settings.manage': 'ORG',
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
+  'whatsapp.message.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

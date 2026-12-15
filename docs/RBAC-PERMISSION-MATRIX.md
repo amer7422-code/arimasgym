@@ -52,6 +52,7 @@
 | `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.consent.manage` (WA-002: record or withdraw a contact's service and marketing consent; organization-level) | ✓ | — | — | — | — | — |
+| `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 

@@ -1457,6 +1457,11 @@ model WhatsappSettings {
   businessAccountId  String?          @map("business_account_id") @db.VarChar(32)
   displayPhoneNumber String?          @map("display_phone_number") @db.VarChar(20)
   stopKeywords       String[]         @default(["إيقاف", "ايقاف", "الغاء", "إلغاء", "stop"]) @map("stop_keywords")
+  timezone           String           @default("Africa/Khartoum") @db.VarChar(64)
+  quietStartHour     Int              @default(22) @map("quiet_start_hour")
+  quietEndHour       Int              @default(8) @map("quiet_end_hour")
+  minGapSeconds      Int              @default(20) @map("min_gap_seconds")
+  maxGapSeconds      Int              @default(60) @map("max_gap_seconds")
   updatedById        String?          @map("updated_by_id") @db.Uuid
   updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1505,6 +1510,7 @@ model WhatsappAccount {
   lastDisconnectReason String?               @map("last_disconnect_reason") @db.VarChar(40)
   leaseOwner           String?               @map("lease_owner") @db.VarChar(64)
   leaseExpiresAt       DateTime?             @map("lease_expires_at") @db.Timestamptz(6)
+  nextSendAt           DateTime?             @map("next_send_at") @db.Timestamptz(6)
   createdById          String?               @map("created_by_id") @db.Uuid
   updatedById          String?               @map("updated_by_id") @db.Uuid
   archivedAt           DateTime?             @map("archived_at") @db.Timestamptz(6)
@@ -1512,6 +1518,7 @@ model WhatsappAccount {
   updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   sessionEntries WhatsappSessionEntry[]
+  messages       WhatsappMessage[]
 
   @@index([archivedAt, status])
   @@map("whatsapp_accounts")
@@ -1547,4 +1554,48 @@ model WhatsappConsent {
   @@unique([phone, kind])
   @@index([memberId])
   @@map("whatsapp_consents")
+}
+
+enum WhatsappMessageStatus {
+  QUEUED
+  HELD
+  SENDING
+  SENT
+  FAILED
+  CANCELLED
+}
+
+enum WhatsappMessageSource {
+  MANUAL
+  TEST
+}
+
+// WA-003: every outgoing WhatsApp message and where it stands. Sent one at a time per number, with random gaps,
+// a daily limit and quiet hours; held while the sending number is not connected.
+model WhatsappMessage {
+  id                String                @id @default(uuid()) @db.Uuid
+  accountId         String?               @map("account_id") @db.Uuid
+  toPhone           String                @map("to_phone") @db.VarChar(16)
+  consentKind       WhatsappConsentKind   @map("consent_kind")
+  source            WhatsappMessageSource
+  templateId        String?               @map("template_id") @db.Uuid
+  body              String                @db.VarChar(4096)
+  status            WhatsappMessageStatus @default(QUEUED)
+  reason            String?               @db.VarChar(40)
+  attempts          Int                   @default(0)
+  notBefore         DateTime              @default(now()) @map("not_before") @db.Timestamptz(6)
+  claimedBy         String?               @map("claimed_by") @db.VarChar(64)
+  claimedUntil      DateTime?             @map("claimed_until") @db.Timestamptz(6)
+  providerMessageId String?               @map("provider_message_id") @db.VarChar(128)
+  createdById       String?               @map("created_by_id") @db.Uuid
+  sentAt            DateTime?             @map("sent_at") @db.Timestamptz(6)
+  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  account WhatsappAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
+
+  @@index([status, notBefore])
+  @@index([accountId, sentAt])
+  @@index([createdAt])
+  @@map("whatsapp_messages")
 }

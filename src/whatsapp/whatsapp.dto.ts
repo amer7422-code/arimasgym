@@ -1,4 +1,11 @@
-import { WhatsappConsentKind, WhatsappConsentStatus, WhatsappMediaType, WhatsappProvider, WhatsappTemplateCategory } from '@prisma/client';
+import {
+  WhatsappConsentKind,
+  WhatsappConsentStatus,
+  WhatsappMediaType,
+  WhatsappMessageStatus,
+  WhatsappProvider,
+  WhatsappTemplateCategory,
+} from '@prisma/client';
 import { Transform } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsEnum, IsIn, IsInt, IsOptional, IsString, IsUUID, Length, Matches, Max, MaxLength, Min, ValidateIf } from 'class-validator';
 
@@ -152,6 +159,38 @@ export class UpdateWhatsappSettingsDto {
   @IsString({ each: true })
   @Length(1, 30, { each: true })
   stopKeywords?: string[];
+
+  // WA-003: sending rules. No message leaves in quiet hours (local time in timezone); each number waits a
+  // random gap between two messages.
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Length(3, 64)
+  timezone?: string;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  quietStartHour?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  quietEndHour?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(600)
+  minGapSeconds?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(5)
+  @Max(600)
+  maxGapSeconds?: number;
 }
 
 // ---------- WA-002: accounts, linking and consent ----------
@@ -255,4 +294,49 @@ export class SetWhatsappConsentDto {
   @IsString()
   @MaxLength(200)
   note?: string | null;
+}
+
+// ---------- WA-003: send queue ----------
+
+export class CreateWhatsappMessageDto {
+  @Transform(trim)
+  @IsString()
+  @Length(6, 20)
+  to!: string;
+
+  // Which consent the message relies on: SERVICE for a reminder or confirmation, MARKETING for an offer.
+  @IsEnum(WhatsappConsentKind)
+  kind!: WhatsappConsentKind;
+
+  @Transform(trim)
+  @IsString()
+  @Length(1, 4096)
+  text!: string;
+
+  // The template the text was started from, kept for the log.
+  @IsOptional()
+  @IsUUID()
+  templateId?: string;
+}
+
+export class WhatsappMessageListQueryDto {
+  @IsOptional()
+  @IsEnum(WhatsappMessageStatus)
+  status?: WhatsappMessageStatus;
+
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === 'string' && value !== '' ? Number(value) : value))
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  limit?: number;
+}
+
+export class ReleaseWhatsappMessagesDto {
+  // Held or failed messages to send again; without ids every held and failed message is released.
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(500)
+  @IsUUID('all', { each: true })
+  ids?: string[];
 }

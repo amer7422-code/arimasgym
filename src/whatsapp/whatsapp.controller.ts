@@ -3,9 +3,12 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { WhatsappAccountsService } from './accounts.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappMessagesService } from './messages.service';
 import {
   CreateWhatsappAccountDto,
+  CreateWhatsappMessageDto,
   CreateWhatsappTemplateDto,
+  ReleaseWhatsappMessagesDto,
   SendWhatsappTestMessageDto,
   SetWhatsappConsentDto,
   StartWhatsappLinkDto,
@@ -14,6 +17,7 @@ import {
   UpdateWhatsappSettingsDto,
   UpdateWhatsappTemplateDto,
   WhatsappConsentQueryDto,
+  WhatsappMessageListQueryDto,
 } from './whatsapp.dto';
 import type {
   LoadDefaultTemplatesResponse,
@@ -21,7 +25,10 @@ import type {
   WhatsappAccountResponse,
   WhatsappConsentResponse,
   WhatsappLinkStateResponse,
+  WhatsappMessageListResponse,
+  WhatsappMessageResponse,
   WhatsappPlaceholderResponse,
+  WhatsappReleaseResponse,
   WhatsappSettingsResponse,
   WhatsappTemplateListResponse,
   WhatsappTemplateResponse,
@@ -29,7 +36,7 @@ import type {
 } from './whatsapp.response';
 import { WhatsappService } from './whatsapp.service';
 
-// WA-001 phase 1. Organization-wide; OWNER only by default. No route sends a message.
+// WA-001 to WA-003. Organization-wide; OWNER only by default.
 
 @Controller('whatsapp/templates')
 export class WhatsappTemplatesController {
@@ -195,5 +202,37 @@ export class WhatsappConsentsController {
   @RequirePermission('whatsapp.consent.manage', { scope: 'org' })
   set(@CurrentStaff() staff: StaffContext, @Body() dto: SetWhatsappConsentDto): Promise<WhatsappConsentResponse> {
     return this.consents.set(staff, dto);
+  }
+}
+
+// WA-003: the send queue. Every message waits for the automatic-send number's turn; nothing here sends at once.
+@Controller('whatsapp/messages')
+export class WhatsappMessagesController {
+  constructor(private readonly messages: WhatsappMessagesService) {}
+
+  @Get()
+  @RequirePermission('whatsapp.message.manage', { scope: 'org' })
+  list(@Query() query: WhatsappMessageListQueryDto): Promise<WhatsappMessageListResponse> {
+    return this.messages.list(query);
+  }
+
+  @Post()
+  @RequirePermission('whatsapp.message.manage', { scope: 'org' })
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateWhatsappMessageDto): Promise<WhatsappMessageResponse> {
+    return this.messages.enqueue(staff, dto);
+  }
+
+  @Post('release')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.message.manage', { scope: 'org' })
+  release(@CurrentStaff() staff: StaffContext, @Body() dto: ReleaseWhatsappMessagesDto): Promise<WhatsappReleaseResponse> {
+    return this.messages.release(staff, dto);
+  }
+
+  @Post(':id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('whatsapp.message.manage', { scope: 'org' })
+  cancel(@CurrentStaff() staff: StaffContext, @Param('id', new ParseUUIDPipe()) id: string): Promise<WhatsappMessageResponse> {
+    return this.messages.cancel(staff, id);
   }
 }

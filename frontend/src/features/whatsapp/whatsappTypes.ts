@@ -35,6 +35,11 @@ export type WhatsappSettings = {
   businessAccountId: string | null;
   displayPhoneNumber: string | null;
   stopKeywords: string[];
+  timezone: string;
+  quietStartHour: number;
+  quietEndHour: number;
+  minGapSeconds: number;
+  maxGapSeconds: number;
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
@@ -125,8 +130,16 @@ export type WhatsappAccount = {
 export type WhatsappAccountList = {
   linkingAvailable: boolean;
   linkingUnavailableReason: string | null;
-  summary: { total: number; connected: number; disconnected: number; notLinked: number };
-  items: WhatsappAccount[];
+  summary: {
+    total: number;
+    connected: number;
+    disconnected: number;
+    notLinked: number;
+    capacityToday: number;
+    sentToday: number;
+    heldMessages: number;
+  };
+  items: (WhatsappAccount & { sentToday: number })[];
 };
 
 export type WhatsappLinkState = {
@@ -163,4 +176,49 @@ export const ACCOUNT_STATUS_LABELS: Record<AccountStatus, { ar: string; en: stri
   CONNECTED: { ar: 'متصل', en: 'Connected', tone: 'bg-emerald-50 text-emerald-800' },
   DISCONNECTED: { ar: 'منقطع', en: 'Disconnected', tone: 'bg-rose-50 text-rose-700' },
   LOGGED_OUT: { ar: 'خرج من الهاتف', en: 'Logged out', tone: 'bg-rose-50 text-rose-700' },
+};
+
+// ---------- WA-003: send queue ----------
+
+export type MessageStatus = 'QUEUED' | 'HELD' | 'SENDING' | 'SENT' | 'FAILED' | 'CANCELLED';
+
+export type WhatsappMessage = {
+  id: string;
+  accountId: string | null;
+  accountLabel: string | null;
+  toPhone: string;
+  consentKind: ConsentKind;
+  source: 'MANUAL' | 'TEST';
+  templateId: string | null;
+  body: string;
+  status: MessageStatus;
+  reason: string | null;
+  attempts: number;
+  notBefore: string;
+  sentAt: string | null;
+  createdAt: string;
+};
+
+export type WhatsappMessageList = {
+  counts: Record<MessageStatus, number>;
+  items: WhatsappMessage[];
+};
+
+export const MESSAGE_STATUS_LABELS: Record<MessageStatus, { ar: string; en: string; tone: string }> = {
+  QUEUED: { ar: 'في الطابور', en: 'Queued', tone: 'bg-sky-50 text-sky-800' },
+  HELD: { ar: 'معلقة', en: 'Held', tone: 'bg-amber-50 text-amber-800' },
+  SENDING: { ar: 'يجري الإرسال', en: 'Sending', tone: 'bg-sky-50 text-sky-800' },
+  SENT: { ar: 'أُرسلت', en: 'Sent', tone: 'bg-emerald-50 text-emerald-800' },
+  FAILED: { ar: 'فشلت', en: 'Failed', tone: 'bg-rose-50 text-rose-700' },
+  CANCELLED: { ar: 'أُلغيت', en: 'Cancelled', tone: 'bg-slate-100 text-slate-700' },
+};
+
+export const MESSAGE_REASON_LABELS: Record<string, { ar: string; en: string }> = {
+  NO_AUTO_SEND_ACCOUNT: { ar: 'لا يوجد رقم للإرسال التلقائي', en: 'No automatic-send number' },
+  ACCOUNT_DISCONNECTED: { ar: 'رقم الإرسال غير متصل', en: 'The sending number is not connected' },
+  RETRYING: { ar: 'تُعاد المحاولة', en: 'Retrying' },
+  SEND_FAILED: { ar: 'تعذر الإرسال بعد 3 محاولات', en: 'Could not send after 3 tries' },
+  INTERRUPTED: { ar: 'انقطع الخادم أثناء الإرسال، وقد تكون وصلت', en: 'The server stopped mid-send; it may have arrived' },
+  CONSENT_WITHDRAWN: { ar: 'سحب صاحب الرقم موافقته', en: 'The contact withdrew consent' },
+  CANCELLED_BY_STAFF: { ar: 'ألغاها موظف', en: 'Cancelled by staff' },
 };

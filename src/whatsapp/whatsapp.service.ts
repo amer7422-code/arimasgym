@@ -2,11 +2,13 @@ import { BadRequestException, ConflictException, Inject, Injectable, NotFoundExc
 import { Prisma, type WhatsappSettings, type WhatsappTemplate } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { StaffContext } from '../auth/staff-scope';
+import { isValidTimeZone } from '../common/dates';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { DEFAULT_TEMPLATES } from './default-templates';
 import { CATEGORY_SOURCES, PLACEHOLDERS, placeholderAllowed, templateProblems } from './placeholders';
+import { DEFAULT_SEND_RULES } from './send-rules';
 import { DEFAULT_STOP_KEYWORDS } from './stop-words';
 import type { CreateWhatsappTemplateDto, TemplateListQueryDto, UpdateWhatsappSettingsDto, UpdateWhatsappTemplateDto } from './whatsapp.dto';
 import type {
@@ -253,19 +255,39 @@ export class WhatsappService {
   }
 
   async updateSettings(staff: StaffContext, dto: UpdateWhatsappSettingsDto): Promise<WhatsappSettingsResponse> {
+    if (dto.timezone !== undefined && !isValidTimeZone(dto.timezone)) throw new BadRequestException('timezone is not a valid IANA time zone');
     return this.prisma.$transaction(async (tx) => {
       const before = await tx.whatsappSettings.findUnique({ where: { id: SETTINGS_ID } });
+      const minGapSeconds = dto.minGapSeconds ?? before?.minGapSeconds ?? DEFAULT_SEND_RULES.minGapSeconds;
+      const maxGapSeconds = dto.maxGapSeconds ?? before?.maxGapSeconds ?? DEFAULT_SEND_RULES.maxGapSeconds;
+      if (minGapSeconds > maxGapSeconds) throw new BadRequestException('minGapSeconds must not be more than maxGapSeconds');
       const data = {
         defaultCountryCode: dto.defaultCountryCode,
         phoneNumberId: dto.phoneNumberId === undefined ? (before?.phoneNumberId ?? null) : dto.phoneNumberId,
         businessAccountId: dto.businessAccountId === undefined ? (before?.businessAccountId ?? null) : dto.businessAccountId,
         displayPhoneNumber: dto.displayPhoneNumber === undefined ? (before?.displayPhoneNumber ?? null) : dto.displayPhoneNumber,
         stopKeywords: dto.stopKeywords ?? before?.stopKeywords ?? [...DEFAULT_STOP_KEYWORDS],
+        timezone: dto.timezone ?? before?.timezone ?? DEFAULT_SEND_RULES.timezone,
+        quietStartHour: dto.quietStartHour ?? before?.quietStartHour ?? DEFAULT_SEND_RULES.quietStartHour,
+        quietEndHour: dto.quietEndHour ?? before?.quietEndHour ?? DEFAULT_SEND_RULES.quietEndHour,
+        minGapSeconds,
+        maxGapSeconds,
         updatedById: staff.userId,
       };
       const row = await tx.whatsappSettings.upsert({ where: { id: SETTINGS_ID }, create: { id: SETTINGS_ID, ...data }, update: data });
-      const changed: string[] = (['defaultCountryCode', 'phoneNumberId', 'businessAccountId', 'displayPhoneNumber'] as const)
-        .filter((field) => (before?.[field] ?? null) !== row[field]);
+      const changed: string[] = (
+        [
+          'defaultCountryCode',
+          'phoneNumberId',
+          'businessAccountId',
+          'displayPhoneNumber',
+          'timezone',
+          'quietStartHour',
+          'quietEndHour',
+          'minGapSeconds',
+          'maxGapSeconds',
+        ] as const
+      ).filter((field) => (before?.[field] ?? null) !== row[field]);
       if ((before?.stopKeywords ?? DEFAULT_STOP_KEYWORDS).join('|') !== row.stopKeywords.join('|')) changed.push('stopKeywords');
       await this.record(tx, staff, 'WHATSAPP_SETTINGS_UPDATED', 'whatsapp_settings', String(SETTINGS_ID), { changed });
       return this.settingsResponse(row);
@@ -282,6 +304,11 @@ export class WhatsappService {
       businessAccountId: row?.businessAccountId ?? null,
       displayPhoneNumber: row?.displayPhoneNumber ?? null,
       stopKeywords: row?.stopKeywords ?? [...DEFAULT_STOP_KEYWORDS],
+      timezone: row?.timezone ?? DEFAULT_SEND_RULES.timezone,
+      quietStartHour: row?.quietStartHour ?? DEFAULT_SEND_RULES.quietStartHour,
+      quietEndHour: row?.quietEndHour ?? DEFAULT_SEND_RULES.quietEndHour,
+      minGapSeconds: row?.minGapSeconds ?? DEFAULT_SEND_RULES.minGapSeconds,
+      maxGapSeconds: row?.maxGapSeconds ?? DEFAULT_SEND_RULES.maxGapSeconds,
       accessTokenConfigured,
       status: identified && accessTokenConfigured ? 'CONFIGURED_NOT_CONNECTED' : 'NOT_CONFIGURED',
       sendingAvailable: false,

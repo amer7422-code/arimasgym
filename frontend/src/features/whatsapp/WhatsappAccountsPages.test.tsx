@@ -21,6 +21,7 @@ const account = {
   status: 'NOT_LINKED',
   isAutoSend: false,
   dailyLimit: 30,
+  sentToday: 0,
   lastConnectedAt: null,
   lastDisconnectReason: null,
   createdAt: '2026-12-15T12:00:00.000Z',
@@ -51,7 +52,7 @@ describe('WhatsApp numbers and consent pages (WA-002)', () => {
   it('warns about the ban risk and disables linking while the server has it switched off', async () => {
     mocks.apiRequest.mockImplementation(async (path: string) => {
       if (path === '/whatsapp/accounts') {
-        return { linkingAvailable: false, linkingUnavailableReason: 'WHATSAPP_WEB_DISABLED', summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1 }, items: [account] };
+        return { linkingAvailable: false, linkingUnavailableReason: 'WHATSAPP_WEB_DISABLED', summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1, capacityToday: 0, sentToday: 0, heldMessages: 0 }, items: [account] };
       }
       throw new Error(`Unexpected API request: ${path}`);
     });
@@ -67,7 +68,7 @@ describe('WhatsApp numbers and consent pages (WA-002)', () => {
   it('shows the QR to scan once linking starts', async () => {
     mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
       if (path === '/whatsapp/accounts') {
-        return { linkingAvailable: true, linkingUnavailableReason: null, summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1 }, items: [account] };
+        return { linkingAvailable: true, linkingUnavailableReason: null, summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1, capacityToday: 0, sentToday: 0, heldMessages: 0 }, items: [account] };
       }
       if (path === `/whatsapp/accounts/${account.id}/link` && options?.method === 'POST') {
         return { account: { ...account, status: 'LINKING' }, qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>', pairingCode: null, lastError: null, runningHere: true };
@@ -90,7 +91,7 @@ describe('WhatsApp numbers and consent pages (WA-002)', () => {
   it('asks for the number before requesting a pairing code', async () => {
     mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
       if (path === '/whatsapp/accounts') {
-        return { linkingAvailable: true, linkingUnavailableReason: null, summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1 }, items: [account] };
+        return { linkingAvailable: true, linkingUnavailableReason: null, summary: { total: 1, connected: 0, disconnected: 0, notLinked: 1, capacityToday: 0, sentToday: 0, heldMessages: 0 }, items: [account] };
       }
       if (path === `/whatsapp/accounts/${account.id}/link` && options?.method === 'POST') {
         return { account: { ...account, status: 'LINKING' }, qrSvg: null, pairingCode: 'ABCD1234', lastError: null, runningHere: true };

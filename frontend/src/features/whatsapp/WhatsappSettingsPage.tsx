@@ -7,7 +7,18 @@ import type { WhatsappSettings } from './whatsappTypes';
 
 type Props = { isArabic: boolean };
 
-type Form = { defaultCountryCode: string; phoneNumberId: string; businessAccountId: string; displayPhoneNumber: string; stopKeywords: string };
+type Form = {
+  defaultCountryCode: string;
+  phoneNumberId: string;
+  businessAccountId: string;
+  displayPhoneNumber: string;
+  stopKeywords: string;
+  timezone: string;
+  quietStartHour: string;
+  quietEndHour: string;
+  minGapSeconds: string;
+  maxGapSeconds: string;
+};
 
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -21,6 +32,11 @@ function formFrom(settings: WhatsappSettings): Form {
     businessAccountId: settings.businessAccountId ?? '',
     displayPhoneNumber: settings.displayPhoneNumber ?? '',
     stopKeywords: (settings.stopKeywords ?? []).join('، '),
+    timezone: settings.timezone ?? 'Africa/Khartoum',
+    quietStartHour: String(settings.quietStartHour ?? 22),
+    quietEndHour: String(settings.quietEndHour ?? 8),
+    minGapSeconds: String(settings.minGapSeconds ?? 20),
+    maxGapSeconds: String(settings.maxGapSeconds ?? 60),
   };
 }
 
@@ -69,6 +85,15 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
     loadFailed: isArabic ? 'تعذر تحميل الإعدادات.' : 'Could not load the settings.',
     saveFailed: isArabic ? 'تعذر حفظ الإعدادات.' : 'Could not save the settings.',
     stopKeywords: isArabic ? 'كلمات الإيقاف' : 'Stop words',
+    rules: isArabic ? 'قواعد الإرسال' : 'Sending rules',
+    rulesHelp: isArabic
+      ? 'لا تخرج أي رسالة في ساعات الهدوء، ويفصل بين كل رسالتين من الرقم نفسه وقت عشوائي بين الحدين. هذا يقلل خطر حظر الرقم.'
+      : 'No message leaves in quiet hours, and each number waits a random time between the two limits before its next message. This lowers the risk of a ban.',
+    timezone: isArabic ? 'المنطقة الزمنية' : 'Time zone',
+    quietStart: isArabic ? 'بداية ساعات الهدوء (0 إلى 23)' : 'Quiet hours start (0 to 23)',
+    quietEnd: isArabic ? 'نهاية ساعات الهدوء (0 إلى 23)' : 'Quiet hours end (0 to 23)',
+    minGap: isArabic ? 'أقل فاصل بين رسالتين (ثوانٍ)' : 'Shortest gap between messages (seconds)',
+    maxGap: isArabic ? 'أطول فاصل بين رسالتين (ثوانٍ)' : 'Longest gap between messages (seconds)',
     stopHelp: isArabic
       ? 'إذا أرسل شخص إحدى هذه الكلمات وحدها، تُسحب موافقته على الرسائل الخدمية والتسويقية فوراً. افصل بينها بفاصلة.'
       : 'When someone sends one of these words on its own, their service and marketing consent is withdrawn at once. Separate them with commas.',
@@ -104,6 +129,11 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
           businessAccountId: form.businessAccountId.trim() || null,
           displayPhoneNumber: form.displayPhoneNumber.trim() || null,
           ...(stopKeywords.length > 0 ? { stopKeywords } : {}),
+          timezone: form.timezone.trim(),
+          quietStartHour: Number(form.quietStartHour),
+          quietEndHour: Number(form.quietEndHour),
+          minGapSeconds: Number(form.minGapSeconds),
+          maxGapSeconds: Number(form.maxGapSeconds),
         },
       });
       setSettings(result);
@@ -178,6 +208,32 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
             <span className="block text-xs font-normal text-slate-500">{t.stopHelp}</span>
           </label>
         </div>
+        <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4" data-testid="whatsapp-send-rules">
+          <legend className="px-1 text-sm font-extrabold text-slate-900">{t.rules}</legend>
+          <p className="text-xs text-slate-500">{t.rulesHelp}</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.timezone}</span>
+              <input className="form-control" dir="ltr" onChange={(e) => setForm({ ...form, timezone: e.target.value })} required value={form.timezone} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.quietStart}</span>
+              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, quietStartHour: e.target.value })} required type="number" value={form.quietStartHour} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.quietEnd}</span>
+              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, quietEndHour: e.target.value })} required type="number" value={form.quietEndHour} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.minGap}</span>
+              <input className="form-control" dir="ltr" max={600} min={5} onChange={(e) => setForm({ ...form, minGapSeconds: e.target.value })} required type="number" value={form.minGapSeconds} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.maxGap}</span>
+              <input className="form-control" dir="ltr" max={600} min={5} onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} />
+            </label>
+          </div>
+        </fieldset>
         <p className="text-xs text-slate-500">{t.idsHelp}</p>
         {saveError && <InlineAlert message={saveError} />}
         {notice && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{notice}</p>}

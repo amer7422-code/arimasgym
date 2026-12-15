@@ -91,6 +91,7 @@ describe('WhatsApp pages (WA-001)', () => {
   it('shows the token status without any field for it, and saves only identifiers', async () => {
     const settings = {
       provider: 'META_CLOUD_API', defaultCountryCode: '249', phoneNumberId: null, businessAccountId: null, displayPhoneNumber: null,
+      timezone: 'Africa/Khartoum', quietStartHour: 22, quietEndHour: 8, minGapSeconds: 20, maxGapSeconds: 60,
       accessTokenConfigured: false, status: 'NOT_CONFIGURED', sendingAvailable: false, updatedAt: null,
     };
     mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
@@ -114,7 +115,10 @@ describe('WhatsApp pages (WA-001)', () => {
     const put = mocks.apiRequest.mock.calls.find(([, options]) => (options as { method?: string } | undefined)?.method === 'PUT');
     expect(put?.[1]).toEqual({
       method: 'PUT',
-      body: { defaultCountryCode: '249', phoneNumberId: '106540352242922', businessAccountId: null, displayPhoneNumber: null },
+      body: {
+        defaultCountryCode: '249', phoneNumberId: '106540352242922', businessAccountId: null, displayPhoneNumber: null,
+        timezone: 'Africa/Khartoum', quietStartHour: 22, quietEndHour: 8, minGapSeconds: 20, maxGapSeconds: 60,
+      },
     });
     expect(document.body.textContent).toContain('تم حفظ الإعدادات.');
   });

@@ -68,4 +68,5 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'whatsapp.settings.manage': { group: 'MARKETING', label: 'إعدادات واتساب', description: 'ضبط بيانات الربط مع واجهة واتساب الرسمية ورمز الدولة الافتراضي لكل الفروع.' },
   'whatsapp.account.manage': { group: 'MARKETING', label: 'حسابات واتساب', description: 'إضافة أرقام واتساب وربطها بمسح QR أو برمز ربط، وفك ربطها، وإرسال رسالة تجريبية لرقم موافق.' },
   'whatsapp.consent.manage': { group: 'MARKETING', label: 'موافقات واتساب', description: 'تسجيل موافقة العضو أو سحبها على الرسائل الخدمية والتسويقية عبر واتساب.' },
+  'whatsapp.message.manage': { group: 'MARKETING', label: 'رسائل واتساب', description: 'إرسال رسالة واتساب لرقم موافق عبر طابور الإرسال، ورؤية سجل الرسائل، وإعادة إرسال المعلقة أو إلغاؤها.' },
 };

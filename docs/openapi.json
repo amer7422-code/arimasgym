@@ -29744,6 +29744,10 @@
             "minimum": 0,
             "maximum": 1440,
             "description": "Minutes after the event before the message is due"
+          },
+          "attachMemberCode": {
+            "type": "boolean",
+            "description": "Send the member's number as a QR image with the message. Welcome (MEMBER_CREATED) only; 422 MEMBER_CODE_NOT_SUPPORTED otherwise"
           }
         }
       },
@@ -29758,6 +29762,8 @@
           "enabled",
           "enabledAt",
           "delayMinutes",
+          "supportsMemberCode",
+          "attachMemberCode",
           "templateId",
           "templateName",
           "templateArchived",
@@ -29822,6 +29828,14 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 1440
+          },
+          "supportsMemberCode": {
+            "type": "boolean",
+            "description": "Whether this automation can send the member's number as a QR image"
+          },
+          "attachMemberCode": {
+            "type": "boolean",
+            "description": "Whether it sends the member's number as a QR image with the text"
           },
           "templateId": {
             "type": [

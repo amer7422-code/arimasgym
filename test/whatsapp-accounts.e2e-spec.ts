@@ -17,6 +17,7 @@ class FakeWebQr implements WhatsappChannelProvider {
   readonly kind = 'WEB_QR' as const;
   handlers: ProviderHandlers | null = null;
   readonly sent: { accountId: string; to: string; text: string }[] = [];
+  readonly images: { accountId: string; to: string; image: Buffer; caption: string }[] = [];
   private readonly running = new Map<string, LinkSnapshot>();
 
   available() {
@@ -45,6 +46,10 @@ class FakeWebQr implements WhatsappChannelProvider {
   async sendText(accountId: string, to: string, text: string): Promise<{ providerMessageId: string | null }> {
     this.sent.push({ accountId, to, text });
     return { providerMessageId: `fake-${this.sent.length}` };
+  }
+  async sendImage(accountId: string, to: string, image: Buffer, caption: string): Promise<{ providerMessageId: string | null }> {
+    this.images.push({ accountId, to, image, caption });
+    return { providerMessageId: `fake-image-${this.images.length}` };
   }
 }
 

@@ -38,4 +38,8 @@ export class MetaCloudProvider implements WhatsappChannelProvider {
   sendText(): Promise<{ providerMessageId: string | null }> {
     return Promise.reject(new ProviderUnavailableError('OFFICIAL_PROVIDER_NOT_CONNECTED'));
   }
+
+  sendImage(): Promise<{ providerMessageId: string | null }> {
+    return Promise.reject(new ProviderUnavailableError('OFFICIAL_PROVIDER_NOT_CONNECTED'));
+  }
 }

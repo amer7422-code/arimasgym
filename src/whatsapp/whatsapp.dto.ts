@@ -391,4 +391,9 @@ export class UpdateWhatsappAutomationDto {
   @Min(0)
   @Max(1440)
   delayMinutes?: number;
+
+  // WA-006: send the member's number as a QR image with the message. Welcome message only.
+  @IsOptional()
+  @IsBoolean()
+  attachMemberCode?: boolean;
 }

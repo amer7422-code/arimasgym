@@ -187,6 +187,9 @@ export interface WhatsappAutomationResponse {
   // Only events from this moment on send a message.
   enabledAt: string | null;
   delayMinutes: number;
+  // WA-006: whether this automation can send the member's number as a QR image, and whether it does.
+  supportsMemberCode: boolean;
+  attachMemberCode: boolean;
   templateId: string | null;
   templateName: string | null;
   templateArchived: boolean;

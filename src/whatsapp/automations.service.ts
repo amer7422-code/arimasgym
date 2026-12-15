@@ -76,6 +76,9 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
 
 const TRIGGER_ORDER = Object.keys(TRIGGERS) as WhatsappAutomationTrigger[];
 
+// WA-006: automations that may send the member's number as a QR image with their text.
+export const MEMBER_CODE_TRIGGERS: readonly WhatsappAutomationTrigger[] = [WhatsappAutomationTrigger.MEMBER_CREATED];
+
 type TemplateRef = { id: string; name: string; body: string; archivedAt: Date | null };
 type AutomationWithTemplate = WhatsappAutomation & { template: TemplateRef | null };
 
@@ -108,6 +111,8 @@ function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTempl
     enabled: row?.enabled ?? false,
     enabledAt: row?.enabledAt?.toISOString() ?? null,
     delayMinutes: row?.delayMinutes ?? 10,
+    supportsMemberCode: MEMBER_CODE_TRIGGERS.includes(trigger),
+    attachMemberCode: row?.attachMemberCode ?? false,
     templateId: row?.templateId ?? null,
     templateName: row?.template?.name ?? null,
     templateArchived: row?.template ? row.template.archivedAt !== null : false,
@@ -199,9 +204,13 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
         }
       }
       if (enabled && !templateId) throw new UnprocessableEntityException({ message: 'Choose a template before turning this on', error: 'TEMPLATE_REQUIRED' });
+      if (dto.attachMemberCode && !MEMBER_CODE_TRIGGERS.includes(trigger)) {
+        throw new UnprocessableEntityException({ message: 'Only the welcome message can carry the member code image', error: 'MEMBER_CODE_NOT_SUPPORTED' });
+      }
+      const attachMemberCode = dto.attachMemberCode ?? before?.attachMemberCode ?? false;
       // Turning on starts the clock: only events from now on send. Staying on keeps the original time.
       const enabledAt = enabled ? (before?.enabled ? before.enabledAt : new Date()) : null;
-      const data = { templateId, enabled, enabledAt, delayMinutes: dto.delayMinutes ?? before?.delayMinutes ?? 10, updatedById: staff.userId };
+      const data = { templateId, enabled, enabledAt, delayMinutes: dto.delayMinutes ?? before?.delayMinutes ?? 10, attachMemberCode, updatedById: staff.userId };
       const row = await tx.whatsappAutomation.upsert({
         where: { trigger },
         create: { trigger, ...data },
@@ -216,7 +225,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
           actorUserId: staff.userId,
           actorRoles: staff.roles,
           branchId: null,
-          data: { trigger, enabled, templateId, delayMinutes: row.delayMinutes, wasEnabled: before?.enabled ?? false },
+          data: { trigger, enabled, templateId, delayMinutes: row.delayMinutes, attachMemberCode, wasEnabled: before?.enabled ?? false },
         },
         tx,
       );
@@ -285,6 +294,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       templateId: automation.template.id,
       body: message.body,
       notBefore: new Date(Math.max(now.getTime(), event.occurredAt.getTime() + automation.delayMinutes * 60_000)),
+      memberCode: automation.attachMemberCode && MEMBER_CODE_TRIGGERS.includes(trigger) ? message.memberCode : null,
     });
   }
 
@@ -452,7 +462,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   }
 
   // The member's number and the template filled for them, or null when there is nothing to send.
-  private async compose(template: TemplateRef, timing: Timing, now: Date, target: Target): Promise<{ toPhone: string; body: string } | null> {
+  private async compose(template: TemplateRef, timing: Timing, now: Date, target: Target): Promise<{ toPhone: string; body: string; memberCode: string } | null> {
     const member = await this.prisma.member.findUnique({ where: { id: target.memberId }, select: memberSelect });
     if (!member) return null;
     const toPhone = toE164(member.phone, timing.defaultCountryCode);
@@ -485,6 +495,6 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     Object.assign(values, target.extra ?? {});
     const body = renderTemplate(template.body, values);
     if (body === '') return null;
-    return { toPhone, body: body.slice(0, 4096) };
+    return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo) };
   }
 }

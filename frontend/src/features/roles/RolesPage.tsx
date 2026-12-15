@@ -36,6 +36,11 @@ const SYSTEM_ROLE_NAMES: Record<string, [string, string]> = {
 };
 const CUSTOM_BASES = ['BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER'];
 
+// Design §8: granting one of these needs a typed confirmation, because each hands over control of staff,
+// branches or the permission system itself.
+export const HIGH_IMPACT = ['role.manage', 'staff.manage', 'staff.assign.manager', 'staff.assign.accountant', 'branch.manage'];
+export const CONFIRM_WORD = { ar: 'أوافق', en: 'CONFIRM' };
+
 const errorText = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
 const newKey = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
 
@@ -60,6 +65,12 @@ export default function RolesPage({ isArabic }: Props) {
     changes: (n: number) => (ar ? `${n} تغيير لم يُحفظ` : `${n} unsaved change(s)`),
     saved: ar ? 'تم حفظ الصلاحيات.' : 'Permissions saved.',
     needReason: ar ? 'اكتب سببا من 3 أحرف على الأقل.' : 'Write a reason of at least 3 characters.',
+    confirmTitle: ar ? 'تأكيد صلاحيات عالية الأثر' : 'Confirm high-impact permissions',
+    confirmBody: ar
+      ? 'أنت على وشك منح صلاحيات تتحكم في الموظفين أو الفروع أو نظام الصلاحيات نفسه:'
+      : 'You are about to grant permissions that control staff, branches or the permission system itself:',
+    confirmHint: ar ? `اكتب «${CONFIRM_WORD.ar}» ثم اضغط حفظ.` : `Type ${CONFIRM_WORD.en}, then press Save.`,
+    confirmLabel: ar ? 'كلمة التأكيد' : 'Confirmation word',
     readOnly: ar ? 'هذا الدور للعرض فقط.' : 'This role is read-only.',
     ownerNote: ar ? 'المالك يملك كل الصلاحيات دائما ولا يمكن تقليلها.' : 'The owner always holds every permission.',
     kioskNote: ar ? 'جهاز الكشك متاح للجمهور، لذلك لا يملك إلا تسجيل الحضور.' : 'The kiosk is public, so it can only record check-ins.',
@@ -99,6 +110,7 @@ export default function RolesPage({ isArabic }: Props) {
   const [selected, setSelected] = useState<string>('RECEPTIONIST');
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [reason, setReason] = useState('');
+  const [confirmText, setConfirmText] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -113,7 +125,7 @@ export default function RolesPage({ isArabic }: Props) {
     try {
       const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
       setData(await apiRequest<RolePermissions>(`/roles/permissions${query}`));
-      setDraft({});
+      setDraft({}); setConfirmText('');
     } catch (e) {
       setError(errorText(e, ar ? 'تعذر تحميل الأدوار' : 'Could not load roles'));
     } finally {
@@ -128,6 +140,7 @@ export default function RolesPage({ isArabic }: Props) {
   const role = data?.roles.find((r) => r.key === selected) ?? data?.roles[0];
   const values = useMemo(() => new Map(role?.permissions.map((p) => [p.permission, p]) ?? []), [role]);
   const changeCount = Object.keys(draft).length;
+  const highImpactGrants = Object.entries(draft).filter(([code, granted]) => granted && HIGH_IMPACT.includes(code)).map(([code]) => code);
 
   if (!canManage) return <EmptyState>{t.noPermission}</EmptyState>;
 
@@ -154,7 +167,7 @@ export default function RolesPage({ isArabic }: Props) {
     try {
       await action();
       setNotice(done);
-      setReason('');
+      setReason(''); setConfirmText('');
       await load();
     } catch (e) {
       setError(errorText(e, ar ? 'تعذر تنفيذ الطلب' : 'Request failed'));
@@ -168,6 +181,10 @@ export default function RolesPage({ isArabic }: Props) {
     if (!role || changeCount === 0) return;
     if (reason.trim().length < 3) {
       setError(t.needReason);
+      return;
+    }
+    if (highImpactGrants.length > 0 && confirmText.trim() !== (ar ? CONFIRM_WORD.ar : CONFIRM_WORD.en)) {
+      setError(t.confirmHint);
       return;
     }
     void run(
@@ -356,6 +373,18 @@ export default function RolesPage({ isArabic }: Props) {
                   <label className="block text-xs font-bold text-slate-500">{t.reason}
                     <input className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-sm" value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} />
                   </label>
+                  {highImpactGrants.length > 0 && (
+                    <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="alert">
+                      <p className="font-bold">{t.confirmTitle}</p>
+                      <p>{t.confirmBody}</p>
+                      <ul className="list-disc ps-5">
+                        {highImpactGrants.map((code) => <li key={code}>{data?.catalog.find((c) => c.code === code)?.label ?? code}</li>)}
+                      </ul>
+                      <label className="block text-xs font-bold">{t.confirmHint}
+                        <input aria-label={t.confirmLabel} className="mt-1 w-full max-w-xs rounded-lg border border-amber-300 p-2 text-sm" value={confirmText} onChange={(e) => setConfirmText(e.target.value)} />
+                      </label>
+                    </div>
+                  )}
                   <div className="flex flex-wrap items-center gap-2">
                     <button type="submit" disabled={busy || changeCount === 0} className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-3 py-2 text-sm font-bold text-white disabled:opacity-50"><Save aria-hidden="true" className="h-4 w-4" />{t.save}</button>
                     <button type="button" onClick={reset} disabled={busy} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm"><RotateCcw aria-hidden="true" className="h-4 w-4" />{t.reset}</button>

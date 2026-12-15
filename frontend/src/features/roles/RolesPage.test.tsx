@@ -30,10 +30,12 @@ const data: RolePermissions = {
   groups: [
     { key: 'STORE', name: 'المتجر والمخزون', description: 'المنتجات والمخزون ونقطة البيع.' },
     { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق.' },
+    { key: 'STAFF_ROLES', name: 'الموظفون والأدوار', description: 'إدارة الموظفين والأدوار.' },
   ],
   catalog: [
     { code: 'pos.sell', level: 'BRANCH', kioskAllowed: false, group: 'STORE', label: 'البيع في نقطة البيع', description: 'إتمام بيع منتجات في نقطة البيع.' },
     { code: 'report.view', level: 'BRANCH', kioskAllowed: false, group: 'REPORTS', label: 'التقارير', description: 'فتح التقارير المالية والتشغيلية للفرع.' },
+    { code: 'role.manage', level: 'ORG', kioskAllowed: false, group: 'STAFF_ROLES', label: 'تخصيص الأدوار والصلاحيات', description: 'تشغيل الصلاحيات وإيقافها لكل دور.' },
   ],
   roles: [
     {
@@ -42,7 +44,7 @@ const data: RolePermissions = {
     },
     {
       key: 'RECEPTIONIST', kind: 'SYSTEM', name: 'RECEPTIONIST', description: null, baseRole: 'RECEPTIONIST', editable: true, grantedCount: 1, holdersCount: 3,
-      permissions: [{ permission: 'pos.sell', granted: true, source: 'DEFAULT' }, { permission: 'report.view', granted: false, source: 'DEFAULT' }],
+      permissions: [{ permission: 'pos.sell', granted: true, source: 'DEFAULT' }, { permission: 'report.view', granted: false, source: 'DEFAULT' }, { permission: 'role.manage', granted: false, source: 'DEFAULT' }],
     },
   ],
 };
@@ -107,6 +109,38 @@ describe('RolesPage', () => {
     expect(options.method).toBe('PUT');
     expect(options.headers['Idempotency-Key']).toBeTruthy();
     expect(options.body).toEqual({ branchId: null, changes: [{ permission: 'report.view', granted: true }], reason: 'الاستقبال يغلق اليوم' });
+  });
+
+  it('asks for a typed confirmation before granting a high-impact permission, and sends nothing before it', async () => {
+    await act(async () => root.render(<RolesPage isArabic />));
+    await flush();
+    const setValue = async (input: HTMLInputElement, value: string) => {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+    await act(async () => (document.getElementById('perm-role.manage') as HTMLInputElement).click());
+    expect(document.body.textContent).toContain('تأكيد صلاحيات عالية الأثر');
+    const reason = Array.from(document.querySelectorAll('input')).find((i) => i.maxLength === 300) as HTMLInputElement;
+    await setValue(reason, 'مدير يدير الأدوار');
+    const form = reason.closest('form') as HTMLFormElement;
+    await act(async () => form.requestSubmit());
+    await flush();
+    const puts = () => mocks.apiRequest.mock.calls.filter(([, options]) => (options as { method?: string } | undefined)?.method === 'PUT');
+    expect(puts()).toHaveLength(0);
+
+    const confirm = document.querySelector('input[aria-label="كلمة التأكيد"]') as HTMLInputElement;
+    await setValue(confirm, 'خطأ');
+    await act(async () => form.requestSubmit());
+    await flush();
+    expect(puts()).toHaveLength(0);
+
+    await setValue(confirm, 'أوافق');
+    await act(async () => form.requestSubmit());
+    await flush();
+    expect(puts()).toHaveLength(1);
+    expect((puts()[0]![1] as { body: { changes: unknown[] } }).body.changes).toEqual([{ permission: 'role.manage', granted: true }]);
   });
 
   it('keeps the owner role read-only', async () => {

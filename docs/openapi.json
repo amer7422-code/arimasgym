@@ -22398,6 +22398,10 @@
             "format": "uuid",
             "description": "Omit for a walk-in customer"
           },
+          "keepHeldMember": {
+            "type": "boolean",
+            "description": "Keep the member saved on the recovered held order (heldOrderId) without sending its id. Not allowed with memberId."
+          },
           "items": {
             "type": "array",
             "minItems": 1,
@@ -23227,7 +23231,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "When hidden is true the caller lacks member.read in this branch, and memberNo and fullName are null.",
+                "description": "When hidden is true the caller lacks member.read in this branch, and id, memberNo and fullName are null. A sale completed from the held order can keep the member with keepHeldMember.",
                 "required": [
                   "id",
                   "memberNo",
@@ -23236,7 +23240,10 @@
                 ],
                 "properties": {
                   "id": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "uuid"
                   },
                   "memberNo": {
@@ -23417,7 +23424,7 @@
               {
                 "type": "object",
                 "additionalProperties": false,
-                "description": "When hidden is true the caller lacks member.read in this branch, and memberNo and fullName are null.",
+                "description": "When hidden is true the caller lacks member.read in this branch, and id, memberNo and fullName are null. A sale completed from the held order can keep the member with keepHeldMember.",
                 "required": [
                   "id",
                   "memberNo",
@@ -23426,7 +23433,10 @@
                 ],
                 "properties": {
                   "id": {
-                    "type": "string",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
                     "format": "uuid"
                   },
                   "memberNo": {

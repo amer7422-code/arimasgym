@@ -61,6 +61,23 @@ function requestSignature(items: { productId: string; quantity: Prisma.Decimal }
   );
 }
 
+// The member a sale is made for. A cashier without member.read never receives the id of a member saved
+// on a held order, so they ask to keep that member (keepHeldMember) and the server reads it from the
+// held order being completed. Sending a member id and keepHeldMember together is ambiguous and refused.
+export function saleMemberIdFor(
+  dto: { memberId?: string; keepHeldMember?: boolean; heldOrderId?: string },
+  heldOrderMemberId: string | null,
+): string | null {
+  if (!dto.keepHeldMember) return dto.memberId ?? null;
+  if (dto.memberId) throw new BadRequestException('Send memberId or keepHeldMember, not both');
+  if (!dto.heldOrderId) throw new BadRequestException('keepHeldMember needs the heldOrderId of the recovered cart');
+  return heldOrderMemberId;
+}
+
+function heldOrderMemberId(payload: Prisma.JsonValue): string | null {
+  return (payload as unknown as HeldOrderPayload | null)?.member?.id ?? null;
+}
+
 const MAX_HELD_ORDERS_PER_BRANCH = 20;
 const HELD_ORDER_CLAIM_MS = 2 * 60 * 1000;
 const HELD_ORDER_TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
@@ -178,10 +195,13 @@ export class PosService {
   ): Promise<PosSaleResponse> {
     const sale = await this.get(staff, earlier.id);
     const source = await this.prisma.posSale.findUnique({ where: { id: earlier.id }, select: { heldOrderId: true } });
+    const heldOrder = dto.keepHeldMember && dto.heldOrderId
+      ? await this.prisma.posHeldOrder.findUnique({ where: { id: dto.heldOrderId }, select: { payload: true } })
+      : null;
     const asked = {
       branchId: dto.branchId,
       heldOrderId: dto.heldOrderId ?? null,
-      memberId: dto.memberId ?? null,
+      memberId: saleMemberIdFor(dto, heldOrder ? heldOrderMemberId(heldOrder.payload) : null),
       method: dto.method,
       reference: dto.reference ?? null,
       discount: dto.discount ? `${dto.discount.type}:${fmt(toMoney(dto.discount.value))}` : null,
@@ -218,7 +238,7 @@ export class PosService {
       const already = await tx.posSale.findUnique({ where: attempt, select: { id: true } });
       if (already) return { id: already.id, replayed: true };
 
-      let recoveryOrder: { id: string; claimToken: string | null; claimedById: string | null } | null = null;
+      let recoveryOrder: { id: string; claimToken: string | null; claimedById: string | null; memberId: string | null } | null = null;
       if (dto.heldOrderId || dto.heldOrderClaimToken) {
         if (!dto.heldOrderId || !dto.heldOrderClaimToken) throw new BadRequestException('Both heldOrderId and heldOrderClaimToken are required');
         await this.lockHeldOrder(tx, dto.heldOrderId);
@@ -226,12 +246,13 @@ export class PosService {
         if (!candidate || !candidate.consumedAt || candidate.finalizedAt || candidate.claimToken !== dto.heldOrderClaimToken || candidate.claimedById !== staff.userId) {
           throw new ConflictException('This recovered cart is no longer available; reload held orders');
         }
-        recoveryOrder = { id: candidate.id, claimToken: candidate.claimToken, claimedById: candidate.claimedById };
+        recoveryOrder = { id: candidate.id, claimToken: candidate.claimToken, claimedById: candidate.claimedById, memberId: heldOrderMemberId(candidate.payload) };
       }
 
       const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-      const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
+      const memberId = saleMemberIdFor(dto, recoveryOrder?.memberId ?? null);
+      const member = memberId ? await this.saleMember(tx, staff, memberId) : null;
 
       const products = await tx.product.findMany({
         where: { id: { in: items.map((item) => item.productId) } },
@@ -556,8 +577,9 @@ export class PosService {
     }, SALE_TX);
   }
 
-  // A held order may name a member. Their number and name are shown only to a caller who holds
-  // member.read in the order's branch; anyone else sees that a member is attached, not who.
+  // A held order may name a member. Their id, number and name are shown only to a caller who holds
+  // member.read in the order's branch; anyone else sees that a member is attached, not who. Such a
+  // caller completes the sale with keepHeldMember, and the server takes the member from the held order.
   private heldOrderResponse(
     staff: StaffContext,
     row: { id: string; branchId: string; heldById: string; createdAt: Date; consumedAt: Date | null; finalizedAt: Date | null; payload: Prisma.JsonValue },
@@ -568,7 +590,7 @@ export class PosService {
     const member: PosHeldOrderResponse['member'] = payload.member
       ? canReadMembers
         ? { id: payload.member.id, memberNo: payload.member.memberNo, fullName: payload.member.fullName, hidden: false }
-        : { id: payload.member.id, memberNo: null, fullName: null, hidden: true }
+        : { id: null, memberNo: null, fullName: null, hidden: true }
       : null;
     return {
       id: row.id,

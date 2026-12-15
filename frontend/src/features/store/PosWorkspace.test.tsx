@@ -43,7 +43,7 @@ let productFailure: Error | null = null;
 type MockHeldOrder = {
   id: string; recoveryAvailable?: boolean; branchId: string; heldAt: string; heldBy: { id: string; name: string | null };
   lines: { productId: string; name: string; quantity: string }[];
-  member: { id: string; memberNo: number | null; fullName: string | null; hidden: boolean } | null;
+  member: { id: string | null; memberNo: number | null; fullName: string | null; hidden: boolean } | null;
   discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
   method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET'; reference: string;
 };
@@ -62,6 +62,8 @@ let heldLoadFailure = false;
 let holdResponsesLost = 0;
 let holdRefusal: Error | null = null;
 const holdPosts = () => mocks.apiRequest.mock.calls.filter(([path, init]) => path === '/pos/held-orders' && init?.method === 'POST').map(([, init]) => init.body as MockHeldOrderInput);
+const heldConfirms = () => mocks.apiRequest.mock.calls.filter(([path, init]) => /\/confirm$/.test(String(path)) && init?.method === 'POST');
+const heldDeletes = () => mocks.apiRequest.mock.calls.filter(([path, init]) => String(path).startsWith('/pos/held-orders/') && init?.method === 'DELETE');
 
 async function render(node: React.ReactNode) {
   container = document.createElement('div');
@@ -290,7 +292,7 @@ describe('held orders', () => {
   });
 
   it('shows that a member is attached without their details when the server hides them', async () => {
-    heldOrders = [{ id: 'h-member', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u2', name: null }, member: { id: 'm1', memberNo: null, fullName: null, hidden: true }, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
+    heldOrders = [{ id: 'h-member', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u2', name: null }, member: { id: null, memberNo: null, fullName: null, hidden: true }, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     const view = await render(<PosPage isArabic />);
     await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
@@ -358,7 +360,7 @@ describe('held orders', () => {
     expect(heldOrders).toHaveLength(1);
   });
 
-  it('does not restore a held line whose product is now out of stock', async () => {
+  it('keeps a held order whose only product is now out of stock, instead of discarding it', async () => {
     heldOrders = [{ id: 'h1', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }] }];
     current.p1 = { ...water, stock: { ...water.stock, quantity: '0', status: 'OUT' } };
     const view = await render(<PosPage isArabic />);
@@ -366,9 +368,26 @@ describe('held orders', () => {
     await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
     await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
     await settle();
-    expect(view.textContent).toContain('لم يعد متاحًا للبيع: مياه');
+    expect(view.textContent).toContain('كل منتجاته غير متاحة للبيع الآن: مياه');
     expect(view.querySelector('aside')?.textContent).toContain('السلة فارغة');
-    expect(heldOrders).toHaveLength(0);
+    expect(heldOrders).toHaveLength(1);
+    expect(heldConfirms()).toHaveLength(0);
+    expect(heldDeletes()).toHaveLength(0);
+  });
+
+  it('keeps a held order when every one of its products is unavailable, until a cashier deletes it', async () => {
+    heldOrders = [{ id: 'h-all', branchId: 'b1', heldAt: '2026-12-14T10:00:00.000Z', heldBy: { id: 'u1', name: null }, member: null, discount: null, method: 'CASH', reference: '', lines: [{ productId: 'p1', name: 'مياه', quantity: '1' }, { productId: 'p2', name: 'منشفة', quantity: '1' }] }];
+    current.p1 = null;
+    current.p2 = null;
+    const view = await render(<PosPage isArabic />);
+    await act(async () => { buttonNamed(view, 'قائمة نقطة البيع')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('قائمة نقطة البيع') as HTMLElement, 'الطلبات المعلقة')?.click(); });
+    await act(async () => { buttonNamed(dialogNamed('الطلبات المعلقة') as HTMLElement, 'استئناف')?.click(); });
+    await settle();
+    expect(view.textContent).toContain('كل منتجاته غير متاحة للبيع الآن');
+    expect(heldOrders.map((order) => order.id)).toEqual(['h-all']);
+    expect(heldConfirms()).toHaveLength(0);
+    expect(heldDeletes()).toHaveLength(0);
   });
 
   it('only resumes into an empty cart, and deletes a held order after confirmation', async () => {

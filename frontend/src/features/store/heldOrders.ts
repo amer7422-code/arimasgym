@@ -3,8 +3,8 @@ import type { DiscountType, PaymentMethod } from './posApi';
 // Shared, branch-scoped parked carts. A held order is not a sale and has no financial or stock effects.
 export type HeldLine = { productId: string; name: string; quantity: string };
 
-// hidden: the cashier lacks member.read in this branch; the server sends no member number or name.
-export type HeldMember = { id: string; memberNo: number | null; fullName: string | null; hidden: boolean };
+// hidden: the cashier lacks member.read in this branch; the server sends no member id, number or name.
+export type HeldMember = { id: string | null; memberNo: number | null; fullName: string | null; hidden: boolean };
 
 export type HeldOrder = {
   id: string;

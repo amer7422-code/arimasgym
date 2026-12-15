@@ -6,9 +6,10 @@ import type { InvoicesService } from '../finance/invoices.service';
 import type { InventoryService } from '../catalog/inventory.service';
 import type { AuditService } from '../audit/audit.service';
 import type { OutboxService } from '../events/outbox.service';
-import { PosService } from './pos.service';
+import { BadRequestException } from '@nestjs/common';
+import { PosService, saleMemberIdFor } from './pos.service';
 
-// A held order may name a member. Its list and claim responses show the member's number and name only
+// A held order may name a member. Its list and claim responses show the member's id, number and name only
 // to a caller holding member.read in the order's branch. Every role that holds pos.sell today also
 // holds member.read, so this cannot be reached over HTTP with real roles yet; the service is tested
 // directly with the staff context the guard would pass.
@@ -73,7 +74,7 @@ function service() {
   );
 }
 
-const hidden = { id: 'member-1', memberNo: null, fullName: null, hidden: true };
+const hidden = { id: null, memberNo: null, fullName: null, hidden: true };
 const shown = { id: 'member-1', memberNo: 1042, fullName: 'عضو المتجر', hidden: false };
 
 describe('held order member privacy', () => {
@@ -82,11 +83,12 @@ describe('held order member privacy', () => {
   // member.read held only in another branch does not count for this branch's orders.
   const readerElsewhere = staffWith([{ branchId: B1, permissions: ['pos.sell'] }, { branchId: B2, permissions: ['member.read'] }]);
 
-  it('list: hides the member number and name without member.read in the branch', async () => {
+  it('list: hides the member id, number and name without member.read in the branch', async () => {
     const result = await service().listHeldOrders(sellerOnly, B1);
     expect(result.orders[0]?.member).toEqual(hidden);
     expect(JSON.stringify(result)).not.toContain('عضو المتجر');
     expect(JSON.stringify(result)).not.toContain('1042');
+    expect(JSON.stringify(result)).not.toContain('member-1');
   });
 
   it('list: hides them when member.read is held only in another branch', async () => {
@@ -99,14 +101,34 @@ describe('held order member privacy', () => {
     expect(result.orders[0]?.member).toEqual(shown);
   });
 
-  it('claim: hides the member number and name without member.read in the branch', async () => {
+  it('claim: hides the member id, number and name without member.read in the branch', async () => {
     const result = await service().claimHeldOrder(sellerOnly, ORDER, B1, 'token-1');
     expect(result.member).toEqual(hidden);
     expect(JSON.stringify(result)).not.toContain('عضو المتجر');
+    expect(JSON.stringify(result)).not.toContain('member-1');
   });
 
   it('claim: shows them with member.read in the branch', async () => {
     const result = await service().claimHeldOrder(seller, ORDER, B1, 'token-1');
     expect(result.member).toEqual(shown);
+  });
+});
+
+describe('sale member from a held order', () => {
+  const HELD = ORDER;
+
+  it('uses the member id sent with the sale when keepHeldMember is not asked', () => {
+    expect(saleMemberIdFor({ memberId: 'member-2' }, 'member-1')).toBe('member-2');
+    expect(saleMemberIdFor({}, 'member-1')).toBeNull();
+  });
+
+  it('takes the member from the held order when keepHeldMember is asked', () => {
+    expect(saleMemberIdFor({ keepHeldMember: true, heldOrderId: HELD }, 'member-1')).toBe('member-1');
+    expect(saleMemberIdFor({ keepHeldMember: true, heldOrderId: HELD }, null)).toBeNull();
+  });
+
+  it('refuses keepHeldMember with a member id or without a held order', () => {
+    expect(() => saleMemberIdFor({ keepHeldMember: true, heldOrderId: HELD, memberId: 'member-2' }, 'member-1')).toThrow(BadRequestException);
+    expect(() => saleMemberIdFor({ keepHeldMember: true }, 'member-1')).toThrow(BadRequestException);
   });
 });

@@ -41,6 +41,8 @@ export type SaleAttemptResolution = { outcome: 'SOLD'; sale: SaleSummary } | { o
 export type SaleInput = {
   branchId: string;
   memberId?: string;
+  // Keep the member of the recovered held order when the cashier was not sent its id.
+  keepHeldMember?: boolean;
   items: { productId: string; quantity: string }[];
   discount?: { type: DiscountType; value: string };
   method: PaymentMethod;

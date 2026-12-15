@@ -101,8 +101,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cart, setCart] = useState<CartLine[]>([]);
-  // memberNo and fullName are null for a member restored from a held order the cashier may not read.
-  const [member, setMember] = useState<{ id: string; memberNo: number | null; fullName: string | null } | null>(null);
+  // id, memberNo and fullName are null for a member restored from a held order the cashier may not read;
+  // the sale then asks the server to keep the held order's member (keepHeldMember).
+  const [member, setMember] = useState<{ id: string | null; memberNo: number | null; fullName: string | null } | null>(null);
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState<MemberOption[] | null>(null);
   const [discountType, setDiscountType] = useState<DiscountType>('AMOUNT');
@@ -183,6 +184,9 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     heldResumed: isArabic ? 'استُؤنف الطلب المعلّق بالأسعار الحالية.' : 'Held order resumed at current prices.',
     heldResumeFailed: isArabic ? 'تعذّر التحقق من المنتجات الآن. بقي الطلب المعلق محفوظًا؛ حاول مرة أخرى.' : 'Could not verify products right now. The held order is still saved; please try again.',
     heldDropped: (names: string) => (isArabic ? `استُؤنف الطلب. لم يعد متاحًا للبيع: ${names}` : `Order resumed. No longer for sale: ${names}`),
+    heldAllUnavailable: (names: string) => (isArabic
+      ? `لم يُستأنف الطلب لأن كل منتجاته غير متاحة للبيع الآن: ${names}. بقي الطلب في القائمة، ويمكن حذفه يدويًا.`
+      : `The order was not resumed because none of its products can be sold now: ${names}. It stays on the list and can be deleted by hand.`),
     heldFull: isArabic ? `وصل الفرع إلى الحد الأقصى وهو ${MAX_HELD_ORDERS} طلبًا معلقًا.` : `This branch has reached its limit of ${MAX_HELD_ORDERS} held orders.`,
     heldStorageFailed: isArabic ? 'تعذّر الاتصال بالخادم لحفظ أو تحديث الطلبات المعلقة.' : 'Could not reach the server to save or update held orders.',
     heldRetry: isArabic
@@ -450,7 +454,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     const content: Omit<HoldRequest, 'id'> = {
       branchId: requestedBranchId,
       lines: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
-      ...(member ? { memberId: member.id } : {}),
+      // A restored cart cannot be held again (see heldRecoveryActive), so a hidden member never reaches here.
+      ...(member?.id ? { memberId: member.id } : {}),
       ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
       method,
       reference: method !== 'CASH' ? reference.trim() : '',
@@ -578,6 +583,16 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
         } else dropped.push(line.name);
       });
       if (branchIdRef.current !== recovery.branchId) return;
+      if (lines.length === 0) {
+        // Nothing in it can be sold now. Do not restore or confirm it: an empty restored cart would read
+        // as one the cashier cleared and be discarded. The held order stays on the list until a cashier
+        // deletes it on purpose.
+        if (!clearHeldRecovery(recovery)) return;
+        setHeldRecoveryPending(false);
+        setError(t.heldAllUnavailable(dropped.join('، ')));
+        void refreshHeldOrders();
+        return;
+      }
       setCart(lines);
       setMember(order.member ? { id: order.member.id, memberNo: order.member.memberNo, fullName: order.member.fullName } : null);
       if (order.discount && can.discount) { setDiscountType(order.discount.type); setDiscountValue(order.discount.value); }
@@ -702,7 +717,8 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
       const body: SaleInput = {
         branchId,
         ...(recovery ? { heldOrderId: recovery.orderId, heldOrderClaimToken: recovery.claimToken } : {}),
-        ...(member ? { memberId: member.id } : {}),
+        // A member whose id the server hid stays on the sale through the held order it came from.
+        ...(member?.id ? { memberId: member.id } : member && recovery ? { keepHeldMember: true } : {}),
         items: cart.map((line) => ({ productId: line.product.id, quantity: line.quantity })),
         ...(can.discount && discountValue.trim() ? { discount: { type: discountType, value: discountValue.trim() } } : {}),
         method,

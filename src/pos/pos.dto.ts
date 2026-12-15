@@ -4,6 +4,7 @@ import {
   ArrayMinSize,
   Equals,
   IsArray,
+  IsBoolean,
   IsIn,
   IsOptional,
   IsString,
@@ -59,6 +60,12 @@ export class CreateSaleDto {
   @IsOptional()
   @IsUUID()
   memberId?: string;
+
+  // Keep the member saved on the recovered held order (heldOrderId) without sending its id. A cashier
+  // without member.read never receives that id, so the server takes it from the held order.
+  @IsOptional()
+  @IsBoolean()
+  keepHeldMember?: boolean;
 
   @IsArray()
   @ArrayMinSize(1)

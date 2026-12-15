@@ -52,7 +52,8 @@ export async function usePrismaAuthState(
   };
 
   const upsert = (key: string, value: unknown) => {
-    const sealed = sealSessionValue(sessionKey, accountId, key, encode(value));
+    // Prisma's Bytes field takes a Uint8Array backed by a plain ArrayBuffer; Buffer.concat may be pooled.
+    const sealed = new Uint8Array(sealSessionValue(sessionKey, accountId, key, encode(value)));
     return prisma.whatsappSessionEntry.upsert({
       where: { accountId_key: { accountId, key } },
       create: { accountId, key, value: sealed },

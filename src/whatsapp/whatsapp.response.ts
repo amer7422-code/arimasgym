@@ -4,6 +4,8 @@ import type {
   WhatsappConsentSource,
   WhatsappConsentStatus,
   WhatsappMediaType,
+  WhatsappMessageSource,
+  WhatsappMessageStatus,
   WhatsappProvider,
   WhatsappTemplateCategory,
 } from '@prisma/client';
@@ -53,6 +55,11 @@ export interface WhatsappSettingsResponse {
   businessAccountId: string | null;
   displayPhoneNumber: string | null;
   stopKeywords: string[];
+  timezone: string;
+  quietStartHour: number;
+  quietEndHour: number;
+  minGapSeconds: number;
+  maxGapSeconds: number;
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
@@ -79,8 +86,21 @@ export interface WhatsappAccountListResponse {
   // Whether numbers can be linked by QR scan or pairing code on this server, and why not.
   linkingAvailable: boolean;
   linkingUnavailableReason: string | null;
-  summary: { total: number; connected: number; disconnected: number; notLinked: number };
-  items: WhatsappAccountResponse[];
+  summary: {
+    total: number;
+    connected: number;
+    disconnected: number;
+    notLinked: number;
+    // WA-003: daily capacity of the connected numbers, messages sent by them today, and messages held.
+    capacityToday: number;
+    sentToday: number;
+    heldMessages: number;
+  };
+  items: WhatsappAccountListItemResponse[];
+}
+
+export interface WhatsappAccountListItemResponse extends WhatsappAccountResponse {
+  sentToday: number;
 }
 
 export interface WhatsappLinkStateResponse {
@@ -115,4 +135,34 @@ export interface WhatsappConsentResponse {
   memberName: string | null;
   service: WhatsappConsentEntryResponse | null;
   marketing: WhatsappConsentEntryResponse | null;
+}
+
+// ---------- WA-003 ----------
+
+export interface WhatsappMessageResponse {
+  id: string;
+  accountId: string | null;
+  accountLabel: string | null;
+  toPhone: string;
+  consentKind: WhatsappConsentKind;
+  source: WhatsappMessageSource;
+  templateId: string | null;
+  body: string;
+  status: WhatsappMessageStatus;
+  // Why a message is held, failed or cancelled, e.g. ACCOUNT_DISCONNECTED, CONSENT_WITHDRAWN.
+  reason: string | null;
+  attempts: number;
+  notBefore: string;
+  sentAt: string | null;
+  createdAt: string;
+}
+
+export interface WhatsappMessageListResponse {
+  counts: Record<WhatsappMessageStatus, number>;
+  items: WhatsappMessageResponse[];
+}
+
+export interface WhatsappReleaseResponse {
+  queued: number;
+  stillHeld: number;
 }

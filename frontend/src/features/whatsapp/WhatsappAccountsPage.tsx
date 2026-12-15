@@ -47,6 +47,9 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
     connected: isArabic ? 'متصل' : 'Connected',
     disconnected: isArabic ? 'منقطع' : 'Disconnected',
     notLinked: isArabic ? 'غير مربوط' : 'Not linked',
+    capacity: isArabic ? 'المرسل اليوم من السعة' : 'Sent today of capacity',
+    held: isArabic ? 'رسائل معلقة' : 'Held messages',
+    sentToday: isArabic ? 'أُرسل اليوم' : 'sent today',
     add: isArabic ? 'إضافة رقم' : 'Add a number',
     label: isArabic ? 'اسم الرقم' : 'Name',
     labelPlaceholder: isArabic ? 'مثل: رقم الاستقبال' : 'e.g. Front desk',
@@ -187,6 +190,8 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
     { label: t.connected, value: list.summary.connected },
     { label: t.disconnected, value: list.summary.disconnected },
     { label: t.notLinked, value: list.summary.notLinked },
+    { label: t.capacity, value: `${list.summary.sentToday} / ${list.summary.capacityToday}` },
+    { label: t.held, value: list.summary.heldMessages },
   ];
 
   return (
@@ -198,7 +203,7 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
       </p>
       {!list.linkingAvailable && <InlineAlert message={t.unavailable} />}
 
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         {summary.map((item) => (
           <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={item.label}>
             <p className="text-xs font-semibold text-slate-500">{item.label}</p>
@@ -244,7 +249,7 @@ export default function WhatsappAccountsPage({ isArabic }: Props) {
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-bold ${status.tone}`}>{isArabic ? status.ar : status.en}</span>
                   {account.isAutoSend && <span className="rounded-full bg-sky-50 px-3 py-1 text-xs font-bold text-sky-800">{t.autoTag}</span>}
-                  <span className="text-xs text-slate-500">{account.dailyLimit} {t.perDay}</span>
+                  <span className="text-xs text-slate-500" data-testid="whatsapp-account-usage">{account.sentToday} / {account.dailyLimit} {t.sentToday}</span>
                   <div className="ms-auto flex flex-wrap gap-2">
                     {account.status !== 'CONNECTED' && (
                       <>

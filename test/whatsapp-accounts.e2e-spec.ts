@@ -94,7 +94,7 @@ describe('whatsapp accounts with QR linking switched off (e2e)', () => {
     expect(list.body).toEqual({
       linkingAvailable: false,
       linkingUnavailableReason: 'WHATSAPP_WEB_DISABLED',
-      summary: { total: 0, connected: 0, disconnected: 0, notLinked: 0 },
+      summary: { total: 0, connected: 0, disconnected: 0, notLinked: 0, capacityToday: 0, sentToday: 0, heldMessages: 0 },
       items: [],
     });
 

@@ -23,6 +23,7 @@ import { PlanTypesController, PlansController, SubscriptionsController } from '.
 import {
   WhatsappAccountsController,
   WhatsappConsentsController,
+  WhatsappMessagesController,
   WhatsappSettingsController,
   WhatsappTemplatesController,
 } from '../whatsapp/whatsapp.controller';
@@ -36,6 +37,7 @@ const CONTROLLERS = [
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
   WhatsappConsentsController,
+  WhatsappMessagesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -181,6 +183,10 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappAccountsController.sendTest': { kind: 'permission', permissions: ['whatsapp.account.manage'] },
   'WhatsappConsentsController.get': { kind: 'permission', permissions: ['whatsapp.consent.manage'] },
   'WhatsappConsentsController.set': { kind: 'permission', permissions: ['whatsapp.consent.manage'] },
+  'WhatsappMessagesController.list': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappMessagesController.create': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappMessagesController.release': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
+  'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };

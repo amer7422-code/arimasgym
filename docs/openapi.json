@@ -19300,6 +19300,480 @@
         ],
         "x-branch-scope": "Organization-wide. WA-002: linked numbers and contact consent; nothing is sent automatically."
       }
+    },
+    "/whatsapp/messages": {
+      "get": {
+        "operationId": "get_whatsapp_messages",
+        "summary": "List outgoing WhatsApp messages, newest first, with counts by status",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.message.manage"
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QUEUED",
+                "HELD",
+                "SENDING",
+                "SENT",
+                "FAILED",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List outgoing WhatsApp messages, newest first, with counts by status",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappMessageListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-003: the send queue; messages leave from the automatic-send number only."
+      },
+      "post": {
+        "operationId": "post_whatsapp_message",
+        "summary": "Queue a message to a number that has given the matching consent",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.message.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWhatsappMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Queue a message to a number that has given the matching consent",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "No consent of the requested kind (NO_SERVICE_CONSENT, NO_MARKETING_CONSENT) or the template is missing (TEMPLATE_NOT_FOUND)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-003: the send queue; messages leave from the automatic-send number only."
+      }
+    },
+    "/whatsapp/messages/release": {
+      "post": {
+        "operationId": "post_whatsapp_messages_release",
+        "summary": "Queue held and failed messages again through the automatic-send number",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.message.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseWhatsappMessagesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Queue held and failed messages again through the automatic-send number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappReleaseResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-003: the send queue; messages leave from the automatic-send number only."
+      }
+    },
+    "/whatsapp/messages/{id}/cancel": {
+      "post": {
+        "operationId": "post_whatsapp_message_cancel",
+        "summary": "Cancel a queued, held or failed message",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.message.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Cancel a queued, held or failed message",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappMessageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide. WA-003: the send queue; messages leave from the automatic-send number only."
+      }
     }
   },
   "components": {
@@ -27684,6 +28158,36 @@
               "maxLength": 30
             },
             "description": "An incoming message that is exactly one of these words withdraws both consents for the sender"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64,
+            "description": "IANA time zone for quiet hours and the daily count, e.g. Africa/Khartoum"
+          },
+          "quietStartHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "No message leaves from this hour (inclusive)"
+          },
+          "quietEndHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "until this hour (exclusive); equal hours mean no quiet hours"
+          },
+          "minGapSeconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "description": "Shortest random wait between two messages from one number"
+          },
+          "maxGapSeconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600,
+            "description": "Longest random wait; not less than minGapSeconds"
           }
         }
       },
@@ -27892,7 +28396,12 @@
           "accessTokenConfigured",
           "status",
           "sendingAvailable",
-          "updatedAt"
+          "updatedAt",
+          "timezone",
+          "quietStartHour",
+          "quietEndHour",
+          "minGapSeconds",
+          "maxGapSeconds"
         ],
         "properties": {
           "provider": {
@@ -27953,6 +28462,29 @@
             "items": {
               "type": "string"
             }
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "quietStartHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "quietEndHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
+          },
+          "minGapSeconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600
+          },
+          "maxGapSeconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 600
           }
         }
       },
@@ -28203,7 +28735,10 @@
               "total",
               "connected",
               "disconnected",
-              "notLinked"
+              "notLinked",
+              "capacityToday",
+              "sentToday",
+              "heldMessages"
             ],
             "properties": {
               "total": {
@@ -28221,13 +28756,28 @@
               "notLinked": {
                 "type": "integer",
                 "minimum": 0
+              },
+              "capacityToday": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Sum of the daily limits of the connected numbers"
+              },
+              "sentToday": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Messages the connected numbers sent since local midnight"
+              },
+              "heldMessages": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Messages held until a sending number connects"
               }
             }
           },
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/WhatsappAccountResponse"
+              "$ref": "#/components/schemas/WhatsappAccountListItemResponse"
             }
           }
         }
@@ -28434,6 +28984,252 @@
                 "format": "date-time"
               }
             }
+          }
+        }
+      },
+      "WhatsappAccountListItemResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/WhatsappAccountResponse"
+          },
+          {
+            "type": "object",
+            "required": [
+              "sentToday"
+            ],
+            "properties": {
+              "sentToday": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Messages this number sent since local midnight"
+              }
+            }
+          }
+        ]
+      },
+      "CreateWhatsappMessageDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "to",
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "to": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 20,
+            "description": "As typed; a local number takes the default country code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "SERVICE",
+              "MARKETING"
+            ],
+            "description": "The consent the message relies on"
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096
+          },
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The template the text was started from"
+          }
+        }
+      },
+      "ReleaseWhatsappMessagesDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "ids": {
+            "type": "array",
+            "maxItems": 500,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Without ids every held and failed message is released"
+          }
+        }
+      },
+      "WhatsappMessageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "accountId",
+          "accountLabel",
+          "toPhone",
+          "consentKind",
+          "source",
+          "templateId",
+          "body",
+          "status",
+          "reason",
+          "attempts",
+          "notBefore",
+          "sentAt",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "accountId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "accountLabel": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toPhone": {
+            "type": "string",
+            "pattern": "^\\+[1-9][0-9]{7,14}$"
+          },
+          "consentKind": {
+            "type": "string",
+            "enum": [
+              "SERVICE",
+              "MARKETING"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MANUAL",
+              "TEST"
+            ]
+          },
+          "templateId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "body": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "HELD",
+              "SENDING",
+              "SENT",
+              "FAILED",
+              "CANCELLED"
+            ]
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "NO_AUTO_SEND_ACCOUNT, ACCOUNT_DISCONNECTED, RETRYING, SEND_FAILED, INTERRUPTED, CONSENT_WITHDRAWN or CANCELLED_BY_STAFF"
+          },
+          "attempts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "notBefore": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WhatsappMessageListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "counts",
+          "items"
+        ],
+        "properties": {
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "QUEUED",
+              "HELD",
+              "SENDING",
+              "SENT",
+              "FAILED",
+              "CANCELLED"
+            ],
+            "properties": {
+              "QUEUED": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "HELD": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "SENDING": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "SENT": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "FAILED": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "CANCELLED": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsappMessageResponse"
+            }
+          }
+        }
+      },
+      "WhatsappReleaseResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "queued",
+          "stillHeld"
+        ],
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "stillHeld": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

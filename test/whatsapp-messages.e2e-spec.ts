@@ -1,0 +1,215 @@
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
+import { parseEnv } from '../src/config/env';
+import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappMessagesService } from '../src/whatsapp/messages.service';
+import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvider } from '../src/whatsapp/providers/provider';
+import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
+import { localHour } from '../src/whatsapp/send-rules';
+import { resetDatabase, staffWithToken } from './helpers';
+
+// WA-003 phase 3: the WhatsApp send queue. CI never connects to WhatsApp: the QR provider is replaced by a fake,
+// the background worker is stopped, and each pass of the queue is run by the test with the time it chooses.
+
+class FakeWebQr implements WhatsappChannelProvider {
+  readonly kind = 'WEB_QR' as const;
+  handlers: ProviderHandlers | null = null;
+  failNext = false;
+  readonly sent: { accountId: string; to: string; text: string }[] = [];
+  private readonly running = new Map<string, LinkSnapshot>();
+
+  available() {
+    return { ok: true } as const;
+  }
+  setHandlers(handlers: ProviderHandlers): void {
+    this.handlers = handlers;
+  }
+  async start(accountId: string, options: { method: LinkMethod }): Promise<void> {
+    this.running.set(accountId, { qr: options.method === 'QR' ? '2@fake' : null, pairingCode: null, lastError: null });
+  }
+  async resume(): Promise<void> {}
+  isRunning(accountId: string): boolean {
+    return this.running.has(accountId);
+  }
+  snapshot(accountId: string): LinkSnapshot | null {
+    return this.running.get(accountId) ?? null;
+  }
+  async stop(accountId: string): Promise<void> {
+    this.running.delete(accountId);
+  }
+  async sendText(accountId: string, to: string, text: string): Promise<{ providerMessageId: string | null }> {
+    if (this.failNext) {
+      this.failNext = false;
+      throw new Error('socket closed');
+    }
+    this.sent.push({ accountId, to, text });
+    return { providerMessageId: `fake-${this.sent.length}` };
+  }
+}
+
+function client(app: INestApplication, token: string) {
+  const http = () => request(app.getHttpServer());
+  return {
+    get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
+    post: (url: string, body: object = {}) => http().post(url).set('Authorization', `Bearer ${token}`).send(body),
+    patch: (url: string, body: object = {}) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    put: (url: string, body: object = {}) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+  };
+}
+
+describe('whatsapp send queue (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let queue: WhatsappMessagesService;
+  const fake = new FakeWebQr();
+  let owner: ReturnType<typeof client>;
+  // The test clock runs a minute ahead of the real one, so a message queued or released during the test (whose
+  // not_before is the real time) is always due at the first pass.
+  const start = Date.now() + 60_000;
+  const at = (seconds: number) => new Date(start + seconds * 1000);
+  const rules = { defaultCountryCode: '249', timezone: 'Africa/Khartoum', quietStartHour: 0, quietEndHour: 0, minGapSeconds: 5, maxGapSeconds: 5 };
+
+  beforeAll(async () => {
+    const parsed = parseEnv(process.env);
+    if (!parsed.ok) throw new Error(parsed.errors.join('; '));
+    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).overrideProvider(WebQrProvider).useValue(fake).compile();
+    app = moduleRef.createNestApplication();
+    configureApp(app, parsed.env);
+    await app.init();
+    prisma = app.get(PrismaService);
+    queue = app.get(WhatsappMessagesService);
+    queue.onModuleDestroy(); // stop the background worker; the test runs each pass itself
+    await resetDatabase(prisma);
+    owner = client(app, (await staffWithToken(app, prisma, '+249900000911', [{ role: 'OWNER' }])).token);
+    await owner.put('/whatsapp/settings', rules).expect(200);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  const message = (id: string) => prisma.whatsappMessage.findUniqueOrThrow({ where: { id } });
+  const grant = (phone: string, kind: 'SERVICE' | 'MARKETING' = 'SERVICE', status: 'GRANTED' | 'REVOKED' = 'GRANTED') =>
+    owner.put('/whatsapp/consents', { phone, kind, status }).expect(200);
+
+  it('keeps the queue to the owner and checks the sending rules', async () => {
+    const branchId = (await owner.post('/branches', { code: 'WA3', name: 'WhatsApp queue branch' }).expect(201)).body.id as string;
+    const manager = client(app, (await staffWithToken(app, prisma, '+249900000912', [{ role: 'BRANCH_MANAGER', branchId }])).token);
+    await manager.get('/whatsapp/messages').expect(403);
+    await manager.post('/whatsapp/messages', { to: '0912000001', kind: 'SERVICE', text: 'x' }).expect(403);
+
+    const settings = await owner.get('/whatsapp/settings').expect(200);
+    expect(settings.body).toMatchObject({ timezone: 'Africa/Khartoum', quietStartHour: 0, quietEndHour: 0, minGapSeconds: 5, maxGapSeconds: 5 });
+    await owner.put('/whatsapp/settings', { ...rules, minGapSeconds: 90, maxGapSeconds: 30 }).expect(400);
+    await owner.put('/whatsapp/settings', { ...rules, timezone: 'Mars/Olympus' }).expect(400);
+    await owner.put('/whatsapp/settings', { ...rules, quietStartHour: 24 }).expect(400);
+  });
+
+  it('queues only for a consenting number, holds without a sending number, and sends once one connects', async () => {
+    const refused = await owner.post('/whatsapp/messages', { to: '0912000001', kind: 'SERVICE', text: 'مرحباً' }).expect(422);
+    expect(refused.body.error).toBe('NO_SERVICE_CONSENT');
+    await grant('0912000001');
+    const marketing = await owner.post('/whatsapp/messages', { to: '0912000001', kind: 'MARKETING', text: 'عرض' }).expect(422);
+    expect(marketing.body.error).toBe('NO_MARKETING_CONSENT');
+    const missingTemplate = await owner
+      .post('/whatsapp/messages', { to: '0912000001', kind: 'SERVICE', text: 'x', templateId: '00000000-0000-4000-8000-000000000000' })
+      .expect(422);
+    expect(missingTemplate.body.error).toBe('TEMPLATE_NOT_FOUND');
+
+    const held = await owner.post('/whatsapp/messages', { to: '0912 000 001', kind: 'SERVICE', text: 'اشتراكك ينتهي غداً' }).expect(201);
+    expect(held.body).toMatchObject({ toPhone: '+249912000001', status: 'HELD', reason: 'NO_AUTO_SEND_ACCOUNT', accountId: null, source: 'MANUAL' });
+
+    const accountId = (await owner.post('/whatsapp/accounts', { label: 'Auto', isAutoSend: true }).expect(201)).body.id as string;
+    await owner.post(`/whatsapp/accounts/${accountId}/link`, { method: 'QR' }).expect(200);
+    await fake.handlers?.onStatus({ accountId, status: 'CONNECTED', phoneNumber: '+249944444444' });
+
+    const released = await owner.post('/whatsapp/messages/release', {}).expect(200);
+    expect(released.body).toEqual({ queued: 1, stillHeld: 0 });
+    expect(await queue.runOnce(at(1))).toBe(1);
+    expect(fake.sent).toEqual([{ accountId, to: '+249912000001', text: 'اشتراكك ينتهي غداً' }]);
+    expect(await message(held.body.id)).toMatchObject({ status: 'SENT', accountId, attempts: 1, providerMessageId: 'fake-1', claimedBy: null });
+
+    // The gap: nothing more leaves before the number's next turn.
+    const second = await owner.post('/whatsapp/messages', { to: '0912000001', kind: 'SERVICE', text: 'second' }).expect(201);
+    expect(second.body).toMatchObject({ status: 'QUEUED', accountId, accountLabel: 'Auto' });
+    expect(await queue.runOnce(at(3))).toBe(0);
+
+    const list = await owner.get('/whatsapp/messages').expect(200);
+    expect(list.body.counts).toMatchObject({ SENT: 1, QUEUED: 1, HELD: 0 });
+    expect(list.body.items[0]).toMatchObject({ id: second.body.id });
+    expect((await owner.get('/whatsapp/messages?status=SENT').expect(200)).body.items).toHaveLength(1);
+    const accounts = await owner.get('/whatsapp/accounts').expect(200);
+    expect(accounts.body.summary).toMatchObject({ connected: 1, capacityToday: 30, sentToday: 1, heldMessages: 0 });
+    expect(accounts.body.items[0]).toMatchObject({ id: accountId, sentToday: 1 });
+
+    // The daily limit, then consent withdrawn while the message waits.
+    await owner.patch(`/whatsapp/accounts/${accountId}`, { dailyLimit: 1 }).expect(200);
+    expect(await queue.runOnce(at(10))).toBe(0);
+    expect((await message(second.body.id)).status).toBe('QUEUED');
+    await owner.patch(`/whatsapp/accounts/${accountId}`, { dailyLimit: 10 }).expect(200);
+    await grant('0912000001', 'SERVICE', 'REVOKED');
+    expect(await queue.runOnce(at(20))).toBe(0);
+    expect(await message(second.body.id)).toMatchObject({ status: 'CANCELLED', reason: 'CONSENT_WITHDRAWN' });
+
+    const audit = await prisma.auditLog.findMany({ where: { action: 'WHATSAPP_MESSAGE_QUEUED' }, select: { data: true } });
+    expect(audit).toHaveLength(2);
+    expect(JSON.stringify(audit)).not.toContain('+249912000001');
+  });
+
+  it('holds messages while the number is disconnected, releases or cancels them, retries a failed send and never resends an interrupted one', async () => {
+    const accountId = (await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true } })).id;
+    await grant('0912000002');
+    const third = (await owner.post('/whatsapp/messages', { to: '0912000002', kind: 'SERVICE', text: 'third' }).expect(201)).body.id as string;
+
+    await fake.handlers?.onStatus({ accountId, status: 'DISCONNECTED', reason: 'CONNECTION_LOST' });
+    expect(await queue.runOnce(at(30))).toBe(0);
+    expect(await message(third)).toMatchObject({ status: 'HELD', reason: 'ACCOUNT_DISCONNECTED' });
+    const fourth = await owner.post('/whatsapp/messages', { to: '0912000002', kind: 'SERVICE', text: 'fourth' }).expect(201);
+    expect(fourth.body).toMatchObject({ status: 'HELD', reason: 'ACCOUNT_DISCONNECTED' });
+    expect((await owner.post('/whatsapp/messages/release', {}).expect(200)).body).toEqual({ queued: 0, stillHeld: 2 });
+    expect((await owner.get('/whatsapp/accounts').expect(200)).body.summary.heldMessages).toBe(2);
+
+    const cancelled = await owner.post(`/whatsapp/messages/${fourth.body.id}/cancel`).expect(200);
+    expect(cancelled.body).toMatchObject({ status: 'CANCELLED', reason: 'CANCELLED_BY_STAFF' });
+    expect((await owner.post(`/whatsapp/messages/${fourth.body.id}/cancel`).expect(409)).body.error).toBe('NOT_CANCELLABLE');
+    await owner.post('/whatsapp/messages/00000000-0000-4000-8000-000000000000/cancel').expect(404);
+
+    // Back online: a failed send waits a minute and tries again.
+    await fake.handlers?.onStatus({ accountId, status: 'CONNECTED', phoneNumber: '+249944444444' });
+    expect((await owner.post('/whatsapp/messages/release', { ids: [third] }).expect(200)).body).toEqual({ queued: 1, stillHeld: 0 });
+    fake.failNext = true;
+    expect(await queue.runOnce(at(40))).toBe(0);
+    const retrying = await message(third);
+    expect(retrying).toMatchObject({ status: 'QUEUED', reason: 'RETRYING', attempts: 1 });
+    expect(retrying.notBefore.getTime()).toBe(at(100).getTime());
+
+    // A send cut off by a restart is not repeated.
+    const interrupted = await prisma.whatsappMessage.create({
+      data: {
+        accountId,
+        toPhone: '+249912000002',
+        consentKind: 'SERVICE',
+        source: 'MANUAL',
+        body: 'cut off',
+        status: 'SENDING',
+        claimedBy: 'old-instance',
+        claimedUntil: at(45),
+      },
+    });
+    expect(await queue.runOnce(at(50))).toBe(0);
+    expect(await message(interrupted.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', claimedBy: null });
+
+    // Quiet hours hold the retry; outside them it goes.
+    const hour = localHour(at(120), 'Africa/Khartoum');
+    await owner.put('/whatsapp/settings', { ...rules, quietStartHour: hour, quietEndHour: (hour + 1) % 24 }).expect(200);
+    expect(await queue.runOnce(at(120))).toBe(0);
+    expect((await message(third)).status).toBe('QUEUED');
+    await owner.put('/whatsapp/settings', rules).expect(200);
+    expect(await queue.runOnce(at(120))).toBe(1);
+    expect(await message(third)).toMatchObject({ status: 'SENT', attempts: 2, reason: null });
+    expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000002', text: 'third' });
+  });
+});

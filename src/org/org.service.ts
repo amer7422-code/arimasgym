@@ -5,7 +5,7 @@ import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
-import { resolveStaffContext, type StaffContext } from '../auth/staff-scope';
+import { hasPermission, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
@@ -279,6 +279,13 @@ export class OrgService {
   private async checkGrantable(tx: Prisma.TransactionClient, actor: StaffContext, requested: AssignmentDto[]): Promise<{ role: StaffRole; branchId: string | null; customRoleId: string | null }[]> {
     const result: RequestedAssignment[] = [];
     const seen = new Set<string>();
+    // Authorization before anything that reads custom roles, so a refusal reveals nothing about them
+    // (security review, finding 8). The full rules run below.
+    if (!isOwner(actor)) {
+      for (const a of requested) {
+        if (!a.branchId || !hasPermission(actor, 'staff.manage', a.branchId)) throw new ForbiddenException('branch is outside your scope');
+      }
+    }
     const customRoleIds = [...new Set(requested.map((a) => a.customRoleId).filter((id): id is string => Boolean(id)))];
     const customRoles = customRoleIds.length === 0 ? [] : await tx.customRole.findMany({ where: { id: { in: customRoleIds }, deletedAt: null }, select: { id: true, baseRole: true } });
     const baseOf = new Map(customRoles.map((r) => [r.id, r.baseRole]));

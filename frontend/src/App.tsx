@@ -18,6 +18,8 @@ import {
   Building2,
   ClipboardList,
   Tags,
+  Library,
+  PlugZap,
   Globe2,
   LayoutDashboard,
   LoaderCircle,
@@ -53,11 +55,13 @@ const ProductsPage = lazy(() => import('./features/store/ProductsPage'));
 const CategoriesPage = lazy(() => import('./features/store/CategoriesPage'));
 const PosPage = lazy(() => import('./features/store/PosPage'));
 const OrdersPage = lazy(() => import('./features/store/OrdersPage'));
+const WhatsappTemplatesPage = lazy(() => import('./features/whatsapp/WhatsappTemplatesPage'));
+const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSettingsPage'));
 import { persistAccentMode, readAccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders';
-type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'finance' | 'insights' | 'system';
+type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings';
+type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
@@ -81,6 +85,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   categories: '#/store/categories',
   pos: '#/store/pos',
   orders: '#/store/orders',
+  whatsappTemplates: '#/marketing/whatsapp/templates',
+  whatsappSettings: '#/marketing/whatsapp/settings',
 };
 
 const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -342,7 +348,7 @@ function DashboardShell() {
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
-  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, finance: true, insights: true, system: true });
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
@@ -361,6 +367,8 @@ function DashboardShell() {
   const canOpenStore = auth.hasPermission('product.read');
   const canOpenPos = auth.hasPermission('pos.sell') && auth.hasPermission('product.read');
   const canOpenOrders = auth.hasPermission('order.read');
+  const canOpenWhatsappTemplates = auth.hasPermission('whatsapp.template.manage');
+  const canOpenWhatsappSettings = auth.hasPermission('whatsapp.settings.manage');
   const showingMembers = activeSection === 'members' && canOpenMembers;
   const showingSubscriptions = activeSection === 'subscriptions' && canOpenSubscriptions;
   const showingPlans = (activeSection === 'plans' || activeSection === 'packageCreate') && canOpenPlans;
@@ -377,6 +385,8 @@ function DashboardShell() {
   const showingCategories = activeSection === 'categories' && canOpenStore;
   const showingPos = activeSection === 'pos' && canOpenPos;
   const showingOrders = activeSection === 'orders' && canOpenOrders;
+  const showingWhatsappTemplates = activeSection === 'whatsappTemplates' && canOpenWhatsappTemplates;
+  const showingWhatsappSettings = activeSection === 'whatsappSettings' && canOpenWhatsappSettings;
   const navigationGroups: DashboardNavigationGroup[] = [
     {
       id: 'club',
@@ -404,6 +414,14 @@ function DashboardShell() {
         { id: 'categories', label: isArabic ? 'الفئات' : 'Categories', icon: FolderTree, allowed: canOpenStore },
         { id: 'pos', label: isArabic ? 'نقطة البيع' : 'Point of sale', icon: ShoppingCart, allowed: canOpenPos },
         { id: 'orders', label: isArabic ? 'الطلبات' : 'Orders', icon: ReceiptText, allowed: canOpenOrders },
+      ],
+    },
+    {
+      id: 'marketing',
+      label: isArabic ? 'التسويق' : 'Marketing',
+      items: [
+        { id: 'whatsappTemplates', label: isArabic ? 'قوالب واتساب' : 'WhatsApp templates', icon: Library, allowed: canOpenWhatsappTemplates },
+        { id: 'whatsappSettings', label: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings', icon: PlugZap, allowed: canOpenWhatsappSettings },
       ],
     },
     {
@@ -484,6 +502,8 @@ function DashboardShell() {
         categories: canOpenStore,
         pos: canOpenPos,
         orders: canOpenOrders,
+        whatsappTemplates: canOpenWhatsappTemplates,
+        whatsappSettings: canOpenWhatsappSettings,
       };
       const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
@@ -502,7 +522,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings]);
 
 
   function toggleSidebarPin() {
@@ -539,6 +559,8 @@ function DashboardShell() {
       policies: 'system',
       products: 'store',
       categories: 'store',
+      whatsappTemplates: 'marketing',
+      whatsappSettings: 'marketing',
     };
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
@@ -687,6 +709,10 @@ function DashboardShell() {
             <Suspense fallback={null}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCash={canOpenCash ? () => navigate('cash') : undefined} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} onOpenProducts={canOpenStore ? () => navigate('products') : undefined} /></Suspense>
           ) : showingOrders ? (
             <Suspense fallback={null}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
+          ) : showingWhatsappTemplates ? (
+            <Suspense fallback={null}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>
+          ) : showingWhatsappSettings ? (
+            <Suspense fallback={null}><WhatsappSettingsPage isArabic={isArabic} /></Suspense>
           ) : showingPolicies ? (
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (

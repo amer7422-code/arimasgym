@@ -1395,3 +1395,68 @@ model PosHeldOrder {
   @@index([claimExpiresAt])
   @@map("pos_held_orders")
 }
+
+// ---------- WhatsApp (WA-001 phase 1): template library and connection settings ----------
+// No message is sent in this phase. Templates hold text with {placeholders} from the code registry
+// (src/whatsapp/placeholders.ts) and the mapping to a template approved by the provider. Settings hold
+// only non-secret identifiers of the official WhatsApp Cloud API; the access token lives in the
+// environment (WHATSAPP_CLOUD_ACCESS_TOKEN) and is never stored or returned.
+
+enum WhatsappTemplateCategory {
+  WELCOME
+  PAYMENT_CONFIRMATION
+  RENEWAL_REMINDER
+  ATTENDANCE
+  TRAINING_SESSIONS
+  INVITATION
+  DAILY_SUMMARY
+  GENERAL
+}
+
+enum WhatsappMediaType {
+  NONE
+  IMAGE
+  DOCUMENT
+  VIDEO
+}
+
+enum WhatsappProvider {
+  META_CLOUD_API
+}
+
+// Organization-wide. Live names are unique without regard to case (raw-SQL index on LOWER(name) where
+// archived_at is null). defaultKey marks a copy of a built-in default, so loading defaults twice adds nothing.
+model WhatsappTemplate {
+  id                   String                   @id @default(uuid()) @db.Uuid
+  name                 String                   @db.VarChar(80)
+  category             WhatsappTemplateCategory
+  body                 String                   @db.VarChar(1024)
+  defaultKey           String?                  @unique @map("default_key") @db.VarChar(40)
+  providerTemplateName String?                  @map("provider_template_name") @db.VarChar(512)
+  language             String                   @default("ar") @db.VarChar(15)
+  mediaType            WhatsappMediaType        @default(NONE) @map("media_type")
+  headerVariables      String[]                 @default([]) @map("header_variables")
+  bodyVariables        String[]                 @default([]) @map("body_variables")
+  createdById          String?                  @map("created_by_id") @db.Uuid
+  updatedById          String?                  @map("updated_by_id") @db.Uuid
+  archivedAt           DateTime?                @map("archived_at") @db.Timestamptz(6)
+  createdAt            DateTime                 @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime                 @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([archivedAt, updatedAt])
+  @@map("whatsapp_templates")
+}
+
+// At most one row (id = 1, CHECK constraint). With no row the defaults apply.
+model WhatsappSettings {
+  id                 Int              @id @default(1)
+  provider           WhatsappProvider @default(META_CLOUD_API)
+  defaultCountryCode String           @default("249") @map("default_country_code") @db.VarChar(4)
+  phoneNumberId      String?          @map("phone_number_id") @db.VarChar(32)
+  businessAccountId  String?          @map("business_account_id") @db.VarChar(32)
+  displayPhoneNumber String?          @map("display_phone_number") @db.VarChar(20)
+  updatedById        String?          @map("updated_by_id") @db.Uuid
+  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("whatsapp_settings")
+}

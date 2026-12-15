@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'REPORTS';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -14,6 +14,7 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'FINANCE', name: 'المالية', description: 'التحصيل والاسترداد والفواتير والخزينة.' },
   { key: 'ATTENDANCE', name: 'الحضور', description: 'تسجيل دخول الأعضاء إلى الفرع.' },
   { key: 'STORE', name: 'المتجر والمخزون', description: 'المنتجات والأصناف والمخزون ونقطة البيع.' },
+  { key: 'MARKETING', name: 'التسويق وواتساب', description: 'قوالب رسائل واتساب وإعدادات الربط مع المزوّد الرسمي.' },
   { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
 ];
 
@@ -63,4 +64,6 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'report.view': { group: 'REPORTS', label: 'التقارير', description: 'فتح التقارير المالية والتشغيلية للفرع.' },
   'audit.read': { group: 'REPORTS', label: 'سجل التدقيق', description: 'رؤية من غيّر ماذا ومتى.' },
   'import.run': { group: 'REPORTS', label: 'استيراد البيانات', description: 'استيراد الأعضاء من ملف.' },
+  'whatsapp.template.manage': { group: 'MARKETING', label: 'قوالب واتساب', description: 'إنشاء قوالب رسائل واتساب وتعديلها وأرشفتها لكل الفروع. لا ترسل أي رسالة بنفسها.' },
+  'whatsapp.settings.manage': { group: 'MARKETING', label: 'إعدادات واتساب', description: 'ضبط بيانات الربط مع واجهة واتساب الرسمية ورمز الدولة الافتراضي لكل الفروع.' },
 };

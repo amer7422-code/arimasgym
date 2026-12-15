@@ -68,6 +68,10 @@
     },
     {
       "name": "Roles"
+    },
+    {
+      "name": "WhatsApp",
+      "description": "WA-001 template library and Cloud API connection settings. No message is sent."
     }
   ],
   "paths": {
@@ -16925,6 +16929,1223 @@
           }
         }
       }
+    },
+    "/whatsapp/templates": {
+      "get": {
+        "operationId": "get_whatsapp_templates",
+        "summary": "List WhatsApp templates (live by default)",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 80
+            }
+          },
+          {
+            "name": "includeArchived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List WhatsApp templates (live by default)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      },
+      "post": {
+        "operationId": "post_whatsapp_template",
+        "summary": "Create a WhatsApp template",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWhatsappTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Create a WhatsApp template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/placeholders": {
+      "get": {
+        "operationId": "get_whatsapp_placeholders",
+        "summary": "List the placeholders templates may use, with the categories that allow each",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "List the placeholders templates may use, with the categories that allow each",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WhatsappPlaceholderResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/defaults": {
+      "post": {
+        "operationId": "post_whatsapp_template_defaults",
+        "summary": "Add the built-in templates that were never loaded (safe to repeat)",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Add the built-in templates that were never loaded (safe to repeat)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoadDefaultTemplatesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/{id}": {
+      "get": {
+        "operationId": "get_whatsapp_template",
+        "summary": "Get one WhatsApp template",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Get one WhatsApp template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      },
+      "patch": {
+        "operationId": "patch_whatsapp_template",
+        "summary": "Edit a live WhatsApp template",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappTemplateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Edit a live WhatsApp template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/{id}/duplicate": {
+      "post": {
+        "operationId": "post_whatsapp_template_duplicate",
+        "summary": "Copy a WhatsApp template under a free name",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Copy a WhatsApp template under a free name",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/{id}/archive": {
+      "post": {
+        "operationId": "post_whatsapp_template_archive",
+        "summary": "Archive a WhatsApp template",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Archive a WhatsApp template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/templates/{id}/restore": {
+      "post": {
+        "operationId": "post_whatsapp_template_restore",
+        "summary": "Restore an archived WhatsApp template",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.template.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Restore an archived WhatsApp template",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappTemplateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
+    },
+    "/whatsapp/settings": {
+      "get": {
+        "operationId": "get_whatsapp_settings",
+        "summary": "Read the WhatsApp Cloud API connection settings (never returns a token)",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read the WhatsApp Cloud API connection settings (never returns a token)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      },
+      "put": {
+        "operationId": "put_whatsapp_settings",
+        "summary": "Save the non-secret WhatsApp Cloud API identifiers and default country code",
+        "tags": [
+          "WhatsApp"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "whatsapp.settings.manage"
+        ],
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWhatsappSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Save the non-secret WhatsApp Cloud API identifiers and default country code",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhatsappSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; WhatsApp templates and settings hold no branch or member data. Phase 1 sends no message."
+      }
     }
   },
   "components": {
@@ -25117,6 +26338,448 @@
           "description": {
             "type": "string",
             "description": "Arabic explanation of the group."
+          }
+        }
+      },
+      "CreateWhatsappTemplateDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "category",
+          "body"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "WELCOME",
+              "PAYMENT_CONFIRMATION",
+              "RENEWAL_REMINDER",
+              "ATTENDANCE",
+              "TRAINING_SESSIONS",
+              "INVITATION",
+              "DAILY_SUMMARY",
+              "GENERAL"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Text with {placeholders}; each must be known and allowed for the category"
+          },
+          "providerTemplateName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9_]{1,512}$",
+            "description": "Name of the template approved by Meta; empty or null clears it"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$",
+            "default": "ar"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "IMAGE",
+              "DOCUMENT",
+              "VIDEO"
+            ]
+          },
+          "headerVariables": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            },
+            "description": "Provider header variables in order; at most one"
+          },
+          "bodyVariables": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            },
+            "description": "Provider body variables in order; with a provider name, exactly the placeholders in the text"
+          }
+        }
+      },
+      "UpdateWhatsappTemplateDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "WELCOME",
+              "PAYMENT_CONFIRMATION",
+              "RENEWAL_REMINDER",
+              "ATTENDANCE",
+              "TRAINING_SESSIONS",
+              "INVITATION",
+              "DAILY_SUMMARY",
+              "GENERAL"
+            ]
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "description": "Text with {placeholders}; each must be known and allowed for the category"
+          },
+          "providerTemplateName": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[a-z0-9_]{1,512}$",
+            "description": "Name of the template approved by Meta; empty or null clears it"
+          },
+          "language": {
+            "type": "string",
+            "pattern": "^[a-z]{2,3}(_[A-Z]{2})?$",
+            "default": "ar"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "IMAGE",
+              "DOCUMENT",
+              "VIDEO"
+            ]
+          },
+          "headerVariables": {
+            "type": "array",
+            "maxItems": 1,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            },
+            "description": "Provider header variables in order; at most one"
+          },
+          "bodyVariables": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z_]{1,40}$"
+            },
+            "description": "Provider body variables in order; with a provider name, exactly the placeholders in the text"
+          }
+        }
+      },
+      "UpdateWhatsappSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "defaultCountryCode"
+        ],
+        "description": "Non-secret identifiers only. The access token is set in the server environment (WHATSAPP_CLOUD_ACCESS_TOKEN); any other field is rejected.",
+        "properties": {
+          "defaultCountryCode": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,3}$",
+            "description": "Digits without +, e.g. 249"
+          },
+          "phoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{5,32}$"
+          },
+          "businessAccountId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[0-9]{5,32}$"
+          },
+          "displayPhoneNumber": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\+?[0-9 ]{6,19}$"
+          }
+        }
+      },
+      "WhatsappTemplateResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "category",
+          "body",
+          "defaultKey",
+          "providerTemplateName",
+          "language",
+          "mediaType",
+          "headerVariables",
+          "bodyVariables",
+          "characterCount",
+          "archivedAt",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "WELCOME",
+              "PAYMENT_CONFIRMATION",
+              "RENEWAL_REMINDER",
+              "ATTENDANCE",
+              "TRAINING_SESSIONS",
+              "INVITATION",
+              "DAILY_SUMMARY",
+              "GENERAL"
+            ]
+          },
+          "body": {
+            "type": "string"
+          },
+          "defaultKey": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "providerTemplateName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "language": {
+            "type": "string"
+          },
+          "mediaType": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "IMAGE",
+              "DOCUMENT",
+              "VIDEO"
+            ]
+          },
+          "headerVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "bodyVariables": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "characterCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "archivedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "WhatsappTemplateListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WhatsappTemplateResponse"
+            }
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "WhatsappPlaceholderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "source",
+          "labelAr",
+          "labelEn",
+          "sample",
+          "categories"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "MEMBER",
+              "SUBSCRIPTION",
+              "ORGANIZATION",
+              "GUARDIAN",
+              "SESSION",
+              "INVITATION",
+              "SUMMARY"
+            ]
+          },
+          "labelAr": {
+            "type": "string"
+          },
+          "labelEn": {
+            "type": "string"
+          },
+          "sample": {
+            "type": "string"
+          },
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "WELCOME",
+                "PAYMENT_CONFIRMATION",
+                "RENEWAL_REMINDER",
+                "ATTENDANCE",
+                "TRAINING_SESSIONS",
+                "INVITATION",
+                "DAILY_SUMMARY",
+                "GENERAL"
+              ]
+            }
+          }
+        }
+      },
+      "LoadDefaultTemplatesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "created",
+          "total"
+        ],
+        "properties": {
+          "created": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "WhatsappSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "defaultCountryCode",
+          "phoneNumberId",
+          "businessAccountId",
+          "displayPhoneNumber",
+          "accessTokenConfigured",
+          "status",
+          "sendingAvailable",
+          "updatedAt"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "enum": [
+              "META_CLOUD_API"
+            ]
+          },
+          "defaultCountryCode": {
+            "type": "string"
+          },
+          "phoneNumberId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "businessAccountId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "displayPhoneNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accessTokenConfigured": {
+            "type": "boolean",
+            "description": "Whether WHATSAPP_CLOUD_ACCESS_TOKEN is set on the server; the value is never returned"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "NOT_CONFIGURED",
+              "CONFIGURED_NOT_CONNECTED"
+            ]
+          },
+          "sendingAvailable": {
+            "type": "boolean",
+            "enum": [
+              false
+            ],
+            "description": "Always false until the sending phase is approved and built"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
           }
         }
       }

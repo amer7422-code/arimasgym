@@ -49,6 +49,9 @@ export const PERMISSIONS = [
   'staff.assign.accountant',
   // Editing one's own name, phone (the login) and email on the staff screen. OWNER only by default.
   'staff.self.update',
+  // WhatsApp (WA-001). Organization-level; OWNER only by default. Phase 1 sends no message.
+  'whatsapp.template.manage',
+  'whatsapp.settings.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -99,6 +102,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'staff.assign.manager': 'ORG',
   'staff.assign.accountant': 'ORG',
   'staff.self.update': 'BRANCH',
+  'whatsapp.template.manage': 'ORG',
+  'whatsapp.settings.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

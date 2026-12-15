@@ -1,0 +1,145 @@
+import { WhatsappMediaType, WhatsappTemplateCategory } from '@prisma/client';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, IsArray, IsBoolean, IsEnum, IsOptional, IsString, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+// Optional text that may be cleared: '' or null becomes null.
+const trimOrNull = ({ value }: { value: unknown }) => {
+  if (value === null) return null;
+  if (typeof value !== 'string') return value;
+  const trimmed = value.trim();
+  return trimmed === '' ? null : trimmed;
+};
+const trimList = ({ value }: { value: unknown }) =>
+  Array.isArray(value) ? value.map((item) => (typeof item === 'string' ? item.trim() : item)).filter((item) => item !== '') : value;
+
+const PROVIDER_NAME = /^[a-z0-9_]{1,512}$/;
+const LANGUAGE = /^[a-z]{2,3}(_[A-Z]{2})?$/;
+const PLACEHOLDER_KEY = /^[a-z_]{1,40}$/;
+const DIGITS_ID = /^[0-9]{5,32}$/;
+
+export class TemplateListQueryDto {
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(80)
+  search?: string;
+
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  includeArchived?: boolean;
+}
+
+export class CreateWhatsappTemplateDto {
+  @Transform(trim)
+  @Length(1, 80)
+  name!: string;
+
+  @IsEnum(WhatsappTemplateCategory)
+  category!: WhatsappTemplateCategory;
+
+  @Transform(trim)
+  @Length(1, 1024)
+  body!: string;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @Matches(PROVIDER_NAME, { message: 'providerTemplateName must use lower-case letters, digits and underscores' })
+  providerTemplateName?: string | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(LANGUAGE, { message: 'language must look like ar or en_US' })
+  language?: string;
+
+  @IsOptional()
+  @IsEnum(WhatsappMediaType)
+  mediaType?: WhatsappMediaType;
+
+  @IsOptional()
+  @Transform(trimList)
+  @IsArray()
+  @ArrayMaxSize(1)
+  @Matches(PLACEHOLDER_KEY, { each: true })
+  headerVariables?: string[];
+
+  @IsOptional()
+  @Transform(trimList)
+  @IsArray()
+  @ArrayMaxSize(30)
+  @Matches(PLACEHOLDER_KEY, { each: true })
+  bodyVariables?: string[];
+}
+
+export class UpdateWhatsappTemplateDto {
+  @IsOptional()
+  @Transform(trim)
+  @Length(1, 80)
+  name?: string;
+
+  @IsOptional()
+  @IsEnum(WhatsappTemplateCategory)
+  category?: WhatsappTemplateCategory;
+
+  @IsOptional()
+  @Transform(trim)
+  @Length(1, 1024)
+  body?: string;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @Matches(PROVIDER_NAME, { message: 'providerTemplateName must use lower-case letters, digits and underscores' })
+  providerTemplateName?: string | null;
+
+  @IsOptional()
+  @Transform(trim)
+  @Matches(LANGUAGE, { message: 'language must look like ar or en_US' })
+  language?: string;
+
+  @IsOptional()
+  @IsEnum(WhatsappMediaType)
+  mediaType?: WhatsappMediaType;
+
+  @IsOptional()
+  @Transform(trimList)
+  @IsArray()
+  @ArrayMaxSize(1)
+  @Matches(PLACEHOLDER_KEY, { each: true })
+  headerVariables?: string[];
+
+  @IsOptional()
+  @Transform(trimList)
+  @IsArray()
+  @ArrayMaxSize(30)
+  @Matches(PLACEHOLDER_KEY, { each: true })
+  bodyVariables?: string[];
+}
+
+// Only non-secret identifiers. There is deliberately no field for the access token: it is set in the
+// server environment (WHATSAPP_CLOUD_ACCESS_TOKEN), and a request carrying one is rejected as an unknown field.
+export class UpdateWhatsappSettingsDto {
+  @Transform(trim)
+  @Matches(/^[1-9][0-9]{0,3}$/, { message: 'defaultCountryCode must be 1 to 4 digits without +, e.g. 249' })
+  defaultCountryCode!: string;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @Matches(DIGITS_ID, { message: 'phoneNumberId must be the digits Meta shows for the phone number' })
+  phoneNumberId?: string | null;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @Matches(DIGITS_ID, { message: 'businessAccountId must be the digits Meta shows for the WhatsApp Business Account' })
+  businessAccountId?: string | null;
+
+  @IsOptional()
+  @Transform(trimOrNull)
+  @ValidateIf((_o, value) => value !== null)
+  @Matches(/^\+?[0-9 ]{6,19}$/, { message: 'displayPhoneNumber must be a phone number' })
+  displayPhoneNumber?: string | null;
+}

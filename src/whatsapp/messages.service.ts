@@ -42,14 +42,17 @@ import type { WhatsappMessageListResponse, WhatsappMessageResponse, WhatsappRele
 // one interrupted mid-send is marked FAILED with reason INTERRUPTED instead of being retried.
 
 const TICK_MS = 5_000;
-const CLAIM_MS = 120_000;
+// How long a send may run before its message counts as interrupted (the queue's and a test message's).
+export const CLAIM_MS = 120_000;
 
 const CANCELLABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.QUEUED, WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
 const RELEASABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
-// WA-009: a message interrupted mid-send may already have arrived, so release never sends it again.
+// WA-009: a message interrupted mid-send may already have arrived, so release never sends it again. A test
+// message is sent by hand from one number, so it is never released into the queue either.
 const NEVER_RELEASED = 'INTERRUPTED';
 const RELEASABLE_WHERE: Prisma.WhatsappMessageWhereInput = {
   status: { in: RELEASABLE },
+  source: { not: WhatsappMessageSource.TEST },
   OR: [{ reason: null }, { reason: { not: NEVER_RELEASED } }],
 };
 

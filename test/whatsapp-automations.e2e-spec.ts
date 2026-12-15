@@ -334,4 +334,83 @@ describe('whatsapp automations on events (e2e)', () => {
     // A second pass adds nothing.
     expect(await automations.runScheduled(new Date('2027-09-21T09:20:00.000Z'))).toBe(0);
   }, 120_000);
+
+  it('reaches every subscription and absence target past the first 500, leaving out only renewals and returns (WA-009)', async () => {
+    // "Today" is 2027-11-10 in Khartoum. Settings from the scheduled test: reminder 5 days before the end, absence
+    // after 14 days, so the dates are: expiring 2027-11-15, expired 2027-11-09, last visit 2027-10-27.
+    const count = 505;
+    const renewedAt = new Set([0, 250, 499, 500, 504]); // spread across the first page and past it
+    const returnedAt = new Set([1, 251, 498, 501, 502, 503, 504]);
+    const plan = await prisma.plan.create({ data: { name: 'شهري 500', durationDays: 30, price: new Prisma.Decimal(100) } });
+    const day = (date: string) => new Date(`${date}T00:00:00.000Z`);
+    const sub = (memberId: string, start: string, end: string) => ({
+      memberId,
+      planId: plan.id,
+      soldAtBranchId: branchId,
+      startDate: day(start),
+      endDate: day(end),
+      listPrice: new Prisma.Decimal(100),
+      price: new Prisma.Decimal(100),
+      currency: 'SDG',
+      access: 'HOME_BRANCH' as const,
+      allowedBranchIds: [],
+      maxFreezeDays: 30,
+    });
+    const members = async (prefix: string) =>
+      prisma.member.createManyAndReturn({
+        data: Array.from({ length: count }, (_, i) => ({ homeBranchId: branchId, fullName: `عضو ${prefix}${i}`, phone: `+249912${prefix}${String(i).padStart(5, '0')}` })),
+        select: { id: true, phone: true },
+      });
+    const expiring = await members('6');
+    const expired = await members('7');
+    const absent = await members('8');
+    await prisma.subscription.createMany({
+      data: [
+        ...expiring.map((member) => sub(member.id, '2027-10-17', '2027-11-15')),
+        ...expiring.filter((_, i) => renewedAt.has(i)).map((member) => sub(member.id, '2027-11-16', '2027-12-15')),
+        ...expired.map((member) => sub(member.id, '2027-10-11', '2027-11-09')),
+        ...expired.filter((_, i) => renewedAt.has(i)).map((member) => sub(member.id, '2027-11-10', '2027-12-09')),
+      ],
+    });
+    const absentSubs = await prisma.subscription.createManyAndReturn({
+      data: absent.map((member) => sub(member.id, '2027-10-01', '2027-12-31')),
+      select: { id: true, memberId: true },
+    });
+    const visit = (memberId: string, subscriptionId: string, at: string) => ({
+      branchId,
+      memberId,
+      subscriptionId,
+      method: 'MANUAL' as const,
+      result: 'ALLOWED' as const,
+      reason: 'OK',
+      decidedAt: new Date(at),
+    });
+    await prisma.accessDecision.createMany({
+      data: [
+        ...absentSubs.map((row) => visit(row.memberId, row.id, '2027-10-27T10:00:00.000Z')),
+        ...absentSubs.filter((_, i) => returnedAt.has(i)).map((row) => visit(row.memberId, row.id, '2027-11-01T10:00:00.000Z')),
+      ],
+    });
+
+    const expected = (list: { phone: string | null }[], skip: Set<number>) =>
+      list.filter((_, i) => !skip.has(i)).map((member) => member.phone as string).sort();
+    const queuedPhones = async (trigger: string, prefix: string) =>
+      (
+        await prisma.whatsappMessage.findMany({
+          where: { automationTrigger: trigger as never, toPhone: { startsWith: `+249912${prefix}` } },
+          select: { toPhone: true },
+        })
+      )
+        .map((row) => row.toPhone)
+        .sort();
+
+    const total = (count - renewedAt.size) * 2 + (count - returnedAt.size);
+    expect(await automations.runScheduled(new Date('2027-11-10T09:00:00.000Z'))).toBe(total);
+    // Every target once, and no one else: renewals and members who came back are the only ones left out.
+    expect(await queuedPhones('SUBSCRIPTION_EXPIRING', '6')).toEqual(expected(expiring, renewedAt));
+    expect(await queuedPhones('SUBSCRIPTION_EXPIRED', '7')).toEqual(expected(expired, renewedAt));
+    expect(await queuedPhones('MEMBER_INACTIVE', '8')).toEqual(expected(absent, returnedAt));
+    // A second pass adds nothing.
+    expect(await automations.runScheduled(new Date('2027-11-10T09:20:00.000Z'))).toBe(0);
+  }, 300_000);
 });

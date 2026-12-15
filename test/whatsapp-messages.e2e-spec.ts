@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappAccountsService } from '../src/whatsapp/accounts.service';
 import { WhatsappConsentService } from '../src/whatsapp/consent.service';
 import { WhatsappLease } from '../src/whatsapp/lease';
 import * as memberCode from '../src/whatsapp/member-code';
@@ -274,14 +275,19 @@ describe('whatsapp send queue (e2e)', () => {
       return original(...args);
     });
     const sentBefore = fake.sent.length;
-    const testsBefore = await prisma.whatsappMessage.count({ where: { source: 'TEST' } });
+    const testsBefore = await prisma.whatsappMessage.count({ where: { source: 'TEST', status: 'SENT' } });
     try {
       await owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000010', text: 'race' }).expect(409);
     } finally {
       consentSpy.mockRestore();
     }
     expect(fake.sent).toHaveLength(sentBefore);
-    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST' } })).toBe(testsBefore);
+    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST', status: 'SENT' } })).toBe(testsBefore);
+    expect(await prisma.whatsappMessage.findFirstOrThrow({ where: { source: 'TEST', body: 'race' } })).toMatchObject({
+      status: 'FAILED',
+      reason: 'TEST_NOT_SENT',
+      claimedBy: null,
+    });
 
     // Status callback: this server still names itself the holder, but its lease has run out and no one took it.
     await setLease(instanceId, -1_000);
@@ -312,5 +318,55 @@ describe('whatsapp send queue (e2e)', () => {
     expect(await queue.runOnce(at(420))).toBe(1);
     expect(await message(queued.id)).toMatchObject({ status: 'SENT' });
     expect(fake.images[fake.images.length - 1]).toMatchObject({ accountId, to: '+249912000010', caption: 'welcome' });
+  });
+
+  it('reserves a test message under the daily limit and send gap, and never resends one whose record failed (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    const instanceId = app.get(WhatsappLease).instanceId;
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: instanceId, leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null, dailyLimit: 30 },
+    });
+    await grant('+249912000011');
+    const testMessage = (text: string) => owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000011', text });
+
+    // Five at once: the first reserves the number's send gap, so exactly one goes out.
+    const results = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((text) => testMessage(`burst-${text}`)));
+    const accepted = results.filter((result) => result.status === 200);
+    expect(accepted).toHaveLength(1);
+    const refused = results.filter((result) => result.status !== 200);
+    expect(refused.map((result) => [result.status, result.body.error])).toEqual(Array(4).fill([409, 'SEND_GAP']));
+    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST', body: { startsWith: 'burst-' } } })).toBe(1);
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).nextSendAt?.getTime()).toBeGreaterThan(Date.now());
+    // The gap holds for the next one too.
+    expect((await testMessage('x').expect(409)).body.error).toBe('SEND_GAP');
+
+    // The daily limit counts every test message reserved today: at the limit, the next one is refused.
+    await prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: null, dailyLimit: accepted[0]?.body.sentToday as number } });
+    expect((await testMessage('over').expect(422)).body.error).toBe('DAILY_LIMIT_REACHED');
+
+    // WhatsApp takes the message but its record cannot be saved: the attempt stays SENDING, then the queue marks
+    // it interrupted, and release never sends it again.
+    await prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: null, dailyLimit: 30 } });
+    const accounts = app.get(WhatsappAccountsService);
+    const finish = jest.spyOn(accounts as unknown as { finishTestSend: (id: string, data: { status?: string }) => Promise<void> }, 'finishTestSend');
+    finish.mockImplementation(async (_id, data) => {
+      if (data.status === 'SENT') throw new Error('database unavailable');
+    });
+    const sentBefore = fake.sent.length;
+    try {
+      await testMessage('lost-record').expect(500);
+    } finally {
+      finish.mockRestore();
+    }
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    const lost = await prisma.whatsappMessage.findFirstOrThrow({ where: { source: 'TEST', body: 'lost-record' } });
+    expect(lost).toMatchObject({ status: 'SENDING', attempts: 1 });
+    await queue.runOnce(at(600));
+    expect(await message(lost.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
+    expect((await owner.post('/whatsapp/messages/release', { ids: [lost.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    expect(await message(lost.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
+    expect(fake.sent).toHaveLength(sentBefore + 1);
   });
 });

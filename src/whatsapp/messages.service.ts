@@ -371,17 +371,21 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       });
       return false;
     }
-    // WA-009: check the lease once more right before sending; another instance may have taken the number since
-    // the pass started. The message goes back to the queue untouched.
-    if (account.provider === WhatsappProvider.WEB_QR && !(await this.lease.holds(account.id))) {
-      await this.prisma.whatsappMessage.update({ where: { id: messageId }, data: { ...released, status: WhatsappMessageStatus.QUEUED } });
-      return false;
-    }
     const nextSendAt = new Date(now.getTime() + randomGapMs(rules));
     try {
       const provider = this.providers[account.provider];
-      const { providerMessageId } = message.memberCode
-        ? await provider.sendImage(account.id, message.toPhone, await memberCodePng(message.memberCode), message.body)
+      // The membership image is made before the lease check, so nothing awaits between the check and the send.
+      const image = message.memberCode ? await memberCodePng(message.memberCode) : null;
+      // WA-009: check the lease once more right before sending; another instance may have taken the number, or
+      // this one's lease may have run out, since the pass started. The message goes back to the queue untouched.
+      // The provider call is outside the database, so the number can still move in the moment after this check;
+      // the check narrows that window to the one provider call and cannot close it.
+      if (account.provider === WhatsappProvider.WEB_QR && !(await this.lease.holds(account.id))) {
+        await this.prisma.whatsappMessage.update({ where: { id: messageId }, data: { ...released, status: WhatsappMessageStatus.QUEUED } });
+        return false;
+      }
+      const { providerMessageId } = image
+        ? await provider.sendImage(account.id, message.toPhone, image, message.body)
         : await provider.sendText(account.id, message.toPhone, message.body);
       await this.prisma.$transaction([
         this.prisma.whatsappMessage.update({

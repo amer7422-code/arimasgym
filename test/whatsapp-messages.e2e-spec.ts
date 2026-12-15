@@ -5,7 +5,9 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappConsentService } from '../src/whatsapp/consent.service';
 import { WhatsappLease } from '../src/whatsapp/lease';
+import * as memberCode from '../src/whatsapp/member-code';
 import { WhatsappMessagesService } from '../src/whatsapp/messages.service';
 import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvider } from '../src/whatsapp/providers/provider';
 import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
@@ -253,5 +255,62 @@ describe('whatsapp send queue (e2e)', () => {
     expect(await queue.runOnce(at(310))).toBe(1);
     expect(await message(queued.body.id)).toMatchObject({ status: 'SENT' });
     expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000009', text: 'fenced' });
+  });
+
+  it('reads the lease again right before a send and ignores status once the lease has run out (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    const instanceId = app.get(WhatsappLease).instanceId;
+    const setLease = (leaseOwner: string, ms: number) =>
+      prisma.whatsappAccount.update({ where: { id: accountId }, data: { leaseOwner, leaseExpiresAt: new Date(Date.now() + ms), nextSendAt: null } });
+    await setLease(instanceId, 90_000);
+    await grant('+249912000010');
+
+    // Test message: the number moves to another server after the account was loaded, while the consent is checked.
+    const consent = app.get(WhatsappConsentService);
+    const original = consent.hasConsent.bind(consent);
+    const consentSpy = jest.spyOn(consent, 'hasConsent').mockImplementation(async (...args) => {
+      await setLease('other-instance', 90_000);
+      return original(...args);
+    });
+    const sentBefore = fake.sent.length;
+    const testsBefore = await prisma.whatsappMessage.count({ where: { source: 'TEST' } });
+    try {
+      await owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000010', text: 'race' }).expect(409);
+    } finally {
+      consentSpy.mockRestore();
+    }
+    expect(fake.sent).toHaveLength(sentBefore);
+    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST' } })).toBe(testsBefore);
+
+    // Status callback: this server still names itself the holder, but its lease has run out and no one took it.
+    await setLease(instanceId, -1_000);
+    await fake.handlers?.onStatus({ accountId, status: 'DISCONNECTED', reason: 'EXPIRED_LEASE' });
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).status).toBe('CONNECTED');
+
+    // Membership image: the lease runs out while the image is being made, so nothing is sent.
+    await setLease(instanceId, 90_000);
+    const queued = await prisma.whatsappMessage.create({
+      data: { accountId, toPhone: '+249912000010', consentKind: 'SERVICE', source: 'AUTOMATION', body: 'welcome', memberCode: '1001' },
+    });
+    const makeImage = memberCode.memberCodePng;
+    const imageSpy = jest.spyOn(memberCode, 'memberCodePng').mockImplementation(async (code: string) => {
+      await setLease(instanceId, -1_000);
+      return makeImage(code);
+    });
+    const imagesBefore = fake.images.length;
+    try {
+      expect(await queue.runOnce(at(400))).toBe(0);
+    } finally {
+      imageSpy.mockRestore();
+    }
+    expect(fake.images).toHaveLength(imagesBefore);
+    expect(await message(queued.id)).toMatchObject({ status: 'QUEUED', claimedBy: null, attempts: 0 });
+
+    // With the lease renewed, the same message goes out.
+    await setLease(instanceId, 90_000);
+    expect(await queue.runOnce(at(420))).toBe(1);
+    expect(await message(queued.id)).toMatchObject({ status: 'SENT' });
+    expect(fake.images[fake.images.length - 1]).toMatchObject({ accountId, to: '+249912000010', caption: 'welcome' });
   });
 });

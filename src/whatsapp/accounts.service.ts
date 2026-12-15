@@ -291,6 +291,12 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     if (sentToday >= account.dailyLimit) {
       throw new UnprocessableEntityException({ message: 'The daily limit for this number is reached', error: 'DAILY_LIMIT_REACHED' });
     }
+    // WA-009: the checks above awaited the database, so the lease is read again right before the send; the
+    // account row loaded at the start may be out of date. The send itself is outside the database, so this
+    // narrows the window to the one provider call and cannot close it.
+    if (account.provider === WhatsappProvider.WEB_QR && !(await this.lease.holds(id))) {
+      throw new ConflictException({ message: 'This number is not connected on this server', error: 'NOT_CONNECTED' });
+    }
     let providerMessageId: string | null;
     try {
       ({ providerMessageId } = await provider.sendText(id, to, dto.text));
@@ -336,13 +342,15 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
       data.leaseOwner = null;
       data.leaseExpiresAt = null;
     }
-    // WA-009: a linked-device callback counts only from the instance that holds the number's lease; a late one
-    // from an instance that lost the number changes nothing (its own lease tick stops that connection).
+    // WA-009: a linked-device callback counts only from the instance that holds the number's lease and only while
+    // that lease has not run out; a late one from an instance that lost the number, or whose lease expired before
+    // another took it, changes nothing (its own lease tick stops or renews that connection). Other providers have
+    // no lease.
     const updated = await this.prisma.whatsappAccount.updateMany({
       where: {
         id: change.accountId,
         archivedAt: null,
-        OR: [{ provider: { not: WhatsappProvider.WEB_QR } }, { leaseOwner: this.instanceId }],
+        OR: [{ provider: { not: WhatsappProvider.WEB_QR } }, { leaseOwner: this.instanceId, leaseExpiresAt: { gt: new Date() } }],
       },
       data,
     });

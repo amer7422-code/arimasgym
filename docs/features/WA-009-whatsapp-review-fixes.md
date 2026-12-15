@@ -15,12 +15,19 @@ One server instance holds a linked (WEB_QR) number at a time through `whatsapp_a
 renews the lease) and to the send queue. Now:
 
 - the queue skips a number unless this instance holds a live lease on it (wall-clock time), and checks again
-  right before each send; a message picked while the lease moved goes back to the queue untouched;
-- a test message needs the lease too;
-- a provider status callback changes the number only when this instance holds its lease, so a late callback
-  from an instance that lost the number is ignored (that instance's lease tick then stops its old connection).
+  right before each send, after the membership image (if any) is made; a message picked while the lease moved
+  or ran out goes back to the queue untouched;
+- a test message needs the lease too, read again from the database right before the send, since the consent and
+  daily-limit checks before it may have let the lease move;
+- a provider status callback changes the number only when this instance holds an unexpired lease on it, so a late
+  callback from an instance that lost the number, or whose lease ran out before another took it, is ignored (that
+  instance's lease tick then stops or renews its connection).
 
 The official Cloud API slot has no device connection and takes no lease, so these checks do not apply to it.
+
+**The limit of this fence.** The provider call goes to WhatsApp, outside the database transaction, so the lease
+can still move in the moment between the last check and the call. Each check sits immediately before its
+provider call with nothing awaited in between, which narrows that window to the one call; it cannot close it.
 
 ## 3. Scheduled messages reach every target
 
@@ -36,4 +43,6 @@ the review on 16 December). A stop word still withdraws both.
 ## Not in this change
 
 A retention policy for message text and phone numbers, failover testing with a real connection, and the official
-Meta provider with delivery webhooks are separate work.
+Meta provider with delivery webhooks are separate work. The absence automation still reads the members who
+visited on the reference day in one query before its chunked follow-up checks; that is not capped at 500, but
+paging it is a later performance improvement.

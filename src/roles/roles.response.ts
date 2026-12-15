@@ -18,6 +18,16 @@ export interface CatalogEntry {
   code: string;
   level: PermissionLevel;
   kioskAllowed: boolean;
+  // Shown on the roles screen: the group the permission belongs to, and what it allows, in Arabic.
+  group: string;
+  label: string;
+  description: string;
+}
+
+export interface PermissionGroupEntry {
+  key: string;
+  name: string;
+  description: string;
 }
 
 export interface RoleMatrixEntry {
@@ -29,6 +39,7 @@ export interface RoleMatrixEntry {
 
 export interface RolePermissionsResponse {
   branchId: string | null;
+  groups: PermissionGroupEntry[];
   catalog: CatalogEntry[];
   roles: (RoleSummary & { permissions: RoleMatrixEntry[] })[];
 }

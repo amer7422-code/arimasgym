@@ -3,10 +3,11 @@ import { Prisma, StaffRole, type RolePermissionOperation } from '@prisma/client'
 import { AuditService } from '../audit/audit.service';
 import { effectivePermission, RoleSettings, type AssignmentLike, type StaffContext } from '../auth/staff-scope';
 import { CUSTOM_ROLE_BASES, isPermission, KIOSK_ALLOWED, PERMISSION_LEVELS, PERMISSIONS, type Permission } from '../common/permissions';
+import { PERMISSION_GROUPS, PERMISSION_INFO } from '../common/permission-info';
 import { lockRbac, RBAC_TRANSACTION_TIMEOUT_MS } from '../org/rbac-lock';
 import { PrismaService } from '../prisma/prisma.service';
 import type { CloneCustomRoleDto, CreateCustomRoleDto, ResetRolePermissionsDto, SetRolePermissionsDto, UpdateCustomRoleDto } from './roles.dto';
-import type { DeleteCustomRoleResponse, RoleMatrixEntry, RolePermissionChangeResponse, RolePermissionsResponse, RoleSummary } from './roles.response';
+import type { CatalogEntry, DeleteCustomRoleResponse, RoleMatrixEntry, RolePermissionChangeResponse, RolePermissionsResponse, RoleSummary } from './roles.response';
 
 type Tx = Prisma.TransactionClient;
 const SYSTEM_ROLES = Object.values(StaffRole) as StaffRole[];
@@ -21,6 +22,17 @@ type SettingRow = { id: string; role: StaffRole | null; customRoleId: string | n
 
 function owner(ref: RoleRef): { role: StaffRole | null; customRoleId: string | null } {
   return ref.kind === 'SYSTEM' ? { role: ref.role, customRoleId: null } : { role: null, customRoleId: ref.id };
+}
+
+// Every permission, in screen order: by group, then in code order within the group, each with its explanation.
+export function catalogEntries(): CatalogEntry[] {
+  const order = new Map(PERMISSION_GROUPS.map((g, i) => [g.key, i]));
+  return PERMISSIONS.map((code) => ({
+    code,
+    level: PERMISSION_LEVELS[code],
+    kioskAllowed: KIOSK_ALLOWED.includes(code),
+    ...PERMISSION_INFO[code],
+  })).sort((a, b) => (order.get(a.group) ?? 0) - (order.get(b.group) ?? 0));
 }
 
 function assignmentFor(ref: RoleRef, branchId: string | null): AssignmentLike {
@@ -62,7 +74,8 @@ export class RolesService {
     ];
     return {
       branchId: branchId ?? null,
-      catalog: PERMISSIONS.map((code) => ({ code, level: PERMISSION_LEVELS[code], kioskAllowed: KIOSK_ALLOWED.includes(code) })),
+      groups: PERMISSION_GROUPS.map((g) => ({ ...g })),
+      catalog: catalogEntries(),
       roles: refs.map((ref) => ({ ...this.summary(ref, settings, holders), permissions: this.matrix(ref, settings, branchId ?? null) })),
     };
   }

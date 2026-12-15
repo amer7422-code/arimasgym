@@ -24898,7 +24898,10 @@
         "required": [
           "code",
           "level",
-          "kioskAllowed"
+          "kioskAllowed",
+          "group",
+          "label",
+          "description"
         ],
         "properties": {
           "code": {
@@ -24914,6 +24917,28 @@
           },
           "kioskAllowed": {
             "type": "boolean"
+          },
+          "group": {
+            "type": "string",
+            "enum": [
+              "ORGANIZATION",
+              "STAFF_ROLES",
+              "MEMBERS",
+              "SUBSCRIPTIONS",
+              "FINANCE",
+              "ATTENDANCE",
+              "STORE",
+              "REPORTS"
+            ],
+            "description": "The group the roles screen shows the permission under."
+          },
+          "label": {
+            "type": "string",
+            "description": "Short Arabic name of the permission."
+          },
+          "description": {
+            "type": "string",
+            "description": "Plain Arabic explanation of what the permission allows."
           }
         }
       },
@@ -24923,7 +24948,8 @@
         "required": [
           "branchId",
           "catalog",
-          "roles"
+          "roles",
+          "groups"
         ],
         "properties": {
           "branchId": {
@@ -24947,6 +24973,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/RoleWithPermissions"
+            }
+          },
+          "groups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PermissionGroupEntry"
             }
           }
         }
@@ -25064,6 +25096,27 @@
           "deleted": {
             "type": "boolean",
             "const": true
+          }
+        }
+      },
+      "PermissionGroupEntry": {
+        "type": "object",
+        "required": [
+          "key",
+          "name",
+          "description"
+        ],
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "description": "Arabic group name."
+          },
+          "description": {
+            "type": "string",
+            "description": "Arabic explanation of the group."
           }
         }
       }

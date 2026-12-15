@@ -1,4 +1,6 @@
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, KIOSK_ALLOWED, type Permission } from '../common/permissions';
+import { PERMISSION_GROUPS, PERMISSION_INFO } from '../common/permission-info';
+import { catalogEntries } from '../roles/roles.service';
 import { catalogDifferences } from './permission-catalog.check';
 import {
   actorRolesOf,
@@ -107,6 +109,22 @@ describe('SEC-RBAC-01 permission resolution', () => {
     expect(hasPermission(ctx, 'checkin.record', 'b2')).toBe(true);
     expect(hasPermission(ctx, 'checkin.record', 'b1')).toBe(false);
     expect(scopeForPermissions(ctx, ['checkin.record'])).toEqual({ kind: 'some', branchIds: ['b2'] });
+  });
+});
+
+describe('permission explanations', () => {
+  it('puts every permission, present or future, in a known group with an Arabic label and explanation', () => {
+    const groups = new Set(PERMISSION_GROUPS.map((g) => g.key));
+    for (const code of PERMISSIONS) {
+      const info = PERMISSION_INFO[code];
+      expect(groups.has(info.group)).toBe(true);
+      expect(info.label.trim().length).toBeGreaterThan(2);
+      expect(info.description.trim().length).toBeGreaterThan(5);
+    }
+    const entries = catalogEntries();
+    expect(entries.map((e) => e.code).sort()).toEqual([...PERMISSIONS].sort());
+    // Every group has at least one permission, so the screen shows no empty group.
+    for (const g of PERMISSION_GROUPS) expect(entries.some((e) => e.group === g.key)).toBe(true);
   });
 });
 

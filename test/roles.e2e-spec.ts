@@ -53,6 +53,9 @@ describe('roles and permissions (e2e)', () => {
     const roles = await auth(tok.owner).get('/roles').expect(200);
     expect(roles.body.map((r: { key: string }) => r.key)).toEqual(expect.arrayContaining(['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER', 'KIOSK']));
     await auth(tok.manager).get('/roles').expect(403);
+    const matrix = await auth(tok.owner).get('/roles/permissions').expect(200);
+    expect(matrix.body.groups.length).toBeGreaterThan(5);
+    expect(matrix.body.catalog.find((e: { code: string }) => e.code === 'pos.sell')).toMatchObject({ group: 'STORE', label: expect.any(String), description: expect.any(String) });
   });
 
   it('applies an organization setting, then a branch setting over it', async () => {

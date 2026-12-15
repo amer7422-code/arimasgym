@@ -145,6 +145,8 @@ describe('roles and permissions (e2e)', () => {
     await auth(tok.owner).post('/roles', { name: 'Almost owner', baseRole: 'BRANCH_MANAGER', startFrom: 'OWNER' }).expect(422);
     await auth(tok.owner).post('/roles', { name: 'Almost kiosk', baseRole: 'TRAINER', startFrom: 'KIOSK' }).expect(422);
     await auth(tok.owner).post('/roles', { name: '    ', baseRole: 'TRAINER' }).expect(400);
+    await auth(tok.owner).post('/roles', { name: 'المالك', baseRole: 'TRAINER' }).expect(422);
+    await auth(tok.owner).post('/roles', { name: 'Owner', baseRole: 'TRAINER' }).expect(422);
   });
 
   it('lets a non-owner edit their own profile only with staff.self.update', async () => {

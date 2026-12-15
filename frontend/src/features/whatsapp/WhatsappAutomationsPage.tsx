@@ -6,7 +6,7 @@ import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitive
 import type { WhatsappAutomation, WhatsappTemplate } from './whatsappTypes';
 
 type Props = { isArabic: boolean };
-type Draft = { templateId: string; delayMinutes: string };
+type Draft = { templateId: string; delayMinutes: string; attachMemberCode: boolean };
 
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -55,6 +55,10 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
     choose: isArabic ? 'اختر قالباً' : 'Choose a template',
     delay: isArabic ? 'الانتظار قبل الإرسال (دقائق)' : 'Wait before sending (minutes)',
     delayHelp: isArabic ? 'تنتظر الرسالة هذه المدة بعد الحدث.' : 'The message waits this long after the event.',
+    memberCode: isArabic ? 'أرسل صورة باركود العضو مع الرسالة' : "Send the member's barcode image with the message",
+    memberCodeHelp: isArabic
+      ? 'تخرج الرسالة صورة فيها رمز QR وباركود لرقم العضوية الذي يُعطى للعضو تلقائياً عند تسجيله، والنص تحتها. يمسحها جهاز الاستقبال عند الدخول. اضغط حفظ بعد التغيير.'
+      : 'The message goes out as an image with a QR code and a barcode of the membership number the member gets automatically when registered, with the text under it. Reception scans it at the door. Press save after changing it.',
     on: isArabic ? 'مفعّلة' : 'On',
     off: isArabic ? 'مطفأة' : 'Off',
     since: isArabic ? 'منذ' : 'since',
@@ -75,7 +79,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       ]);
       setItems(automations);
       setTemplates(library.items);
-      setDrafts(Object.fromEntries(automations.map((item) => [item.trigger, { templateId: item.templateId ?? '', delayMinutes: String(item.delayMinutes) }])));
+      setDrafts(Object.fromEntries(automations.map((item) => [item.trigger, { templateId: item.templateId ?? '', delayMinutes: String(item.delayMinutes), attachMemberCode: item.attachMemberCode ?? false }])));
       setError(null);
     } catch (err) {
       setError(messageFor(err, t.failed));
@@ -96,7 +100,12 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
     try {
       const updated = await apiRequest<WhatsappAutomation>(`/whatsapp/automations/${item.trigger}`, {
         method: 'PUT',
-        body: { enabled, templateId: draft.templateId || null, delayMinutes: Number(draft.delayMinutes) },
+        body: {
+          enabled,
+          templateId: draft.templateId || null,
+          delayMinutes: Number(draft.delayMinutes),
+          ...(item.supportsMemberCode ? { attachMemberCode: draft.attachMemberCode } : {}),
+        },
       });
       setItems((current) => current?.map((row) => (row.trigger === updated.trigger ? updated : row)) ?? null);
     } catch (err) {
@@ -124,7 +133,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       {error && <InlineAlert message={error} />}
       <ul className={embedded ? 'grid gap-4 lg:grid-cols-2' : 'space-y-4'}>
         {(items ?? []).map((item) => {
-          const draft = drafts[item.trigger] ?? { templateId: '', delayMinutes: '10' };
+          const draft = drafts[item.trigger] ?? { templateId: '', delayMinutes: '10', attachMemberCode: false };
           const options = templates.filter((template) => template.category === item.category && !template.archivedAt);
           return (
             <li className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="whatsapp-automation" key={item.trigger}>
@@ -172,6 +181,21 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
                   <span className="block text-xs font-normal text-slate-500">{t.delayHelp}</span>
                 </label>}
               </div>
+              {item.supportsMemberCode && (
+                <label className="flex items-start gap-3 rounded-2xl bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700" data-testid="whatsapp-member-code">
+                  <input
+                    checked={draft.attachMemberCode}
+                    className="mt-1 h-4 w-4"
+                    name="attachMemberCode"
+                    onChange={(e) => setDrafts({ ...drafts, [item.trigger]: { ...draft, attachMemberCode: e.target.checked } })}
+                    type="checkbox"
+                  />
+                  <span>
+                    {t.memberCode}
+                    <span className="mt-1 block text-xs font-normal text-slate-500">{t.memberCodeHelp}</span>
+                  </span>
+                </label>
+              )}
               <div className="flex flex-wrap gap-2">
                 <button className="primary-button disabled:opacity-50" disabled={busy !== null || (!item.enabled && draft.templateId === '')} onClick={() => void save(item, !item.enabled)} type="button">
                   {busy === item.trigger && <LoaderCircle aria-hidden="true" className="me-1 inline h-4 w-4 animate-spin" />}

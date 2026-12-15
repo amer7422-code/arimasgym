@@ -1601,7 +1601,9 @@ model WhatsappMessage {
   automationTrigger WhatsappAutomationTrigger? @map("automation_trigger")
   // WA-005: one scheduled automatic message per target and occasion, e.g. SUBSCRIPTION_EXPIRING:<subscription>:<end date>.
   automationKey     String?               @unique @map("automation_key") @db.VarChar(160)
-  sentAt            DateTime?             @map("sent_at") @db.Timestamptz(6)
+  // WA-006: a member number sent as a QR image with the body as its caption, so reception can scan it.
+  memberCode        String?               @map("member_code") @db.VarChar(32)
+  sentAt           DateTime?             @map("sent_at") @db.Timestamptz(6)
   createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1631,6 +1633,8 @@ model WhatsappAutomation {
   enabled      Boolean                   @default(false)
   enabledAt    DateTime?                 @map("enabled_at") @db.Timestamptz(6)
   delayMinutes Int                       @default(10) @map("delay_minutes")
+  // WA-006: send the member's number as a QR image with the welcome message. Welcome only.
+  attachMemberCode Boolean               @default(false) @map("attach_member_code")
   updatedById  String?                   @map("updated_by_id") @db.Uuid
   updatedAt    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
 

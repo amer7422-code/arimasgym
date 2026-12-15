@@ -15,6 +15,8 @@ import WhatsappAutomationsPage from './WhatsappAutomationsPage';
 const welcome = {
   trigger: 'MEMBER_CREATED',
   kind: 'EVENT',
+  supportsMemberCode: true,
+  attachMemberCode: false,
   eventType: 'member.created',
   category: 'WELCOME',
   enabled: false,
@@ -129,13 +131,18 @@ describe('WhatsApp automations page (WA-004)', () => {
     act(() => setValue(select, LIVE_WELCOME_ID));
     act(() => setValue(cards[0].querySelector('input') as HTMLInputElement, '30'));
     expect(turnOn.disabled).toBe(false);
+    // Only the welcome offers the member's barcode image.
+    expect(cards[1].querySelector('[data-testid="whatsapp-member-code"]')).toBeNull();
+    const memberCode = cards[0].querySelector('input[name="attachMemberCode"]') as HTMLInputElement;
+    expect(memberCode.checked).toBe(false);
+    act(() => memberCode.click());
 
     await act(async () => { turnOn.click(); });
     await flush();
 
     expect(mocks.apiRequest).toHaveBeenCalledWith('/whatsapp/automations/MEMBER_CREATED', {
       method: 'PUT',
-      body: { enabled: true, templateId: LIVE_WELCOME_ID, delayMinutes: 30 },
+      body: { enabled: true, templateId: LIVE_WELCOME_ID, delayMinutes: 30, attachMemberCode: true },
     });
     const updated = cardAt(0);
     expect(updated.textContent).toContain('مفعّلة');

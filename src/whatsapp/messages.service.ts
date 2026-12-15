@@ -26,6 +26,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { memberCodePng } from './member-code';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { NotConnectedError, type WhatsappChannelProvider } from './providers/provider';
 import { WebQrProvider } from './providers/web-qr.provider';
@@ -170,6 +171,8 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     templateId: string;
     body: string;
     notBefore: Date;
+    // WA-006: a member number to send as a QR image, with the body as its caption.
+    memberCode?: string | null;
   }): Promise<boolean> {
     const place = placement(await this.autoSendAccount());
     const result = await this.prisma.whatsappMessage.createMany({
@@ -187,6 +190,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
           outboxEventId: input.outboxEventId ?? null,
           automationKey: input.automationKey ?? null,
           automationTrigger: input.trigger,
+          memberCode: input.memberCode ?? null,
         },
       ],
       skipDuplicates: true,
@@ -331,7 +335,10 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     }
     const nextSendAt = new Date(now.getTime() + randomGapMs(rules));
     try {
-      const { providerMessageId } = await this.providers[account.provider].sendText(account.id, message.toPhone, message.body);
+      const provider = this.providers[account.provider];
+      const { providerMessageId } = message.memberCode
+        ? await provider.sendImage(account.id, message.toPhone, await memberCodePng(message.memberCode), message.body)
+        : await provider.sendText(account.id, message.toPhone, message.body);
       await this.prisma.$transaction([
         this.prisma.whatsappMessage.update({
           where: { id: messageId },

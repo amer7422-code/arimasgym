@@ -21,6 +21,7 @@ class FakeWebQr implements WhatsappChannelProvider {
   readonly kind = 'WEB_QR' as const;
   handlers: ProviderHandlers | null = null;
   readonly sent: { accountId: string; to: string; text: string }[] = [];
+  readonly images: { accountId: string; to: string; image: Buffer; caption: string }[] = [];
   private readonly running = new Map<string, LinkSnapshot>();
 
   available() {
@@ -45,6 +46,10 @@ class FakeWebQr implements WhatsappChannelProvider {
   async sendText(accountId: string, to: string, text: string): Promise<{ providerMessageId: string | null }> {
     this.sent.push({ accountId, to, text });
     return { providerMessageId: `fake-${this.sent.length}` };
+  }
+  async sendImage(accountId: string, to: string, image: Buffer, caption: string): Promise<{ providerMessageId: string | null }> {
+    this.images.push({ accountId, to, image, caption });
+    return { providerMessageId: `fake-image-${this.images.length}` };
   }
 }
 
@@ -270,5 +275,43 @@ describe('whatsapp automations on events (e2e)', () => {
     const byTrigger = new Map((listed.body as { trigger: string; sentLast30Days: number; waiting: number }[]).map((item) => [item.trigger, item]));
     expect(byTrigger.get('MEMBER_CREATED')?.sentLast30Days).toBe(1);
     expect(byTrigger.get('MEMBER_BIRTHDAY')?.waiting).toBe(1);
+  });
+
+  it('sends the welcome with the member number as a QR image when asked, and only the welcome can', async () => {
+    expect((await owner.put('/whatsapp/automations/SUBSCRIPTION_SOLD', { attachMemberCode: true }).expect(422)).body.error).toBe('MEMBER_CODE_NOT_SUPPORTED');
+    await owner.put('/whatsapp/automations/MEMBER_CREATED', { attachMemberCode: 'yes' }).expect(400);
+    const on = await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true, attachMemberCode: true, delayMinutes: 0 }).expect(200);
+    expect(on.body).toMatchObject({ enabled: true, supportsMemberCode: true, attachMemberCode: true });
+    const listed = (await owner.get('/whatsapp/automations').expect(200)).body as { trigger: string; supportsMemberCode: boolean; attachMemberCode: boolean }[];
+    expect(listed.find((item) => item.trigger === 'SUBSCRIPTION_SOLD')).toMatchObject({ supportsMemberCode: false, attachMemberCode: false });
+
+    // Earlier tests left member events waiting while the welcome was off; a pass takes ten, so drain them all.
+    const drain = async () => {
+      for (let pass = 0; pass < 20; pass += 1) if ((await automations.runOnce()) === 0) return;
+    };
+    const memberId = await createMember('ليلى حسن', '+249912300001');
+    await drain();
+    const memberNo = (await prisma.member.findUniqueOrThrow({ where: { id: memberId } })).memberNo;
+    const queued = await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912300001' } });
+    expect(queued).toMatchObject({ automationTrigger: 'MEMBER_CREATED', memberCode: String(memberNo), status: 'QUEUED' });
+
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true } });
+    await prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt: null } });
+    const textsBefore = fake.sent.length;
+    await queue.runOnce(new Date(Date.now() + 60_000));
+    expect((await prisma.whatsappMessage.findUniqueOrThrow({ where: { id: queued.id } })).status).toBe('SENT');
+    // One message: the image with the welcome text as its caption, and no separate text.
+    expect(fake.sent).toHaveLength(textsBefore);
+    expect(fake.images).toHaveLength(1);
+    expect(fake.images[0]).toMatchObject({ accountId: account.id, to: '+249912300001', caption: `أهلاً ليلى في ARIMAS GYM، رقم عضويتك ${memberNo}` });
+    const png = fake.images[0]?.image ?? Buffer.alloc(0);
+    expect(png.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))).toBe(true);
+
+    // Switched off, the next welcome is text only.
+    const off = await owner.put('/whatsapp/automations/MEMBER_CREATED', { attachMemberCode: false }).expect(200);
+    expect(off.body).toMatchObject({ enabled: true, attachMemberCode: false });
+    await createMember('خالد', '+249912300002');
+    await drain();
+    expect((await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912300002' } })).memberCode).toBeNull();
   });
 });

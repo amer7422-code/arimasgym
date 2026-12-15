@@ -246,6 +246,9 @@ export type WhatsappAutomation = {
   enabled: boolean;
   enabledAt: string | null;
   delayMinutes: number;
+  // WA-006: the welcome can send the member's number as a QR image. Optional for older servers.
+  supportsMemberCode?: boolean;
+  attachMemberCode?: boolean;
   templateId: string | null;
   templateName: string | null;
   templateArchived: boolean;

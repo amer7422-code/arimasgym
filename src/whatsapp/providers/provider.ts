@@ -46,6 +46,8 @@ export interface WhatsappChannelProvider {
   // Closes the connection. With logout the device is removed from the phone and the stored session deleted.
   stop(accountId: string, options: { logout: boolean }): Promise<void>;
   sendText(accountId: string, toPhone: string, text: string): Promise<{ providerMessageId: string | null }>;
+  // WA-006: one PNG image with the text as its caption, sent as a single message.
+  sendImage(accountId: string, toPhone: string, image: Buffer, caption: string): Promise<{ providerMessageId: string | null }>;
 }
 
 export class ProviderUnavailableError extends Error {

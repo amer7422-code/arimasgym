@@ -167,6 +167,13 @@ export class WebQrProvider implements WhatsappChannelProvider, OnApplicationShut
     return { providerMessageId: sent?.key?.id ?? null };
   }
 
+  async sendImage(accountId: string, toPhone: string, image: Buffer, caption: string): Promise<{ providerMessageId: string | null }> {
+    const socket = this.connections.get(accountId)?.socket;
+    if (!socket?.user) throw new NotConnectedError();
+    const sent = await socket.sendMessage(e164ToJid(toPhone), { image, caption, mimetype: 'image/png' });
+    return { providerMessageId: sent?.key?.id ?? null };
+  }
+
   async onApplicationShutdown(): Promise<void> {
     await Promise.all([...this.connections.keys()].map((id) => this.stop(id, { logout: false })));
   }

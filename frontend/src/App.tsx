@@ -677,7 +677,7 @@ function DashboardShell() {
           ) : showingCategories ? (
             <Suspense fallback={null}><CategoriesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenProducts={() => navigate('products')} /></Suspense>
           ) : showingPos ? (
-            <Suspense fallback={null}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} /></Suspense>
+            <Suspense fallback={null}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCash={canOpenCash ? () => navigate('cash') : undefined} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} onOpenProducts={canOpenStore ? () => navigate('products') : undefined} /></Suspense>
           ) : showingOrders ? (
             <Suspense fallback={null}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
           ) : showingPolicies ? (

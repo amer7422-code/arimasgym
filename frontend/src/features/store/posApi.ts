@@ -1,4 +1,5 @@
 import { apiRequest } from '../../api/client';
+import type { HeldOrder } from './heldOrders';
 
 export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
 export type SaleStatus = 'COMPLETED' | 'CANCELLED';
@@ -40,10 +41,14 @@ export type SaleAttemptResolution = { outcome: 'SOLD'; sale: SaleSummary } | { o
 export type SaleInput = {
   branchId: string;
   memberId?: string;
+  // Keep the member of the recovered held order when the cashier was not sent its id.
+  keepHeldMember?: boolean;
   items: { productId: string; quantity: string }[];
   discount?: { type: DiscountType; value: string };
   method: PaymentMethod;
   reference?: string;
+  heldOrderId?: string;
+  heldOrderClaimToken?: string;
 };
 
 export type MemberOption = { id: string; memberNo: number; fullName: string; phone: string };
@@ -64,6 +69,19 @@ export const posApi = {
     return apiRequest<SalePage>(`/pos/sales?${params.toString()}`);
   },
   sale: (id: string) => apiRequest<SaleDetail>(`/pos/sales/${q(id)}`),
+  heldOrders: (branchId: string) =>
+    apiRequest<{ orders: HeldOrder[] }>(`/pos/held-orders?${new URLSearchParams({ branchId }).toString()}`),
+  holdOrder: (body: { id: string; branchId: string; lines: { productId: string; quantity: string }[]; memberId?: string; discount?: { type: DiscountType; value: string }; method: PaymentMethod; reference?: string }) =>
+    apiRequest<HeldOrder>('/pos/held-orders', { method: 'POST', body }),
+  claimHeldOrder: (id: string, branchId: string, claimToken: string) =>
+    apiRequest<HeldOrder & { claimExpiresAt: string }>(`/pos/held-orders/${q(id)}/claim`, { method: 'POST', body: { branchId, claimToken } }),
+  confirmHeldOrder: (id: string, branchId: string, claimToken: string) =>
+    apiRequest<{ confirmed: true }>(`/pos/held-orders/${q(id)}/confirm`, { method: 'POST', body: { branchId, claimToken } }),
+  deleteHeldOrder: (id: string, branchId: string, claimToken?: string) => {
+    const params = new URLSearchParams({ branchId });
+    if (claimToken) params.set('claimToken', claimToken);
+    return apiRequest<{ deleted: true }>(`/pos/held-orders/${q(id)}?${params.toString()}`, { method: 'DELETE' });
+  },
   // The server refuses a cancellation unless the cashier confirms the money was actually handed back.
   cancel: (id: string, body: { reason: string; refundConfirmed: true; refundReference?: string }, idempotencyKey: string) =>
     apiRequest<SaleDetail>(`/pos/sales/${q(id)}/cancel`, { method: 'POST', body, headers: { 'Idempotency-Key': idempotencyKey } }),

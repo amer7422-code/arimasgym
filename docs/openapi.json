@@ -15243,6 +15243,582 @@
         ],
         "x-branch-scope": "Member home branch; active, unarchived packages within their sale window and with seats remaining"
       }
+    },
+    "/pos/held-orders": {
+      "get": {
+        "operationId": "get_pos_held_orders",
+        "summary": "List active held orders shared in one branch",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.sell"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Active held orders for the requested branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosHeldOrderListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid branchId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing pos.sell or branch access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Only orders in the requested branch are returned; staff must hold pos.sell in that branch."
+      },
+      "post": {
+        "operationId": "post_pos_held_order",
+        "summary": "Hold a cart for other authorized devices in the same branch",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.sell"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateHeldOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The branch-shared held order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosHeldOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid held-order request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing pos.sell, branch access, or pos.discount for a discounted order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Product or member not found in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The branch held-order limit was reached or a product is no longer available",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "The branch must be in caller scope; products must belong to that branch. This operation stores a cart only and creates no sale, finance or inventory records."
+      }
+    },
+    "/pos/held-orders/{id}": {
+      "delete": {
+        "operationId": "delete_pos_held_order",
+        "summary": "Delete an unclaimed held order or discard a confirmed recovery cart",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.sell"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "claimToken",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "Required when explicitly discarding a confirmed recovery tombstone."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The unclaimed held order was deleted or the confirmed recovery cart was terminally discarded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteHeldOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid id or branchId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing pos.sell or branch access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Held order not found in the requested branch, or already consumed by another device",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The held order is currently claimed for resume",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "The requested branch must be in caller scope and match the held-order row. An active resume claim prevents deletion; a confirmed recovery tombstone requires its matching claimToken and is finalized as DISCARDED."
+      }
+    },
+    "/pos/held-orders/{id}/claim": {
+      "post": {
+        "operationId": "claim_pos_held_order",
+        "summary": "Claim a held order for a short, renewable lease",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.sell"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaimHeldOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Claim a held order for a short, renewable lease",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosHeldOrderClaimResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or branchId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing pos.sell or branch access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Held order not found in the requested branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The held order is claimed by another device or the claim token is no longer valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "The requested branch must be in caller scope. A claim token is bound to the authenticated staff user; an unexpired claim cannot be taken by another device. Repeating the same token by the same user renews the lease and returns the same order."
+      }
+    },
+    "/pos/held-orders/{id}/confirm": {
+      "post": {
+        "operationId": "confirm_pos_held_order",
+        "summary": "Confirm restoration and consume a claimed held order",
+        "tags": [
+          "Point of Sale"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "pos.sell"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmHeldOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Confirm restoration and consume a claimed held order",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConfirmHeldOrderResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or branchId",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing pos.sell or branch access",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Held order not found in the requested branch",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The held order is claimed by another device or the claim token is no longer valid",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "The branch and claim token must match the authenticated claimant. Confirmation is idempotent for the same user and token; the consumed record is retained as a recovery tombstone for up to 30 days. No sale, payment, ledger or inventory operation is performed."
+      }
     }
   },
   "components": {
@@ -21807,10 +22383,24 @@
             "type": "string",
             "format": "uuid"
           },
+          "heldOrderId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Required with heldOrderClaimToken when completing a recovered held cart."
+          },
+          "heldOrderClaimToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Claim token proving ownership of the recovered cart."
+          },
           "memberId": {
             "type": "string",
             "format": "uuid",
             "description": "Omit for a walk-in customer"
+          },
+          "keepHeldMember": {
+            "type": "boolean",
+            "description": "Keep the member saved on the recovered held order (heldOrderId) without sending its id. Not allowed with memberId."
           },
           "items": {
             "type": "array",
@@ -22485,6 +23075,432 @@
           },
           "currency": {
             "type": "string"
+          }
+        }
+      },
+      "HeldOrderLineDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "productId",
+          "quantity"
+        ],
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string",
+            "pattern": "^\\d{1,10}(\\.\\d{1,3})?$"
+          }
+        }
+      },
+      "CreateHeldOrderDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "lines",
+          "method"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Client-generated unique request id. Reusing it for the same cashier and branch returns the existing held order."
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "$ref": "#/components/schemas/HeldOrderLineDto"
+            }
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "discount": {
+            "$ref": "#/components/schemas/SaleDiscountDto",
+            "description": "Requires pos.discount in the branch."
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "PosHeldOrderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "recoveryAvailable",
+          "branchId",
+          "heldAt",
+          "heldBy",
+          "lines",
+          "member",
+          "discount",
+          "method",
+          "reference"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "recoveryAvailable": {
+            "type": "boolean",
+            "description": "True for a confirmed cart that remains recoverable across authorized devices until sold or discarded."
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "heldAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "heldBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "productId",
+                "name",
+                "quantity"
+              ],
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "member": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "When hidden is true the caller lacks member.read in this branch, and id, memberNo and fullName are null. A sale completed from the held order can keep the member with keepHeldMember.",
+                "required": [
+                  "id",
+                  "memberNo",
+                  "fullName",
+                  "hidden"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "memberNo": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "fullName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SaleDiscountDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          }
+        }
+      },
+      "PosHeldOrderListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "orders"
+        ],
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PosHeldOrderResponse"
+            }
+          }
+        }
+      },
+      "DeleteHeldOrderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "deleted"
+        ],
+        "properties": {
+          "deleted": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          }
+        }
+      },
+      "ClaimHeldOrderDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "claimToken"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "claimToken": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "ConfirmHeldOrderDto": {
+        "$ref": "#/components/schemas/ClaimHeldOrderDto"
+      },
+      "PosHeldOrderClaimResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "heldAt",
+          "heldBy",
+          "lines",
+          "member",
+          "discount",
+          "method",
+          "reference",
+          "claimExpiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "heldAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "heldBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "oneOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            }
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "productId",
+                "name",
+                "quantity"
+              ],
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "member": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "description": "When hidden is true the caller lacks member.read in this branch, and id, memberNo and fullName are null. A sale completed from the held order can keep the member with keepHeldMember.",
+                "required": [
+                  "id",
+                  "memberNo",
+                  "fullName",
+                  "hidden"
+                ],
+                "properties": {
+                  "id": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid"
+                  },
+                  "memberNo": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "fullName": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "hidden": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "discount": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SaleDiscountDto"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "reference": {
+            "type": "string"
+          },
+          "claimExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "ConfirmHeldOrderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "confirmed"
+        ],
+        "properties": {
+          "confirmed": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
           }
         }
       }

@@ -56,3 +56,26 @@ export interface PosSaleAttemptResolution {
   outcome: 'SOLD' | 'NOT_SOLD';
   sale: PosSaleSummaryResponse | null;
 }
+
+
+export interface PosHeldOrderResponse {
+  id: string;
+  recoveryAvailable: boolean;
+  branchId: string;
+  heldAt: string;
+  heldBy: { id: string; name: string | null };
+  lines: { productId: string; name: string; quantity: string }[];
+  // hidden: the caller lacks member.read in this branch, so id, memberNo and fullName are null.
+  member: { id: string | null; memberNo: number | null; fullName: string | null; hidden: boolean } | null;
+  discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
+  method: PaymentMethod;
+  reference: string;
+}
+
+export interface PosHeldOrderClaimResponse extends PosHeldOrderResponse {
+  claimExpiresAt: string;
+}
+
+export interface PosHeldOrderListResponse {
+  orders: PosHeldOrderResponse[];
+}

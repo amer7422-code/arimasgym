@@ -211,6 +211,7 @@ model Branch {
   stockMovements                     StockMovement[]
   posSales                           PosSale[]
   posSaleAttemptVoids                PosSaleAttemptVoid[]
+  posHeldOrders                      PosHeldOrder[]
 
   @@map("branches")
 }
@@ -283,6 +284,9 @@ model User {
   createdMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingCreatedBy")
   updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
+  heldPosOrders                               PosHeldOrder[]
+  claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
+  finalizedPosHeldOrders                      PosHeldOrder[]                   @relation("PosHeldOrderFinalizedBy")
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
 
   @@map("users")
@@ -1241,6 +1245,7 @@ model PosSale {
   cancelReason         String?          @map("cancel_reason") @db.VarChar(300)
   // Idempotency-Key of the cancellation, kept with it so a retried cancel returns the same result.
   cancelIdempotencyKey String?          @map("cancel_idempotency_key") @db.VarChar(100)
+  heldOrderId         String?          @unique @map("held_order_id") @db.Uuid
 
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member         Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
@@ -1268,4 +1273,32 @@ model PosSaleAttemptVoid {
 
   @@id([cashierId, idempotencyKey])
   @@map("pos_sale_attempt_voids")
+}
+
+// A branch-shared parked cart. It is operational data only: no sale, invoice, payment,
+// ledger entry, stock movement or stock reservation is created until a cashier completes a sale.
+model PosHeldOrder {
+  id             String    @id @default(uuid()) @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  heldById       String    @map("held_by_id") @db.Uuid
+  payload        Json      @db.JsonB
+  claimToken     String?   @map("claim_token") @db.Uuid
+  claimedById    String?   @map("claimed_by_id") @db.Uuid
+  claimExpiresAt DateTime? @map("claim_expires_at") @db.Timestamptz(6)
+  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(6)
+  finalizedAt    DateTime? @map("finalized_at") @db.Timestamptz(6)
+  finalizedStatus String?  @map("finalized_status") @db.VarChar(16)
+  finalizedById  String?   @map("finalized_by_id") @db.Uuid
+  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
+  claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
+  finalizedBy User? @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, createdAt])
+  @@index([branchId, consumedAt, createdAt])
+  @@index([branchId, finalizedAt, createdAt])
+  @@index([claimExpiresAt])
+  @@map("pos_held_orders")
 }

@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { PosService } from '../src/pos/pos.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
@@ -15,6 +16,7 @@ describe('point of sale (e2e)', () => {
       const r = http().post(url).set('Authorization', `Bearer ${token}`);
       return (key ? r.set('Idempotency-Key', key) : r).send(body);
     },
+    delete: (url: string) => http().delete(url).set('Authorization', `Bearer ${token}`),
   });
 
   const tok: Record<string, string> = {};
@@ -38,6 +40,7 @@ describe('point of sale (e2e)', () => {
     ids.b = (await as(tok.owner).post('/branches', { code: 'POSB', name: 'POS B' }).expect(201)).body.id;
     tok.manager = (await staffWithToken(app, prisma, '+249900000952', [{ role: 'BRANCH_MANAGER', branchId: ids.a }])).token;
     tok.reception = (await staffWithToken(app, prisma, '+249900000953', [{ role: 'RECEPTIONIST', branchId: ids.a }])).token;
+    tok.receptionB = (await staffWithToken(app, prisma, '+249900000956', [{ role: 'RECEPTIONIST', branchId: ids.b }])).token;
     tok.accountant = (await staffWithToken(app, prisma, '+249900000954', [{ role: 'ACCOUNTANT', branchId: ids.a }])).token;
     tok.trainer = (await staffWithToken(app, prisma, '+249900000955', [{ role: 'TRAINER', branchId: ids.a }])).token;
 
@@ -337,6 +340,194 @@ describe('point of sale (e2e)', () => {
       expect(await prisma.payment.count({ where: { posSaleId: sale.id, kind: 'REFUND' } })).toBe(1);
       const refund = await prisma.payment.findFirstOrThrow({ where: { posSaleId: sale.id, kind: 'REFUND' } });
       expect(refund.reference).toBe('CARD-REF-100');
+    });
+
+    it('shares held orders across devices in the same branch without financial or stock effects', async () => {
+      const before = await counts();
+      const stockBefore = await stockOf(ids.water);
+      const id = randomUUID();
+      const body = { id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '2' }], memberId: ids.member, method: 'CARD', reference: 'AUTH-ONLY' };
+      const created = await as(tok.reception).post('/pos/held-orders', body).expect(201);
+      expect(created.body).toMatchObject({
+        id, branchId: ids.a, heldBy: { id: expect.any(String) },
+        lines: [{ productId: ids.water, name: 'مياه', quantity: '2' }],
+        member: { id: ids.member, fullName: 'عضو المتجر' }, method: 'CARD', reference: 'AUTH-ONLY',
+      });
+
+      // A different cashier/device in the same branch sees the same held order.
+      const listed = await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200);
+      expect(listed.body.orders).toHaveLength(1);
+      expect(listed.body.orders[0].id).toBe(id);
+      expect(await counts()).toEqual(before);
+      expect(await prisma.posSale.count()).toBe(before.sales);
+      expect(await stockOf(ids.water)).toBe(stockBefore);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
+    });
+
+    it('returns the saved held order when a hold is retried after a lost response, and refuses the id for a different cart', async () => {
+      const id = randomUUID();
+      const body = { id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }, { productId: ids.water, quantity: '1' }], method: 'CASH' };
+      const before = await prisma.posHeldOrder.count({ where: { branchId: ids.a } });
+      // First attempt: the server saves it (the client never sees this answer).
+      const first = await as(tok.reception).post('/pos/held-orders', body).expect(201);
+      // Retry with the same id and content: the same order comes back, nothing new is saved.
+      const retry = await as(tok.reception).post('/pos/held-orders', { ...body, lines: [{ productId: ids.water, quantity: '2' }] }).expect(201);
+      expect(retry.body).toEqual(first.body);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before + 1);
+      // The same id with a different cart is not a retry.
+      const other = await as(tok.reception).post('/pos/held-orders', { ...body, lines: [{ productId: ids.water, quantity: '3' }] }).expect(409);
+      expect(other.body.message).toContain('different cart');
+      await as(tok.reception).post('/pos/held-orders', { ...body, method: 'CARD', reference: 'X-1' }).expect(409);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before + 1);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
+    });
+
+    it('rejects held carts that violate the actual sale quantity or discount rules', async () => {
+      const before = await prisma.posHeldOrder.count({ where: { branchId: ids.a } });
+      const base = {
+        id: randomUUID(), branchId: ids.a,
+        lines: [{ productId: ids.water, quantity: '1' }],
+        method: 'CARD',
+      };
+      await as(tok.reception).post('/pos/held-orders', {
+        ...base, discount: { type: 'PERCENT', value: '10' },
+      }).expect(403);
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, discount: { type: 'PERCENT', value: '100' },
+      }).expect(400);
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, id: randomUUID(), discount: { type: 'AMOUNT', value: '2500.00' },
+      }).expect(400);
+      await as(tok.manager).post('/pos/held-orders', {
+        ...base, id: randomUUID(), lines: [{ productId: ids.water, quantity: '99999999' }],
+      }).expect(400);
+      expect(await prisma.posHeldOrder.count({ where: { branchId: ids.a } })).toBe(before);
+    });
+
+    it('enforces POS permission and branch isolation for shared held orders', async () => {
+      const id = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.accountant).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
+      await as(tok.receptionB).get(`/pos/held-orders?branchId=${ids.a}`).expect(403);
+      await as(tok.reception).get(`/pos/held-orders?branchId=${ids.b}`).expect(403);
+      await as(tok.receptionB).delete(`/pos/held-orders/${id}?branchId=${ids.b}`).expect(404);
+      await as(tok.accountant).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(403);
+      await as(tok.receptionB).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(403);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(200);
+    });
+
+    it('leases a held order to one device and confirms consumption idempotently', async () => {
+      const id = randomUUID();
+      const tokenA = randomUUID();
+      const tokenB = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+
+      const [first, second] = await Promise.all([
+        as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: tokenA }),
+        as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: tokenB }),
+      ]);
+      expect([first.status, second.status].sort()).toEqual([200, 409]);
+      const ownerToken = first.status === 200 ? tokenA : tokenB;
+      const owner = first.status === 200 ? tok.reception : tok.manager;
+      expect((first.status === 200 ? first.body : second.body).lines).toHaveLength(1);
+
+      await as(owner).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(409);
+      await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
+      // A retry after a lost HTTP response is safe; confirmed carts remain visible as recovery candidates.
+      await as(owner).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: ownerToken }).expect(200).expect({ confirmed: true });
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders.map((order: { id: string }) => order.id)).toContain(id);
+
+      // Another device can take over only after the first device's lease expires, then explicitly discard.
+      const nextToken = randomUUID();
+      await prisma.posHeldOrder.update({ where: { id }, data: { claimExpiresAt: new Date(Date.now() - 1_000) } });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: nextToken }).expect(200);
+      await as(tok.manager).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken: nextToken }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${nextToken}`).expect(200);
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
+      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'DISCARDED', finalizedById: expect.any(String) });
+    });
+
+    it('finalizes a recovered held cart as SOLD in the same transaction as the sale', async () => {
+      const id = randomUUID();
+      const claimToken = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CARD',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken }).expect(200);
+      await as(tok.reception).post(`/pos/held-orders/${id}/confirm`, { branchId: ids.a, claimToken }).expect(200);
+
+      const before = await counts();
+      const saleKey = idem();
+      const saleBody = {
+        branchId: ids.a, method: 'CARD', items: [{ productId: ids.water, quantity: '1' }],
+        heldOrderId: id, heldOrderClaimToken: claimToken,
+      };
+      const sold = await sell(tok.reception, saleBody, saleKey).expect(201);
+      expect((await counts()).sales).toBe(before.sales + 1);
+      expect(await prisma.posSale.findUniqueOrThrow({ where: { id: sold.body.id } })).toMatchObject({ heldOrderId: id });
+      // The same key cannot be replayed as a different (non-recovery) sale intent.
+      await sell(tok.reception, { ...saleBody, heldOrderId: undefined, heldOrderClaimToken: undefined }, saleKey).expect(422);
+      expect((await as(tok.manager).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
+      expect(await prisma.posHeldOrder.findUniqueOrThrow({ where: { id } })).toMatchObject({ finalizedStatus: 'SOLD', finalizedById: expect.any(String) });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: randomUUID() }).expect(409);
+    });
+
+    it('allows a new cashier to take over only after a claim lease expires', async () => {
+      const id = randomUUID();
+      const firstToken = randomUUID();
+      const nextToken = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, {
+        branchId: ids.a, claimToken: firstToken,
+      }).expect(200);
+      await prisma.posHeldOrder.update({
+        where: { id },
+        data: { claimExpiresAt: new Date(Date.now() - 1_000) },
+      });
+      await as(tok.manager).post(`/pos/held-orders/${id}/claim`, {
+        branchId: ids.a, claimToken: nextToken,
+      }).expect(200);
+      await as(tok.reception).post(`/pos/held-orders/${id}/confirm`, {
+        branchId: ids.a, claimToken: firstToken,
+      }).expect(409);
+      await as(tok.manager).post(`/pos/held-orders/${id}/confirm`, {
+        branchId: ids.a, claimToken: nextToken,
+      }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${nextToken}`).expect(200);
+    });
+
+    it('lets the cashier holding an unconfirmed claim delete the held order at once, and no one else', async () => {
+      // The browser keeps its claim when nothing in the order can be sold, so the cashier can delete it now.
+      const id = randomUUID();
+      const token = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      await as(tok.reception).post(`/pos/held-orders/${id}/claim`, { branchId: ids.a, claimToken: token }).expect(200);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}`).expect(409);
+      await as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${token}`).expect(409);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${randomUUID()}`).expect(409);
+      await as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}&claimToken=${token}`).expect(200);
+      expect(await prisma.posHeldOrder.findUnique({ where: { id } })).toBeNull();
+    });
+
+    it('allows only one device to consume a shared held order', async () => {
+      const id = randomUUID();
+      await as(tok.reception).post('/pos/held-orders', {
+        id, branchId: ids.a, lines: [{ productId: ids.water, quantity: '1' }], method: 'CASH',
+      }).expect(201);
+      const results = await Promise.all([
+        as(tok.reception).delete(`/pos/held-orders/${id}?branchId=${ids.a}`),
+        as(tok.manager).delete(`/pos/held-orders/${id}?branchId=${ids.a}`),
+      ]);
+      expect(results.map((result) => result.status).sort()).toEqual([200, 404]);
+      expect((await as(tok.reception).get(`/pos/held-orders?branchId=${ids.a}`).expect(200)).body.orders).toHaveLength(0);
     });
   });
 });

@@ -12,8 +12,8 @@ import { OutboxService } from '../events/outbox.service';
 import { FinanceService } from '../finance/finance.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CancelSaleDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
-import type { PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
+import type { CancelSaleDto, CreateHeldOrderDto, CreateSaleDto, SaleListQueryDto } from './pos.dto';
+import type { PosHeldOrderClaimResponse, PosHeldOrderListResponse, PosHeldOrderResponse, PosSaleAttemptResolution, PosSalePageResponse, PosSaleResponse, PosSaleSummaryResponse } from './pos.response';
 import { mergeItems, priceSale } from './pos.rules';
 
 type Tx = Prisma.TransactionClient;
@@ -32,6 +32,56 @@ const saleInclude = {
 } satisfies Prisma.PosSaleInclude;
 
 type SaleRow = Prisma.PosSaleGetPayload<{ include: typeof saleInclude }>;
+type HeldOrderPayload = {
+  lines: { productId: string; name: string; quantity: string }[];
+  member: { id: string; memberNo: number; fullName: string } | null;
+  discount: { type: 'AMOUNT' | 'PERCENT'; value: string } | null;
+  method: 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+  reference: string;
+};
+
+// The parts of a hold request that define the cart, in a stable form, so a retry can be told apart
+// from a different cart sent with the same id. Line order and display names do not matter.
+function holdSignature(lines: { productId: string; quantity: string }[], memberId: string | null, discount: { type: string; value: string } | null, method: string, reference: string): string {
+  const sorted = [...lines].map((line) => [line.productId, line.quantity]).sort((a, b) => a[0].localeCompare(b[0]));
+  return JSON.stringify([sorted, memberId, discount ? [discount.type, discount.value] : null, method, method === 'CASH' ? '' : reference]);
+}
+
+function heldOrderSignature(payload: HeldOrderPayload): string {
+  return holdSignature(payload.lines, payload.member?.id ?? null, payload.discount, payload.method, payload.reference);
+}
+
+function requestSignature(items: { productId: string; quantity: Prisma.Decimal }[], dto: CreateHeldOrderDto): string {
+  return holdSignature(
+    items.map((item) => ({ productId: item.productId, quantity: formatQuantity(item.quantity) })),
+    dto.memberId ?? null,
+    dto.discount ? { type: dto.discount.type, value: fmt(toMoney(dto.discount.value)) } : null,
+    dto.method,
+    dto.reference ?? '',
+  );
+}
+
+// The member a sale is made for. A cashier without member.read never receives the id of a member saved
+// on a held order, so they ask to keep that member (keepHeldMember) and the server reads it from the
+// held order being completed. Sending a member id and keepHeldMember together is ambiguous and refused.
+export function saleMemberIdFor(
+  dto: { memberId?: string; keepHeldMember?: boolean; heldOrderId?: string },
+  heldOrderMemberId: string | null,
+): string | null {
+  if (!dto.keepHeldMember) return dto.memberId ?? null;
+  if (dto.memberId) throw new BadRequestException('Send memberId or keepHeldMember, not both');
+  if (!dto.heldOrderId) throw new BadRequestException('keepHeldMember needs the heldOrderId of the recovered cart');
+  return heldOrderMemberId;
+}
+
+function heldOrderMemberId(payload: Prisma.JsonValue): string | null {
+  return (payload as unknown as HeldOrderPayload | null)?.member?.id ?? null;
+}
+
+const MAX_HELD_ORDERS_PER_BRANCH = 20;
+const HELD_ORDER_CLAIM_MS = 2 * 60 * 1000;
+const HELD_ORDER_TOMBSTONE_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
+
 
 // The point of sale owns pos_sales only. Money goes through FinanceService / InvoicesService (and so
 // LedgerService), stock through InventoryService, all inside one transaction: a sale either happens
@@ -144,9 +194,14 @@ export class PosService {
     items: { productId: string; quantity: Prisma.Decimal }[],
   ): Promise<PosSaleResponse> {
     const sale = await this.get(staff, earlier.id);
+    const source = await this.prisma.posSale.findUnique({ where: { id: earlier.id }, select: { heldOrderId: true } });
+    const heldOrder = dto.keepHeldMember && dto.heldOrderId
+      ? await this.prisma.posHeldOrder.findUnique({ where: { id: dto.heldOrderId }, select: { payload: true } })
+      : null;
     const asked = {
       branchId: dto.branchId,
-      memberId: dto.memberId ?? null,
+      heldOrderId: dto.heldOrderId ?? null,
+      memberId: saleMemberIdFor(dto, heldOrder ? heldOrderMemberId(heldOrder.payload) : null),
       method: dto.method,
       reference: dto.reference ?? null,
       discount: dto.discount ? `${dto.discount.type}:${fmt(toMoney(dto.discount.value))}` : null,
@@ -154,6 +209,7 @@ export class PosService {
     };
     const stored = {
       branchId: sale.branchId,
+      heldOrderId: source?.heldOrderId ?? null,
       memberId: sale.member?.id ?? null,
       method: sale.method,
       reference: sale.reference ?? null,
@@ -182,9 +238,21 @@ export class PosService {
       const already = await tx.posSale.findUnique({ where: attempt, select: { id: true } });
       if (already) return { id: already.id, replayed: true };
 
+      let recoveryOrder: { id: string; claimToken: string | null; claimedById: string | null; memberId: string | null } | null = null;
+      if (dto.heldOrderId || dto.heldOrderClaimToken) {
+        if (!dto.heldOrderId || !dto.heldOrderClaimToken) throw new BadRequestException('Both heldOrderId and heldOrderClaimToken are required');
+        await this.lockHeldOrder(tx, dto.heldOrderId);
+        const candidate = await tx.posHeldOrder.findFirst({ where: { id: dto.heldOrderId, branchId: dto.branchId } });
+        if (!candidate || !candidate.consumedAt || candidate.finalizedAt || candidate.claimToken !== dto.heldOrderClaimToken || candidate.claimedById !== staff.userId) {
+          throw new ConflictException('This recovered cart is no longer available; reload held orders');
+        }
+        recoveryOrder = { id: candidate.id, claimToken: candidate.claimToken, claimedById: candidate.claimedById, memberId: heldOrderMemberId(candidate.payload) };
+      }
+
       const branch = await tx.branch.findUnique({ where: { id: dto.branchId } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-      const member = dto.memberId ? await this.saleMember(tx, staff, dto.memberId) : null;
+      const memberId = saleMemberIdFor(dto, recoveryOrder?.memberId ?? null);
+      const member = memberId ? await this.saleMember(tx, staff, memberId) : null;
 
       const products = await tx.product.findMany({
         where: { id: { in: items.map((item) => item.productId) } },
@@ -220,6 +288,7 @@ export class PosService {
           discountValue: dto.discount ? toMoney(dto.discount.value) : null,
           cashierId: staff.userId,
           idempotencyKey,
+          heldOrderId: recoveryOrder?.id ?? null,
         },
       });
       const names = new Map(products.map((product) => [product.id, product.name]));
@@ -259,6 +328,7 @@ export class PosService {
         data: {
           invoiceNo: invoice.invoiceNo, receiptNo: payment.receiptNo, memberId: member?.id ?? null, method: dto.method,
           total: fmt(totals.total), discountTotal: fmt(totals.discountTotal), currency: branch.currency,
+          heldOrderId: recoveryOrder?.id ?? null,
           items: totals.lines.map((line) => ({ productId: line.productId, quantity: formatQuantity(line.quantity), total: fmt(line.total) })),
         },
       }, tx);
@@ -267,6 +337,13 @@ export class PosService {
         branchId: branch.id, currency: branch.currency,
         payload: { saleId: id, invoiceId: invoice.id, paymentId: payment.id, memberId: member?.id ?? null, branchId: branch.id, total: fmt(totals.total), currency: branch.currency },
       });
+      // Finalize the recovered cart in the same transaction as the sale, so a second device cannot restore it.
+      if (recoveryOrder) {
+        await tx.posHeldOrder.update({
+          where: { id: recoveryOrder.id },
+          data: { finalizedAt: new Date(), finalizedStatus: 'SOLD', finalizedById: staff.userId },
+        });
+      }
       return { id, replayed: false };
     }, SALE_TX);
   }
@@ -320,7 +397,219 @@ export class PosService {
     return this.get(staff, id);
   }
 
-  async list(staff: StaffContext, query: SaleListQueryDto): Promise<PosSalePageResponse> {
+
+  // Held carts are branch-shared operational records. Claims are leases, not sales or reservations.
+  private async lockHeldOrder(tx: Tx, id: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-order:' + id}, 0))) AS "held_order_lock"`;
+  }
+
+  async listHeldOrders(staff: StaffContext, branchId: string): Promise<PosHeldOrderListResponse> {
+    assertBranch(staff, branchId);
+    const retentionCutoff = new Date(Date.now() - HELD_ORDER_TOMBSTONE_RETENTION_MS);
+    await this.prisma.posHeldOrder.deleteMany({ where: { branchId, consumedAt: { lt: retentionCutoff } } });
+    const rows = await this.prisma.posHeldOrder.findMany({
+      // Confirmed carts remain visible as recovery candidates until a sale or explicit discard finalizes them.
+      where: { branchId, finalizedAt: null },
+      // Null consumedAt rows (the 20 active holds) sort first; include every unfinalized recovery tombstone.
+      orderBy: [{ consumedAt: 'asc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    });
+    const names = await this.userNames(rows.map((row) => row.heldById));
+    return { orders: rows.map((row) => this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null)) };
+  }
+
+  async createHeldOrder(staff: StaffContext, dto: CreateHeldOrderDto): Promise<PosHeldOrderResponse> {
+    assertBranch(staff, dto.branchId);
+    if (dto.discount && !hasPermission(staff, 'pos.discount', dto.branchId)) {
+      throw new ForbiddenException('A discount needs pos.discount in this branch');
+    }
+    const items = mergeItems(dto.lines.map((line) => ({ productId: line.productId, quantity: new Prisma.Decimal(line.quantity) })));
+    if (items.some((item) => !item.quantity.greaterThan(0))) throw new BadRequestException('Every quantity must be greater than zero');
+
+    const row = await this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${'pos-held-orders:' + dto.branchId}, 0))) AS "held_order_lock"`;
+      const existing = await tx.posHeldOrder.findUnique({ where: { id: dto.id } });
+      if (existing) {
+        if (existing.branchId !== dto.branchId || existing.heldById !== staff.userId) {
+          throw new ConflictException('This held-order id is already in use');
+        }
+        // A retry after a lost response resends the same id and content and gets the saved order back.
+        // The same id with different content is a different request, not a retry.
+        if (heldOrderSignature(existing.payload as unknown as HeldOrderPayload) !== requestSignature(items, dto)) {
+          throw new ConflictException('This held-order id was already used for a different cart');
+        }
+        return existing;
+      }
+      const branch = await tx.branch.findFirst({ where: { id: dto.branchId, isActive: true }, select: { id: true, currency: true } });
+      if (!branch) throw new BadRequestException('Unknown or inactive branch');
+      const retentionCutoff = new Date(Date.now() - HELD_ORDER_TOMBSTONE_RETENTION_MS);
+      await tx.posHeldOrder.deleteMany({ where: { branchId: dto.branchId, consumedAt: { lt: retentionCutoff } } });
+      const count = await tx.posHeldOrder.count({ where: { branchId: dto.branchId, consumedAt: null } });
+      if (count >= MAX_HELD_ORDERS_PER_BRANCH) throw new ConflictException('This branch has reached its held-order limit');
+
+      const products = await tx.product.findMany({
+        where: { id: { in: items.map((item) => item.productId) } },
+        select: { id: true, branchId: true, name: true, price: true, currency: true, status: true, showInPos: true },
+      });
+      const byId = new Map(products.map((product) => [product.id, product]));
+      const lines = items.map((item) => {
+        const product = byId.get(item.productId);
+        if (!product || product.branchId !== dto.branchId) throw new NotFoundException('Product not found in this branch');
+        if (product.status !== CatalogStatus.ACTIVE || !product.showInPos) throw new ConflictException(`${product.name} is not for sale at the point of sale`);
+        if (product.currency !== branch.currency) throw new ConflictException(`${product.name} is priced in another currency`);
+        return { productId: item.productId, name: product.name, quantity: formatQuantity(item.quantity) };
+      });
+
+      try {
+        priceSale(
+          items.map((item) => ({ ...item, unitPrice: (byId.get(item.productId) as { price: Prisma.Decimal }).price })),
+          dto.discount ? { type: dto.discount.type, value: toMoney(dto.discount.value) } : null,
+        );
+      } catch (error) {
+        if (error instanceof RangeError) throw new BadRequestException(error.message);
+        throw error;
+      }
+
+      let member: HeldOrderPayload['member'] = null;
+      if (dto.memberId) {
+        const found = await tx.member.findUnique({
+          where: { id: dto.memberId },
+          select: { id: true, memberNo: true, fullName: true, homeBranchId: true, status: true },
+        });
+        if (!found || !canAccessBranch(staff, found.homeBranchId)) throw new NotFoundException('Member not found');
+        if (found.status === 'BLOCKED') throw new ConflictException('This member is blocked');
+        member = { id: found.id, memberNo: found.memberNo, fullName: found.fullName };
+      }
+
+      const payload: HeldOrderPayload = {
+        lines,
+        member,
+        discount: dto.discount ? { type: dto.discount.type, value: fmt(toMoney(dto.discount.value)) } : null,
+        method: dto.method,
+        reference: dto.method === 'CASH' ? '' : (dto.reference ?? ''),
+      };
+      return tx.posHeldOrder.create({
+        data: { id: dto.id, branchId: dto.branchId, heldById: staff.userId, payload: payload as Prisma.InputJsonValue },
+      });
+    }, SALE_TX);
+    const names = await this.userNames([row.heldById]);
+    return this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null);
+  }
+
+  async claimHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken: string): Promise<PosHeldOrderClaimResponse> {
+    assertBranch(staff, branchId);
+    const row = await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const existing = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!existing) throw new NotFoundException('Held order not found');
+      if (existing.finalizedAt) throw new ConflictException('This held order has already been sold or discarded');
+      const now = new Date();
+      if (existing.claimToken === claimToken && existing.claimedById === staff.userId) {
+        return tx.posHeldOrder.update({
+          where: { id },
+          data: { claimExpiresAt: new Date(now.getTime() + HELD_ORDER_CLAIM_MS) },
+        });
+      }
+      const claimed = await tx.posHeldOrder.updateMany({
+        where: {
+          id, branchId, finalizedAt: null,
+          OR: [{ claimToken: null }, { claimExpiresAt: { lte: now } }],
+        },
+        data: {
+          claimToken,
+          claimedById: staff.userId,
+          claimExpiresAt: new Date(now.getTime() + HELD_ORDER_CLAIM_MS),
+        },
+      });
+      if (claimed.count !== 1) throw new ConflictException('This held order is being resumed on another device');
+      return tx.posHeldOrder.findUniqueOrThrow({ where: { id } });
+    }, SALE_TX);
+    const names = await this.userNames([row.heldById]);
+    return {
+      ...this.heldOrderResponse(staff, row, names.get(row.heldById) ?? null),
+      claimExpiresAt: row.claimExpiresAt?.toISOString() ?? new Date(Date.now() + HELD_ORDER_CLAIM_MS).toISOString(),
+    };
+  }
+
+  async confirmHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken: string): Promise<{ confirmed: true }> {
+    assertBranch(staff, branchId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!row) throw new NotFoundException('Held order not found');
+      if (row.finalizedAt || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
+        throw new ConflictException('This held-order claim is no longer valid');
+      }
+      if (!row.consumedAt) {
+        await tx.posHeldOrder.update({ where: { id }, data: { consumedAt: new Date() } });
+      }
+    }, SALE_TX);
+    return { confirmed: true };
+  }
+
+  async deleteHeldOrder(staff: StaffContext, id: string, branchId: string, claimToken?: string): Promise<void> {
+    assertBranch(staff, branchId);
+    await this.prisma.$transaction(async (tx) => {
+      await this.lockHeldOrder(tx, id);
+      const row = await tx.posHeldOrder.findFirst({ where: { id, branchId } });
+      if (!row) throw new NotFoundException('Held order not found');
+      if (row.finalizedAt) {
+        if (row.finalizedStatus === 'DISCARDED' && row.finalizedById === staff.userId && row.claimToken === claimToken) return;
+        throw new ConflictException('This held order has already been finalized');
+      }
+      if (row.consumedAt) {
+        if (!claimToken || row.claimToken !== claimToken || row.claimedById !== staff.userId) {
+          throw new ConflictException('A valid recovery claim is required to discard this cart');
+        }
+        await this.audit.record({
+          action: 'POS_HELD_ORDER_DISCARDED',
+          entity: 'pos_held_order',
+          entityId: id,
+          branchId,
+          data: { heldById: row.heldById, discardedById: staff.userId, recoveryClaim: true },
+        }, tx);
+        await tx.posHeldOrder.update({ where: { id }, data: { finalizedAt: new Date(), finalizedStatus: 'DISCARDED', finalizedById: staff.userId } });
+        return;
+      }
+      // An unexpired claim blocks others, but not the cashier holding it: when nothing in the order can be
+      // sold, the browser keeps its claim token so that cashier can delete the order at once.
+      const ownClaim = Boolean(claimToken) && row.claimToken === claimToken && row.claimedById === staff.userId;
+      if (!ownClaim && row.claimToken && row.claimExpiresAt && row.claimExpiresAt > new Date()) {
+        throw new ConflictException('This held order is being resumed on another device');
+      }
+      await tx.posHeldOrder.delete({ where: { id } });
+    }, SALE_TX);
+  }
+
+  // A held order may name a member. Their id, number and name are shown only to a caller who holds
+  // member.read in the order's branch; anyone else sees that a member is attached, not who. Such a
+  // caller completes the sale with keepHeldMember, and the server takes the member from the held order.
+  private heldOrderResponse(
+    staff: StaffContext,
+    row: { id: string; branchId: string; heldById: string; createdAt: Date; consumedAt: Date | null; finalizedAt: Date | null; payload: Prisma.JsonValue },
+    heldByName: string | null,
+  ): PosHeldOrderResponse {
+    const payload = row.payload as unknown as HeldOrderPayload;
+    const canReadMembers = hasPermission(staff, 'member.read', row.branchId);
+    const member: PosHeldOrderResponse['member'] = payload.member
+      ? canReadMembers
+        ? { id: payload.member.id, memberNo: payload.member.memberNo, fullName: payload.member.fullName, hidden: false }
+        : { id: null, memberNo: null, fullName: null, hidden: true }
+      : null;
+    return {
+      id: row.id,
+      recoveryAvailable: Boolean(row.consumedAt && !row.finalizedAt),
+      branchId: row.branchId,
+      heldAt: row.createdAt.toISOString(),
+      heldBy: { id: row.heldById, name: heldByName },
+      lines: payload.lines,
+      member,
+      discount: payload.discount,
+      method: payload.method,
+      reference: payload.reference,
+    };
+  }
+
+    async list(staff: StaffContext, query: SaleListQueryDto): Promise<PosSalePageResponse> {
     assertBranch(staff, query.branchId);
     const branch = await this.prisma.branch.findUnique({ where: { id: query.branchId }, select: { timezone: true } });
     if (!branch) throw new NotFoundException('Branch not found');

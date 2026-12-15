@@ -13,7 +13,7 @@ import { subscriptionState } from './state';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
 
-const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true } as const;
+const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true, type: true } as const;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
 // F-53: the list price at a branch: its own row, else the plan price when the currencies match.
@@ -29,6 +29,10 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
   return {
     id: p.id,
     branchId: p.branchId,
+    typeId: p.typeId,
+    typeName: p.type?.name ?? null,
+    archivedAt: p.archivedAt?.toISOString() ?? null,
+    showInApp: p.showInApp,
     name: p.name,
     durationDays: p.durationDays,
     sessions: p.sessions,
@@ -73,7 +77,22 @@ export class SubscriptionsService {
     return plans.map((plan) => planView(plan, branch ?? undefined));
   }
 
-  async createPlan(dto: CreatePlanDto): Promise<PlanResponse> {
+  // Who may change a plan (owner decision 2026-12-14). The guard has already checked plan.manage and
+  // narrowed the branch scope to the branches where the caller holds it.
+  // - An OWNER manages organization-wide plans and every branch's plans.
+  // - Anyone else manages only plans owned by a branch in their scope, sold to that branch's own members
+  //   (HOME_BRANCH access): organization-wide plans, multi-branch access and branch prices are OWNER-only.
+  private assertCanManagePlan(staff: StaffContext, planBranchId: string | null): void {
+    if (staff.roles.includes('OWNER')) return;
+    if (planBranchId === null) throw new ForbiddenException('Only an owner can manage organization-wide plans');
+    assertBranch(staff, planBranchId);
+  }
+
+  async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
+    this.assertCanManagePlan(staff, dto.branchId ?? null);
+    if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
+      throw new ForbiddenException('Only an owner can create plans that give access to other branches');
+    }
     const allowed = [...new Set(dto.allowedBranchIds ?? [])];
     if (dto.access === 'SELECTED_BRANCHES' && allowed.length === 0) throw new BadRequestException('SELECTED_BRANCHES needs allowedBranchIds');
     if (dto.access !== 'SELECTED_BRANCHES' && allowed.length > 0) throw new BadRequestException('allowedBranchIds is only for SELECTED_BRANCHES');
@@ -84,9 +103,15 @@ export class SubscriptionsService {
     }
     try {
       return await this.prisma.$transaction(async (tx) => {
+        if (dto.typeId) {
+          const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
+          if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
+        }
         const plan = await tx.plan.create({
           data: {
             branchId: dto.branchId ?? null,
+            typeId: dto.typeId ?? null,
+            showInApp: dto.showInApp ?? false,
             name: dto.name.trim(),
             durationDays: dto.durationDays,
             sessions: dto.sessions ?? null,
@@ -112,13 +137,21 @@ export class SubscriptionsService {
     }
   }
 
-  async updatePlan(id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
+  async updatePlan(staff: StaffContext, id: string, dto: UpdatePlanDto): Promise<PlanResponse> {
     return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
       const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
       if (!before) throw new NotFoundException();
+      // A plan's owning branch never changes, so checking it here covers the update below.
+      this.assertCanManagePlan(staff, before.branchId);
+      if (before.archivedAt) throw new ConflictException('Restore the archived package before editing it');
+      if (dto.typeId) {
+        const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
+        if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
+      }
       const after = await tx.plan.update({
         where: { id },
-        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, maxFreezeDays: dto.maxFreezeDays },
+        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({
@@ -130,7 +163,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'maxFreezeDays'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays'] as const)
         .filter((field) => beforeView[field] !== afterView[field]);
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -143,8 +176,136 @@ export class SubscriptionsService {
     });
   }
 
+  // Serialize plan lifecycle transitions with edits. Under READ COMMITTED, the
+  // following read sees the committed row state after a competing lock holder exits.
+  private async lockPlan(tx: Prisma.TransactionClient, planId: string): Promise<void> {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "plans" WHERE "id" = CAST(${planId} AS uuid) FOR UPDATE`);
+  }
+
+  private assertOwner(staff: StaffContext): void {
+    if (!staff.roles.includes('OWNER')) throw new ForbiddenException('Only the owner can manage package types and archive packages');
+  }
+
+  async listPlanTypes(staff: StaffContext) {
+    if (!hasPermission(staff, 'plan.manage')) throw new ForbiddenException('Missing plan.manage permission');
+    return this.prisma.planType.findMany({ orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] });
+  }
+
+  async createPlanType(staff: StaffContext, dto: { name: string; sortOrder?: number }) {
+    this.assertOwner(staff);
+    if (dto.name.trim().length < 2) throw new BadRequestException('Package type name must contain at least 2 characters');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const type = await tx.planType.create({ data: { name: dto.name.trim(), sortOrder: dto.sortOrder ?? 0 } });
+        await this.audit.record({ action: 'PLAN_TYPE_CREATED', entity: 'plan_type', entityId: type.id, actorUserId: staff.userId, actorRoles: staff.roles, data: type as unknown as Prisma.InputJsonObject }, tx);
+        return type;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
+      throw error;
+    }
+  }
+
+  async updatePlanType(staff: StaffContext, id: string, dto: { name?: string; sortOrder?: number; isActive?: boolean }) {
+    this.assertOwner(staff);
+    if (dto.name !== undefined && dto.name.trim().length < 2) throw new BadRequestException('Package type name must contain at least 2 characters');
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const before = await tx.planType.findUnique({ where: { id } });
+        if (!before) throw new NotFoundException('Package type not found');
+        const after = await tx.planType.update({ where: { id }, data: { name: dto.name?.trim(), sortOrder: dto.sortOrder, isActive: dto.isActive } });
+        await this.audit.record({ action: 'PLAN_TYPE_UPDATED', entity: 'plan_type', entityId: id, actorUserId: staff.userId, actorRoles: staff.roles, data: { before: before as unknown as Prisma.InputJsonObject, after: after as unknown as Prisma.InputJsonObject } }, tx);
+        return after;
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') throw new ConflictException('A package type with this name already exists');
+      throw error;
+    }
+  }
+
+  async archivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
+    this.assertOwner(staff);
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
+      const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
+      if (!before) throw new NotFoundException('Package not found');
+      if (before.archivedAt) throw new ConflictException('Package is already archived');
+      const after = await tx.plan.update({
+        where: { id },
+        data: { isActive: false, archivedAt: new Date(), archivedById: staff.userId, archivedWasActive: before.isActive },
+        include: PLAN_INCLUDE,
+      });
+      await this.audit.record({ action: 'PLAN_ARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
+      await this.outbox.append(tx, { eventType: 'membership.plan.archived', aggregateType: 'plan', aggregateId: id, branchId: after.branchId, payload: { planId: id, archivedAt: after.archivedAt?.toISOString() ?? null } });
+      return planView(after);
+    });
+  }
+
+  async unarchivePlan(staff: StaffContext, id: string): Promise<PlanResponse> {
+    this.assertOwner(staff);
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockPlan(tx, id);
+      const before = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE });
+      if (!before) throw new NotFoundException('Package not found');
+      if (!before.archivedAt) throw new ConflictException('Package is not archived');
+      const after = await tx.plan.update({
+        where: { id },
+        data: { isActive: before.archivedWasActive ?? true, archivedAt: null, archivedById: null, archivedWasActive: null },
+        include: PLAN_INCLUDE,
+      });
+      await this.audit.record({ action: 'PLAN_UNARCHIVED', entity: 'plan', entityId: id, branchId: after.branchId, actorUserId: staff.userId, data: { before: planView(before) as unknown as Prisma.InputJsonObject, after: planView(after) as unknown as Prisma.InputJsonObject } }, tx);
+      await this.outbox.append(tx, { eventType: 'membership.plan.unarchived', aggregateType: 'plan', aggregateId: id, branchId: after.branchId, payload: { planId: id } });
+      return planView(after);
+    });
+  }
+
+  async planStats(staff: StaffContext, branchId: string) {
+    this.assertOwner(staff);
+    assertBranch(staff, branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const today = todayIn(branch.timezone);
+    const plans = await this.prisma.plan.findMany({
+      where: { OR: [{ branchId: null }, { branchId }] },
+      include: { type: { select: { name: true } } },
+      orderBy: [{ name: 'asc' }],
+    });
+    const items = await Promise.all(plans.map(async (plan) => {
+      const [branchRows, totalNonCancelled] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null }>>(Prisma.sql`
+          SELECT
+            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid)) AS sold,
+            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active,
+            COUNT(DISTINCT "member_id") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active_members,
+            CASE WHEN COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date) AND "remaining_sessions" IS NULL) > 0
+              THEN NULL
+              ELSE COALESCE(SUM("remaining_sessions") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)), 0)
+            END AS remaining_sessions
+          FROM "subscriptions" WHERE "plan_id" = CAST(${plan.id} AS uuid)
+        `),
+        this.prisma.subscription.count({ where: { planId: plan.id, status: { not: 'CANCELLED' } } }),
+      ]);
+      const row = branchRows[0];
+      return {
+        planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,
+        sold: Number(row?.sold ?? 0n), active: Number(row?.active ?? 0n),
+        activeMembers: Number(row?.active_members ?? 0n),
+        remainingSessions: row?.remaining_sessions === null || row?.remaining_sessions === undefined ? null : Number(row.remaining_sessions),
+        seatsLeft: plan.maxSales === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
+      };
+    }));
+    return {
+      branchId,
+      archivedCount: plans.filter((plan) => plan.archivedAt !== null).length,
+      inAppCount: plans.filter((plan) => plan.showInApp && plan.isActive && !plan.archivedAt).length,
+      items,
+    };
+  }
+
   // F-53: set or change the list price of an organization-wide plan at one branch, in that branch's currency.
   async setBranchPrice(staff: StaffContext, planId: string, branchId: string, price: string): Promise<PlanResponse> {
+    // Branch prices belong to organization-wide plans, which only an OWNER manages.
+    this.assertCanManagePlan(staff, null);
     assertBranch(staff, branchId);
     return this.prisma.$transaction(async (tx) => {
       const [plan, branch] = await Promise.all([
@@ -182,6 +343,7 @@ export class SubscriptionsService {
 
   // F-53: back to the plan price at this branch (only sellable there if the currencies match).
   async removeBranchPrice(staff: StaffContext, planId: string, branchId: string): Promise<void> {
+    this.assertCanManagePlan(staff, null);
     assertBranch(staff, branchId);
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.planBranchPrice.findUnique({ where: { planId_branchId: { planId, branchId } } });

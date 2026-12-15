@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPi
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CancelDto, CreatePlanDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
+import { CancelDto, CreatePlanDto, CreatePlanTypeDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdatePlanTypeDto } from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 
@@ -18,14 +18,32 @@ export class PlansController {
 
   @Post()
   @RequirePermission('plan.manage')
-  create(@Body() dto: CreatePlanDto): Promise<PlanResponse> {
-    return this.subs.createPlan(dto);
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreatePlanDto): Promise<PlanResponse> {
+    return this.subs.createPlan(staff, dto);
   }
 
   @Patch(':id')
   @RequirePermission('plan.manage')
-  update(@Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
-    return this.subs.updatePlan(id, dto);
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanDto): Promise<PlanResponse> {
+    return this.subs.updatePlan(staff, id, dto);
+  }
+
+  @Get('stats')
+  @RequirePermission('plan.manage')
+  stats(@CurrentStaff() staff: StaffContext, @Query('branchId', ParseUUIDPipe) branchId: string) {
+    return this.subs.planStats(staff, branchId);
+  }
+
+  @Post(':id/archive')
+  @RequirePermission('plan.manage')
+  archive(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PlanResponse> {
+    return this.subs.archivePlan(staff, id);
+  }
+
+  @Post(':id/unarchive')
+  @RequirePermission('plan.manage')
+  unarchive(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<PlanResponse> {
+    return this.subs.unarchivePlan(staff, id);
   }
 
   // F-53: list price of an organization-wide plan at one branch, in the branch's currency.
@@ -45,6 +63,30 @@ export class PlansController {
   @HttpCode(HttpStatus.NO_CONTENT)
   async removeBranchPrice(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Param('branchId', ParseUUIDPipe) branchId: string): Promise<void> {
     await this.subs.removeBranchPrice(staff, id, branchId);
+  }
+}
+
+
+@Controller('plan-types')
+export class PlanTypesController {
+  constructor(private readonly subs: SubscriptionsService) {}
+
+  @Get()
+  @RequirePermission('plan.manage')
+  list(@CurrentStaff() staff: StaffContext) {
+    return this.subs.listPlanTypes(staff);
+  }
+
+  @Post()
+  @RequirePermission('plan.manage')
+  create(@CurrentStaff() staff: StaffContext, @Body() dto: CreatePlanTypeDto) {
+    return this.subs.createPlanType(staff, dto);
+  }
+
+  @Patch(':id')
+  @RequirePermission('plan.manage')
+  update(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdatePlanTypeDto) {
+    return this.subs.updatePlanType(staff, id, dto);
   }
 }
 

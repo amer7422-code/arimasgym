@@ -22,7 +22,7 @@ import { OrgService } from './org/org.service';
 import { BranchScheduleService } from './org/branch-schedule.service';
 import { AuditLogsController, ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
-import { PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
+import { PlanTypesController, PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
 import { MembershipPoliciesController } from './membership-policies/membership-policies.controller';
 import { MembershipPoliciesService } from './membership-policies/membership-policies.service';
@@ -56,7 +56,7 @@ export class MembersModule {}
 
 @Module({
   imports: [FinanceModule],
-  controllers: [PlansController, SubscriptionsController],
+  controllers: [PlansController, PlanTypesController, SubscriptionsController],
   providers: [SubscriptionsService],
 })
 export class SubscriptionsModule {}

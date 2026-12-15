@@ -356,9 +356,14 @@ describe('gym operations (e2e)', () => {
 
   describe('plans, sales and money', () => {
     it('only the owner defines plans, including multi-branch access', async () => {
-      const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH' };
+      const packageType = await as(tok.owner).post('/plan-types', { name: 'شهري', sortOrder: 1 }).expect(201);
+      expect(packageType.body).toMatchObject({ name: 'شهري', sortOrder: 1, isActive: true });
+      await as(tok.manager).get('/plan-types').expect(403);
+      const monthly = { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: packageType.body.id, showInApp: true };
       await as(tok.manager).post('/plans', monthly).expect(403);
-      ids.monthly = (await as(tok.owner).post('/plans', monthly).expect(201)).body.id;
+      const monthlyPlan = await as(tok.owner).post('/plans', monthly).expect(201);
+      ids.monthly = monthlyPlan.body.id;
+      expect(monthlyPlan.body).toMatchObject({ typeId: packageType.body.id, typeName: 'شهري', showInApp: true });
       const createdPlanEvent = await prisma.outboxEvent.findFirstOrThrow({
         where: { eventType: 'membership.plan.created', aggregateId: ids.monthly },
       });
@@ -387,6 +392,48 @@ describe('gym operations (e2e)', () => {
       expect(managerPlans.body.some((plan: { id: string }) => plan.id === b2Only.body.id)).toBe(false);
       const ownerPlans = await as(tok.owner).get('/plans').expect(200);
       expect(ownerPlans.body.some((plan: { id: string }) => plan.id === b2Only.body.id)).toBe(true);
+      const packageStats = await as(tok.owner).get(`/plans/stats?branchId=${ids.b1}`).expect(200);
+      expect(packageStats.body.items.find((item: { planId: string }) => item.planId === ids.monthly)).toMatchObject({ name: 'شهري', typeName: 'شهري', sold: 0 });
+      const archived = await as(tok.owner).post(`/plans/${b2Only.body.id}/archive`).expect(201);
+      expect(archived.body).toMatchObject({ isActive: false });
+      expect(archived.body.archivedAt).toBeTruthy();
+      const restored = await as(tok.owner).post(`/plans/${b2Only.body.id}/unarchive`).expect(201);
+      expect(restored.body).toMatchObject({ isActive: true, archivedAt: null });
+      const inactivePlan = await as(tok.owner).post('/plans', {
+        branchId: ids.b2, name: 'خطة مؤرشفة غير نشطة', durationDays: 30, price: '7000.00', access: 'HOME_BRANCH',
+      }).expect(201);
+      await as(tok.owner).patch(`/plans/${inactivePlan.body.id}`, { isActive: false }).expect(200);
+      const archivedInactive = await as(tok.owner).post(`/plans/${inactivePlan.body.id}/archive`).expect(201);
+      expect(archivedInactive.body).toMatchObject({ isActive: false });
+      const restoredInactive = await as(tok.owner).post(`/plans/${inactivePlan.body.id}/unarchive`).expect(201);
+      expect(restoredInactive.body).toMatchObject({ isActive: false, archivedAt: null });
+    });
+
+    it('serializes plan edits with archive and never edits a plan after it is archived', async () => {
+      for (let attempt = 0; attempt < 8; attempt += 1) {
+        const plan = await as(tok.owner).post('/plans', {
+          branchId: ids.b2,
+          name: `Concurrent lifecycle ${attempt}`,
+          durationDays: 30,
+          price: '9000.00',
+          access: 'HOME_BRANCH',
+        }).expect(201);
+
+        const [edit, archive] = await Promise.all([
+          as(tok.owner).patch(`/plans/${plan.body.id}`, { isActive: false }),
+          as(tok.owner).post(`/plans/${plan.body.id}/archive`),
+        ]);
+        expect(archive.status).toBe(201);
+        expect([200, 409]).toContain(edit.status);
+
+        const archived = await prisma.plan.findUniqueOrThrow({ where: { id: plan.body.id } });
+        expect(archived.archivedAt).not.toBeNull();
+        expect(archived.isActive).toBe(false);
+        expect(archived.archivedWasActive).toBe(edit.status === 200 ? false : true);
+
+        const restored = await as(tok.owner).post(`/plans/${plan.body.id}/unarchive`).expect(201);
+        expect(restored.body.isActive).toBe(edit.status === 200 ? false : true);
+      }
     });
 
     it('a sale needs an Idempotency-Key and a repeat does not sell twice', async () => {
@@ -689,6 +736,13 @@ describe('gym operations (e2e)', () => {
       memberToken = ok.body.accessToken;
       memberRefresh = ok.body.refreshToken;
       await http().post('/member/auth/otp/verify').send({ phone: '+249912000002', code }).expect(401); // single use
+    });
+
+    it('lists only published packages in the member app catalogue', async () => {
+      const catalogue = await http().get('/member/packages').set('Authorization', `Bearer ${memberToken}`).expect(200);
+      expect(catalogue.body).toEqual(expect.arrayContaining([
+        expect.objectContaining({ id: ids.monthly, name: 'شهري', typeName: 'شهري' }),
+      ]));
     });
 
     it('keeps member and staff tokens apart', async () => {

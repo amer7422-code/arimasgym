@@ -40,6 +40,10 @@ export type WhatsappSettings = {
   quietEndHour: number;
   minGapSeconds: number;
   maxGapSeconds: number;
+  expiryReminderDays?: number;
+  winBackDays?: number;
+  inactiveDays?: number;
+  automationHour?: number;
   accessTokenConfigured: boolean;
   status: 'NOT_CONFIGURED' | 'CONFIGURED_NOT_CONNECTED';
   sendingAvailable: false;
@@ -225,11 +229,19 @@ export const MESSAGE_REASON_LABELS: Record<string, { ar: string; en: string }> =
 };
 
 // WA-004: automatic messages on club events.
-export type AutomationTrigger = 'MEMBER_CREATED' | 'SUBSCRIPTION_SOLD';
+export type AutomationTrigger =
+  | 'MEMBER_CREATED'
+  | 'SUBSCRIPTION_SOLD'
+  | 'SUBSCRIPTION_EXPIRING'
+  | 'SUBSCRIPTION_EXPIRED'
+  | 'MEMBER_WIN_BACK'
+  | 'MEMBER_INACTIVE'
+  | 'MEMBER_BIRTHDAY';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;
-  eventType: string;
+  kind: 'EVENT' | 'SCHEDULE';
+  eventType: string | null;
   category: TemplateCategory;
   enabled: boolean;
   enabledAt: string | null;
@@ -237,5 +249,7 @@ export type WhatsappAutomation = {
   templateId: string | null;
   templateName: string | null;
   templateArchived: boolean;
+  sentLast30Days: number;
+  waiting: number;
   updatedAt: string | null;
 };

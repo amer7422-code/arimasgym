@@ -7,12 +7,22 @@ import {
   type OnModuleInit,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, WhatsappAutomationTrigger, WhatsappTemplateCategory, type WhatsappAutomation } from '@prisma/client';
+import {
+  AccessResult,
+  MemberStatus,
+  Prisma,
+  SubscriptionStatus,
+  WhatsappAutomationTrigger,
+  WhatsappConsentKind,
+  WhatsappMessageStatus,
+  WhatsappTemplateCategory,
+  type WhatsappAutomation,
+} from '@prisma/client';
 import { hostname } from 'node:os';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import type { StaffContext } from '../auth/staff-scope';
-import { fromDbDate, todayIn } from '../common/dates';
+import { addDays, daysBetween, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { OutboxHandlerRegistry } from '../events/outbox-handler.registry';
@@ -23,6 +33,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
 import { renderTemplate } from './placeholders';
+import { AUTOMATION_TIMING_DEFAULTS } from './send-rules';
 import type { UpdateWhatsappAutomationDto } from './whatsapp.dto';
 import type { WhatsappAutomationResponse } from './whatsapp.response';
 
@@ -31,39 +42,77 @@ import type { WhatsappAutomationResponse } from './whatsapp.response';
 // instance claims with SKIP LOCKED, so two instances never handle one event at the same time, and a message
 // is keyed by its outbox event id, so a redelivered event queues nothing twice.
 //
-// Every automation starts off. Turning one on records when; events that happened before that are acknowledged
-// without a message, so old members never receive a welcome. Messages wait the automation's delay before they
-// are due, and the send queue checks consent then.
+// WA-005: scheduled automatic messages, checked inside the same service: a reminder some days before a
+// subscription ends, a message the day after it ended, a come-back message some days later, a message to a
+// member who has not visited for some days, and a birthday greeting. Each is keyed by target and occasion
+// (automation_key), so passes can repeat during the day and queue each message once. The day counts and the
+// local hour come from WhatsApp settings.
+//
+// Every automation starts off. For event automations, turning one on records when; events that happened
+// before that are acknowledged without a message, so old members never receive a welcome. Consent is checked
+// by the send queue when the message is due; since WA-005 a member's own number counts as consenting.
 
 const TICK_MS = 10_000;
+const SCHEDULE_EVERY_MS = 10 * 60_000;
 const BATCH_SIZE = 10;
 const LEASE_SECONDS = 60;
 const CONCURRENCY = 2;
+const SCHEDULE_LIMIT = 500;
 const GYM_NAME = 'ARIMAS GYM';
 
-interface TriggerDefinition {
-  eventType: string;
-  category: WhatsappTemplateCategory;
-}
+type TriggerDefinition =
+  | { kind: 'EVENT'; eventType: string; category: WhatsappTemplateCategory }
+  | { kind: 'SCHEDULE'; category: WhatsappTemplateCategory; consentKind: WhatsappConsentKind };
 
 export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
-  MEMBER_CREATED: { eventType: 'member.created', category: WhatsappTemplateCategory.WELCOME },
-  SUBSCRIPTION_SOLD: { eventType: 'membership.subscription.sold', category: WhatsappTemplateCategory.PAYMENT_CONFIRMATION },
+  MEMBER_CREATED: { kind: 'EVENT', eventType: 'member.created', category: WhatsappTemplateCategory.WELCOME },
+  SUBSCRIPTION_SOLD: { kind: 'EVENT', eventType: 'membership.subscription.sold', category: WhatsappTemplateCategory.PAYMENT_CONFIRMATION },
+  SUBSCRIPTION_EXPIRING: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.RENEWAL_REMINDER, consentKind: WhatsappConsentKind.SERVICE },
+  SUBSCRIPTION_EXPIRED: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.RENEWAL_REMINDER, consentKind: WhatsappConsentKind.SERVICE },
+  MEMBER_WIN_BACK: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INVITATION, consentKind: WhatsappConsentKind.MARKETING },
+  MEMBER_INACTIVE: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.ATTENDANCE, consentKind: WhatsappConsentKind.SERVICE },
+  MEMBER_BIRTHDAY: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.GENERAL, consentKind: WhatsappConsentKind.SERVICE },
 };
 
-type AutomationWithTemplate = WhatsappAutomation & { template: { id: string; name: string; body: string; archivedAt: Date | null } | null };
+const TRIGGER_ORDER = Object.keys(TRIGGERS) as WhatsappAutomationTrigger[];
 
-function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTemplate | null): WhatsappAutomationResponse {
+type TemplateRef = { id: string; name: string; body: string; archivedAt: Date | null };
+type AutomationWithTemplate = WhatsappAutomation & { template: TemplateRef | null };
+
+interface Timing {
+  timezone: string;
+  defaultCountryCode: string;
+  expiryReminderDays: number;
+  winBackDays: number;
+  inactiveDays: number;
+  automationHour: number;
+}
+
+interface Target {
+  key: string;
+  memberId: string;
+  subscriptionId: string | null;
+  extra?: Record<string, string>;
+}
+
+const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranch: { select: { name: true } } } as const;
+const subscriptionSelect = { startDate: true, endDate: true, plan: { select: { name: true } }, soldAtBranch: { select: { name: true } } } as const;
+
+function toResponse(trigger: WhatsappAutomationTrigger, row: AutomationWithTemplate | null, sent: number, waiting: number): WhatsappAutomationResponse {
+  const def = TRIGGERS[trigger];
   return {
     trigger,
-    eventType: TRIGGERS[trigger].eventType,
-    category: TRIGGERS[trigger].category,
+    kind: def.kind,
+    eventType: def.kind === 'EVENT' ? def.eventType : null,
+    category: def.category,
     enabled: row?.enabled ?? false,
     enabledAt: row?.enabledAt?.toISOString() ?? null,
     delayMinutes: row?.delayMinutes ?? 10,
     templateId: row?.templateId ?? null,
     templateName: row?.template?.name ?? null,
     templateArchived: row?.template ? row.template.archivedAt !== null : false,
+    sentLast30Days: sent,
+    waiting,
     updatedAt: row?.updatedAt.toISOString() ?? null,
   };
 }
@@ -80,6 +129,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   private readonly workerId = `web-${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`.replace(/[^A-Za-z0-9._:-]/g, '-').slice(0, 120);
   private timer: NodeJS.Timeout | null = null;
   private busy = false;
+  private lastScheduledAt = 0;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -92,8 +142,9 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   ) {}
 
   onModuleInit(): void {
-    for (const [trigger, def] of Object.entries(TRIGGERS) as [WhatsappAutomationTrigger, TriggerDefinition][]) {
-      this.registry.register(def.eventType, { handle: (event) => this.handle(trigger, event) });
+    for (const trigger of TRIGGER_ORDER) {
+      const def = TRIGGERS[trigger];
+      if (def.kind === 'EVENT') this.registry.register(def.eventType, { handle: (event) => this.handle(trigger, event) });
     }
   }
 
@@ -115,14 +166,28 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
 
   // ---------- settings ----------
 
-  async list(): Promise<WhatsappAutomationResponse[]> {
-    const rows = await this.prisma.whatsappAutomation.findMany({ include: { template: { select: { id: true, name: true, body: true, archivedAt: true } } } });
+  async list(now: Date = new Date()): Promise<WhatsappAutomationResponse[]> {
+    const [rows, sent, waiting] = await Promise.all([
+      this.prisma.whatsappAutomation.findMany({ include: { template: { select: { id: true, name: true, body: true, archivedAt: true } } } }),
+      this.prisma.whatsappMessage.groupBy({
+        by: ['automationTrigger'],
+        where: { automationTrigger: { not: null }, status: WhatsappMessageStatus.SENT, sentAt: { gte: new Date(now.getTime() - 30 * 86_400_000) } },
+        _count: { _all: true },
+      }),
+      this.prisma.whatsappMessage.groupBy({
+        by: ['automationTrigger'],
+        where: { automationTrigger: { not: null }, status: { in: [WhatsappMessageStatus.QUEUED, WhatsappMessageStatus.HELD] } },
+        _count: { _all: true },
+      }),
+    ]);
     const byTrigger = new Map(rows.map((row) => [row.trigger, row]));
-    return Object.values(WhatsappAutomationTrigger).map((trigger) => toResponse(trigger, byTrigger.get(trigger) ?? null));
+    const count = (groups: { automationTrigger: WhatsappAutomationTrigger | null; _count: { _all: number } }[], trigger: WhatsappAutomationTrigger) =>
+      groups.find((group) => group.automationTrigger === trigger)?._count._all ?? 0;
+    return TRIGGER_ORDER.map((trigger) => toResponse(trigger, byTrigger.get(trigger) ?? null, count(sent, trigger), count(waiting, trigger)));
   }
 
   async update(staff: StaffContext, trigger: WhatsappAutomationTrigger, dto: UpdateWhatsappAutomationDto): Promise<WhatsappAutomationResponse> {
-    return this.prisma.$transaction(async (tx) => {
+    const response = await this.prisma.$transaction(async (tx) => {
       const before = await tx.whatsappAutomation.findUnique({ where: { trigger } });
       const templateId = dto.templateId === undefined ? (before?.templateId ?? null) : dto.templateId;
       const enabled = dto.enabled ?? before?.enabled ?? false;
@@ -155,20 +220,32 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
         },
         tx,
       );
-      return toResponse(trigger, row);
+      return toResponse(trigger, row, 0, 0);
     });
+    // A scheduled automation just turned on runs at the next tick instead of up to ten minutes later.
+    if (response.enabled && TRIGGERS[trigger].kind === 'SCHEDULE') this.lastScheduledAt = 0;
+    const [withStats] = (await this.list()).filter((item) => item.trigger === trigger);
+    return withStats ?? response;
   }
 
   // ---------- consumer ----------
 
-  // One pass: claim and handle events for the automations that are on. Returns how many events were handled.
-  async runOnce(): Promise<number> {
+  // One pass: claim and handle events for the event automations that are on, and every ten minutes queue the
+  // scheduled ones. Returns how many events were handled.
+  async runOnce(now: Date = new Date()): Promise<number> {
     if (this.busy) return 0;
     this.busy = true;
     try {
       const enabled = await this.prisma.whatsappAutomation.findMany({ where: { enabled: true }, select: { trigger: true } });
-      if (enabled.length === 0) return 0;
-      const eventTypes = enabled.map((row) => TRIGGERS[row.trigger].eventType);
+      if (enabled.some((row) => TRIGGERS[row.trigger].kind === 'SCHEDULE') && now.getTime() - this.lastScheduledAt >= SCHEDULE_EVERY_MS) {
+        this.lastScheduledAt = now.getTime();
+        await this.runScheduled(now).catch((error: Error) => this.logger.error(`scheduled pass failed: ${error.message}`));
+      }
+      const eventTypes = enabled.flatMap((row) => {
+        const def = TRIGGERS[row.trigger];
+        return def.kind === 'EVENT' ? [def.eventType] : [];
+      });
+      if (eventTypes.length === 0) return 0;
       try {
         const result = await this.dispatcher.dispatchOnce(this.workerId, BATCH_SIZE, LEASE_SECONDS, CONCURRENCY, eventTypes);
         await this.heartbeat.pollSucceeded(this.workerId, result).catch(() => undefined);
@@ -195,19 +272,194 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     }
     const memberId = stringField(event.payload, 'memberId');
     if (!memberId) return;
-    const member = await this.prisma.member.findUnique({
-      where: { id: memberId },
-      select: { fullName: true, phone: true, memberNo: true, homeBranch: { select: { name: true } } },
-    });
-    if (!member) return;
-    const rules = await sendRules(this.prisma);
-    const settings = await this.prisma.whatsappSettings.findUnique({ where: { id: 1 }, select: { defaultCountryCode: true } });
-    const toPhone = toE164(member.phone, settings?.defaultCountryCode ?? '249');
-    if (!toPhone) {
-      this.logger.warn(`automation ${trigger} skipped event ${event.id}: the member's phone is not a valid number`);
-      return;
-    }
+    const subscriptionId = trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD ? stringField(event.payload, 'subscriptionId') : null;
+    if (trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD && !subscriptionId) return;
+    const timing = await this.timing();
     const now = new Date();
+    const message = await this.compose(automation.template, timing, now, { key: '', memberId, subscriptionId });
+    if (!message) return;
+    await this.messages.enqueueAutomatic({
+      outboxEventId: event.id,
+      trigger,
+      toPhone: message.toPhone,
+      templateId: automation.template.id,
+      body: message.body,
+      notBefore: new Date(Math.max(now.getTime(), event.occurredAt.getTime() + automation.delayMinutes * 60_000)),
+    });
+  }
+
+  // ---------- scheduled ----------
+
+  // Queues today's scheduled messages for every scheduled automation that is on. Safe to repeat: each message
+  // has its own key. Returns how many messages were newly queued.
+  async runScheduled(now: Date = new Date()): Promise<number> {
+    const automations = await this.prisma.whatsappAutomation.findMany({
+      where: { enabled: true, trigger: { in: TRIGGER_ORDER.filter((trigger) => TRIGGERS[trigger].kind === 'SCHEDULE') } },
+      include: { template: { select: { id: true, name: true, body: true, archivedAt: true } } },
+    });
+    if (automations.length === 0) return 0;
+    const timing = await this.timing();
+    const today = todayIn(timing.timezone, now);
+    const due = new Date(Math.max(now.getTime(), localMidnightUtc(today, timing.timezone).getTime() + timing.automationHour * 3_600_000));
+    let queued = 0;
+    for (const automation of automations) {
+      const def = TRIGGERS[automation.trigger];
+      if (def.kind !== 'SCHEDULE') continue;
+      if (!automation.template || automation.template.archivedAt) {
+        this.logger.warn(`automation ${automation.trigger} skipped: its template is missing or archived`);
+        continue;
+      }
+      const targets = await this.targets(automation.trigger, today, timing);
+      for (const target of targets) {
+        const message = await this.compose(automation.template, timing, now, target);
+        if (!message) continue;
+        const added = await this.messages.enqueueAutomatic({
+          automationKey: target.key,
+          consentKind: def.consentKind,
+          trigger: automation.trigger,
+          toPhone: message.toPhone,
+          templateId: automation.template.id,
+          body: message.body,
+          notBefore: due,
+        });
+        if (added) queued += 1;
+      }
+    }
+    return queued;
+  }
+
+  private async targets(trigger: WhatsappAutomationTrigger, today: string, timing: Timing): Promise<Target[]> {
+    switch (trigger) {
+      case WhatsappAutomationTrigger.SUBSCRIPTION_EXPIRING: {
+        const endDate = addDays(today, timing.expiryReminderDays);
+        const subs = await this.endingOn(endDate);
+        return subs.map((sub) => ({ key: `${trigger}:${sub.id}:${endDate}`, memberId: sub.memberId, subscriptionId: sub.id, extra: { days: String(timing.expiryReminderDays) } }));
+      }
+      case WhatsappAutomationTrigger.SUBSCRIPTION_EXPIRED: {
+        const subs = await this.endingOn(addDays(today, -1));
+        return subs.map((sub) => ({ key: `${trigger}:${sub.id}`, memberId: sub.memberId, subscriptionId: sub.id }));
+      }
+      case WhatsappAutomationTrigger.MEMBER_WIN_BACK: {
+        const subs = await this.endingOn(addDays(today, -1 - timing.winBackDays));
+        return subs.map((sub) => ({ key: `${trigger}:${sub.id}`, memberId: sub.memberId, subscriptionId: sub.id }));
+      }
+      case WhatsappAutomationTrigger.MEMBER_INACTIVE:
+        return this.inactiveMembers(today, timing);
+      case WhatsappAutomationTrigger.MEMBER_BIRTHDAY: {
+        const [, month, day] = today.split('-').map(Number);
+        const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+          SELECT id FROM members
+          WHERE status = 'ACTIVE' AND birth_date IS NOT NULL
+            AND EXTRACT(MONTH FROM birth_date) = ${month} AND EXTRACT(DAY FROM birth_date) = ${day}
+          ORDER BY member_no
+          LIMIT ${SCHEDULE_LIMIT}`;
+        return rows.map((row) => ({ key: `${trigger}:${row.id}:${today.slice(0, 4)}`, memberId: row.id, subscriptionId: null }));
+      }
+      default:
+        return [];
+    }
+  }
+
+  // Active or frozen subscriptions of active members that end on `endDate`, leaving out members who already
+  // hold a later subscription (they renewed). One per member.
+  private async endingOn(endDate: string): Promise<{ id: string; memberId: string }[]> {
+    const subs = await this.prisma.subscription.findMany({
+      where: {
+        endDate: toDbDate(endDate),
+        status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.FROZEN] },
+        member: { status: MemberStatus.ACTIVE },
+      },
+      select: { id: true, memberId: true },
+      orderBy: { createdAt: 'asc' },
+      take: SCHEDULE_LIMIT,
+    });
+    if (subs.length === 0) return [];
+    const renewed = await this.prisma.subscription.findMany({
+      where: { memberId: { in: subs.map((sub) => sub.memberId) }, endDate: { gt: toDbDate(endDate) }, status: { not: SubscriptionStatus.CANCELLED } },
+      select: { memberId: true },
+      distinct: ['memberId'],
+    });
+    const renewedIds = new Set(renewed.map((row) => row.memberId));
+    const seen = new Set<string>();
+    return subs.filter((sub) => {
+      if (renewedIds.has(sub.memberId) || seen.has(sub.memberId)) return false;
+      seen.add(sub.memberId);
+      return true;
+    });
+  }
+
+  // Members whose last allowed visit was exactly `inactiveDays` days ago and whose subscription still runs today.
+  private async inactiveMembers(today: string, timing: Timing): Promise<Target[]> {
+    const lastVisitDay = addDays(today, -timing.inactiveDays);
+    const from = localMidnightUtc(lastVisitDay, timing.timezone);
+    const to = localMidnightUtc(addDays(lastVisitDay, 1), timing.timezone);
+    const visitedThatDay = await this.prisma.accessDecision.findMany({
+      where: { memberId: { not: null }, result: AccessResult.ALLOWED, decidedAt: { gte: from, lt: to } },
+      select: { memberId: true },
+      distinct: ['memberId'],
+    });
+    const candidates = visitedThatDay.flatMap((row) => (row.memberId ? [row.memberId] : []));
+    if (candidates.length === 0) return [];
+    // A later allowed visit means they came back.
+    const returned = await this.prisma.accessDecision.findMany({
+      where: { memberId: { in: candidates }, result: AccessResult.ALLOWED, decidedAt: { gte: to } },
+      select: { memberId: true },
+      distinct: ['memberId'],
+    });
+    const returnedIds = new Set(returned.map((row) => row.memberId));
+    const running = await this.prisma.subscription.findMany({
+      where: {
+        memberId: { in: candidates.filter((id) => !returnedIds.has(id)) },
+        status: SubscriptionStatus.ACTIVE,
+        startDate: { lte: toDbDate(today) },
+        endDate: { gte: toDbDate(today) },
+        member: { status: MemberStatus.ACTIVE },
+      },
+      select: { id: true, memberId: true },
+      orderBy: { endDate: 'desc' },
+    });
+    const targets = new Map<string, Target>();
+    for (const sub of running) {
+      if (targets.has(sub.memberId) || targets.size >= SCHEDULE_LIMIT) continue;
+      targets.set(sub.memberId, {
+        key: `${WhatsappAutomationTrigger.MEMBER_INACTIVE}:${sub.memberId}:${lastVisitDay}`,
+        memberId: sub.memberId,
+        subscriptionId: sub.id,
+        extra: { days: String(timing.inactiveDays) },
+      });
+    }
+    return [...targets.values()];
+  }
+
+  // ---------- message text ----------
+
+  private async timing(): Promise<Timing> {
+    const [rules, settings] = await Promise.all([
+      sendRules(this.prisma),
+      this.prisma.whatsappSettings.findUnique({
+        where: { id: 1 },
+        select: { defaultCountryCode: true, expiryReminderDays: true, winBackDays: true, inactiveDays: true, automationHour: true },
+      }),
+    ]);
+    return {
+      timezone: rules.timezone,
+      defaultCountryCode: settings?.defaultCountryCode ?? '249',
+      expiryReminderDays: settings?.expiryReminderDays ?? AUTOMATION_TIMING_DEFAULTS.expiryReminderDays,
+      winBackDays: settings?.winBackDays ?? AUTOMATION_TIMING_DEFAULTS.winBackDays,
+      inactiveDays: settings?.inactiveDays ?? AUTOMATION_TIMING_DEFAULTS.inactiveDays,
+      automationHour: settings?.automationHour ?? AUTOMATION_TIMING_DEFAULTS.automationHour,
+    };
+  }
+
+  // The member's number and the template filled for them, or null when there is nothing to send.
+  private async compose(template: TemplateRef, timing: Timing, now: Date, target: Target): Promise<{ toPhone: string; body: string } | null> {
+    const member = await this.prisma.member.findUnique({ where: { id: target.memberId }, select: memberSelect });
+    if (!member) return null;
+    const toPhone = toE164(member.phone, timing.defaultCountryCode);
+    if (!toPhone) {
+      this.logger.warn(`automation skipped member ${member.id}: the phone is not a valid number`);
+      return null;
+    }
     const values: Record<string, string | null> = {
       name: member.fullName.trim().split(/\s+/)[0] ?? member.fullName,
       client_name: member.fullName,
@@ -216,35 +468,23 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       gym_name: GYM_NAME,
       branch_name: member.homeBranch.name,
       staff_name: null,
-      date: todayIn(rules.timezone, now),
-      time: new Intl.DateTimeFormat('en-GB', { timeZone: rules.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now),
+      date: todayIn(timing.timezone, now),
+      time: new Intl.DateTimeFormat('en-GB', { timeZone: timing.timezone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(now),
     };
-    if (trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD) {
-      const subscriptionId = stringField(event.payload, 'subscriptionId');
-      const subscription = subscriptionId
-        ? await this.prisma.subscription.findUnique({
-            where: { id: subscriptionId },
-            select: { startDate: true, endDate: true, plan: { select: { name: true } }, soldAtBranch: { select: { name: true } } },
-          })
-        : null;
-      if (!subscription) return;
+    if (target.subscriptionId) {
+      const subscription = await this.prisma.subscription.findUnique({ where: { id: target.subscriptionId }, select: subscriptionSelect });
+      if (!subscription) return null;
       const start = fromDbDate(subscription.startDate);
       const end = fromDbDate(subscription.endDate);
       values.package = subscription.plan.name;
       values.start_date = start;
       values.end_date = end;
-      values.days = String(Math.round((subscription.endDate.getTime() - subscription.startDate.getTime()) / 86_400_000) + 1);
+      values.days = String(daysBetween(start, end) + 1);
       values.branch_name = subscription.soldAtBranch.name;
     }
-    const body = renderTemplate(automation.template.body, values);
-    if (body === '') return;
-    await this.messages.enqueueAutomatic({
-      outboxEventId: event.id,
-      trigger,
-      toPhone,
-      templateId: automation.template.id,
-      body: body.slice(0, 4096),
-      notBefore: new Date(Math.max(now.getTime(), event.occurredAt.getTime() + automation.delayMinutes * 60_000)),
-    });
+    Object.assign(values, target.extra ?? {});
+    const body = renderTemplate(template.body, values);
+    if (body === '') return null;
+    return { toPhone, body: body.slice(0, 4096) };
   }
 }

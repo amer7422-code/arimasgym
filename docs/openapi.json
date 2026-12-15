@@ -19994,7 +19994,12 @@
               "type": "string",
               "enum": [
                 "MEMBER_CREATED",
-                "SUBSCRIPTION_SOLD"
+                "SUBSCRIPTION_SOLD",
+                "SUBSCRIPTION_EXPIRING",
+                "SUBSCRIPTION_EXPIRED",
+                "MEMBER_WIN_BACK",
+                "MEMBER_INACTIVE",
+                "MEMBER_BIRTHDAY"
               ]
             }
           }
@@ -28522,6 +28527,30 @@
             "minimum": 5,
             "maximum": 600,
             "description": "Longest random wait; not less than minGapSeconds"
+          },
+          "expiryReminderDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30,
+            "description": "Days before a subscription ends for the renewal reminder"
+          },
+          "winBackDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90,
+            "description": "Days after a subscription ended, without renewal, for the come-back message"
+          },
+          "inactiveDays": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 90,
+            "description": "Days without a visit for the absence message"
+          },
+          "automationHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23,
+            "description": "Local hour from which the scheduled automatic messages are due"
           }
         }
       },
@@ -28735,7 +28764,11 @@
           "quietStartHour",
           "quietEndHour",
           "minGapSeconds",
-          "maxGapSeconds"
+          "maxGapSeconds",
+          "expiryReminderDays",
+          "winBackDays",
+          "inactiveDays",
+          "automationHour"
         ],
         "properties": {
           "provider": {
@@ -28819,6 +28852,26 @@
             "type": "integer",
             "minimum": 5,
             "maximum": 600
+          },
+          "expiryReminderDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 30
+          },
+          "winBackDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "inactiveDays": {
+            "type": "integer",
+            "minimum": 3,
+            "maximum": 90
+          },
+          "automationHour": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 23
           }
         }
       },
@@ -29699,6 +29752,7 @@
         "additionalProperties": false,
         "required": [
           "trigger",
+          "kind",
           "eventType",
           "category",
           "enabled",
@@ -29707,6 +29761,8 @@
           "templateId",
           "templateName",
           "templateArchived",
+          "sentLast30Days",
+          "waiting",
           "updatedAt"
         ],
         "properties": {
@@ -29714,21 +29770,42 @@
             "type": "string",
             "enum": [
               "MEMBER_CREATED",
-              "SUBSCRIPTION_SOLD"
+              "SUBSCRIPTION_SOLD",
+              "SUBSCRIPTION_EXPIRING",
+              "SUBSCRIPTION_EXPIRED",
+              "MEMBER_WIN_BACK",
+              "MEMBER_INACTIVE",
+              "MEMBER_BIRTHDAY"
             ]
           },
-          "eventType": {
+          "kind": {
             "type": "string",
             "enum": [
+              "EVENT",
+              "SCHEDULE"
+            ],
+            "description": "EVENT: started by an outbox event. SCHEDULE: checked daily at the automation hour in WhatsApp settings"
+          },
+          "eventType": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
               "member.created",
-              "membership.subscription.sold"
+              "membership.subscription.sold",
+              null
             ]
           },
           "category": {
             "type": "string",
             "enum": [
               "WELCOME",
-              "PAYMENT_CONFIRMATION"
+              "PAYMENT_CONFIRMATION",
+              "RENEWAL_REMINDER",
+              "INVITATION",
+              "ATTENDANCE",
+              "GENERAL"
             ]
           },
           "enabled": {
@@ -29761,6 +29838,16 @@
           },
           "templateArchived": {
             "type": "boolean"
+          },
+          "sentLast30Days": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Messages of this automation sent in the last 30 days"
+          },
+          "waiting": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Messages of this automation queued or held now"
           },
           "updatedAt": {
             "type": [

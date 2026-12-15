@@ -14,6 +14,7 @@ import WhatsappAutomationsPage from './WhatsappAutomationsPage';
 
 const welcome = {
   trigger: 'MEMBER_CREATED',
+  kind: 'EVENT',
   eventType: 'member.created',
   category: 'WELCOME',
   enabled: false,
@@ -22,11 +23,14 @@ const welcome = {
   templateId: null,
   templateName: null,
   templateArchived: false,
+  sentLast30Days: 0,
+  waiting: 0,
   updatedAt: null,
 };
 
 const payment = {
   trigger: 'SUBSCRIPTION_SOLD',
+  kind: 'EVENT',
   eventType: 'membership.subscription.sold',
   category: 'PAYMENT_CONFIRMATION',
   enabled: false,
@@ -35,6 +39,24 @@ const payment = {
   templateId: null,
   templateName: null,
   templateArchived: true,
+  sentLast30Days: 12,
+  waiting: 3,
+  updatedAt: null,
+};
+
+const expiring = {
+  trigger: 'SUBSCRIPTION_EXPIRING',
+  kind: 'SCHEDULE',
+  eventType: null,
+  category: 'RENEWAL_REMINDER',
+  enabled: false,
+  enabledAt: null,
+  delayMinutes: 10,
+  templateId: null,
+  templateName: null,
+  templateArchived: false,
+  sentLast30Days: 0,
+  waiting: 0,
   updatedAt: null,
 };
 
@@ -75,7 +97,7 @@ describe('WhatsApp automations page (WA-004)', () => {
 
   it('lists both automations off, offers only live templates of the right kind, and turns one on', async () => {
     mocks.apiRequest.mockImplementation((path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
-      if (path === '/whatsapp/automations') return Promise.resolve([welcome, payment]);
+      if (path === '/whatsapp/automations') return Promise.resolve([welcome, payment, expiring]);
       if (path === '/whatsapp/templates') return Promise.resolve({ items: templates });
       if (path === '/whatsapp/automations/MEMBER_CREATED' && options?.method === 'PUT') {
         return Promise.resolve({ ...welcome, ...options.body, enabledAt: '2026-12-15T18:00:00.000Z', templateName: 'ترحيب' });
@@ -86,12 +108,16 @@ describe('WhatsApp automations page (WA-004)', () => {
     act(() => root.render(<WhatsappAutomationsPage isArabic />));
     await flush();
 
-    expect(document.querySelectorAll('[data-testid="whatsapp-automation"]')).toHaveLength(2);
-    const cards = [cardAt(0), cardAt(1)] as const;
+    expect(document.querySelectorAll('[data-testid="whatsapp-automation"]')).toHaveLength(3);
+    const cards = [cardAt(0), cardAt(1), cardAt(2)] as const;
     expect(cards[0].textContent).toContain('ترحيب العضو الجديد');
     expect(cards[0].textContent).toContain('مطفأة');
     expect(cards[1].textContent).toContain('مؤرشف');
     expect(cards[1].textContent).toContain('لا يوجد قالب من هذا النوع');
+    expect(cards[1].querySelector('[data-testid="whatsapp-automation-stats"]')?.textContent).toContain('12');
+    // A scheduled automation has no delay: it is prepared at the hour in WhatsApp settings.
+    expect(cards[2].textContent).toContain('تذكير قبل انتهاء الاشتراك');
+    expect(cards[2].querySelector('input[type="number"]')).toBeNull();
 
     const select = cards[0].querySelector('select') as HTMLSelectElement;
     const optionNames = [...select.options].map((option) => option.textContent);

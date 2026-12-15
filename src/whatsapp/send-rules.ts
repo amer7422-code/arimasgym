@@ -25,6 +25,9 @@ export function localHour(now: Date, timeZone: string): number {
 }
 
 // Quiet hours run from start (inclusive) to end (exclusive) and may cross midnight. Equal hours mean none.
+// WA-005: defaults of the scheduled automatic messages' timing, as in the migration.
+export const AUTOMATION_TIMING_DEFAULTS = { expiryReminderDays: 3, winBackDays: 7, inactiveDays: 14, automationHour: 10 } as const;
+
 export function isQuietHour(now: Date, rules: Pick<SendRules, 'timezone' | 'quietStartHour' | 'quietEndHour'>): boolean {
   const { quietStartHour: start, quietEndHour: end } = rules;
   if (start === end) return false;

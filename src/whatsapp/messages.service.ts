@@ -159,8 +159,12 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
 
   // WA-004: a message from an automation. Consent is checked when the message is due, not now, so staff have the
   // automation's delay to record a new member's consent. A redelivered event finds its message and adds nothing.
+  // An automatic message is keyed by its outbox event (event triggers) or by its automation key (scheduled
+  // triggers), so a repeated pass queues nothing twice.
   async enqueueAutomatic(input: {
-    outboxEventId: string;
+    outboxEventId?: string;
+    automationKey?: string;
+    consentKind?: WhatsappConsentKind;
     trigger: WhatsappAutomationTrigger;
     toPhone: string;
     templateId: string;
@@ -173,14 +177,15 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
         {
           accountId: place.accountId,
           toPhone: input.toPhone,
-          consentKind: WhatsappConsentKind.SERVICE,
+          consentKind: input.consentKind ?? WhatsappConsentKind.SERVICE,
           source: WhatsappMessageSource.AUTOMATION,
           templateId: input.templateId,
           body: input.body,
           status: place.status,
           reason: place.reason,
           notBefore: input.notBefore,
-          outboxEventId: input.outboxEventId,
+          outboxEventId: input.outboxEventId ?? null,
+          automationKey: input.automationKey ?? null,
           automationTrigger: input.trigger,
         },
       ],

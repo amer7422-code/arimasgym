@@ -192,6 +192,31 @@ export class UpdateWhatsappSettingsDto {
   @Min(5)
   @Max(600)
   maxGapSeconds?: number;
+
+  // WA-005: timing of the scheduled automatic messages.
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(30)
+  expiryReminderDays?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(90)
+  winBackDays?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(3)
+  @Max(90)
+  inactiveDays?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(23)
+  automationHour?: number;
 }
 
 // ---------- WA-002: accounts, linking and consent ----------

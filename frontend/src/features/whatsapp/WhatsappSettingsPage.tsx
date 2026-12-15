@@ -18,6 +18,10 @@ type Form = {
   quietEndHour: string;
   minGapSeconds: string;
   maxGapSeconds: string;
+  expiryReminderDays: string;
+  winBackDays: string;
+  inactiveDays: string;
+  automationHour: string;
 };
 
 function messageFor(error: unknown, fallback: string): string {
@@ -37,6 +41,10 @@ function formFrom(settings: WhatsappSettings): Form {
     quietEndHour: String(settings.quietEndHour ?? 8),
     minGapSeconds: String(settings.minGapSeconds ?? 20),
     maxGapSeconds: String(settings.maxGapSeconds ?? 60),
+    expiryReminderDays: String(settings.expiryReminderDays ?? 3),
+    winBackDays: String(settings.winBackDays ?? 7),
+    inactiveDays: String(settings.inactiveDays ?? 14),
+    automationHour: String(settings.automationHour ?? 10),
   };
 }
 
@@ -94,6 +102,14 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
     quietEnd: isArabic ? 'نهاية ساعات الهدوء (0 إلى 23)' : 'Quiet hours end (0 to 23)',
     minGap: isArabic ? 'أقل فاصل بين رسالتين (ثوانٍ)' : 'Shortest gap between messages (seconds)',
     maxGap: isArabic ? 'أطول فاصل بين رسالتين (ثوانٍ)' : 'Longest gap between messages (seconds)',
+    timing: isArabic ? 'توقيت الرسائل التلقائية' : 'Automatic message timing',
+    timingHelp: isArabic
+      ? 'تُجهَّز رسائل التذكير والانتهاء والغياب وأعياد الميلاد مرة كل يوم من هذه الساعة. تشغيل كل رسالة واختيار قالبها من شاشة الرسائل التلقائية.'
+      : 'Reminder, expiry, absence and birthday messages are prepared once a day from this hour. Turn each on and pick its template on the automatic messages screen.',
+    expiryDays: isArabic ? 'التذكير قبل انتهاء الاشتراك (أيام)' : 'Reminder before a subscription ends (days)',
+    winBackDays: isArabic ? 'رسالة العودة بعد الانتهاء (أيام)' : 'Come-back message after it ends (days)',
+    inactiveDays: isArabic ? 'رسالة الغياب بعد آخر زيارة (أيام)' : 'Absence message after the last visit (days)',
+    automationHour: isArabic ? 'ساعة الإرسال (0 إلى 23)' : 'Sending hour (0 to 23)',
     stopHelp: isArabic
       ? 'إذا أرسل شخص إحدى هذه الكلمات وحدها، تُسحب موافقته على الرسائل الخدمية والتسويقية فوراً. افصل بينها بفاصلة.'
       : 'When someone sends one of these words on its own, their service and marketing consent is withdrawn at once. Separate them with commas.',
@@ -134,6 +150,10 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
           quietEndHour: Number(form.quietEndHour),
           minGapSeconds: Number(form.minGapSeconds),
           maxGapSeconds: Number(form.maxGapSeconds),
+          expiryReminderDays: Number(form.expiryReminderDays),
+          winBackDays: Number(form.winBackDays),
+          inactiveDays: Number(form.inactiveDays),
+          automationHour: Number(form.automationHour),
         },
       });
       setSettings(result);
@@ -231,6 +251,28 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
             <label className="block space-y-2 text-sm font-semibold text-slate-700">
               <span>{t.maxGap}</span>
               <input className="form-control" dir="ltr" max={600} min={5} onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} />
+            </label>
+          </div>
+        </fieldset>
+        <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4" data-testid="whatsapp-automation-timing">
+          <legend className="px-1 text-sm font-extrabold text-slate-900">{t.timing}</legend>
+          <p className="text-xs text-slate-500">{t.timingHelp}</p>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.expiryDays}</span>
+              <input className="form-control" dir="ltr" max={30} min={1} onChange={(e) => setForm({ ...form, expiryReminderDays: e.target.value })} required type="number" value={form.expiryReminderDays} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.winBackDays}</span>
+              <input className="form-control" dir="ltr" max={90} min={1} onChange={(e) => setForm({ ...form, winBackDays: e.target.value })} required type="number" value={form.winBackDays} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.inactiveDays}</span>
+              <input className="form-control" dir="ltr" max={90} min={3} onChange={(e) => setForm({ ...form, inactiveDays: e.target.value })} required type="number" value={form.inactiveDays} />
+            </label>
+            <label className="block space-y-2 text-sm font-semibold text-slate-700">
+              <span>{t.automationHour}</span>
+              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, automationHour: e.target.value })} required type="number" value={form.automationHour} />
             </label>
           </div>
         </fieldset>

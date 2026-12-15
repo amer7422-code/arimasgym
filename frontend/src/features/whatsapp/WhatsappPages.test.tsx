@@ -118,6 +118,7 @@ describe('WhatsApp pages (WA-001)', () => {
       body: {
         defaultCountryCode: '249', phoneNumberId: '106540352242922', businessAccountId: null, displayPhoneNumber: null,
         timezone: 'Africa/Khartoum', quietStartHour: 22, quietEndHour: 8, minGapSeconds: 20, maxGapSeconds: 60,
+        expiryReminderDays: 3, winBackDays: 7, inactiveDays: 14, automationHour: 10,
       },
     });
     expect(document.body.textContent).toContain('تم حفظ الإعدادات.');

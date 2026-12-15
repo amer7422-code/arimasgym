@@ -403,18 +403,7 @@ select:focus-visible {
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="roles"] { --section-accent: var(--acc-roles); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="policies"] { --section-accent: var(--acc-policies); }
 
-/* Sidebar group family colour: a small dot before each group name, in functional mode only. */
-.sidebar-group-dot { display: none; }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .sidebar-group-dot { display: inline-block; width: .5rem; height: .5rem; flex-shrink: 0; border-radius: 9999px; background: var(--group-accent, var(--acc-home)); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="club"] { --group-accent: var(--acc-members); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="packages"] { --group-accent: var(--acc-plans); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="store"] { --group-accent: var(--acc-products); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="marketing"] { --group-accent: var(--acc-whatsappTemplates); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="finance"] { --group-accent: var(--acc-cash); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="insights"] { --group-accent: var(--acc-reports); }
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="system"] { --group-accent: var(--acc-administration); }
 
-:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .workspace-title::before { display: inline-block; width: .48rem; height: .48rem; margin-inline-end: .55rem; border-radius: 9999px; background: var(--section-accent); content: ""; vertical-align: .08em; }
 /* Keep active navigation surfaces in the ARIMAS navy and white; section identity is the icon and its tile. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .nav-item .nav-section-icon { color: var(--item-accent, var(--section-accent)); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar .nav-item .nav-icon-tile { background: color-mix(in srgb, var(--item-accent, var(--acc-home)) 14%, var(--sb-tile, #f1f5f9)); }
@@ -617,3 +606,9 @@ select:focus-visible {
 @media (prefers-reduced-transparency: reduce) {
   [data-accent-mode="liquid"] { --lg-surface: #fff; --lg-surface-strong: #fff; --lg-blur: none; }
 }
+
+/* Staff menu in the top bar (StaffMenu.tsx): ARIMAS navy for the avatar and the menu head. */
+.staff-avatar { background: linear-gradient(155deg, #334155 0%, #0f172a 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25); }
+.staff-menu-head { background: linear-gradient(155deg, #1e293b 0%, #0f172a 100%); }
+.staff-menu-head .staff-avatar { box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.staff-menu-tile { background: #f1f5f9; color: #0f172a; }

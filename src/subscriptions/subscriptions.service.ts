@@ -179,7 +179,7 @@ export class SubscriptionsService {
   // Serialize plan lifecycle transitions with edits. Under READ COMMITTED, the
   // following read sees the committed row state after a competing lock holder exits.
   private async lockPlan(tx: Prisma.TransactionClient, planId: string): Promise<void> {
-    await tx.$queryRaw(Prisma.sql`SELECT \"id\" FROM \"plans\" WHERE \"id\" = CAST(${planId} AS uuid) FOR UPDATE`);
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "plans" WHERE "id" = CAST(${planId} AS uuid) FOR UPDATE`);
   }
 
   private assertOwner(staff: StaffContext): void {

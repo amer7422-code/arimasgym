@@ -315,33 +315,118 @@ select:focus-visible {
   }
 }
 
-/* Optional, user-local functional accent palette. Neutral styling remains the default. */
-[data-accent-mode="functional"] { --section-accent: #4776c7; --section-accent-soft: #edf3fc; }
-[data-accent-mode="functional"] .workspace-title::before { display: inline-block; width: .48rem; height: .48rem; margin-inline-end: .55rem; border-radius: 9999px; background: var(--section-accent); content: ""; vertical-align: .08em; }
-[data-accent-mode="functional"] .nav-item .nav-section-icon { color: var(--item-accent, var(--section-accent)); }
-/* Keep active navigation surfaces neutral; section identity is conveyed by the icon accent. */
-[data-accent-mode="functional"] .nav-item[data-section="home"] { --item-accent: #4776c7; --item-accent-soft: #edf3fc; }
-[data-accent-mode="functional"] .nav-item[data-section="members"] { --item-accent: #259b91; --item-accent-soft: #eaf7f5; }
-[data-accent-mode="functional"] .nav-item[data-section="subscriptions"], [data-accent-mode="functional"] .nav-item[data-section="plans"], [data-accent-mode="functional"] .nav-item[data-section="leads"], [data-accent-mode="functional"] .nav-item[data-section="policies"] { --item-accent: #8870bd; --item-accent-soft: #f2eff9; }
-[data-accent-mode="functional"] .nav-item[data-section="reception"], [data-accent-mode="functional"] .nav-item[data-section="products"], [data-accent-mode="functional"] .nav-item[data-section="categories"] { --item-accent: #c98243; --item-accent-soft: #fbf2e9; }
-[data-accent-mode="functional"] .nav-item[data-section="cash"], [data-accent-mode="functional"] .nav-item[data-section="invoices"] { --item-accent: #398a68; --item-accent-soft: #edf6f0; }
-[data-accent-mode="functional"] .nav-item[data-section="reports"] { --item-accent: #986db4; --item-accent-soft: #f6eff9; }
-[data-accent-mode="functional"] .nav-item[data-section="audit"], [data-accent-mode="functional"] .nav-item[data-section="administration"], [data-accent-mode="functional"] .nav-item[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }
-[data-accent-mode="functional"][data-accent-section="home"] { --section-accent: #4776c7; --section-accent-soft: #edf3fc; }
-[data-accent-mode="functional"][data-accent-section="members"] { --section-accent: #259b91; --section-accent-soft: #eaf7f5; }
-[data-accent-mode="functional"][data-accent-section="subscriptions"], [data-accent-mode="functional"][data-accent-section="plans"], [data-accent-mode="functional"][data-accent-section="leads"], [data-accent-mode="functional"][data-accent-section="policies"] { --section-accent: #8870bd; --section-accent-soft: #f2eff9; }
-[data-accent-mode="functional"][data-accent-section="reception"], [data-accent-mode="functional"][data-accent-section="products"], [data-accent-mode="functional"][data-accent-section="categories"] { --section-accent: #c98243; --section-accent-soft: #fbf2e9; }
-[data-accent-mode="functional"][data-accent-section="cash"], [data-accent-mode="functional"][data-accent-section="invoices"] { --section-accent: #398a68; --section-accent-soft: #edf6f0; }
-[data-accent-mode="functional"][data-accent-section="reports"] { --section-accent: #986db4; --section-accent-soft: #f6eff9; }
-[data-accent-mode="functional"][data-accent-section="audit"], [data-accent-mode="functional"][data-accent-section="administration"], [data-accent-mode="functional"][data-accent-section="import"] { --section-accent: #718096; --section-accent-soft: #f0f3f6; }
+/* Optional, user-local functional accent palette. Neutral styling remains the default.
+   Every section has its own calm colour, and the sections of one sidebar group share a colour family,
+   so a colour tells both the page and the part of the system it belongs to:
+     overview: blue · club: teal · packages: violet · store: orange · marketing: rose
+     finance: green · insights: gold · system: slate
+   Each section colour is set once here; tints are mixed from it, so a new section needs one line. */
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) {
+  --acc-home: #4776c7;
+  /* Club: teal */
+  --acc-members: #23948b;
+  --acc-subscriptions: #2a87a6;
+  --acc-leads: #3a9f86;
+  --acc-import: #5e8c88;
+  /* Packages: violet */
+  --acc-plans: #8870bd;
+  --acc-packageCreate: #9a6cc4;
+  /* Store: orange */
+  --acc-products: #c98243;
+  --acc-categories: #c0684c;
+  --acc-pos: #cf8f2e;
+  --acc-orders: #a27a62;
+  /* Marketing: rose */
+  --acc-whatsappTemplates: #b85c7f;
+  --acc-whatsappAccounts: #a5609f;
+  --acc-whatsappConsents: #c97793;
+  --acc-whatsappSettings: #93708a;
+  /* Finance: green */
+  --acc-cash: #398a68;
+  --acc-invoices: #5d8f3f;
+  /* Insights: gold */
+  --acc-reports: #9c8826;
+  /* System: slate */
+  --acc-audit: #7a8798;
+  --acc-administration: #64748b;
+  --acc-roles: #546a87;
+  --acc-policies: #857a98;
+  --section-accent: var(--acc-home);
+  --section-accent-soft: color-mix(in srgb, var(--section-accent) 12%, #fff);
+}
 
-[data-accent-mode="functional"] button[data-section] .dashboard-action-icon { color: var(--item-accent, #4776c7); background: var(--item-accent-soft, #edf3fc); }
-[data-accent-mode="functional"] button[data-section="members"] { --item-accent: #259b91; --item-accent-soft: #eaf7f5; }
-[data-accent-mode="functional"] button[data-section="reception"] { --item-accent: #c98243; --item-accent-soft: #fbf2e9; }
-[data-accent-mode="functional"] button[data-section="leads"] { --item-accent: #8870bd; --item-accent-soft: #f2eff9; }
-[data-accent-mode="functional"] button[data-section="cash"], [data-accent-mode="functional"] button[data-section="invoices"] { --item-accent: #398a68; --item-accent-soft: #edf6f0; }
-[data-accent-mode="functional"] button[data-section="reports"] { --item-accent: #986db4; --item-accent-soft: #f6eff9; }
-[data-accent-mode="functional"] button[data-section="audit"], [data-accent-mode="functional"] button[data-section="administration"], [data-accent-mode="functional"] button[data-section="import"] { --item-accent: #718096; --item-accent-soft: #f0f3f6; }
+/* Section colour for a sidebar link or dashboard shortcut (by data-section). */
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="home"] { --item-accent: var(--acc-home); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="members"] { --item-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptions"] { --item-accent: var(--acc-subscriptions); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="leads"] { --item-accent: var(--acc-leads); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="import"] { --item-accent: var(--acc-import); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="plans"] { --item-accent: var(--acc-plans); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="packageCreate"] { --item-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="products"] { --item-accent: var(--acc-products); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="categories"] { --item-accent: var(--acc-categories); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="pos"] { --item-accent: var(--acc-pos); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="orders"] { --item-accent: var(--acc-orders); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="whatsappTemplates"] { --item-accent: var(--acc-whatsappTemplates); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="whatsappAccounts"] { --item-accent: var(--acc-whatsappAccounts); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="whatsappConsents"] { --item-accent: var(--acc-whatsappConsents); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="whatsappSettings"] { --item-accent: var(--acc-whatsappSettings); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="cash"] { --item-accent: var(--acc-cash); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="invoices"] { --item-accent: var(--acc-invoices); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="reports"] { --item-accent: var(--acc-reports); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="audit"] { --item-accent: var(--acc-audit); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="administration"] { --item-accent: var(--acc-administration); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="roles"] { --item-accent: var(--acc-roles); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="policies"] { --item-accent: var(--acc-policies); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section] { --item-accent-soft: color-mix(in srgb, var(--item-accent, var(--acc-home)) 12%, #fff); }
+
+/* Colour of the page that is open (page title dot, welcome hero). Adding a page keeps the blue overview colour. */
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="members"] { --section-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptions"] { --section-accent: var(--acc-subscriptions); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="leads"] { --section-accent: var(--acc-leads); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="import"] { --section-accent: var(--acc-import); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="plans"] { --section-accent: var(--acc-plans); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="packageCreate"] { --section-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="products"] { --section-accent: var(--acc-products); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="categories"] { --section-accent: var(--acc-categories); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="pos"] { --section-accent: var(--acc-pos); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="orders"] { --section-accent: var(--acc-orders); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="whatsappTemplates"] { --section-accent: var(--acc-whatsappTemplates); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="whatsappAccounts"] { --section-accent: var(--acc-whatsappAccounts); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="whatsappConsents"] { --section-accent: var(--acc-whatsappConsents); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="whatsappSettings"] { --section-accent: var(--acc-whatsappSettings); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="cash"] { --section-accent: var(--acc-cash); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="invoices"] { --section-accent: var(--acc-invoices); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="reports"] { --section-accent: var(--acc-reports); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="audit"] { --section-accent: var(--acc-audit); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="administration"] { --section-accent: var(--acc-administration); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="roles"] { --section-accent: var(--acc-roles); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="policies"] { --section-accent: var(--acc-policies); }
+
+/* Sidebar group family colour: a small dot before each group name, in functional mode only. */
+.sidebar-group-dot { display: none; }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .sidebar-group-dot { display: inline-block; width: .5rem; height: .5rem; flex-shrink: 0; border-radius: 9999px; background: var(--group-accent, var(--acc-home)); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="club"] { --group-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="packages"] { --group-accent: var(--acc-plans); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="store"] { --group-accent: var(--acc-products); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="marketing"] { --group-accent: var(--acc-whatsappTemplates); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="finance"] { --group-accent: var(--acc-cash); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="insights"] { --group-accent: var(--acc-reports); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-group="system"] { --group-accent: var(--acc-administration); }
+
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .workspace-title::before { display: inline-block; width: .48rem; height: .48rem; margin-inline-end: .55rem; border-radius: 9999px; background: var(--section-accent); content: ""; vertical-align: .08em; }
+/* Keep active navigation surfaces in the ARIMAS navy and white; section identity is the icon and its tile. */
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .nav-item .nav-section-icon { color: var(--item-accent, var(--section-accent)); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar .nav-item .nav-icon-tile { background: color-mix(in srgb, var(--item-accent, var(--acc-home)) 14%, var(--sb-tile, #f1f5f9)); }
+/* On the dark and navy sidebars the colours are lifted toward white so the icons stay easy to see. */
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item .nav-section-icon { color: color-mix(in srgb, var(--item-accent, var(--acc-home)) 62%, #fff); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item .nav-icon-tile { background: color-mix(in srgb, var(--item-accent, var(--acc-home)) 26%, transparent); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar .nav-item-active .nav-section-icon,
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item-active .nav-section-icon { color: var(--sb-active-text); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar .nav-item-active .nav-icon-tile,
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item-active .nav-icon-tile { background: var(--sb-active-tile); }
+
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) button[data-section] .dashboard-action-icon { color: var(--item-accent, var(--acc-home)); background: var(--item-accent-soft, #edf3fc); }
 
 
 /* Keep page-level feature and status icons under their own component styling.
@@ -349,8 +434,8 @@ select:focus-visible {
 
 /* Dashboard welcome hero (WelcomeHero.tsx, WelcomeScenes.tsx). Identity palette only; the accent follows
    the user's functional accent mode. Motion runs only when the device allows it. */
-[data-accent-mode="functional"] .welcome-hero-accent { color: var(--section-accent); }
-[data-accent-mode="functional"] .welcome-hero-progress { fill: var(--section-accent); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .welcome-hero-accent { color: var(--section-accent); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) .welcome-hero-progress { fill: var(--section-accent); }
 
 @media (prefers-reduced-motion: no-preference) {
   .welcome-hero-enter { animation: welcome-hero-enter 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
@@ -437,3 +522,98 @@ select:focus-visible {
 /* Sidebar: section accents (functional mode) stay on the icons, but the current page icon uses the brand text colour
    on its filled background. Placed last so it wins over the functional accent rules above. */
 .app-sidebar .nav-item-active .nav-section-icon { color: var(--sb-active-text); }
+
+/* Liquid glass (Apple-style), an optional user-local colour style. It keeps every functional section colour
+   above and adds: a soft colour field behind the page, see-through frosted surfaces with a bright edge, and
+   iOS-style icon tiles (rounded squares filled with a gradient of the section colour, white glyph, gloss).
+   It works by class, not by page, so screens added later pick it up when they use the same building blocks:
+   white cards and panels (bg-white), primary buttons (bg-slate-900), icon tiles (nav-icon-tile,
+   dashboard-action-icon, or a rounded grid tile holding only an icon). Placed last so it wins. */
+[data-accent-mode="liquid"] {
+  --lg-surface: rgba(255, 255, 255, 0.58);
+  --lg-surface-strong: rgba(255, 255, 255, 0.72);
+  --lg-edge: rgba(255, 255, 255, 0.75);
+  --lg-blur: blur(24px) saturate(180%);
+  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px -14px rgba(15, 23, 42, 0.22);
+  background-color: #eef2f8;
+  background-image:
+    radial-gradient(55rem 38rem at 8% -8%, rgba(71, 118, 199, 0.24), transparent 62%),
+    radial-gradient(48rem 36rem at 102% 4%, rgba(35, 148, 139, 0.2), transparent 60%),
+    radial-gradient(46rem 34rem at 60% 112%, rgba(136, 112, 189, 0.2), transparent 60%),
+    radial-gradient(36rem 28rem at 0% 100%, rgba(201, 130, 67, 0.14), transparent 60%);
+  background-attachment: fixed;
+}
+
+/* Top bar: frosted glass over the page. */
+[data-accent-mode="liquid"] header.sticky {
+  background: var(--lg-surface);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+  border-color: rgba(255, 255, 255, 0.6);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.7), 0 8px 24px -18px rgba(15, 23, 42, 0.35);
+}
+
+/* White surfaces become see-through; rounded ones (cards, panels, menus, dialogs) also blur what is behind them. */
+[data-accent-mode="liquid"] :is(.bg-white, .bg-white\/95):not(input, select, textarea, option, .app-sidebar, .app-sidebar *) {
+  background-color: var(--lg-surface);
+}
+[data-accent-mode="liquid"] :is(.bg-white, .bg-white\/95):is(.rounded-xl, .rounded-2xl, .rounded-3xl):not(input, select, textarea, .app-sidebar, .app-sidebar *) {
+  border-color: var(--lg-edge);
+  box-shadow: var(--lg-shadow);
+  -webkit-backdrop-filter: var(--lg-blur);
+  backdrop-filter: var(--lg-blur);
+}
+[data-accent-mode="liquid"] :is(input, select, textarea).bg-white { background-color: var(--lg-surface-strong); }
+
+/* Primary buttons: ARIMAS navy with a soft top light, like a glass pill. */
+[data-accent-mode="liquid"] :is(main, header) :is(button, a).bg-slate-900 {
+  background-image: linear-gradient(180deg, #2a3954 0%, #0f172a 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(15, 23, 42, 0.6);
+}
+
+/* iOS-style icon tiles: rounded square, gradient of the section colour (lighter top-left, deeper bottom-right),
+   white glyph, a gloss on the upper half and a coloured soft shadow. */
+[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child),
+[data-accent-mode="liquid"] button[data-section] .dashboard-action-icon,
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile {
+  --lg-tile: var(--item-accent, var(--section-accent, #4776c7));
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.62rem;
+  background: linear-gradient(155deg,
+    color-mix(in oklab, var(--lg-tile) 62%, #fff) 0%,
+    var(--lg-tile) 52%,
+    color-mix(in oklab, var(--lg-tile) 78%, #000) 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 4px 10px -4px color-mix(in srgb, var(--lg-tile) 60%, transparent);
+}
+[data-accent-mode="liquid"] button[data-section] .dashboard-action-icon { border-radius: 0.8rem; }
+[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child)::after,
+[data-accent-mode="liquid"] button[data-section] .dashboard-action-icon::after,
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 52%);
+  content: "";
+  pointer-events: none;
+}
+[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child) > svg,
+[data-accent-mode="liquid"] button[data-section] .dashboard-action-icon > svg,
+[data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile .nav-section-icon {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+}
+
+/* Without blur support, or when the device asks for less transparency, glass becomes solid white. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  [data-accent-mode="liquid"] { --lg-surface: rgba(255, 255, 255, 0.95); --lg-surface-strong: #fff; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  [data-accent-mode="liquid"] { --lg-surface: #fff; --lg-surface-strong: #fff; --lg-blur: none; }
+}

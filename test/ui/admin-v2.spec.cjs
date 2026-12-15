@@ -3000,3 +3000,89 @@ test('late member list response from the previous owner branch cannot replace th
   await expect(page.getByRole('button', { name: 'عضو الفرع القديم' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'عضو الفرع الجديد' })).toBeVisible();
 });
+
+test('calm functional colours give every section its own colour within its group family', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-functional-colours',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'lead.manage', 'import.run', 'report.view', 'invoice.read', 'audit.read', 'product.read'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const iconColour = (name) => sidebar.getByRole('button', { name, exact: true }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color);
+  const sectionNames = ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'استيراد الأعضاء', 'المنتجات', 'الفئات', 'الفواتير', 'التقارير', 'سجل التدقيق'];
+  const clubDot = sidebar.locator('[data-group="club"] .sidebar-group-dot');
+
+  // The default style keeps the dots hidden.
+  await expect(clubDot).toBeHidden();
+
+  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الألوان الوظيفية الهادئة' }).click();
+  await expect(page.locator('[data-accent-mode="functional"]')).toHaveCount(1);
+  await expect(clubDot).toBeVisible();
+
+  // On the dark sidebar every section icon has its own colour.
+  const darkColours = [];
+  for (const name of sectionNames) darkColours.push(await iconColour(name));
+  expect(new Set(darkColours).size).toBe(sectionNames.length);
+
+  // On the light sidebar the colours are the palette values themselves; the club dot uses the members teal.
+  // Choosing a colour style closes the appearance menu, so open it again.
+  const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
+  if (!(await sidebarColours.isVisible())) await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
+  await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
+  await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
+  await expect.poll(() => clubDot.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor)).toBe('rgb(35, 148, 139)');
+  const lightColours = [];
+  for (const name of sectionNames) lightColours.push(await iconColour(name));
+  expect(new Set(lightColours).size).toBe(sectionNames.length);
+
+  // The current page keeps the ARIMAS navy and white.
+  await expect.poll(() => sidebar.getByRole('button', { name: 'نظرة عامة' }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+});
+
+
+test('liquid glass style gives frosted surfaces and iOS-style gradient icon tiles', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-liquid-glass',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view', 'invoice.read'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
+  const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
+
+  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
+  await expect(page.locator('[data-accent-mode="liquid"]')).toHaveCount(1);
+
+  // Icon tiles: a gradient of the section colour with a white glyph.
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toContain('linear-gradient');
+  await expect.poll(() => style(membersTile.locator('.nav-section-icon'), 'color')).toBe('rgb(255, 255, 255)');
+  // Sections keep their own colours, so two tiles differ.
+  const invoicesTile = sidebar.getByRole('button', { name: 'الفواتير', exact: true }).locator('.nav-icon-tile');
+  expect(await style(membersTile, 'backgroundImage')).not.toBe(await style(invoicesTile, 'backgroundImage'));
+
+  // The top bar is frosted glass over a soft colour field.
+  await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
+  await expect.poll(() => style(page.locator('[data-accent-mode="liquid"]'), 'backgroundImage')).toContain('radial-gradient');
+
+  // The current page keeps the ARIMAS navy and white row.
+  await expect.poll(() => style(sidebar.getByRole('button', { name: 'نظرة عامة' }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
+
+  // The choice is kept for this user on this device.
+  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:owner-liquid-glass'))).toBe('liquid');
+});
+

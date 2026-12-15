@@ -61,7 +61,7 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-import { persistAccentMode, readAccentMode } from './shared/accentPreference';
+import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
 import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
 import {
@@ -351,7 +351,7 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
+  const [accentMode, setAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
   const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
@@ -571,7 +571,7 @@ function DashboardShell() {
     localStorage.setItem(sidebarPinKey, String(next));
   }
 
-  function changeAccentMode(mode: 'current' | 'functional') {
+  function changeAccentMode(mode: AccentMode) {
     setAccentMode(mode);
     persistAccentMode(auth.user?.id, mode, localStorage);
     setAppearanceOpen(false);
@@ -671,10 +671,12 @@ function DashboardShell() {
                   aria-controls={`navigation-group-${group.id}`}
                   aria-expanded={expandedNavigationGroups[group.id]}
                   className={`sidebar-group-heading sidebar-group-toggle ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''}`}
+                  data-group={group.id}
                   onClick={() => setExpandedNavigationGroups((current) => ({ ...current, [group.id]: !current[group.id] }))}
                   title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
+                  <span className="sidebar-group-dot" aria-hidden="true" />
                   <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{group.label}</span>
                   <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />

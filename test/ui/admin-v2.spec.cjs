@@ -2567,22 +2567,22 @@ test('workspace URLs support direct entry, browser history, and reload', async (
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
   await page.goto('/admin/#/members');
   await expect(page).toHaveURL(/\/admin\/#\/members$/);
-  await expect(page.locator('header').getByText('الأعضاء').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'العملاء المحتملون', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
-  await expect(page.locator('header').getByText('العملاء المحتملون').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'العملاء المحتملون', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await page.goBack();
   await expect(page).toHaveURL(/\/admin\/#\/members$/);
-  await expect(page.locator('header').getByText('الأعضاء').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء', exact: true })).toHaveAttribute('aria-current', 'page');
 
   await page.goForward();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
   await page.reload();
   await expect(page).toHaveURL(/\/admin\/#\/leads$/);
-  await expect(page.locator('header').getByText('العملاء المحتملون').first()).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'العملاء المحتملون', exact: true })).toHaveAttribute('aria-current', 'page');
 });
 
 test('direct workspace URLs fall back to overview when the user lacks permission', async ({ page }) => {
@@ -2602,12 +2602,12 @@ test('direct workspace URLs fall back to overview when the user lacks permission
   await page.goto('/admin/#/system/administration');
 
   await expect(page).toHaveURL(/\/admin\/#\/$/);
-  await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'نظرة عامة' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toHaveCount(0);
 
   await page.goto('/admin/#/unknown-workspace');
   await expect(page).toHaveURL(/\/admin\/#\/$/);
-  await expect(page.locator('header').getByText('لوحة التحكم')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'نظرة عامة' })).toHaveAttribute('aria-current', 'page');
 });
 
 
@@ -3016,29 +3016,28 @@ test('calm functional colours give every section its own colour within its group
   const sidebar = page.locator('aside');
   const iconColour = (name) => sidebar.getByRole('button', { name, exact: true }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color);
   const sectionNames = ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'استيراد الأعضاء', 'المنتجات', 'الفئات', 'الفواتير', 'التقارير', 'سجل التدقيق'];
-  const clubDot = sidebar.locator('[data-group="club"] .sidebar-group-dot');
+  const groupDots = sidebar.locator('.sidebar-group-dot');
 
-  // The default style keeps the dots hidden.
-  await expect(clubDot).toBeHidden();
+  // Group names carry no coloured dot in any style.
+  await expect(groupDots).toHaveCount(0);
 
   await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
   await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الألوان الوظيفية الهادئة' }).click();
   await expect(page.locator('[data-accent-mode="functional"]')).toHaveCount(1);
-  await expect(clubDot).toBeVisible();
+  await expect(groupDots).toHaveCount(0);
 
   // On the dark sidebar every section icon has its own colour.
   const darkColours = [];
   for (const name of sectionNames) darkColours.push(await iconColour(name));
   expect(new Set(darkColours).size).toBe(sectionNames.length);
 
-  // On the light sidebar the colours are the palette values themselves; the club dot uses the members teal.
+  // On the light sidebar the colours are the palette values themselves; every section keeps its own colour.
   // Choosing a colour style closes the appearance menu, so open it again.
   const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
   if (!(await sidebarColours.isVisible())) await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
   await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
   await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
   await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
-  await expect.poll(() => clubDot.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor)).toBe('rgb(35, 148, 139)');
   const lightColours = [];
   for (const name of sectionNames) lightColours.push(await iconColour(name));
   expect(new Set(lightColours).size).toBe(sectionNames.length);
@@ -3126,5 +3125,43 @@ test.describe('narrow sidebar on a touch screen', () => {
     await page.getByRole('main').tap({ position: { x: 20, y: 20 } });
     await expect.poll(width).toBe(80);
   });
+});
+
+
+test('top bar shows the staff member, and the staff menu holds the staff file, switch account and sign out', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockApi(page, {
+    id: 'owner-staff-menu',
+    fullName: 'سميرة محمد',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  const header = page.locator('header');
+  const trigger = header.getByRole('button', { name: 'قائمة الموظف: سميرة محمد' });
+  await expect(trigger).toBeVisible();
+  await expect(trigger).toContainText('سميرة محمد');
+  await expect(trigger).toContainText('المالك');
+  // The old page title, the React label and the sign-out button are gone from the bar.
+  await expect(header.getByText('واجهة React الجديدة')).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'تسجيل الخروج' })).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'فتح القائمة' })).toBeHidden();
+
+  await trigger.click();
+  const menu = page.getByRole('menu', { name: 'قائمة الموظف' });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByText('ملف الموظف')).toBeVisible();
+  await expect(menu.locator('[data-detail="job"]')).toContainText('المالك');
+  await expect(menu.locator('[data-detail="phone"]')).toContainText('+249900000000');
+  await expect(menu.getByRole('menuitem', { name: /تبديل الحساب/ })).toBeVisible();
+
+  // Escape closes it; signing out from it returns to the sign-in screen.
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'تسجيل الخروج' }).click();
+  await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
 });
 

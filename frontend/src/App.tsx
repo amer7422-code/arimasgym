@@ -25,9 +25,8 @@ import {
   Globe2,
   LayoutDashboard,
   LoaderCircle,
+  LayoutGrid,
   LockKeyhole,
-  LogOut,
-  Menu,
   ShieldCheck,
   Settings,
   ScrollText,
@@ -63,6 +62,7 @@ const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMess
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
+import StaffMenu from './shared/StaffMenu';
 import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
 import {
   persistSidebarSide,
@@ -713,7 +713,6 @@ function DashboardShell() {
                   title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
-                  <span className="sidebar-group-dot" aria-hidden="true" />
                   <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{group.label}</span>
                   <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
@@ -750,13 +749,7 @@ function DashboardShell() {
 
       <div className={`min-h-screen ${sidebarSide === 'end' ? 'lg:pe-20' : 'lg:ps-20'}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button lg:hidden" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" /></button>
-            <div className="min-w-0">
-              <p className="workspace-title truncate text-sm font-extrabold">{showingMembers ? (isArabic ? 'الأعضاء' : 'Members') : showingSubscriptions ? (isArabic ? 'سجل الاشتراكات' : 'Subscription register') : showingPlans ? (isArabic ? 'الباقات' : 'Packages') : showingLeads ? (isArabic ? 'العملاء المحتملون' : 'Leads') : showingCash ? (isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments') : showingInvoices ? (isArabic ? 'الفواتير' : 'Invoices') : showingAudit ? (isArabic ? 'سجل التدقيق' : 'Audit log') : showingReports ? (isArabic ? 'التقارير' : 'Reports') : showingImport ? (isArabic ? 'استيراد الأعضاء' : 'Import members') : showingPolicies ? (isArabic ? 'سياسات العضوية' : 'Membership policies') : showingRoles ? (isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions') : showingProducts ? (isArabic ? 'المنتجات' : 'Products') : showingCategories ? (isArabic ? 'الفئات' : 'Categories') : showingPos ? (isArabic ? 'نقطة البيع' : 'Point of sale') : showingOrders ? (isArabic ? 'الطلبات' : 'Orders') : showingAdministration ? (isArabic ? 'الإدارة والإعدادات' : 'Administration') : (isArabic ? 'لوحة التحكم' : 'Dashboard')}</p>
-              <p className="mt-0.5 truncate text-xs text-slate-500">{isArabic ? 'واجهة React الجديدة' : 'New React interface'}</p>
-            </div>
-          </div>
+          {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {auth.isOwner && (
               <label className="flex items-center gap-1 text-xs text-slate-500">
@@ -778,7 +771,8 @@ function DashboardShell() {
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
-            <button className="icon-button" onClick={auth.logout} title={isArabic ? 'تسجيل الخروج' : 'Log out'} type="button"><LogOut className="h-5 w-5" /><span className="sr-only">{isArabic ? 'تسجيل الخروج' : 'Log out'}</span></button>
+            {/* Phones have no sidebar on screen; this opens it. Sign out is in the staff menu. */}
+            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </header>
 

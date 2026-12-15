@@ -2,7 +2,7 @@ import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { todayIn } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
-import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
+import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
 // SEC-RBAC-01 PR 1: role settings change access through the real guard; the owner stays protected;
 // the kiosk stays on its allow-list; custom roles grant only what they hold.
@@ -20,6 +20,10 @@ describe('roles and permissions (e2e)', () => {
     patch: (url: string, body: object = {}) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
     del: (url: string) => http().delete(url).set('Authorization', `Bearer ${token}`),
   });
+  const login = async (phone: string): Promise<string> => {
+    const res = await http().post('/auth/staff/login').set('X-Forwarded-For', '10.9.0.4').send({ login: phone, password: PASSWORD }).expect(200);
+    return res.body.accessToken as string;
+  };
   const report = (token: string, branchId: string) => auth(token).get(`/reports/summary?from=${today}&to=${today}&branchId=${branchId}`);
 
   beforeAll(async () => {
@@ -112,6 +116,8 @@ describe('roles and permissions (e2e)', () => {
     await auth(tok.owner).put(`/staff/${ids.trainer}/assignments`, {
       assignments: [{ role: 'TRAINER', branchId: ids.b1, customRoleId: ids.custom }],
     }).expect(200);
+    // Changing a user's assignments ends their sessions, so the trainer signs in again.
+    tok.trainer = await login('+249900000204');
     // Nothing granted yet: not even the TRAINER default.
     await auth(tok.trainer).get('/members').expect(403);
 

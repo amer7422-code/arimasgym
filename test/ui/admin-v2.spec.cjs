@@ -2295,6 +2295,59 @@ test('desktop navigation groups expand and collapse while tablet drawer opens an
   await expect(sidebar).not.toBeInViewport();
 });
 
+test('sidebar colour and side can be changed and the current page uses the ARIMAS GYM navy and white', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-sidebar-appearance',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const currentPage = sidebar.getByRole('button', { name: 'نظرة عامة' });
+  const background = (locator) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  // Default: dark sidebar on the reading-start side (right in Arabic); current page white with navy text.
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'dark');
+  await expect(sidebar).toHaveAttribute('data-sidebar-side', 'start');
+  await expect(currentPage).toHaveAttribute('aria-current', 'page');
+  await expect.poll(() => background(currentPage)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => currentPage.evaluate((element) => getComputedStyle(element).color)).toBe('rgb(15, 23, 42)');
+  const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth);
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth);
+
+  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  const colours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
+  const sides = page.getByRole('group', { name: 'موضع القائمة الجانبية' });
+
+  await colours.getByRole('button', { name: 'كحلي ARIMAS' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'navy');
+  await expect.poll(() => background(sidebar)).toBe('rgb(15, 23, 42)');
+
+  // Light sidebar: the current page flips to navy with white text, still the brand pair.
+  await colours.getByRole('button', { name: 'فاتح' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'light');
+  await expect(colours.getByRole('button', { name: 'فاتح' })).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => background(sidebar)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => background(currentPage)).toBe('rgb(15, 23, 42)');
+
+  // Move the sidebar to the other side; the page content moves its margin with it.
+  await sides.getByRole('button', { name: 'على اليسار' }).click();
+  await expect(sidebar).toHaveAttribute('data-sidebar-side', 'end');
+  await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().left))).toBe(0);
+
+  // The choices are kept for this user on this device.
+  const stored = await page.evaluate(() => [
+    localStorage.getItem('arimas.sidebar-theme:owner-sidebar-appearance'),
+    localStorage.getItem('arimas.sidebar-side:owner-sidebar-appearance'),
+  ]);
+  expect(stored).toEqual(['light', 'end']);
+});
+
 
 test('administration workspace keeps a stable sidebar and supports a persistent pin preference', async ({ page }) => {
   await page.setViewportSize({ width: 1920, height: 1080 });

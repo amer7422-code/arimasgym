@@ -91,3 +91,14 @@ members: `identity_type`, `identity_number` (unique per type, partial index), `g
 New tables `subscription_settings` (one row) and `member_enrollment_drafts`. Three `permission_catalog` rows.
 Rollback steps are in the migration header. Personal data added: identity number and guardian contact on the
 member; draft data (expires after 30 days).
+
+## 6. Review fixes (Dec 16)
+
+| Finding | Fix |
+|---|---|
+| An empty birth date skipped the guardian rule | With "guardian for minors" on, a member with neither a birth date nor a guardian is refused (`GUARDIAN_BIRTH_DATE_REQUIRED`, not overridable) |
+| Identity numbers were visible to every `member.read` holder | New permission `member.identity.read` (branch level, owner only by default). Without it the member profile returns `identityNumber: null`, and `identityOnFile` says whether one is stored. Staff can still enter a number. Guardian name and phone stay with `member.read`, like the emergency contact, because reception calls the guardian |
+| A renewal retried after a page reload could sell twice | The sale's Idempotency-Key and body are kept in the browser (`frontend/src/shared/pendingRequest.ts`, 24 hours) until the server answers; after a reload the form comes back with the same choices and the retry returns the first sale. Changing the choices is blocked until the staff member checks and discards the earlier attempt |
+| Expired drafts stayed until someone saved a new one | An hourly sweep in the web service deletes them |
+| Drafts were visible to every staff member of the branch | A draft is listed, opened, changed and deleted only by the staff member who saved it |
+| A registration retried after a reload answered "member exists" | The wizard keeps its pending save the same way and offers to restore it; saving again returns the member already created |

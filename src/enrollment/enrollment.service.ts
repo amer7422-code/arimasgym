@@ -1,4 +1,7 @@
-import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException,
+  type OnApplicationBootstrap, type OnModuleDestroy,
+} from '@nestjs/common';
 import { Prisma, type SubscriptionSettings } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, assertOrganizationLevel, hasPermission, type StaffContext } from '../auth/staff-scope';
@@ -10,6 +13,8 @@ import { MembersService } from '../members/members.service';
 import { discountFloor, fmtPercent, quotePrice, staffAtBranch } from '../subscriptions/sale-rules';
 import { listPriceAt, SubscriptionsService } from '../subscriptions/subscriptions.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { APP_ENV } from '../config/env.module';
+import type { AppEnv } from '../config/env';
 import { checkEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
 import type {
   CreateEnrollmentDto,
@@ -62,8 +67,14 @@ function quoteOrThrow(listPrice: Prisma.Decimal, discount: { percent?: string; a
 // member (member.created), SubscriptionsService.sell for the sale, its invoice and ledger entry
 // (membership.subscription.sold) and FinanceService.collect for each payment (finance.payment.collected),
 // all in one transaction, so WhatsApp, the member code and reports see the same events as before.
+// Expired drafts are deleted on this schedule, so their personal data does not stay after 30 days.
+const DRAFT_SWEEP_MS = 60 * 60 * 1000;
+
 @Injectable()
-export class EnrollmentService {
+export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(EnrollmentService.name);
+  private sweepTimer: NodeJS.Timeout | null = null;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
@@ -71,7 +82,27 @@ export class EnrollmentService {
     private readonly subscriptions: SubscriptionsService,
     private readonly finance: FinanceService,
     private readonly ledger: LedgerService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.env.databaseConfigured) return;
+    const sweep = () => this.purgeExpiredDrafts().catch((error: Error) => this.logger.warn(`draft sweep failed: ${error.message}`));
+    void sweep();
+    this.sweepTimer = setInterval(sweep, DRAFT_SWEEP_MS);
+    this.sweepTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+  }
+
+  // Returns how many expired drafts were deleted.
+  async purgeExpiredDrafts(now: Date = new Date()): Promise<number> {
+    const { count } = await this.prisma.memberEnrollmentDraft.deleteMany({ where: { expiresAt: { lte: now } } });
+    return count;
+  }
 
   // ---------- settings ----------
 
@@ -346,7 +377,7 @@ export class EnrollmentService {
         }
       }
 
-      if (dto.draftId) await tx.memberEnrollmentDraft.deleteMany({ where: { id: dto.draftId, branchId: dto.branchId } });
+      if (dto.draftId) await tx.memberEnrollmentDraft.deleteMany({ where: { id: dto.draftId, branchId: dto.branchId, createdById: staff.userId } });
       await this.audit.record({
         action: 'MEMBER_ENROLLED',
         entity: 'member',
@@ -394,7 +425,8 @@ export class EnrollmentService {
   async listDrafts(staff: StaffContext, branchId: string): Promise<EnrollmentDraftSummary[]> {
     assertBranch(staff, branchId);
     const rows = await this.prisma.memberEnrollmentDraft.findMany({
-      where: { branchId, expiresAt: { gt: new Date() } },
+      // A draft holds personal data typed by one staff member, so only that person sees it.
+      where: { branchId, createdById: staff.userId, expiresAt: { gt: new Date() } },
       select: { id: true, title: true, updatedAt: true, expiresAt: true, createdBy: { select: { id: true, fullName: true, phone: true } } },
       orderBy: { updatedAt: 'desc' },
       take: 50,
@@ -410,7 +442,7 @@ export class EnrollmentService {
 
   private async loadDraft(staff: StaffContext, id: string) {
     const draft = await this.prisma.memberEnrollmentDraft.findUnique({ where: { id } });
-    if (!draft || draft.expiresAt <= new Date()) throw new NotFoundException('Draft not found');
+    if (!draft || draft.expiresAt <= new Date() || draft.createdById !== staff.userId) throw new NotFoundException('Draft not found');
     assertBranch(staff, draft.branchId);
     return draft;
   }
@@ -424,8 +456,6 @@ export class EnrollmentService {
     assertBranch(staff, dto.branchId);
     this.draftSize(dto.data);
     const now = new Date();
-    // Expired drafts hold personal data nobody will use; remove them whenever a new one is saved.
-    await this.prisma.memberEnrollmentDraft.deleteMany({ where: { expiresAt: { lte: now } } });
     const d = await this.prisma.memberEnrollmentDraft.create({
       data: {
         branchId: dto.branchId,

@@ -20,6 +20,7 @@ export const PERMISSIONS = [
   // MEM-ADD-001. OWNER only by default.
   'discount.unlimited',
   'member.identity.override',
+  'member.identity.read',
   'subscription.settings.manage',
   'payment.collect',
   'payment.refund',
@@ -84,6 +85,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'discount.apply': 'BRANCH',
   'discount.unlimited': 'BRANCH',
   'member.identity.override': 'BRANCH',
+  'member.identity.read': 'BRANCH',
   'subscription.settings.manage': 'ORG',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',

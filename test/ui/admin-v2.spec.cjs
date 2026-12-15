@@ -3032,7 +3032,10 @@ test('calm functional colours give every section its own colour within its group
   expect(new Set(darkColours).size).toBe(sectionNames.length);
 
   // On the light sidebar the colours are the palette values themselves; the club dot uses the members teal.
-  await page.getByRole('group', { name: 'لون القائمة الجانبية' }).getByRole('button', { name: 'فاتح' }).click();
+  // Choosing a colour style closes the appearance menu, so open it again.
+  const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
+  if (!(await sidebarColours.isVisible())) await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
   await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
   await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
   await expect.poll(() => clubDot.evaluate((element) => globalThis.getComputedStyle(element).backgroundColor)).toBe('rgb(35, 148, 139)');

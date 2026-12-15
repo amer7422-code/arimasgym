@@ -314,4 +314,24 @@ describe('whatsapp automations on events (e2e)', () => {
     await drain();
     expect((await prisma.whatsappMessage.findFirstOrThrow({ where: { toPhone: '+249912300002' } })).memberCode).toBeNull();
   });
+
+  it('reaches every target of a scheduled message, past the first 500 (WA-009)', async () => {
+    const count = 510;
+    await prisma.member.createMany({
+      data: Array.from({ length: count }, (_, i) => ({
+        homeBranchId: branchId,
+        fullName: `عضو ${i}`,
+        phone: `+2499125${String(i).padStart(5, '0')}`,
+        birthDate: new Date('1990-09-21T00:00:00.000Z'),
+      })),
+    });
+    // "Today" is 2027-09-21 in Khartoum; only the birthday automation has targets then.
+    expect(await automations.runScheduled(new Date('2027-09-21T09:00:00.000Z'))).toBe(count);
+    const birthdays = await prisma.whatsappMessage.count({
+      where: { automationTrigger: 'MEMBER_BIRTHDAY', automationKey: { endsWith: ':2027' }, toPhone: { startsWith: '+2499125' } },
+    });
+    expect(birthdays).toBe(count);
+    // A second pass adds nothing.
+    expect(await automations.runScheduled(new Date('2027-09-21T09:20:00.000Z'))).toBe(0);
+  }, 120_000);
 });

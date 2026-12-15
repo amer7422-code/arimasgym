@@ -26,6 +26,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappLease } from './lease';
 import { memberCodePng } from './member-code';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { NotConnectedError, type WhatsappChannelProvider } from './providers/provider';
@@ -45,6 +46,12 @@ const CLAIM_MS = 120_000;
 
 const CANCELLABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.QUEUED, WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
 const RELEASABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
+// WA-009: a message interrupted mid-send may already have arrived, so release never sends it again.
+const NEVER_RELEASED = 'INTERRUPTED';
+const RELEASABLE_WHERE: Prisma.WhatsappMessageWhereInput = {
+  status: { in: RELEASABLE },
+  OR: [{ reason: null }, { reason: { not: NEVER_RELEASED } }],
+};
 
 type MessageWithAccount = WhatsappMessage & { account: { label: string } | null };
 
@@ -98,6 +105,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly consent: WhatsappConsentService,
+    private readonly lease: WhatsappLease,
     webQr: WebQrProvider,
     metaCloud: MetaCloudProvider,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -243,7 +251,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
   async release(staff: StaffContext, dto: ReleaseWhatsappMessagesDto): Promise<WhatsappReleaseResponse> {
     const account = await this.autoSendAccount();
     const place = placement(account);
-    const where: Prisma.WhatsappMessageWhereInput = { status: { in: RELEASABLE }, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
+    const where: Prisma.WhatsappMessageWhereInput = { ...RELEASABLE_WHERE, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.whatsappMessage.updateMany({
         where,
@@ -295,6 +303,8 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       let sent = 0;
       for (const account of accounts) {
         if (!this.providers[account.provider].isRunning(account.id)) continue;
+        // WA-009: a connection open here is not enough; this instance must still hold the number's lease.
+        if (!this.lease.heldOn(account)) continue;
         if (account.nextSendAt && account.nextSendAt > now) continue;
         const sentToday = await this.prisma.whatsappMessage.count({
           where: { accountId: account.id, status: WhatsappMessageStatus.SENT, sentAt: { gte: dayStart } },
@@ -359,6 +369,12 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
         where: { id: messageId },
         data: { ...released, status: WhatsappMessageStatus.CANCELLED, reason: consent.consentId ? 'CONSENT_WITHDRAWN' : 'NO_CONSENT' },
       });
+      return false;
+    }
+    // WA-009: check the lease once more right before sending; another instance may have taken the number since
+    // the pass started. The message goes back to the queue untouched.
+    if (account.provider === WhatsappProvider.WEB_QR && !(await this.lease.holds(account.id))) {
+      await this.prisma.whatsappMessage.update({ where: { id: messageId }, data: { ...released, status: WhatsappMessageStatus.QUEUED } });
       return false;
     }
     const nextSendAt = new Date(now.getTime() + randomGapMs(rules));

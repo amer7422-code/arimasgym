@@ -18,7 +18,6 @@ import {
   WhatsappProvider,
   type WhatsappAccount,
 } from '@prisma/client';
-import { randomUUID } from 'node:crypto';
 import QRCode from 'qrcode';
 import { AuditService } from '../audit/audit.service';
 import type { StaffContext } from '../auth/staff-scope';
@@ -26,6 +25,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappLease } from './lease';
 import { sendRules } from './messages.service';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { clearStoredSession } from './providers/prisma-auth-state';
@@ -73,7 +73,7 @@ function isUniqueViolation(error: unknown): boolean {
 @Injectable()
 export class WhatsappAccountsService implements OnModuleInit, OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger('WhatsappAccounts');
-  private readonly instanceId = randomUUID();
+  private readonly instanceId: string;
   private readonly providers: Record<WhatsappProvider, WhatsappChannelProvider>;
   private heartbeat: NodeJS.Timeout | null = null;
 
@@ -81,10 +81,12 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly consent: WhatsappConsentService,
+    private readonly lease: WhatsappLease,
     webQr: WebQrProvider,
     metaCloud: MetaCloudProvider,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {
+    this.instanceId = lease.instanceId;
     this.providers = { [WhatsappProvider.WEB_QR]: webQr, [WhatsappProvider.META_CLOUD_API]: metaCloud };
   }
 
@@ -274,7 +276,7 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
   async sendTest(staff: StaffContext, id: string, dto: SendWhatsappTestMessageDto): Promise<WhatsappTestMessageResponse> {
     const account = await this.liveAccount(this.prisma, id);
     const provider = this.providers[account.provider];
-    if (account.status !== WhatsappAccountStatus.CONNECTED || !provider.isRunning(id)) {
+    if (account.status !== WhatsappAccountStatus.CONNECTED || !provider.isRunning(id) || !this.lease.heldOn(account)) {
       throw new ConflictException({ message: 'This number is not connected on this server', error: 'NOT_CONNECTED' });
     }
     const to = await this.consent.normalize(dto.to);
@@ -334,7 +336,20 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
       data.leaseOwner = null;
       data.leaseExpiresAt = null;
     }
-    await this.prisma.whatsappAccount.updateMany({ where: { id: change.accountId, archivedAt: null }, data });
+    // WA-009: a linked-device callback counts only from the instance that holds the number's lease; a late one
+    // from an instance that lost the number changes nothing (its own lease tick stops that connection).
+    const updated = await this.prisma.whatsappAccount.updateMany({
+      where: {
+        id: change.accountId,
+        archivedAt: null,
+        OR: [{ provider: { not: WhatsappProvider.WEB_QR } }, { leaseOwner: this.instanceId }],
+      },
+      data,
+    });
+    if (updated.count === 0) {
+      this.logger.warn(`status ${change.status} for ${change.accountId} ignored: this instance does not hold the number`);
+      return;
+    }
     if (change.status === WhatsappAccountStatus.LOGGED_OUT) {
       await this.audit.record({ action: 'WHATSAPP_ACCOUNT_LOGGED_OUT', entity: 'whatsapp_account', entityId: change.accountId, branchId: null, data: { reason: change.reason ?? null } });
     }

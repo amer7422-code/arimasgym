@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappLease } from '../src/whatsapp/lease';
 import { WhatsappMessagesService } from '../src/whatsapp/messages.service';
 import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvider } from '../src/whatsapp/providers/provider';
 import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
@@ -206,6 +207,9 @@ describe('whatsapp send queue (e2e)', () => {
     });
     expect(await queue.runOnce(at(50))).toBe(0);
     expect(await message(interrupted.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', claimedBy: null });
+    // WA-009: release never sends an interrupted message again, even when staff pick it.
+    expect((await owner.post('/whatsapp/messages/release', { ids: [interrupted.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    expect(await message(interrupted.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', attempts: 0 });
 
     // Quiet hours hold the retry; outside them it goes.
     const hour = localHour(at(120), 'Africa/Khartoum');
@@ -216,5 +220,38 @@ describe('whatsapp send queue (e2e)', () => {
     expect(await queue.runOnce(at(120))).toBe(1);
     expect(await message(third)).toMatchObject({ status: 'SENT', attempts: 2, reason: null });
     expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000002', text: 'third' });
+  });
+
+  it('sends only while this server holds the number, and ignores status from a server that lost it (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    expect(account.status).toBe('CONNECTED');
+    await grant('+249912000009');
+    const queued = await owner.post('/whatsapp/messages', { to: '+249912000009', kind: 'SERVICE', text: 'fenced' }).expect(201);
+    expect(queued.body.status).toBe('QUEUED');
+
+    // Another server instance took the number; this one still has its old connection open.
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: 'other-instance', leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null },
+    });
+    const sentBefore = fake.sent.length;
+    expect(await queue.runOnce(at(300))).toBe(0);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'QUEUED', claimedBy: null });
+    expect(fake.sent).toHaveLength(sentBefore);
+    await owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000009', text: 'x' }).expect(409);
+    // A late status from the old connection changes nothing.
+    await fake.handlers?.onStatus({ accountId, status: 'DISCONNECTED', reason: 'LATE_CALLBACK' });
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).status).toBe('CONNECTED');
+
+    // Back with this instance, it sends.
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: app.get(WhatsappLease).instanceId, leaseExpiresAt: new Date(Date.now() + 90_000) },
+    });
+    await fake.start(accountId, { method: 'QR' });
+    expect(await queue.runOnce(at(310))).toBe(1);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'SENT' });
+    expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000009', text: 'fenced' });
   });
 });

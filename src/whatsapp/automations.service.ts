@@ -58,7 +58,15 @@ const SCHEDULE_EVERY_MS = 10 * 60_000;
 const BATCH_SIZE = 10;
 const LEASE_SECONDS = 60;
 const CONCURRENCY = 2;
-const SCHEDULE_LIMIT = 500;
+// WA-009: scheduled targets are read in pages of this size until none are left, so a big club gets every
+// message (earlier passes stopped at the first 500). The automation key keeps a repeated pass from adding twice.
+const SCHEDULE_PAGE = 500;
+
+function chunks<T>(items: T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
 const GYM_NAME = 'ARIMAS GYM';
 
 type TriggerDefinition =
@@ -363,13 +371,22 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
         return this.inactiveMembers(today, timing);
       case WhatsappAutomationTrigger.MEMBER_BIRTHDAY: {
         const [, month, day] = today.split('-').map(Number);
-        const rows = await this.prisma.$queryRaw<{ id: string }[]>`
-          SELECT id FROM members
-          WHERE status = 'ACTIVE' AND birth_date IS NOT NULL
-            AND EXTRACT(MONTH FROM birth_date) = ${month} AND EXTRACT(DAY FROM birth_date) = ${day}
-          ORDER BY member_no
-          LIMIT ${SCHEDULE_LIMIT}`;
-        return rows.map((row) => ({ key: `${trigger}:${row.id}:${today.slice(0, 4)}`, memberId: row.id, subscriptionId: null }));
+        const ids: string[] = [];
+        let after = 0;
+        for (;;) {
+          const page = await this.prisma.$queryRaw<{ id: string; member_no: number }[]>`
+            SELECT id, member_no FROM members
+            WHERE status = 'ACTIVE' AND birth_date IS NOT NULL
+              AND EXTRACT(MONTH FROM birth_date) = ${month} AND EXTRACT(DAY FROM birth_date) = ${day}
+              AND member_no > ${after}
+            ORDER BY member_no
+            LIMIT ${SCHEDULE_PAGE}`;
+          ids.push(...page.map((row) => row.id));
+          const last = page[page.length - 1];
+          if (page.length < SCHEDULE_PAGE || !last) break;
+          after = Number(last.member_no);
+        }
+        return ids.map((id) => ({ key: `${trigger}:${id}:${today.slice(0, 4)}`, memberId: id, subscriptionId: null }));
       }
       default:
         return [];
@@ -379,23 +396,35 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   // Active or frozen subscriptions of active members that end on `endDate`, leaving out members who already
   // hold a later subscription (they renewed). One per member.
   private async endingOn(endDate: string): Promise<{ id: string; memberId: string }[]> {
-    const subs = await this.prisma.subscription.findMany({
-      where: {
-        endDate: toDbDate(endDate),
-        status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.FROZEN] },
-        member: { status: MemberStatus.ACTIVE },
-      },
-      select: { id: true, memberId: true },
-      orderBy: { createdAt: 'asc' },
-      take: SCHEDULE_LIMIT,
-    });
+    const subs: { id: string; memberId: string }[] = [];
+    let cursor: string | null = null;
+    for (;;) {
+      const page: { id: string; memberId: string }[] = await this.prisma.subscription.findMany({
+        where: {
+          endDate: toDbDate(endDate),
+          status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.FROZEN] },
+          member: { status: MemberStatus.ACTIVE },
+        },
+        select: { id: true, memberId: true },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: SCHEDULE_PAGE,
+        ...(cursor ? { skip: 1, cursor: { id: cursor } } : {}),
+      });
+      subs.push(...page);
+      const last = page[page.length - 1];
+      if (page.length < SCHEDULE_PAGE || !last) break;
+      cursor = last.id;
+    }
     if (subs.length === 0) return [];
-    const renewed = await this.prisma.subscription.findMany({
-      where: { memberId: { in: subs.map((sub) => sub.memberId) }, endDate: { gt: toDbDate(endDate) }, status: { not: SubscriptionStatus.CANCELLED } },
-      select: { memberId: true },
-      distinct: ['memberId'],
-    });
-    const renewedIds = new Set(renewed.map((row) => row.memberId));
+    const renewedIds = new Set<string>();
+    for (const memberIds of chunks([...new Set(subs.map((sub) => sub.memberId))], SCHEDULE_PAGE)) {
+      const renewed = await this.prisma.subscription.findMany({
+        where: { memberId: { in: memberIds }, endDate: { gt: toDbDate(endDate) }, status: { not: SubscriptionStatus.CANCELLED } },
+        select: { memberId: true },
+        distinct: ['memberId'],
+      });
+      for (const row of renewed) renewedIds.add(row.memberId);
+    }
     const seen = new Set<string>();
     return subs.filter((sub) => {
       if (renewedIds.has(sub.memberId) || seen.has(sub.memberId)) return false;
@@ -416,27 +445,34 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     });
     const candidates = visitedThatDay.flatMap((row) => (row.memberId ? [row.memberId] : []));
     if (candidates.length === 0) return [];
-    // A later allowed visit means they came back.
-    const returned = await this.prisma.accessDecision.findMany({
-      where: { memberId: { in: candidates }, result: AccessResult.ALLOWED, decidedAt: { gte: to } },
-      select: { memberId: true },
-      distinct: ['memberId'],
-    });
-    const returnedIds = new Set(returned.map((row) => row.memberId));
-    const running = await this.prisma.subscription.findMany({
-      where: {
-        memberId: { in: candidates.filter((id) => !returnedIds.has(id)) },
-        status: SubscriptionStatus.ACTIVE,
-        startDate: { lte: toDbDate(today) },
-        endDate: { gte: toDbDate(today) },
-        member: { status: MemberStatus.ACTIVE },
-      },
-      select: { id: true, memberId: true },
-      orderBy: { endDate: 'desc' },
-    });
+    // A later allowed visit means they came back. Read in chunks so a busy day is covered in full.
+    const running: { id: string; memberId: string }[] = [];
+    for (const group of chunks(candidates, SCHEDULE_PAGE)) {
+      const returned = await this.prisma.accessDecision.findMany({
+        where: { memberId: { in: group }, result: AccessResult.ALLOWED, decidedAt: { gte: to } },
+        select: { memberId: true },
+        distinct: ['memberId'],
+      });
+      const returnedIds = new Set(returned.map((row) => row.memberId));
+      const stillAway = group.filter((id) => !returnedIds.has(id));
+      if (stillAway.length === 0) continue;
+      running.push(
+        ...(await this.prisma.subscription.findMany({
+          where: {
+            memberId: { in: stillAway },
+            status: SubscriptionStatus.ACTIVE,
+            startDate: { lte: toDbDate(today) },
+            endDate: { gte: toDbDate(today) },
+            member: { status: MemberStatus.ACTIVE },
+          },
+          select: { id: true, memberId: true },
+          orderBy: { endDate: 'desc' },
+        })),
+      );
+    }
     const targets = new Map<string, Target>();
     for (const sub of running) {
-      if (targets.has(sub.memberId) || targets.size >= SCHEDULE_LIMIT) continue;
+      if (targets.has(sub.memberId)) continue;
       targets.set(sub.memberId, {
         key: `${WhatsappAutomationTrigger.MEMBER_INACTIVE}:${sub.memberId}:${lastVisitDay}`,
         memberId: sub.memberId,

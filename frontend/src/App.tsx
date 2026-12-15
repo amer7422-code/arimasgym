@@ -22,7 +22,6 @@ import {
   PlugZap,
   Smartphone,
   MessageSquareText,
-  Zap,
   Globe2,
   LayoutDashboard,
   LoaderCircle,
@@ -448,7 +447,6 @@ function DashboardShell() {
         { id: 'whatsappTemplates', label: isArabic ? 'قوالب واتساب' : 'WhatsApp templates', icon: Library, allowed: canOpenWhatsappTemplates },
         { id: 'whatsappAccounts', label: isArabic ? 'حسابات واتساب' : 'WhatsApp numbers', icon: Smartphone, allowed: canOpenWhatsappAccounts },
         { id: 'whatsappMessages', label: isArabic ? 'رسائل واتساب' : 'WhatsApp messages', icon: MessageSquareText, allowed: canOpenWhatsappMessages },
-        { id: 'whatsappAutomations', label: isArabic ? 'رسائل تلقائية' : 'Automatic messages', icon: Zap, allowed: canOpenWhatsappSettings },
         { id: 'whatsappSettings', label: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings', icon: PlugZap, allowed: canOpenWhatsappSettings },
       ],
     },
@@ -779,7 +777,7 @@ function DashboardShell() {
           ) : showingWhatsappTemplates ? (
             <Suspense fallback={null}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappSettings ? (
-            <Suspense fallback={null}><WhatsappSettingsPage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={null}><WhatsappSettingsPage canManageAccounts={canOpenWhatsappAccounts} canManageMessages={canOpenWhatsappMessages} canManageTemplates={canOpenWhatsappTemplates} isArabic={isArabic} /></Suspense>
           ) : showingWhatsappAccounts ? (
             <Suspense fallback={null}><WhatsappAccountsPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappMessages ? (

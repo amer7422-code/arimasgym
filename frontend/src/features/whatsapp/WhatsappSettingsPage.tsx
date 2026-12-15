@@ -1,11 +1,20 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { CircleAlert, CircleCheck, KeyRound, LoaderCircle, PlugZap } from 'lucide-react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import {
+  Ban, CalendarClock, CircleAlert, CircleCheck, KeyRound, Library, LoaderCircle, PlugZap, Plus, Save, Send, SlidersHorizontal,
+  Smartphone, Unlink, Zap,
+} from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { formatDate } from '../../shared/formatters';
-import type { WhatsappSettings } from './whatsappTypes';
+import { WhatsappAutomationsSection } from './WhatsappAutomationsPage';
+import type { WhatsappAccountList, WhatsappSettings } from './whatsappTypes';
 
-type Props = { isArabic: boolean };
+type Props = {
+  isArabic: boolean;
+  canManageAccounts?: boolean;
+  canManageMessages?: boolean;
+  canManageTemplates?: boolean;
+};
 
 type Form = {
   defaultCountryCode: string;
@@ -23,6 +32,24 @@ type Form = {
   inactiveDays: string;
   automationHour: string;
 };
+
+// Common country codes for the clubs this app serves. A saved code that is not listed stays selectable.
+const COUNTRY_CODES: { code: string; ar: string; en: string }[] = [
+  { code: '249', ar: 'السودان', en: 'Sudan' },
+  { code: '20', ar: 'مصر', en: 'Egypt' },
+  { code: '966', ar: 'السعودية', en: 'Saudi Arabia' },
+  { code: '971', ar: 'الإمارات', en: 'United Arab Emirates' },
+  { code: '974', ar: 'قطر', en: 'Qatar' },
+  { code: '965', ar: 'الكويت', en: 'Kuwait' },
+  { code: '968', ar: 'عُمان', en: 'Oman' },
+  { code: '973', ar: 'البحرين', en: 'Bahrain' },
+  { code: '962', ar: 'الأردن', en: 'Jordan' },
+  { code: '218', ar: 'ليبيا', en: 'Libya' },
+  { code: '211', ar: 'جنوب السودان', en: 'South Sudan' },
+  { code: '235', ar: 'تشاد', en: 'Chad' },
+  { code: '291', ar: 'إريتريا', en: 'Eritrea' },
+  { code: '251', ar: 'إثيوبيا', en: 'Ethiopia' },
+];
 
 function messageFor(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -48,13 +75,43 @@ function formFrom(settings: WhatsappSettings): Form {
   };
 }
 
-// WA-001 phase 1: where the official WhatsApp Cloud API connection is described, ready for a provider to be
-// linked later. Only non-secret identifiers are saved here; the access token is set on the server, never typed
-// into this page. Sending stays off in this phase.
-export default function WhatsappSettingsPage({ isArabic }: Props) {
+function autoSendIdOf(accounts: WhatsappAccountList | null): string {
+  return accounts?.items.find((account) => account.isAutoSend)?.id ?? '';
+}
+
+function Card({ icon, title, help, children, testId, wide }: { icon: ReactNode; title: string; help?: string; children: ReactNode; testId?: string; wide?: boolean }) {
+  return (
+    <section className={`space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm ${wide ? 'lg:col-span-2' : ''}`} data-testid={testId}>
+      <div className="flex items-start gap-3">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700">{icon}</span>
+        <div className="min-w-0">
+          <h2 className="text-base font-extrabold text-slate-900">{title}</h2>
+          {help && <p className="mt-1 text-xs text-slate-500">{help}</p>}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function Field({ label, children, wide }: { label: string; children: ReactNode; wide?: boolean }) {
+  return (
+    <label className={`block space-y-2 text-sm font-semibold text-slate-700 ${wide ? 'sm:col-span-2' : ''}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+// WhatsApp club management, set out as cards: a header with shortcuts and number counts, then one card per
+// setting group, then the automatic messages. The official API card keeps only non-secret identifiers; the
+// access token is set on the server, never typed into this page.
+export default function WhatsappSettingsPage({ isArabic, canManageAccounts = false, canManageMessages = false, canManageTemplates = false }: Props) {
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [settings, setSettings] = useState<WhatsappSettings | null>(null);
   const [form, setForm] = useState<Form | null>(null);
+  const [accounts, setAccounts] = useState<WhatsappAccountList | null>(null);
+  const [autoSendId, setAutoSendId] = useState('');
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -63,36 +120,28 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
 
   const t = {
     eyebrow: isArabic ? 'التسويق' : 'Marketing',
-    title: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings',
+    title: isArabic ? 'إدارة واتساب النادي' : 'Club WhatsApp',
     description: isArabic
-      ? 'بيانات الربط مع واجهة واتساب الرسمية (WhatsApp Cloud API) لربطها بمزوّد لاحقاً، ورمز الدولة الافتراضي للأرقام.'
-      : 'Connection details for the official WhatsApp Cloud API, ready to link a provider later, and the default country code.',
-    connection: isArabic ? 'الربط الرسمي عبر واجهة API' : 'Official API connection',
-    provider: isArabic ? 'المزوّد: WhatsApp Cloud API من Meta' : 'Provider: Meta WhatsApp Cloud API',
-    notConfigured: isArabic ? 'غير مكتمل' : 'Not configured',
-    readyNotConnected: isArabic ? 'البيانات مكتملة، والإرسال غير مفعّل بعد' : 'Details complete; sending not enabled yet',
-    sendingOff: isArabic
-      ? 'الإرسال متوقف في هذه المرحلة. سيُفعّل في مرحلة لاحقة بعد اختيار المزوّد وموافقتك.'
-      : 'Sending is off in this phase. It is enabled in a later phase, after a provider is chosen and approved.',
-    token: isArabic ? 'رمز الوصول (Access token)' : 'Access token',
-    tokenSet: isArabic ? 'مضبوط على الخادم' : 'Set on the server',
-    tokenMissing: isArabic ? 'غير مضبوط' : 'Not set',
-    tokenHelp: isArabic
-      ? 'لا يُكتب رمز الوصول هنا ولا يُحفظ في قاعدة البيانات. يضيفه المسؤول في إعدادات الخادم باسم WHATSAPP_CLOUD_ACCESS_TOKEN.'
-      : 'The token is never typed here or stored in the database. An administrator sets WHATSAPP_CLOUD_ACCESS_TOKEN on the server.',
-    phoneNumberId: isArabic ? 'معرّف رقم الهاتف (Phone number ID)' : 'Phone number ID',
-    businessAccountId: isArabic ? 'معرّف حساب واتساب للأعمال (WABA ID)' : 'WhatsApp Business Account ID',
-    displayPhone: isArabic ? 'رقم واتساب الظاهر للعملاء' : 'Displayed WhatsApp number',
-    countryCode: isArabic ? 'رمز الدولة الافتراضي' : 'Default country code',
-    countryHelp: isArabic ? 'أرقام فقط دون علامة +، مثل 249 للسودان.' : 'Digits only without +, e.g. 249 for Sudan.',
-    idsHelp: isArabic ? 'تجدها في لوحة WhatsApp Manager لدى Meta أو لدى المزوّد المعتمد.' : 'Shown in Meta WhatsApp Manager or by your provider.',
-    save: isArabic ? 'حفظ الإعدادات' : 'Save settings',
-    saved: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
-    updated: isArabic ? 'آخر تحديث' : 'Last updated',
-    loading: isArabic ? 'جارٍ تحميل الإعدادات…' : 'Loading settings…',
-    loadFailed: isArabic ? 'تعذر تحميل الإعدادات.' : 'Could not load the settings.',
-    saveFailed: isArabic ? 'تعذر حفظ الإعدادات.' : 'Could not save the settings.',
-    stopKeywords: isArabic ? 'كلمات الإيقاف' : 'Stop words',
+      ? 'أرقام النادي والرسائل التلقائية وقواعد الإرسال في مكان واحد.'
+      : 'The club numbers, automatic messages and sending rules in one place.',
+    numbersChip: (count: number) => (isArabic ? `${count} رقم` : `${count} numbers`),
+    bulk: isArabic ? 'الرسائل الجماعية' : 'Bulk messages',
+    templates: isArabic ? 'القوالب' : 'Templates',
+    addNumber: isArabic ? 'إضافة رقم' : 'Add a number',
+    connected: isArabic ? 'متصل' : 'Connected',
+    disconnected: isArabic ? 'غير متصل' : 'Not connected',
+    total: isArabic ? 'إجمالي الأرقام' : 'Total numbers',
+    sentToday: isArabic ? 'أُرسلت اليوم' : 'Sent today',
+    held: isArabic ? 'رسائل محجوزة' : 'Held messages',
+    autoSend: isArabic ? 'حساب الإرسال التلقائي' : 'Automatic sending number',
+    autoSendHelp: isArabic
+      ? 'الرقم الذي تخرج منه الرسائل التلقائية. إن لم تختر رقماً تبقى الرسائل محجوزة حتى تختاره.'
+      : 'The number automatic messages go out from. With none chosen, messages wait until you choose one.',
+    noAutoSend: isArabic ? 'بدون رقم' : 'No number',
+    noNumbers: isArabic ? 'لا توجد أرقام بعد. أضف رقماً من شاشة الأرقام.' : 'No numbers yet. Add one on the numbers screen.',
+    country: isArabic ? 'رمز الدولة الافتراضي' : 'Default country code',
+    countryHelp: isArabic ? 'يُضاف للأرقام المحلية التي تبدأ بصفر.' : 'Added to local numbers that start with 0.',
+    other: isArabic ? 'رمز آخر' : 'Other code',
     rules: isArabic ? 'قواعد الإرسال' : 'Sending rules',
     rulesHelp: isArabic
       ? 'لا تخرج أي رسالة في ساعات الهدوء، ويفصل بين كل رسالتين من الرقم نفسه وقت عشوائي بين الحدين. هذا يقلل خطر حظر الرقم.'
@@ -104,30 +153,70 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
     maxGap: isArabic ? 'أطول فاصل بين رسالتين (ثوانٍ)' : 'Longest gap between messages (seconds)',
     timing: isArabic ? 'توقيت الرسائل التلقائية' : 'Automatic message timing',
     timingHelp: isArabic
-      ? 'تُجهَّز رسائل التذكير والانتهاء والغياب وأعياد الميلاد مرة كل يوم من هذه الساعة. تشغيل كل رسالة واختيار قالبها من شاشة الرسائل التلقائية.'
-      : 'Reminder, expiry, absence and birthday messages are prepared once a day from this hour. Turn each on and pick its template on the automatic messages screen.',
+      ? 'تُجهَّز رسائل التذكير والانتهاء والغياب وأعياد الميلاد مرة كل يوم من هذه الساعة.'
+      : 'Reminder, expiry, absence and birthday messages are prepared once a day from this hour.',
     expiryDays: isArabic ? 'التذكير قبل انتهاء الاشتراك (أيام)' : 'Reminder before a subscription ends (days)',
     winBackDays: isArabic ? 'رسالة العودة بعد الانتهاء (أيام)' : 'Come-back message after it ends (days)',
     inactiveDays: isArabic ? 'رسالة الغياب بعد آخر زيارة (أيام)' : 'Absence message after the last visit (days)',
     automationHour: isArabic ? 'ساعة الإرسال (0 إلى 23)' : 'Sending hour (0 to 23)',
+    stopKeywords: isArabic ? 'كلمات الإيقاف' : 'Stop words',
     stopHelp: isArabic
-      ? 'إذا أرسل شخص إحدى هذه الكلمات وحدها، تُسحب موافقته على الرسائل الخدمية والتسويقية فوراً. افصل بينها بفاصلة.'
-      : 'When someone sends one of these words on its own, their service and marketing consent is withdrawn at once. Separate them with commas.',
+      ? 'إذا أرسل شخص إحدى هذه الكلمات وحدها، تتوقف رسائله الخدمية والتسويقية فوراً. افصل بينها بفاصلة.'
+      : 'When someone sends one of these words on its own, their service and marketing messages stop at once. Separate them with commas.',
+    connection: isArabic ? 'الربط الرسمي عبر واجهة API' : 'Official API connection',
+    provider: isArabic ? 'المزوّد: WhatsApp Cloud API من Meta، جاهز للربط لاحقاً.' : 'Provider: Meta WhatsApp Cloud API, ready to link later.',
+    notConfigured: isArabic ? 'غير مكتمل' : 'Not configured',
+    readyNotConnected: isArabic ? 'البيانات مكتملة، والإرسال غير مفعّل بعد' : 'Details complete; sending not enabled yet',
+    token: isArabic ? 'رمز الوصول (Access token)' : 'Access token',
+    tokenSet: isArabic ? 'مضبوط على الخادم' : 'Set on the server',
+    tokenMissing: isArabic ? 'غير مضبوط' : 'Not set',
+    tokenHelp: isArabic
+      ? 'لا يُكتب رمز الوصول هنا ولا يُحفظ في قاعدة البيانات. يضيفه المسؤول في إعدادات الخادم باسم WHATSAPP_CLOUD_ACCESS_TOKEN.'
+      : 'The token is never typed here or stored in the database. An administrator sets WHATSAPP_CLOUD_ACCESS_TOKEN on the server.',
+    phoneNumberId: isArabic ? 'معرّف رقم الهاتف (Phone number ID)' : 'Phone number ID',
+    businessAccountId: isArabic ? 'معرّف حساب واتساب للأعمال (WABA ID)' : 'WhatsApp Business Account ID',
+    displayPhone: isArabic ? 'رقم واتساب الظاهر للعملاء' : 'Displayed WhatsApp number',
+    idsHelp: isArabic ? 'تجدها في لوحة WhatsApp Manager لدى Meta أو لدى المزوّد المعتمد.' : 'Shown in Meta WhatsApp Manager or by your provider.',
+    save: isArabic ? 'حفظ الإعدادات' : 'Save settings',
+    saved: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
+    updated: isArabic ? 'آخر تحديث' : 'Last updated',
+    loading: isArabic ? 'جارٍ تحميل الإعدادات…' : 'Loading settings…',
+    loadFailed: isArabic ? 'تعذر تحميل الإعدادات.' : 'Could not load the settings.',
+    saveFailed: isArabic ? 'تعذر حفظ الإعدادات.' : 'Could not save the settings.',
   };
 
   useEffect(() => {
     let active = true;
-    apiRequest<WhatsappSettings>('/whatsapp/settings')
-      .then((result) => {
+    const accountsRequest = canManageAccounts
+      ? apiRequest<WhatsappAccountList>('/whatsapp/accounts').catch(() => null)
+      : Promise.resolve(null);
+    Promise.all([apiRequest<WhatsappSettings>('/whatsapp/settings'), accountsRequest])
+      .then(([result, accountList]) => {
         if (!active) return;
         setSettings(result);
         setForm(formFrom(result));
+        setAccounts(accountList);
+        setAutoSendId(autoSendIdOf(accountList));
       })
       .catch((error: unknown) => { if (active) setLoadError(messageFor(error, t.loadFailed)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
     // Loaded once when the page opens.
   }, []);
+
+  // Only one number may send automatically, so the current one is released before another is chosen.
+  async function saveAutoSend() {
+    const current = autoSendIdOf(accounts);
+    if (!accounts || current === autoSendId) return;
+    try {
+      if (current) await apiRequest(`/whatsapp/accounts/${current}`, { method: 'PATCH', body: { isAutoSend: false } });
+      if (autoSendId) await apiRequest(`/whatsapp/accounts/${autoSendId}`, { method: 'PATCH', body: { isAutoSend: true } });
+    } finally {
+      const refreshed = await apiRequest<WhatsappAccountList>('/whatsapp/accounts').catch(() => accounts);
+      setAccounts(refreshed);
+      setAutoSendId(autoSendIdOf(refreshed));
+    }
+  }
 
   async function save(event: FormEvent) {
     event.preventDefault();
@@ -158,6 +247,7 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
       });
       setSettings(result);
       setForm(formFrom(result));
+      await saveAutoSend();
       setNotice(t.saved);
     } catch (error) {
       setSaveError(messageFor(error, t.saveFailed));
@@ -170,122 +260,158 @@ export default function WhatsappSettingsPage({ isArabic }: Props) {
   if (loadError || !settings || !form) return <InlineAlert message={loadError ?? t.loadFailed} />;
 
   const complete = settings.status === 'CONFIGURED_NOT_CONNECTED';
+  const summary = accounts?.summary;
+  const countryListed = COUNTRY_CODES.some((country) => country.code === form.defaultCountryCode);
+  const shortcut = 'inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-3 py-2 text-sm font-bold text-white hover:bg-white/20';
+  const stats = summary ? [
+    { label: t.connected, value: summary.connected, tone: 'text-emerald-700', icon: <CircleCheck aria-hidden="true" className="h-5 w-5" /> },
+    { label: t.disconnected, value: summary.disconnected + summary.notLinked, tone: 'text-rose-700', icon: <Unlink aria-hidden="true" className="h-5 w-5" /> },
+    { label: t.total, value: summary.total, tone: 'text-slate-900', icon: <Smartphone aria-hidden="true" className="h-5 w-5" /> },
+    { label: t.sentToday, value: summary.sentToday, tone: 'text-slate-900', icon: <Send aria-hidden="true" className="h-5 w-5" /> },
+    { label: t.held, value: summary.heldMessages, tone: summary.heldMessages > 0 ? 'text-amber-700' : 'text-slate-900', icon: <CircleAlert aria-hidden="true" className="h-5 w-5" /> },
+  ] : [];
 
   return (
     <div className="space-y-6">
       <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm md:col-span-2">
-          <div className="flex items-start gap-3">
-            <PlugZap aria-hidden="true" className="mt-0.5 h-5 w-5 text-emerald-700" />
-            <div className="min-w-0">
-              <h2 className="text-lg font-extrabold text-slate-900">{t.connection}</h2>
-              <p className="mt-1 text-sm text-slate-500">{t.provider}</p>
-            </div>
-            <span className={`ms-auto inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${complete ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`} data-testid="whatsapp-status">
-              {complete ? <CircleCheck aria-hidden="true" className="h-4 w-4" /> : <CircleAlert aria-hidden="true" className="h-4 w-4" />}
-              {complete ? t.readyNotConnected : t.notConfigured}
-            </span>
+      <section className="rounded-3xl bg-gradient-to-l from-emerald-600 to-teal-700 p-5 text-white shadow-sm sm:p-6" data-testid="whatsapp-hub">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/15">
+            <Smartphone aria-hidden="true" className="h-7 w-7" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-xl font-black">{t.title}</h2>
+            <p className="mt-1 text-sm text-white/80">{t.description}</p>
           </div>
-          <p className="mt-4 rounded-xl bg-slate-50 px-4 py-3 text-sm text-slate-600">{t.sendingOff}</p>
-        </section>
-
-        <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center gap-2">
-            <KeyRound aria-hidden="true" className="h-5 w-5 text-slate-500" />
-            <h2 className="font-extrabold text-slate-900">{t.token}</h2>
-          </div>
-          <p className={`mt-3 text-sm font-bold ${settings.accessTokenConfigured ? 'text-emerald-700' : 'text-rose-700'}`}>
-            {settings.accessTokenConfigured ? t.tokenSet : t.tokenMissing}
-          </p>
-          <p className="mt-2 text-xs text-slate-500">{t.tokenHelp}</p>
-        </section>
-      </div>
-
-      <form className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" onSubmit={(event) => void save(event)}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">
-            <span>{t.phoneNumberId}</span>
-            <input className="form-control" dir="ltr" inputMode="numeric" onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} pattern="[0-9]{5,32}" value={form.phoneNumberId} />
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">
-            <span>{t.businessAccountId}</span>
-            <input className="form-control" dir="ltr" inputMode="numeric" onChange={(e) => setForm({ ...form, businessAccountId: e.target.value })} pattern="[0-9]{5,32}" value={form.businessAccountId} />
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">
-            <span>{t.displayPhone}</span>
-            <input className="form-control" dir="ltr" inputMode="tel" onChange={(e) => setForm({ ...form, displayPhoneNumber: e.target.value })} placeholder="+249 912 344 135" value={form.displayPhoneNumber} />
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700">
-            <span>{t.countryCode}</span>
-            <input className="form-control" dir="ltr" inputMode="numeric" onChange={(e) => setForm({ ...form, defaultCountryCode: e.target.value })} pattern="[1-9][0-9]{0,3}" required value={form.defaultCountryCode} />
-            <span className="block text-xs font-normal text-slate-500">{t.countryHelp}</span>
-          </label>
-          <label className="block space-y-2 text-sm font-semibold text-slate-700 sm:col-span-2">
-            <span>{t.stopKeywords}</span>
-            <input className="form-control" onChange={(e) => setForm({ ...form, stopKeywords: e.target.value })} value={form.stopKeywords} />
-            <span className="block text-xs font-normal text-slate-500">{t.stopHelp}</span>
-          </label>
+          {summary && <span className="rounded-full bg-white/20 px-3 py-1 text-xs font-bold">{t.numbersChip(summary.total)}</span>}
         </div>
-        <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4" data-testid="whatsapp-send-rules">
-          <legend className="px-1 text-sm font-extrabold text-slate-900">{t.rules}</legend>
-          <p className="text-xs text-slate-500">{t.rulesHelp}</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.timezone}</span>
-              <input className="form-control" dir="ltr" onChange={(e) => setForm({ ...form, timezone: e.target.value })} required value={form.timezone} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.quietStart}</span>
-              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, quietStartHour: e.target.value })} required type="number" value={form.quietStartHour} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.quietEnd}</span>
-              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, quietEndHour: e.target.value })} required type="number" value={form.quietEndHour} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.minGap}</span>
-              <input className="form-control" dir="ltr" max={600} min={5} onChange={(e) => setForm({ ...form, minGapSeconds: e.target.value })} required type="number" value={form.minGapSeconds} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.maxGap}</span>
-              <input className="form-control" dir="ltr" max={600} min={5} onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} />
-            </label>
+        {(canManageMessages || canManageTemplates || canManageAccounts) && (
+          <div className="mt-5 flex flex-wrap gap-2">
+            {canManageMessages && <a className={shortcut} href="#/marketing/whatsapp/messages"><Send aria-hidden="true" className="h-4 w-4" />{t.bulk}</a>}
+            {canManageTemplates && <a className={shortcut} href="#/marketing/whatsapp/templates"><Library aria-hidden="true" className="h-4 w-4" />{t.templates}</a>}
+            {canManageAccounts && <a className={shortcut} href="#/marketing/whatsapp/accounts"><Plus aria-hidden="true" className="h-4 w-4" />{t.addNumber}</a>}
           </div>
-        </fieldset>
-        <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4" data-testid="whatsapp-automation-timing">
-          <legend className="px-1 text-sm font-extrabold text-slate-900">{t.timing}</legend>
-          <p className="text-xs text-slate-500">{t.timingHelp}</p>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.expiryDays}</span>
-              <input className="form-control" dir="ltr" max={30} min={1} onChange={(e) => setForm({ ...form, expiryReminderDays: e.target.value })} required type="number" value={form.expiryReminderDays} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.winBackDays}</span>
-              <input className="form-control" dir="ltr" max={90} min={1} onChange={(e) => setForm({ ...form, winBackDays: e.target.value })} required type="number" value={form.winBackDays} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.inactiveDays}</span>
-              <input className="form-control" dir="ltr" max={90} min={3} onChange={(e) => setForm({ ...form, inactiveDays: e.target.value })} required type="number" value={form.inactiveDays} />
-            </label>
-            <label className="block space-y-2 text-sm font-semibold text-slate-700">
-              <span>{t.automationHour}</span>
-              <input className="form-control" dir="ltr" max={23} min={0} onChange={(e) => setForm({ ...form, automationHour: e.target.value })} required type="number" value={form.automationHour} />
-            </label>
-          </div>
-        </fieldset>
-        <p className="text-xs text-slate-500">{t.idsHelp}</p>
+        )}
+      </section>
+
+      {stats.length > 0 && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5" data-testid="whatsapp-stats">
+          {stats.map((stat) => (
+            <div className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm" key={stat.label}>
+              <div className={`flex items-center gap-2 ${stat.tone}`}>{stat.icon}<span className="text-2xl font-black" dir="ltr">{stat.value}</span></div>
+              <p className="mt-1 text-xs font-semibold text-slate-500">{stat.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form className="space-y-4" onSubmit={(event) => void save(event)}>
+        <div className="grid gap-4 lg:grid-cols-2">
+          {accounts && (
+            <Card help={t.autoSendHelp} icon={<Zap aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-auto-send" title={t.autoSend}>
+              {accounts.items.length === 0 ? (
+                <p className="text-sm text-slate-500">{t.noNumbers}</p>
+              ) : (
+                <select aria-label={t.autoSend} className="form-control" name="autoSendAccount" onChange={(e) => setAutoSendId(e.target.value)} value={autoSendId}>
+                  <option value="">{t.noAutoSend}</option>
+                  {accounts.items.map((account) => (
+                    <option key={account.id} value={account.id}>
+                      {account.label}{account.phoneNumber ? ` (${account.phoneNumber})` : ''}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Card>
+          )}
+
+          <Card help={t.countryHelp} icon={<Smartphone aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-country" title={t.country}>
+            <select aria-label={t.country} className="form-control" name="defaultCountryCode" onChange={(e) => setForm({ ...form, defaultCountryCode: e.target.value })} value={form.defaultCountryCode}>
+              {!countryListed && <option value={form.defaultCountryCode}>{`${t.other} (+${form.defaultCountryCode})`}</option>}
+              {COUNTRY_CODES.map((country) => (
+                <option key={country.code} value={country.code}>{`${isArabic ? country.ar : country.en} (+${country.code})`}</option>
+              ))}
+            </select>
+          </Card>
+
+          <Card help={t.timingHelp} icon={<CalendarClock aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-automation-timing" title={t.timing}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t.expiryDays}>
+                <input className="form-control" dir="ltr" max={30} min={1} name="expiryReminderDays" onChange={(e) => setForm({ ...form, expiryReminderDays: e.target.value })} required type="number" value={form.expiryReminderDays} />
+              </Field>
+              <Field label={t.winBackDays}>
+                <input className="form-control" dir="ltr" max={90} min={1} name="winBackDays" onChange={(e) => setForm({ ...form, winBackDays: e.target.value })} required type="number" value={form.winBackDays} />
+              </Field>
+              <Field label={t.inactiveDays}>
+                <input className="form-control" dir="ltr" max={90} min={3} name="inactiveDays" onChange={(e) => setForm({ ...form, inactiveDays: e.target.value })} required type="number" value={form.inactiveDays} />
+              </Field>
+              <Field label={t.automationHour}>
+                <input className="form-control" dir="ltr" max={23} min={0} name="automationHour" onChange={(e) => setForm({ ...form, automationHour: e.target.value })} required type="number" value={form.automationHour} />
+              </Field>
+            </div>
+          </Card>
+
+          <Card help={t.rulesHelp} icon={<SlidersHorizontal aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-send-rules" title={t.rules}>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t.timezone} wide>
+                <input className="form-control" dir="ltr" name="timezone" onChange={(e) => setForm({ ...form, timezone: e.target.value })} required value={form.timezone} />
+              </Field>
+              <Field label={t.quietStart}>
+                <input className="form-control" dir="ltr" max={23} min={0} name="quietStartHour" onChange={(e) => setForm({ ...form, quietStartHour: e.target.value })} required type="number" value={form.quietStartHour} />
+              </Field>
+              <Field label={t.quietEnd}>
+                <input className="form-control" dir="ltr" max={23} min={0} name="quietEndHour" onChange={(e) => setForm({ ...form, quietEndHour: e.target.value })} required type="number" value={form.quietEndHour} />
+              </Field>
+              <Field label={t.minGap}>
+                <input className="form-control" dir="ltr" max={600} min={5} name="minGapSeconds" onChange={(e) => setForm({ ...form, minGapSeconds: e.target.value })} required type="number" value={form.minGapSeconds} />
+              </Field>
+              <Field label={t.maxGap}>
+                <input className="form-control" dir="ltr" max={600} min={5} name="maxGapSeconds" onChange={(e) => setForm({ ...form, maxGapSeconds: e.target.value })} required type="number" value={form.maxGapSeconds} />
+              </Field>
+            </div>
+          </Card>
+
+          <Card help={t.stopHelp} icon={<Ban aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-stop-words" title={t.stopKeywords}>
+            <input aria-label={t.stopKeywords} className="form-control" name="stopKeywords" onChange={(e) => setForm({ ...form, stopKeywords: e.target.value })} value={form.stopKeywords} />
+          </Card>
+
+          <Card help={t.provider} icon={<PlugZap aria-hidden="true" className="h-5 w-5" />} testId="whatsapp-official-api" title={t.connection} wide>
+            <div className="flex flex-wrap items-center gap-3">
+              <span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${complete ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700'}`} data-testid="whatsapp-status">
+                {complete ? <CircleCheck aria-hidden="true" className="h-4 w-4" /> : <CircleAlert aria-hidden="true" className="h-4 w-4" />}
+                {complete ? t.readyNotConnected : t.notConfigured}
+              </span>
+              <span className={`inline-flex items-center gap-1 text-xs font-bold ${settings.accessTokenConfigured ? 'text-emerald-700' : 'text-rose-700'}`}>
+                <KeyRound aria-hidden="true" className="h-4 w-4" />{t.token}: {settings.accessTokenConfigured ? t.tokenSet : t.tokenMissing}
+              </span>
+            </div>
+            <p className="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">{t.tokenHelp}</p>
+            <div className="grid gap-4 sm:grid-cols-3">
+              <Field label={t.phoneNumberId}>
+                <input className="form-control" dir="ltr" inputMode="numeric" name="phoneNumberId" onChange={(e) => setForm({ ...form, phoneNumberId: e.target.value })} pattern="[0-9]{5,32}" value={form.phoneNumberId} />
+              </Field>
+              <Field label={t.businessAccountId}>
+                <input className="form-control" dir="ltr" inputMode="numeric" name="businessAccountId" onChange={(e) => setForm({ ...form, businessAccountId: e.target.value })} pattern="[0-9]{5,32}" value={form.businessAccountId} />
+              </Field>
+              <Field label={t.displayPhone}>
+                <input className="form-control" dir="ltr" inputMode="tel" name="displayPhoneNumber" onChange={(e) => setForm({ ...form, displayPhoneNumber: e.target.value })} placeholder="+249 912 344 135" value={form.displayPhoneNumber} />
+              </Field>
+            </div>
+            <p className="text-xs text-slate-500">{t.idsHelp}</p>
+          </Card>
+        </div>
+
         {saveError && <InlineAlert message={saveError} />}
         {notice && <p className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800" role="status">{notice}</p>}
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-3xl border border-slate-200 bg-white/95 p-3 shadow-sm">
           <button className="primary-button disabled:opacity-50" disabled={saving} type="submit">
-            {saving && <LoaderCircle aria-hidden="true" className="me-1 inline h-4 w-4 animate-spin" />}{t.save}
+            {saving ? <LoaderCircle aria-hidden="true" className="me-1 inline h-4 w-4 animate-spin" /> : <Save aria-hidden="true" className="me-1 inline h-4 w-4" />}{t.save}
           </button>
           {settings.updatedAt && <span className="text-xs text-slate-500">{t.updated}: {formatDate(settings.updatedAt, locale, { dateStyle: 'medium', timeStyle: 'short' })}</span>}
         </div>
       </form>
+
+      <WhatsappAutomationsSection isArabic={isArabic} />
     </div>
   );
 }

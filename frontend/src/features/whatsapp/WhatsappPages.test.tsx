@@ -97,6 +97,8 @@ describe('WhatsApp pages (WA-001)', () => {
     mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
       if (path === '/whatsapp/settings' && options?.method === 'PUT') return { ...settings, ...options.body, updatedAt: '2026-12-15T12:00:00.000Z' };
       if (path === '/whatsapp/settings') return settings;
+      if (path === '/whatsapp/automations') return [];
+      if (path === '/whatsapp/templates') return { items: [], total: 0 };
       throw new Error(`Unexpected API request: ${path}`);
     });
     await act(async () => root.render(<WhatsappSettingsPage isArabic />));
@@ -105,9 +107,16 @@ describe('WhatsApp pages (WA-001)', () => {
     expect(document.querySelector('[data-testid="whatsapp-status"]')?.textContent).toContain('غير مكتمل');
     expect(document.body.textContent).toContain('WHATSAPP_CLOUD_ACCESS_TOKEN');
     expect(document.querySelector('input[type="password"]')).toBeNull();
+    // Without the numbers permission there are no counts, no auto-send card and no shortcuts.
+    expect(document.querySelector('[data-testid="whatsapp-stats"]')).toBeNull();
+    expect(document.querySelector('[data-testid="whatsapp-auto-send"]')).toBeNull();
+    expect(document.querySelector('[data-testid="whatsapp-hub"] a')).toBeNull();
+    expect(document.querySelector('[data-testid="whatsapp-automations-section"]')).not.toBeNull();
+    const country = document.querySelector('select[name="defaultCountryCode"]') as HTMLSelectElement;
+    expect(country.value).toBe('249');
 
-    const inputs = [...document.querySelectorAll('input')] as HTMLInputElement[];
-    await act(async () => setValue(inputs[0]!, '106540352242922'));
+    const phoneNumberId = document.querySelector('input[name="phoneNumberId"]') as HTMLInputElement;
+    await act(async () => setValue(phoneNumberId, '106540352242922'));
     const form = document.querySelector('form')!;
     await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
     await flush();
@@ -121,6 +130,63 @@ describe('WhatsApp pages (WA-001)', () => {
         expiryReminderDays: 3, winBackDays: 7, inactiveDays: 14, automationHour: 10,
       },
     });
+    expect(document.body.textContent).toContain('تم حفظ الإعدادات.');
+  });
+
+  it('shows the number counts and shortcuts, and moves automatic sending to another number on save', async () => {
+    const settings = {
+      provider: 'META_CLOUD_API', defaultCountryCode: '999', phoneNumberId: null, businessAccountId: null, displayPhoneNumber: null,
+      timezone: 'Africa/Khartoum', quietStartHour: 22, quietEndHour: 8, minGapSeconds: 20, maxGapSeconds: 60,
+      accessTokenConfigured: false, status: 'NOT_CONFIGURED', sendingAvailable: false, updatedAt: null,
+    };
+    const base = { provider: 'WEB_QR', dailyLimit: 30, lastConnectedAt: null, lastDisconnectReason: null, createdAt: '2026-12-15T12:00:00.000Z', updatedAt: '2026-12-15T12:00:00.000Z', sentToday: 0 };
+    const front = { ...base, id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', label: 'الاستقبال', phoneNumber: '+249912000001', status: 'CONNECTED', isAutoSend: true };
+    const sales = { ...base, id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', label: 'المبيعات', phoneNumber: null, status: 'NOT_LINKED', isAutoSend: false };
+    let autoSendId = front.id;
+    const list = () => ({
+      linkingAvailable: false, linkingUnavailableReason: null,
+      summary: { total: 2, connected: 1, disconnected: 0, notLinked: 1, capacityToday: 30, sentToday: 4, heldMessages: 2 },
+      items: [front, sales].map((account) => ({ ...account, isAutoSend: account.id === autoSendId })),
+    });
+    mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
+      if (path === '/whatsapp/settings' && options?.method === 'PUT') return { ...settings, ...options.body };
+      if (path === '/whatsapp/settings') return settings;
+      if (path === '/whatsapp/accounts') return list();
+      if (path.startsWith('/whatsapp/accounts/') && options?.method === 'PATCH') {
+        const id = path.split('/').pop()!;
+        if (options.body?.isAutoSend === true) autoSendId = id;
+        else if (autoSendId === id) autoSendId = '';
+        return list().items.find((account) => account.id === id);
+      }
+      if (path === '/whatsapp/automations') return [];
+      if (path === '/whatsapp/templates') return { items: [], total: 0 };
+      throw new Error(`Unexpected API request: ${path}`);
+    });
+    await act(async () => root.render(<WhatsappSettingsPage canManageAccounts canManageMessages canManageTemplates isArabic />));
+    await flush();
+
+    const stats = document.querySelector('[data-testid="whatsapp-stats"]')!.textContent;
+    expect(stats).toContain('متصل');
+    expect(stats).toContain('رسائل محجوزة');
+    expect(document.querySelector('[data-testid="whatsapp-hub"]')?.textContent).toContain('2 رقم');
+    const links = [...document.querySelectorAll('[data-testid="whatsapp-hub"] a')].map((a) => a.getAttribute('href'));
+    expect(links).toEqual(['#/marketing/whatsapp/messages', '#/marketing/whatsapp/templates', '#/marketing/whatsapp/accounts']);
+    // A saved code that is not in the list stays selected.
+    expect((document.querySelector('select[name="defaultCountryCode"]') as HTMLSelectElement).value).toBe('999');
+
+    const autoSend = document.querySelector('select[name="autoSendAccount"]') as HTMLSelectElement;
+    expect(autoSend.value).toBe(front.id);
+    await act(async () => setValue(autoSend, sales.id));
+    const form = document.querySelector('form')!;
+    await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    await flush();
+
+    const patches = mocks.apiRequest.mock.calls.filter(([, options]) => (options as { method?: string } | undefined)?.method === 'PATCH');
+    expect(patches.map(([path, options]) => [path, (options as { body: unknown }).body])).toEqual([
+      [`/whatsapp/accounts/${front.id}`, { isAutoSend: false }],
+      [`/whatsapp/accounts/${sales.id}`, { isAutoSend: true }],
+    ]);
+    expect((document.querySelector('select[name="autoSendAccount"]') as HTMLSelectElement).value).toBe(sales.id);
     expect(document.body.textContent).toContain('تم حفظ الإعدادات.');
   });
 });

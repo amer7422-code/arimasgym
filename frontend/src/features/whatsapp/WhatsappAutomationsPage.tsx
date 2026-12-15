@@ -16,7 +16,7 @@ function messageFor(error: unknown, fallback: string): string {
 // WA-004: automatic messages on club events. Each starts off; turning one on sends only for events from then on.
 // WA-005: scheduled messages (before and after a subscription ends, absence, birthday), prepared once a day at the
 // hour in WhatsApp settings. A registered member's number counts as consenting; a stop word still withdraws it.
-export default function WhatsappAutomationsPage({ isArabic }: Props) {
+function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: boolean }) {
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [items, setItems] = useState<WhatsappAutomation[] | null>(null);
   const [templates, setTemplates] = useState<WhatsappTemplate[]>([]);
@@ -29,7 +29,7 @@ export default function WhatsappAutomationsPage({ isArabic }: Props) {
     eyebrow: isArabic ? 'التسويق' : 'Marketing',
     title: isArabic ? 'الرسائل التلقائية' : 'Automatic messages',
     description: isArabic
-      ? 'رسائل واتساب تخرج وحدها للأعضاء. تبدأ كلها مطفأة. كل عضو مسجّل في النادي يُعدّ موافقاً، ومن يرسل كلمة إيقاف لا تصله الرسائل بعدها. أيام التذكير وساعة الإرسال في إعدادات واتساب.'
+      ? 'رسائل واتساب تخرج وحدها للأعضاء. تبدأ كلها مطفأة. كل عضو مسجّل في النادي يُعدّ موافقاً، ومن يرسل كلمة إيقاف لا تصله الرسائل بعدها. أيام التذكير وساعة الإرسال في بطاقة توقيت الرسائل التلقائية بإعدادات واتساب.'
       : 'WhatsApp messages that go to members by themselves. All start off. Every registered member counts as consenting, and anyone who sends a stop word gets no more. Reminder days and the sending hour are in WhatsApp settings.',
     triggers: {
       MEMBER_CREATED: isArabic ? 'ترحيب العضو الجديد' : 'Welcome a new member',
@@ -109,10 +109,20 @@ export default function WhatsappAutomationsPage({ isArabic }: Props) {
   if (loading) return <LoadingState label={t.loading} />;
 
   return (
-    <div className="space-y-6">
-      <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+    <div className="space-y-6" data-testid={embedded ? 'whatsapp-automations-section' : undefined}>
+      {embedded ? (
+        <header className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><Zap aria-hidden="true" className="h-5 w-5" /></span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-extrabold text-slate-900">{t.title}</h2>
+            <p className="mt-1 text-sm text-slate-500">{t.description}</p>
+          </div>
+        </header>
+      ) : (
+        <PageHeader eyebrow={t.eyebrow} title={t.title} description={t.description} />
+      )}
       {error && <InlineAlert message={error} />}
-      <ul className="space-y-4">
+      <ul className={embedded ? 'grid gap-4 lg:grid-cols-2' : 'space-y-4'}>
         {(items ?? []).map((item) => {
           const draft = drafts[item.trigger] ?? { templateId: '', delayMinutes: '10' };
           const options = templates.filter((template) => template.category === item.category && !template.archivedAt);
@@ -177,4 +187,14 @@ export default function WhatsappAutomationsPage({ isArabic }: Props) {
       </ul>
     </div>
   );
+}
+
+// The automatic messages as their own screen, kept for existing links.
+export default function WhatsappAutomationsPage({ isArabic }: Props) {
+  return <AutomationsList isArabic={isArabic} />;
+}
+
+// The same list shown as a section inside WhatsApp settings.
+export function WhatsappAutomationsSection({ isArabic }: Props) {
+  return <AutomationsList embedded isArabic={isArabic} />;
 }

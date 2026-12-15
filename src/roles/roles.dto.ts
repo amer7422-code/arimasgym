@@ -1,7 +1,9 @@
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength, ValidateIf, ValidateNested } from 'class-validator';
 import type { StaffRole } from '@prisma/client';
 import { CUSTOM_ROLE_BASES } from '../common/permissions';
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
 
 export class PermissionChangeDto {
   @IsString() @MaxLength(64) permission!: string;
@@ -30,7 +32,7 @@ export class ResetRolePermissionsDto {
 }
 
 export class CreateCustomRoleDto {
-  @IsString() @Length(2, 60) name!: string;
+  @Transform(trim) @IsString() @Length(2, 60) name!: string;
   @IsOptional() @IsString() @MaxLength(200) description?: string;
   @IsIn(CUSTOM_ROLE_BASES as StaffRole[]) baseRole!: StaffRole;
   // «ابدأ من»: a system role or the id of a custom role whose permissions are copied. Omitted: nothing granted.
@@ -38,11 +40,11 @@ export class CreateCustomRoleDto {
 }
 
 export class CloneCustomRoleDto {
-  @IsString() @Length(2, 60) name!: string;
+  @Transform(trim) @IsString() @Length(2, 60) name!: string;
 }
 
 export class UpdateCustomRoleDto {
-  @IsOptional() @IsString() @Length(2, 60) name?: string;
+  @IsOptional() @Transform(trim) @IsString() @Length(2, 60) name?: string;
   @IsOptional() @ValidateIf((_o, v) => v !== null) @IsString() @MaxLength(200) description?: string | null;
 }
 

@@ -5,7 +5,7 @@ import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
-import { resolveStaffContext, type StaffContext } from '../auth/staff-scope';
+import { hasPermission, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
@@ -201,7 +201,7 @@ export class OrgService {
     if (dto.email !== undefined) data.email = dto.email === null ? null : dto.email.toLowerCase();
     try {
       return await this.withRbacLock(async (tx) => {
-        const { target } = await this.loadManageable(tx, actor, userId);
+        const { target } = await this.loadManageable(tx, actor, userId, { selfProfile: true });
         const changed = Object.keys(data).filter((k) => data[k as keyof typeof data] !== target[k as keyof typeof target]);
         if (changed.length === 0) return target;
         const updated = await tx.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
@@ -258,15 +258,20 @@ export class OrgService {
 
   // §6.2, with the actor's and the target's permissions read now. Anyone the actor may not manage is reported
   // as not found.
-  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string) {
+  // Editing yourself: the owner may; anyone else needs staff.self.update for the profile, and never for roles,
+  // status or password (those routes refuse self-changes after this).
+  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string, opts: { selfProfile?: boolean } = {}) {
     const target = await tx.user.findUnique({ where: { id: userId }, select: STAFF_SELECT });
     if (!target || target.staffAssignments.length === 0) throw new NotFoundException();
     const current = await loadStaffContext(tx, actor.userId);
     const targetContext = await loadStaffContext(tx, userId);
     const targetAssignments = target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId, customRoleId: a.customRoleId }));
-    if (target.id !== actor.userId || !isOwner(current)) {
-      if (manageRefusal(current, targetContext, targetAssignments) !== null) throw new NotFoundException();
+    if (target.id === actor.userId) {
+      if (isOwner(current)) return { current, target };
+      if (opts.selfProfile && current.permissions.has('staff.self.update')) return { current, target };
+      throw new ForbiddenException('Editing your own profile needs staff.self.update');
     }
+    if (manageRefusal(current, targetContext, targetAssignments) !== null) throw new NotFoundException();
     return { current, target };
   }
 
@@ -274,6 +279,13 @@ export class OrgService {
   private async checkGrantable(tx: Prisma.TransactionClient, actor: StaffContext, requested: AssignmentDto[]): Promise<{ role: StaffRole; branchId: string | null; customRoleId: string | null }[]> {
     const result: RequestedAssignment[] = [];
     const seen = new Set<string>();
+    // Authorization before anything that reads custom roles, so a refusal reveals nothing about them
+    // (security review, finding 8). The full rules run below.
+    if (!isOwner(actor)) {
+      for (const a of requested) {
+        if (!a.branchId || !hasPermission(actor, 'staff.manage', a.branchId)) throw new ForbiddenException('branch is outside your scope');
+      }
+    }
     const customRoleIds = [...new Set(requested.map((a) => a.customRoleId).filter((id): id is string => Boolean(id)))];
     const customRoles = customRoleIds.length === 0 ? [] : await tx.customRole.findMany({ where: { id: { in: customRoleIds }, deletedAt: null }, select: { id: true, baseRole: true } });
     const baseOf = new Map(customRoles.map((r) => [r.id, r.baseRole]));

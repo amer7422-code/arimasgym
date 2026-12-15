@@ -72,6 +72,9 @@ export class SellSubscriptionDto {
   @IsOptional() @IsUUID() sellerId?: string;
   @IsOptional() @IsUUID() trainerId?: string;
   @IsOptional() @IsString() @MaxLength(60) source?: string;
+  // MEM-ADD-002: preferences for the trainer.
+  @IsOptional() @IsIn(['MORNING', 'AFTERNOON', 'EVENING']) preferredTime?: 'MORNING' | 'AFTERNOON' | 'EVENING';
+  @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
 }
 
 export class FreezeDto {

@@ -19,6 +19,7 @@ import {
   ClipboardList,
   Tags,
   UserPlus,
+  CalendarClock,
   SlidersHorizontal,
   Library,
   PlugZap,
@@ -41,6 +42,7 @@ import {
 } from './auth/AuthProvider';
 import MembersPage from './features/members/MembersPage';
 import AddMemberPage from './features/members/AddMemberPage';
+import FollowUpsPage from './features/members/FollowUpsPage';
 import SubscriptionSettingsPage from './features/packages/SubscriptionSettingsPage';
 import SubscriptionsRegisterPage from './features/subscriptions/SubscriptionsRegisterPage';
 import PackagesPage from './features/packages/PackagesPage';
@@ -77,7 +79,7 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -87,6 +89,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reception: '#/reception',
   members: '#/members',
   memberCreate: '#/members/new',
+  followUps: '#/club/follow-ups',
   subscriptionSettings: '#/plans/subscription-settings',
   subscriptions: '#/subscriptions',
   plans: '#/plans',
@@ -387,6 +390,7 @@ function DashboardShell() {
   // The wizard sells a subscription too, but a member can be added alone when the policy allows it.
   const canOpenMemberCreate = auth.hasPermission('member.write');
   const canOpenSubscriptionSettings = auth.hasPermission('subscription.settings.manage');
+  const canOpenFollowUps = auth.hasPermission('member.followup.manage');
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
@@ -425,6 +429,7 @@ function DashboardShell() {
   const showingWhatsappMessages = activeSection === 'whatsappMessages' && canOpenWhatsappMessages;
   const showingWhatsappAutomations = activeSection === 'whatsappAutomations' && canOpenWhatsappSettings;
   const showingMemberCreate = activeSection === 'memberCreate' && canOpenMemberCreate;
+  const showingFollowUps = activeSection === 'followUps' && canOpenFollowUps;
   const showingSubscriptionSettings = activeSection === 'subscriptionSettings' && canOpenSubscriptionSettings;
   const navigationGroups: DashboardNavigationGroup[] = [
     {
@@ -433,6 +438,7 @@ function DashboardShell() {
       items: [
         { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
         { id: 'memberCreate', label: isArabic ? 'إضافة عضو' : 'Add member', icon: UserPlus, allowed: canOpenMemberCreate },
+        { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: CalendarClock, allowed: canOpenFollowUps },
         { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: ClipboardList, allowed: canOpenSubscriptions },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
@@ -558,6 +564,7 @@ function DashboardShell() {
         reception: canOpenReception,
         members: canOpenMembers,
         memberCreate: canOpenMemberCreate,
+        followUps: canOpenFollowUps,
         subscriptionSettings: canOpenSubscriptionSettings,
         subscriptions: canOpenSubscriptions,
         plans: canOpenPlans,
@@ -598,7 +605,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
 
 
   function toggleSidebarPin() {
@@ -632,6 +639,7 @@ function DashboardShell() {
     const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
       members: 'club',
       memberCreate: 'club',
+      followUps: 'club',
       subscriptionSettings: 'packages',
       subscriptions: 'club',
       plans: 'packages',
@@ -801,6 +809,8 @@ function DashboardShell() {
               onCancel={() => navigate('members')}
               onOpenMember={(memberId) => { window.location.hash = `#/members/${encodeURIComponent(memberId)}`; }}
             />
+          ) : showingFollowUps ? (
+            <FollowUpsPage isArabic={isArabic} key={auth.branchId ?? 'no-branch'} />
           ) : showingSubscriptionSettings ? (
             <SubscriptionSettingsPage isArabic={isArabic} />
           ) : showingMembers ? (

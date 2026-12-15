@@ -63,7 +63,7 @@ describe('add member and subscription (e2e)', () => {
     expect(res.body.plans.find((p: { id: string }) => p.id === ids.gym)).toMatchObject({ price: '15000.00', maxDiscountPercent: '20.00' });
     expect(res.body.capabilities).toMatchObject({ canSell: true, canDiscount: false, unlimitedDiscount: false, canOverride: false, canCollect: true });
     expect(res.body.cashSessionOpen).toBe(true);
-    expect(res.body.trainers).toEqual([{ id: ids.trainer, name: expect.any(String), activeMembers: 0 }]);
+    expect(res.body.trainers).toEqual([{ id: ids.trainer, name: expect.any(String), activeMembers: 0, capacity: 40 }]);
     expect(res.body.suggestedTrainerId).toBe(ids.trainer);
     const sellerIds = res.body.sellers.map((s: { id: string }) => s.id);
     expect(sellerIds).toEqual(expect.arrayContaining([ids.owner, ids.rec, ids.trainer]));

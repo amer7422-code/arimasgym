@@ -40,9 +40,77 @@ export type SubscriptionStep = {
   paymentMode: 'FULL' | 'PARTIAL';
   payments: PaymentLine[];
   note: string;
+  // MEM-ADD-002: extra preferences for the trainer.
+  preferredTime: '' | TimeOfDay;
+  trainerNote: string;
 };
 
-export type EnrollmentForm = { step: 1 | 2; member: MemberStep; subscription: SubscriptionStep; overrideReason: string };
+export type TimeOfDay = 'MORNING' | 'AFTERNOON' | 'EVENING';
+export type FollowUpChannel = 'CALL' | 'WHATSAPP' | 'VISIT' | 'OTHER';
+
+// MEM-ADD-002: the next contact with the member, planned at registration.
+export type FollowUpStep = { enabled: boolean; date: string; time: string; channel: FollowUpChannel; note: string; assignedToId: string };
+
+// MEM-ADD-002: the eleven answers of the sport and health profile, kept as text while typing.
+export type HealthStep = {
+  goal: string;
+  fitnessLevel: string;
+  preferredTime: string;
+  daysPerWeek: string;
+  heightCm: string;
+  weightKg: string;
+  injuries: string;
+  medicalConditions: string;
+  medications: string;
+  allergies: string;
+  doctorClearance: '' | 'yes' | 'no';
+};
+
+export type EnrollmentForm = {
+  step: 1 | 2;
+  member: MemberStep;
+  subscription: SubscriptionStep;
+  overrideReason: string;
+  followUp: FollowUpStep;
+  health: HealthStep;
+};
+
+export const emptyHealth: HealthStep = {
+  goal: '', fitnessLevel: '', preferredTime: '', daysPerWeek: '', heightCm: '', weightKg: '',
+  injuries: '', medicalConditions: '', medications: '', allergies: '', doctorClearance: '',
+};
+
+export const HEALTH_QUESTIONS: (keyof HealthStep)[] = ['injuries', 'medicalConditions', 'medications', 'allergies', 'doctorClearance'];
+
+export function healthAnswered(health: HealthStep): { answered: number; total: number; questionsAnswered: boolean } {
+  const keys = Object.keys(emptyHealth) as (keyof HealthStep)[];
+  const given = (key: keyof HealthStep) => health[key].trim().length > 0;
+  return { answered: keys.filter(given).length, total: keys.length, questionsAnswered: HEALTH_QUESTIONS.every(given) };
+}
+
+// The suggested follow-up: `days` after today at 10:00, given to `assignee`. Off when the settings suggest none.
+export function emptyFollowUp(today: string, days: number | null, assignee = ''): FollowUpStep {
+  const date = days === null ? today : addDaysTo(today, days);
+  return { enabled: days !== null, date, time: '10:00', channel: 'CALL', note: '', assignedToId: assignee };
+}
+
+export function addDaysTo(day: string, days: number): string {
+  const d = new Date(`${day}T00:00:00.000Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+// A draft saved before MEM-ADD-002 lacks the newer parts; fill them with empty values.
+export function normalizeForm(data: Partial<EnrollmentForm> & Pick<EnrollmentForm, 'member' | 'subscription'>, today: string): EnrollmentForm {
+  return {
+    step: data.step === 2 ? 2 : 1,
+    member: { ...emptyMember, ...data.member },
+    subscription: { ...emptySubscription(today), ...data.subscription },
+    overrideReason: data.overrideReason ?? '',
+    followUp: { ...emptyFollowUp(today, null), ...data.followUp },
+    health: { ...emptyHealth, ...data.health },
+  };
+}
 
 export const emptyMember: MemberStep = {
   fullName: '', phone: '', gender: '', birthDate: '', identityType: '', identityNumber: '',
@@ -53,6 +121,7 @@ export function emptySubscription(today: string, sellerId = ''): SubscriptionSte
   return {
     enabled: true, typeId: '', planId: '', sellerId, trainerId: '', source: '', startDate: today,
     discountPercent: '', discountAmount: '', paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '', reference: '' }], note: '',
+    preferredTime: '', trainerNote: '',
   };
 }
 
@@ -150,9 +219,40 @@ export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: 
     if (s.trainerId) subscription.trainerId = s.trainerId;
     if (s.source.trim()) subscription.source = s.source.trim();
     if (s.note.trim()) subscription.paymentNote = s.note.trim();
+    if (s.preferredTime) subscription.preferredTime = s.preferredTime;
+    if (s.trainerNote.trim()) subscription.trainerNote = s.trainerNote.trim();
     body.subscription = subscription;
   }
+  const f = form.followUp;
+  if (f.enabled && f.date) {
+    const dueAt = new Date(`${f.date}T${f.time || '10:00'}:00`);
+    if (!Number.isNaN(dueAt.getTime())) {
+      body.followUp = {
+        dueAt: dueAt.toISOString(),
+        channel: f.channel,
+        ...(f.note.trim() ? { note: f.note.trim() } : {}),
+        ...(f.assignedToId ? { assignedToId: f.assignedToId } : {}),
+      };
+    }
+  }
+  const healthBody = healthProfileBody(form.health);
+  if (healthBody) body.healthProfile = healthBody;
   if (form.overrideReason.trim()) body.overrideReason = form.overrideReason.trim();
   if (draftId) body.draftId = draftId;
   return body;
+}
+
+// The health answers given so far, or null when none is given. Numbers are sent as numbers.
+export function healthProfileBody(health: HealthStep): Record<string, unknown> | null {
+  const out: Record<string, unknown> = {};
+  for (const key of ['goal', 'fitnessLevel', 'preferredTime', 'injuries', 'medicalConditions', 'medications', 'allergies'] as const) {
+    if (health[key].trim()) out[key] = health[key].trim();
+  }
+  for (const key of ['daysPerWeek', 'heightCm'] as const) {
+    const n = Number(health[key]);
+    if (health[key].trim() && Number.isInteger(n)) out[key] = n;
+  }
+  if (/^\d{2,3}(\.\d)?$/.test(health.weightKg.trim())) out.weightKg = health.weightKg.trim();
+  if (health.doctorClearance) out.doctorClearance = health.doctorClearance === 'yes';
+  return Object.keys(out).length ? out : null;
 }

@@ -20,6 +20,7 @@ import {
 import type { Gender, IdentityDocumentType, PaymentMethod } from '@prisma/client';
 import { MONEY_PATTERN } from '../common/money';
 import { IDENTITY_TYPES } from '../members/members.dto';
+import { CreateFollowUpDto, HealthProfileDto, TIMES_OF_DAY, type TimeOfDay } from '../member-care/member-care.dto';
 import { PERCENT_PATTERN } from '../subscriptions/subscriptions.dto';
 
 // MEM-ADD-001: the two-step add-member flow. Step 1 is the member, step 2 the optional subscription and payment.
@@ -61,6 +62,9 @@ export class EnrollmentSubscriptionDto {
   @IsIn(['FULL', 'PARTIAL']) paymentMode!: 'FULL' | 'PARTIAL';
   @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => EnrollmentPaymentDto) payments!: EnrollmentPaymentDto[];
   @IsOptional() @IsString() @MaxLength(500) paymentNote?: string;
+  // MEM-ADD-002: extra preferences for the trainer.
+  @IsOptional() @IsIn(TIMES_OF_DAY) preferredTime?: TimeOfDay;
+  @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
 }
 
 export class CreateEnrollmentDto {
@@ -71,6 +75,9 @@ export class CreateEnrollmentDto {
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
   // The draft this form came from; deleted when the member is saved.
   @IsOptional() @IsUUID() draftId?: string;
+  // MEM-ADD-002: needs member.followup.manage and member.health.write respectively.
+  @IsOptional() @ValidateNested() @Type(() => CreateFollowUpDto) followUp?: CreateFollowUpDto;
+  @IsOptional() @ValidateNested() @Type(() => HealthProfileDto) healthProfile?: HealthProfileDto;
 }
 
 export class EnrollmentQuoteDto {
@@ -113,4 +120,11 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(99) ptMinAge?: number;
   @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) ptPlanTypeIds?: string[];
   @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @Length(1, 60, { each: true }) sources?: string[];
+  // MEM-ADD-002.
+  @IsOptional() @IsIn(['OFF', 'OPTIONAL', 'REQUIRED']) healthProfileMode?: 'OFF' | 'OPTIONAL' | 'REQUIRED';
+  // null: suggest no follow-up date.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) defaultFollowUpDays?: number | null;
+  // https only; an empty string clears it.
+  @IsOptional() @IsString() @MaxLength(500) @Matches(/^(https:\/\/\S+)?$/, { message: 'helpVideoUrl must start with https://' }) helpVideoUrl?: string;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) trainerCapacity?: number;
 }

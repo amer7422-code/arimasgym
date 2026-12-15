@@ -21473,6 +21473,862 @@
         },
         "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches."
       }
+    },
+    "/members/{memberId}/follow-ups": {
+      "get": {
+        "operationId": "get_members_memberId_follow_ups",
+        "summary": "A member's follow-ups, open first",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.followup.manage"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A member's follow-ups, open first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FollowUpResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.followup.manage in the member's home branch."
+      },
+      "post": {
+        "operationId": "post_members_memberId_follow_ups",
+        "summary": "Plan a follow-up with a member",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.followup.manage"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Plan a follow-up with a member",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateFollowUpDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.followup.manage in the member's home branch."
+      }
+    },
+    "/members/{memberId}/health-profile": {
+      "get": {
+        "operationId": "get_members_memberId_health_profile",
+        "summary": "The member's sport and health profile (health data)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.health.read"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's sport and health profile (health data)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.health.read in the member's home branch."
+      },
+      "put": {
+        "operationId": "put_members_memberId_health_profile",
+        "summary": "Enter or change the sport and health profile; the audit row names changed fields only",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.health.write"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Enter or change the sport and health profile; the audit row names changed fields only",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthProfileResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HealthProfileDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.health.write in the member's home branch."
+      }
+    },
+    "/member-follow-ups": {
+      "get": {
+        "operationId": "get_member_follow_ups",
+        "summary": "Follow-ups in a branch: overdue, today, upcoming, open or closed",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.followup.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "description": "overdue, today, upcoming, open (default) or closed",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "overdue",
+                "today",
+                "upcoming",
+                "open",
+                "closed"
+              ]
+            }
+          },
+          {
+            "name": "mine",
+            "in": "query",
+            "required": false,
+            "description": "Only follow-ups given to the caller",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "Page, 50 per page",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Follow-ups in a branch: overdue, today, upcoming, open or closed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpPageResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.followup.manage in the named branch."
+      }
+    },
+    "/member-follow-ups/{id}": {
+      "patch": {
+        "operationId": "patch_member_follow_ups_id",
+        "summary": "Complete, cancel, reopen, reschedule or reassign a follow-up",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.followup.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Follow-up id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete, cancel, reopen, reschedule or reassign a follow-up",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FollowUpResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFollowUpDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.followup.manage in the follow-up's branch."
+      }
+    },
+    "/members/{memberId}/member-code": {
+      "get": {
+        "operationId": "get_members_memberId_member_code",
+        "summary": "The member's permanent code (membership number) with its QR and barcode card, for printing or sending",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "memberId",
+            "in": "path",
+            "required": true,
+            "description": "Member id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The member's permanent code (membership number) with its QR and barcode card, for printing or sending",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberCodeResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.read in the member's home branch."
+      }
     }
   },
   "components": {
@@ -22055,6 +22911,18 @@
           "source": {
             "type": "string",
             "maxLength": 60
+          },
+          "preferredTime": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING"
+            ]
+          },
+          "trainerNote": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },
@@ -24554,7 +25422,9 @@
           "maxFreezeDays",
           "sellerId",
           "trainerId",
-          "source"
+          "source",
+          "preferredTime",
+          "trainerNote"
         ],
         "properties": {
           "id": {
@@ -24652,6 +25522,18 @@
             "format": "uuid"
           },
           "source": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preferredTime": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trainerNote": {
             "type": [
               "string",
               "null"
@@ -31542,6 +32424,12 @@
           "draftId": {
             "type": "string",
             "format": "uuid"
+          },
+          "followUp": {
+            "$ref": "#/components/schemas/CreateFollowUpDto"
+          },
+          "healthProfile": {
+            "$ref": "#/components/schemas/HealthProfileDto"
           }
         }
       },
@@ -31556,6 +32444,10 @@
           "ptMinAge",
           "ptPlanTypeIds",
           "sources",
+          "healthProfileMode",
+          "defaultFollowUpDays",
+          "helpVideoUrl",
+          "trainerCapacity",
           "updatedAt"
         ],
         "properties": {
@@ -31596,6 +32488,33 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "healthProfileMode": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "defaultFollowUpDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 365
+          },
+          "helpVideoUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "trainerCapacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -31661,6 +32580,32 @@
               "minLength": 1,
               "maxLength": 60
             }
+          },
+          "healthProfileMode": {
+            "type": "string",
+            "enum": [
+              "OFF",
+              "OPTIONAL",
+              "REQUIRED"
+            ]
+          },
+          "defaultFollowUpDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 365
+          },
+          "helpVideoUrl": {
+            "type": "string",
+            "maxLength": 500,
+            "pattern": "^(https://\\S+)?$"
+          },
+          "trainerCapacity": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
         }
       },
@@ -31826,6 +32771,18 @@
           "paymentNote": {
             "type": "string",
             "maxLength": 500
+          },
+          "preferredTime": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING"
+            ]
+          },
+          "trainerNote": {
+            "type": "string",
+            "maxLength": 500
           }
         }
       },
@@ -31905,6 +32862,7 @@
                   "type": "string",
                   "enum": [
                     "IDENTITY_REQUIRED",
+                    "HEALTH_PROFILE_REQUIRED",
                     "GUARDIAN_REQUIRED",
                     "PLAN_GENDER_REQUIRED",
                     "PLAN_GENDER",
@@ -31983,7 +32941,9 @@
           "payments",
           "balance",
           "balanceCurrency",
-          "overridden"
+          "overridden",
+          "followUpId",
+          "healthProfile"
         ],
         "properties": {
           "member": {
@@ -32050,6 +33010,36 @@
             "items": {
               "type": "string"
             }
+          },
+          "followUpId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "healthProfile": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "answered",
+                  "total"
+                ],
+                "properties": {
+                  "answered": {
+                    "type": "integer"
+                  },
+                  "total": {
+                    "type": "integer"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -32184,7 +33174,9 @@
               "unlimitedDiscount",
               "canOverride",
               "canCollect",
-              "canManageSettings"
+              "canManageSettings",
+              "canFollowUp",
+              "canWriteHealth"
             ],
             "properties": {
               "canSell": {
@@ -32203,6 +33195,12 @@
                 "type": "boolean"
               },
               "canManageSettings": {
+                "type": "boolean"
+              },
+              "canFollowUp": {
+                "type": "boolean"
+              },
+              "canWriteHealth": {
                 "type": "boolean"
               }
             }
@@ -32350,7 +33348,8 @@
               "required": [
                 "id",
                 "name",
-                "activeMembers"
+                "activeMembers",
+                "capacity"
               ],
               "properties": {
                 "id": {
@@ -32361,6 +33360,9 @@
                   "type": "string"
                 },
                 "activeMembers": {
+                  "type": "integer"
+                },
+                "capacity": {
                   "type": "integer"
                 }
               }
@@ -32376,6 +33378,516 @@
           "currentUserId": {
             "type": "string",
             "format": "uuid"
+          }
+        }
+      },
+      "CreateFollowUpDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dueAt",
+          "channel"
+        ],
+        "properties": {
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "assignedToId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "UpdateFollowUpDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE",
+              "CANCELLED"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string",
+            "enum": [
+              "CALL",
+              "WHATSAPP",
+              "VISIT",
+              "OTHER"
+            ]
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "assignedToId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "FollowUpResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "memberId",
+          "memberNo",
+          "memberName",
+          "branchId",
+          "dueAt",
+          "channel",
+          "note",
+          "assignedTo",
+          "status",
+          "outcome",
+          "doneAt",
+          "doneBy",
+          "createdBy",
+          "createdAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberNo": {
+            "type": "integer"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "dueAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "channel": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "assignedTo": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "DONE",
+              "CANCELLED"
+            ]
+          },
+          "outcome": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "doneAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "doneBy": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "id",
+                  "name"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FollowUpPageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FollowUpResponse"
+            }
+          },
+          "page": {
+            "type": "integer"
+          },
+          "pageSize": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          }
+        }
+      },
+      "HealthProfileDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LOSE_WEIGHT",
+              "BUILD_MUSCLE",
+              "FITNESS",
+              "ENDURANCE",
+              "REHAB",
+              "OTHER",
+              null
+            ]
+          },
+          "fitnessLevel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "BEGINNER",
+              "INTERMEDIATE",
+              "ADVANCED",
+              null
+            ]
+          },
+          "preferredTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              null
+            ]
+          },
+          "daysPerWeek": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7
+          },
+          "heightCm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 260
+          },
+          "weightKg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{2,3}(\\.\\d)?$"
+          },
+          "injuries": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "medicalConditions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "medications": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "allergies": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "doctorClearance": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      },
+      "HealthProfileResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memberId",
+          "goal",
+          "fitnessLevel",
+          "preferredTime",
+          "daysPerWeek",
+          "heightCm",
+          "weightKg",
+          "injuries",
+          "medicalConditions",
+          "medications",
+          "allergies",
+          "doctorClearance",
+          "answered",
+          "total",
+          "healthQuestionsAnswered",
+          "updatedAt"
+        ],
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "goal": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "LOSE_WEIGHT",
+              "BUILD_MUSCLE",
+              "FITNESS",
+              "ENDURANCE",
+              "REHAB",
+              "OTHER",
+              null
+            ]
+          },
+          "fitnessLevel": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "BEGINNER",
+              "INTERMEDIATE",
+              "ADVANCED",
+              null
+            ]
+          },
+          "preferredTime": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "EVENING",
+              null
+            ]
+          },
+          "daysPerWeek": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 7
+          },
+          "heightCm": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 50,
+            "maximum": 260
+          },
+          "weightKg": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^\\d{2,3}(\\.\\d)?$"
+          },
+          "injuries": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "medicalConditions": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "medications": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "allergies": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 500
+          },
+          "doctorClearance": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "answered": {
+            "type": "integer"
+          },
+          "total": {
+            "type": "integer"
+          },
+          "healthQuestionsAnswered": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "MemberCodeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "memberNo",
+          "code",
+          "imageDataUrl"
+        ],
+        "properties": {
+          "memberNo": {
+            "type": "integer"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[1-9][0-9]{0,8}$"
+          },
+          "imageDataUrl": {
+            "type": "string",
+            "description": "data:image/png;base64 card with the QR code and the Code 128 barcode"
           }
         }
       }

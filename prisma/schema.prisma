@@ -222,6 +222,7 @@ model Branch {
   posSaleAttemptVoids                PosSaleAttemptVoid[]
   posHeldOrders                      PosHeldOrder[]
   enrollmentDrafts                   MemberEnrollmentDraft[]
+  memberFollowUps                    MemberFollowUp[]
 
   @@map("branches")
 }
@@ -301,6 +302,10 @@ model User {
   soldSubscriptions                           Subscription[]                   @relation("SubscriptionSeller")
   trainedSubscriptions                        Subscription[]                   @relation("SubscriptionTrainer")
   enrollmentDrafts                            MemberEnrollmentDraft[]
+  followUpsAssigned                           MemberFollowUp[]                 @relation("FollowUpAssignee")
+  followUpsDone                               MemberFollowUp[]                 @relation("FollowUpDoneBy")
+  followUpsCreated                            MemberFollowUp[]                 @relation("FollowUpCreatedBy")
+  healthProfilesUpdated                       MemberHealthProfile[]
 
   @@map("users")
 }
@@ -511,6 +516,8 @@ model Member {
   convertedLead   Lead?
   invoices        Invoice[]
   posSales        PosSale[]
+  followUps       MemberFollowUp[]
+  healthProfile   MemberHealthProfile?
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -673,6 +680,9 @@ model Subscription {
   sellerId          String?            @map("seller_id") @db.Uuid
   trainerId         String?            @map("trainer_id") @db.Uuid
   source            String?            @db.VarChar(60)
+  // MEM-ADD-002: optional preferences for the trainer: preferred time of day and a short note.
+  preferredTime     String?            @map("preferred_time") @db.VarChar(10)
+  trainerNote       String?            @map("trainer_note") @db.VarChar(500)
   createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1714,6 +1724,15 @@ model SubscriptionSettings {
   ptPlanTypeIds            String[] @default([]) @map("pt_plan_type_ids") @db.Uuid
   // Choices for "subscription source"; free text is still accepted.
   sources                  String[] @default([]) @db.VarChar(60)
+  // MEM-ADD-002. OFF hides the sport and health profile in the add-member flow, OPTIONAL shows it,
+  // REQUIRED needs its five health questions answered before the member is saved.
+  healthProfileMode        String   @default("OPTIONAL") @map("health_profile_mode") @db.VarChar(10)
+  // Days after registration the next follow-up is suggested for; null suggests none.
+  defaultFollowUpDays      Int?     @map("default_follow_up_days") @db.SmallInt
+  // A short how-to video for staff, shown on the add-member screen (https only).
+  helpVideoUrl             String?  @map("help_video_url") @db.VarChar(500)
+  // Members one trainer takes at most; the suggested trainer is the least busy one below it.
+  trainerCapacity          Int      @default(40) @map("trainer_capacity") @db.SmallInt
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -1738,4 +1757,70 @@ model MemberEnrollmentDraft {
   @@index([branchId, updatedAt])
   @@index([expiresAt])
   @@map("member_enrollment_drafts")
+}
+
+// ---------- MEM-ADD-002: member follow-ups and the sport and health profile ----------
+
+enum MemberFollowUpStatus {
+  OPEN
+  DONE
+  CANCELLED
+}
+
+// A planned contact with a member (call, WhatsApp, visit), set at registration or later.
+model MemberFollowUp {
+  id           String               @id @default(uuid()) @db.Uuid
+  memberId     String               @map("member_id") @db.Uuid
+  branchId     String               @map("branch_id") @db.Uuid
+  dueAt        DateTime             @map("due_at") @db.Timestamptz(6)
+  // CALL, WHATSAPP, VISIT or OTHER (CHECK constraint).
+  channel      String               @db.VarChar(16)
+  note         String?              @db.VarChar(500)
+  assignedToId String?              @map("assigned_to_id") @db.Uuid
+  status       MemberFollowUpStatus @default(OPEN)
+  outcome      String?              @db.VarChar(500)
+  doneAt       DateTime?            @map("done_at") @db.Timestamptz(6)
+  doneById     String?              @map("done_by_id") @db.Uuid
+  createdById  String               @map("created_by_id") @db.Uuid
+  createdAt    DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt    DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member     Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  branch     Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  assignedTo User?  @relation("FollowUpAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  doneBy     User?  @relation("FollowUpDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
+  createdBy  User   @relation("FollowUpCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([branchId, status, dueAt])
+  @@index([memberId, createdAt])
+  @@index([assignedToId, status])
+  @@map("member_follow_ups")
+}
+
+// Health data: read and written only with member.health.read and member.health.write. Eleven answers;
+// null means not answered yet. Audit rows name the changed fields, never their values.
+model MemberHealthProfile {
+  memberId          String   @id @map("member_id") @db.Uuid
+  // LOSE_WEIGHT, BUILD_MUSCLE, FITNESS, ENDURANCE, REHAB, OTHER (CHECK constraint).
+  goal              String?  @db.VarChar(20)
+  // BEGINNER, INTERMEDIATE, ADVANCED (CHECK constraint).
+  fitnessLevel      String?  @map("fitness_level") @db.VarChar(12)
+  // MORNING, AFTERNOON, EVENING (CHECK constraint).
+  preferredTime     String?  @map("preferred_time") @db.VarChar(10)
+  daysPerWeek       Int?     @map("days_per_week") @db.SmallInt
+  heightCm          Int?     @map("height_cm") @db.SmallInt
+  weightKg          Decimal? @map("weight_kg") @db.Decimal(5, 1)
+  injuries          String?  @db.VarChar(500)
+  medicalConditions String?  @map("medical_conditions") @db.VarChar(500)
+  medications       String?  @db.VarChar(500)
+  allergies         String?  @db.VarChar(500)
+  doctorClearance   Boolean? @map("doctor_clearance")
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member    Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("member_health_profiles")
 }

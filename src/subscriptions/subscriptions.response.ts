@@ -43,6 +43,8 @@ export interface SubscriptionResponse {
   maxFreezeDays: number;
   // MEM-ADD-001.
   sellerId: string | null;
+  preferredTime: string | null;
+  trainerNote: string | null;
   trainerId: string | null;
   source: string | null;
 }

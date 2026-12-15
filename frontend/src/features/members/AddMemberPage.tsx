@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertCircle, BadgePercent, Box, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
-  Layers, LoaderCircle, MapPin, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
+  AlertCircle, BadgePercent, Box, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
+  Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
 } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
-  amountFromPercent, withFirstAmount, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
+  amountFromPercent, withFirstAmount, emptyFollowUp, emptyHealth, healthAnswered, normalizeForm, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
   stepOneProblems, toCents, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
+import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
+import { MemberCodeCard } from './MemberCarePanels';
 
 // MEM-ADD-001: add a member in two steps (details, then subscription and payment), with a live summary.
 // Prices, discounts, rules and permissions are checked again on the server; this screen only previews them.
@@ -18,13 +20,19 @@ type Options = {
   branchId: string;
   currency: string;
   today: string;
-  settings: { subscriptionOptional: boolean; requireIdentity: boolean; requireGuardianForMinors: boolean; ptRequiresGymMembership: boolean; ptMinAge: number; sources: string[] };
-  capabilities: { canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean };
+  settings: {
+    subscriptionOptional: boolean; requireIdentity: boolean; requireGuardianForMinors: boolean; ptRequiresGymMembership: boolean; ptMinAge: number; sources: string[];
+    healthProfileMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'; defaultFollowUpDays: number | null; helpVideoUrl: string | null; trainerCapacity: number;
+  };
+  capabilities: {
+    canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean;
+    canFollowUp: boolean; canWriteHealth: boolean;
+  };
   cashSessionOpen: boolean;
   packageTypes: { id: string | null; name: string; planCount: number; isPersonalTraining: boolean }[];
   plans: { id: string; name: string; typeId: string | null; durationDays: number; sessions: number | null; price: string; currency: string; maxDiscountPercent: string | null }[];
   sellers: { id: string; name: string }[];
-  trainers: { id: string; name: string; activeMembers: number }[];
+  trainers: { id: string; name: string; activeMembers: number; capacity: number }[];
   suggestedTrainerId: string | null;
   currentUserId: string;
 };
@@ -35,7 +43,10 @@ type Quote = {
   maxDiscountPercent: string | null; discountAllowed: boolean; discountAboveCap: boolean; issues: Issue[];
 };
 type DraftSummary = { id: string; title: string; updatedAt: string; createdBy: { name: string } };
-type Saved = { member: { id: string; memberNo: number; fullName: string }; payments: { receiptNo: string; amount: string }[]; balance: string; balanceCurrency: string; overridden: string[] };
+type Saved = {
+  member: { id: string; memberNo: number; fullName: string }; payments: { receiptNo: string; amount: string }[]; balance: string; balanceCurrency: string; overridden: string[];
+  followUpId: string | null; healthProfile: { answered: number; total: number } | null;
+};
 
 type Props = { isArabic: boolean; onOpenMember: (memberId: string) => void; onCancel: () => void };
 
@@ -55,6 +66,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const branchId = auth.branchId ?? '';
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const t = useMemo(() => text(isArabic), [isArabic]);
+  const x = useMemo(() => extrasText(isArabic), [isArabic]);
 
   const [options, setOptions] = useState<Options | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -93,7 +105,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
         subscription.enabled = loaded.capabilities.canSell;
         if (!loaded.capabilities.canCollect) subscription.payments = [];
         if (!loaded.capabilities.canCollect) subscription.paymentMode = 'PARTIAL';
-        setForm({ step: 1, member: { ...emptyMember }, subscription, overrideReason: '' });
+        const assignee = loaded.capabilities.canFollowUp ? loaded.currentUserId : '';
+        setForm({ step: 1, member: { ...emptyMember }, subscription, overrideReason: '', followUp: emptyFollowUp(loaded.today, loaded.settings.defaultFollowUpDays, assignee), health: { ...emptyHealth } });
       } catch (error) {
         if (!cancelled) setLoadError(errorText(error, t.loadFailed));
       }
@@ -148,6 +161,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
 
   const caps = options.capabilities;
   const settings = options.settings;
+  const suggestedTrainer = options.trainers.find((tr) => tr.id === options.suggestedTrainerId) ?? null;
+  const chosenTrainer = options.trainers.find((tr) => tr.id === sub.trainerId) ?? null;
   const finalShown = quote?.finalPrice ?? localFinal;
   const endShown = quote?.endDate ?? (plan ? endDateOf(sub.startDate, plan.durationDays) : '');
   const money = (value: string) => formatCurrency(value, plan?.currency ?? options.currency, locale);
@@ -158,6 +173,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
     ...(identityMissing && !subscribing ? [{ code: 'IDENTITY_REQUIRED', overridable: true, message: t.identityRequired }] : []),
     ...issues,
   ];
+  const healthMissing = settings.healthProfileMode === 'REQUIRED' && !healthAnswered(form.health).questionsAnswered;
+  if (healthMissing) ruleIssues.push({ code: 'HEALTH_PROFILE_REQUIRED', overridable: false, message: x.healthRequired });
   const needsOverride = ruleIssues.some((i) => i.overridable);
   const blocked = ruleIssues.some((i) => !i.overridable) || (needsOverride && (!caps.canOverride || form.overrideReason.trim().length < 3));
   const finalCents = toCents(finalShown) ?? 0;
@@ -182,6 +199,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   }
   const setMember = (patch: Partial<EnrollmentForm['member']>) => update((f) => ({ ...f, member: { ...f.member, ...patch } }));
   const setSub = (patch: Partial<EnrollmentForm['subscription']>) => update((f) => ({ ...f, subscription: { ...f.subscription, ...patch } }));
+  const setFollowUp = (patch: Partial<EnrollmentForm['followUp']>) => update((f) => ({ ...f, followUp: { ...f.followUp, ...patch } }));
+  const setHealth = (patch: Partial<EnrollmentForm['health']>) => update((f) => ({ ...f, health: { ...f.health, ...patch } }));
 
   function next() {
     setShowProblems(true);
@@ -207,8 +226,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
     try {
       const draft = await apiRequest<{ id: string; data: EnrollmentForm }>(`/enrollments/drafts/${id}`);
       const data = draft.data;
-      if (!data?.member || !data.subscription) throw new Error(t.draftFailed);
-      setForm({ ...data, step: data.step === 2 ? 2 : 1, overrideReason: data.overrideReason ?? '' });
+      if (!data?.member || !data.subscription || !options) throw new Error(t.draftFailed);
+      setForm(normalizeForm(data, options.today));
       setDraftId(draft.id);
       setDraftsOpen(false);
       setMessage(null);
@@ -295,6 +314,13 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           ))}
           <div className="rounded-2xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t.balanceDue}</dt><dd className="mt-1 font-bold tabular-nums">{formatCurrency(saved.balance, saved.balanceCurrency, locale)}</dd></div>
         </dl>
+        {(saved.followUpId || saved.healthProfile) && (
+          <ul className="space-y-1 text-sm text-slate-600">
+            {saved.followUpId && <li>• {t.followUpSaved}</li>}
+            {saved.healthProfile && <li>• {t.healthSaved(saved.healthProfile.answered, saved.healthProfile.total)}</li>}
+          </ul>
+        )}
+        <MemberCodeCard isArabic={isArabic} memberId={saved.member.id} startOpen />
         <p className="text-sm text-slate-500">{t.savedNote}</p>
         <div className="flex flex-wrap gap-2">
           <button className="primary-button" onClick={() => onOpenMember(saved.member.id)} type="button"><UserCheck className="h-4 w-4" />{t.openMember}</button>
@@ -302,7 +328,10 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
             setSaved(null);
             setDraftId(null);
             setQuote(null);
-            setForm({ step: 1, member: { ...emptyMember }, subscription: { ...emptySubscription(options.today, form.subscription.sellerId), enabled: caps.canSell }, overrideReason: '' });
+            setForm({
+              step: 1, member: { ...emptyMember }, subscription: { ...emptySubscription(options.today, form.subscription.sellerId), enabled: caps.canSell }, overrideReason: '',
+              followUp: emptyFollowUp(options.today, settings.defaultFollowUpDays, form.followUp.assignedToId), health: { ...emptyHealth },
+            });
             void loadDrafts();
           }} type="button"><UserPlus className="h-4 w-4" />{t.addAnother}</button>
         </div>
@@ -324,6 +353,13 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           <li aria-current="page" className="font-bold text-slate-900">{t.addMember}</li>
         </ol>
       </nav>
+
+      {settings.helpVideoUrl && (
+        <a className="flex items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900 hover:bg-sky-100" href={settings.helpVideoUrl} rel="noopener noreferrer" target="_blank">
+          <span><PlayCircle className="me-2 inline h-5 w-5" /><strong>{t.videoTitle}</strong> · {t.videoHint}</span>
+          <span className="font-bold">{t.watch}</span>
+        </a>
+      )}
 
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-teal-800 p-5 text-white shadow-sm">
         <div className="flex items-center gap-3">
@@ -446,7 +482,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       <label className={field}><span className={label}>{t.trainer}</span>
                         <select className="form-control" onChange={(e) => setSub({ trainerId: e.target.value })} value={sub.trainerId}>
                           <option value="">{t.noTrainer}</option>
-                          {options.trainers.map((tr) => <option key={tr.id} value={tr.id}>{tr.name} ({tr.activeMembers})</option>)}
+                          {options.trainers.map((tr) => <option key={tr.id} value={tr.id}>{tr.name} ({tr.activeMembers}/{tr.capacity}){tr.activeMembers >= tr.capacity ? ` · ${t.trainerFull}` : ''}</option>)}
                         </select>
                       </label>
                       <label className={field}><span className={label}><MapPin className="me-1 inline h-4 w-4" />{t.source}</span>
@@ -456,15 +492,17 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                         </select>
                       </label>
                     </div>
-                    {options.suggestedTrainerId && (
+                    {suggestedTrainer && (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4">
                         <div>
                           <p className="font-bold text-sky-900">{t.trainerSuggestion}</p>
-                          <p className="text-sm text-sky-800">{options.trainers[0]?.name} · {t.activeMembers(options.trainers[0]?.activeMembers ?? 0)}</p>
+                          <p className="text-sm text-sky-800">{suggestedTrainer.name} ({suggestedTrainer.activeMembers}/{suggestedTrainer.capacity}) · {t.activeMembers(suggestedTrainer.activeMembers)}</p>
                         </div>
                         <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={sub.trainerId === options.suggestedTrainerId} onClick={() => setSub({ trainerId: options.suggestedTrainerId ?? '' })} type="button"><UserCheck className="h-4 w-4" />{t.useSuggested}</button>
                       </div>
                     )}
+                    {chosenTrainer && chosenTrainer.activeMembers >= chosenTrainer.capacity && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{t.trainerFullNote}</p>}
+                    <PreferencesPanel onChange={setSub} onToggle={() => toggle('preferences')} open={Boolean(openPanels.preferences) || Boolean(sub.preferredTime || sub.trainerNote)} sub={sub} t={x} />
                   </div>
                 ) : (
                   <p className="p-5 text-sm text-slate-500">{t.memberOnly}</p>
@@ -539,16 +577,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                 </section>
               )}
 
-              <section className={card}>
-                <div className="flex items-center justify-between gap-3 p-5">
-                  <div><p className="font-extrabold"><CalendarClock className="me-2 inline h-5 w-5 text-teal-700" />{t.followUp}</p><p className="text-sm text-slate-500">{t.followUpLater}</p></div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{t.later}</span>
-                </div>
-                <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-5">
-                  <div><p className="font-extrabold">{t.healthProfile}</p><p className="text-sm text-slate-500">{t.healthLater}</p></div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{t.later}</span>
-                </div>
-              </section>
+              <FollowUpSection allowed={caps.canFollowUp} followUp={form.followUp} onChange={setFollowUp} staff={options.sellers} t={x} />
+              <HealthSection allowed={caps.canWriteHealth} health={form.health} mode={settings.healthProfileMode} onChange={setHealth} onToggle={() => toggle('health')} open={Boolean(openPanels.health) || settings.healthProfileMode === 'REQUIRED'} t={x} />
 
               {(ruleIssues.length > 0 || missingSubscription) && (
                 <section className="space-y-3 rounded-3xl border border-amber-200 bg-amber-50 p-5" aria-labelledby="rules">
@@ -713,11 +743,13 @@ function text(ar: boolean) {
       CASH: pick('نقدي', 'Cash'), CARD: pick('بطاقة', 'Card'), BANK_TRANSFER: pick('تحويل بنكي', 'Bank transfer'), MOBILE_WALLET: pick('محفظة إلكترونية', 'Mobile wallet'),
     } as Record<PaymentMethod, string>,
     paymentNotes: pick('ملاحظات (اختياري)', 'Notes (optional)'),
-    followUp: pick('المتابعة القادمة', 'Next follow-up'),
-    followUpLater: pick('تحديد موعد التواصل القادم مع العميل.', 'Set the next contact with the member.'),
-    healthProfile: pick('الملف الرياضي والصحي', 'Sport and health profile'),
-    healthLater: pick('الصحة وتفضيلات التدريب والأهداف.', 'Health, training preferences and goals.'),
-    later: pick('مرحلة لاحقة', 'Later phase'),
+    followUpSaved: pick('حُددت المتابعة القادمة وتظهر في قائمة المتابعات.', 'The next follow-up is planned and shows in the follow-ups list.'),
+    healthSaved: (n: number, total: number) => (ar ? `حُفظ الملف الرياضي والصحي (${n}/${total}).` : `Sport and health profile saved (${n}/${total}).`),
+    trainerFull: pick('مكتمل', 'full'),
+    trainerFullNote: pick('وصل هذا المدرب إلى الحد الأقصى من المشتركين في إعدادات الاشتراكات. يمكنك المتابعة أو اختيار مدرب آخر.', 'This trainer has reached the member limit in the subscription settings. You can go on or choose another trainer.'),
+    videoTitle: pick('شاهد الشرح', 'Watch the walkthrough'),
+    videoHint: pick('فيديو قصير يشرح إضافة عضو خطوة بخطوة.', 'A short video on adding a member step by step.'),
+    watch: pick('فتح الفيديو', 'Open video'),
     rules: pick('شروط التسجيل', 'Registration rules'),
     subscriptionRequired: pick('إعدادات الاشتراكات تشترط اختيار باقة عند إضافة عضو.', 'The subscription settings require a plan for a new member.'),
     overridable: pick('يمكن تجاوزه بصلاحية وسبب', 'can be overridden with a reason'),
@@ -734,6 +766,7 @@ function text(ar: boolean) {
       PT_BIRTH_DATE_REQUIRED: pick('التدريب الشخصي يتطلب تاريخ الميلاد', 'Personal training needs the birth date'),
       PT_MIN_AGE: pick('التدريب الشخصي من سن محددة', 'Personal training has a minimum age'),
       PT_GYM_MEMBERSHIP_REQUIRED: pick('التدريب الشخصي يتطلب عضوية جيم سارية', 'Personal training needs a current gym subscription'),
+      HEALTH_PROFILE_REQUIRED: pick('الملف الصحي مطلوب: أجب عن الأسئلة الصحية الخمسة', 'The health profile is required: answer the five health questions'),
     } as Record<string, string>,
     summary: pick('ملخص الاشتراك', 'Subscription summary'),
     member: pick('العضو', 'Member'),

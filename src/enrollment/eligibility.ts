@@ -8,6 +8,7 @@ import { ageOn } from '../subscriptions/sale-rules';
 
 export type EligibilityCode =
   | 'IDENTITY_REQUIRED'
+  | 'HEALTH_PROFILE_REQUIRED'
   | 'GUARDIAN_REQUIRED'
   | 'PLAN_GENDER_REQUIRED'
   | 'PLAN_GENDER'

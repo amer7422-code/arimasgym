@@ -6,6 +6,7 @@ import { formatCurrency, formatDate, formatNumber } from '../../shared/formatter
 import SubscriptionsPanel from './SubscriptionsPanel';
 import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
+import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
 
 type MemberListItem = {
   id: string;
@@ -528,6 +529,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
+              <MemberCodeCard isArabic={isArabic} key={`code-${detail.id}`} memberId={detail.id} />
+              {auth.hasPermission('member.followup.manage') && <MemberFollowUpsPanel isArabic={isArabic} key={`follow-ups-${detail.id}`} memberId={detail.id} />}
+              {auth.hasPermission('member.health.read') && <MemberHealthPanel canWrite={auth.hasPermission('member.health.write')} isArabic={isArabic} key={`health-${detail.id}`} memberId={detail.id} />}
               {canReadFinancials && (
                 <div className="border-t border-slate-100 pt-4">
                   <button

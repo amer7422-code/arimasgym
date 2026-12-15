@@ -57,6 +57,7 @@ function toResponse(row: WhatsappAccount): WhatsappAccountResponse {
     phoneNumber: row.phoneNumber,
     status: row.status,
     isAutoSend: row.isAutoSend,
+    branchId: row.branchId,
     dailyLimit: row.dailyLimit,
     lastConnectedAt: row.lastConnectedAt?.toISOString() ?? null,
     lastDisconnectReason: row.lastDisconnectReason,
@@ -147,17 +148,24 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
   async create(staff: StaffContext, dto: CreateWhatsappAccountDto): Promise<WhatsappAccountResponse> {
     try {
       return await this.prisma.$transaction(async (tx) => {
+        if (dto.branchId) await this.activeBranch(tx, dto.branchId);
         const row = await tx.whatsappAccount.create({
           data: {
             label: dto.label,
             provider: dto.provider ?? WhatsappProvider.WEB_QR,
             isAutoSend: dto.isAutoSend ?? false,
+            branchId: dto.branchId ?? null,
             dailyLimit: dto.dailyLimit ?? 30,
             createdById: staff.userId,
             updatedById: staff.userId,
           },
         });
-        await this.record(tx, staff, 'WHATSAPP_ACCOUNT_CREATED', row.id, { provider: row.provider, isAutoSend: row.isAutoSend, dailyLimit: row.dailyLimit });
+        await this.record(tx, staff, 'WHATSAPP_ACCOUNT_CREATED', row.id, {
+          provider: row.provider,
+          isAutoSend: row.isAutoSend,
+          branchId: row.branchId,
+          dailyLimit: row.dailyLimit,
+        });
         return toResponse(row);
       });
     } catch (error) {
@@ -170,12 +178,13 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     try {
       return await this.prisma.$transaction(async (tx) => {
         const before = await this.liveAccount(tx, id);
+        if (dto.branchId) await this.activeBranch(tx, dto.branchId);
         const row = await tx.whatsappAccount.update({
           where: { id },
-          data: { label: dto.label, isAutoSend: dto.isAutoSend, dailyLimit: dto.dailyLimit, updatedById: staff.userId },
+          data: { label: dto.label, isAutoSend: dto.isAutoSend, branchId: dto.branchId, dailyLimit: dto.dailyLimit, updatedById: staff.userId },
         });
-        const changed = (['label', 'isAutoSend', 'dailyLimit'] as const).filter((field) => before[field] !== row[field]);
-        await this.record(tx, staff, 'WHATSAPP_ACCOUNT_UPDATED', id, { changed });
+        const changed = (['label', 'isAutoSend', 'branchId', 'dailyLimit'] as const).filter((field) => before[field] !== row[field]);
+        await this.record(tx, staff, 'WHATSAPP_ACCOUNT_UPDATED', id, { changed, ...(changed.includes('branchId') ? { branchId: row.branchId } : {}) });
         return toResponse(row);
       });
     } catch (error) {
@@ -385,6 +394,11 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     if (provider.isRunning(id)) await provider.stop(id, { logout: true });
     await clearStoredSession(this.prisma, id);
     await this.prisma.whatsappAccount.update({ where: { id }, data: { leaseOwner: null, leaseExpiresAt: null } });
+  }
+
+  private async activeBranch(db: Prisma.TransactionClient, id: string): Promise<void> {
+    const branch = await db.branch.findFirst({ where: { id, isActive: true }, select: { id: true } });
+    if (!branch) throw new UnprocessableEntityException({ message: 'The branch was not found or is not active', error: 'BRANCH_NOT_FOUND' });
   }
 
   private async liveAccount(db: Prisma.TransactionClient, id: string): Promise<WhatsappAccount> {

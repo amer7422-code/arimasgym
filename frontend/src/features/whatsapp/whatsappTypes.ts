@@ -124,6 +124,8 @@ export type WhatsappAccount = {
   phoneNumber: string | null;
   status: AccountStatus;
   isAutoSend: boolean;
+  // WA-008: optional for older servers.
+  branchId?: string | null;
   dailyLimit: number;
   lastConnectedAt: string | null;
   lastDisconnectReason: string | null;

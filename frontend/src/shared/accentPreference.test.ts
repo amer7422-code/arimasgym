@@ -36,6 +36,13 @@ describe('per-user accent preference', () => {
     expect(readAccentMode('user-b', storage)).toBe('current');
   });
 
+  it('restores the liquid glass style', () => {
+    const storage = createMemoryStorage();
+    persistAccentMode('user-a', 'liquid', storage);
+
+    expect(readAccentMode('user-a', storage)).toBe('liquid');
+  });
+
   it('falls back safely when a stored value is not supported', () => {
     const storage = createMemoryStorage();
     storage.setItem('arimas.accent-mode:user-a', 'unexpected');

@@ -64,7 +64,7 @@ const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAcco
 const WhatsappConsentsPage = lazy(() => import('./features/whatsapp/WhatsappConsentsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-import { persistAccentMode, readAccentMode } from './shared/accentPreference';
+import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
 import AccentModeSelector from './shared/AccentModeSelector';
 import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
 import {
@@ -355,7 +355,7 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<'current' | 'functional'>(() => readAccentMode(auth.user?.id, localStorage));
+  const [accentMode, setAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
   const [appearanceOpen, setAppearanceOpen] = useState(false);
   const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
   const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
@@ -580,7 +580,7 @@ function DashboardShell() {
     localStorage.setItem(sidebarPinKey, String(next));
   }
 
-  function changeAccentMode(mode: 'current' | 'functional') {
+  function changeAccentMode(mode: AccentMode) {
     setAccentMode(mode);
     persistAccentMode(auth.user?.id, mode, localStorage);
     setAppearanceOpen(false);

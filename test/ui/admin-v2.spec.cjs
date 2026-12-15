@@ -3047,3 +3047,42 @@ test('calm functional colours give every section its own colour within its group
   await expect.poll(() => sidebar.getByRole('button', { name: 'نظرة عامة' }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
 });
 
+
+test('liquid glass style gives frosted surfaces and iOS-style gradient icon tiles', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-liquid-glass',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view', 'invoice.read'],
+  });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
+  const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
+
+  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
+  await expect(page.locator('[data-accent-mode="liquid"]')).toHaveCount(1);
+
+  // Icon tiles: a gradient of the section colour with a white glyph.
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toContain('linear-gradient');
+  await expect.poll(() => style(membersTile.locator('.nav-section-icon'), 'color')).toBe('rgb(255, 255, 255)');
+  // Sections keep their own colours, so two tiles differ.
+  const invoicesTile = sidebar.getByRole('button', { name: 'الفواتير', exact: true }).locator('.nav-icon-tile');
+  expect(await style(membersTile, 'backgroundImage')).not.toBe(await style(invoicesTile, 'backgroundImage'));
+
+  // The top bar is frosted glass over a soft colour field.
+  await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
+  await expect.poll(() => style(page.locator('[data-accent-mode="liquid"]'), 'backgroundImage')).toContain('radial-gradient');
+
+  // The current page keeps the ARIMAS navy and white row.
+  await expect.poll(() => style(sidebar.getByRole('button', { name: 'نظرة عامة' }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
+
+  // The choice is kept for this user on this device.
+  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:owner-liquid-glass'))).toBe('liquid');
+});
+

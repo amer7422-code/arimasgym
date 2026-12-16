@@ -12,7 +12,7 @@ import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { checkEligibility, type EligibilitySettings } from '../members/eligibility';
 import { IDENTITY_TYPES } from '../members/members.dto';
-import { MembersService, normalizeIdentityNumber } from '../members/members.service';
+import { normalizeIdentityNumber } from '../members/members.service';
 import type { ImportMembersResponse, ImportRowErrorResponse } from './imports.response';
 
 export const IMPORT_COLUMNS = [
@@ -45,11 +45,11 @@ export class ImportsService {
     private readonly ledger: LedgerService,
     private readonly audit: AuditService,
     private readonly outbox: OutboxService,
-    private readonly members: MembersService,
   ) {}
 
   async importMembers(staff: StaffContext, branchId: string, csv: string, dryRun: boolean): Promise<ImportMembersResponse> {
     assertBranch(staff, branchId);
+    if (!hasPermission(staff, 'member.write', branchId)) throw new BadRequestException('Importing members requires member.write');
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
 
@@ -196,14 +196,38 @@ export class ImportsService {
     const importId = randomUUID();
     await this.prisma.$transaction(
       async (tx) => {
+        // Re-read settings inside the write transaction: a setting change after preview must not bypass policy.
+        const currentSettings = await tx.subscriptionSettings.findUnique({ where: { id: 1 } });
+        const currentEligibilitySettings: EligibilitySettings = {
+          requireIdentity: currentSettings?.requireIdentity ?? false,
+          requireGuardianForMinors: currentSettings?.requireGuardianForMinors ?? false,
+          ptRequiresGymMembership: currentSettings?.ptRequiresGymMembership ?? false,
+          ptMinAge: currentSettings?.ptMinAge ?? 16,
+          ptPlanTypeIds: currentSettings?.ptPlanTypeIds ?? [],
+        };
         for (const v of valid) {
-          const member = await this.members.create(staff, {
-            fullName: v.fullName, phone: v.phone, gender: v.gender ?? undefined, homeBranchId: branchId,
-            birthDate: v.birthDate ?? undefined, identityType: v.identityType ?? undefined,
-            identityNumber: v.identityNumber ?? undefined, guardianName: v.guardianName ?? undefined,
-            guardianPhone: v.guardianPhone ?? undefined, guardianRelation: v.guardianRelation ?? undefined,
-            emergencyContactName: v.emergencyContactName ?? undefined, emergencyContactPhone: v.emergencyContactPhone ?? undefined,
-          }, tx);
+          const issues = checkEligibility(currentEligibilitySettings, {
+            gender: v.gender,
+            birthDate: v.birthDate,
+            hasIdentity: Boolean(v.identityType && v.identityNumber),
+            hasGuardian: Boolean(v.guardianName && v.guardianPhone),
+            hasGymMembership: false,
+          }, null, todayIn(branch.timezone));
+          if (issues.length) throw new BadRequestException(issues.map((issue) => issue.message).join('; '));
+          const hasContactData = Boolean(v.guardianName || v.guardianPhone || v.guardianRelation || v.emergencyContactName || v.emergencyContactPhone);
+          if (hasContactData && !hasPermission(staff, 'member.contact.manage', branchId)) {
+            throw new BadRequestException('Importing guardian/emergency contact fields requires member.contact.manage');
+          }
+          const member = await tx.member.create({
+            data: {
+              fullName: v.fullName, phone: v.phone, gender: v.gender, homeBranchId: branchId,
+              birthDate: v.birthDate ? toDbDate(v.birthDate) : undefined,
+              identityType: v.identityType ?? undefined, identityNumber: v.identityNumber ?? undefined,
+              guardianName: v.guardianName ?? undefined, guardianPhone: v.guardianPhone ?? undefined,
+              guardianRelation: v.guardianRelation ?? undefined,
+              emergencyContactName: v.emergencyContactName ?? undefined, emergencyContactPhone: v.emergencyContactPhone ?? undefined,
+            },
+          });
           if (v.plan) {
             // Imported subscriptions were paid in the old system: no new charge.
             await tx.subscription.create({

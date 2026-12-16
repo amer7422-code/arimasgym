@@ -19,6 +19,8 @@ export class CreateMemberDto {
   @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
   @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
   @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
+  // Identity requirement override is owner-controlled, reasoned and audited.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class UpdateMemberDto {
@@ -71,6 +73,13 @@ export class FollowUpDto {
 export class ConvertLeadDto {
   @IsOptional() @IsUUID() homeBranchId?: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
+  @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
+  @IsOptional() @IsIn(IDENTITY_TYPES) identityType?: IdentityDocumentType;
+  @IsOptional() @IsString() @Length(3, 40) identityNumber?: string;
+  @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
+  @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class ListLeadsDto extends PaginationDto {

@@ -37,3 +37,7 @@ export class CreatePlacementDto {
 export class ClosePlacementDto {
   @Matches(DATE_ONLY) endsOn!: string;
 }
+
+export class CloseEmploymentPeriodDto {
+  @Matches(DATE_ONLY) endsOn!: string;
+}

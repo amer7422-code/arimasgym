@@ -590,6 +590,9 @@ export class SubscriptionsService {
     }
 
     const period = dto.period ?? 'all';
+    const dataScope = dto.dataScope ?? 'currentBranch';
+    if (!['all', 'today', '7d', '30d', '90d', 'custom'].includes(period)) throw new BadRequestException('Invalid statistics period');
+    if (!['currentBranch', 'accessibleBranches'].includes(dataScope)) throw new BadRequestException('Invalid statistics data scope');
     if (period === 'custom' && (!dto.periodFrom || !dto.periodTo)) {
       throw new BadRequestException('Custom period needs periodFrom and periodTo');
     }
@@ -597,7 +600,7 @@ export class SubscriptionsService {
     if (dto.periodTo && !isDateString(dto.periodTo)) throw new BadRequestException('periodTo must be a valid YYYY-MM-DD date');
     if (period === 'custom' && dto.periodFrom! > dto.periodTo!) throw new BadRequestException('periodFrom must not be after periodTo');
 
-    const branches = dto.dataScope === 'accessibleBranches'
+    const branches = dataScope === 'accessibleBranches'
       ? await this.prisma.branch.findMany({
           where: staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } },
           select: { id: true, timezone: true },
@@ -655,7 +658,7 @@ export class SubscriptionsService {
       totals.upcoming += upcoming;
       totals.active += active;
     }
-    return { branchId: dto.branchId, branchIds: branches.map((branch) => branch.id), period, dataScope: dto.dataScope ?? 'currentBranch', ...totals };
+    return { branchId: dto.branchId, branchIds: branches.map((branch) => branch.id), period, dataScope, ...totals };
   }
 
   // Read-only register: staff may see subscriptions only for members managed by

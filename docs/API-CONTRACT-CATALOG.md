@@ -186,7 +186,7 @@ The global AuthGuard reloads user/member active state and staff assignments from
 
 ### Current permissions
 
-`branch.manage`, `staff.manage`, `member.read`, `member.write`, `lead.manage`, `plan.manage`, `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `discount.apply`, `payment.collect`, `payment.refund`, `invoice.read`, `invoice.issue`, `credit_note.issue`, `payment.allocate`, `cash.session`, `checkin.record`, `report.view`, `import.run`, `audit.read`.
+`branch.manage`, `staff.manage`, `member.read`, `member.write`, `member.identity.read`, `member.identity.override`, `member.contact.read`, `member.contact.manage`, `lead.manage`, `plan.manage`, `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `discount.apply`, `payment.collect`, `payment.refund`, `invoice.read`, `invoice.issue`, `credit_note.issue`, `payment.allocate`, `cash.session`, `checkin.record`, `report.view`, `import.run`, `audit.read`.
 
 Important implementation facts:
 

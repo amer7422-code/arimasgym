@@ -38,6 +38,8 @@ type MemberDetail = {
   birthDate: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  // Without member.contact.read the server sends no contacts; the screen hides them and never sends them back.
+  contactsHidden?: boolean;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   notes: string | null;
   homeBranchId: string;
@@ -145,6 +147,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     search: isArabic ? 'ابحث بالاسم أو الهاتف أو رقم العضوية' : 'Search name, phone or member number',
     searchButton: isArabic ? 'بحث' : 'Search',
     add: isArabic ? 'إضافة عضو' : 'Add member',
+    quickAdd: isArabic ? 'تسجيل سريع' : 'Quick add',
     count: isArabic ? 'عضو' : 'members',
     empty: isArabic ? 'لا يوجد أعضاء في هذا الفرع.' : 'No members in this branch yet.',
     noResults: isArabic ? 'لا توجد نتائج مطابقة للبحث.' : 'No members match this search.',
@@ -333,8 +336,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             phone: form.phone.trim(),
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
-            emergencyContactName: form.emergencyContactName.trim(),
-            ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            ...(detail.contactsHidden ? {} : { emergencyContactName: form.emergencyContactName.trim() }),
+            ...(!detail.contactsHidden && form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
             notes: form.notes,
             status: form.status,
           },
@@ -402,7 +405,12 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
           <h1 className="mt-2 text-2xl font-black text-slate-950">{text.title}</h1>
           <p className="mt-2 text-sm leading-7 text-slate-500">{text.description}</p>
         </div>
-        {canWrite && <button className="primary-button" onClick={startCreate} type="button"><Plus className="h-4 w-4" />{text.add}</button>}
+        {canWrite && (
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={startCreate} type="button">{text.quickAdd}</button>
+            <a className="primary-button" href="#/members/new"><Plus className="h-4 w-4" />{text.add}</a>
+          </div>
+        )}
       </header>
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">
@@ -470,8 +478,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
               </div>
-              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
-              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label>
+              {!(formMode === 'edit' && detail?.contactsHidden) && <><label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label></>}
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.notes}</span><textarea className="form-control min-h-24" maxLength={2000} onChange={(event) => setForm({ ...form, notes: event.target.value })} value={form.notes} /></label>
               {formMode === 'edit' && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.status}</span><select className="form-control" onChange={(event) => setForm({ ...form, status: event.target.value as MemberForm['status'] })} value={form.status}><option value="ACTIVE">{text.active}</option><option value="INACTIVE">{text.inactive}</option><option value="BLOCKED">{text.blocked}</option></select></label>}
               {actionError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
@@ -491,7 +499,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
                 {canReadFinancials && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance ?? "0", detail.balanceCurrency ?? detail.homeBranch.currency, locale)}</p></div>}
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>
+                {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}
               </div>
               {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}

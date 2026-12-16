@@ -10,6 +10,7 @@ import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
+import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
 import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
 
@@ -41,6 +42,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     access: p.access,
     allowedBranchIds: p.allowedBranches.map((b) => b.branchId),
     maxFreezeDays: p.maxFreezeDays,
+    maxDiscountPercent: p.maxDiscountPercent === null ? null : fmtPercent(p.maxDiscountPercent),
     isActive: p.isActive,
     branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
     priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
@@ -119,6 +121,7 @@ export class SubscriptionsService {
             currency: dto.currency ?? 'SDG',
             access: dto.access,
             maxFreezeDays: dto.maxFreezeDays ?? 30,
+            maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
           include: PLAN_INCLUDE,
@@ -151,7 +154,10 @@ export class SubscriptionsService {
       }
       const after = await tx.plan.update({
         where: { id },
-        data: { name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays },
+        data: {
+          name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays,
+          maxDiscountPercent: dto.maxDiscountPercent === undefined ? undefined : dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
+        },
         include: PLAN_INCLUDE,
       });
       await this.audit.record({
@@ -163,7 +169,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent'] as const)
         .filter((field) => beforeView[field] !== afterView[field]);
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -362,9 +368,16 @@ export class SubscriptionsService {
 
   // Sale posts the charge to the member's account: Dr receivables, Cr revenue.
   // Payment is a separate step, so a sale can be paid now, later or in parts.
-  async sell(staff: StaffContext, dto: SellSubscriptionDto): Promise<SubscriptionSaleResponse> {
+  // MEM-ADD-001: `db` lets the add-member flow sell inside its own transaction; `extra` carries what that flow
+  // records about the sale and the requirement override it already checked.
+  async sell(
+    staff: StaffContext,
+    dto: SellSubscriptionDto,
+    db?: Prisma.TransactionClient,
+    extra: { overrideReason?: string } = {},
+  ): Promise<SubscriptionSaleResponse> {
     assertBranch(staff, dto.branchId);
-    return this.prisma.$transaction(async (tx) => {
+    const run = async (tx: Prisma.TransactionClient): Promise<SubscriptionSaleResponse> => {
       // Serialize all subscription lifecycle writes per member.
       await this.lockMember(tx, dto.memberId);
       const [member, plan, branch] = await Promise.all([
@@ -385,6 +398,14 @@ export class SubscriptionsService {
       const price = dto.price ? toMoney(dto.price) : listPrice;
       if (price.greaterThan(listPrice)) throw new BadRequestException('price cannot exceed the plan price');
       if (price.lessThan(listPrice) && !hasPermission(staff, 'discount.apply', dto.branchId)) throw new ForbiddenException('Discounts need discount.apply');
+      // MEM-ADD-001: the plan's discount cap; discount.unlimited goes past it.
+      const discountAboveCap = plan.maxDiscountPercent !== null && price.lessThan(discountFloor(listPrice, plan.maxDiscountPercent));
+      if (discountAboveCap && !hasPermission(staff, 'discount.unlimited', dto.branchId)) {
+        throw new ForbiddenException(`The discount is above this plan's limit of ${fmtPercent(plan.maxDiscountPercent!)}%`);
+      }
+      const sellerId = dto.sellerId ?? staff.userId;
+      if (dto.sellerId && !(await staffAtBranch(tx, dto.sellerId, branch.id))) throw new BadRequestException('The seller is not active staff at this branch');
+      if (dto.trainerId && !(await staffAtBranch(tx, dto.trainerId, branch.id, 'TRAINER'))) throw new BadRequestException('The trainer is not an active trainer at this branch');
 
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;
@@ -435,6 +456,9 @@ export class SubscriptionsService {
           remainingSessions: plan.sessions,
           maxFreezeDays: plan.maxFreezeDays,
           createdById: staff.userId,
+          sellerId,
+          trainerId: dto.trainerId ?? null,
+          source: dto.source?.trim() || null,
         },
       });
       let invoiceId: string | null = null;
@@ -473,7 +497,12 @@ export class SubscriptionsService {
           entity: 'subscription',
           entityId: sub.id,
           branchId: branch.id,
-          data: { memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate },
+          data: {
+            memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate,
+            sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
+            ...(discountAboveCap ? { discountAboveCap: true } : {}),
+            ...(extra.overrideReason ? { overrideReason: extra.overrideReason } : {}),
+          },
         },
         tx,
       );
@@ -483,7 +512,8 @@ export class SubscriptionsService {
         payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
       });
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
-    });
+    };
+    return db ? run(db) : this.prisma.$transaction(run);
   }
 
   // Read-only register: staff may see subscriptions only for members managed by
@@ -713,6 +743,9 @@ export class SubscriptionsService {
       allowedBranchIds: sub.allowedBranchIds,
       remainingSessions: sub.remainingSessions,
       frozenDaysUsed: sub.frozenDaysUsed,
+      sellerId: sub.sellerId,
+      trainerId: sub.trainerId,
+      source: sub.source,
       maxFreezeDays: sub.maxFreezeDays,
     };
   }

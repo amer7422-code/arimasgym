@@ -1,0 +1,116 @@
+import { Type } from 'class-transformer';
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsObject,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Length,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator';
+import type { Gender, IdentityDocumentType, PaymentMethod } from '@prisma/client';
+import { MONEY_PATTERN } from '../common/money';
+import { IDENTITY_TYPES } from '../members/members.dto';
+import { PERCENT_PATTERN } from '../subscriptions/subscriptions.dto';
+
+// MEM-ADD-001: the two-step add-member flow. Step 1 is the member, step 2 the optional subscription and payment.
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'];
+
+export class EnrollmentMemberDto {
+  @IsString() @Length(2, 120) fullName!: string;
+  @IsString() @MaxLength(30) phone!: string;
+  @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
+  @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
+  @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string;
+  @IsOptional() @IsString() @MaxLength(30) emergencyContactPhone?: string;
+  @IsOptional() @IsString() @MaxLength(2000) notes?: string;
+  @IsOptional() @IsIn(IDENTITY_TYPES) identityType?: IdentityDocumentType;
+  @IsOptional() @IsString() @Length(3, 40) identityNumber?: string;
+  @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
+  @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
+  @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
+}
+
+export class EnrollmentPaymentDto {
+  @IsIn(METHODS) method!: PaymentMethod;
+  @Matches(MONEY_PATTERN, { message: 'amount must be a decimal string like "15000.00"' }) amount!: string;
+  @IsOptional() @IsString() @MaxLength(100) reference?: string;
+}
+
+export class EnrollmentSubscriptionDto {
+  @IsUUID() planId!: string;
+  @IsOptional() @Matches(DATE) startDate?: string;
+  // One of the two; the other is worked out on the server.
+  @IsOptional() @Matches(PERCENT_PATTERN, { message: 'discountPercent must be between 0 and 100 with up to two decimals' }) discountPercent?: string;
+  @IsOptional() @Matches(MONEY_PATTERN) discountAmount?: string;
+  @IsOptional() @IsUUID() sellerId?: string;
+  @IsOptional() @IsUUID() trainerId?: string;
+  @IsOptional() @IsString() @MaxLength(60) source?: string;
+  // FULL: the payments add up to the final price. PARTIAL: less is paid now and the rest stays owed.
+  @IsIn(['FULL', 'PARTIAL']) paymentMode!: 'FULL' | 'PARTIAL';
+  @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => EnrollmentPaymentDto) payments!: EnrollmentPaymentDto[];
+  @IsOptional() @IsString() @MaxLength(500) paymentNote?: string;
+}
+
+export class CreateEnrollmentDto {
+  @IsUUID() branchId!: string;
+  @ValidateNested() @Type(() => EnrollmentMemberDto) member!: EnrollmentMemberDto;
+  @IsOptional() @ValidateNested() @Type(() => EnrollmentSubscriptionDto) subscription?: EnrollmentSubscriptionDto;
+  // Needed, with member.identity.override, to save past a rule that allows an override.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
+  // The draft this form came from; deleted when the member is saved.
+  @IsOptional() @IsUUID() draftId?: string;
+}
+
+export class EnrollmentQuoteDto {
+  @IsUUID() branchId!: string;
+  @IsUUID() planId!: string;
+  @IsOptional() @Matches(DATE) startDate?: string;
+  @IsOptional() @Matches(PERCENT_PATTERN, { message: 'discountPercent must be between 0 and 100 with up to two decimals' }) discountPercent?: string;
+  @IsOptional() @Matches(MONEY_PATTERN) discountAmount?: string;
+  // What step 1 knows about the member, for the eligibility notes.
+  @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
+  @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
+  @IsOptional() @IsBoolean() hasIdentity?: boolean;
+  @IsOptional() @IsBoolean() hasGuardian?: boolean;
+}
+
+export class SaveEnrollmentDraftDto {
+  @IsUUID() branchId!: string;
+  @IsString() @Length(1, 120) title!: string;
+  @IsObject() data!: Record<string, unknown>;
+}
+
+export class UpdateEnrollmentDraftDto {
+  @IsString() @Length(1, 120) title!: string;
+  @IsObject() data!: Record<string, unknown>;
+}
+
+export class ListEnrollmentDraftsDto {
+  @IsUUID() branchId!: string;
+}
+
+export class EnrollmentOptionsQueryDto {
+  @IsUUID() branchId!: string;
+}
+
+export class UpdateSubscriptionSettingsDto {
+  @IsOptional() @IsBoolean() subscriptionOptional?: boolean;
+  @IsOptional() @IsBoolean() requireIdentity?: boolean;
+  @IsOptional() @IsBoolean() requireGuardianForMinors?: boolean;
+  @IsOptional() @IsBoolean() ptRequiresGymMembership?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(99) ptMinAge?: number;
+  @IsOptional() @IsArray() @ArrayMaxSize(20) @IsUUID('all', { each: true }) ptPlanTypeIds?: string[];
+  @IsOptional() @IsArray() @ArrayMaxSize(30) @IsString({ each: true }) @Length(1, 60, { each: true }) sources?: string[];
+}

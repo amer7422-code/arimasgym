@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
+import { useAuth } from '../../auth/AuthProvider';
 
 type SubscriptionSummary = {
   id: string;
@@ -38,6 +40,8 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string };
+
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
   return error instanceof Error ? error.message : fallback;
@@ -64,9 +68,15 @@ export default function SubscriptionsPanel(props: Props) {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
-  const [planId, setPlanId] = useState('');
-  const [startDate, setStartDate] = useState('');
-  const [salePrice, setSalePrice] = useState('');
+  // A sale whose answer never arrived is kept in the browser (survives a reload) and restored here, so the
+  // retry sends the same Idempotency-Key and the server returns the first sale instead of selling a renewal.
+  // It is kept per staff member and removed at logout.
+  const { user } = useAuth();
+  const pendingScope = staffScope(user?.id, `sale.${memberId}`);
+  const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
+  const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
+  const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
+  const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -76,7 +86,6 @@ export default function SubscriptionsPanel(props: Props) {
   const [freezeReason, setFreezeReason] = useState('');
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
-  const saleKey = useRef<{ signature: string; key: string } | null>(null);
 
   const words = {
     sell: isArabic ? 'بيع اشتراك / تجديد' : 'Sell subscription / renew',
@@ -106,6 +115,9 @@ export default function SubscriptionsPanel(props: Props) {
     retryProfile: isArabic ? 'إعادة تحديث ملف العضو' : 'Retry member profile refresh',
     actionRefreshFailed: isArabic ? 'تم تنفيذ الإجراء، لكن تعذر تحديث ملف العضو. أعد المحاولة دون تكرار الإجراء.' : 'The subscription action was completed, but the member profile could not be refreshed. Retry the refresh without repeating the action.',
     retryActionRefresh: isArabic ? 'إعادة تحديث ملف العضو' : 'Retry member profile',
+    pendingSale: isArabic ? 'لم تصل نتيجة محاولة بيع سابقة لهذا العضو، وربما تمت. اضغط تأكيد البيع بنفس الاختيارات: إن كانت قد تمت فلن تُسجّل مرة ثانية.' : 'An earlier sale to this member got no answer and may have gone through. Press Confirm sale with the same choices: if it went through, it is not recorded twice.',
+    pendingChanged: isArabic ? 'غيّرت الاختيارات عن المحاولة السابقة. أعدها كما كانت، أو تحقق من اشتراكات العضو أعلاه ثم تجاهل المحاولة السابقة.' : 'The choices differ from the earlier attempt. Put them back, or check the subscriptions below and then discard the earlier attempt.',
+    discardPending: isArabic ? 'تحققت، تجاهل المحاولة السابقة' : 'Checked, discard the earlier attempt',
   };
 
   useEffect(() => {
@@ -132,17 +144,25 @@ export default function SubscriptionsPanel(props: Props) {
     return () => { active = false; };
   }, [branchId, canSell, isArabic]);
 
+  function currentSaleBody(): SaleBody | null {
+    if (!branchId || !planId) return null;
+    return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
+  }
+  const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
+
+  function discardPending() {
+    clearPending(pendingScope);
+    setPendingSale(null);
+  }
+
   async function sell(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!branchId || !planId || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh) return;
+    const saleBody = currentSaleBody();
+    if (!saleBody || pendingDiffers || memberStatus !== 'ACTIVE' || saleNeedsRefresh || actionNeedsRefresh) return;
     setBusy(true);
     setError(null);
     setNotice(null);
-    const saleBody = { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
-    const signature = JSON.stringify(saleBody);
-    const previousSale = saleKey.current;
-    const key = previousSale?.signature === signature ? previousSale.key : crypto.randomUUID();
-    saleKey.current = { signature, key };
+    const key = pendingKeyFor(pendingScope, saleBody, { keepBody: true });
     let saleCommitted = false;
     try {
       await apiRequest('/subscriptions', {
@@ -151,14 +171,20 @@ export default function SubscriptionsPanel(props: Props) {
         headers: { 'Idempotency-Key': key },
       });
       saleCommitted = true;
+      clearPending(pendingScope);
+      setPendingSale(null);
       setSaleNeedsRefresh(true);
       setNotice(words.saleDone);
       await onChanged();
-      saleKey.current = null;
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
     } catch (saleError) {
+      if (!saleCommitted) {
+        // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
+        if (saleError instanceof ApiError && isDefiniteRefusal(saleError.status)) clearPending(pendingScope);
+        setPendingSale(loadPending<SaleBody>(pendingScope));
+      }
       setError(saleCommitted ? words.refreshFailed : messageOf(saleError, isArabic ? 'تعذر تسجيل الاشتراك.' : 'Could not sell subscription.'));
     } finally {
       setBusy(false);
@@ -170,7 +196,6 @@ export default function SubscriptionsPanel(props: Props) {
     setError(null);
     try {
       await onChanged();
-      saleKey.current = null;
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
@@ -306,8 +331,14 @@ export default function SubscriptionsPanel(props: Props) {
               </label>
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
+              {pendingSale && (
+                <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
+                  <p>{pendingDiffers ? words.pendingChanged : words.pendingSale}</p>
+                  <button className="rounded-xl border border-amber-300 bg-white px-3 py-1 text-xs font-bold" disabled={busy} onClick={discardPending} type="button">{words.discardPending}</button>
+                </div>
+              )}
               {saleNeedsRefresh && <button className="rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-bold text-amber-900" disabled={busy} onClick={() => void retryProfileRefresh()} type="button">{words.retryProfile}</button>}
-              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
+              <button className="primary-button" disabled={busy || !planId || saleNeedsRefresh || actionNeedsRefresh || pendingDiffers} type="submit">{busy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}{words.sellButton}</button>
             </>
           )}
         </form>

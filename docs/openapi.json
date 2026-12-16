@@ -20335,6 +20335,1144 @@
         ],
         "x-branch-scope": "Organization-wide. WA-004: automatic messages on events; every automation starts off."
       }
+    },
+    "/enrollments/drafts/{id}": {
+      "get": {
+        "operationId": "get_enrollments_drafts_id",
+        "summary": "Open a draft",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Draft id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Open a draft",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentDraftDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      },
+      "put": {
+        "operationId": "put_enrollments_drafts_id",
+        "summary": "Replace a draft and extend its expiry",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Draft id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Replace a draft and extend its expiry",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentDraftDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEnrollmentDraftDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      },
+      "delete": {
+        "operationId": "delete_enrollments_drafts_id",
+        "summary": "Delete a draft",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "Draft id",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Delete a draft"
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      }
+    },
+    "/enrollments": {
+      "post": {
+        "operationId": "post_enrollments",
+        "summary": "Add a member, optionally with a subscription and payments, in one transaction",
+        "description": "MEM-ADD-001. Reuses MembersService.create (member.created), SubscriptionsService.sell (invoice, ledger, membership.subscription.sold) and FinanceService.collect per payment (finance.payment.collected). The price is computed on the server. A subscription needs subscription.sell, a discount discount.apply (past the plan cap also discount.unlimited), a payment payment.collect, and a rule override member.identity.override plus overrideReason. A source draft is deleted on success.",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "8-100 characters; same key and same request replays the original response. Reuse with a different body returns 422; concurrent request returns 409.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 100,
+              "pattern": "^[A-Za-z0-9_-]{8,100}$"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Add a member, optionally with a subscription and payments, in one transaction",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEnrollmentDto"
+              }
+            }
+          }
+        },
+        "x-idempotency": "required",
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      }
+    },
+    "/enrollments/options": {
+      "get": {
+        "operationId": "get_enrollments_options",
+        "summary": "Everything the add-member screen needs for a branch: settings, package types and plans, sellers, trainers and the caller's rights",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch the member is added to",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Everything the add-member screen needs for a branch: settings, package types and plans, sellers, trainers and the caller's rights",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentOptionsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      }
+    },
+    "/enrollments/drafts": {
+      "get": {
+        "operationId": "get_enrollments_drafts",
+        "summary": "List unexpired add-member drafts of a branch (without their data)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch of the drafts",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "List unexpired add-member drafts of a branch (without their data)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EnrollmentDraftSummary"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      },
+      "post": {
+        "operationId": "post_enrollments_drafts",
+        "summary": "Save an unfinished add-member form as a draft (expires after 30 days)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": "Save an unfinished add-member form as a draft (expires after 30 days)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentDraftDetail"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEnrollmentDraftDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      }
+    },
+    "/enrollments/quote": {
+      "post": {
+        "operationId": "post_enrollments_quote",
+        "summary": "Work out the price, discount, end date and eligibility notes on the server; writes nothing",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Work out the price, discount, end date and eligibility notes on the server; writes nothing",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnrollmentQuoteResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EnrollmentQuoteDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "member.write in the named branch; selling, discounts, overrides and payments are checked again per branch in the service."
+      }
+    },
+    "/subscription-settings": {
+      "get": {
+        "operationId": "get_subscription_settings",
+        "summary": "Read the organization-wide subscription settings",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Read the organization-wide subscription settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches."
+      },
+      "put": {
+        "operationId": "put_subscription_settings",
+        "summary": "Change the organization-wide subscription settings",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "subscription.settings.manage"
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Change the organization-wide subscription settings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionSettingsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict (duplicate, archived record or rule violation)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSubscriptionSettingsDto"
+              }
+            }
+          }
+        },
+        "x-branch-scope": "Organization-wide; subscription.settings.manage must be held for all branches."
+      }
     }
   },
   "components": {
@@ -20810,6 +21948,19 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "maxDiscountPercent": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+                "description": "0 to 100 with up to two decimals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Largest discount in percent; null = no cap"
           }
         }
       },
@@ -20844,6 +21995,19 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "maxDiscountPercent": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+                "description": "0 to 100 with up to two decimals"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Largest discount in percent; null = no cap"
           }
         }
       },
@@ -20875,7 +22039,22 @@
           },
           "price": {
             "type": "string",
-            "pattern": "^\\\\d{1,10}(\\\\.\\\\d{1,2})?$"
+            "pattern": "^\\\\d{1,10}(\\\\.\\\\d{1,2})?$",
+            "description": "Lower than the list price is a discount (discount.apply); below the plan cap also needs discount.unlimited."
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active staff at the sale branch; defaults to the caller"
+          },
+          "trainerId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active TRAINER at the sale branch"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 60
           }
         }
       },
@@ -20948,6 +22127,34 @@
           "notes": {
             "type": "string",
             "maxLength": 2000
+          },
+          "identityType": {
+            "type": "string",
+            "enum": [
+              "NATIONAL_ID",
+              "PASSPORT",
+              "RESIDENCE_PERMIT",
+              "OTHER"
+            ]
+          },
+          "identityNumber": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "description": "Stored without spaces or dashes, upper case; unique per document type"
+          },
+          "guardianName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "guardianPhone": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "guardianRelation": {
+            "type": "string",
+            "maxLength": 40
           }
         }
       },
@@ -20995,6 +22202,34 @@
               "INACTIVE",
               "BLOCKED"
             ]
+          },
+          "identityType": {
+            "type": "string",
+            "enum": [
+              "NATIONAL_ID",
+              "PASSPORT",
+              "RESIDENCE_PERMIT",
+              "OTHER"
+            ]
+          },
+          "identityNumber": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "description": "Stored without spaces or dashes, upper case; unique per document type"
+          },
+          "guardianName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "guardianPhone": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "guardianRelation": {
+            "type": "string",
+            "maxLength": 40
           }
         }
       },
@@ -21879,7 +23114,14 @@
           "balance",
           "balanceCurrency",
           "subscriptions",
-          "createdAt"
+          "createdAt",
+          "identityType",
+          "identityNumber",
+          "identityOnFile",
+          "contactsHidden",
+          "guardianName",
+          "guardianPhone",
+          "guardianRelation"
         ],
         "properties": {
           "id": {
@@ -21970,6 +23212,54 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "identityType": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "NATIONAL_ID",
+                  "PASSPORT",
+                  "RESIDENCE_PERMIT",
+                  "OTHER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "identityNumber": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guardianName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guardianPhone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "guardianRelation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identityOnFile": {
+            "type": "boolean",
+            "description": "An identity document is stored; the number shows only with member.identity.read"
+          },
+          "contactsHidden": {
+            "type": "boolean",
+            "description": "Guardian and emergency contact are null because the caller lacks member.contact.read"
           }
         }
       },
@@ -23090,7 +24380,8 @@
           "maxFreezeDays",
           "isActive",
           "branchPrices",
-          "priceAtBranch"
+          "priceAtBranch",
+          "maxDiscountPercent"
         ],
         "properties": {
           "id": {
@@ -23244,6 +24535,12 @@
           },
           "showInApp": {
             "type": "boolean"
+          },
+          "maxDiscountPercent": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -23264,7 +24561,10 @@
           "allowedBranchIds",
           "remainingSessions",
           "frozenDaysUsed",
-          "maxFreezeDays"
+          "maxFreezeDays",
+          "sellerId",
+          "trainerId",
+          "source"
         ],
         "properties": {
           "id": {
@@ -23346,6 +24646,26 @@
           "maxFreezeDays": {
             "type": "integer",
             "minimum": 0
+          },
+          "sellerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "trainerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "source": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },
@@ -30222,6 +31542,870 @@
           },
           "waiting": {
             "type": "integer"
+          }
+        }
+      },
+      "CreateEnrollmentDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "member"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "member": {
+            "$ref": "#/components/schemas/EnrollmentMemberDto"
+          },
+          "subscription": {
+            "$ref": "#/components/schemas/EnrollmentSubscriptionDto"
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          },
+          "draftId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
+      },
+      "SubscriptionSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscriptionOptional",
+          "requireIdentity",
+          "requireGuardianForMinors",
+          "ptRequiresGymMembership",
+          "ptMinAge",
+          "ptPlanTypeIds",
+          "sources",
+          "updatedAt"
+        ],
+        "properties": {
+          "subscriptionOptional": {
+            "type": "boolean"
+          },
+          "requireIdentity": {
+            "type": "boolean"
+          },
+          "requireGuardianForMinors": {
+            "type": "boolean"
+          },
+          "ptRequiresGymMembership": {
+            "type": "boolean"
+          },
+          "ptMinAge": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "ptPlanTypeIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SaveEnrollmentDraftDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "title",
+          "data"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "data": {
+            "type": "object",
+            "description": "The form as the screen keeps it; at most 60 KB"
+          }
+        }
+      },
+      "UpdateSubscriptionSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "subscriptionOptional": {
+            "type": "boolean"
+          },
+          "requireIdentity": {
+            "type": "boolean"
+          },
+          "requireGuardianForMinors": {
+            "type": "boolean"
+          },
+          "ptRequiresGymMembership": {
+            "type": "boolean"
+          },
+          "ptMinAge": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 99
+          },
+          "ptPlanTypeIds": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 60
+            }
+          }
+        }
+      },
+      "EnrollmentMemberDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fullName",
+          "phone"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ]
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "emergencyContactName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "emergencyContactPhone": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "identityType": {
+            "type": "string",
+            "enum": [
+              "NATIONAL_ID",
+              "PASSPORT",
+              "RESIDENCE_PERMIT",
+              "OTHER"
+            ]
+          },
+          "identityNumber": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 40,
+            "description": "Stored without spaces or dashes, upper case; unique per document type"
+          },
+          "guardianName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "guardianPhone": {
+            "type": "string",
+            "maxLength": 30
+          },
+          "guardianRelation": {
+            "type": "string",
+            "maxLength": 40
+          }
+        }
+      },
+      "EnrollmentDraftDetail": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "title",
+          "data",
+          "updatedAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "EnrollmentSubscriptionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "paymentMode",
+          "payments"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "discountPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+            "description": "0 to 100 with up to two decimals"
+          },
+          "discountAmount": {
+            "type": "string",
+            "pattern": "^\\\\d{1,10}(\\\\.\\\\d{1,2})?$"
+          },
+          "sellerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "trainerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "source": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "paymentMode": {
+            "type": "string",
+            "enum": [
+              "FULL",
+              "PARTIAL"
+            ],
+            "description": "FULL: payments add up to the final price. PARTIAL: less is paid now and the rest stays owed."
+          },
+          "payments": {
+            "type": "array",
+            "maxItems": 5,
+            "items": {
+              "$ref": "#/components/schemas/EnrollmentPaymentDto"
+            }
+          },
+          "paymentNote": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
+      },
+      "EnrollmentQuoteResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "planId",
+          "currency",
+          "listPrice",
+          "discountPercent",
+          "discountAmount",
+          "finalPrice",
+          "startDate",
+          "endDate",
+          "maxDiscountPercent",
+          "discountAllowed",
+          "discountAboveCap",
+          "issues"
+        ],
+        "properties": {
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$"
+          },
+          "listPrice": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "discountPercent": {
+            "type": "string"
+          },
+          "discountAmount": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "finalPrice": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "maxDiscountPercent": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "discountAllowed": {
+            "type": "boolean"
+          },
+          "discountAboveCap": {
+            "type": "boolean"
+          },
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "overridable",
+                "message"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string",
+                  "enum": [
+                    "IDENTITY_REQUIRED",
+                    "GUARDIAN_REQUIRED",
+                    "GUARDIAN_BIRTH_DATE_REQUIRED",
+                    "PLAN_GENDER_REQUIRED",
+                    "PLAN_GENDER",
+                    "PLAN_BIRTH_DATE_REQUIRED",
+                    "PLAN_AGE",
+                    "PT_BIRTH_DATE_REQUIRED",
+                    "PT_MIN_AGE",
+                    "PT_GYM_MEMBERSHIP_REQUIRED"
+                  ]
+                },
+                "overridable": {
+                  "type": "boolean"
+                },
+                "message": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "EnrollmentQuoteDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "planId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "planId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "discountPercent": {
+            "type": "string",
+            "pattern": "^(100(\\.0{1,2})?|\\d{1,2}(\\.\\d{1,2})?)$",
+            "description": "0 to 100 with up to two decimals"
+          },
+          "discountAmount": {
+            "type": "string",
+            "pattern": "^\\\\d{1,10}(\\\\.\\\\d{1,2})?$"
+          },
+          "gender": {
+            "type": "string",
+            "enum": [
+              "MALE",
+              "FEMALE"
+            ]
+          },
+          "birthDate": {
+            "type": "string",
+            "format": "date"
+          },
+          "hasIdentity": {
+            "type": "boolean"
+          },
+          "hasGuardian": {
+            "type": "boolean"
+          }
+        }
+      },
+      "EnrollmentResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "member",
+          "subscription",
+          "payments",
+          "balance",
+          "balanceCurrency",
+          "overridden"
+        ],
+        "properties": {
+          "member": {
+            "$ref": "#/components/schemas/MemberListItem"
+          },
+          "subscription": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSaleResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "receiptNo",
+                "amount",
+                "method",
+                "currency"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "receiptNo": {
+                  "type": "string"
+                },
+                "amount": {
+                  "type": "string",
+                  "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                },
+                "method": {
+                  "type": "string",
+                  "enum": [
+                    "CASH",
+                    "CARD",
+                    "BANK_TRANSFER",
+                    "MOBILE_WALLET"
+                  ]
+                },
+                "currency": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "balance": {
+            "type": "string",
+            "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+          },
+          "balanceCurrency": {
+            "type": "string"
+          },
+          "overridden": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "EnrollmentPaymentDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "method",
+          "amount"
+        ],
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "CARD",
+              "BANK_TRANSFER",
+              "MOBILE_WALLET"
+            ]
+          },
+          "amount": {
+            "type": "string",
+            "pattern": "^\\\\d{1,10}(\\\\.\\\\d{1,2})?$"
+          },
+          "reference": {
+            "type": "string",
+            "maxLength": 100
+          }
+        }
+      },
+      "UpdateEnrollmentDraftDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "title",
+          "data"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "data": {
+            "type": "object"
+          }
+        }
+      },
+      "EnrollmentDraftSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "updatedAt",
+          "expiresAt",
+          "createdBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "createdBy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "EnrollmentOptionsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "currency",
+          "today",
+          "settings",
+          "capabilities",
+          "cashSessionOpen",
+          "packageTypes",
+          "plans",
+          "sellers",
+          "trainers",
+          "suggestedTrainerId",
+          "currentUserId"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "currency": {
+            "type": "string"
+          },
+          "today": {
+            "type": "string",
+            "format": "date"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/SubscriptionSettingsResponse"
+          },
+          "capabilities": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "canSell",
+              "canDiscount",
+              "unlimitedDiscount",
+              "canOverride",
+              "canCollect",
+              "canManageSettings"
+            ],
+            "properties": {
+              "canSell": {
+                "type": "boolean"
+              },
+              "canDiscount": {
+                "type": "boolean"
+              },
+              "unlimitedDiscount": {
+                "type": "boolean"
+              },
+              "canOverride": {
+                "type": "boolean"
+              },
+              "canCollect": {
+                "type": "boolean"
+              },
+              "canManageSettings": {
+                "type": "boolean"
+              }
+            }
+          },
+          "cashSessionOpen": {
+            "type": "boolean"
+          },
+          "packageTypes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "planCount",
+                "isPersonalTraining"
+              ],
+              "properties": {
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "planCount": {
+                  "type": "integer"
+                },
+                "isPersonalTraining": {
+                  "type": "boolean"
+                }
+              }
+            }
+          },
+          "plans": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "typeId",
+                "durationDays",
+                "sessions",
+                "price",
+                "currency",
+                "maxDiscountPercent",
+                "eligibleGender",
+                "minAge",
+                "maxAge"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "typeId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "durationDays": {
+                  "type": "integer"
+                },
+                "sessions": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "price": {
+                  "type": "string",
+                  "pattern": "^-?\\d{1,12}\\.\\d{2}$"
+                },
+                "currency": {
+                  "type": "string"
+                },
+                "maxDiscountPercent": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "eligibleGender": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "MALE",
+                    "FEMALE",
+                    null
+                  ]
+                },
+                "minAge": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "maxAge": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "sellers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "trainers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "name",
+                "activeMembers"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "activeMembers": {
+                  "type": "integer"
+                }
+              }
+            }
+          },
+          "suggestedTrainerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "currentUserId": {
+            "type": "string",
+            "format": "uuid"
           }
         }
       }

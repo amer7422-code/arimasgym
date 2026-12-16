@@ -19,6 +19,8 @@ import { MONEY_PATTERN } from '../common/money';
 import { PaginationDto } from '../common/pagination';
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+// 0 to 100 with up to two decimals, as a string like the money fields.
+export const PERCENT_PATTERN = /^(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)$/;
 
 export class CreatePlanDto {
   @IsOptional() @IsUUID() branchId?: string | null;
@@ -32,6 +34,8 @@ export class CreatePlanDto {
   @IsIn(['HOME_BRANCH', 'SELECTED_BRANCHES', 'ALL_BRANCHES']) access!: BranchAccess;
   @IsOptional() @IsArray() @ArrayMaxSize(100) @IsUUID('all', { each: true }) allowedBranchIds?: string[];
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
+  // MEM-ADD-001: largest discount in percent; omitted or null = no cap.
+  @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
 }
 
 // Changing a plan affects future sales only; sold subscriptions keep their copy.
@@ -42,6 +46,8 @@ export class UpdatePlanDto {
   @IsOptional() @IsUUID() typeId?: string | null;
   @IsOptional() @IsBoolean() showInApp?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
+  // null removes the cap.
+  @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
 }
 
 export class CreatePlanTypeDto {
@@ -60,8 +66,12 @@ export class SellSubscriptionDto {
   @IsUUID() planId!: string;
   @IsUUID() branchId!: string;
   @IsOptional() @Matches(DATE) startDate?: string;
-  // Lower than the plan price is a discount and needs discount.apply.
+  // Lower than the plan price is a discount and needs discount.apply; past the plan's cap also discount.unlimited.
   @IsOptional() @Matches(MONEY_PATTERN) price?: string;
+  // MEM-ADD-001: the selling staff member (defaults to the caller), the trainer and the member's source.
+  @IsOptional() @IsUUID() sellerId?: string;
+  @IsOptional() @IsUUID() trainerId?: string;
+  @IsOptional() @IsString() @MaxLength(60) source?: string;
 }
 
 export class FreezeDto {

@@ -506,7 +506,7 @@ test('members creation is permission-gated and submits the selected home branch'
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
-  await page.getByRole('button', { name: 'إضافة عضو' }).click();
+  await page.getByRole('button', { name: 'تسجيل سريع' }).click();
   await page.getByLabel('الاسم *').fill('سارة محمد');
   await page.getByLabel('الهاتف *').fill('+249922222222');
   await page.getByRole('button', { name: 'حفظ' }).click();
@@ -546,6 +546,8 @@ test('members read-only role cannot create, edit or transfer member records', as
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
   await expect(page.getByRole('button', { name: 'إضافة عضو' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تسجيل سريع' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'إضافة عضو' })).toHaveCount(0);
   await page.getByRole('button', { name: 'أحمد علي' }).click();
   await expect(page.getByRole('button', { name: 'تعديل البيانات' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'نقل إلى فرع آخر' })).toHaveCount(0);
@@ -1254,7 +1256,7 @@ test('React member creation displays duplicate-phone conflict without a false su
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الأعضاء' }).click();
-  await page.getByRole('button', { name: 'إضافة عضو' }).click();
+  await page.getByRole('button', { name: 'تسجيل سريع' }).click();
   await page.getByLabel('الاسم *').fill('اسم مكرر');
   await page.getByLabel('الهاتف *').fill('+249912345678');
   await page.getByRole('button', { name: 'حفظ' }).click();
@@ -2004,17 +2006,17 @@ const roleNavigationScenarios = [
   {
     role: 'OWNER',
     permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'BRANCH_MANAGER',
     permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
+    visible: ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'RECEPTIONIST',
     permissions: ['member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'payment.collect', 'invoice.read', 'cash.session', 'checkin.record'],
-    visible: ['الأعضاء', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
+    visible: ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير'],
   },
   {
     role: 'ACCOUNTANT',
@@ -2053,7 +2055,7 @@ for (const scenario of roleNavigationScenarios) {
     for (const label of scenario.visible) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} should see ${label}`).toBeVisible();
     }
-    const allWorkspaceLabels = ['الأعضاء', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
+    const allWorkspaceLabels = ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'];
     for (const label of allWorkspaceLabels.filter((item) => !scenario.visible.includes(item))) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }

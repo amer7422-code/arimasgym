@@ -1,0 +1,797 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
+import {
+  AlertCircle, BadgePercent, Box, CalendarClock, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
+  Layers, LoaderCircle, MapPin, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
+} from 'lucide-react';
+import { ApiError, apiRequest } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
+import { formatCurrency, formatDate } from '../../shared/formatters';
+import {
+  amountFromPercent,
+  withFirstAmount,
+  emptyMember,
+  emptySubscription,
+  endDateOf,
+  enrollmentBody,
+  finalPrice,
+  paidTotal,
+  percentFromAmount,
+  stepOneProblems,
+  toCents,
+  hadPrivateDetails,
+  withoutPrivateDetails,
+  type EnrollmentForm,
+  type IdentityType,
+  type PaymentMethod,
+  type StepOneProblem,
+} from './enrollmentForm';
+
+// MEM-ADD-001: add a member in two steps (details, then subscription and payment), with a live summary.
+// Prices, discounts, rules and permissions are checked again on the server; this screen only previews them.
+
+type Options = {
+  branchId: string;
+  currency: string;
+  today: string;
+  settings: { subscriptionOptional: boolean; requireIdentity: boolean; requireGuardianForMinors: boolean; ptRequiresGymMembership: boolean; ptMinAge: number; sources: string[] };
+  capabilities: { canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean };
+  cashSessionOpen: boolean;
+  packageTypes: { id: string | null; name: string; planCount: number; isPersonalTraining: boolean }[];
+  plans: { id: string; name: string; typeId: string | null; durationDays: number; sessions: number | null; price: string; currency: string; maxDiscountPercent: string | null }[];
+  sellers: { id: string; name: string }[];
+  trainers: { id: string; name: string; activeMembers: number }[];
+  suggestedTrainerId: string | null;
+  currentUserId: string;
+};
+
+type Issue = { code: string; overridable: boolean; message: string };
+type Quote = {
+  listPrice: string; discountPercent: string; discountAmount: string; finalPrice: string; startDate: string; endDate: string;
+  maxDiscountPercent: string | null; discountAllowed: boolean; discountAboveCap: boolean; issues: Issue[];
+};
+type DraftSummary = { id: string; title: string; updatedAt: string; createdBy: { name: string } };
+type Saved = { member: { id: string; memberNo: number; fullName: string }; payments: { receiptNo: string; amount: string }[]; balance: string; balanceCurrency: string; overridden: string[] };
+
+type Props = { isArabic: boolean; onOpenMember: (memberId: string) => void; onCancel: () => void };
+
+const NO_TYPE = '__none__';
+
+function errorText(error: unknown, fallback: string): string {
+  if (error instanceof ApiError) return error.message;
+  return error instanceof Error ? error.message : fallback;
+}
+
+function newKey(): string {
+  return `enroll-${crypto.randomUUID()}`;
+}
+
+type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null; retype: boolean }>;
+
+export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Props) {
+  const auth = useAuth();
+  const branchId = auth.branchId ?? '';
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const t = useMemo(() => text(isArabic), [isArabic]);
+
+  const [options, setOptions] = useState<Options | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [form, setForm] = useState<EnrollmentForm | null>(null);
+  const [draftId, setDraftId] = useState<string | null>(null);
+  const [drafts, setDrafts] = useState<DraftSummary[]>([]);
+  const [draftsOpen, setDraftsOpen] = useState(false);
+  const [quote, setQuote] = useState<Quote | null>(null);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ kind: 'error' | 'ok'; text: string } | null>(null);
+  const [showProblems, setShowProblems] = useState(false);
+  const [saved, setSaved] = useState<Saved | null>(null);
+  const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
+  // A save whose answer never arrived is kept in this staff member's browser storage with its Idempotency-Key and
+  // the form without private details, so after a reload the same save can be sent again and the server returns the
+  // member it already created. It is per staff member and branch, and logout removes it.
+  const pendingScope = branchId ? staffScope(auth.user?.id, `enroll.${branchId}`) : null;
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+
+  const loadDrafts = useCallback(async () => {
+    if (!branchId) return;
+    try {
+      setDrafts(await apiRequest<DraftSummary[]>(`/enrollments/drafts?branchId=${encodeURIComponent(branchId)}`));
+    } catch {
+      setDrafts([]);
+    }
+  }, [branchId]);
+
+  useEffect(() => {
+    if (!branchId) return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const loaded = await apiRequest<Options>(`/enrollments/options?branchId=${encodeURIComponent(branchId)}`);
+        if (cancelled) return;
+        setOptions(loaded);
+        const subscription = emptySubscription(loaded.today, loaded.sellers.some((s) => s.id === loaded.currentUserId) ? loaded.currentUserId : '');
+        subscription.enabled = loaded.capabilities.canSell;
+        if (!loaded.capabilities.canCollect) subscription.payments = [];
+        if (!loaded.capabilities.canCollect) subscription.paymentMode = 'PARTIAL';
+        setForm({ step: 1, member: { ...emptyMember }, subscription, overrideReason: '' });
+      } catch (error) {
+        if (!cancelled) setLoadError(errorText(error, t.loadFailed));
+      }
+    })();
+    void loadDrafts();
+    return () => { cancelled = true; };
+  }, [branchId, loadDrafts, t.loadFailed]);
+
+  const plan = useMemo(() => options?.plans.find((p) => p.id === form?.subscription.planId) ?? null, [options, form?.subscription.planId]);
+  const plansOfType = useMemo(() => {
+    if (!options || !form) return [];
+    const typeId = form.subscription.typeId;
+    if (!typeId) return [];
+    return options.plans.filter((p) => (typeId === NO_TYPE ? p.typeId === null : p.typeId === typeId));
+  }, [options, form]);
+
+  const sub = form?.subscription;
+  const listPrice = plan?.price ?? '0.00';
+  const localFinal = finalPrice(listPrice, sub?.discountAmount ?? '');
+  const subscribing = Boolean(sub?.enabled && sub.planId);
+  const total = sub ? paidTotal(sub.payments) : '0.00';
+
+  // Server quote: price, discount, end date and the rules. Refreshed shortly after the inputs settle.
+  const member = form?.member;
+  useEffect(() => {
+    if (!options || !sub?.enabled || !sub.planId || !member) {
+      setQuote(null);
+      return;
+    }
+    const handle = window.setTimeout(() => {
+      const discount = toCents(sub.discountAmount) ?? 0;
+      void apiRequest<Quote>('/enrollments/quote', {
+        method: 'POST',
+        body: {
+          branchId,
+          planId: sub.planId,
+          ...(sub.startDate ? { startDate: sub.startDate } : {}),
+          ...(discount > 0 ? { discountAmount: (discount / 100).toFixed(2) } : {}),
+          ...(member.gender ? { gender: member.gender } : {}),
+          ...(member.birthDate ? { birthDate: member.birthDate } : {}),
+          hasIdentity: Boolean(member.identityType && member.identityNumber.trim()),
+          hasGuardian: Boolean(member.guardianName.trim() && member.guardianPhone.trim()),
+        },
+      }).then((q) => { setQuote(q); setQuoteError(null); }).catch((error) => { setQuote(null); setQuoteError(errorText(error, t.quoteFailed)); });
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [options, branchId, sub?.enabled, sub?.planId, sub?.startDate, sub?.discountAmount, member, t.quoteFailed]);
+
+  if (!branchId) return <div className="rounded-3xl bg-amber-50 p-5 text-sm text-amber-800" role="alert">{t.chooseBranch}</div>;
+  if (loadError) return <div className="rounded-3xl bg-rose-50 p-5 text-sm text-rose-700" role="alert"><p className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{loadError}</p></div>;
+  if (!options || !form || !sub || !member) return <div className="flex items-center justify-center gap-2 py-16 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />{t.loading}</div>;
+
+  const caps = options.capabilities;
+  const settings = options.settings;
+  const finalShown = quote?.finalPrice ?? localFinal;
+  const endShown = quote?.endDate ?? (plan ? endDateOf(sub.startDate, plan.durationDays) : '');
+  const money = (value: string) => formatCurrency(value, plan?.currency ?? options.currency, locale);
+  const problems = stepOneProblems(member, settings, options.today);
+  const issues = quote?.issues ?? [];
+  const identityMissing = settings.requireIdentity && !(member.identityType && member.identityNumber.trim());
+  const ruleIssues: Issue[] = [
+    ...(identityMissing && !subscribing ? [{ code: 'IDENTITY_REQUIRED', overridable: true, message: t.identityRequired }] : []),
+    ...issues,
+  ];
+  const needsOverride = ruleIssues.some((i) => i.overridable);
+  const blocked = ruleIssues.some((i) => !i.overridable) || (needsOverride && (!caps.canOverride || form.overrideReason.trim().length < 3));
+  const finalCents = toCents(finalShown) ?? 0;
+  const paidCents = toCents(total) ?? 0;
+  const paymentProblem = !subscribing
+    ? null
+    : sub.paymentMode === 'FULL' && paidCents !== finalCents
+      ? t.fullMustMatch(money(finalShown))
+      : sub.paymentMode === 'PARTIAL' && finalCents > 0 && paidCents >= finalCents
+        ? t.partialMustBeLess
+        : sub.payments.some((p) => p.method === 'CASH' && (toCents(p.amount) ?? 0) > 0) && !options.cashSessionOpen
+          ? t.cashClosed
+          : null;
+  const discountProblem = quote && !quote.discountAllowed ? (quote.discountAboveCap ? t.aboveCap(quote.maxDiscountPercent ?? '') : t.noDiscountRight) : null;
+  const subscriptionRequired = !settings.subscriptionOptional;
+  const missingSubscription = subscriptionRequired && !subscribing;
+  const canSave = !saving && problems.length === 0 && !blocked && !paymentProblem && !discountProblem && !missingSubscription && !(sub.enabled && !sub.planId);
+
+  function update(change: (f: EnrollmentForm) => EnrollmentForm) {
+    setForm((current) => (current ? change(current) : current));
+    setMessage(null);
+  }
+  const setMember = (patch: Partial<EnrollmentForm['member']>) => update((f) => ({ ...f, member: { ...f.member, ...patch } }));
+  const setSub = (patch: Partial<EnrollmentForm['subscription']>) => update((f) => ({ ...f, subscription: { ...f.subscription, ...patch } }));
+
+  function next() {
+    setShowProblems(true);
+    if (problems.length > 0) return;
+    setShowProblems(false);
+    update((f) => ({ ...f, step: 2 }));
+  }
+
+  async function saveDraft() {
+    if (!form) return;
+    const title = form.member.fullName.trim() || form.member.phone.trim() || t.untitled;
+    try {
+      if (draftId) await apiRequest(`/enrollments/drafts/${draftId}`, { method: 'PUT', body: { title, data: form } });
+      else setDraftId((await apiRequest<{ id: string }>('/enrollments/drafts', { method: 'POST', body: { branchId, title, data: form } })).id);
+      setMessage({ kind: 'ok', text: t.draftSaved });
+      void loadDrafts();
+    } catch (error) {
+      setMessage({ kind: 'error', text: errorText(error, t.draftFailed) });
+    }
+  }
+
+  async function openDraft(id: string) {
+    try {
+      const draft = await apiRequest<{ id: string; data: EnrollmentForm }>(`/enrollments/drafts/${id}`);
+      const data = draft.data;
+      if (!data?.member || !data.subscription) throw new Error(t.draftFailed);
+      setForm({ ...data, step: data.step === 2 ? 2 : 1, overrideReason: data.overrideReason ?? '' });
+      setDraftId(draft.id);
+      setDraftsOpen(false);
+      setMessage(null);
+    } catch (error) {
+      setMessage({ kind: 'error', text: errorText(error, t.draftFailed) });
+    }
+  }
+
+  async function removeDraft(id: string) {
+    try {
+      await apiRequest(`/enrollments/drafts/${id}`, { method: 'DELETE' });
+      if (draftId === id) setDraftId(null);
+      void loadDrafts();
+    } catch (error) {
+      setMessage({ kind: 'error', text: errorText(error, t.draftFailed) });
+    }
+  }
+
+  async function save() {
+    if (!form || !canSave) return;
+    const body = enrollmentBody(form, branchId, draftId);
+    const key = pendingKeyFor(pendingScope, body, { restore: { form: withoutPrivateDetails(form), draftId, retype: hadPrivateDetails(form) }, newKey });
+    setSaving(true);
+    setMessage(null);
+    try {
+      const result = await apiRequest<Saved>('/enrollments', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+      clearPending(pendingScope);
+      setPendingSave(null);
+      setSaved(result);
+    } catch (error) {
+      // Only a clear refusal proves nothing was saved; otherwise the key stays for the retry.
+      if (error instanceof ApiError && isDefiniteRefusal(error.status)) clearPending(pendingScope);
+      setPendingSave(loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+      setMessage({ kind: 'error', text: errorText(error, t.saveFailed) });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function chooseType(typeId: string) {
+    setSub({ typeId, planId: '', discountAmount: '', discountPercent: '' });
+  }
+
+  function choosePlan(planId: string) {
+    const chosen = options?.plans.find((p) => p.id === planId);
+    const price = chosen?.price ?? '0.00';
+    setSub({
+      planId,
+      discountAmount: '',
+      discountPercent: '',
+      payments: sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, price) : sub?.payments ?? [],
+    });
+  }
+
+  function setDiscountPercent(value: string) {
+    const amount = amountFromPercent(listPrice, value);
+    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, finalPrice(listPrice, amount)) : sub?.payments;
+    setSub({ discountPercent: value, discountAmount: amount, ...(payments ? { payments } : {}) });
+  }
+
+  function setDiscountAmount(value: string) {
+    const percent = percentFromAmount(listPrice, value);
+    const payments = sub && sub.paymentMode === 'FULL' && sub.payments.length === 1 ? withFirstAmount(sub.payments, finalPrice(listPrice, value)) : sub?.payments;
+    setSub({ discountAmount: value, discountPercent: percent, ...(payments ? { payments } : {}) });
+  }
+
+  function setPayment(index: number, patch: Partial<{ method: PaymentMethod; amount: string; reference: string }>) {
+    if (!sub) return;
+    setSub({ payments: sub.payments.map((p, i) => (i === index ? { ...p, ...patch } : p)) });
+  }
+
+  const toggle = (panel: string) => setOpenPanels((current) => ({ ...current, [panel]: !current[panel] }));
+  const problemText: Record<StepOneProblem, string> = {
+    name: t.needName, phone: t.needPhone, identityPair: t.identityPair, identityRequired: t.identityRequired, guardian: t.needGuardian,
+  };
+
+  if (saved) {
+    return (
+      <div className="mx-auto max-w-2xl space-y-5 rounded-3xl border border-emerald-200 bg-white p-6 shadow-sm" dir={isArabic ? 'rtl' : 'ltr'} role="status">
+        <p className="flex items-center gap-2 text-lg font-black text-emerald-800"><CheckCircle2 className="h-6 w-6" />{t.savedTitle}</p>
+        <dl className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t.member}</dt><dd className="mt-1 font-bold">{saved.member.fullName}</dd></div>
+          <div className="rounded-2xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t.memberNo}</dt><dd className="mt-1 font-bold tabular-nums">{saved.member.memberNo}</dd></div>
+          {saved.payments.map((p) => (
+            <div className="rounded-2xl bg-slate-50 p-3" key={p.receiptNo}><dt className="text-xs text-slate-500">{t.receipt} {p.receiptNo}</dt><dd className="mt-1 font-bold tabular-nums">{formatCurrency(p.amount, saved.balanceCurrency, locale)}</dd></div>
+          ))}
+          <div className="rounded-2xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t.balanceDue}</dt><dd className="mt-1 font-bold tabular-nums">{formatCurrency(saved.balance, saved.balanceCurrency, locale)}</dd></div>
+        </dl>
+        <p className="text-sm text-slate-500">{t.savedNote}</p>
+        <div className="flex flex-wrap gap-2">
+          <button className="primary-button" onClick={() => onOpenMember(saved.member.id)} type="button"><UserCheck className="h-4 w-4" />{t.openMember}</button>
+          <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => {
+            setSaved(null);
+            setDraftId(null);
+            setQuote(null);
+            setForm({ step: 1, member: { ...emptyMember }, subscription: { ...emptySubscription(options.today, form.subscription.sellerId), enabled: caps.canSell }, overrideReason: '' });
+            void loadDrafts();
+          }} type="button"><UserPlus className="h-4 w-4" />{t.addAnother}</button>
+        </div>
+      </div>
+    );
+  }
+
+  const field = 'block space-y-1.5';
+  const label = 'text-sm font-semibold text-slate-700';
+  const card = 'rounded-3xl border border-slate-200 bg-white shadow-sm';
+  const cardHead = 'flex items-center justify-between gap-3 rounded-t-3xl border-b border-slate-100 bg-slate-50 px-5 py-3';
+
+  return (
+    <div className="space-y-5" dir={isArabic ? 'rtl' : 'ltr'}>
+      <nav aria-label={t.breadcrumb} className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm">
+        <ol className="flex flex-wrap items-center gap-2 text-slate-500">
+          <li>{t.dashboard}</li><li aria-hidden="true">›</li>
+          <li><button className="font-semibold text-teal-700 hover:underline" onClick={onCancel} type="button">{t.members}</button></li><li aria-hidden="true">›</li>
+          <li aria-current="page" className="font-bold text-slate-900">{t.addMember}</li>
+        </ol>
+      </nav>
+
+      <header className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-teal-800 p-5 text-white shadow-sm">
+        <div className="flex items-center gap-3">
+          <span className="rounded-2xl bg-white/15 p-3"><UserPlus className="h-7 w-7" /></span>
+          <div>
+            <h1 className="text-2xl font-black">{t.addMember}</h1>
+            <p className="text-sm text-teal-50">{form.step === 1 ? t.stepOneHint : t.stepTwoHint}</p>
+          </div>
+        </div>
+        <ol className="flex items-center gap-3 text-sm" aria-label={t.steps}>
+          {[1, 2].map((n) => (
+            <li className={`flex items-center gap-2 ${form.step === n ? 'font-black' : 'opacity-70'}`} key={n} aria-current={form.step === n ? 'step' : undefined}>
+              <span className={`grid h-8 w-8 place-items-center rounded-full ${form.step >= n ? 'bg-white text-teal-800' : 'bg-white/20'}`}>{n}</span>
+              {n === 1 ? t.stepOne : t.stepTwo}
+            </li>
+          ))}
+        </ol>
+        <div className="relative">
+          <button className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" onClick={() => setDraftsOpen((v) => !v)} type="button" aria-expanded={draftsOpen}><FileText className="me-1 inline h-4 w-4" />{t.drafts} ({drafts.length})</button>
+          {draftsOpen && (
+            <div className="absolute end-0 z-20 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-lg">
+              {drafts.length === 0 ? <p className="p-3 text-sm text-slate-500">{t.noDrafts}</p> : drafts.map((d) => (
+                <div className="flex items-center justify-between gap-2 rounded-xl p-2 hover:bg-slate-50" key={d.id}>
+                  <button className="min-w-0 flex-1 text-start" onClick={() => void openDraft(d.id)} type="button">
+                    <span className="block truncate text-sm font-bold">{d.title}</span>
+                    <span className="block text-xs text-slate-500">{d.createdBy.name} · {formatDate(d.updatedAt, locale)}</span>
+                  </button>
+                  <button aria-label={t.deleteDraft} className="icon-button" onClick={() => void removeDraft(d.id)} type="button"><Trash2 className="h-4 w-4" /></button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </header>
+
+      {pendingSave?.restore && !saving && (
+        <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="status">
+          <p>{t.pendingSave}</p>
+          {pendingSave.restore.retype && <p className="mt-1">{t.pendingRetype}</p>}
+          <div className="flex flex-wrap gap-2">
+            <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" onClick={() => { const r = pendingSave.restore!; setForm(r.form); setDraftId(r.draftId); setShowProblems(false); }} type="button">{t.restorePending}</button>
+            <button className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold" onClick={() => { clearPending(pendingScope); setPendingSave(null); }} type="button">{t.discardPending}</button>
+          </div>
+        </div>
+      )}
+
+      {message && (
+        <div className={`rounded-2xl p-4 text-sm ${message.kind === 'error' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'}`} role={message.kind === 'error' ? 'alert' : 'status'}>{message.text}</div>
+      )}
+
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="min-w-0 space-y-5">
+          {form.step === 1 ? (
+            <section className={card} aria-labelledby="member-details">
+              <div className={cardHead}><h2 className="font-extrabold" id="member-details"><Users className="me-2 inline h-5 w-5 text-teal-700" />{t.memberDetails}</h2></div>
+              <div className="grid gap-4 p-5 sm:grid-cols-2">
+                <label className={field}><span className={label}>{t.fullName} *</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ fullName: e.target.value })} value={member.fullName} /></label>
+                <label className={field}><span className={label}>{t.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ phone: e.target.value })} placeholder="+2499…" value={member.phone} /></label>
+                <label className={field}><span className={label}>{t.gender}</span>
+                  <select className="form-control" onChange={(e) => setMember({ gender: e.target.value as EnrollmentForm['member']['gender'] })} value={member.gender}>
+                    <option value="">—</option><option value="MALE">{t.male}</option><option value="FEMALE">{t.female}</option>
+                  </select>
+                </label>
+                <label className={field}><span className={label}>{t.birthDate}</span><input className="form-control" max={options.today} onChange={(e) => setMember({ birthDate: e.target.value })} type="date" value={member.birthDate} /></label>
+                <label className={field}><span className={label}>{t.identityType}{settings.requireIdentity ? ' *' : ''}</span>
+                  <select className="form-control" onChange={(e) => setMember({ identityType: e.target.value as '' | IdentityType })} value={member.identityType}>
+                    <option value="">—</option>
+                    <option value="NATIONAL_ID">{t.nationalId}</option><option value="PASSPORT">{t.passport}</option><option value="RESIDENCE_PERMIT">{t.residence}</option><option value="OTHER">{t.otherId}</option>
+                  </select>
+                </label>
+                <label className={field}><span className={label}>{t.identityNumber}{settings.requireIdentity ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
+                <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
+                  <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
+                    <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
+                    <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
+                  </div>
+                </fieldset>
+                <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
+                <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
+                {showProblems && problems.length > 0 && (
+                  <ul className="space-y-1 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2" role="alert">{problems.map((p) => <li key={p}>• {problemText[p]}</li>)}</ul>
+                )}
+              </div>
+            </section>
+          ) : (
+            <>
+              <section className={card} aria-labelledby="choose-plan">
+                <div className={cardHead}>
+                  <h2 className="font-extrabold" id="choose-plan"><Box className="me-2 inline h-5 w-5 text-teal-700" />{t.choosePlan}</h2>
+                  <label className="flex items-center gap-2 text-sm font-semibold">
+                    <input checked={sub.enabled} disabled={!caps.canSell || subscriptionRequired} onChange={(e) => setSub({ enabled: e.target.checked })} type="checkbox" />
+                    {t.addSubscription}
+                  </label>
+                </div>
+                {!caps.canSell ? (
+                  <p className="p-5 text-sm text-slate-500">{t.noSellRight}</p>
+                ) : sub.enabled ? (
+                  <div className="space-y-5 p-5">
+                    <div>
+                      <p className={`${label} mb-2 flex items-center gap-2`}><Layers className="h-4 w-4 text-teal-700" />{t.packageType}</p>
+                      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+                        {options.packageTypes.filter((pt) => pt.planCount > 0).map((pt) => {
+                          const id = pt.id ?? NO_TYPE;
+                          const active = sub.typeId === id;
+                          return (
+                            <button aria-pressed={active} className={`rounded-2xl border p-3 text-center transition ${active ? 'border-teal-600 bg-teal-50 ring-2 ring-teal-200' : 'border-slate-200 hover:border-teal-300'}`} key={id} onClick={() => chooseType(id)} type="button">
+                              <Box className="mx-auto h-5 w-5 text-teal-700" />
+                              <span className="mt-1 block font-bold">{pt.name}</span>
+                              <span className="block text-xs text-slate-500">{pt.planCount} {t.plansCount}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <label className={field}><span className={label}>{t.plan} *</span>
+                      <select className="form-control" disabled={!sub.typeId} onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
+                        <option value="">{sub.typeId ? t.choose : t.chooseTypeFirst}</option>
+                        {plansOfType.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.price, p.currency, locale)}</option>)}
+                      </select>
+                    </label>
+                    <div className="grid gap-4 md:grid-cols-3">
+                      <label className={field}><span className={label}>{t.seller}</span>
+                        <select className="form-control" onChange={(e) => setSub({ sellerId: e.target.value })} value={sub.sellerId}>
+                          <option value="">—</option>
+                          {options.sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                        </select>
+                      </label>
+                      <label className={field}><span className={label}>{t.trainer}</span>
+                        <select className="form-control" onChange={(e) => setSub({ trainerId: e.target.value })} value={sub.trainerId}>
+                          <option value="">{t.noTrainer}</option>
+                          {options.trainers.map((tr) => <option key={tr.id} value={tr.id}>{tr.name} ({tr.activeMembers})</option>)}
+                        </select>
+                      </label>
+                      <label className={field}><span className={label}><MapPin className="me-1 inline h-4 w-4" />{t.source}</span>
+                        <select className="form-control" onChange={(e) => setSub({ source: e.target.value })} value={sub.source}>
+                          <option value="">{t.chooseSource}</option>
+                          {settings.sources.map((s) => <option key={s} value={s}>{s}</option>)}
+                        </select>
+                      </label>
+                    </div>
+                    {options.suggestedTrainerId && (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4">
+                        <div>
+                          <p className="font-bold text-sky-900">{t.trainerSuggestion}</p>
+                          <p className="text-sm text-sky-800">{options.trainers[0]?.name} · {t.activeMembers(options.trainers[0]?.activeMembers ?? 0)}</p>
+                        </div>
+                        <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={sub.trainerId === options.suggestedTrainerId} onClick={() => setSub({ trainerId: options.suggestedTrainerId ?? '' })} type="button"><UserCheck className="h-4 w-4" />{t.useSuggested}</button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="p-5 text-sm text-slate-500">{t.memberOnly}</p>
+                )}
+              </section>
+
+              {subscribing && (
+                <section className={card} aria-labelledby="payment-details">
+                  <div className={cardHead}><h2 className="font-extrabold" id="payment-details"><CreditCard className="me-2 inline h-5 w-5 text-teal-700" />{t.paymentDetails}</h2></div>
+                  <div className="space-y-4 p-5">
+                    <div className="grid gap-4 md:grid-cols-4">
+                      <label className={field}><span className={label}>{t.paymentMethod}</span>
+                        <select className="form-control" disabled={!caps.canCollect || sub.payments.length === 0} onChange={(e) => setPayment(0, { method: e.target.value as PaymentMethod })} value={sub.payments[0]?.method ?? 'CASH'}>
+                          {(['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
+                        </select>
+                      </label>
+                      <div className={field}><span className={label}>{t.paymentDate}</span><p className="form-control bg-slate-50 text-slate-600">{t.atSave}</p></div>
+                      <label className={field}><span className={label}>{t.startDate}</span><input className="form-control" onChange={(e) => setSub({ startDate: e.target.value })} type="date" value={sub.startDate} /></label>
+                      <div className={field}><span className={label}>{t.endDate}</span><p className="form-control bg-slate-50 tabular-nums text-slate-600">{endShown ? formatDate(endShown, locale) : '—'}</p></div>
+                    </div>
+                    <div className="grid gap-4 md:grid-cols-4">
+                      <fieldset className={field}>
+                        <legend className={label}>{t.paymentType}</legend>
+                        <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200">
+                          {(['FULL', 'PARTIAL'] as const).map((mode) => (
+                            <button aria-pressed={sub.paymentMode === mode} className={`px-3 py-2 text-sm font-bold ${sub.paymentMode === mode ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}`} disabled={!caps.canCollect} key={mode} onClick={() => setSub({ paymentMode: mode, ...(mode === 'FULL' && sub.payments.length === 1 ? { payments: withFirstAmount(sub.payments, finalShown) } : {}) })} type="button">
+                              {mode === 'FULL' ? t.full : t.installment}
+                            </button>
+                          ))}
+                        </div>
+                      </fieldset>
+                      <label className={field}><span className={label}><BadgePercent className="me-1 inline h-4 w-4" />{t.discountPercent}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountPercent(e.target.value)} value={sub.discountPercent} placeholder="0" /></label>
+                      <label className={field}><span className={label}>{t.discountAmount}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountAmount(e.target.value)} value={sub.discountAmount} placeholder="0" /></label>
+                      <div className={field}><span className={label}>{t.finalPrice}</span><p className="form-control bg-slate-50 font-black tabular-nums">{money(finalShown)}</p></div>
+                    </div>
+                    {plan?.maxDiscountPercent && <p className="text-xs text-slate-500">{t.capNote(plan.maxDiscountPercent)}{caps.unlimitedDiscount ? ` ${t.unlimitedNote}` : ''}</p>}
+                    {discountProblem && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">{discountProblem}</p>}
+
+                    {caps.canCollect ? (
+                      <div className="space-y-3">
+                        <button aria-expanded={Boolean(openPanels.split) || sub.payments.length > 1} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('split')} type="button">
+                          <span><Wallet className="me-2 inline h-4 w-4" />{t.splitPayment} · {t.paid}: {money(total)}</span><ChevronDown className="h-4 w-4" />
+                        </button>
+                        {(openPanels.split || sub.payments.length > 1 || sub.paymentMode === 'PARTIAL') && (
+                          <div className="space-y-2">
+                            {sub.payments.map((p, i) => (
+                              <div className="grid gap-2 rounded-2xl bg-slate-50 p-3 md:grid-cols-[1fr_1fr_1fr_auto]" key={i}>
+                                <select aria-label={t.paymentMethod} className="form-control" onChange={(e) => setPayment(i, { method: e.target.value as PaymentMethod })} value={p.method}>
+                                  {(['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLET'] as PaymentMethod[]).map((m) => <option key={m} value={m}>{t.method[m]}</option>)}
+                                </select>
+                                <input aria-label={t.amount} className="form-control tabular-nums" inputMode="decimal" onChange={(e) => setPayment(i, { amount: e.target.value })} placeholder={t.amount} value={p.amount} />
+                                <input aria-label={t.reference} className="form-control" maxLength={100} onChange={(e) => setPayment(i, { reference: e.target.value })} placeholder={t.reference} value={p.reference} />
+                                <button aria-label={t.removePayment} className="icon-button" disabled={sub.payments.length === 1 && sub.paymentMode === 'FULL'} onClick={() => setSub({ payments: sub.payments.filter((_, j) => j !== i) })} type="button"><X className="h-4 w-4" /></button>
+                              </div>
+                            ))}
+                            {sub.payments.length < 5 && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setSub({ payments: [...sub.payments, { method: 'CASH', amount: '', reference: '' }] })} type="button"><Plus className="h-4 w-4" />{t.addPayment}</button>}
+                          </div>
+                        )}
+                        {sub.paymentMode === 'PARTIAL' && <p className="text-xs text-slate-500">{t.partialNote(money(fromCentsSafe(finalCents - paidCents)))}</p>}
+                        {paymentProblem && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">{paymentProblem}</p>}
+                      </div>
+                    ) : (
+                      <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{t.noCollectRight}</p>
+                    )}
+
+                    <button aria-expanded={Boolean(openPanels.notes)} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('notes')} type="button">
+                      <span><FileText className="me-2 inline h-4 w-4" />{t.paymentNotes}</span><ChevronDown className="h-4 w-4" />
+                    </button>
+                    {openPanels.notes && <textarea aria-label={t.paymentNotes} className="form-control min-h-20" maxLength={500} onChange={(e) => setSub({ note: e.target.value })} value={sub.note} />}
+                    {quoteError && <p className="text-sm text-rose-700" role="alert">{quoteError}</p>}
+                  </div>
+                </section>
+              )}
+
+              <section className={card}>
+                <div className="flex items-center justify-between gap-3 p-5">
+                  <div><p className="font-extrabold"><CalendarClock className="me-2 inline h-5 w-5 text-teal-700" />{t.followUp}</p><p className="text-sm text-slate-500">{t.followUpLater}</p></div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{t.later}</span>
+                </div>
+                <div className="flex items-center justify-between gap-3 border-t border-slate-100 p-5">
+                  <div><p className="font-extrabold">{t.healthProfile}</p><p className="text-sm text-slate-500">{t.healthLater}</p></div>
+                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-500">{t.later}</span>
+                </div>
+              </section>
+
+              {(ruleIssues.length > 0 || missingSubscription) && (
+                <section className="space-y-3 rounded-3xl border border-amber-200 bg-amber-50 p-5" aria-labelledby="rules">
+                  <h2 className="flex items-center gap-2 font-extrabold text-amber-900" id="rules"><ShieldAlert className="h-5 w-5" />{t.rules}</h2>
+                  <ul className="space-y-1 text-sm text-amber-900">
+                    {missingSubscription && <li>• {t.subscriptionRequired}</li>}
+                    {ruleIssues.map((i) => <li key={i.code}>• {t.issue[i.code] ?? i.message}{i.overridable ? ` (${t.overridable})` : ` (${t.notOverridable})`}</li>)}
+                  </ul>
+                  {needsOverride && (caps.canOverride ? (
+                    <label className={field}><span className={label}>{t.overrideReason} *</span><textarea className="form-control min-h-16" maxLength={500} onChange={(e) => update((f) => ({ ...f, overrideReason: e.target.value }))} value={form.overrideReason} /></label>
+                  ) : <p className="text-sm text-amber-900">{t.noOverrideRight}</p>)}
+                </section>
+              )}
+            </>
+          )}
+        </div>
+
+        <aside className="space-y-4 xl:sticky xl:top-24" aria-labelledby="summary">
+          <section className={card}>
+            <div className={cardHead}><h2 className="font-extrabold" id="summary"><Receipt className="me-2 inline h-5 w-5 text-teal-700" />{t.summary}</h2></div>
+            <dl className="space-y-2 p-4 text-sm">
+              <div className="rounded-2xl bg-slate-50 p-3"><dt className="text-xs text-slate-500">{t.member}</dt><dd className="mt-1 font-bold">{member.fullName.trim() || '—'}</dd></div>
+              <Row label={t.plan} value={subscribing && plan ? plan.name : t.notChosen} />
+              <Row label={t.startDate} value={subscribing && sub.startDate ? formatDate(sub.startDate, locale) : '—'} />
+              <Row label={t.endDate} value={subscribing && endShown ? formatDate(endShown, locale) : '—'} />
+              <Row label={t.paymentMethod} value={subscribing && sub.payments[0] ? (sub.payments.length > 1 ? t.splitPayment : t.method[sub.payments[0].method]) : '—'} />
+              <div className="space-y-1 rounded-2xl border border-slate-200 p-3 tabular-nums">
+                <Row label={t.price} value={money(subscribing ? (quote?.listPrice ?? listPrice) : '0.00')} />
+                <Row label={t.discountAmount} value={money(subscribing ? (quote?.discountAmount ?? (sub.discountAmount || '0.00')) : '0.00')} />
+                <div className="flex items-center justify-between border-t border-slate-100 pt-2 font-black"><dt>{t.finalPrice}</dt><dd className="text-teal-700">{money(subscribing ? finalShown : '0.00')}</dd></div>
+              </div>
+              <Row label={t.paid} value={money(subscribing ? total : '0.00')} />
+            </dl>
+          </section>
+          <section className={`${card} p-4 text-sm`}>
+            <p className="font-bold"><Wallet className="me-2 inline h-4 w-4 text-amber-600" />{t.wallet}</p>
+            <p className="mt-1 text-slate-500">{t.walletNew}</p>
+          </section>
+        </aside>
+      </div>
+
+      <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
+        <div className="flex flex-wrap gap-2">
+          <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={onCancel} type="button"><X className="h-4 w-4" />{t.cancel}</button>
+          <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => void saveDraft()} type="button"><Save className="h-4 w-4" />{t.saveDraft}</button>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          {form.step === 2 && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => update((f) => ({ ...f, step: 1 }))} type="button">{isArabic ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}{t.previous}</button>}
+          {form.step === 1 ? (
+            <button className="primary-button" onClick={next} type="button">{t.next}{isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</button>
+          ) : (
+            <button className="primary-button" disabled={!canSave} onClick={() => void save()} type="button">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{t.saveMember}</button>
+          )}
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function fromCentsSafe(cents: number): string {
+  const value = Math.max(0, cents);
+  return `${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`;
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return <div className="flex items-center justify-between gap-3"><dt className="text-slate-500">{label}</dt><dd className="font-semibold">{value}</dd></div>;
+}
+
+function text(ar: boolean) {
+  const pick = (a: string, e: string) => (ar ? a : e);
+  return {
+    loading: pick('جار التحميل…', 'Loading…'),
+    loadFailed: pick('تعذر تحميل بيانات الإضافة.', 'Could not load the form.'),
+    quoteFailed: pick('تعذر حساب السعر.', 'Could not price the subscription.'),
+    chooseBranch: pick('اختر الفرع أولاً.', 'Choose a branch first.'),
+    breadcrumb: pick('مسار التنقل', 'Breadcrumb'),
+    dashboard: pick('لوحة التحكم', 'Dashboard'),
+    members: pick('الأعضاء', 'Members'),
+    addMember: pick('إضافة عضو', 'Add member'),
+    steps: pick('خطوات الإضافة', 'Steps'),
+    stepOne: pick('بيانات العضو', 'Member details'),
+    stepTwo: pick('تفاصيل الاشتراك', 'Subscription details'),
+    stepOneHint: pick('الاسم والتواصل والهوية', 'Name, contact and identity'),
+    stepTwoHint: pick('اختر الباقة · تفاصيل الدفع', 'Choose a plan · payment details'),
+    drafts: pick('المسودات', 'Drafts'),
+    noDrafts: pick('لا توجد مسودات.', 'No drafts.'),
+    deleteDraft: pick('حذف المسودة', 'Delete draft'),
+    untitled: pick('مسودة بلا اسم', 'Untitled draft'),
+    draftSaved: pick('حُفظت المسودة. تبقى 30 يوماً.', 'Draft saved. It is kept for 30 days.'),
+    draftFailed: pick('تعذر حفظ المسودة أو فتحها.', 'Could not save or open the draft.'),
+    memberDetails: pick('بيانات العضو', 'Member details'),
+    fullName: pick('الاسم الكامل', 'Full name'),
+    phone: pick('الهاتف', 'Phone'),
+    gender: pick('الجنس', 'Gender'),
+    male: pick('ذكر', 'Male'),
+    female: pick('أنثى', 'Female'),
+    birthDate: pick('تاريخ الميلاد', 'Birth date'),
+    identityType: pick('نوع الهوية', 'Identity document'),
+    identityNumber: pick('رقم الهوية', 'Document number'),
+    nationalId: pick('بطاقة قومية', 'National ID'),
+    passport: pick('جواز سفر', 'Passport'),
+    residence: pick('إقامة', 'Residence permit'),
+    otherId: pick('أخرى', 'Other'),
+    guardian: pick('ولي الأمر', 'Guardian'),
+    guardianHint: pick('مطلوب لمن هم دون 18 سنة', 'required under 18'),
+    guardianName: pick('اسم ولي الأمر', 'Guardian name'),
+    guardianPhone: pick('هاتف ولي الأمر', 'Guardian phone'),
+    guardianRelation: pick('صلة القرابة', 'Relation'),
+    emergencyName: pick('جهة اتصال للطوارئ', 'Emergency contact'),
+    emergencyPhone: pick('هاتف الطوارئ', 'Emergency phone'),
+    notes: pick('ملاحظات', 'Notes'),
+    needName: pick('اكتب الاسم الكامل.', 'Enter the full name.'),
+    needPhone: pick('اكتب رقم الهاتف.', 'Enter the phone number.'),
+    identityPair: pick('نوع الهوية ورقمها يُكتبان معاً.', 'Enter both the document type and number.'),
+    identityRequired: pick('وثيقة الهوية مطلوبة حسب إعدادات الاشتراكات.', 'An identity document is required by the subscription settings.'),
+    needGuardian: pick('العضو دون 18 سنة: اكتب اسم ولي الأمر وهاتفه.', 'The member is under 18: enter the guardian\'s name and phone.'),
+    choosePlan: pick('اختر الباقة', 'Choose a plan'),
+    addSubscription: pick('إضافة اشتراك', 'Add subscription'),
+    noSellRight: pick('لا تملك صلاحية بيع الاشتراكات؛ سيُحفظ العضو فقط.', 'You cannot sell subscriptions; only the member will be saved.'),
+    memberOnly: pick('سيُحفظ العضو دون اشتراك.', 'The member will be saved without a subscription.'),
+    packageType: pick('حدد نوع الحزمة', 'Package type'),
+    plansCount: pick('باقات', 'plans'),
+    plan: pick('الباقة', 'Plan'),
+    choose: pick('اختر الباقة', 'Choose a plan'),
+    chooseTypeFirst: pick('يرجى اختيار نوع الباقة أولاً', 'Choose a package type first'),
+    seller: pick('البائع', 'Seller'),
+    trainer: pick('المدرب', 'Trainer'),
+    noTrainer: pick('بدون مدرب', 'No trainer'),
+    source: pick('مصدر الاشتراك', 'Source'),
+    chooseSource: pick('اختر المصدر', 'Choose a source'),
+    trainerSuggestion: pick('ترشيح توزيع المدربين', 'Suggested trainer'),
+    activeMembers: (n: number) => (ar ? `${n} مشترك نشط` : `${n} active members`),
+    useSuggested: pick('استخدم المدرب المقترح', 'Use the suggested trainer'),
+    paymentDetails: pick('تفاصيل الدفع', 'Payment details'),
+    paymentMethod: pick('طريقة الدفع', 'Payment method'),
+    paymentDate: pick('تاريخ الدفع', 'Payment date'),
+    atSave: pick('عند الحفظ', 'When saved'),
+    startDate: pick('تاريخ البداية', 'Start date'),
+    endDate: pick('تاريخ النهاية', 'End date'),
+    paymentType: pick('نوع الدفع', 'Payment type'),
+    full: pick('دفع كامل', 'Full'),
+    installment: pick('خطة تقسيط', 'Installment'),
+    discountPercent: pick('الخصم (%)', 'Discount (%)'),
+    discountAmount: pick('مبلغ الخصم', 'Discount'),
+    finalPrice: pick('السعر النهائي', 'Final price'),
+    capNote: (p: string) => (ar ? `أقصى خصم لهذه الباقة ${p}%.` : `This plan allows up to ${p}% discount.`),
+    unlimitedNote: pick('لديك صلاحية تجاوزه.', 'You may go past it.'),
+    aboveCap: (p: string) => (ar ? `الخصم أكبر من حد الباقة (${p}%) ولا تملك صلاحية الخصم غير المحدود.` : `The discount is above the plan limit (${p}%) and you cannot go past it.`),
+    noDiscountRight: pick('لا تملك صلاحية الخصم على الاشتراكات.', 'You cannot give discounts.'),
+    splitPayment: pick('دفع مقسّم', 'Split payment'),
+    paid: pick('المدفوع الآن', 'Paid now'),
+    amount: pick('المبلغ', 'Amount'),
+    reference: pick('مرجع (اختياري)', 'Reference (optional)'),
+    removePayment: pick('حذف الدفعة', 'Remove payment'),
+    addPayment: pick('إضافة دفعة', 'Add payment'),
+    partialNote: (rest: string) => (ar ? `يبقى ${rest} ديناً على حساب العضو. جدول الأقساط يأتي لاحقاً.` : `${rest} stays owed on the member's account. Installment schedules come later.`),
+    fullMustMatch: (price: string) => (ar ? `في الدفع الكامل يجب أن تساوي الدفعات السعر النهائي ${price}.` : `For a full payment the payments must add up to ${price}.`),
+    partialMustBeLess: pick('في خطة التقسيط يكون المدفوع الآن أقل من السعر النهائي.', 'With an installment, pay less than the final price now.'),
+    cashClosed: pick('الخزينة مغلقة في هذا الفرع؛ افتح وردية قبل استلام النقد أو اختر طريقة أخرى.', 'The cash drawer is closed at this branch; open it or choose another method.'),
+    noCollectRight: pick('لا تملك صلاحية تحصيل المدفوعات؛ يبقى المبلغ ديناً على العضو.', 'You cannot take payments; the amount stays owed.'),
+    method: {
+      CASH: pick('نقدي', 'Cash'), CARD: pick('بطاقة', 'Card'), BANK_TRANSFER: pick('تحويل بنكي', 'Bank transfer'), MOBILE_WALLET: pick('محفظة إلكترونية', 'Mobile wallet'),
+    } as Record<PaymentMethod, string>,
+    paymentNotes: pick('ملاحظات (اختياري)', 'Notes (optional)'),
+    followUp: pick('المتابعة القادمة', 'Next follow-up'),
+    followUpLater: pick('تحديد موعد التواصل القادم مع العميل.', 'Set the next contact with the member.'),
+    healthProfile: pick('الملف الرياضي والصحي', 'Sport and health profile'),
+    healthLater: pick('الصحة وتفضيلات التدريب والأهداف.', 'Health, training preferences and goals.'),
+    later: pick('مرحلة لاحقة', 'Later phase'),
+    rules: pick('شروط التسجيل', 'Registration rules'),
+    subscriptionRequired: pick('إعدادات الاشتراكات تشترط اختيار باقة عند إضافة عضو.', 'The subscription settings require a plan for a new member.'),
+    overridable: pick('يمكن تجاوزه بصلاحية وسبب', 'can be overridden with a reason'),
+    notOverridable: pick('لا يمكن تجاوزه', 'cannot be overridden'),
+    overrideReason: pick('سبب التجاوز', 'Reason for the override'),
+    noOverrideRight: pick('لا تملك صلاحية تجاوز هذه الشروط.', 'You cannot override these rules.'),
+    issue: {
+      IDENTITY_REQUIRED: pick('وثيقة الهوية مطلوبة', 'An identity document is required'),
+      GUARDIAN_REQUIRED: pick('العضو دون 18 سنة ويحتاج ولي أمر', 'A member under 18 needs a guardian'),
+      GUARDIAN_BIRTH_DATE_REQUIRED: pick('أدخل تاريخ الميلاد أو بيانات ولي الأمر', "Enter the birth date or the guardian's details"),
+      PLAN_GENDER_REQUIRED: pick('الباقة لجنس محدد؛ اختر الجنس', 'The plan is for one gender; choose the gender'),
+      PLAN_GENDER: pick('الباقة للجنس الآخر', 'The plan is for the other gender'),
+      PLAN_BIRTH_DATE_REQUIRED: pick('للباقة شرط سن؛ اكتب تاريخ الميلاد', 'The plan has an age rule; enter the birth date'),
+      PLAN_AGE: pick('عمر العضو خارج حدود سن الباقة', 'The age is outside the plan\'s range'),
+      PT_BIRTH_DATE_REQUIRED: pick('التدريب الشخصي يتطلب تاريخ الميلاد', 'Personal training needs the birth date'),
+      PT_MIN_AGE: pick('التدريب الشخصي من سن محددة', 'Personal training has a minimum age'),
+      PT_GYM_MEMBERSHIP_REQUIRED: pick('التدريب الشخصي يتطلب عضوية جيم سارية', 'Personal training needs a current gym subscription'),
+    } as Record<string, string>,
+    summary: pick('ملخص الاشتراك', 'Subscription summary'),
+    member: pick('العضو', 'Member'),
+    notChosen: pick('غير محددة', 'Not chosen'),
+    price: pick('السعر', 'Price'),
+    wallet: pick('رصيد المحفظة', 'Wallet balance'),
+    walletNew: pick('العضو الجديد لا يملك رصيداً بعد. استخدام الرصيد كخصم متاح للأعضاء الحاليين في مرحلة لاحقة.', 'A new member has no balance yet. Using a balance comes later for existing members.'),
+    cancel: pick('إلغاء', 'Cancel'),
+    saveDraft: pick('حفظ كمسودة', 'Save draft'),
+    previous: pick('السابق', 'Previous'),
+    next: pick('التالي', 'Next'),
+    saveMember: pick('حفظ إضافة العضو', 'Save member'),
+    saveFailed: pick('تعذر حفظ العضو.', 'Could not save the member.'),
+    pendingSave: pick('لم تصل نتيجة حفظ سابق لعضو، وربما تم. استرجع البيانات واضغط حفظ مرة أخرى: إن كان قد تم فستظهر بيانات العضو المحفوظ دون تكرار.', 'An earlier save got no answer and may have gone through. Restore it and save again: if it went through, you get the saved member without a second one.'),
+    pendingRetype: pick('لم نحفظ رقم الهوية وبيانات ولي الأمر والطوارئ والملاحظات على هذا الجهاز. أعد كتابتها كما كانت تماماً قبل الحفظ.', 'The ID number, guardian, emergency contact and notes were not kept on this device. Type them again exactly as before saving.'),
+    restorePending: pick('استرجاع البيانات', 'Restore it'),
+    discardPending: pick('تحققت، تجاهلها', 'Checked, discard it'),
+    savedTitle: pick('تمت إضافة العضو', 'Member added'),
+    memberNo: pick('رقم العضوية', 'Member number'),
+    receipt: pick('إيصال', 'Receipt'),
+    balanceDue: pick('المتبقي على العضو', 'Balance due'),
+    savedNote: pick('رسالة الترحيب وكود العضو على واتساب تتبع إعدادات واتساب.', 'The WhatsApp welcome and member code follow the WhatsApp settings.'),
+    openMember: pick('فتح ملف العضو', 'Open member'),
+    addAnother: pick('إضافة عضو آخر', 'Add another member'),
+  };
+}

@@ -1,0 +1,485 @@
+import {
+  BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException,
+  type OnApplicationBootstrap, type OnModuleDestroy,
+} from '@nestjs/common';
+import { Prisma, type SubscriptionSettings } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, assertOrganizationLevel, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { addDays, isDateString, todayIn } from '../common/dates';
+import { fmt, toMoney } from '../common/money';
+import { FinanceService } from '../finance/finance.service';
+import { LedgerService } from '../finance/ledger.service';
+import { MembersService } from '../members/members.service';
+import { discountFloor, fmtPercent, quotePrice, staffAtBranch } from '../subscriptions/sale-rules';
+import { listPriceAt, SubscriptionsService } from '../subscriptions/subscriptions.service';
+import { PrismaService } from '../prisma/prisma.service';
+import { APP_ENV } from '../config/env.module';
+import type { AppEnv } from '../config/env';
+import { checkEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
+import type {
+  CreateEnrollmentDto,
+  EnrollmentQuoteDto,
+  SaveEnrollmentDraftDto,
+  UpdateEnrollmentDraftDto,
+  UpdateSubscriptionSettingsDto,
+} from './enrollment.dto';
+import type {
+  EnrollmentDraftDetail,
+  EnrollmentDraftSummary,
+  EnrollmentOptionsResponse,
+  EnrollmentQuoteResponse,
+  EnrollmentResponse,
+  SubscriptionSettingsResponse,
+} from './enrollment.response';
+
+const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true, type: true } as const;
+const DRAFT_DAYS = 30;
+const DRAFT_MAX_BYTES = 60_000;
+// The add-member save writes the member, the sale, its invoice and up to five payments in one transaction.
+const ENROLL_TX = { timeout: 20_000, maxWait: 10_000 } as const;
+// The registration sources the migration starts with; also used if the settings row has to be recreated.
+const DEFAULT_SOURCES = ['زيارة مباشرة', 'ترشيح من صديق', 'إنستغرام', 'فيسبوك', 'واتساب', 'تيك توك', 'جوجل', 'أخرى'];
+
+function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
+  return {
+    subscriptionOptional: s.subscriptionOptional,
+    requireIdentity: s.requireIdentity,
+    requireGuardianForMinors: s.requireGuardianForMinors,
+    ptRequiresGymMembership: s.ptRequiresGymMembership,
+    ptMinAge: s.ptMinAge,
+    ptPlanTypeIds: s.ptPlanTypeIds,
+    sources: s.sources,
+    updatedAt: s.updatedAt.toISOString(),
+  };
+}
+
+// The price rules throw RangeError for an impossible discount; the caller gets a 400 with the same words.
+function quoteOrThrow(listPrice: Prisma.Decimal, discount: { percent?: string; amount?: string }) {
+  try {
+    return quotePrice(listPrice, discount);
+  } catch (error) {
+    if (error instanceof RangeError) throw new BadRequestException(error.message);
+    throw error;
+  }
+}
+
+// MEM-ADD-001: the two-step add-member flow. It reuses the existing writers: MembersService.create for the
+// member (member.created), SubscriptionsService.sell for the sale, its invoice and ledger entry
+// (membership.subscription.sold) and FinanceService.collect for each payment (finance.payment.collected),
+// all in one transaction, so WhatsApp, the member code and reports see the same events as before.
+// Expired drafts are deleted on this schedule, so their personal data does not stay after 30 days.
+const DRAFT_SWEEP_MS = 60 * 60 * 1000;
+
+@Injectable()
+export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly logger = new Logger(EnrollmentService.name);
+  private sweepTimer: NodeJS.Timeout | null = null;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly members: MembersService,
+    private readonly subscriptions: SubscriptionsService,
+    private readonly finance: FinanceService,
+    private readonly ledger: LedgerService,
+    @Inject(APP_ENV) private readonly env: AppEnv,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.env.databaseConfigured) return;
+    const sweep = () => this.purgeExpiredDrafts().catch((error: Error) => this.logger.warn(`draft sweep failed: ${error.message}`));
+    void sweep();
+    this.sweepTimer = setInterval(sweep, DRAFT_SWEEP_MS);
+    this.sweepTimer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.sweepTimer) clearInterval(this.sweepTimer);
+    this.sweepTimer = null;
+  }
+
+  // Returns how many expired drafts were deleted.
+  async purgeExpiredDrafts(now: Date = new Date()): Promise<number> {
+    const { count } = await this.prisma.memberEnrollmentDraft.deleteMany({ where: { expiresAt: { lte: now } } });
+    return count;
+  }
+
+  // ---------- settings ----------
+
+  private async loadSettings(db: Prisma.TransactionClient | PrismaService = this.prisma): Promise<SubscriptionSettings> {
+    const row = await db.subscriptionSettings.findUnique({ where: { id: 1 } });
+    if (row) return row;
+    // The migration inserts the row; recreate it with the same defaults if it was ever removed.
+    return db.subscriptionSettings.upsert({ where: { id: 1 }, create: { id: 1, sources: DEFAULT_SOURCES }, update: {} });
+  }
+
+  async getSettings(staff: StaffContext): Promise<SubscriptionSettingsResponse> {
+    assertOrganizationLevel(staff, 'subscription.settings.manage');
+    return settingsView(await this.loadSettings());
+  }
+
+  async updateSettings(staff: StaffContext, dto: UpdateSubscriptionSettingsDto): Promise<SubscriptionSettingsResponse> {
+    assertOrganizationLevel(staff, 'subscription.settings.manage');
+    const sources = dto.sources === undefined ? undefined : [...new Set(dto.sources.map((s) => s.trim()).filter(Boolean))];
+    const ptPlanTypeIds = dto.ptPlanTypeIds === undefined ? undefined : [...new Set(dto.ptPlanTypeIds)];
+    return this.prisma.$transaction(async (tx) => {
+      if (ptPlanTypeIds && ptPlanTypeIds.length > 0) {
+        const found = await tx.planType.count({ where: { id: { in: ptPlanTypeIds } } });
+        if (found !== ptPlanTypeIds.length) throw new BadRequestException('Unknown package type');
+      }
+      const before = await this.loadSettings(tx);
+      const after = await tx.subscriptionSettings.update({
+        where: { id: 1 },
+        data: {
+          subscriptionOptional: dto.subscriptionOptional,
+          requireIdentity: dto.requireIdentity,
+          requireGuardianForMinors: dto.requireGuardianForMinors,
+          ptRequiresGymMembership: dto.ptRequiresGymMembership,
+          ptMinAge: dto.ptMinAge,
+          ptPlanTypeIds,
+          sources,
+          updatedById: staff.userId,
+        },
+      });
+      await this.audit.record({
+        action: 'SUBSCRIPTION_SETTINGS_UPDATED',
+        entity: 'subscription_settings',
+        entityId: null,
+        data: { before: settingsView(before) as unknown as Prisma.InputJsonObject, after: settingsView(after) as unknown as Prisma.InputJsonObject },
+      }, tx);
+      return settingsView(after);
+    });
+  }
+
+  // ---------- options for the screen ----------
+
+  async options(staff: StaffContext, branchId: string): Promise<EnrollmentOptionsResponse> {
+    assertBranch(staff, branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, currency: true, timezone: true, isActive: true } });
+    if (!branch?.isActive) throw new NotFoundException('Branch not found');
+    const today = todayIn(branch.timezone);
+    const canSell = hasPermission(staff, 'subscription.sell', branchId);
+    const [settings, plans, types, staffRows, openSession] = await Promise.all([
+      this.loadSettings(),
+      canSell
+        ? this.prisma.plan.findMany({
+            where: { isActive: true, archivedAt: null, OR: [{ branchId: null }, { branchId }] },
+            include: PLAN_INCLUDE,
+            orderBy: [{ price: 'asc' }, { name: 'asc' }],
+          })
+        : Promise.resolve([]),
+      this.prisma.planType.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
+      this.prisma.staffAssignment.findMany({
+        where: { OR: [{ branchId: null }, { branchId }], role: { not: 'KIOSK' }, user: { status: 'ACTIVE' } },
+        select: { role: true, user: { select: { id: true, fullName: true, phone: true } } },
+      }),
+      this.prisma.cashSession.findFirst({ where: { branchId, closedAt: null }, select: { id: true } }),
+    ]);
+
+    const sellable = plans
+      .map((plan) => ({ plan, price: listPriceAt(plan, branch) }))
+      .filter((row): row is { plan: (typeof plans)[number]; price: NonNullable<ReturnType<typeof listPriceAt>> } => row.price !== null)
+      .filter(({ plan }) => (!plan.saleStartsOn || plan.saleStartsOn.toISOString().slice(0, 10) <= today) && (!plan.saleEndsOn || plan.saleEndsOn.toISOString().slice(0, 10) >= today));
+
+    const people = new Map<string, { id: string; name: string; trainer: boolean }>();
+    for (const row of staffRows) {
+      const current = people.get(row.user.id) ?? { id: row.user.id, name: row.user.fullName ?? row.user.phone, trainer: false };
+      if (row.role === 'TRAINER') current.trainer = true;
+      people.set(row.user.id, current);
+    }
+    const trainerIds = [...people.values()].filter((p) => p.trainer).map((p) => p.id);
+    const loads = trainerIds.length
+      ? await this.prisma.subscription.groupBy({
+          by: ['trainerId'],
+          where: { trainerId: { in: trainerIds }, status: 'ACTIVE', endDate: { gte: new Date(`${today}T00:00:00.000Z`) } },
+          _count: { _all: true },
+        })
+      : [];
+    const loadOf = new Map(loads.map((l) => [l.trainerId as string, l._count._all]));
+    const trainers = trainerIds
+      .map((id) => ({ id, name: people.get(id)!.name, activeMembers: loadOf.get(id) ?? 0 }))
+      .sort((a, b) => a.activeMembers - b.activeMembers || a.name.localeCompare(b.name));
+
+    const typeCounts = new Map<string | null, number>();
+    for (const { plan } of sellable) typeCounts.set(plan.typeId, (typeCounts.get(plan.typeId) ?? 0) + 1);
+
+    return {
+      branchId,
+      currency: branch.currency,
+      today,
+      settings: settingsView(settings),
+      capabilities: {
+        canSell,
+        canDiscount: hasPermission(staff, 'discount.apply', branchId),
+        unlimitedDiscount: hasPermission(staff, 'discount.unlimited', branchId),
+        canOverride: hasPermission(staff, 'member.identity.override', branchId),
+        canCollect: hasPermission(staff, 'payment.collect', branchId),
+        canManageSettings: hasPermission(staff, 'subscription.settings.manage', branchId),
+      },
+      cashSessionOpen: openSession !== null,
+      packageTypes: [
+        ...types.map((t) => ({ id: t.id, name: t.name, planCount: typeCounts.get(t.id) ?? 0, isPersonalTraining: settings.ptPlanTypeIds.includes(t.id) })),
+        ...(typeCounts.has(null) ? [{ id: null, name: 'أخرى', planCount: typeCounts.get(null)!, isPersonalTraining: false }] : []),
+      ],
+      plans: sellable.map(({ plan, price }) => ({
+        id: plan.id,
+        name: plan.name,
+        typeId: plan.typeId,
+        durationDays: plan.durationDays,
+        sessions: plan.sessions,
+        price: fmt(price.price),
+        currency: price.currency,
+        maxDiscountPercent: plan.maxDiscountPercent === null ? null : fmtPercent(plan.maxDiscountPercent),
+        eligibleGender: plan.eligibleGender,
+        minAge: plan.minAge,
+        maxAge: plan.maxAge,
+      })),
+      sellers: [...people.values()].map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+      trainers,
+      suggestedTrainerId: trainers[0]?.id ?? null,
+      currentUserId: staff.userId,
+    };
+  }
+
+  // ---------- price and rules ----------
+
+  private async planAt(db: Prisma.TransactionClient | PrismaService, planId: string, branchId: string) {
+    const [plan, branch] = await Promise.all([
+      db.plan.findUnique({ where: { id: planId }, include: PLAN_INCLUDE }),
+      db.branch.findUnique({ where: { id: branchId }, select: { id: true, currency: true, timezone: true, isActive: true } }),
+    ]);
+    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+    if (!plan?.isActive || plan.archivedAt || (plan.branchId && plan.branchId !== branchId)) throw new BadRequestException('Plan is not sold at this branch');
+    const list = listPriceAt(plan, branch);
+    if (!list) throw new BadRequestException('Plan has no price in this branch currency');
+    return { plan, branch, list };
+  }
+
+  async quote(staff: StaffContext, dto: EnrollmentQuoteDto): Promise<EnrollmentQuoteResponse> {
+    assertBranch(staff, dto.branchId);
+    if (!hasPermission(staff, 'subscription.sell', dto.branchId)) throw new ForbiddenException('Selling a subscription needs subscription.sell');
+    const { plan, branch, list } = await this.planAt(this.prisma, dto.planId, dto.branchId);
+    const today = todayIn(branch.timezone);
+    const startDate = dto.startDate ?? today;
+    if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
+    const priced = quoteOrThrow(list.price, { percent: dto.discountPercent, amount: dto.discountAmount });
+    const settings = await this.loadSettings();
+    const issues = checkEligibility(settings, {
+      gender: dto.gender ?? null,
+      birthDate: dto.birthDate?.slice(0, 10) ?? null,
+      hasIdentity: dto.hasIdentity ?? false,
+      hasGuardian: dto.hasGuardian ?? false,
+      hasGymMembership: false,
+    }, plan, startDate);
+    const discounted = priced.discountAmount.greaterThan(0);
+    const aboveCap = plan.maxDiscountPercent !== null && priced.finalPrice.lessThan(discountFloor(list.price, plan.maxDiscountPercent));
+    return {
+      planId: plan.id,
+      currency: list.currency,
+      listPrice: fmt(priced.listPrice),
+      discountPercent: fmtPercent(priced.discountPercent),
+      discountAmount: fmt(priced.discountAmount),
+      finalPrice: fmt(priced.finalPrice),
+      startDate,
+      endDate: addDays(startDate, plan.durationDays - 1),
+      maxDiscountPercent: plan.maxDiscountPercent === null ? null : fmtPercent(plan.maxDiscountPercent),
+      discountAllowed: !discounted || (hasPermission(staff, 'discount.apply', dto.branchId) && (!aboveCap || hasPermission(staff, 'discount.unlimited', dto.branchId))),
+      discountAboveCap: aboveCap,
+      issues,
+    };
+  }
+
+  // ---------- save ----------
+
+  async enroll(staff: StaffContext, dto: CreateEnrollmentDto): Promise<EnrollmentResponse> {
+    assertBranch(staff, dto.branchId);
+    const sub = dto.subscription;
+    if (sub) {
+      if (!hasPermission(staff, 'subscription.sell', dto.branchId)) throw new ForbiddenException('Selling a subscription needs subscription.sell');
+      if (sub.payments.length > 0 && !hasPermission(staff, 'payment.collect', dto.branchId)) throw new ForbiddenException('Taking a payment needs payment.collect');
+    }
+    const overrideReason = dto.overrideReason?.trim() || undefined;
+
+    return this.prisma.$transaction(async (tx) => {
+      const settings = await this.loadSettings(tx);
+      if (!sub && !settings.subscriptionOptional) throw new BadRequestException('A subscription is required when adding a member');
+
+      const planInfo = sub ? await this.planAt(tx, sub.planId, dto.branchId) : null;
+      const branch = planInfo?.branch ?? (await tx.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, currency: true, timezone: true, isActive: true } }));
+      if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      const today = todayIn(branch.timezone);
+      const startDate = sub?.startDate ?? today;
+
+      // Rules first, before anything is written.
+      const m = dto.member;
+      const eligibilityMember: EligibilityMember = {
+        gender: m.gender ?? null,
+        birthDate: m.birthDate?.slice(0, 10) ?? null,
+        hasIdentity: Boolean(m.identityType && m.identityNumber?.trim()),
+        hasGuardian: Boolean(m.guardianName?.trim() && m.guardianPhone?.trim()),
+        hasGymMembership: false,
+      };
+      const issues = checkEligibility(settings, eligibilityMember, planInfo?.plan ?? null, startDate);
+      const overridden = this.applyOverride(staff, dto.branchId, issues, overrideReason);
+
+      // The price comes from the server, never from the screen.
+      let finalPrice: Prisma.Decimal | null = null;
+      if (sub && planInfo) {
+        finalPrice = quoteOrThrow(planInfo.list.price, { percent: sub.discountPercent, amount: sub.discountAmount }).finalPrice;
+        const paid = sub.payments.reduce((sum, p) => sum.plus(toMoney(p.amount)), new Prisma.Decimal(0));
+        if (sub.payments.some((p) => toMoney(p.amount).isZero())) throw new BadRequestException('Each payment must be more than zero');
+        if (sub.paymentMode === 'FULL' && !paid.equals(finalPrice)) throw new BadRequestException(`Full payment must add up to the final price ${fmt(finalPrice)}`);
+        if (sub.paymentMode === 'PARTIAL' && !paid.lessThan(finalPrice)) throw new BadRequestException('A partial payment must be less than the final price');
+        if (sub.sellerId && !(await staffAtBranch(tx, sub.sellerId, dto.branchId))) throw new BadRequestException('The seller is not active staff at this branch');
+      }
+
+      const member = await this.members.create(staff, {
+        fullName: m.fullName,
+        phone: m.phone,
+        homeBranchId: dto.branchId,
+        gender: m.gender,
+        birthDate: m.birthDate,
+        emergencyContactName: m.emergencyContactName,
+        emergencyContactPhone: m.emergencyContactPhone,
+        notes: m.notes,
+        identityType: m.identityType,
+        identityNumber: m.identityNumber,
+        guardianName: m.guardianName,
+        guardianPhone: m.guardianPhone,
+        guardianRelation: m.guardianRelation,
+      }, tx);
+
+      let subscription: EnrollmentResponse['subscription'] = null;
+      const payments: EnrollmentResponse['payments'] = [];
+      if (sub && planInfo && finalPrice) {
+        const sale = await this.subscriptions.sell(staff, {
+          memberId: member.id,
+          planId: sub.planId,
+          branchId: dto.branchId,
+          startDate,
+          price: fmt(finalPrice),
+          sellerId: sub.sellerId,
+          trainerId: sub.trainerId,
+          source: sub.source,
+        }, tx, { overrideReason: overridden.length ? overrideReason : undefined });
+        subscription = sale;
+        for (const payment of sub.payments) {
+          const paid = await this.finance.collect(staff, {
+            memberId: member.id,
+            branchId: dto.branchId,
+            amount: payment.amount,
+            method: payment.method,
+            subscriptionId: sale.id,
+            reference: payment.reference,
+            note: sub.paymentNote,
+          }, tx);
+          payments.push({ id: paid.id, receiptNo: paid.receiptNo, amount: paid.amount, method: paid.method, currency: paid.currency });
+        }
+      }
+
+      if (dto.draftId) await tx.memberEnrollmentDraft.deleteMany({ where: { id: dto.draftId, branchId: dto.branchId, createdById: staff.userId } });
+      await this.audit.record({
+        action: 'MEMBER_ENROLLED',
+        entity: 'member',
+        entityId: member.id,
+        branchId: dto.branchId,
+        data: {
+          subscriptionId: subscription?.id ?? null,
+          paymentIds: payments.map((p) => p.id),
+          paymentMode: sub?.paymentMode ?? null,
+          ...(overridden.length ? { overridden: overridden.map((i) => i.code), overrideReason: overrideReason ?? null } : {}),
+        },
+      }, tx);
+
+      const currency = subscription?.currency ?? branch.currency;
+      return {
+        member,
+        subscription,
+        payments,
+        balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)),
+        balanceCurrency: currency,
+        overridden: overridden.map((i) => i.code),
+      };
+    }, ENROLL_TX);
+  }
+
+  // Refuses a rule that has no override, or one with an override the caller may not use or gave no reason for.
+  // Returns the rules that were passed by override.
+  private applyOverride(staff: StaffContext, branchId: string, issues: EligibilityIssue[], reason: string | undefined): EligibilityIssue[] {
+    const hard = issues.filter((i) => !i.overridable);
+    if (hard.length) throw new BadRequestException(hard.map((i) => i.message).join('; '));
+    if (issues.length === 0) return [];
+    if (!hasPermission(staff, 'member.identity.override', branchId)) {
+      throw new ForbiddenException(`${issues.map((i) => i.message).join('; ')}. Only a user with member.identity.override can save past this`);
+    }
+    if (!reason) throw new BadRequestException('Write the reason for the override');
+    return issues;
+  }
+
+  // ---------- drafts ----------
+
+  private draftSize(data: Record<string, unknown>): void {
+    if (Buffer.byteLength(JSON.stringify(data), 'utf8') > DRAFT_MAX_BYTES) throw new BadRequestException('The draft is too large');
+  }
+
+  async listDrafts(staff: StaffContext, branchId: string): Promise<EnrollmentDraftSummary[]> {
+    assertBranch(staff, branchId);
+    const rows = await this.prisma.memberEnrollmentDraft.findMany({
+      // A draft holds personal data typed by one staff member, so only that person sees it.
+      where: { branchId, createdById: staff.userId, expiresAt: { gt: new Date() } },
+      select: { id: true, title: true, updatedAt: true, expiresAt: true, createdBy: { select: { id: true, fullName: true, phone: true } } },
+      orderBy: { updatedAt: 'desc' },
+      take: 50,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      title: r.title,
+      updatedAt: r.updatedAt.toISOString(),
+      expiresAt: r.expiresAt.toISOString(),
+      createdBy: { id: r.createdBy.id, name: r.createdBy.fullName ?? r.createdBy.phone },
+    }));
+  }
+
+  private async loadDraft(staff: StaffContext, id: string) {
+    const draft = await this.prisma.memberEnrollmentDraft.findUnique({ where: { id } });
+    if (!draft || draft.expiresAt <= new Date() || draft.createdById !== staff.userId) throw new NotFoundException('Draft not found');
+    assertBranch(staff, draft.branchId);
+    return draft;
+  }
+
+  async getDraft(staff: StaffContext, id: string): Promise<EnrollmentDraftDetail> {
+    const d = await this.loadDraft(staff, id);
+    return { id: d.id, branchId: d.branchId, title: d.title, data: d.data as Record<string, unknown>, updatedAt: d.updatedAt.toISOString(), expiresAt: d.expiresAt.toISOString() };
+  }
+
+  async createDraft(staff: StaffContext, dto: SaveEnrollmentDraftDto): Promise<EnrollmentDraftDetail> {
+    assertBranch(staff, dto.branchId);
+    this.draftSize(dto.data);
+    const now = new Date();
+    const d = await this.prisma.memberEnrollmentDraft.create({
+      data: {
+        branchId: dto.branchId,
+        createdById: staff.userId,
+        title: dto.title.trim(),
+        data: dto.data as Prisma.InputJsonObject,
+        expiresAt: new Date(now.getTime() + DRAFT_DAYS * 86_400_000),
+      },
+    });
+    return { id: d.id, branchId: d.branchId, title: d.title, data: d.data as Record<string, unknown>, updatedAt: d.updatedAt.toISOString(), expiresAt: d.expiresAt.toISOString() };
+  }
+
+  async updateDraft(staff: StaffContext, id: string, dto: UpdateEnrollmentDraftDto): Promise<EnrollmentDraftDetail> {
+    await this.loadDraft(staff, id);
+    this.draftSize(dto.data);
+    const d = await this.prisma.memberEnrollmentDraft.update({
+      where: { id },
+      data: { title: dto.title.trim(), data: dto.data as Prisma.InputJsonObject, expiresAt: new Date(Date.now() + DRAFT_DAYS * 86_400_000) },
+    });
+    return { id: d.id, branchId: d.branchId, title: d.title, data: d.data as Record<string, unknown>, updatedAt: d.updatedAt.toISOString(), expiresAt: d.expiresAt.toISOString() };
+  }
+
+  async deleteDraft(staff: StaffContext, id: string): Promise<void> {
+    await this.loadDraft(staff, id);
+    await this.prisma.memberEnrollmentDraft.delete({ where: { id } });
+  }
+}

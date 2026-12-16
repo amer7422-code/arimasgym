@@ -1,0 +1,262 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { EnrollmentService } from '../src/enrollment/enrollment.service';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
+
+// MEM-ADD-001: the two-step add-member flow, its rules, drafts and settings.
+describe('add member and subscription (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const tok: Record<string, string> = {};
+  const ids: Record<string, string> = {};
+
+  const http = () => request(app.getHttpServer());
+  const as = (token: string) => ({
+    get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
+    post: (url: string, body: object = {}, key?: string) => {
+      const r = http().post(url).set('Authorization', `Bearer ${token}`);
+      return (key ? r.set('Idempotency-Key', key) : r).send(body);
+    },
+    put: (url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+    del: (url: string) => http().delete(url).set('Authorization', `Bearer ${token}`),
+  });
+
+  let phoneSeq = 100;
+  const nextPhone = () => `+2499500${String(phoneSeq++).padStart(5, '0')}`;
+  const member = (extra: object = {}) => ({ fullName: 'عضو جديد', phone: nextPhone(), gender: 'MALE', birthDate: '1995-04-10', ...extra });
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    const owner = await staffWithToken(app, prisma, '+249950000001', [{ role: 'OWNER' }]);
+    tok.owner = owner.token;
+    ids.owner = owner.userId;
+    ids.b1 = (await as(tok.owner).post('/branches', { code: 'ENR1', name: 'فرع التسجيل' }).expect(201)).body.id;
+    ids.b2 = (await as(tok.owner).post('/branches', { code: 'ENR2', name: 'فرع آخر' }).expect(201)).body.id;
+    const rec = await staffWithToken(app, prisma, '+249950000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    tok.rec = rec.token;
+    ids.rec = rec.userId;
+    tok.manager = (await staffWithToken(app, prisma, '+249950000003', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
+    tok.trainerUser = (await staffWithToken(app, prisma, '+249950000004', [{ role: 'TRAINER', branchId: ids.b1 }])).token;
+    ids.trainer = (await prisma.user.findUniqueOrThrow({ where: { phone: '+249950000004' } })).id;
+    ids.otherBranchStaff = (await staffWithToken(app, prisma, '+249950000005', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).userId;
+    ids.gymType = (await as(tok.owner).post('/plan-types', { name: 'GYM' }).expect(201)).body.id;
+    ids.ptType = (await as(tok.owner).post('/plan-types', { name: 'PT' }).expect(201)).body.id;
+    ids.gym = (await as(tok.owner).post('/plans', { name: 'جيم شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, maxDiscountPercent: '20' }).expect(201)).body.id;
+    ids.pt = (await as(tok.owner).post('/plans', { name: 'تدريب شخصي', durationDays: 30, price: '40000.00', access: 'HOME_BRANCH', typeId: ids.ptType }).expect(201)).body.id;
+    await as(tok.rec).post('/cash-sessions/open', { branchId: ids.b1, openingFloat: '0.00' }).expect(201);
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('offers package types with counts, plans with prices, sellers and the suggested trainer', async () => {
+    const res = await as(tok.rec).get(`/enrollments/options?branchId=${ids.b1}`).expect(200);
+    expect(res.body.settings).toMatchObject({ subscriptionOptional: true, requireIdentity: false, ptRequiresGymMembership: false, ptMinAge: 16 });
+    expect(res.body.settings.sources.length).toBeGreaterThan(0);
+    expect(res.body.packageTypes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: ids.gymType, planCount: 1 }),
+      expect.objectContaining({ id: ids.ptType, planCount: 1 }),
+    ]));
+    expect(res.body.plans.find((p: { id: string }) => p.id === ids.gym)).toMatchObject({ price: '15000.00', maxDiscountPercent: '20.00' });
+    expect(res.body.capabilities).toMatchObject({ canSell: true, canDiscount: false, unlimitedDiscount: false, canOverride: false, canCollect: true });
+    expect(res.body.cashSessionOpen).toBe(true);
+    expect(res.body.trainers).toEqual([{ id: ids.trainer, name: expect.any(String), activeMembers: 0 }]);
+    expect(res.body.suggestedTrainerId).toBe(ids.trainer);
+    const sellerIds = res.body.sellers.map((s: { id: string }) => s.id);
+    expect(sellerIds).toEqual(expect.arrayContaining([ids.owner, ids.rec, ids.trainer]));
+    expect(sellerIds).not.toContain(ids.otherBranchStaff);
+    await as(tok.rec).get(`/enrollments/options?branchId=${ids.b2}`).expect(403);
+    await as(tok.trainerUser).get(`/enrollments/options?branchId=${ids.b1}`).expect(403);
+  });
+
+  it('quotes the price on the server and keeps percent and amount in step', async () => {
+    const byPercent = await as(tok.owner).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountPercent: '10', startDate: '2026-12-20' }).expect(200);
+    expect(byPercent.body).toMatchObject({ listPrice: '15000.00', discountAmount: '1500.00', finalPrice: '13500.00', startDate: '2026-12-20', endDate: '2027-01-18', discountAllowed: true, discountAboveCap: false });
+    const byAmount = await as(tok.owner).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountAmount: '1000.00' }).expect(200);
+    expect(byAmount.body).toMatchObject({ discountPercent: '6.67', finalPrice: '14000.00' });
+    const noRight = await as(tok.rec).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountPercent: '5' }).expect(200);
+    expect(noRight.body.discountAllowed).toBe(false);
+    const aboveCap = await as(tok.manager).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountPercent: '25' }).expect(200);
+    expect(aboveCap.body).toMatchObject({ discountAboveCap: true, discountAllowed: false });
+    await as(tok.owner).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountAmount: '20000.00' }).expect(400);
+    await as(tok.owner).post('/enrollments/quote', { branchId: ids.b1, planId: ids.gym, discountAmount: '1.00', discountPercent: '1' }).expect(400);
+  });
+
+  it('saves the member, the subscription and a split payment in one step, with the usual events', async () => {
+    const key = idem();
+    const body = {
+      branchId: ids.b1,
+      member: member({ identityType: 'NATIONAL_ID', identityNumber: '12 345-678' }),
+      subscription: {
+        planId: ids.gym, trainerId: ids.trainer, source: 'إنستغرام', paymentMode: 'FULL',
+        payments: [{ method: 'CASH', amount: '10000.00' }, { method: 'MOBILE_WALLET', amount: '5000.00', reference: 'BNK-1' }],
+      },
+    };
+    const res = await as(tok.rec).post('/enrollments', body, key).expect(201);
+    expect(res.body.member.memberNo).toEqual(expect.any(Number));
+    expect(res.body.subscription).toMatchObject({ price: '15000.00', sellerId: ids.rec, trainerId: ids.trainer, source: 'إنستغرام' });
+    expect(res.body.payments).toHaveLength(2);
+    expect(res.body).toMatchObject({ balance: '0.00', balanceCurrency: 'SDG', overridden: [] });
+    const memberId = res.body.member.id;
+    const saved = await prisma.member.findUniqueOrThrow({ where: { id: memberId } });
+    expect({ type: saved.identityType, number: saved.identityNumber }).toEqual({ type: 'NATIONAL_ID', number: '12345678' });
+    const events = await prisma.outboxEvent.findMany({ where: { OR: [{ aggregateId: memberId }, { payload: { path: ['memberId'], equals: memberId } }] } });
+    const types = events.map((e) => e.eventType);
+    expect(types).toEqual(expect.arrayContaining(['member.created', 'membership.subscription.sold', 'finance.payment.collected']));
+    expect(types.filter((t) => t === 'finance.payment.collected')).toHaveLength(2);
+    const invoice = await prisma.invoice.findFirstOrThrow({ where: { memberId } });
+    const allocated = await prisma.paymentAllocation.aggregate({ where: { invoiceId: invoice.id, reversedAt: null }, _sum: { amount: true } });
+    expect(allocated._sum.amount?.toFixed(2)).toBe('15000.00');
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_ENROLLED', entityId: memberId } })).toBe(1);
+
+    // A repeat of the same request (double tap, lost network) returns the same result and writes nothing new.
+    const again = await as(tok.rec).post('/enrollments', body, key).expect(201);
+    expect(again.headers['idempotent-replay']).toBe('true');
+    expect(again.body.member.id).toBe(memberId);
+    expect(await prisma.member.count({ where: { phone: body.member.phone } })).toBe(1);
+    expect(await prisma.payment.count({ where: { memberId } })).toBe(2);
+
+    // The same identity document cannot be registered twice.
+    const dup = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ identityType: 'NATIONAL_ID', identityNumber: '12345678' }) }, idem()).expect(409);
+    expect(dup.body.message).toContain('identity document');
+
+    // The trainer now has one active member, so the next suggestion counts it.
+    const options = await as(tok.rec).get(`/enrollments/options?branchId=${ids.b1}`).expect(200);
+    expect(options.body.trainers[0]).toMatchObject({ id: ids.trainer, activeMembers: 1 });
+  });
+
+  it('checks the payment against the server price and leaves the rest owed for a partial payment', async () => {
+    await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member(),
+      subscription: { planId: ids.gym, paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '14000.00' }] },
+    }, idem()).expect(400);
+    await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member(),
+      subscription: { planId: ids.gym, paymentMode: 'PARTIAL', payments: [{ method: 'CASH', amount: '15000.00' }] },
+    }, idem()).expect(400);
+    const partial = await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member(),
+      subscription: { planId: ids.gym, paymentMode: 'PARTIAL', payments: [{ method: 'CARD', amount: '5000.00' }] },
+    }, idem()).expect(201);
+    expect(partial.body).toMatchObject({ balance: '10000.00' });
+    // Nothing was saved by the refused attempts above.
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_ENROLLED' } })).toBe(2);
+  });
+
+  it('enforces discount rights and the plan cap on the server', async () => {
+    const discounted = (percent: string) => ({
+      branchId: ids.b1, member: member(),
+      subscription: { planId: ids.gym, discountPercent: percent, paymentMode: 'PARTIAL', payments: [] },
+    });
+    await as(tok.rec).post('/enrollments', discounted('5'), idem()).expect(403);
+    const within = await as(tok.manager).post('/enrollments', discounted('20'), idem()).expect(201);
+    expect(within.body.subscription.price).toBe('12000.00');
+    await as(tok.manager).post('/enrollments', discounted('25'), idem()).expect(403);
+    // The same cap applies to a sale outside the flow.
+    const memberId = within.body.member.id;
+    await as(tok.manager).post('/subscriptions', { memberId, planId: ids.gym, branchId: ids.b1, price: '11000.00' }, idem()).expect(403);
+    // discount.unlimited (owner by default) goes past it, and the audit records it.
+    const owner = await as(tok.owner).post('/enrollments', discounted('25'), idem()).expect(201);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'SUBSCRIPTION_SOLD', entityId: owner.body.subscription.id } });
+    expect(audit.data).toMatchObject({ discountAboveCap: true });
+  });
+
+  it('applies the settings rules, with an override only for its holder and only with a reason', async () => {
+    await as(tok.rec).get('/subscription-settings').expect(403);
+    await as(tok.owner).put('/subscription-settings', { ptPlanTypeIds: ['00000000-0000-4000-8000-000000000000'] }).expect(400);
+    const set = await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: true, requireGuardianForMinors: true, ptRequiresGymMembership: true, ptPlanTypeIds: [ids.ptType], sources: ['إنستغرام', ' إنستغرام ', 'جوجل'],
+    }).expect(200);
+    expect(set.body).toMatchObject({ requireIdentity: true, ptPlanTypeIds: [ids.ptType], sources: ['إنستغرام', 'جوجل'] });
+
+    // No identity: the receptionist cannot override.
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member(), overrideReason: 'ينسى البطاقة' }, idem()).expect(403);
+    // The owner can, but only with a reason.
+    await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(400);
+    const overridden = await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: member(), overrideReason: 'سيحضر البطاقة غدا' }, idem()).expect(201);
+    expect(overridden.body.overridden).toEqual(['IDENTITY_REQUIRED']);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_ENROLLED', entityId: overridden.body.member.id } });
+    expect(audit.data).toMatchObject({ overridden: ['IDENTITY_REQUIRED'], overrideReason: 'سيحضر البطاقة غدا' });
+
+    // A minor needs a guardian, and nobody can override that.
+    const minor = member({ birthDate: '2014-01-01', identityType: 'OTHER', identityNumber: 'SCH-0001' });
+    await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: minor, overrideReason: 'test' }, idem()).expect(400);
+    // Leaving the birth date empty does not skip the guardian rule.
+    const noBirthDate = { ...member({ identityType: 'OTHER', identityNumber: 'NB-0001' }), birthDate: undefined };
+    const skipped = await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: noBirthDate, overrideReason: 'test' }, idem()).expect(400);
+    expect(JSON.stringify(skipped.body)).toContain('Enter the birth date');
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: { ...minor, guardianName: 'ولي الأمر', guardianPhone: '+249950099999', guardianRelation: 'الأب' } }, idem()).expect(201);
+
+    // Personal training for a new member needs a gym subscription: only an override passes it.
+    const ptBody = (extra: object = {}) => ({
+      branchId: ids.b1, member: member({ identityType: 'PASSPORT', identityNumber: `P${phoneSeq}` }),
+      subscription: { planId: ids.pt, paymentMode: 'PARTIAL', payments: [] }, ...extra,
+    });
+    const refused = await as(tok.rec).post('/enrollments', ptBody(), idem()).expect(403);
+    expect(refused.body.message).toContain('gym subscription');
+    const pt = await as(tok.owner).post('/enrollments', ptBody({ overrideReason: 'باقة تدريب فقط بموافقة الإدارة' }), idem()).expect(201);
+    expect(pt.body.overridden).toEqual(['PT_GYM_MEMBERSHIP_REQUIRED']);
+
+    // A subscription may become required.
+    await as(tok.owner).put('/subscription-settings', { subscriptionOptional: false, requireIdentity: false, requireGuardianForMinors: false, ptRequiresGymMembership: false }).expect(200);
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(400);
+    await as(tok.owner).put('/subscription-settings', { subscriptionOptional: true }).expect(200);
+  });
+
+  it('checks the seller and the trainer belong to the branch', async () => {
+    const body = (extra: object) => ({ branchId: ids.b1, member: member(), subscription: { planId: ids.gym, paymentMode: 'PARTIAL', payments: [], ...extra } });
+    await as(tok.rec).post('/enrollments', body({ sellerId: ids.otherBranchStaff }), idem()).expect(400);
+    await as(tok.rec).post('/enrollments', body({ trainerId: ids.rec }), idem()).expect(400);
+    const ok = await as(tok.rec).post('/enrollments', body({ sellerId: ids.owner }), idem()).expect(201);
+    expect(ok.body.subscription.sellerId).toBe(ids.owner);
+  });
+
+  it('keeps drafts per branch and per staff member, and deletes the draft when the member is saved', async () => {
+    const draft = await as(tok.rec).post('/enrollments/drafts', { branchId: ids.b1, title: 'سارة', data: { step: 1, member: { fullName: 'سارة' } } }).expect(201);
+    expect(draft.body).toMatchObject({ title: 'سارة', data: { step: 1 } });
+    const updated = await as(tok.rec).put(`/enrollments/drafts/${draft.body.id}`, { title: 'سارة أحمد', data: { step: 2 } }).expect(200);
+    expect(updated.body).toMatchObject({ title: 'سارة أحمد', data: { step: 2 } });
+    const list = await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
+    expect(list.body.map((d: { id: string }) => d.id)).toContain(draft.body.id);
+    expect(list.body[0]).not.toHaveProperty('data');
+    // Another staff member of the same branch neither lists nor opens it.
+    const others = await as(tok.manager).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
+    expect(others.body.map((d: { id: string }) => d.id)).not.toContain(draft.body.id);
+    await as(tok.manager).get(`/enrollments/drafts/${draft.body.id}`).expect(404);
+    await as(tok.manager).put(`/enrollments/drafts/${draft.body.id}`, { title: 'x', data: {} }).expect(404);
+    await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b2}`).expect(403);
+    await as(tok.rec).post('/enrollments/drafts', { branchId: ids.b1, title: 'كبير', data: { blob: 'x'.repeat(70_000) } }).expect(400);
+
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member(), draftId: draft.body.id }, idem()).expect(201);
+    await as(tok.rec).get(`/enrollments/drafts/${draft.body.id}`).expect(404);
+
+    const other = await as(tok.rec).post('/enrollments/drafts', { branchId: ids.b1, title: 'مؤقت', data: {} }).expect(201);
+    await as(tok.rec).del(`/enrollments/drafts/${other.body.id}`).expect(204);
+    await prisma.memberEnrollmentDraft.create({ data: { branchId: ids.b1, createdById: ids.rec, title: 'قديم', data: {}, expiresAt: new Date(Date.now() - 1000) } });
+    const after = await as(tok.rec).get(`/enrollments/drafts?branchId=${ids.b1}`).expect(200);
+    expect(after.body.map((d: { title: string }) => d.title)).not.toContain('قديم');
+    // The scheduled sweep deletes it from the database, not only from the list.
+    expect(await app.get(EnrollmentService).purgeExpiredDrafts()).toBeGreaterThanOrEqual(1);
+    expect(await prisma.memberEnrollmentDraft.count({ where: { title: 'قديم' } })).toBe(0);
+  });
+
+  it('records identity and guardian on the member profile and lets them be edited', async () => {
+    const res = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ guardianName: 'الأم', guardianPhone: '+249950088888' }) }, idem()).expect(201);
+    const id = res.body.member.id;
+    const detail = await as(tok.rec).get(`/members/${id}`).expect(200);
+    expect(detail.body).toMatchObject({ guardianName: 'الأم', guardianPhone: '+249950088888', identityType: null, identityNumber: null, identityOnFile: false, contactsHidden: false });
+    // A trainer reads the profile but not the guardian or emergency contact (no member.contact.read).
+    const asTrainer = await as(tok.trainerUser).get(`/members/${id}`).expect(200);
+    expect(asTrainer.body).toMatchObject({ guardianName: null, guardianPhone: null, guardianRelation: null, emergencyContactName: null, emergencyContactPhone: null, contactsHidden: true });
+    const edited = await as(tok.rec).patch(`/members/${id}`, { identityType: 'PASSPORT', identityNumber: 'a1 234 567', guardianName: '' }).expect(200);
+    // Reception can enter the number but not read it back; the owner (member.identity.read) can.
+    expect(edited.body).toMatchObject({ identityType: 'PASSPORT', identityNumber: null, identityOnFile: true, guardianName: null });
+    const asOwner = await as(tok.owner).get(`/members/${id}`).expect(200);
+    expect(asOwner.body).toMatchObject({ identityNumber: 'A1234567', identityOnFile: true });
+    await as(tok.rec).patch(`/members/${id}`, { identityNumber: 'B7654321' }).expect(400);
+  });
+});

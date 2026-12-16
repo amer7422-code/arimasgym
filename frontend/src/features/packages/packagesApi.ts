@@ -19,6 +19,8 @@ export type Package = {
   access: PackageAccess;
   allowedBranchIds: string[];
   maxFreezeDays: number;
+  // Highest discount, as a percent, a seller without the unlimited-discount right may give. Null: no cap.
+  maxDiscountPercent?: string | null;
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
@@ -36,9 +38,10 @@ export type PackageInput = {
   allowedBranchIds?: string[];
   typeId?: string;
   showInApp?: boolean;
+  maxDiscountPercent?: string;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

@@ -32,7 +32,7 @@
 | Attendance & access | AttendanceModule | AttendanceController / AttendanceService | AccessDecision, UsedQrNonce, Member, Subscription | ADM-RECEPTION; member QR/visits API | checkin.record for staff; member audience for self-service; central server decision | access and QR replay E2E |
 | Member API | MemberAppModule | MemberAppController / MemberAppService; OTP_SENDER adapter | User, Member, OtpChallenge, AccessDecision | Member app APIs only; no Flutter app in repo | member audience; OTP provider currently configurable and production delivery not verified | auth/access E2E; provider release gate |
 | Reporting & audit | ReportsModule | ReportsController, AuditLogsController / ReportsService | Branch, JournalEntry, JournalLine, Payment, Member, Subscription, AccessDecision, AuditLog | ADM-REPORTS; ADM-AUDIT | report.view; audit.read; branch-scoped reads and currency separation | reports and audit E2E; CI |
-| Imports | ImportsModule | ImportsController / ImportsService | Member plus normal domain services | Admin import screen | import.run; branch scope; normal member creation path | import validation and operations E2E |
+| Imports | ImportsModule | ImportsController / ImportsService | Member plus normal domain services | Admin import screen | import.run + member.write; branch scope; guardian/emergency columns additionally require member.contact.manage; writes through MembersService | import validation and operations E2E |
 | Health | HealthController | HealthController / Prisma readiness query | PostgreSQL connectivity | Render healthCheckPath /health; /health/ready | Public; readiness query timeout 2 seconds | CI health and deployment smoke test |
 
 ## 3. API contract inventory

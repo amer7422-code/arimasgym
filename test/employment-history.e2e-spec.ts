@@ -101,7 +101,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     });
     await expect(prisma.employmentPlacement.update({
       where: { id: primary.id }, data: { endsOn: day('2026-07-01') },
-    })).rejects.toThrow('employment placement dates must be contained within its employment period');
+    })).rejects.toThrow('a closed employment placement cannot be reopened or rewritten');
   });
 
   it('serializes concurrent overlapping primary placements and permits a transfer after closing the previous placement', async () => {
@@ -114,7 +114,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
       }),
       placement({
         employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchB,
-        startsOn: '2026-02-01', endsOn: '2026-12-31', title: 'Branch Manager', isPrimary: true,
+        startsOn: '2026-01-01', endsOn: '2026-12-31', title: 'Branch Manager', isPrimary: true,
       }),
     ]);
 
@@ -142,7 +142,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     await expect(placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
       startsOn: '2025-12-31', endsOn: '2026-01-31',
-    })).rejects.toThrow('employment period dates cannot exclude an existing placement');
+    })).rejects.toThrow('employment placement dates must be contained within its employment period');
 
     const existing = await placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
@@ -150,7 +150,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     });
     await expect(prisma.employmentPeriod.update({
       where: { id: employment.id }, data: { endsOn: day('2026-05-31') },
-    })).rejects.toMatchObject({ code: 'P2004' });
+    })).rejects.toThrow('employment period dates cannot exclude an existing placement');
     expect(await prisma.employmentPlacement.findUniqueOrThrow({ where: { id: existing.id } }))
       .toMatchObject({ endsOn: day('2026-06-30') });
   });

@@ -13,6 +13,7 @@ const KEYS: Record<CounterPage, string[]> = {
 };
 const COLORS = ['slate', 'blue', 'cyan', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
 const SIZES = ['sm', 'md', 'lg'];
+const SHAPES = ['rounded-xl', 'rounded-2xl', 'rounded-3xl', 'rounded-full'];
 const PERIODS = ['all', 'today', '7d', '30d', '90d', 'custom'];
 
 type CounterSettings = { cards: CounterSetting[]; period: string; dataScope: string; periodFrom?: string; periodTo?: string };
@@ -23,6 +24,7 @@ type CounterSetting = {
   label?: string;
   color: string;
   size: string;
+  shape: string;
   sortOrder: number;
 };
 
@@ -71,7 +73,7 @@ export class CounterCustomizationService {
 
   private defaults(page: CounterPage) {
     return { cards: KEYS[page].map((key, sortOrder) => ({
-      key, visible: true, color: 'slate', size: 'md', sortOrder,
+      key, visible: true, color: 'slate', size: 'md', shape: 'rounded-2xl', sortOrder,
     })), period: 'all', dataScope: 'currentBranch' };
   }
 
@@ -89,13 +91,14 @@ export class CounterCustomizationService {
       if (typeof card.visible !== 'boolean') throw new BadRequestException('Counter visibility must be boolean');
       const color = typeof card.color === 'string' ? card.color : 'slate';
       const size = typeof card.size === 'string' ? card.size : 'md';
-      if (!COLORS.includes(color) || !SIZES.includes(size)) throw new BadRequestException('Invalid counter appearance');
+      const shape = typeof card.shape === 'string' ? card.shape : 'rounded-2xl';
+      if (!COLORS.includes(color) || !SIZES.includes(size) || !SHAPES.includes(shape)) throw new BadRequestException('Invalid counter appearance');
       const sortOrder = Number(card.sortOrder);
       if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= KEYS[page].length) throw new BadRequestException('Invalid counter order');
       const label = card.label;
       if (label !== undefined && (typeof label !== 'string' || label.trim().length > 40)) throw new BadRequestException('Counter label must be 40 characters or fewer');
       return {
-        key, visible: card.visible, color, size, sortOrder,
+        key, visible: card.visible, color, size, shape, sortOrder,
         ...(typeof label === 'string' && label.trim() ? { label: label.trim() } : {}),
       };
     });

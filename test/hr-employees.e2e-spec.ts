@@ -67,6 +67,33 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     }).expect(403);
   });
 
+  it('closes placement and employment history once, then permits a separate rehire period', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Rehire', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const period = created.body.employmentPeriods[0];
+    const placement = period.placements[0];
+    await api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, branchId: branchA, title: 'Senior Trainer', startsOn: '2026-02-01',
+    }).expect(201);
+    expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: created.body.id } })).toBe(2);
+    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(409);
+  });
+
+  it('does not allow a branch-scoped manager to close a period containing another branch placement', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Cross Branch History', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const period = created.body.employmentPeriods[0];
+    await api().post('/hr/placements').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
+      title: 'Support', startsOn: '2026-01-01', isPrimary: false,
+    }).expect(201);
+    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(branchManagerToken)).send({ endsOn: '2026-06-30' }).expect(403);
+  });
+
   it('rejects access without the required HR permission', async () => {
     const receptionist = await staffWithToken(app, prisma, '+249900009303', [{ role: 'RECEPTIONIST', branchId: branchA }]);
     await api().get('/hr/employees').set(auth(receptionist.token)).expect(403);

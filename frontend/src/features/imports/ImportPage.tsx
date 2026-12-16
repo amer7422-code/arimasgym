@@ -7,7 +7,7 @@ type ImportSummary = { rows: number; withSubscription: number; openingBalanceTot
 type ImportRowError = { row: number; field: string; message: string };
 type ImportResult = { dryRun: boolean; ok: boolean; imported: number; summary: ImportSummary; errors: ImportRowError[] };
 type Props = { isArabic: boolean };
-const columns = 'full_name,phone,gender,plan_name,start_date,end_date,remaining_sessions,opening_balance';
+const columns = 'full_name,phone,gender,birth_date,identity_type,identity_number,guardian_name,guardian_phone,guardian_relation,emergency_contact_name,emergency_contact_phone,plan_name,start_date,end_date,remaining_sessions,opening_balance';
 const sample = `full_name,phone,gender,plan_name,start_date,end_date,remaining_sessions,opening_balance
 أحمد علي,+249912345678,MALE,اشتراك شهري,2026-12-01,2026-12-30,,
 سارة محمد,+249911122233,FEMALE,,,,,1500.00`;

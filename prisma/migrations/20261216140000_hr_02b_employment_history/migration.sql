@@ -54,11 +54,8 @@ CREATE INDEX "employment_placements_employment_period_id_starts_on_idx"
 CREATE INDEX "employment_placements_branch_id_starts_on_idx"
     ON "employment_placements"("branch_id", "starts_on");
 
-ALTER TABLE "employment_placements"
-    ADD CONSTRAINT "employment_placements_employee_profile_id_fkey"
-    FOREIGN KEY ("employee_profile_id") REFERENCES "employee_profiles"("id")
-    ON DELETE RESTRICT ON UPDATE CASCADE;
--- The composite FK guarantees that the selected period belongs to the same employee profile.
+-- The composite FK guarantees that the selected period belongs to the same employee profile;
+-- the period itself has a restrictive FK to employee_profiles.
 ALTER TABLE "employment_placements"
     ADD CONSTRAINT "employment_placements_period_employee_fkey"
     FOREIGN KEY ("employment_period_id", "employee_profile_id")

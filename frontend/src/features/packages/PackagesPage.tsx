@@ -25,6 +25,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
 
   const [packages, setPackages] = useState<Package[]>([]);
   const [serverStats, setServerStats] = useState<Awaited<ReturnType<typeof packagesApi.stats>> | null>(null);
@@ -126,7 +127,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     try {
       const [result, statsResult] = await Promise.all([
         packagesApi.list(branchId),
-        packagesApi.stats(branchId).catch(() => null),
+        packagesApi.stats(branchId, statsOptionsRef.current).catch(() => null),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPackages(result);
@@ -298,9 +299,9 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }, [ownership, packages, search, status]);
 
   const stats = useMemo(() => ({
-    total: packages.length,
-    active: packages.filter((item) => item.isActive && !item.archivedAt).length,
-    inactive: packages.filter((item) => !item.isActive && !item.archivedAt).length,
+    total: serverStats?.totalPlans ?? packages.length,
+    active: serverStats?.activePlanCount ?? packages.filter((item) => item.isActive && !item.archivedAt).length,
+    inactive: serverStats?.inactivePlanCount ?? packages.filter((item) => !item.isActive && !item.archivedAt).length,
     average: branch?.currency ? averagePrice(packages, branch.currency) : null,
     sold: serverStats?.items.reduce((sum, item) => sum + item.sold, 0) ?? 0,
     activeSubscriptions: serverStats?.items.reduce((sum, item) => sum + item.active, 0) ?? 0,
@@ -367,6 +368,10 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       <CounterPanel
         page="packages"
         isArabic={isArabic}
+        onOptionsChange={(options) => {
+          statsOptionsRef.current = options;
+          void load();
+        }}
         counters={[
           { key: 'total', label: isArabic ? 'إجمالي الباقات' : 'Total packages', value: String(stats.total) },
           { key: 'active', label: isArabic ? 'الباقات النشطة' : 'Active packages', value: String(stats.active) },

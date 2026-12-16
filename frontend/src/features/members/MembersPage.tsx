@@ -138,8 +138,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const canWrite = auth.hasPermission('member.write');
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
-  const canReadContacts = auth.hasPermission('member.contact.read');
   const canManageContacts = auth.hasPermission('member.contact.manage');
+  const canReadContacts = auth.hasPermission('member.contact.read') || canManageContacts;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -349,6 +349,10 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     event.preventDefault();
     if (!form.fullName.trim() || !form.phone.trim()) {
       setActionError(text.required);
+      return;
+    }
+    if (formMode === 'create' && (Boolean(form.identityType) !== Boolean(form.identityNumber.trim()))) {
+      setActionError(isArabic ? 'أدخل نوع وثيقة الهوية ورقمها معاً.' : 'Enter both the identity document type and number.');
       return;
     }
     setSaving(true);

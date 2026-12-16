@@ -158,11 +158,11 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       fullName: 'HR-02D Cross Branch History', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
     }).expect(201);
     const period = created.body.employmentPeriods[0];
-    await api().post('/hr/placements').set(auth(ownerToken)).send({
+    const placementCreated = await api().post('/hr/placements').set(auth(ownerToken)).send({
       employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
       title: 'Support', startsOn: '2026-01-01', isPrimary: false,
     }).expect(201);
-    await expectAuditOutbox('HR_EMPLOYMENT_PLACEMENT_CREATED', 'employment_placement', placement.id, 'hr.employment.placement.created');
+    await expectAuditOutbox('HR_EMPLOYMENT_PLACEMENT_CREATED', 'employment_placement', placementCreated.body.id, 'hr.employment.placement.created');
     await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(branchManagerToken)).send({ endsOn: '2026-06-30' }).expect(403);
   });
 

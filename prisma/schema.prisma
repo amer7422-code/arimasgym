@@ -357,7 +357,7 @@ model EmploymentPlacement {
   createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  employmentPeriod EmploymentPeriod @relation("PeriodPlacements", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict)
+  employmentPeriod EmploymentPeriod @relation("PeriodPlacements", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employment_placements_period_employee_fkey")
   branch           Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@index([employeeProfileId, startsOn])

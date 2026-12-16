@@ -21,6 +21,8 @@ export const PERMISSIONS = [
   'discount.unlimited',
   'member.identity.override',
   'member.identity.read',
+  'member.contact.read',
+  'member.contact.manage',
   'subscription.settings.manage',
   // MEM-ADD-002. Follow-ups go to managers and reception by default; health data stays with the owner
   // until the owner grants it to a role.
@@ -97,6 +99,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'discount.unlimited': 'BRANCH',
   'member.identity.override': 'BRANCH',
   'member.identity.read': 'BRANCH',
+  'member.contact.read': 'BRANCH',
+  'member.contact.manage': 'BRANCH',
   'subscription.settings.manage': 'ORG',
   'member.followup.manage': 'BRANCH',
   'member.health.read': 'BRANCH',
@@ -158,6 +162,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'member.read',
     'member.finance.read',
     'member.write',
+    'member.contact.read',
+    'member.contact.manage',
     'lead.manage',
     'member.followup.manage',
     'subscription.sell',
@@ -194,6 +200,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   RECEPTIONIST: [
     'member.read',
     'member.write',
+    'member.contact.read',
+    'member.contact.manage',
     'lead.manage',
     'member.followup.manage',
     'subscription.expiring.manage',

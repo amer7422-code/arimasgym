@@ -162,15 +162,25 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | Device Bridge | Verified device adapters and bounded offline synchronization | Access API, Events, Auth | Make offline device state authoritative |
 | SaaS Control Plane | Future provisioning/billing/instance management | Explicit integration contracts | Add tenant ownership to this operational core |
 
-### HR-02A — employee profile persistence (proposed PR delta)
+### HR-02A — employee profile persistence (merged)
 
-The `feat/hr-02a-employee-profile` branch adds the first HR persistence primitive:
 - `EmployeeProfile` owns the stable employee number and employee full name.
 - Its optional, unique `userId` link associates one login account with at most one employee profile.
 - Deleting a login account sets the link to null and preserves the employee profile.
-- The employee profile has no branch, role, permission, employment-period, contract, payroll or attendance fields.
-- This is schema persistence only: no HR module, API, permission, UI or production migration is included.
-- Until the PR is merged, this is a proposed branch delta and is not part of `main`.
+- The profile remains independent of branch assignments, system roles and permissions.
+- HR-02A is persistence only; it did not add an HR module, API, permissions or UI.
+
+### HR-02B — employment periods and placements (proposed PR delta)
+
+The `feat/hr-02b-employment-history` branch adds:
+- `EmploymentPeriod`: a preserved employment spell belonging to one stable employee profile.
+- `EmploymentPlacement`: a dated branch/title placement within one employment period.
+- PostgreSQL exclusion constraints prevent overlapping employment periods per employee and overlapping primary placements per employee, including concurrent inserts.
+- A composite foreign key guarantees that a placement's period belongs to the same employee profile.
+- Database triggers keep placements inside their parent period, serialize child writes against period-boundary changes, and preserve historical rows (close once; no delete or rewriting identity).
+- Secondary placements may overlap; primary placements may not.
+- A transfer or title change is represented by closing the old placement and creating a new one.
+- This is schema persistence only: no API, permissions, RBAC, UI, contracts, compensation, payroll or attendance is included.
 
 ## 8. Architecture decision and change control
 

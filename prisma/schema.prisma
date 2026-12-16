@@ -224,6 +224,7 @@ model Branch {
   enrollmentDrafts                   MemberEnrollmentDraft[]
   memberFollowUps                    MemberFollowUp[]
   whatsappAccounts                   WhatsappAccount[]
+  employmentPlacements                EmploymentPlacement[]
 
   @@map("branches")
 }
@@ -322,9 +323,47 @@ model EmployeeProfile {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employmentPeriods    EmploymentPeriod[]
 
   @@map("employee_profiles")
+}
+
+model EmploymentPeriod {
+  id                String    @id @default(uuid()) @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  startsOn          DateTime  @map("starts_on") @db.Date
+  endsOn            DateTime? @map("ends_on") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employeeProfile EmployeeProfile       @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  placements      EmploymentPlacement[] @relation("PeriodPlacements")
+
+  @@unique([id, employeeProfileId], map: "employment_periods_id_employee_profile_id_key")
+  @@index([employeeProfileId, startsOn])
+  @@map("employment_periods")
+}
+
+model EmploymentPlacement {
+  id                String    @id @default(uuid()) @db.Uuid
+  employmentPeriodId String   @map("employment_period_id") @db.Uuid
+  employeeProfileId String    @map("employee_profile_id") @db.Uuid
+  branchId          String    @map("branch_id") @db.Uuid
+  title             String    @db.VarChar(120)
+  isPrimary         Boolean   @default(false) @map("is_primary")
+  startsOn          DateTime  @map("starts_on") @db.Date
+  endsOn            DateTime? @map("ends_on") @db.Date
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employmentPeriod EmploymentPeriod @relation("PeriodPlacements", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employment_placements_period_employee_fkey")
+  branch           Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, startsOn])
+  @@index([employmentPeriodId, startsOn])
+  @@index([branchId, startsOn])
+  @@map("employment_placements")
 }
 
 // A staff role at one branch, or at every branch when branchId is null.

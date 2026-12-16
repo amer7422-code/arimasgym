@@ -51,7 +51,8 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
       setPeriod(savedPeriod); setDataScope(savedScope); setPeriodFrom(savedFrom); setPeriodTo(savedTo);
       onOptionsChangeRef.current?.({ period: savedPeriod, dataScope: savedScope, periodFrom: savedFrom || undefined, periodTo: savedTo || undefined });
       const saved = new Map(result.settings.cards.map((item) => [item.key, item]));
-      const nextSettings = countersRef.current.map((item, index) => saved.get(item.key) ?? defaults(countersRef.current)[index]);
+      const fallbackByKey = new Map(defaults(countersRef.current).map((item) => [item.key, item]));
+      const nextSettings = countersRef.current.map((item) => saved.get(item.key) ?? fallbackByKey.get(item.key)!);
       setSettings(nextSettings);
       onSettingsChangeRef.current?.(nextSettings);
     }).catch(() => {
@@ -74,7 +75,11 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     const index = sorted.findIndex((item) => item.key === key);
     const target = index + delta;
     if (index < 0 || target < 0 || target >= sorted.length) return;
-    [sorted[index], sorted[target]] = [sorted[target], sorted[index]];
+    const current = sorted[index];
+    const next = sorted[target];
+    if (!current || !next) return;
+    sorted[index] = next;
+    sorted[target] = current;
     setSettings(sorted.map((item, sortOrder) => ({ ...item, sortOrder })));
   }
   function drop(source: string, target: string) {
@@ -84,6 +89,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     const to = sorted.findIndex((item) => item.key === target);
     if (from < 0 || to < 0) return;
     const [moved] = sorted.splice(from, 1);
+    if (!moved) return;
     sorted.splice(to, 0, moved);
     setSettings(sorted.map((item, sortOrder) => ({ ...item, sortOrder })));
   }

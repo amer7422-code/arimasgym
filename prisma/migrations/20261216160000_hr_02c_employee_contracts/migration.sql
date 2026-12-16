@@ -188,10 +188,20 @@ BEGIN
        AND NOT (OLD."status" = 'APPROVED' AND NEW."status" IN ('SUPERSEDED', 'EXPIRED')) THEN
       RAISE EXCEPTION 'invalid approved contract version lifecycle transition' USING ERRCODE = 'check_violation';
     END IF;
-  ELSIF OLD."status" = 'DRAFT' AND NEW."status" NOT IN ('DRAFT', 'UNDER_REVIEW') THEN
+  ELSIF OLD."status" = 'DRAFT' AND NEW."status" = 'UNDER_REVIEW' THEN
+    IF (to_jsonb(NEW) - ARRAY['status', 'submitted_by_id', 'submitted_at']) IS DISTINCT FROM
+       (to_jsonb(OLD) - ARRAY['status', 'submitted_by_id', 'submitted_at']) THEN
+      RAISE EXCEPTION 'a draft cannot be edited while it is being submitted' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF OLD."status" = 'DRAFT' AND NEW."status" <> 'DRAFT' THEN
     RAISE EXCEPTION 'draft contract versions must be submitted before approval' USING ERRCODE = 'check_violation';
-  ELSIF OLD."status" = 'UNDER_REVIEW' AND NEW."status" NOT IN ('UNDER_REVIEW', 'APPROVED') THEN
-    RAISE EXCEPTION 'invalid contract version lifecycle transition' USING ERRCODE = 'check_violation';
+  ELSIF OLD."status" = 'UNDER_REVIEW' AND NEW."status" = 'APPROVED' THEN
+    IF (to_jsonb(NEW) - ARRAY['status', 'approved_by_id', 'approved_at']) IS DISTINCT FROM
+       (to_jsonb(OLD) - ARRAY['status', 'approved_by_id', 'approved_at']) THEN
+      RAISE EXCEPTION 'a version under review cannot be edited during approval' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF OLD."status" = 'UNDER_REVIEW' THEN
+    RAISE EXCEPTION 'a version under review is locked until approval' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $$;
@@ -206,6 +216,35 @@ END $$;
 CREATE TRIGGER "employee_contracts_no_delete"
   BEFORE DELETE ON "employee_contracts"
   FOR EACH ROW EXECUTE FUNCTION employee_contract_no_delete();
+
+-- Contract identity cannot be rewritten; current_version advances one step at a time.
+CREATE FUNCTION employee_contract_identity_fixed() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF NEW."employee_profile_id" IS DISTINCT FROM OLD."employee_profile_id"
+     OR NEW."employment_period_id" IS DISTINCT FROM OLD."employment_period_id"
+     OR NEW."contract_number" IS DISTINCT FROM OLD."contract_number"
+     OR NEW."contract_type" IS DISTINCT FROM OLD."contract_type"
+     OR NEW."created_by_id" IS DISTINCT FROM OLD."created_by_id"
+     OR NEW."created_at" IS DISTINCT FROM OLD."created_at" THEN
+    RAISE EXCEPTION 'employee contract identity is immutable' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW."current_version" < OLD."current_version" OR NEW."current_version" > OLD."current_version" + 1 THEN
+    RAISE EXCEPTION 'contract current_version must advance by exactly one' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD."status" = 'TERMINATED' AND NEW."status" IS DISTINCT FROM OLD."status" THEN
+    RAISE EXCEPTION 'a terminated contract cannot be reopened' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD."status" = 'ACTIVE' AND NEW."status" NOT IN ('ACTIVE', 'TERMINATED') THEN
+    RAISE EXCEPTION 'invalid employee contract lifecycle transition' USING ERRCODE = 'check_violation';
+  END IF;
+  IF OLD."status" = 'DRAFT' AND NEW."status" NOT IN ('DRAFT', 'ACTIVE', 'TERMINATED') THEN
+    RAISE EXCEPTION 'invalid employee contract lifecycle transition' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $;
+CREATE TRIGGER "employee_contracts_identity_fixed"
+  BEFORE UPDATE ON "employee_contracts"
+  FOR EACH ROW EXECUTE FUNCTION employee_contract_identity_fixed();
 
 -- A closed employment period may not be shortened past a contract or any of its versions.
 CREATE FUNCTION employment_period_keep_contracts_in_bounds() RETURNS trigger LANGUAGE plpgsql AS $$

@@ -220,7 +220,7 @@ export class OrgService {
     try {
       return await this.withRbacLock(async (tx) => {
         const current = await loadStaffContext(tx, actor.userId);
-        if (!isOwner(current) && !current.permissions.has('staff.self.update')) {
+        if (!current.permissions.has('staff.self.update')) {
           throw new ForbiddenException('Editing your own profile needs staff.self.update');
         }
         const target = await tx.user.findUnique({ where: { id: actor.userId }, select: STAFF_SELECT });

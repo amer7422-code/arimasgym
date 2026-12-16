@@ -4,6 +4,7 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import PackageForm, { type PackageFormMode } from './PackageForm';
+import CounterPanel from '../shared/CounterPanel';
 import { averagePrice, packagesApi, priceListHtml, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 type Props = { isArabic: boolean; startInCreate?: boolean; navigationRequest?: number; onCreateDone?: () => void };
@@ -298,10 +299,15 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
 
   const stats = useMemo(() => ({
     total: packages.length,
-    active: packages.filter((item) => item.isActive).length,
-    inactive: packages.filter((item) => !item.isActive).length,
+    active: packages.filter((item) => item.isActive && !item.archivedAt).length,
+    inactive: packages.filter((item) => !item.isActive && !item.archivedAt).length,
     average: branch?.currency ? averagePrice(packages, branch.currency) : null,
-  }), [branch?.currency, packages]);
+    sold: serverStats?.items.reduce((sum, item) => sum + item.sold, 0) ?? 0,
+    activeSubscriptions: serverStats?.items.reduce((sum, item) => sum + item.active, 0) ?? 0,
+    activeMembers: serverStats?.items.reduce((sum, item) => sum + item.activeMembers, 0) ?? 0,
+    remainingSessions: serverStats?.items.some((item) => item.remainingSessions === null) ? null : serverStats?.items.reduce((sum, item) => sum + (item.remainingSessions ?? 0), 0) ?? 0,
+    seatsLeft: serverStats?.items.some((item) => item.seatsLeft !== null) ? serverStats.items.reduce((sum, item) => sum + (item.seatsLeft ?? 0), 0) : null,
+  }), [branch?.currency, packages, serverStats]);
 
   if (!canManage) return null;
 
@@ -358,22 +364,23 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       {notice && <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {!branch && <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800" role="status">{t.selectBranch}</p>}
 
-      <section aria-label={isArabic ? 'إحصاءات الباقات' : 'Package statistics'} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: t.total, value: String(stats.total) },
-          { label: t.activeCount, value: String(stats.active) },
-          { label: t.inactiveCount, value: String(stats.inactive) },
-          { label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
-          { label: t.archived, value: String(serverStats?.archivedCount ?? 0) },
-          { label: t.inApp, value: String(serverStats?.inAppCount ?? 0) },
-        ].map((card) => (
-          <div className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={card.label}>
-            <p className="text-xs font-bold text-slate-500">{card.label}</p>
-            <p className="text-2xl font-black text-slate-950" dir="ltr">{loading ? '…' : card.value}</p>
-            {card.help && <p className="text-xs text-slate-400">{card.help}</p>}
-          </div>
-        ))}
-      </section>
+      <CounterPanel
+        page="packages"
+        isArabic={isArabic}
+        counters={[
+          { key: 'total', label: isArabic ? 'إجمالي الباقات' : 'Total packages', value: String(stats.total) },
+          { key: 'active', label: isArabic ? 'الباقات النشطة' : 'Active packages', value: String(stats.active) },
+          { key: 'inactive', label: isArabic ? 'الباقات غير النشطة' : 'Inactive packages', value: String(stats.inactive) },
+          { key: 'archived', label: t.archived, value: String(serverStats?.archivedCount ?? 0) },
+          { key: 'inApp', label: t.inApp, value: String(serverStats?.inAppCount ?? 0) },
+          { key: 'averagePrice', label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
+          { key: 'sold', label: t.sold, value: String(stats.sold) },
+          { key: 'activeSubscriptions', label: t.activeSubscriptions, value: String(stats.activeSubscriptions) },
+          { key: 'activeMembers', label: t.activeMembers, value: String(stats.activeMembers) },
+          { key: 'remainingSessions', label: t.remainingSessions, value: stats.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stats.remainingSessions) },
+          { key: 'seatsLeft', label: t.seatsLeft, value: stats.seatsLeft === null ? '—' : String(stats.seatsLeft) },
+        ]}
+      />
 
       <section aria-label={isArabic ? 'البحث والفلاتر' : 'Search and filters'} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_12rem_12rem]">
         <label className="relative">

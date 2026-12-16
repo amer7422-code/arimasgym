@@ -2,8 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Copy, Info, Plus, RefreshCw, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
-import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
+import { InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { SYSTEM_ROLE_NAMES } from './roleNames';
+import { NoPermission } from '../../shared/PermissionNotice';
 
 // SEC-RBAC-01 step 2: the roles and permissions screen. Every permission is shown in its group with its
 // Arabic name and explanation, as the server returns them, so a permission added later appears here without
@@ -135,7 +136,7 @@ export default function RolesPage({ isArabic }: Props) {
   const changeCount = Object.keys(draft).length;
   const highImpactGrants = Object.entries(draft).filter(([code, granted]) => granted && HIGH_IMPACT.includes(code)).map(([code]) => code);
 
-  if (!canManage) return <EmptyState>{t.noPermission}</EmptyState>;
+  if (!canManage) return <NoPermission isArabic={isArabic} />;
 
   const settable = (entry: CatalogEntry): boolean => {
     if (!role || !role.editable) return false;

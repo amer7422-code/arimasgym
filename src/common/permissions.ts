@@ -66,6 +66,11 @@ export const PERMISSIONS = [
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
   'whatsapp.message.manage',
+  // HR-02D. Employee and placement access is constrained to the assigned branch scope.
+  'hr.employee.read',
+  'hr.employee.manage',
+  'hr.employment.manage',
+  'hr.employment.approve',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -138,6 +143,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
   'whatsapp.message.manage': 'ORG',
+  'hr.employee.read': 'BRANCH',
+  'hr.employee.manage': 'BRANCH',
+  'hr.employment.manage': 'BRANCH',
+  'hr.employment.approve': 'BRANCH',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',

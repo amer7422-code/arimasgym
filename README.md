@@ -59,7 +59,7 @@ npm run start:dev
 |---|---|
 | الصحة | `GET /health/live`، `GET /health/ready` |
 | دخول الموظفين | `POST /auth/staff/login`، `/auth/refresh`، `/auth/logout`، `/auth/password`، `GET /auth/me` |
-| الفروع والموظفون | `GET/POST /branches`، `PATCH /branches/:id`، `GET/POST /staff`، `PUT /staff/:id/assignments`، `POST /staff/:id/disable` و`/enable` |
+| الفروع والموظفون | `GET/POST /branches`، `PATCH /branches/:id`، `GET/POST /staff`، `PATCH /staff/me` (بيانات الحساب الحالي)، `PATCH /staff/:id` (حساب آخر فقط)، `PUT /staff/:id/assignments`، `POST /staff/:id/password`، `POST /staff/:id/disable` و`/enable` |
 | الأعضاء | `GET/POST /members`، `GET/PATCH /members/:id`، `POST /members/:id/transfer`، `GET /members/:id/statement` |
 | العملاء المحتملون | `GET/POST /leads`، `PATCH /leads/:id`، `POST /leads/:id/follow-ups`، `POST /leads/:id/convert` |
 | الخطط والاشتراكات | `GET/POST /plans`، `PATCH /plans/:id`، `POST /subscriptions`، `GET /subscriptions/:id`، `POST /subscriptions/:id/freeze`، `/unfreeze`، `/cancel` |

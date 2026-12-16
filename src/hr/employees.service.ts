@@ -138,6 +138,27 @@ export class EmployeesService {
     });
   }
 
+  async closePeriod(actor: StaffContext, periodId: string, endsOnValue: string) {
+    requirePermission(actor, 'hr.employment.manage');
+    const endsOn = dateOnly(endsOnValue);
+    return this.prisma.$transaction(async tx => {
+      const period = await tx.employmentPeriod.findUnique({ where: { id: periodId }, include: { placements: true } });
+      if (!period) throw new NotFoundException('Employment period not found');
+      const scopedPlacements = period.placements.filter(p => actor.branchScope.kind === 'all' || actor.branchScope.branchIds.includes(p.branchId));
+      if (scopedPlacements.length === 0) throw new NotFoundException('Employment period not found');
+      for (const placement of scopedPlacements) assertBranch(actor, placement.branchId);
+      if (period.endsOn) throw new ConflictException('Employment period is already closed');
+      if (endsOn < period.startsOn) throw new BadRequestException('Employment period end date must not precede its start date');
+      if (period.placements.some(p => !p.endsOn || p.endsOn > endsOn)) {
+        throw new ConflictException('Close every placement on or before the employment period end date first');
+      }
+      const updated = await tx.employmentPeriod.update({ where: { id: periodId }, data: { endsOn } });
+      await this.audit.record({ action: 'HR_EMPLOYMENT_PERIOD_CLOSED', entity: 'employment_period', entityId: periodId, data: { employeeProfileId: period.employeeProfileId, endsOn: endsOnValue } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employment.period.closed', aggregateType: 'employment_period', aggregateId: periodId, payload: { employmentPeriodId: periodId, employeeProfileId: period.employeeProfileId } });
+      return updated;
+    });
+  }
+
   async closePlacement(actor: StaffContext, placementId: string, endsOnValue: string) {
     requirePermission(actor, 'hr.employment.manage');
     const endsOn = dateOnly(endsOnValue);

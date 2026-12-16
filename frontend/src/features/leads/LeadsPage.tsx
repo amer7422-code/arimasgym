@@ -57,7 +57,7 @@ export default function LeadsPage({ isArabic }: Props) {
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
-  const canConvert = auth.hasPermission('member.write');
+  const canConvert = auth.hasPermission('lead.manage') && auth.hasPermission('member.write');
   const canManageContacts = auth.hasPermission('member.contact.manage');
   const canOverrideIdentity = auth.hasPermission('member.identity.override');
   const locale = isArabic ? 'ar-EG' : 'en-GB';

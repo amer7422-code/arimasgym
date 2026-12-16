@@ -1,0 +1,142 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type Prisma as PrismaTypes } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
+import type { StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
+import type { CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, UpdateEmployeeDto } from './employees.dto';
+
+type Db = PrismaTypes.TransactionClient;
+const EMPLOYEE_SELECT = {
+  id: true, employeeNo: true, fullName: true, userId: true, createdAt: true, updatedAt: true,
+  employmentPeriods: { orderBy: { startsOn: 'desc' as const }, include: { placements: { orderBy: { startsOn: 'desc' as const } } } },
+} as const;
+
+function dateOnly(value: string): Date {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) throw new BadRequestException('Dates must use YYYY-MM-DD');
+  const date = new Date(value + 'T00:00:00.000Z');
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException('Invalid calendar date');
+  return date;
+}
+function assertDates(start: Date, end: Date | null): void {
+  if (end && end < start) throw new BadRequestException('End date must not precede start date');
+}
+function assertBranch(actor: StaffContext, branchId: string): void {
+  if (actor.branchScope.kind !== 'all' && !actor.branchScope.branchIds.includes(branchId)) throw new ForbiddenException('Branch is outside your assigned scope');
+}
+function requirePermission(actor: StaffContext, permission: string): void {
+  if (!actor.permissions.has(permission as never)) throw new ForbiddenException();
+}
+function safeEmployee<T extends { employmentPeriods: Array<{ placements: Array<{ branchId: string }> }> }>(row: T, actor: StaffContext): T {
+  if (actor.branchScope.kind === 'all') return row;
+  const allowed = new Set(actor.branchScope.branchIds);
+  return { ...row, employmentPeriods: row.employmentPeriods.map(period => ({ ...period, placements: period.placements.filter(p => allowed.has(p.branchId)) })).filter(period => period.placements.length > 0) } as T;
+}
+
+@Injectable()
+export class EmployeesService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService) {}
+
+  async list(actor: StaffContext) {
+    requirePermission(actor, 'hr.employee.read');
+    const rows = await this.prisma.employeeProfile.findMany({
+      where: actor.branchScope.kind === 'all' ? {} : { employmentPeriods: { some: { placements: { some: { branchId: { in: actor.branchScope.branchIds } } } } } },
+      select: EMPLOYEE_SELECT, orderBy: { employeeNo: 'asc' }, take: 200,
+    });
+    return rows.map(row => safeEmployee(row, actor));
+  }
+
+  async get(actor: StaffContext, id: string) {
+    requirePermission(actor, 'hr.employee.read');
+    const row = await this.prisma.employeeProfile.findUnique({ where: { id }, select: EMPLOYEE_SELECT });
+    if (!row) throw new NotFoundException('Employee not found');
+    const safe = safeEmployee(row, actor);
+    if (actor.branchScope.kind !== 'all' && safe.employmentPeriods.length === 0) throw new NotFoundException('Employee not found');
+    return safe;
+  }
+
+  async create(actor: StaffContext, dto: CreateEmployeeDto) {
+    requirePermission(actor, 'hr.employee.manage');
+    assertBranch(actor, dto.branchId);
+    const startsOn = dateOnly(dto.startsOn);
+    return this.prisma.$transaction(async tx => {
+      const profile = await tx.employeeProfile.create({ data: { fullName: dto.fullName, userId: dto.userId ?? null } });
+      const period = await tx.employmentPeriod.create({ data: { employeeProfileId: profile.id, startsOn } });
+      const placement = await tx.employmentPlacement.create({ data: {
+        employeeProfileId: profile.id, employmentPeriodId: period.id, branchId: dto.branchId,
+        title: dto.title, startsOn, isPrimary: true,
+      } });
+      await this.audit.record({ action: 'HR_EMPLOYEE_CREATED', entity: 'employee_profile', entityId: profile.id, branchId: dto.branchId, data: { employeeNo: profile.employeeNo, employmentPeriodId: period.id, placementId: placement.id } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employee.created', aggregateType: 'employee_profile', aggregateId: profile.id, branchId: dto.branchId, payload: { employeeProfileId: profile.id, employmentPeriodId: period.id, placementId: placement.id, branchId: dto.branchId } });
+      return { ...profile, employmentPeriods: [{ ...period, placements: [placement] }] };
+    });
+  }
+
+  async update(actor: StaffContext, id: string, dto: UpdateEmployeeDto) {
+    requirePermission(actor, 'hr.employee.manage');
+    if (Object.keys(dto).length === 0) throw new BadRequestException('At least one field is required');
+    return this.prisma.$transaction(async tx => {
+      const before = await this.findVisible(tx, actor, id);
+      const updated = await tx.employeeProfile.update({ where: { id }, data: { fullName: dto.fullName } });
+      await this.audit.record({ action: 'HR_EMPLOYEE_UPDATED', entity: 'employee_profile', entityId: id, data: { fullNameChanged: before.fullName !== updated.fullName } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employee.updated', aggregateType: 'employee_profile', aggregateId: id, payload: { employeeProfileId: id, fullNameChanged: before.fullName !== updated.fullName } });
+      return updated;
+    });
+  }
+
+  async periods(actor: StaffContext, employeeProfileId?: string) {
+    requirePermission(actor, 'hr.employee.read');
+    if (employeeProfileId) await this.findVisible(this.prisma, actor, employeeProfileId);
+    return this.prisma.employmentPeriod.findMany({
+      where: { ...(employeeProfileId ? { employeeProfileId } : {}), ...(actor.branchScope.kind === 'all' ? {} : { placements: { some: { branchId: { in: actor.branchScope.branchIds } } } }) },
+      include: { placements: true }, orderBy: { startsOn: 'desc' }, take: 200,
+    }).then(rows => actor.branchScope.kind === 'all' ? rows : rows.map(row => ({ ...row, placements: row.placements.filter(p => actor.branchScope.kind === 'all' || actor.branchScope.branchIds.includes(p.branchId)) })));
+  }
+
+  async createPeriod(actor: StaffContext, dto: CreateEmploymentPeriodDto) {
+    requirePermission(actor, 'hr.employment.manage');
+    assertBranch(actor, dto.branchId);
+    const startsOn = dateOnly(dto.startsOn), endsOn = dto.endsOn ? dateOnly(dto.endsOn) : null;
+    assertDates(startsOn, endsOn);
+    return this.prisma.$transaction(async tx => {
+      await this.findVisible(tx, actor, dto.employeeProfileId);
+      const period = await tx.employmentPeriod.create({ data: { employeeProfileId: dto.employeeProfileId, startsOn, endsOn } });
+      const placement = await tx.employmentPlacement.create({ data: {
+        employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId,
+        title: dto.title, startsOn, endsOn, isPrimary: true,
+      } });
+      await this.audit.record({ action: 'HR_EMPLOYMENT_PERIOD_CREATED', entity: 'employment_period', entityId: period.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, placementId: placement.id } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employment.period.created', aggregateType: 'employment_period', aggregateId: period.id, branchId: dto.branchId, payload: { employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, placementId: placement.id, branchId: dto.branchId } });
+      return { ...period, placements: [placement] };
+    });
+  }
+
+  async createPlacement(actor: StaffContext, dto: CreatePlacementDto) {
+    requirePermission(actor, 'hr.employment.manage');
+    assertBranch(actor, dto.branchId);
+    const startsOn = dateOnly(dto.startsOn), endsOn = dto.endsOn ? dateOnly(dto.endsOn) : null;
+    assertDates(startsOn, endsOn);
+    return this.prisma.$transaction(async tx => {
+      const period = await tx.employmentPeriod.findFirst({ where: { id: dto.employmentPeriodId, employeeProfileId: dto.employeeProfileId } });
+      if (!period) throw new NotFoundException('Employment period not found for employee');
+      await this.findVisible(tx, actor, dto.employeeProfileId);
+      if (startsOn < period.startsOn || (period.endsOn && (!endsOn || endsOn > period.endsOn))) throw new BadRequestException('Placement dates must be contained within the employment period');
+      const created = await tx.employmentPlacement.create({ data: {
+        employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, branchId: dto.branchId,
+        title: dto.title, startsOn, endsOn,
+      } });
+      await this.audit.record({ action: 'HR_EMPLOYMENT_PLACEMENT_CREATED', entity: 'employment_placement', entityId: created.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employment.placement.created', aggregateType: 'employment_placement', aggregateId: created.id, branchId: dto.branchId, payload: { placementId: created.id, employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId } });
+      return created;
+    });
+  }
+
+  private async findVisible(db: PrismaService | Db, actor: StaffContext, id: string) {
+    const row = await db.employeeProfile.findFirst({
+      where: { id, ...(actor.branchScope.kind === 'all' ? {} : { employmentPeriods: { some: { placements: { some: { branchId: { in: actor.branchScope.branchIds } } } } } }) },
+      select: { id: true, fullName: true, employeeNo: true },
+    });
+    if (!row) throw new NotFoundException('Employee not found');
+    return row;
+  }
+}

@@ -8,6 +8,11 @@ A message whose send was cut off mid-way (status `FAILED`, reason `INTERRUPTED`)
 member. `POST /whatsapp/messages/release` now leaves it as it is, even when staff select it by id; it is not
 counted as queued or held in the response. Other failed and held messages are released as before.
 
+The queue also tells a failed send from a failed save. Only an error from the WhatsApp call itself leads to a
+retry. Once WhatsApp has taken a message, a failure to save `SENT` marks it `FAILED` / `INTERRUPTED` (never sent
+again) rather than queuing it for a retry; if even that write fails, the message stays `SENDING` until its claim
+runs out and the next pass marks it interrupted.
+
 ## 2. Only the instance holding a number's lease sends from it or changes its status
 
 One server instance holds a linked (WEB_QR) number at a time through `whatsapp_accounts.lease_owner` /
@@ -21,16 +26,22 @@ renews the lease) and to the send queue. Now:
   daily-limit checks before it may have let the lease move;
 - a provider status callback changes the number only when this instance holds an unexpired lease on it, so a late
   callback from an instance that lost the number, or whose lease ran out before another took it, is ignored (that
-  instance's lease tick then stops or renews its connection).
-
+  instance's lease tick then stops or renews its connection);
 - unlinking or archiving a linked-device number first takes its lease, as linking does. When another instance
   holds a live lease the request is refused with `409 HELD_ELSEWHERE` and nothing changes: the session that
-  instance is connected with is not wiped and its lease is not cleared. Staff can try again in a minute. The new
-  status and the release of this instance's own lease are saved in one write;
+  instance is connected with is not wiped and its lease is not cleared. Staff can try again in a minute. From
+  taking the lease until the new status is saved, the lease stays with this instance: the `LOGGED_OUT` callback
+  from its own logout does not free it, and its own lease tick does not resume the number. The new status and
+  the release of this instance's own lease are saved in one transaction, after the session is deleted, so no
+  instance can take the number and restore a session that is being deleted;
 - an instance's lease tick closes, without logging out, a connection it still has open for a number that is now
   unlinked or archived and whose lease it does not hold.
 
 The official Cloud API slot has no device connection and takes no lease, so these checks do not apply to it.
+
+**The limit of this fence.** The provider call goes to WhatsApp, outside the database transaction, so the lease
+can still move in the moment between the last check and the call. Each check sits immediately before its
+provider call with nothing awaited in between, which narrows that window to the one call; it cannot close it.
 
 ## 2b. A test message keeps to the number's daily limit and send gap
 
@@ -44,10 +55,6 @@ how many seconds to wait). Quiet hours do not apply, since staff send it by hand
 The message is then sent and marked `SENT`; a failed send is kept as `FAILED`. If WhatsApp takes the message but
 saving its result fails, the row stays `SENDING` until its claim runs out and the queue marks it `FAILED` /
 `INTERRUPTED`, so the attempt stays on record and counted. Test messages are never released into the queue.
-
-**The limit of this fence.** The provider call goes to WhatsApp, outside the database transaction, so the lease
-can still move in the moment between the last check and the call. Each check sits immediately before its
-provider call with nothing awaited in between, which narrows that window to the one call; it cannot close it.
 
 ## 3. Scheduled messages reach every target
 

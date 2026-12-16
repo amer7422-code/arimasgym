@@ -369,4 +369,35 @@ describe('whatsapp send queue (e2e)', () => {
     expect(await message(lost.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
     expect(fake.sent).toHaveLength(sentBefore + 1);
   });
+
+  it('never sends a queued message again when WhatsApp took it but saving the result failed (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    await prisma.whatsappAccount.update({
+      where: { id: account.id },
+      data: { leaseOwner: app.get(WhatsappLease).instanceId, leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null },
+    });
+    await grant('+249912000012');
+    const queued = await owner.post('/whatsapp/messages', { to: '+249912000012', kind: 'SERVICE', text: 'saved-once' }).expect(201);
+    expect(queued.body.status).toBe('QUEUED');
+
+    const markSent = jest.spyOn(queue as unknown as { markSent: () => Promise<void> }, 'markSent').mockRejectedValueOnce(new Error('database unavailable'));
+    const sentBefore = fake.sent.length;
+    try {
+      expect(await queue.runOnce(at(800))).toBe(0);
+    } finally {
+      markSent.mockRestore();
+    }
+    // WhatsApp took it once; the failed save is not a failed send, so it is not queued for a retry.
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId: account.id, to: '+249912000012', text: 'saved-once' });
+    expect(await message(queued.body.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', attempts: 1, claimedBy: null });
+
+    // Later passes and a release by staff do not send it again.
+    await prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt: null } });
+    await queue.runOnce(at(900));
+    expect((await owner.post('/whatsapp/messages/release', { ids: [queued.body.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    await queue.runOnce(at(1000));
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
+  });
 });

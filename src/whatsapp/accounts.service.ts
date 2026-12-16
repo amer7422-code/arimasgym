@@ -76,6 +76,10 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
   private readonly instanceId: string;
   private readonly providers: Record<WhatsappProvider, WhatsappChannelProvider>;
   private heartbeat: NodeJS.Timeout | null = null;
+  // WA-009: numbers this instance is unlinking or archiving right now. Their lease stays held, and this instance's
+  // tick leaves them alone, until the new status is saved, even when the logout this instance just made comes back
+  // as a LOGGED_OUT callback.
+  private readonly disconnecting = new Set<string>();
 
   constructor(
     private readonly prisma: PrismaService,
@@ -197,13 +201,11 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
 
   async archive(staff: StaffContext, id: string): Promise<WhatsappAccountResponse> {
     await this.liveAccount(this.prisma, id);
-    await this.disconnect(id);
-    return this.prisma.$transaction(async (tx) => {
+    return this.disconnect(id, async (tx) => {
       const row = await tx.whatsappAccount.update({
         where: { id },
         data: { archivedAt: new Date(), isAutoSend: false, status: WhatsappAccountStatus.NOT_LINKED, updatedById: staff.userId },
       });
-      await this.dropOwnLease(tx, id);
       await this.record(tx, staff, 'WHATSAPP_ACCOUNT_ARCHIVED', id, {});
       return toResponse(row);
     });
@@ -259,13 +261,11 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
 
   async unlink(staff: StaffContext, id: string): Promise<WhatsappAccountResponse> {
     await this.liveAccount(this.prisma, id);
-    await this.disconnect(id);
-    return this.prisma.$transaction(async (tx) => {
+    return this.disconnect(id, async (tx) => {
       const row = await tx.whatsappAccount.update({
         where: { id },
         data: { status: WhatsappAccountStatus.NOT_LINKED, phoneNumber: null, lastDisconnectReason: 'UNLINKED', updatedById: staff.userId },
       });
-      await this.dropOwnLease(tx, id);
       await this.record(tx, staff, 'WHATSAPP_ACCOUNT_UNLINKED', id, {});
       return toResponse(row);
     });
@@ -389,7 +389,11 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     } else if (change.reason !== undefined) {
       data.lastDisconnectReason = change.reason;
     }
-    if (change.status === WhatsappAccountStatus.LOGGED_OUT || change.reason === 'OPENED_ELSEWHERE') {
+    // A logout frees the number for any instance to link again, except while this instance is unlinking or
+    // archiving it: then the lease is let go only in the write that saves the new status (see `disconnect`), so no
+    // other instance can take the number and resume its session while that session is being deleted.
+    const freesLease = change.status === WhatsappAccountStatus.LOGGED_OUT || change.reason === 'OPENED_ELSEWHERE';
+    if (freesLease && !this.disconnecting.has(change.accountId)) {
       data.leaseOwner = null;
       data.leaseExpiresAt = null;
     }
@@ -440,6 +444,7 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
       await provider.stop(row.id, { logout: false });
     }
     for (const { id, status } of rows) {
+      if (this.disconnecting.has(id)) continue; // being unlinked or archived here; its lease is already ours
       if (status === WhatsappAccountStatus.LINKING && !provider.isRunning(id)) continue;
       const held = await this.takeLease(id);
       if (!held) {
@@ -465,20 +470,32 @@ export class WhatsappAccountsService implements OnModuleInit, OnApplicationBoots
     await this.prisma.whatsappAccount.updateMany({ where: { id, leaseOwner: this.instanceId }, data: { leaseOwner: null, leaseExpiresAt: null } });
   }
 
-  // Unlinking or archiving a number: logs the device out when this instance runs it and drops the stored session.
+  // Unlinking or archiving a number: logs the device out when this instance runs it, drops the stored session, and
+  // then saves the new status (`save`) and lets go of this instance's lease in one transaction.
   // WA-009: for a linked-device number this instance first takes the lease, the same way linking does, so a
   // request that reaches an instance while another holds a live lease on the number is refused (HELD_ELSEWHERE)
-  // instead of wiping the session that instance is connected with. The other instance's lease tick then stops
-  // its connection only once the lease is ours. The caller saves the new status and lets go of the lease in one
-  // write (see `dropOwnLease`), so this instance's own tick cannot resume the number in between.
-  private async disconnect(id: string): Promise<void> {
+  // instead of wiping the session that instance is connected with. From then until the new status is saved the
+  // lease stays ours: the LOGGED_OUT callback from our own logout does not free it, and our own tick does not
+  // resume the number, so no instance can take it and restore a session that is being deleted. Once saved, the
+  // number is unlinked or archived, which no tick resumes.
+  private async disconnect<T>(id: string, save: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
     const account = await this.prisma.whatsappAccount.findUniqueOrThrow({ where: { id } });
     const provider = this.providers[account.provider];
     if (account.provider === WhatsappProvider.WEB_QR && !(await this.takeLease(id))) {
       throw new ConflictException({ message: 'Another server instance holds this number; try again in a minute', error: 'HELD_ELSEWHERE' });
     }
-    if (provider.isRunning(id)) await provider.stop(id, { logout: true });
-    await clearStoredSession(this.prisma, id);
+    this.disconnecting.add(id);
+    try {
+      if (provider.isRunning(id)) await provider.stop(id, { logout: true });
+      await clearStoredSession(this.prisma, id);
+      return await this.prisma.$transaction(async (tx) => {
+        const result = await save(tx);
+        await this.dropOwnLease(tx, id);
+        return result;
+      });
+    } finally {
+      this.disconnecting.delete(id);
+    }
   }
 
   // The lease fields to clear in the write that ends a number's connection: only this instance's own lease.

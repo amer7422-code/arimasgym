@@ -5,6 +5,7 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappLease } from '../src/whatsapp/lease';
 import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvider } from '../src/whatsapp/providers/provider';
 import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
@@ -40,8 +41,11 @@ class FakeWebQr implements WhatsappChannelProvider {
   snapshot(accountId: string): LinkSnapshot | null {
     return this.running.get(accountId) ?? null;
   }
-  async stop(accountId: string): Promise<void> {
+  // Runs while a connection is being stopped, before the caller goes on (e.g. to delete the session).
+  onStop: ((accountId: string, options?: { logout: boolean }) => Promise<void>) | null = null;
+  async stop(accountId: string, options?: { logout: boolean }): Promise<void> {
     this.running.delete(accountId);
+    if (this.onStop) await this.onStop(accountId, options);
   }
   async sendText(accountId: string, to: string, text: string): Promise<{ providerMessageId: string | null }> {
     this.sent.push({ accountId, to, text });
@@ -253,5 +257,39 @@ describe('whatsapp accounts, linking and consent (e2e)', () => {
     expect(unlinked.body).toMatchObject({ status: 'NOT_LINKED', phoneNumber: null });
     expect(await prisma.whatsappSessionEntry.count({ where: { accountId: id } })).toBe(0);
     expect(await prisma.whatsappAccount.findUniqueOrThrow({ where: { id } })).toMatchObject({ leaseOwner: null, leaseExpiresAt: null });
+  });
+
+  it('keeps the number held until an unlink is saved, so another server cannot take it mid-way (WA-009)', async () => {
+    const id = (await owner.post('/whatsapp/accounts', { label: 'Unlink race' }).expect(201)).body.id as string;
+    await owner.post(`/whatsapp/accounts/${id}/link`, { method: 'QR' }).expect(200);
+    await fake.handlers?.onStatus({ accountId: id, status: 'CONNECTED', phoneNumber: '+249944444442' });
+    await prisma.whatsappSessionEntry.create({ data: { accountId: id, key: 'creds', value: Buffer.alloc(40, 3) } });
+    const instanceId = app.get(WhatsappLease).instanceId;
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id } })).leaseOwner).toBe(instanceId);
+
+    // While this server logs the device out (before it deletes the session), the logout comes back as a
+    // LOGGED_OUT callback and a second server tries to take the number the way its lease tick does.
+    const during: { takenByOther: number; leaseOwner: string | null; sessionEntries: number }[] = [];
+    fake.onStop = async (accountId, options) => {
+      if (accountId !== id || !options?.logout) return;
+      await fake.handlers?.onStatus({ accountId: id, status: 'LOGGED_OUT', reason: 'LOGGED_OUT_BY_UNLINK' });
+      const now = new Date();
+      const taken = await prisma.whatsappAccount.updateMany({
+        where: { id, OR: [{ leaseOwner: null }, { leaseOwner: 'server-b' }, { leaseExpiresAt: { lt: now } }] },
+        data: { leaseOwner: 'server-b', leaseExpiresAt: new Date(now.getTime() + 90_000) },
+      });
+      const row = await prisma.whatsappAccount.findUniqueOrThrow({ where: { id } });
+      during.push({ takenByOther: taken.count, leaseOwner: row.leaseOwner, sessionEntries: await prisma.whatsappSessionEntry.count({ where: { accountId: id } }) });
+    };
+    try {
+      await owner.post(`/whatsapp/accounts/${id}/unlink`).expect(200);
+    } finally {
+      fake.onStop = null;
+    }
+    // Mid-way the session still existed, the lease stayed with this server and the other server could not take it.
+    expect(during).toEqual([{ takenByOther: 0, leaseOwner: instanceId, sessionEntries: 1 }]);
+    // Once the unlink is saved, the number is free, its session is gone and it is not linked.
+    expect(await prisma.whatsappAccount.findUniqueOrThrow({ where: { id } })).toMatchObject({ status: 'NOT_LINKED', leaseOwner: null, leaseExpiresAt: null });
+    expect(await prisma.whatsappSessionEntry.count({ where: { accountId: id } })).toBe(0);
   });
 });

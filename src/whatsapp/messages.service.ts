@@ -375,6 +375,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       return false;
     }
     const nextSendAt = new Date(now.getTime() + randomGapMs(rules));
+    let providerMessageId: string | null;
     try {
       const provider = this.providers[account.provider];
       // The membership image is made before the lease check, so nothing awaits between the check and the send.
@@ -387,17 +388,9 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
         await this.prisma.whatsappMessage.update({ where: { id: messageId }, data: { ...released, status: WhatsappMessageStatus.QUEUED } });
         return false;
       }
-      const { providerMessageId } = image
+      ({ providerMessageId } = image
         ? await provider.sendImage(account.id, message.toPhone, image, message.body)
-        : await provider.sendText(account.id, message.toPhone, message.body);
-      await this.prisma.$transaction([
-        this.prisma.whatsappMessage.update({
-          where: { id: messageId },
-          data: { ...released, status: WhatsappMessageStatus.SENT, reason: null, sentAt: now, providerMessageId, attempts: message.attempts + 1 },
-        }),
-        this.prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt } }),
-      ]);
-      return true;
+        : await provider.sendText(account.id, message.toPhone, message.body));
     } catch (error) {
       if (error instanceof NotConnectedError) {
         await this.prisma.whatsappMessage.update({
@@ -421,6 +414,49 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       ]);
       return false;
     }
+    // WA-009: WhatsApp has taken the message. A failure from here on is a failed save, not a failed send, so it
+    // is never retried (that would send the message twice): the message is marked interrupted instead. If even
+    // that write fails, it stays SENDING until its claim runs out and the next pass marks it interrupted.
+    const attempts = message.attempts + 1;
+    try {
+      await this.markSent(messageId, account.id, { attempts, providerMessageId, sentAt: now, nextSendAt });
+      return true;
+    } catch (error) {
+      this.logger.error(`message ${messageId} was sent but its result was not saved: ${(error as Error).message}`);
+      await this.prisma
+        .$transaction([
+          this.prisma.whatsappMessage.updateMany({
+            where: { id: messageId, status: WhatsappMessageStatus.SENDING },
+            data: { ...released, attempts, providerMessageId, status: WhatsappMessageStatus.FAILED, reason: NEVER_RELEASED },
+          }),
+          this.prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt } }),
+        ])
+        .catch((saveError: Error) => this.logger.error(`message ${messageId} stays SENDING until its claim runs out: ${saveError.message}`));
+      return false;
+    }
+  }
+
+  // Saves a message WhatsApp took, and the number's next send time.
+  private async markSent(
+    messageId: string,
+    accountId: string,
+    result: { attempts: number; providerMessageId: string | null; sentAt: Date; nextSendAt: Date },
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.whatsappMessage.update({
+        where: { id: messageId },
+        data: {
+          claimedBy: null,
+          claimedUntil: null,
+          status: WhatsappMessageStatus.SENT,
+          reason: null,
+          sentAt: result.sentAt,
+          providerMessageId: result.providerMessageId,
+          attempts: result.attempts,
+        },
+      }),
+      this.prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: result.nextSendAt } }),
+    ]);
   }
 
   // WA-008: a branch's own number while it is connected, else the auto-send number.

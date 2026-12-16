@@ -155,6 +155,48 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
       .toMatchObject({ endsOn: day('2026-06-30') });
   });
 
+  it('serializes period shortening against a concurrent placement insert in both lock orders', async () => {
+    const firstEmployee = await profile('Period First Lock Employee');
+    const firstPeriod = await period(firstEmployee.id, '2026-01-01');
+
+    let periodUpdated!: () => void;
+    const periodUpdateStarted = new Promise<void>((resolve) => { periodUpdated = resolve; });
+    const shortenFirst = prisma.$transaction(async (tx) => {
+      await tx.employmentPeriod.update({
+        where: { id: firstPeriod.id }, data: { endsOn: day('2026-05-31') },
+      });
+      periodUpdated();
+      await tx.$queryRaw\`SELECT pg_sleep(0.25)\`;
+    });
+    await periodUpdateStarted;
+    await expect(placement({
+      employeeProfileId: firstEmployee.id, employmentPeriodId: firstPeriod.id, branchId: branchA,
+      startsOn: '2026-06-01', endsOn: '2026-06-30',
+    })).rejects.toThrow('employment placement dates must be contained within its employment period');
+    await shortenFirst;
+
+    const secondEmployee = await profile('Placement First Lock Employee');
+    const secondPeriod = await period(secondEmployee.id, '2026-01-01');
+    let placementInserted!: () => void;
+    const placementInsertStarted = new Promise<void>((resolve) => { placementInserted = resolve; });
+    const insertFirst = prisma.$transaction(async (tx) => {
+      await tx.employmentPlacement.create({
+        data: {
+          employeeProfileId: secondEmployee.id, employmentPeriodId: secondPeriod.id, branchId: branchA,
+          title: 'Trainer', isPrimary: false, startsOn: day('2026-01-01'), endsOn: day('2026-06-30'),
+        },
+      });
+      placementInserted();
+      await tx.$queryRaw\`SELECT pg_sleep(0.25)\`;
+    });
+    await placementInsertStarted;
+    await expect(prisma.employmentPeriod.update({
+      where: { id: secondPeriod.id }, data: { endsOn: day('2026-05-31') },
+    })).rejects.toThrow('employment period dates cannot exclude an existing placement');
+    await insertFirst;
+    expect((await prisma.employmentPeriod.findUniqueOrThrow({ where: { id: secondPeriod.id } })).endsOn).toBeNull();
+  });
+
   it('rejects a placement linked to another employee period and preserves historical rows', async () => {
     const firstEmployee = await profile('First Period Owner');
     const secondEmployee = await profile('Second Period Owner');

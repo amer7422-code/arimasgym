@@ -224,9 +224,9 @@ model Branch {
   enrollmentDrafts                   MemberEnrollmentDraft[]
   memberFollowUps                    MemberFollowUp[]
   whatsappAccounts                   WhatsappAccount[]
+  employmentPlacements                EmploymentPlacement[]
 
   @@map("branches")
-  employmentPlacements EmploymentPlacement[]
 }
 
 // F-52 weekly opening hours, in branch-local minutes of the day. A branch with no rows is open at all times.

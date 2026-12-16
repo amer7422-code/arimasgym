@@ -3,7 +3,7 @@ import { Settings2, RotateCcw, Save, X, GripVertical, ChevronUp, ChevronDown } f
 import { counterCustomizationApi, type CounterCardSetting, type CounterPage } from './counterCustomizationApi';
 
 type CounterValue = { key: string; label: string; value: string; help?: string; supportsPeriod?: boolean };
-type Props = { page: CounterPage; counters: CounterValue[]; isArabic: boolean };
+type Props = { page: CounterPage; counters: CounterValue[]; isArabic: boolean; onOptionsChange?: (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => void };
 
 const colors: Record<string, string> = {
   slate: 'border-slate-200 bg-slate-50 text-slate-900',
@@ -20,21 +20,33 @@ const defaults = (counters: CounterValue[]): CounterCardSetting[] => counters.ma
   key: item.key, visible: true, color: 'slate', size: 'md', sortOrder,
 }));
 
-export default function CounterPanel({ page, counters, isArabic }: Props) {
+export default function CounterPanel({ page, counters, isArabic, onOptionsChange }: Props) {
   const countersRef = useRef(counters);
   countersRef.current = counters;
   const counterKeys = counters.map((item) => item.key).join('|');
+  const onOptionsChangeRef = useRef(onOptionsChange);
+  onOptionsChangeRef.current = onOptionsChange;
   const [settings, setSettings] = useState<CounterCardSetting[]>([]);
   const [canCustomize, setCanCustomize] = useState(false);
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [period, setPeriod] = useState('all');
+  const [dataScope, setDataScope] = useState('currentBranch');
+  const [periodFrom, setPeriodFrom] = useState('');
+  const [periodTo, setPeriodTo] = useState('');
 
   useEffect(() => {
     let alive = true;
     void counterCustomizationApi.get(page).then((result) => {
       if (!alive) return;
       setCanCustomize(result.canCustomize);
+      const savedPeriod = result.settings.period ?? 'all';
+      const savedScope = result.settings.dataScope ?? 'currentBranch';
+      const savedFrom = result.settings.periodFrom ?? '';
+      const savedTo = result.settings.periodTo ?? '';
+      setPeriod(savedPeriod); setDataScope(savedScope); setPeriodFrom(savedFrom); setPeriodTo(savedTo);
+      onOptionsChangeRef.current?.({ period: savedPeriod, dataScope: savedScope, periodFrom: savedFrom || undefined, periodTo: savedTo || undefined });
       const saved = new Map(result.settings.cards.map((item) => [item.key, item]));
       setSettings(countersRef.current.map((item, index) => saved.get(item.key) ?? defaults(countersRef.current)[index]));
     }).catch(() => {
@@ -73,14 +85,14 @@ export default function CounterPanel({ page, counters, isArabic }: Props) {
   async function save() {
     setBusy(true); setError(null);
     try {
-      const result = await counterCustomizationApi.save(page, { cards: settings });
+      const result = await counterCustomizationApi.save(page, { cards: settings, period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });
       setSettings(result.settings.cards);
       setEditing(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (isArabic ? 'تعذر حفظ التخصيص.' : 'Could not save customization.'));
     } finally { setBusy(false); }
   }
-  function reset() { setSettings(defaults(counters)); }
+  function reset() { setSettings(defaults(counters)); setPeriod('all'); setDataScope('currentBranch'); setPeriodFrom(''); setPeriodTo(''); }
 
   return (
     <section className="space-y-3" aria-label={isArabic ? 'عدادات الصفحة' : 'Page counters'}>
@@ -102,6 +114,22 @@ export default function CounterPanel({ page, counters, isArabic }: Props) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-sm font-bold text-slate-800">{isArabic ? 'ترتيب ومظهر العدادات' : 'Counter order and appearance'}</p>
           <button type="button" onClick={reset} className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500"><RotateCcw className="h-3.5 w-3.5" />{isArabic ? 'استعادة الافتراضي' : 'Restore defaults'}</button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <label className="grid gap-1 text-xs font-semibold text-slate-600">{isArabic ? 'الفترة الزمنية' : 'Time period'}
+            <select className="form-control" value={period} onChange={(event) => setPeriod(event.target.value)}>
+              <option value="all">{isArabic ? 'كل الفترات' : 'All time'}</option><option value="today">{isArabic ? 'اليوم' : 'Today'}</option><option value="7d">{isArabic ? 'آخر 7 أيام' : 'Last 7 days'}</option><option value="30d">{isArabic ? 'آخر 30 يوماً' : 'Last 30 days'}</option><option value="90d">{isArabic ? 'آخر 90 يوماً' : 'Last 90 days'}</option><option value="custom">{isArabic ? 'فترة مخصصة' : 'Custom range'}</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-xs font-semibold text-slate-600">{isArabic ? 'نطاق البيانات' : 'Data scope'}
+            <select className="form-control" value={dataScope} onChange={(event) => setDataScope(event.target.value)}>
+              <option value="currentBranch">{isArabic ? 'الفرع المحدد' : 'Selected branch'}</option><option value="accessibleBranches">{isArabic ? 'كل الفروع المسموح بها' : 'All accessible branches'}</option>
+            </select>
+          </label>
+          {period === 'custom' && <>
+            <label className="grid gap-1 text-xs font-semibold text-slate-600">{isArabic ? 'من تاريخ' : 'From'}<input type="date" className="form-control" value={periodFrom} onChange={(event) => setPeriodFrom(event.target.value)} /></label>
+            <label className="grid gap-1 text-xs font-semibold text-slate-600">{isArabic ? 'إلى تاريخ' : 'To'}<input type="date" className="form-control" value={periodTo} onChange={(event) => setPeriodTo(event.target.value)} /></label>
+          </>}
         </div>
         {ordered.map((item, index) => {
           const counter = counters.find((value) => value.key === item.key);

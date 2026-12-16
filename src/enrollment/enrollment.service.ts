@@ -373,6 +373,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         guardianName: m.guardianName,
         guardianPhone: m.guardianPhone,
         guardianRelation: m.guardianRelation,
+        overrideReason: overridden.some((issue) => issue.code === 'IDENTITY_REQUIRED') ? overrideReason : undefined,
       }, tx);
 
       let subscription: EnrollmentResponse['subscription'] = null;

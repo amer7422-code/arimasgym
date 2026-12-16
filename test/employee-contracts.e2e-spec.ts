@@ -52,6 +52,9 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     await prisma.rolePermissionSetting.create({
       data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.submit', granted: true, updatedById: ownerId },
     });
+    await prisma.rolePermissionSetting.create({
+      data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.approve', granted: true, updatedById: ownerId },
+    });
     const profile = await prisma.employeeProfile.create({ data: { fullName: 'HR-02C Contract Employee' } });
     employeeProfileId = profile.id;
     const period = await prisma.employmentPeriod.create({
@@ -99,6 +102,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
     const first = created.body.versions[0];
     await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/submit`).set(auth(ownerToken)).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(readOnlyHrToken)).expect(403);
     const approved = await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(ownerToken)).expect(201);
     expect(approved.body.status).toBe('APPROVED');
     expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('ACTIVE');

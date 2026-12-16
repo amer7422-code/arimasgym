@@ -120,6 +120,7 @@ export function hadPrivateDetails(form: EnrollmentForm): boolean {
     m.birthDate || m.identityType || m.identityNumber.trim() || m.guardianName.trim() || m.guardianPhone.trim()
     || m.guardianRelation.trim() || m.emergencyContactName.trim() || m.emergencyContactPhone.trim() || m.notes.trim()
     || form.overrideReason.trim() || form.followUp.note.trim()
+    || form.subscription.payments.some((payment) => payment.reference.trim())
     || Object.values(form.health).some((value) => String(value).trim()),
   );
 }
@@ -133,6 +134,7 @@ export function withoutPrivateDetails(form: EnrollmentForm): EnrollmentForm {
     },
     overrideReason: '',
     followUp: { ...form.followUp, note: '' },
+    subscription: { ...form.subscription, payments: form.subscription.payments.map((payment) => ({ ...payment, reference: '' })) },
     health: { ...emptyHealth },
   };
 }

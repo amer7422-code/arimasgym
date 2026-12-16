@@ -1385,7 +1385,7 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   await page.getByLabel('رقم الهوية').fill('LEAD-1201');
   await page.getByLabel('اسم ولي الأمر').fill('ولي الأمر');
   await page.getByLabel('هاتف ولي الأمر').fill('+249950000121');
-  await page.getByRole('button', { name: 'تحويل إلى عضو' }).last().click();
+  await page.getByRole('button', { name: 'تحويل إلى عضو' }).first().click();
   await expect(page.getByRole('status')).toContainText('1201');
   const conversion = requests.find((item) => item.path === '/leads/lead-1/convert');
   expect(conversion.method).toBe('POST');

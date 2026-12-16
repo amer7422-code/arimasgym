@@ -60,6 +60,13 @@ export class EmployeesService {
     assertBranch(actor, dto.branchId);
     const startsOn = dateOnly(dto.startsOn);
     return this.prisma.$transaction(async tx => {
+      if (dto.userId) {
+        const linkedStaff = await tx.staffAssignment.findFirst({
+          where: { userId: dto.userId, OR: [{ branchId: dto.branchId }, { branchId: null }] },
+          select: { id: true },
+        });
+        if (!linkedStaff) throw new BadRequestException('The linked login account must have a staff assignment in the selected branch');
+      }
       const profile = await tx.employeeProfile.create({ data: { fullName: dto.fullName, userId: dto.userId ?? null } });
       const period = await tx.employmentPeriod.create({ data: { employeeProfileId: profile.id, startsOn } });
       const placement = await tx.employmentPlacement.create({ data: {

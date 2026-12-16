@@ -105,6 +105,10 @@ export class EmployeeContractsService {
     delete safe.compensationAmount;
     delete safe.compensationCurrency;
     delete safe.compensationFrequency;
+    // Flexible JSON snapshots may contain compensation under arbitrary field names or prose.
+    // Treat both snapshots as compensation-sensitive unless the caller has the dedicated read grant.
+    delete safe.benefitsSnapshot;
+    delete safe.termsSnapshot;
     return safe;
   }
 

@@ -81,6 +81,8 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
     expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
     expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');
+    const history = await api().get(`/hr/contracts/${created.body.id}/history`).set(auth(readOnlyHrToken)).expect(200);
+    expect(history.body[0]).not.toHaveProperty('compensationAmount');
     const draftId = detail.body.versions[0].id as string;
     const submitted = await api().post(`/hr/contracts/${created.body.id}/versions/${draftId}/submit`).set(auth(readOnlyHrToken)).expect(201);
     expect(submitted.body).not.toHaveProperty('compensationAmount');
@@ -121,6 +123,17 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
       startsOn: '2025-12-31', employmentType: 'FULL_TIME',
     }).expect(400);
+  });
+
+  it('terminates a contract once and blocks further version creation or lifecycle transitions', async () => {
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/terminate`).set(auth(ownerToken)).send({ reason: 'Employment ended' }).expect(201);
+    expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('TERMINATED');
+    await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      startsOn: '2026-02-01', employmentType: 'FULL_TIME',
+    }).expect(409);
+    await expect(prisma.employeeContract.delete({ where: { id: created.body.id } }))
+      .rejects.toThrow('employee contracts are historical records and cannot be deleted');
   });
 
   it('accepts bounded JSON arrays but rejects credential-like snapshot fields', async () => {

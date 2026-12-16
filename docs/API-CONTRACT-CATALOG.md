@@ -18,6 +18,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
 - **Responses:** all JSON success responses across the 84-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs, imports and worker operations are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
+- Staff self-service is isolated at `PATCH /staff/me`; it accepts only `UpdateStaffDto` and requires `staff.self.update`. The administrative `PATCH /staff/{userId}` route requires `staff.manage` and refuses the caller's own account.
 
 ## 1.1 Response contract coverage
 
@@ -67,7 +68,8 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `DELETE` | `/branches/{id}/closures/{closureId}` | staff | branch.manage | — | 204 |
 | `GET` | `/staff` | staff | staff.manage | — | 200 |
 | `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
-| `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |
+| `PATCH` | `/staff/me` | staff | staff.self.update | UpdateStaffDto | 200 |
+| `PATCH` | `/staff/{userId}` | staff | staff.manage (another account only; self is rejected) | UpdateStaffDto | 200 |
 | `POST` | `/staff/{userId}/password` | staff | staff.manage | ResetStaffPasswordDto | 200 |
 | `PUT` | `/staff/{userId}/assignments` | staff | staff.manage | SetAssignmentsDto | 200 |
 | `POST` | `/staff/{userId}/disable` | staff | staff.manage | — | 200 |

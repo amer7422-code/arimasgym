@@ -27,6 +27,21 @@ function assertBranch(actor: StaffContext, branchId: string): void {
 function requirePermission(actor: StaffContext, permission: string): void {
   if (!actor.permissions.has(permission as never)) throw new ForbiddenException();
 }
+function isEmploymentOverlapConstraint(error: unknown): boolean {
+  let current: unknown = error;
+  for (let depth = 0; depth < 5 && current && typeof current === 'object'; depth += 1) {
+    const record = current as Record<string, unknown>;
+    const meta = record.meta && typeof record.meta === 'object' ? record.meta as Record<string, unknown> : {};
+    const details = [record.message, meta.database_error, meta.constraint, meta.cause]
+      .filter((value): value is string => typeof value === 'string').join(' ');
+    if (record.code === '23P01' || details.includes('23P01') ||
+        details.includes('employment_periods_no_overlap') ||
+        details.includes('employment_placements_primary_no_overlap')) return true;
+    current = record.cause ?? meta.cause;
+  }
+  return false;
+}
+
 function safeEmployee<T extends { employmentPeriods: Array<{ placements: Array<{ branchId: string }> }> }>(row: T, actor: StaffContext): T {
   if (actor.branchScope.kind === 'all') return row;
   const allowed = new Set(actor.branchScope.branchIds);
@@ -109,7 +124,8 @@ export class EmployeesService {
     assertBranch(actor, dto.branchId);
     const startsOn = dateOnly(dto.startsOn), endsOn = dto.endsOn ? dateOnly(dto.endsOn) : null;
     assertDates(startsOn, endsOn);
-    return this.prisma.$transaction(async tx => {
+    try {
+      return await this.prisma.$transaction(async tx => {
       await this.findVisible(tx, actor, dto.employeeProfileId);
       // Serialize period creation per employee so concurrent rehire requests cannot both pass the active-period check.
       await tx.$queryRaw`SELECT id FROM employee_profiles WHERE id = ${dto.employeeProfileId}::uuid FOR UPDATE`;
@@ -126,7 +142,11 @@ export class EmployeesService {
       await this.audit.record({ action: 'HR_EMPLOYMENT_PERIOD_CREATED', entity: 'employment_period', entityId: period.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, placementId: placement.id } }, tx);
       await this.outbox.append(tx, { eventType: 'hr.employment.period.created', aggregateType: 'employment_period', aggregateId: period.id, branchId: dto.branchId, payload: { employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, placementId: placement.id, branchId: dto.branchId } });
       return { ...period, placements: [placement] };
-    });
+      });
+    } catch (error) {
+      if (isEmploymentOverlapConstraint(error)) throw new ConflictException('Employment dates overlap an existing period');
+      throw error;
+    }
   }
 
   async createPlacement(actor: StaffContext, dto: CreatePlacementDto) {
@@ -134,13 +154,29 @@ export class EmployeesService {
     assertBranch(actor, dto.branchId);
     const startsOn = dateOnly(dto.startsOn), endsOn = dto.endsOn ? dateOnly(dto.endsOn) : null;
     assertDates(startsOn, endsOn);
-    return this.prisma.$transaction(async tx => {
+    try {
+      return await this.prisma.$transaction(async tx => {
       // Serialize placement creation with period closure. All mutations lock the period first.
       await tx.$queryRaw`SELECT id FROM employment_periods WHERE id = ${dto.employmentPeriodId}::uuid FOR UPDATE`;
       const period = await tx.employmentPeriod.findFirst({ where: { id: dto.employmentPeriodId, employeeProfileId: dto.employeeProfileId } });
       if (!period) throw new NotFoundException('Employment period not found for employee');
       await this.findVisible(tx, actor, dto.employeeProfileId);
-      if (startsOn < period.startsOn || (period.endsOn && (!endsOn || endsOn > period.endsOn))) throw new BadRequestException('Placement dates must be contained within the employment period');
+      if (period.endsOn) throw new ConflictException('Cannot add a placement to a closed employment period');
+      if (startsOn < period.startsOn) throw new BadRequestException('Placement dates must be contained within the employment period');
+      if (dto.isPrimary ?? false) {
+        // Serialize primary-placement checks across every period belonging to this employee.
+        await tx.$queryRaw`SELECT id FROM employee_profiles WHERE id = ${dto.employeeProfileId}::uuid FOR UPDATE`;
+        const overlappingPrimary = await tx.employmentPlacement.findFirst({
+          where: {
+            employeeProfileId: dto.employeeProfileId,
+            isPrimary: true,
+            startsOn: { lte: endsOn ?? new Date('9999-12-31T00:00:00.000Z') },
+            OR: [{ endsOn: null }, { endsOn: { gte: startsOn } }],
+          },
+          select: { id: true },
+        });
+        if (overlappingPrimary) throw new ConflictException('Employee already has a primary placement during these dates');
+      }
       const created = await tx.employmentPlacement.create({ data: {
         employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, branchId: dto.branchId,
         title: dto.title, startsOn, endsOn, isPrimary: dto.isPrimary ?? false,
@@ -148,7 +184,11 @@ export class EmployeesService {
       await this.audit.record({ action: 'HR_EMPLOYMENT_PLACEMENT_CREATED', entity: 'employment_placement', entityId: created.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id } }, tx);
       await this.outbox.append(tx, { eventType: 'hr.employment.placement.created', aggregateType: 'employment_placement', aggregateId: created.id, branchId: dto.branchId, payload: { placementId: created.id, employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId } });
       return created;
-    });
+      });
+    } catch (error) {
+      if (isEmploymentOverlapConstraint(error)) throw new ConflictException('Primary placement dates overlap an existing primary placement');
+      throw error;
+    }
   }
 
   async closePeriod(actor: StaffContext, periodId: string, endsOnValue: string) {

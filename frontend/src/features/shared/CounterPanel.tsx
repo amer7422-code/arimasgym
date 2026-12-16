@@ -16,8 +16,9 @@ const colors: Record<string, string> = {
   rose: 'border-rose-200 bg-rose-50 text-rose-900',
   violet: 'border-violet-200 bg-violet-50 text-violet-900',
 };
+const shapes: Record<string, string> = { 'rounded-xl': 'rounded-xl', 'rounded-2xl': 'rounded-2xl', 'rounded-3xl': 'rounded-3xl', 'rounded-full': 'rounded-full' };
 const defaults = (counters: CounterValue[]): CounterCardSetting[] => counters.map((item, sortOrder) => ({
-  key: item.key, visible: true, color: 'slate', size: 'md', sortOrder,
+  key: item.key, visible: true, color: 'slate', size: 'md', shape: 'rounded-2xl', sortOrder,
 }));
 
 export default function CounterPanel({ page, counters, isArabic, onOptionsChange }: Props) {
@@ -135,7 +136,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
         {ordered.map((item, index) => {
           const counter = counters.find((value) => value.key === item.key);
           if (!counter) return null;
-          return <div key={item.key} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', item.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); drop(event.dataTransfer.getData('text/plain'), item.key); }} className="grid gap-2 rounded-xl border border-slate-100 p-3 md:grid-cols-[auto_auto_minmax(8rem,1fr)_auto_auto_auto] md:items-center">
+          return <div key={item.key} draggable onDragStart={(event) => event.dataTransfer.setData('text/plain', item.key)} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); drop(event.dataTransfer.getData('text/plain'), item.key); }} className="grid gap-2 rounded-xl border border-slate-100 p-3 md:grid-cols-[auto_auto_minmax(8rem,1fr)_auto_auto_auto_auto] md:items-center">
             <GripVertical className="h-4 w-4 cursor-grab text-slate-400" />
             <input aria-label={isArabic ? 'إظهار العداد' : 'Show counter'} type="checkbox" checked={item.visible} onChange={(event) => update(item.key, { visible: event.target.checked })} />
             <input aria-label={isArabic ? 'مسمى العداد' : 'Counter label'} className="form-control" maxLength={40} placeholder={counter.label} value={item.label ?? ''} onChange={(event) => update(item.key, { label: event.target.value })} />
@@ -144,6 +145,9 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
             </select>
             <select aria-label={isArabic ? 'الحجم' : 'Size'} className="form-control" value={item.size} onChange={(event) => update(item.key, { size: event.target.value })}>
               <option value="sm">{isArabic ? 'صغير' : 'Small'}</option><option value="md">{isArabic ? 'متوسط' : 'Medium'}</option><option value="lg">{isArabic ? 'كبير' : 'Large'}</option>
+            </select>
+            <select aria-label={isArabic ? 'الشكل' : 'Shape'} className="form-control" value={item.shape ?? 'rounded-2xl'} onChange={(event) => update(item.key, { shape: event.target.value })}>
+              <option value="rounded-xl">{isArabic ? 'زوايا خفيفة' : 'Soft corners'}</option><option value="rounded-2xl">{isArabic ? 'مستدير' : 'Rounded'}</option><option value="rounded-3xl">{isArabic ? 'مستدير جداً' : 'Extra rounded'}</option><option value="rounded-full">{isArabic ? 'كبسولة' : 'Pill'}</option>
             </select>
             <div className="flex gap-1">
               <button type="button" aria-label={isArabic ? 'للأعلى' : 'Move up'} disabled={index === 0} onClick={() => move(item.key, -1)} className="rounded-lg border p-2 disabled:opacity-30"><ChevronUp className="h-4 w-4" /></button>

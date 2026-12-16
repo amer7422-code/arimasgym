@@ -338,7 +338,7 @@ export class SubscriptionsService {
       // infer that hidden occupancy; expose seatsLeft only when the caller can see every branch.
       const canSeeCapacity = plan.branchId !== null || staff.branchScope.kind === 'all';
       const totalNonCancelled = canSeeCapacity ? await this.prisma.subscription.count({
-        where: { planId: plan.id, soldAtBranchId: { in: branchIds }, status: { not: 'CANCELLED' } },
+        where: { planId: plan.id, ...(plan.branchId === null ? {} : { soldAtBranchId: { in: branchIds } }), status: { not: 'CANCELLED' } },
       }) : null;
       return {
         planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,

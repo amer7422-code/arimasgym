@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
 import type { IdentityDocumentType } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
@@ -49,7 +49,7 @@ export class ImportsService {
 
   async importMembers(staff: StaffContext, branchId: string, csv: string, dryRun: boolean): Promise<ImportMembersResponse> {
     assertBranch(staff, branchId);
-    if (!hasPermission(staff, 'member.write', branchId)) throw new BadRequestException('Importing members requires member.write');
+    if (!hasPermission(staff, 'member.write', branchId)) throw new ForbiddenException('Importing members requires member.write');
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId } });
     if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
 
@@ -216,7 +216,7 @@ export class ImportsService {
           if (issues.length) throw new BadRequestException(issues.map((issue) => issue.message).join('; '));
           const hasContactData = Boolean(v.guardianName || v.guardianPhone || v.guardianRelation || v.emergencyContactName || v.emergencyContactPhone);
           if (hasContactData && !hasPermission(staff, 'member.contact.manage', branchId)) {
-            throw new BadRequestException('Importing guardian/emergency contact fields requires member.contact.manage');
+            throw new ForbiddenException('Importing guardian/emergency contact fields requires member.contact.manage');
           }
           const member = await tx.member.create({
             data: {

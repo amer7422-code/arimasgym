@@ -183,7 +183,7 @@ CREATE TRIGGER "employee_contract_versions_validate"
 -- Keep the parent sequence authoritative even for writes outside the HTTP service.
 CREATE FUNCTION employee_contract_version_advance_current() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
-  UPDATE "employee_contracts" SET "current_version" = NEW."version" WHERE "id" = NEW."contract_id";
+  UPDATE "employee_contracts" SET "current_version" = NEW."version", "updated_at" = CURRENT_TIMESTAMP WHERE "id" = NEW."contract_id";
   RETURN NEW;
 END $$;
 CREATE TRIGGER "employee_contract_versions_advance_current"
@@ -246,6 +246,12 @@ BEGIN
   END IF;
   IF NEW."current_version" < OLD."current_version" OR NEW."current_version" > OLD."current_version" + 1 THEN
     RAISE EXCEPTION 'contract current_version must advance by exactly one' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW."current_version" > OLD."current_version" AND NOT EXISTS (
+    SELECT 1 FROM "employee_contract_versions"
+    WHERE "contract_id" = NEW."id" AND "version" = NEW."current_version"
+  ) THEN
+    RAISE EXCEPTION 'contract current_version must reference an existing version' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD."status" = 'TERMINATED' AND NEW."status" IS DISTINCT FROM OLD."status" THEN
     RAISE EXCEPTION 'a terminated contract cannot be reopened' USING ERRCODE = 'check_violation';

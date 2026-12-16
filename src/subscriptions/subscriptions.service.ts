@@ -3,7 +3,7 @@ import { Prisma, type Subscription } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { assertBranch, canAccessBranch, hasPermission, scopeForPermissions, type StaffContext } from '../auth/staff-scope';
-import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
+import { addDays, daysBetween, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { InvoicesService } from '../finance/invoices.service';
@@ -520,8 +520,9 @@ export class SubscriptionsService {
 
   async registerStats(staff: StaffContext, dto: SubscriptionRegisterQueryDto) {
     assertBranch(staff, dto.branchId);
-    const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, timezone: true } });
-    if (!branch) throw new NotFoundException('Branch not found');
+    const selectedBranch = await this.prisma.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, timezone: true } });
+    if (!selectedBranch) throw new NotFoundException('Branch not found');
+
     const ranges = [
       ['startDateFrom', dto.startDateFrom, dto.startDateTo],
       ['endDateFrom', dto.endDateFrom, dto.endDateTo],
@@ -531,36 +532,74 @@ export class SubscriptionsService {
       if (to && !isDateString(to)) throw new BadRequestException(`${name.replace('From', 'To')} must be a valid YYYY-MM-DD date`);
       if (from && to && from > to) throw new BadRequestException(`${name} must not be after its end date`);
     }
+
+    const period = dto.period ?? 'all';
+    if (period === 'custom' && (!dto.periodFrom || !dto.periodTo)) {
+      throw new BadRequestException('Custom period needs periodFrom and periodTo');
+    }
+    if (dto.periodFrom && !isDateString(dto.periodFrom)) throw new BadRequestException('periodFrom must be a valid YYYY-MM-DD date');
+    if (dto.periodTo && !isDateString(dto.periodTo)) throw new BadRequestException('periodTo must be a valid YYYY-MM-DD date');
+    if (period === 'custom' && dto.periodFrom! > dto.periodTo!) throw new BadRequestException('periodFrom must not be after periodTo');
+
+    const branches = dto.dataScope === 'accessibleBranches'
+      ? await this.prisma.branch.findMany({
+          where: staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } },
+          select: { id: true, timezone: true },
+          orderBy: { id: 'asc' },
+        })
+      : [selectedBranch];
+
     const q = dto.q?.trim();
-    const phoneQuery = q?.replace(/[\s\-()]/g, '');
-    const where: Prisma.SubscriptionWhereInput = {
-      member: { homeBranchId: dto.branchId },
-      ...(dto.status ? { status: dto.status } : {}),
-      ...(dto.planId ? { planId: dto.planId } : {}),
-      ...(dto.startDateFrom || dto.startDateTo
-        ? { startDate: { ...(dto.startDateFrom ? { gte: toDbDate(dto.startDateFrom) } : {}), ...(dto.startDateTo ? { lte: toDbDate(dto.startDateTo) } : {}) } }
-        : {}),
-      ...(dto.endDateFrom || dto.endDateTo
-        ? { endDate: { ...(dto.endDateFrom ? { gte: toDbDate(dto.endDateFrom) } : {}), ...(dto.endDateTo ? { lte: toDbDate(dto.endDateTo) } : {}) } }
-        : {}),
-      ...(q ? { member: { homeBranchId: dto.branchId, OR: [
-        { fullName: { contains: q, mode: 'insensitive' } },
-        ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
-        ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
-      ] } } : {}),
-    };
-    const today = todayIn(branch.timezone);
-    const count = (extra: Prisma.SubscriptionWhereInput = {}) =>
-      this.prisma.subscription.count({ where: { AND: [where, extra] } });
-    const [total, cancelled, expired, frozen, upcoming, active] = await Promise.all([
-      count(),
-      count({ status: 'CANCELLED' }),
-      count({ status: { not: 'CANCELLED' }, endDate: { lt: toDbDate(today) } }),
-      count({ status: 'FROZEN', endDate: { gte: toDbDate(today) } }),
-      count({ status: 'ACTIVE', startDate: { gt: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
-      count({ status: 'ACTIVE', startDate: { lte: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
-    ]);
-    return { branchId: dto.branchId, asOf: today, total, active, upcoming, frozen, expired, cancelled };
+    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
+    const totals = { total: 0, active: 0, upcoming: 0, frozen: 0, expired: 0, cancelled: 0 };
+    for (const branch of branches) {
+      const today = todayIn(branch.timezone);
+      const from = period === 'today' ? today
+        : period === '7d' ? addDays(today, -6)
+        : period === '30d' ? addDays(today, -29)
+        : period === '90d' ? addDays(today, -89)
+        : period === 'custom' ? dto.periodFrom!
+        : null;
+      const to = period === 'custom' ? dto.periodTo! : today;
+      const createdAt = from ? {
+        gte: localMidnightUtc(from, branch.timezone),
+        lt: localMidnightUtc(addDays(to, 1), branch.timezone),
+      } : undefined;
+      const where: Prisma.SubscriptionWhereInput = {
+        member: { homeBranchId: branch.id },
+        ...(dto.status ? { status: dto.status } : {}),
+        ...(dto.planId ? { planId: dto.planId } : {}),
+        ...(dto.startDateFrom || dto.startDateTo
+          ? { startDate: { ...(dto.startDateFrom ? { gte: toDbDate(dto.startDateFrom) } : {}), ...(dto.startDateTo ? { lte: toDbDate(dto.startDateTo) } : {}) } }
+          : {}),
+        ...(dto.endDateFrom || dto.endDateTo
+          ? { endDate: { ...(dto.endDateFrom ? { gte: toDbDate(dto.endDateFrom) } : {}), ...(dto.endDateTo ? { lte: toDbDate(dto.endDateTo) } : {}) } }
+          : {}),
+        ...(createdAt ? { createdAt } : {}),
+        ...(q ? { member: { homeBranchId: branch.id, OR: [
+          { fullName: { contains: q, mode: 'insensitive' } },
+          ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
+          ...(/^\\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+        ] } } : {}),
+      };
+      const count = (extra: Prisma.SubscriptionWhereInput = {}) =>
+        this.prisma.subscription.count({ where: { AND: [where, extra] } });
+      const [total, cancelled, expired, frozen, upcoming, active] = await Promise.all([
+        count(),
+        count({ status: 'CANCELLED' }),
+        count({ status: { not: 'CANCELLED' }, endDate: { lt: toDbDate(today) } }),
+        count({ status: 'FROZEN', endDate: { gte: toDbDate(today) } }),
+        count({ status: 'ACTIVE', startDate: { gt: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
+        count({ status: 'ACTIVE', startDate: { lte: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
+      ]);
+      totals.total += total;
+      totals.cancelled += cancelled;
+      totals.expired += expired;
+      totals.frozen += frozen;
+      totals.upcoming += upcoming;
+      totals.active += active;
+    }
+    return { branchId: dto.branchId, branchIds: branches.map((branch) => branch.id), period, dataScope: dto.dataScope ?? 'currentBranch', ...totals };
   }
 
   // Read-only register: staff may see subscriptions only for members managed by

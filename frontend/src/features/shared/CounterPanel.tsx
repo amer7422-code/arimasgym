@@ -112,7 +112,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
   function reset() { const nextSettings = defaults(counters); setSettings(nextSettings); onSettingsChange?.(nextSettings); setPeriod('all'); setDataScope('currentBranch'); setPeriodFrom(''); setPeriodTo(''); }
 
   return (
-    <section className="space-y-3" aria-label={isArabic ? 'عدادات الصفحة' : 'Page counters'}>
+    <section className="space-y-3" aria-label={page === 'packages' ? (isArabic ? 'إحصاءات الباقات' : 'Package statistics') : (isArabic ? 'عدادات سجل الاشتراكات' : 'Subscription register counters')}>
       <p className="text-[11px] font-medium text-slate-400">
         {isArabic
           ? `النطاق: ${dataScope === 'accessibleBranches' ? 'كل الفروع المسموح بها' : 'الفرع المحدد'} · الفترة: ${period === 'all' ? 'كل الفترات' : period === 'today' ? 'اليوم' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`

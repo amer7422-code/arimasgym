@@ -155,3 +155,20 @@ The executable route-metadata test verifies that every registered controller han
 7. **Groups and explanations.** `src/common/permission-info.ts` puts every permission in one of eight groups with an Arabic label and explanation; `GET /roles/permissions` returns them in screen order. Its `Record<Permission, …>` type means a new permission cannot be added without a group and an explanation, and the route-policy test means a new route cannot be added without a documented permission, so every future function is customizable and explained by construction.
 
 | `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope + OWNER (branch prices belong to organization-wide plans; SEC-PLAN-01) |
+
+## HR-02C — Employee contracts and compensation
+
+All eight permissions below are ORG-level and OWNER-only by default. They may be explicitly granted through the existing organization-level RBAC settings; branch-level assignments cannot satisfy them. Compensation access is separate from general contract access.
+
+| Permission | OWNER default | Other system roles |
+|---|:---:|:---:|
+| `hr.contracts.read` | ✓ | — |
+| `hr.contracts.create` | ✓ | — |
+| `hr.contracts.update` | ✓ | — |
+| `hr.contracts.submit` | ✓ | — |
+| `hr.contracts.approve` | ✓ | — |
+| `hr.contracts.terminate` | ✓ | — |
+| `hr.compensation.read` | ✓ | — |
+| `hr.compensation.manage` | ✓ | — |
+
+The API omits compensation fields unless `hr.compensation.read` is held. Supplying or changing compensation requires `hr.compensation.manage`. Approving a version that contains compensation also requires compensation-read access.

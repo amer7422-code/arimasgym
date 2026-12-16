@@ -366,7 +366,7 @@ model EmploymentPlacement {
   @@map("employment_placements")
 }
 
-// A staff role at one branch// A staff role at one branch, or at every branch when branchId is null.
+// A staff role at one branch, or at every branch when branchId is null.
 model StaffAssignment {
   id        String    @id @default(uuid()) @db.Uuid
   userId    String    @map("user_id") @db.Uuid

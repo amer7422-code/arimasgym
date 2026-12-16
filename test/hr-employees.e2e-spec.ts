@@ -82,6 +82,17 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(409);
   });
 
+  it('requires closing the current employment period before creating a rehire period', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Active Period Guard', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+
+    await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, branchId: branchA, title: 'Senior Trainer', startsOn: '2026-02-01',
+    }).expect(409);
+    expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: created.body.id } })).toBe(1);
+  });
+
   it('does not allow a branch-scoped manager to close a period containing another branch placement', async () => {
     const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
       fullName: 'HR-02D Cross Branch History', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',

@@ -16,7 +16,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   const api = () => request(app.getHttpServer());
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
   const contractInput = (suffix: string, compensation = true) => ({
-    contractNumber: `HR-${suffix}`,
+    contractNumber: `HR-${suffix.toUpperCase()}`,
     contractType: 'EMPLOYMENT',
     employeeProfileId,
     employmentPeriodId,

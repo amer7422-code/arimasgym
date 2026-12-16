@@ -133,6 +133,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       return;
     }
     const version = ++requestVersion.current;
+    const statsVersion = ++statsRequestVersion.current;
     setLoading(true);
     setError(null);
     try {
@@ -157,7 +158,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
-      setStats(statsResult);
+      if (statsVersion === statsRequestVersion.current) setStats(statsResult);
       setPage(result.page);
     } catch (requestError) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
@@ -167,15 +168,23 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     }
   }, [branchId, isArabic]);
 
-  const loadStats = useCallback(async (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => {
+  const loadStats = useCallback(async (
+    options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string },
+    nextFilters: Filters = appliedFilters,
+  ) => {
     if (!branchId) return;
     const version = ++statsRequestVersion.current;
     const params = new URLSearchParams({ branchId, period: options.period, dataScope: options.dataScope });
     if (options.periodFrom) params.set('periodFrom', options.periodFrom);
     if (options.periodTo) params.set('periodTo', options.periodTo);
+    if (nextFilters.q.trim()) params.set('q', nextFilters.q.trim());
+    if (nextFilters.status) params.set('status', nextFilters.status);
+    for (const key of ['startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'] as const) {
+      if (nextFilters[key]) params.set(key, nextFilters[key]);
+    }
     const result = await apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null);
     if (version === statsRequestVersion.current && activeBranch.current === branchId) setStats(result);
-  }, [branchId]);
+  }, [branchId, appliedFilters]);
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -225,7 +234,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
             || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
             || (previous.periodTo ?? '') !== (options.periodTo ?? '');
           statsOptionsRef.current = options;
-          if (changed) void loadStats(options);
+          if (changed) void loadStats(options, appliedFilters);
         }}
         counters={[
           { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: stats ? formatNumber(stats.total, locale) : '—' },

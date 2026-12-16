@@ -1,7 +1,8 @@
 import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
-import { CounterCustomizationController, DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { InventoryController } from '../catalog/inventory.controller';

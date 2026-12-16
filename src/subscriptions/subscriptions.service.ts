@@ -10,6 +10,7 @@ import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
+import { checkEligibility, type EligibilitySettings } from '../enrollment/eligibility';
 import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
 import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
@@ -429,6 +430,48 @@ export class SubscriptionsService {
         if (latest) startDate = addDays(fromDbDate(latest.endDate), 1);
       }
       if (startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
+
+      // Direct sales and renewals enforce plan eligibility too. Registration-only requirements
+      // (identity and guardian) are deliberately excluded for existing members; their profile
+      // is not re-registered just because they buy another subscription.
+      const configured = await tx.subscriptionSettings.findUnique({ where: { id: 1 } });
+      const eligibilitySettings: EligibilitySettings = {
+        requireIdentity: configured?.requireIdentity ?? false,
+        requireGuardianForMinors: configured?.requireGuardianForMinors ?? false,
+        ptRequiresGymMembership: configured?.ptRequiresGymMembership ?? false,
+        ptMinAge: configured?.ptMinAge ?? 16,
+        ptPlanTypeIds: configured?.ptPlanTypeIds ?? [],
+      };
+      let hasGymMembership = false;
+      if (eligibilitySettings.ptRequiresGymMembership && plan.typeId && eligibilitySettings.ptPlanTypeIds.includes(plan.typeId)) {
+        const currentSubscriptions = await tx.subscription.findMany({
+          where: {
+            memberId: member.id,
+            status: 'ACTIVE',
+            startDate: { lte: toDbDate(startDate) },
+            endDate: { gte: toDbDate(startDate) },
+          },
+          select: { plan: { select: { typeId: true } } },
+        });
+        hasGymMembership = currentSubscriptions.some((current) =>
+          current.plan.typeId === null || !eligibilitySettings.ptPlanTypeIds.includes(current.plan.typeId),
+        );
+      }
+      const eligibilityIssues = checkEligibility(eligibilitySettings, {
+        gender: member.gender,
+        birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
+        hasIdentity: Boolean(member.identityNumber),
+        hasGuardian: Boolean(member.guardianName?.trim() && member.guardianPhone?.trim()),
+        hasGymMembership,
+      }, plan, startDate, { includeRegistrationRequirements: false });
+      const hardEligibilityIssues = eligibilityIssues.filter((issue) => !issue.overridable);
+      if (hardEligibilityIssues.length) {
+        throw new BadRequestException(hardEligibilityIssues.map((issue) => issue.message).join('; '));
+      }
+      if (eligibilityIssues.length && (!extra.overrideReason?.trim() || !hasPermission(staff, 'member.identity.override', dto.branchId))) {
+        throw new ForbiddenException(`${eligibilityIssues.map((issue) => issue.message).join('; ')}. An authorized override with a reason is required`);
+      }
+
       const endDate = addDays(startDate, plan.durationDays - 1);
       const overlap = await tx.subscription.findFirst({
         where: {

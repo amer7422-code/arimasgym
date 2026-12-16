@@ -101,7 +101,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
       <div className="flex items-center justify-between gap-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 flex-1">
           {visible.map(({ setting, counter }) => (
-            <article key={setting.key} className={`rounded-2xl border p-4 ${colors[setting.color] ?? colors.slate} ${setting.size === 'lg' ? 'min-h-32' : setting.size === 'sm' ? 'min-h-20' : 'min-h-24'}`}>
+            <article key={setting.key} className={`${shapes[setting.shape ?? 'rounded-2xl'] ?? shapes['rounded-2xl']} border p-4 ${colors[setting.color] ?? colors.slate} ${setting.size === 'lg' ? 'min-h-32' : setting.size === 'sm' ? 'min-h-20' : 'min-h-24'}`}>
               <p className="text-xs font-bold opacity-70">{setting.label || counter.label}</p>
               <p className="mt-2 text-2xl font-black tabular-nums">{counter.value}</p>
               {counter.help && <p className="mt-1 text-[11px] opacity-70">{counter.help}</p>}

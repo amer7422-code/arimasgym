@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { Prisma, type Prisma as PrismaTypes } from '@prisma/client';
+import type { Prisma as PrismaTypes } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import type { StaffContext } from '../auth/staff-scope';

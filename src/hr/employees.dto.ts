@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsUUID, Length, Matches } from 'class-validator';
+import { IsBoolean, IsOptional, IsString, IsUUID, Length, Matches, ValidateIf } from 'class-validator';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const clean = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
@@ -13,7 +13,7 @@ export class CreateEmployeeDto {
 }
 
 export class UpdateEmployeeDto {
-  @IsOptional() @Transform(clean) @Length(2, 120) fullName?: string;
+  @ValidateIf((_object, value) => value !== undefined) @IsString() @Transform(clean) @Length(2, 120) fullName?: string;
 }
 
 export class CreateEmploymentPeriodDto {

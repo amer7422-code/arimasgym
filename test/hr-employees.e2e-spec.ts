@@ -15,6 +15,13 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
   const api = () => request(app.getHttpServer());
   const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+  async function expectAuditOutbox(action: string, entity: string, entityId: string, eventType: string, aggregateType = entity, aggregateId = entityId) {
+    const auditRows = await prisma.auditLog.findMany({ where: { action, entity, entityId } });
+    const outboxRows = await prisma.outboxEvent.findMany({ where: { eventType, aggregateType, aggregateId } });
+    expect(auditRows).toHaveLength(1);
+    expect(outboxRows).toHaveLength(1);
+  }
+
   beforeAll(async () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
@@ -53,6 +60,21 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     expect(outboxRows[0].eventType).toBe('hr.employee.created');
     expect(JSON.stringify(auditRows)).not.toContain('HR-02D Employee');
     expect(JSON.stringify(outboxRows)).not.toContain('HR-02D Employee');
+    expect(JSON.stringify(auditRows)).not.toContain('fullName');
+    expect(JSON.stringify(outboxRows)).not.toContain('fullName');
+  });
+
+  it('rejects null and blank employee names, and audits valid profile updates', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Update Target', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+
+    await api().patch(`/hr/employees/${created.body.id}`).set(auth(ownerToken)).send({ fullName: null }).expect(400);
+    await api().patch(`/hr/employees/${created.body.id}`).set(auth(ownerToken)).send({ fullName: '   ' }).expect(400);
+
+    const updated = await api().patch(`/hr/employees/${created.body.id}`).set(auth(ownerToken)).send({ fullName: 'HR-02D Updated Name' }).expect(200);
+    expect(updated.body.fullName).toBe('HR-02D Updated Name');
+    await expectAuditOutbox('HR_EMPLOYEE_UPDATED', 'employee_profile', created.body.id, 'hr.employee.updated');
   });
 
   it('limits employee list and detail to placements in the caller branch scope', async () => {
@@ -87,15 +109,19 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
     ]);
     expect(placementClosures.map(result => result.status).sort()).toEqual([200, 409]);
+    await expectAuditOutbox('HR_EMPLOYMENT_PLACEMENT_CLOSED', 'employment_placement', placement.id, 'hr.employment.placement.closed');
 
     const periodClosures = await Promise.all([
       api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
       api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
     ]);
     expect(periodClosures.map(result => result.status).sort()).toEqual([200, 409]);
+    await expectAuditOutbox('HR_EMPLOYMENT_PERIOD_CLOSED', 'employment_period', period.id, 'hr.employment.period.closed');
     await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
       employeeProfileId: created.body.id, branchId: branchA, title: 'Senior Trainer', startsOn: '2026-02-01',
     }).expect(201);
+    const rehirePeriod = await prisma.employmentPeriod.findFirstOrThrow({ where: { employeeProfileId: created.body.id, startsOn: new Date('2026-02-01T00:00:00.000Z') } });
+    await expectAuditOutbox('HR_EMPLOYMENT_PERIOD_CREATED', 'employment_period', rehirePeriod.id, 'hr.employment.period.created');
     expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: created.body.id } })).toBe(2);
     await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(409);
   });
@@ -136,6 +162,7 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
       title: 'Support', startsOn: '2026-01-01', isPrimary: false,
     }).expect(201);
+    await expectAuditOutbox('HR_EMPLOYMENT_PLACEMENT_CREATED', 'employment_placement', placement.id, 'hr.employment.placement.created');
     await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(branchManagerToken)).send({ endsOn: '2026-06-30' }).expect(403);
   });
 

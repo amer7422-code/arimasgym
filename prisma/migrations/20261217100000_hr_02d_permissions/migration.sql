@@ -3,5 +3,4 @@
 INSERT INTO "permission_catalog" ("code", "level", "kiosk_allowed") VALUES
   ('hr.employee.read', 'BRANCH', false),
   ('hr.employee.manage', 'BRANCH', false),
-  ('hr.employment.manage', 'BRANCH', false),
-  ('hr.employment.approve', 'BRANCH', false);
+  ('hr.employment.manage', 'BRANCH', false);

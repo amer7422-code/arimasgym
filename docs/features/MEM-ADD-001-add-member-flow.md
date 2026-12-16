@@ -102,3 +102,9 @@ member; draft data (expires after 30 days).
 | Expired drafts stayed until someone saved a new one | An hourly sweep in the web service deletes them |
 | Drafts were visible to every staff member of the branch | A draft is listed, opened, changed and deleted only by the staff member who saved it |
 | A registration retried after a reload answered "member exists" | The wizard keeps its pending save the same way and offers to restore it; saving again returns the member already created |
+
+## 7. Second review fixes (Dec 16)
+
+- **Guardian and emergency contact** need the new permission `member.contact.read` (branch scope; Owner, Branch manager and Reception by default; trainers and accountants do not have it). Without it the member profile returns these four fields as `null` with `contactsHidden: true`, the profile hides the emergency contact, and an edit by such a user leaves the stored contacts as they are.
+- **A save or sale with no answer** is kept in the browser per staff member (`<user id>.enroll.<branch>` and `<user id>.sale.<member>`). Logout, an ended session and a different person signing in on the same browser remove every kept request. For the add-member wizard only a hash of the request is kept, plus the form without the ID number, guardian, emergency contact and notes; staff type those again exactly before retrying. A sale keeps its plan, start date and price, which hold no personal data.
+- Tests: `pendingRequest.test.ts` (another staff member cannot load a kept request, no ID or phone is stored, logout and a new person clear it), `enrollmentForm.test.ts` (private details removed), e2e in `enrollments.e2e-spec.ts` (a trainer gets no contacts).

@@ -248,7 +248,10 @@ describe('add member and subscription (e2e)', () => {
     const res = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ guardianName: 'الأم', guardianPhone: '+249950088888' }) }, idem()).expect(201);
     const id = res.body.member.id;
     const detail = await as(tok.rec).get(`/members/${id}`).expect(200);
-    expect(detail.body).toMatchObject({ guardianName: 'الأم', guardianPhone: '+249950088888', identityType: null, identityNumber: null, identityOnFile: false });
+    expect(detail.body).toMatchObject({ guardianName: 'الأم', guardianPhone: '+249950088888', identityType: null, identityNumber: null, identityOnFile: false, contactsHidden: false });
+    // A trainer reads the profile but not the guardian or emergency contact (no member.contact.read).
+    const asTrainer = await as(tok.trainerUser).get(`/members/${id}`).expect(200);
+    expect(asTrainer.body).toMatchObject({ guardianName: null, guardianPhone: null, guardianRelation: null, emergencyContactName: null, emergencyContactPhone: null, contactsHidden: true });
     const edited = await as(tok.rec).patch(`/members/${id}`, { identityType: 'PASSPORT', identityNumber: 'a1 234 567', guardianName: '' }).expect(200);
     // Reception can enter the number but not read it back; the owner (member.identity.read) can.
     expect(edited.body).toMatchObject({ identityType: 'PASSPORT', identityNumber: null, identityOnFile: true, guardianName: null });

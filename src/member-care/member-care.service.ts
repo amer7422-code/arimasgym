@@ -92,7 +92,7 @@ export class MemberCareService {
       ...(query.mine ? { assignedToId: staff.userId } : {}),
       ...(view === 'closed' ? { status: { in: ['DONE', 'CANCELLED'] } } : { status: 'OPEN' }),
       ...(view === 'overdue' ? { dueAt: { lt: startOfToday } } : {}),
-      ...(view === 'today' ? { dueAt: { lt: startOfTomorrow } } : {}),
+      ...(view === 'today' ? { dueAt: { gte: startOfToday, lt: startOfTomorrow } } : {}),
       ...(view === 'upcoming' ? { dueAt: { gte: startOfTomorrow } } : {}),
     };
     const page = query.page ?? 1;

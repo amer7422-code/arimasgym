@@ -61,6 +61,13 @@ describe('member follow-ups and health profile (e2e)', () => {
     const everyone = await as(tok.rec).get(`/member-follow-ups?branchId=${ids.b1}&mine=false`).expect(200);
     expect(everyone.body.total).toBe(2);
 
+    // "Today" holds only what is due today in the branch time zone; yesterday's stays under "overdue".
+    const dueToday = await as(tok.rec).post(`/members/${ids.member}/follow-ups`, { dueAt: new Date().toISOString(), channel: 'CALL' }).expect(201);
+    const today = await as(tok.rec).get(`/member-follow-ups?branchId=${ids.b1}&view=today`).expect(200);
+    expect(today.body.items.map((f: { id: string }) => f.id)).toEqual([dueToday.body.id]);
+    const overdueAgain = await as(tok.rec).get(`/member-follow-ups?branchId=${ids.b1}&view=overdue`).expect(200);
+    expect(overdueAgain.body.items.map((f: { id: string }) => f.id)).toEqual([created.body.id]);
+
     const done = await as(tok.rec).patch(`/member-follow-ups/${created.body.id}`, { status: 'DONE', outcome: 'سيحضر غدًا' }).expect(200);
     expect(done.body).toMatchObject({ status: 'DONE', outcome: 'سيحضر غدًا', doneBy: { id: ids.rec } });
     expect(done.body.doneAt).toEqual(expect.any(String));
@@ -70,7 +77,7 @@ describe('member follow-ups and health profile (e2e)', () => {
     expect(reopened.body).toMatchObject({ status: 'OPEN', doneAt: null, doneBy: null });
 
     const forMember = await as(tok.rec).get(`/members/${ids.member}/follow-ups`).expect(200);
-    expect(forMember.body).toHaveLength(2);
+    expect(forMember.body).toHaveLength(3);
     const audit = await prisma.auditLog.findMany({ where: { entity: 'member_follow_up' }, select: { action: true } });
     expect(audit.map((a) => a.action)).toEqual(expect.arrayContaining(['MEMBER_FOLLOW_UP_CREATED', 'MEMBER_FOLLOW_UP_DONE', 'MEMBER_FOLLOW_UP_UPDATED']));
   });

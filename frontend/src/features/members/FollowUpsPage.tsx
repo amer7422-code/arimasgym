@@ -19,7 +19,7 @@ export default function FollowUpsPage({ isArabic }: { isArabic: boolean }) {
     eyebrow: isArabic ? 'إدارة النادي' : 'CLUB MANAGEMENT',
     title: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups',
     description: isArabic ? 'مواعيد التواصل مع الأعضاء في هذا الفرع. أنجز المتابعة أو ألغها واكتب النتيجة.' : 'Planned contacts with members at this branch. Mark them done or cancelled and note the outcome.',
-    views: { overdue: isArabic ? 'متأخرة' : 'Overdue', today: isArabic ? 'اليوم والمتأخرة' : 'Due today', upcoming: isArabic ? 'القادمة' : 'Upcoming', closed: isArabic ? 'المغلقة' : 'Closed' },
+    views: { overdue: isArabic ? 'متأخرة' : 'Overdue', today: isArabic ? 'اليوم' : 'Due today', upcoming: isArabic ? 'القادمة' : 'Upcoming', closed: isArabic ? 'المغلقة' : 'Closed' },
     mine: isArabic ? 'متابعاتي فقط' : 'Mine only',
     empty: isArabic ? 'لا توجد متابعات هنا.' : 'Nothing here.',
     chooseBranch: isArabic ? 'اختر الفرع أولاً.' : 'Choose a branch first.',

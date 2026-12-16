@@ -23986,6 +23986,7 @@
           "identityType",
           "identityNumber",
           "identityOnFile",
+          "contactsHidden",
           "guardianName",
           "guardianPhone",
           "guardianRelation"
@@ -24123,6 +24124,10 @@
           "identityOnFile": {
             "type": "boolean",
             "description": "An identity document is stored; the number shows only with member.identity.read"
+          },
+          "contactsHidden": {
+            "type": "boolean",
+            "description": "Guardian and emergency contact are null because the caller lacks member.contact.read"
           }
         }
       },

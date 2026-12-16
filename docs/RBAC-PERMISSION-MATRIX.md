@@ -35,6 +35,7 @@
 | `discount.apply` (MEM-ADD-001: within the plan's `max_discount_percent` when one is set) | ✓ | ✓ | — | — | — | — |
 | `discount.unlimited` (MEM-ADD-001: a discount past the plan's cap; recorded in the sale's audit row) | ✓ | — | — | — | — | — |
 | `member.identity.override` (MEM-ADD-001: save past an identity, birth-date or personal-training rule with a written reason; the plan's own age and gender rules and the guardian rule are never overridden) | ✓ | — | — | — | — | — |
+| `member.contact.read` (MEM-ADD-001: guardian and emergency contact on the member profile; hidden and not editable without it) | ✓ | ✓ | ✓ | — | — | — |
 | `member.identity.read` (MEM-ADD-001: see the identity document number on the member profile; others see only that one is on file) | ✓ | — | — | — | — | — |
 | `subscription.settings.manage` (MEM-ADD-001: organization-wide subscription settings; organization-level) | ✓ | — | — | — | — | — |
 | `member.followup.manage` (MEM-ADD-002: plan, complete and list member follow-ups in the branch) | ✓ | ✓ | ✓ | — | — | — |

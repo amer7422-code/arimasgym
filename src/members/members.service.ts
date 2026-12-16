@@ -144,6 +144,7 @@ export class MembersService {
     const today = todayIn(member.homeBranch.timezone);
     const canReadFinancials = hasPermission(staff, 'member.finance.read', member.homeBranchId);
     const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
+    const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId);
     const balance = canReadFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : null;
     return {
       id: member.id,
@@ -152,14 +153,15 @@ export class MembersService {
       phone: member.phone,
       gender: member.gender,
       birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
-      emergencyContactName: member.emergencyContactName,
-      emergencyContactPhone: member.emergencyContactPhone,
+      emergencyContactName: canReadContacts ? member.emergencyContactName : null,
+      emergencyContactPhone: canReadContacts ? member.emergencyContactPhone : null,
       identityType: member.identityType,
       identityNumber: canReadIdentity ? member.identityNumber : null,
       identityOnFile: member.identityNumber !== null,
-      guardianName: member.guardianName,
-      guardianPhone: member.guardianPhone,
-      guardianRelation: member.guardianRelation,
+      guardianName: canReadContacts ? member.guardianName : null,
+      guardianPhone: canReadContacts ? member.guardianPhone : null,
+      guardianRelation: canReadContacts ? member.guardianRelation : null,
+      contactsHidden: !canReadContacts,
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,

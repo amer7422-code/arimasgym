@@ -3738,7 +3738,7 @@
         "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
         "description": "Direct sales and renewals enforce plan-specific gender, age and personal-training eligibility. Registration-only identity and guardian requirements are not reapplied to existing members; missing data is required only when a selected plan's eligibility rules need it.",
         "x-renewal-policy": "POST /subscriptions is the only sale/renewal operation; omitted startDate schedules the next day after the latest non-cancelled current/future subscription end.",
-        "x-overlap-policy": "Reject inclusive date-range overlap with any non-cancelled subscription for the same member.",
+        "x-overlap-policy": "Reject inclusive date-range overlap with non-cancelled subscriptions, except an active qualifying gym subscription may overlap a personal-training add-on when ptRequiresGymMembership is enabled; PT-to-PT and all other overlaps remain rejected.",
         "x-concurrency-control": "Member row is locked inside the sale transaction before checking existing periods and creating the subscription.",
         "x-frozen-subscription-policy": "A new sale is blocked while any subscription remains in FROZEN status, even if its stored end date has passed; unfreeze or cancel first."
       }

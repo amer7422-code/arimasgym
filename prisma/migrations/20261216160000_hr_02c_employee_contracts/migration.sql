@@ -253,8 +253,18 @@ BEGIN
   ) THEN
     RAISE EXCEPTION 'contract current_version must reference an existing version' USING ERRCODE = 'check_violation';
   END IF;
-  IF OLD."status" = 'TERMINATED' AND NEW."status" IS DISTINCT FROM OLD."status" THEN
-    RAISE EXCEPTION 'a terminated contract cannot be reopened' USING ERRCODE = 'check_violation';
+  IF OLD."status" = 'TERMINATED' THEN
+    IF NEW."status" IS DISTINCT FROM OLD."status" THEN
+      RAISE EXCEPTION 'a terminated contract cannot be reopened' USING ERRCODE = 'check_violation';
+    END IF;
+    IF NEW."terminated_at" IS DISTINCT FROM OLD."terminated_at"
+       OR NEW."terminated_by_id" IS DISTINCT FROM OLD."terminated_by_id"
+       OR NEW."termination_reason" IS DISTINCT FROM OLD."termination_reason" THEN
+      RAISE EXCEPTION 'termination metadata is immutable after contract termination' USING ERRCODE = 'check_violation';
+    END IF;
+  ELSIF NEW."status" <> 'TERMINATED'
+     AND (NEW."terminated_at" IS NOT NULL OR NEW."terminated_by_id" IS NOT NULL OR NEW."termination_reason" IS NOT NULL) THEN
+    RAISE EXCEPTION 'termination metadata may only be set when terminating a contract' USING ERRCODE = 'check_violation';
   END IF;
   IF OLD."status" = 'ACTIVE' AND NEW."status" NOT IN ('ACTIVE', 'TERMINATED') THEN
     RAISE EXCEPTION 'invalid employee contract lifecycle transition' USING ERRCODE = 'check_violation';

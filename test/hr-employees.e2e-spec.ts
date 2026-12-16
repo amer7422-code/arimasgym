@@ -208,6 +208,11 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
       title: 'Historical Addition', startsOn: '2026-01-10', endsOn: '2026-01-20', isPrimary: false,
     }).expect(409);
+    await expect(prisma.employmentPlacement.create({ data: {
+      employmentPeriodId: period.id, employeeProfileId: created.body.id, branchId: branchB,
+      title: 'Direct DB Historical Addition', startsOn: new Date('2026-01-10T00:00:00.000Z'),
+      endsOn: new Date('2026-01-20T00:00:00.000Z'), isPrimary: false,
+    } })).rejects.toThrow();
     expect(await prisma.employmentPlacement.count({ where: { employmentPeriodId: period.id } })).toBe(1);
   });
 

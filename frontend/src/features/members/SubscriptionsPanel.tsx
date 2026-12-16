@@ -2,7 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, type PendingRequest } from '../../shared/pendingRequest';
+import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
+import { useAuth } from '../../auth/AuthProvider';
 
 type SubscriptionSummary = {
   id: string;
@@ -69,11 +70,13 @@ export default function SubscriptionsPanel(props: Props) {
   const [plansError, setPlansError] = useState<string | null>(null);
   // A sale whose answer never arrived is kept in the browser (survives a reload) and restored here, so the
   // retry sends the same Idempotency-Key and the server returns the first sale instead of selling a renewal.
-  const pendingScope = `sale.${memberId}`;
+  // It is kept per staff member and removed at logout.
+  const { user } = useAuth();
+  const pendingScope = staffScope(user?.id, `sale.${memberId}`);
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
-  const [planId, setPlanId] = useState(() => pendingSale?.body.planId ?? '');
-  const [startDate, setStartDate] = useState(() => pendingSale?.body.startDate ?? '');
-  const [salePrice, setSalePrice] = useState(() => pendingSale?.body.price ?? '');
+  const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
+  const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
+  const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -145,7 +148,7 @@ export default function SubscriptionsPanel(props: Props) {
     if (!branchId || !planId) return null;
     return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
   }
-  const pendingDiffers = pendingSale !== null && JSON.stringify(currentSaleBody()) !== pendingSale.signature;
+  const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
 
   function discardPending() {
     clearPending(pendingScope);
@@ -159,7 +162,7 @@ export default function SubscriptionsPanel(props: Props) {
     setBusy(true);
     setError(null);
     setNotice(null);
-    const key = pendingKeyFor(pendingScope, saleBody);
+    const key = pendingKeyFor(pendingScope, saleBody, { keepBody: true });
     let saleCommitted = false;
     try {
       await apiRequest('/subscriptions', {

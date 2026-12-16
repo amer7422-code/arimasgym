@@ -125,6 +125,22 @@ export function stepOneProblems(member: MemberStep, rules: { requireGuardianForM
 }
 
 // The body sent to POST /enrollments. Empty fields are left out so the server's optional rules apply.
+// What is kept in the browser for a save that got no answer: the form without identity, guardian, emergency
+// contact or notes, which staff type again. The save itself is matched by a hash of the full body.
+export const PRIVATE_MEMBER_FIELDS = [
+  'identityNumber', 'guardianName', 'guardianPhone', 'guardianRelation', 'emergencyContactName', 'emergencyContactPhone', 'notes',
+] as const;
+
+export function withoutPrivateDetails(form: EnrollmentForm): EnrollmentForm {
+  const member = { ...form.member };
+  for (const field of PRIVATE_MEMBER_FIELDS) member[field] = '';
+  return { ...form, member };
+}
+
+export function hadPrivateDetails(form: EnrollmentForm): boolean {
+  return PRIVATE_MEMBER_FIELDS.some((field) => form.member[field].trim() !== '');
+}
+
 export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: string | null): Record<string, unknown> {
   const m = form.member;
   const member: Record<string, unknown> = { fullName: m.fullName.trim(), phone: m.phone.trim() };

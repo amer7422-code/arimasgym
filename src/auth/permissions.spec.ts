@@ -221,7 +221,7 @@ function routesFor(controller: ControllerClass) {
 const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly string[]> = {
   OWNER: [...PERMISSIONS],
   BRANCH_MANAGER: [
-    'staff.manage', 'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell',
+    'staff.manage', 'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
@@ -229,7 +229,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read',
   ],
   RECEPTIONIST: [
-    'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
+    'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read', 'pos.sell', 'order.read',
   ],
   ACCOUNTANT: [

@@ -469,7 +469,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
                 remainingSessions: stat.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stat.remainingSessions),
                 seatsLeft: !stat.seatsLeftAvailable ? '—' : stat.seatsLeft === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stat.seatsLeft),
               };
-              const metrics = counterSettings.filter((item) => item.visible && Object.hasOwn(labels, item.key)).sort((a, b) => a.sortOrder - b.sortOrder);
+              const metrics = counterSettings.filter((item) => item.visible && Object.prototype.hasOwnProperty.call(labels, item.key)).sort((a, b) => a.sortOrder - b.sortOrder);
               return <div className="flex flex-wrap gap-1.5">{metrics.map((item) => <span key={item.key} className={`px-2 py-1 text-[11px] font-semibold ${metricColors[item.color] ?? metricColors.slate} ${metricShapes[item.shape ?? 'rounded-2xl'] ?? metricShapes['rounded-2xl']} ${item.size === 'lg' ? 'text-sm' : item.size === 'sm' ? 'text-[10px]' : ''}`}>{item.label || labels[item.key]}: {values[item.key]}</span>)}</div>;
             })()}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">

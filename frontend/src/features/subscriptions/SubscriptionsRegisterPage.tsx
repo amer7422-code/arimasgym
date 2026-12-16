@@ -76,6 +76,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const statsRequestVersion = useRef(0);
   const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [filters, setFilters] = useState<Filters>(emptyFilters);
@@ -166,9 +167,20 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     }
   }, [branchId, isArabic]);
 
+  const loadStats = useCallback(async (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => {
+    if (!branchId) return;
+    const version = ++statsRequestVersion.current;
+    const params = new URLSearchParams({ branchId, period: options.period, dataScope: options.dataScope });
+    if (options.periodFrom) params.set('periodFrom', options.periodFrom);
+    if (options.periodTo) params.set('periodTo', options.periodTo);
+    const result = await apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null);
+    if (version === statsRequestVersion.current && activeBranch.current === branchId) setStats(result);
+  }, [branchId]);
+
   useEffect(() => {
     activeBranch.current = branchId;
     requestVersion.current += 1;
+    statsRequestVersion.current += 1;
     setFilters(emptyFilters);
     setAppliedFilters(emptyFilters);
     setPage(1);
@@ -213,7 +225,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
             || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
             || (previous.periodTo ?? '') !== (options.periodTo ?? '');
           statsOptionsRef.current = options;
-          if (changed) void load(page, appliedFilters);
+          if (changed) void loadStats(options);
         }}
         counters={[
           { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: stats ? formatNumber(stats.total, locale) : '—' },

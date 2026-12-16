@@ -252,6 +252,9 @@ export class EmployeeContractsService {
   async approve(actor: StaffContext, contractId: string, versionId: string) {
     this.require(actor, 'hr.contracts.approve');
     return this.transition(contractId, versionId, EmployeeContractVersionStatus.UNDER_REVIEW, async (tx, version) => {
+      if (version.submittedById === actor.userId) {
+        throw new ForbiddenException('The submitter cannot approve their own contract version');
+      }
       const hasCompensation = version.compensationAmount !== null;
       if (hasCompensation && !actor.permissions.has('hr.compensation.read' as never)) {
         throw new ForbiddenException('Approving a version containing compensation requires hr.compensation.read');

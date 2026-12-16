@@ -276,12 +276,15 @@ export class SubscriptionsService {
     if (!selectedBranch) throw new NotFoundException('Branch not found');
 
     const period = options.period ?? 'all';
+    const dataScope = options.dataScope ?? 'currentBranch';
+    if (!['all', 'today', '7d', '30d', '90d', 'custom'].includes(period)) throw new BadRequestException('Invalid statistics period');
+    if (!['currentBranch', 'accessibleBranches'].includes(dataScope)) throw new BadRequestException('Invalid statistics data scope');
     if (period === 'custom' && (!options.periodFrom || !options.periodTo)) throw new BadRequestException('Custom period needs periodFrom and periodTo');
     if (options.periodFrom && !isDateString(options.periodFrom)) throw new BadRequestException('periodFrom must be a valid YYYY-MM-DD date');
     if (options.periodTo && !isDateString(options.periodTo)) throw new BadRequestException('periodTo must be a valid YYYY-MM-DD date');
     if (period === 'custom' && options.periodFrom! > options.periodTo!) throw new BadRequestException('periodFrom must not be after periodTo');
 
-    const branches = options.dataScope === 'accessibleBranches'
+    const branches = dataScope === 'accessibleBranches'
       ? await this.prisma.branch.findMany({
           where: staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } },
           select: { id: true, timezone: true },
@@ -351,7 +354,7 @@ export class SubscriptionsService {
       branchId,
       branchIds,
       period,
-      dataScope: options.dataScope ?? 'currentBranch',
+      dataScope,
       totalPlans: plans.length,
       activePlanCount: plans.filter((plan) => plan.isActive && !plan.archivedAt).length,
       inactivePlanCount: plans.filter((plan) => !plan.isActive && !plan.archivedAt).length,

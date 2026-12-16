@@ -68,7 +68,7 @@ describe('subscription register counters', () => {
       .map(([args]) => (args as { where: { AND: [{ createdAt?: { gte: Date; lt: Date } }] } }).where.AND[0].createdAt)
       .filter((range): range is { gte: Date; lt: Date } => Boolean(range));
     expect(createdAtWindows).toHaveLength(12);
-    expect(createdAtWindows[0].gte.getTime()).not.toBe(createdAtWindows[6].gte.getTime());
+    expect(createdAtWindows[0]?.gte.getTime()).not.toBe(createdAtWindows[6]?.gte.getTime());
   });
 
   it('rejects an incomplete custom date range before querying subscription data', async () => {

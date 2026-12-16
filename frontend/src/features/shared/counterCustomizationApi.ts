@@ -10,7 +10,7 @@ export type CounterCardSetting = {
   sortOrder: number;
   period?: string;
 };
-export type CounterSettings = { cards: CounterCardSetting[] };
+export type CounterSettings = { cards: CounterCardSetting[]; period: string; dataScope: string; periodFrom?: string; periodTo?: string };
 export type CounterCustomizationResponse = {
   page: CounterPage;
   settings: CounterSettings;

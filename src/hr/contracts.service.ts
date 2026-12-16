@@ -36,13 +36,13 @@ function assertCompensationGroup(input: VersionInput, existing?: {
 function assertSnapshotSize(value: unknown, field: string): void {
   if (value === undefined || value === null) return;
   const encoded = JSON.stringify(value);
-  if (encoded.length > 16_384) throw new BadRequestException(`${field} exceeds the 16 KB limit`);
+  if (Buffer.byteLength(encoded, 'utf8') > 16_384) throw new BadRequestException(`${field} exceeds the 16 KB limit`);
   if (typeof value !== 'object') throw new BadRequestException(`${field} must be a JSON object or array`);
   const inspect = (item: unknown): void => {
     if (Array.isArray(item)) { item.forEach(inspect); return; }
     if (!item || typeof item !== 'object') return;
     for (const [key, nested] of Object.entries(item)) {
-      if (/(password|passphrase|secret|credential|access.?token|refresh.?token)/i.test(key)) {
+      if (/(password|passphrase|otp|secret|credential|access.?token|refresh.?token|token.?hash|authorization|salary|wage|compensation|pay(?:rate|grade|amount|band|frequency)?|bank.?account|account.?number)/i.test(key)) {
         throw new BadRequestException(`${field} cannot contain secret or credential fields`);
       }
       inspect(nested);

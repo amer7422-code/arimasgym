@@ -91,8 +91,15 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
     expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
     expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');
+    expect(detail.body.versions[0]).not.toHaveProperty('benefitsSnapshot');
+    expect(detail.body.versions[0]).not.toHaveProperty('termsSnapshot');
+    const ownerDetail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(ownerToken)).expect(200);
+    expect(ownerDetail.body.versions[0].benefitsSnapshot).toEqual({ transport: true });
+    expect(ownerDetail.body.versions[0].termsSnapshot).toEqual({ probationDays: 90 });
     const history = await api().get(`/hr/contracts/${created.body.id}/history`).set(auth(readOnlyHrToken)).expect(200);
     expect(history.body[0]).not.toHaveProperty('compensationAmount');
+    expect(history.body[0]).not.toHaveProperty('benefitsSnapshot');
+    expect(history.body[0]).not.toHaveProperty('termsSnapshot');
     const draftId = detail.body.versions[0].id as string;
     const submitted = await api().post(`/hr/contracts/${created.body.id}/versions/${draftId}/submit`).set(auth(readOnlyHrToken)).expect(201);
     expect(submitted.body).not.toHaveProperty('compensationAmount');

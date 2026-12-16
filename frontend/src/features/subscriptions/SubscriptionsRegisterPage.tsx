@@ -76,6 +76,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
@@ -144,6 +145,11 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       for (const key of ['startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'] as const) {
         if (nextFilters[key]) params.set(key, nextFilters[key]);
       }
+      const statsOptions = statsOptionsRef.current;
+      params.set('period', statsOptions.period);
+      params.set('dataScope', statsOptions.dataScope);
+      if (statsOptions.periodFrom) params.set('periodFrom', statsOptions.periodFrom);
+      if (statsOptions.periodTo) params.set('periodTo', statsOptions.periodTo);
       const [result, statsResult] = await Promise.all([
         apiRequest<RegisterResponse>(`/subscriptions?${params.toString()}`),
         apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null),
@@ -200,6 +206,10 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       <CounterPanel
         page="subscriptions"
         isArabic={isArabic}
+        onOptionsChange={(options) => {
+          statsOptionsRef.current = options;
+          void load(page, appliedFilters);
+        }}
         counters={[
           { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: formatNumber(stats?.total ?? 0, locale) },
           { key: 'active', label: isArabic ? 'النشطة' : 'Active', value: formatNumber(stats?.active ?? 0, locale) },

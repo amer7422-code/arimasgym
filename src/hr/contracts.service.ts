@@ -202,6 +202,7 @@ export class EmployeeContractsService {
       const data = versionData(dto, existing);
       const contract = await tx.employeeContract.findUnique({ where: { id: contractId } });
       if (!contract) throw new NotFoundException('Contract not found');
+      if (contract.status === EmployeeContractStatus.TERMINATED) throw new ConflictException('A terminated contract cannot be edited');
       const period = await tx.employmentPeriod.findUnique({ where: { id: contract.employmentPeriodId }, select: { startsOn: true, endsOn: true } });
       if (!period) throw new NotFoundException('Employment period not found');
       this.assertWithinPeriod(data.startsOn, data.endsOn, period.startsOn, period.endsOn);
@@ -282,6 +283,9 @@ export class EmployeeContractsService {
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
+      const contract = await tx.employeeContract.findUnique({ where: { id: contractId }, select: { status: true } });
+      if (!contract) throw new NotFoundException('Contract not found');
+      if (contract.status === EmployeeContractStatus.TERMINATED) throw new ConflictException('A terminated contract cannot transition versions');
       const version = await tx.employeeContractVersion.findFirst({ where: { id: versionId, contractId } });
       if (!version) throw new NotFoundException('Contract version not found');
       if (version.status !== expected) throw new ConflictException('Invalid contract version lifecycle transition');

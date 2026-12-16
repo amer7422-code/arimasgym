@@ -11,6 +11,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import { checkEligibility, type EligibilitySettings } from './eligibility';
+import { normalizeIdentityNumber } from './identity';
+export { normalizeIdentityNumber } from './identity';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 
@@ -40,12 +42,6 @@ function duplicateMessage(error: unknown): string {
   const known = error as Prisma.PrismaClientKnownRequestError;
   const text = `${JSON.stringify(known.meta ?? {})} ${known.message ?? ''}`;
   return text.includes('identity') ? 'A member with this identity document already exists' : 'A member with this phone already exists';
-}
-
-// Identity numbers are compared without spaces or dashes and in upper case, so the same card cannot be
-// registered twice by typing it differently.
-export function normalizeIdentityNumber(raw: string): string {
-  return raw.replace(/[\s-]/g, '').toUpperCase();
 }
 
 function identityPair(type?: string | null, number?: string | null): { identityType?: IdentityDocumentType; identityNumber?: string } {

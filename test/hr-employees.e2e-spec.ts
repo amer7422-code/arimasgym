@@ -91,6 +91,22 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       employeeProfileId: created.body.id, branchId: branchA, title: 'Senior Trainer', startsOn: '2026-02-01',
     }).expect(409);
     expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: created.body.id } })).toBe(1);
+
+    const initialPeriod = created.body.employmentPeriods[0];
+    const initialPlacement = initialPeriod.placements[0];
+    await api().patch(`/hr/placements/${initialPlacement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().patch(`/hr/employment-periods/${initialPeriod.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+
+    const attempts = await Promise.all([
+      api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+        employeeProfileId: created.body.id, branchId: branchA, title: 'Rehire A', startsOn: '2026-02-01',
+      }),
+      api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+        employeeProfileId: created.body.id, branchId: branchA, title: 'Rehire B', startsOn: '2026-02-01',
+      }),
+    ]);
+    expect(attempts.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: created.body.id } })).toBe(2);
   });
 
   it('does not allow a branch-scoped manager to close a period containing another branch placement', async () => {

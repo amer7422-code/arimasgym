@@ -294,8 +294,32 @@ describe('add member and subscription (e2e)', () => {
     }, idem()).expect(403);
 
     await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: null } });
+
+    // PT is an add-on: it may overlap only the qualifying active gym membership.
+    const ptMember = await as(tok.rec).post('/members', {
+      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1,
+    }).expect(201);
+    const noGymMember = await as(tok.rec).post('/members', {
+      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1,
+    }).expect(201);
     await as(tok.owner).put('/subscription-settings', {
-      requireIdentity: false, requireGuardianForMinors: false,
+      requireIdentity: true, requireGuardianForMinors: true,
+      ptRequiresGymMembership: true, ptPlanTypeIds: [ids.ptType], ptMinAge: 16,
+    }).expect(200);
+    const branch = await prisma.branch.findUniqueOrThrow({ where: { id: ids.b1 }, select: { timezone: true } });
+    const today = (await import('../src/common/dates')).todayIn(branch.timezone);
+    await as(tok.owner).post('/subscriptions', {
+      memberId: ptMember.body.id, planId: ids.gym, branchId: ids.b1, startDate: today,
+    }, idem()).expect(201);
+    await as(tok.owner).post('/subscriptions', {
+      memberId: ptMember.body.id, planId: ids.pt, branchId: ids.b1, startDate: today,
+    }, idem()).expect(201);
+    await as(tok.owner).post('/subscriptions', {
+      memberId: noGymMember.body.id, planId: ids.pt, branchId: ids.b1, startDate: today,
+    }, idem()).expect(403);
+
+    await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: false, requireGuardianForMinors: false, ptRequiresGymMembership: false, ptPlanTypeIds: [],
     }).expect(200);
   });
 

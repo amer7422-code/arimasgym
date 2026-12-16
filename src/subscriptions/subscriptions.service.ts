@@ -348,7 +348,7 @@ export class SubscriptionsService {
         sold: Number(sold), active: Number(active), activeMembers: Number(activeMembers),
         remainingSessions: hasUnlimitedSessions ? null : Number(remainingSessions),
         seatsLeft: plan.maxSales === null || totalNonCancelled === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
-        seatsLeftAvailable: totalNonCancelled !== null,
+        seatsLeftAvailable: canSeeCapacity,
       };
     }));
     return {

@@ -299,10 +299,17 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.owner).post('/subscriptions', {
       memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
     }, idem()).expect(403);
-    await as(tok.owner).post('/subscriptions', {
+    const overriddenSale = await as(tok.owner).post('/subscriptions', {
       memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
       overrideReason: 'تعذر إثبات تاريخ الميلاد وقت البيع',
     }, idem()).expect(201);
+    const overrideAudit = await prisma.auditLog.findFirst({
+      where: { action: 'SUBSCRIPTION_SOLD', entityId: overriddenSale.body.id },
+    });
+    expect(overrideAudit?.data).toMatchObject({
+      overrideReason: 'تعذر إثبات تاريخ الميلاد وقت البيع',
+      overriddenEligibility: ['PLAN_BIRTH_DATE_REQUIRED'],
+    });
 
     await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: null } });
 

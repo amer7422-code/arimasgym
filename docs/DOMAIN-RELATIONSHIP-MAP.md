@@ -213,4 +213,5 @@ The `feat/hr-02b-employment-history` branch adds:
 - HR employee and employment changes write audit records and identifier-only outbox events in the same database transaction.
 - Contract approval is independent from submission: the submitting user cannot approve that version.
 - PostgreSQL exclusion constraints prevent overlapping employment periods and overlapping primary placements; row locks serialize primary-placement checks, and the database rejects placement writes against closed periods.
+- Closed employment periods are not a backdating workspace: historical corrections require a separate audited amendment design and cannot be made by inserting or editing placements.
 - Payroll, contract document storage, and an employment approval lifecycle are not introduced by this slice.

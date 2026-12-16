@@ -376,14 +376,14 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           { key: 'total', label: isArabic ? 'إجمالي الباقات' : 'Total packages', value: String(stats.total) },
           { key: 'active', label: isArabic ? 'الباقات النشطة' : 'Active packages', value: String(stats.active) },
           { key: 'inactive', label: isArabic ? 'الباقات غير النشطة' : 'Inactive packages', value: String(stats.inactive) },
-          { key: 'archived', label: t.archived, value: String(serverStats?.archivedCount ?? 0) },
-          { key: 'inApp', label: t.inApp, value: String(serverStats?.inAppCount ?? 0) },
+          { key: 'archived', label: t.archived, value: serverStats ? String(serverStats.archivedCount) : '—' },
+          { key: 'inApp', label: t.inApp, value: serverStats ? String(serverStats.inAppCount) : '—' },
           { key: 'averagePrice', label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
-          { key: 'sold', label: t.sold, value: String(stats.sold) },
-          { key: 'activeSubscriptions', label: t.activeSubscriptions, value: String(stats.activeSubscriptions) },
-          { key: 'activeMembers', label: t.activeMembers, value: String(stats.activeMembers) },
-          { key: 'remainingSessions', label: t.remainingSessions, value: stats.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stats.remainingSessions) },
-          { key: 'seatsLeft', label: t.seatsLeft, value: stats.seatsLeft === null ? '—' : String(stats.seatsLeft) },
+          { key: 'sold', label: t.sold, value: serverStats ? String(stats.sold) : '—' },
+          { key: 'activeSubscriptions', label: t.activeSubscriptions, value: serverStats ? String(stats.activeSubscriptions) : '—' },
+          { key: 'activeMembers', label: t.activeMembers, value: serverStats ? String(stats.activeMembers) : '—' },
+          { key: 'remainingSessions', label: t.remainingSessions, value: !serverStats ? '—' : stats.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stats.remainingSessions) },
+          { key: 'seatsLeft', label: t.seatsLeft, value: !serverStats || stats.seatsLeft === null ? '—' : String(stats.seatsLeft) },
         ]}
       />
 

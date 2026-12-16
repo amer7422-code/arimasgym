@@ -144,9 +144,11 @@ export class EmployeesService {
     return this.prisma.$transaction(async tx => {
       const period = await tx.employmentPeriod.findUnique({ where: { id: periodId }, include: { placements: true } });
       if (!period) throw new NotFoundException('Employment period not found');
-      const scopedPlacements = period.placements.filter(p => actor.branchScope.kind === 'all' || actor.branchScope.branchIds.includes(p.branchId));
-      if (scopedPlacements.length === 0) throw new NotFoundException('Employment period not found');
-      for (const placement of scopedPlacements) assertBranch(actor, placement.branchId);
+      if (actor.branchScope.kind !== 'all' && period.placements.some(p => !actor.branchScope.branchIds.includes(p.branchId))) {
+        throw new ForbiddenException('Closing an employment period requires access to every placement in that period');
+      }
+      if (period.placements.length === 0) throw new NotFoundException('Employment period not found');
+      for (const placement of period.placements) assertBranch(actor, placement.branchId);
       if (period.endsOn) throw new ConflictException('Employment period is already closed');
       if (endsOn < period.startsOn) throw new BadRequestException('Employment period end date must not precede its start date');
       if (period.placements.some(p => !p.endsOn || p.endsOn > endsOn)) {

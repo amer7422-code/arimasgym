@@ -37,7 +37,7 @@ describe('subscription register counters', () => {
     prisma.branch.findUnique.mockResolvedValue({ id: B1, timezone: 'Africa/Khartoum' });
     prisma.branch.findMany.mockResolvedValue([
       { id: B1, timezone: 'Africa/Khartoum' },
-      { id: B2, timezone: 'Africa/Cairo' },
+      { id: B2, timezone: 'Pacific/Auckland' },
     ]);
     prisma.subscription.count.mockResolvedValue(1);
   });
@@ -64,6 +64,11 @@ describe('subscription register counters', () => {
       where: { id: { in: [B1, B2] } },
     }));
     expect(prisma.subscription.count).toHaveBeenCalledTimes(12);
+    const createdAtWindows = prisma.subscription.count.mock.calls
+      .map(([args]) => (args as { where: { AND: [{ createdAt?: { gte: Date; lt: Date } }] } }).where.AND[0].createdAt)
+      .filter((range): range is { gte: Date; lt: Date } => Boolean(range));
+    expect(createdAtWindows).toHaveLength(12);
+    expect(createdAtWindows[0].gte.getTime()).not.toBe(createdAtWindows[6].gte.getTime());
   });
 
   it('rejects an incomplete custom date range before querying subscription data', async () => {

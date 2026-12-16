@@ -107,6 +107,12 @@ export class SubscriptionsController {
     return this.subs.sell(staff, dto);
   }
 
+  @Get('stats')
+  @RequirePermission('member.read', { scope: 'branch' })
+  stats(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto) {
+    return this.subs.registerStats(staff, query);
+  }
+
   @Get(':id')
   @RequirePermission('member.finance.read', { scope: 'branch' })
   get(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {

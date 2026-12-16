@@ -166,7 +166,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
         where: { id: firstPeriod.id }, data: { endsOn: day('2026-05-31') },
       });
       periodUpdated();
-      await tx.$queryRawUnsafe('SELECT pg_sleep(0.25)');
+      await tx.$queryRawUnsafe('SELECT 1 FROM pg_sleep(0.25)');
     });
     await periodUpdateStarted;
     await expect(placement({
@@ -187,7 +187,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
         },
       });
       placementInserted();
-      await tx.$queryRawUnsafe('SELECT pg_sleep(0.25)');
+      await tx.$queryRawUnsafe('SELECT 1 FROM pg_sleep(0.25)');
     });
     await placementInsertStarted;
     await expect(prisma.employmentPeriod.update({

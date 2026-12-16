@@ -98,6 +98,11 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
 
   return (
     <section className="space-y-3" aria-label={isArabic ? 'عدادات الصفحة' : 'Page counters'}>
+      <p className="text-[11px] font-medium text-slate-400">
+        {isArabic
+          ? `النطاق: ${dataScope === 'accessibleBranches' ? 'كل الفروع المسموح بها' : 'الفرع المحدد'} · الفترة: ${period === 'all' ? 'كل الفترات' : period === 'today' ? 'اليوم' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`
+          : `Scope: ${dataScope === 'accessibleBranches' ? 'all accessible branches' : 'selected branch'} · Period: ${period === 'all' ? 'all time' : period === 'today' ? 'today' : period === 'custom' ? `${periodFrom} — ${periodTo}` : period}`}
+      </p>
       <div className="flex items-center justify-between gap-3">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6 flex-1">
           {visible.map(({ setting, counter }) => (

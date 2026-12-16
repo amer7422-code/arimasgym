@@ -115,6 +115,17 @@ export class EmployeeContractsService {
     return this.safeContract(contract, actor);
   }
 
+  async history(actor: StaffContext, id: string) {
+    this.require(actor, 'hr.contracts.read');
+    const contract = await this.prisma.employeeContract.findUnique({ where: { id }, select: { id: true } });
+    if (!contract) throw new NotFoundException('Contract not found');
+    const versions = await this.prisma.employeeContractVersion.findMany({
+      where: { contractId: id }, orderBy: { version: 'desc' },
+    });
+    const canRead = actor.permissions.has('hr.compensation.read' as never);
+    return versions.map((version) => this.safeVersion(version as unknown as Record<string, unknown>, canRead));
+  }
+
   async create(actor: StaffContext, dto: CreateEmployeeContractDto) {
     this.require(actor, 'hr.contracts.create');
     this.requireCompensationManage(actor, dto.initialVersion);

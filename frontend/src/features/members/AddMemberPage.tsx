@@ -820,7 +820,7 @@ function text(ar: boolean) {
     saveMember: pick('حفظ إضافة العضو', 'Save member'),
     saveFailed: pick('تعذر حفظ العضو.', 'Could not save the member.'),
     pendingSave: pick('لم تصل نتيجة حفظ سابق لعضو، وربما تم. استرجع البيانات واضغط حفظ مرة أخرى: إن كان قد تم فستظهر بيانات العضو المحفوظ دون تكرار.', 'An earlier save got no answer and may have gone through. Restore it and save again: if it went through, you get the saved member without a second one.'),
-    pendingRetype: pick('أُخفيت بيانات الهوية والميلاد والاتصال والصحة من التخزين المحلي لحمايتها. أعد إدخالها قبل إعادة المحاولة.', 'Identity, birth date, contact and health details were omitted from local storage for privacy. Re-enter them before retrying.'),
+    pendingRetype: pick('أُخفيت بيانات الهوية والميلاد والاتصال والصحة ومراجع الدفع من التخزين المحلي لحمايتها. أعد إدخالها قبل إعادة المحاولة.', 'Identity, birth date, contact, health and payment-reference details were omitted from local storage for privacy. Re-enter them before retrying.'),
     pendingChanged: pick('تختلف البيانات عن محاولة الحفظ السابقة. أعد إدخال البيانات الخاصة كما كانت، أو تحقق من قائمة الأعضاء ثم تجاهل المحاولة السابقة قبل إنشاء طلب جديد.', 'The form differs from the earlier save. Re-enter the private details exactly, or check the member list and discard the earlier attempt before creating a new request.'),
     restorePending: pick('استرجاع البيانات', 'Restore it'),
     discardPending: pick('تحققت، تجاهلها', 'Checked, discard it'),

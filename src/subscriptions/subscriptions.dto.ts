@@ -104,4 +104,9 @@ export class SubscriptionRegisterQueryDto extends PaginationDto {
   @IsOptional() @Matches(REGISTER_DATE) startDateTo?: string;
   @IsOptional() @Matches(REGISTER_DATE) endDateFrom?: string;
   @IsOptional() @Matches(REGISTER_DATE) endDateTo?: string;
+  // Counter aggregation controls; only the stats endpoint consumes these fields.
+  @IsOptional() @IsIn(['all', 'today', '7d', '30d', '90d', 'custom']) period?: 'all' | 'today' | '7d' | '30d' | '90d' | 'custom';
+  @IsOptional() @IsIn(['currentBranch', 'accessibleBranches']) dataScope?: 'currentBranch' | 'accessibleBranches';
+  @IsOptional() @Matches(REGISTER_DATE) periodFrom?: string;
+  @IsOptional() @Matches(REGISTER_DATE) periodTo?: string;
 }

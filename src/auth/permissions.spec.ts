@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { InventoryController } from '../catalog/inventory.controller';
@@ -36,7 +37,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -111,6 +112,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.stats': { kind: 'permission', permissions: ['plan.manage'] },
+  'CounterCustomizationController.get': { kind: 'staff' },
+  'CounterCustomizationController.save': { kind: 'staff' },
   'PlansController.archive': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.unarchive': { kind: 'permission', permissions: ['plan.manage'] },
   'PlanTypesController.list': { kind: 'permission', permissions: ['plan.manage'] },
@@ -119,6 +122,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.setBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.removeBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'SubscriptionsController.list': { kind: 'permission', permissions: ['member.read'] },
+  'SubscriptionsController.stats': { kind: 'permission', permissions: ['member.read'] },
   'SubscriptionsController.sell': { kind: 'permission', permissions: ['subscription.sell'] },
   'SubscriptionsController.get': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },

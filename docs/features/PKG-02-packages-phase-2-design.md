@@ -200,7 +200,7 @@ Lists only packages that are active, not archived, `show_in_app`, inside their s
 
 ### 5.5 Per-package statistics (read endpoint, no schema)
 
-`GET /plans/stats?branchId=`: `plan.manage`, branch-scoped (OWNER only today). Per package: subscriptions sold, active subscriptions now, active members, sessions remaining, seats left. Header numbers: archived, in app. Counts only; no member names.
+`GET /plans/stats?branchId=`: `plan.manage`, branch-scoped. Supports selected-branch or all-accessible-branches scope and branch-local reporting periods. Per package: subscriptions sold, active subscriptions now, active members, sessions remaining, seats left. Organization-wide seat capacity is withheld unless the caller has all-branch scope. Header numbers: total, active/inactive, archived, in app and average branch price. Counts only; no member names.
 
 ### 5.6 Renewal
 

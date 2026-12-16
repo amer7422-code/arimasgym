@@ -4,6 +4,8 @@ import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import PackageForm, { type PackageFormMode } from './PackageForm';
+import CounterPanel from '../shared/CounterPanel';
+import type { CounterCardSetting } from '../shared/counterCustomizationApi';
 import { averagePrice, packagesApi, priceListHtml, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 type Props = { isArabic: boolean; startInCreate?: boolean; navigationRequest?: number; onCreateDone?: () => void };
@@ -12,6 +14,8 @@ type StatusFilter = 'all' | 'active' | 'inactive';
 type OwnershipFilter = 'all' | 'branch' | 'organization';
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);
+const metricColors: Record<string, string> = { slate: 'bg-slate-100 text-slate-700', blue: 'bg-blue-100 text-blue-800', cyan: 'bg-cyan-100 text-cyan-800', teal: 'bg-teal-100 text-teal-800', green: 'bg-green-100 text-green-800', amber: 'bg-amber-100 text-amber-800', orange: 'bg-orange-100 text-orange-800', rose: 'bg-rose-100 text-rose-800', violet: 'bg-violet-100 text-violet-800' };
+const metricShapes: Record<string, string> = { 'rounded-xl': 'rounded-xl', 'rounded-2xl': 'rounded-2xl', 'rounded-3xl': 'rounded-3xl', 'rounded-full': 'rounded-full' };
 
 // «الباقات»: the subscription plans under their new name, as a Bento workspace. Same API and permission
 // (plan.manage). The server checks plan.manage; the branch-ownership check for edits is a separate
@@ -24,9 +28,11 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
 
   const [packages, setPackages] = useState<Package[]>([]);
   const [serverStats, setServerStats] = useState<Awaited<ReturnType<typeof packagesApi.stats>> | null>(null);
+  const [counterSettings, setCounterSettings] = useState<CounterCardSetting[]>([]);
   const [typesOpen, setTypesOpen] = useState(false);
   const [typeRows, setTypeRows] = useState<PackageType[]>([]);
   const [typeDrafts, setTypeDrafts] = useState<Record<string, { name: string; sortOrder: number }>>({});
@@ -125,7 +131,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     try {
       const [result, statsResult] = await Promise.all([
         packagesApi.list(branchId),
-        packagesApi.stats(branchId).catch(() => null),
+        packagesApi.stats(branchId, statsOptionsRef.current).catch(() => null),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPackages(result);
@@ -297,11 +303,16 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }, [ownership, packages, search, status]);
 
   const stats = useMemo(() => ({
-    total: packages.length,
-    active: packages.filter((item) => item.isActive).length,
-    inactive: packages.filter((item) => !item.isActive).length,
+    total: serverStats?.totalPlans ?? packages.length,
+    active: serverStats?.activePlanCount ?? packages.filter((item) => item.isActive && !item.archivedAt).length,
+    inactive: serverStats?.inactivePlanCount ?? packages.filter((item) => !item.isActive && !item.archivedAt).length,
     average: branch?.currency ? averagePrice(packages, branch.currency) : null,
-  }), [branch?.currency, packages]);
+    sold: serverStats?.items.reduce((sum, item) => sum + item.sold, 0) ?? 0,
+    activeSubscriptions: serverStats?.items.reduce((sum, item) => sum + item.active, 0) ?? 0,
+    activeMembers: serverStats?.items.reduce((sum, item) => sum + item.activeMembers, 0) ?? 0,
+    remainingSessions: serverStats?.items.some((item) => item.remainingSessions === null) ? null : serverStats?.items.reduce((sum, item) => sum + (item.remainingSessions ?? 0), 0) ?? 0,
+    seatsLeft: serverStats?.items.length && serverStats.items.every((item) => item.seatsLeft !== null) ? serverStats.items.reduce((sum, item) => sum + (item.seatsLeft ?? 0), 0) : null,
+  }), [branch?.currency, packages, serverStats]);
 
   if (!canManage) return null;
 
@@ -358,22 +369,33 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       {notice && <p className="rounded-2xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {!branch && <p className="rounded-2xl bg-amber-50 p-4 text-sm text-amber-800" role="status">{t.selectBranch}</p>}
 
-      <section aria-label={isArabic ? 'إحصاءات الباقات' : 'Package statistics'} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {[
-          { label: t.total, value: String(stats.total) },
-          { label: t.activeCount, value: String(stats.active) },
-          { label: t.inactiveCount, value: String(stats.inactive) },
-          { label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
-          { label: t.archived, value: String(serverStats?.archivedCount ?? 0) },
-          { label: t.inApp, value: String(serverStats?.inAppCount ?? 0) },
-        ].map((card) => (
-          <div className="grid gap-1 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={card.label}>
-            <p className="text-xs font-bold text-slate-500">{card.label}</p>
-            <p className="text-2xl font-black text-slate-950" dir="ltr">{loading ? '…' : card.value}</p>
-            {card.help && <p className="text-xs text-slate-400">{card.help}</p>}
-          </div>
-        ))}
-      </section>
+      <CounterPanel
+        page="packages"
+        isArabic={isArabic}
+        onOptionsChange={(options) => {
+          const previous = statsOptionsRef.current;
+          const changed = previous.period !== options.period
+            || previous.dataScope !== options.dataScope
+            || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
+            || (previous.periodTo ?? '') !== (options.periodTo ?? '');
+          statsOptionsRef.current = options;
+          if (changed) void load();
+        }}
+        onSettingsChange={setCounterSettings}
+        counters={[
+          { key: 'total', label: isArabic ? 'إجمالي الباقات' : 'Total packages', value: String(stats.total) },
+          { key: 'active', label: isArabic ? 'الباقات النشطة' : 'Active packages', value: String(stats.active) },
+          { key: 'inactive', label: isArabic ? 'الباقات غير النشطة' : 'Inactive packages', value: String(stats.inactive) },
+          { key: 'archived', label: t.archived, value: serverStats ? String(serverStats.archivedCount) : '—' },
+          { key: 'inApp', label: t.inApp, value: serverStats ? String(serverStats.inAppCount) : '—' },
+          { key: 'averagePrice', label: t.average, value: stats.average ? `${stats.average} ${branch?.currency ?? ''}` : '—', help: t.averageHelp },
+          { key: 'sold', label: t.sold, value: serverStats ? String(stats.sold) : '—' },
+          { key: 'activeSubscriptions', label: t.activeSubscriptions, value: serverStats ? String(stats.activeSubscriptions) : '—' },
+          { key: 'activeMembers', label: t.activeMembers, value: serverStats ? String(stats.activeMembers) : '—' },
+          { key: 'remainingSessions', label: t.remainingSessions, value: !serverStats ? '—' : stats.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stats.remainingSessions) },
+          { key: 'seatsLeft', label: t.seatsLeft, value: !serverStats || stats.seatsLeft === null ? '—' : String(stats.seatsLeft) },
+        ]}
+      />
 
       <section aria-label={isArabic ? 'البحث والفلاتر' : 'Search and filters'} className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:grid-cols-[1fr_12rem_12rem]">
         <label className="relative">
@@ -442,7 +464,19 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Snowflake aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.freeze(pkg.maxFreezeDays)} · {accessLabel(pkg.access)}</li>
             </ul>
 
-            {serverStats?.items.find((item) => item.planId === pkg.id) && (() => { const stat = serverStats.items.find((item) => item.planId === pkg.id)!; return <p className="text-xs text-slate-500">{t.sold}: {stat.sold} · {t.activeSubscriptions}: {stat.active} · {t.activeMembers}: {stat.activeMembers} · {t.remainingSessions}: {stat.remainingSessions ?? '∞'} · {t.seatsLeft}: {stat.seatsLeft ?? '∞'}</p>; })()}
+            {serverStats?.items.find((item) => item.planId === pkg.id) && (() => {
+              const stat = serverStats.items.find((item) => item.planId === pkg.id)!;
+              const labels: Record<string, string> = { sold: t.sold, activeSubscriptions: t.activeSubscriptions, activeMembers: t.activeMembers, remainingSessions: t.remainingSessions, seatsLeft: t.seatsLeft };
+              const values: Record<string, string> = {
+                sold: String(stat.sold),
+                activeSubscriptions: String(stat.active),
+                activeMembers: String(stat.activeMembers),
+                remainingSessions: stat.remainingSessions === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stat.remainingSessions),
+                seatsLeft: !stat.seatsLeftAvailable ? '—' : stat.seatsLeft === null ? (isArabic ? 'غير محدود' : 'Unlimited') : String(stat.seatsLeft),
+              };
+              const metrics = counterSettings.filter((item) => item.visible && Object.prototype.hasOwnProperty.call(labels, item.key)).sort((a, b) => a.sortOrder - b.sortOrder);
+              return <div className="flex flex-wrap gap-1.5">{metrics.map((item) => <span key={item.key} className={`px-2 py-1 text-[11px] font-semibold ${metricColors[item.color] ?? metricColors.slate} ${metricShapes[item.shape ?? 'rounded-2xl'] ?? metricShapes['rounded-2xl']} ${item.size === 'lg' ? 'text-sm' : item.size === 'sm' ? 'text-[10px]' : ''}`}>{item.label || labels[item.key]}: {values[item.key]}</span>)}</div>;
+            })()}
             <div className="flex flex-wrap gap-2 border-t border-slate-100 pt-3">
               <button aria-label={t.preview(pkg.name)} className="icon-button" onClick={() => setPreview(pkg)} type="button"><Eye aria-hidden="true" className="h-4 w-4" /></button>
               {canEdit(pkg) && !pkg.archivedAt && <button aria-label={t.edit(pkg.name)} className="icon-button" onClick={() => setView({ kind: 'edit', pkg })} type="button"><Pencil aria-hidden="true" className="h-4 w-4" /></button>}

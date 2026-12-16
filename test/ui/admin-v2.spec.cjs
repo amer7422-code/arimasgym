@@ -2518,6 +2518,32 @@ test('subscription register exposes loading, retry and empty states', async ({ p
   let releaseFirstResponse;
   const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
   await page.route('**/subscriptions**', async (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/counter-customization/subscriptions') {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          page: 'subscriptions',
+          settings: {
+            cards: ['total', 'active', 'upcoming', 'frozen', 'expired', 'cancelled'].map((key, sortOrder) => ({
+              key, visible: true, color: 'slate', size: 'md', shape: 'rounded-2xl', sortOrder,
+            })),
+            period: 'all',
+            dataScope: 'currentBranch',
+          },
+          updatedAt: null,
+          canCustomize: true,
+        }),
+      });
+    }
+    if (pathname.endsWith('/subscriptions/stats')) {
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ branchId: 'branch-1', branchIds: ['branch-1'], period: 'all', dataScope: 'currentBranch', total: 0, active: 0, upcoming: 0, frozen: 0, expired: 0, cancelled: 0 }),
+      });
+    }
     requests += 1;
     if (requests === 1) {
       await firstResponse;

@@ -90,6 +90,11 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
   const [pendingRestored, setPendingRestored] = useState(false);
 
+  useEffect(() => {
+    setPendingSave(loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+    setPendingRestored(false);
+  }, [pendingScope]);
+
   const loadDrafts = useCallback(async () => {
     if (!branchId) return;
     try {

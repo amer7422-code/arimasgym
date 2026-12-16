@@ -10,6 +10,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   let ownerToken: string;
   let ownerId: string;
   let readOnlyHrToken: string;
+  let readOnlyHrUserId: string;
   let branchOnlyToken: string;
   let employeeProfileId: string;
   let employmentPeriodId: string;
@@ -43,6 +44,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     ownerId = owner.userId;
     const readOnly = await staffWithToken(app, prisma, '+249900009202', [{ role: 'BRANCH_MANAGER' }]);
     readOnlyHrToken = readOnly.token;
+    readOnlyHrUserId = readOnly.userId;
     const branch = await prisma.branch.create({ data: { code: 'HR02C-TEST', name: 'HR-02C Test Branch' } });
     const branchOnly = await staffWithToken(app, prisma, '+249900009203', [{ role: 'BRANCH_MANAGER', branchId: branch.id }]);
     branchOnlyToken = branchOnly.token;
@@ -137,7 +139,17 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   it('terminates a contract once and blocks further version creation or lifecycle transitions', async () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     await api().post(`/hr/contracts/${created.body.id}/terminate`).set(auth(ownerToken)).send({ reason: 'Employment ended' }).expect(201);
-    expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('TERMINATED');
+    const terminated = await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } });
+    expect(terminated.status).toBe('TERMINATED');
+    await expect(prisma.employeeContract.update({
+      where: { id: created.body.id }, data: { terminationReason: 'Tampered reason' },
+    })).rejects.toThrow('termination metadata is immutable after contract termination');
+    await expect(prisma.employeeContract.update({
+      where: { id: created.body.id }, data: { terminatedAt: new Date(terminated.terminatedAt!.getTime() + 1000) },
+    })).rejects.toThrow('termination metadata is immutable after contract termination');
+    await expect(prisma.employeeContract.update({
+      where: { id: created.body.id }, data: { terminatedById: readOnlyHrUserId },
+    })).rejects.toThrow('termination metadata is immutable after contract termination');
     await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
       startsOn: '2026-02-01', employmentType: 'FULL_TIME',
     }).expect(409);

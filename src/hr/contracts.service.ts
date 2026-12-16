@@ -43,7 +43,7 @@ function assertSnapshotSize(value: unknown, field: string): void {
     if (Array.isArray(item)) { item.forEach(inspect); return; }
     if (!item || typeof item !== 'object') return;
     for (const [key, nested] of Object.entries(item)) {
-      if (/(password|passphrase|otp|secret|credential|access.?token|refresh.?token|token.?hash|authorization|salary|wage|compensation|pay(?:rate|grade|amount|band|frequency)?|bank.?account|account.?number)/i.test(key)) {
+      if (/(password|passphrase|otp|secret|credential|access.?token|refresh.?token|token.?hash|authorization|salary|wage|compensation|gross.?pay|net.?pay|payroll|pay.?rate|pay.?grade|pay.?amount|pay.?band|pay.?frequency|hourly.?rate|daily.?rate|weekly.?rate|monthly.?rate|annual.?rate|\\bpay\\b|bank.?account|account.?number)/i.test(key)) {
         throw new BadRequestException(`${field} cannot contain secret or credential fields`);
       }
       inspect(nested);

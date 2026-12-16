@@ -265,43 +265,93 @@ export class SubscriptionsService {
     });
   }
 
-  async planStats(staff: StaffContext, branchId: string) {
+  async planStats(
+    staff: StaffContext,
+    branchId: string,
+    options: { period?: 'all' | 'today' | '7d' | '30d' | '90d' | 'custom'; dataScope?: 'currentBranch' | 'accessibleBranches'; periodFrom?: string; periodTo?: string } = {},
+  ) {
     if (!hasPermission(staff, 'plan.manage', branchId)) throw new ForbiddenException('Missing plan.manage permission');
     assertBranch(staff, branchId);
-    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
-    if (!branch) throw new NotFoundException('Branch not found');
-    const today = todayIn(branch.timezone);
+    const selectedBranch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
+    if (!selectedBranch) throw new NotFoundException('Branch not found');
+
+    const period = options.period ?? 'all';
+    if (period === 'custom' && (!options.periodFrom || !options.periodTo)) throw new BadRequestException('Custom period needs periodFrom and periodTo');
+    if (options.periodFrom && !isDateString(options.periodFrom)) throw new BadRequestException('periodFrom must be a valid YYYY-MM-DD date');
+    if (options.periodTo && !isDateString(options.periodTo)) throw new BadRequestException('periodTo must be a valid YYYY-MM-DD date');
+    if (period === 'custom' && options.periodFrom! > options.periodTo!) throw new BadRequestException('periodFrom must not be after periodTo');
+
+    const branches = options.dataScope === 'accessibleBranches'
+      ? await this.prisma.branch.findMany({
+          where: staff.branchScope.kind === 'all' ? {} : { id: { in: staff.branchScope.branchIds } },
+          select: { id: true, timezone: true },
+          orderBy: { id: 'asc' },
+        })
+      : [selectedBranch];
+    const branchIds = branches.map((branch) => branch.id);
     const plans = await this.prisma.plan.findMany({
-      where: { OR: [{ branchId: null }, { branchId }] },
+      where: { OR: [{ branchId: null }, { branchId: { in: branchIds } }] },
       include: { type: { select: { name: true } } },
       orderBy: [{ name: 'asc' }],
     });
+
     const items = await Promise.all(plans.map(async (plan) => {
-      const [branchRows, totalNonCancelled] = await Promise.all([
-        this.prisma.$queryRaw<Array<{ sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null }>>(Prisma.sql`
+      let sold = 0n;
+      let active = 0n;
+      let activeMembers = 0n;
+      let remainingSessions = 0n;
+      let hasUnlimitedSessions = false;
+      for (const branch of branches) {
+        const today = todayIn(branch.timezone);
+        const from = period === 'today' ? today
+          : period === '7d' ? addDays(today, -6)
+          : period === '30d' ? addDays(today, -29)
+          : period === '90d' ? addDays(today, -89)
+          : period === 'custom' ? options.periodFrom!
+          : null;
+        const to = period === 'custom' ? options.periodTo! : today;
+        const periodClause = from
+          ? Prisma.sql`AND "created_at" >= ${localMidnightUtc(from, branch.timezone)} AND "created_at" < ${localMidnightUtc(addDays(to, 1), branch.timezone)}`
+          : Prisma.empty;
+        const rows = await this.prisma.$queryRaw<Array<{ sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null }>>(Prisma.sql`
           SELECT
-            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid)) AS sold,
-            COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active,
-            COUNT(DISTINCT "member_id") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active_members,
-            CASE WHEN COUNT(*) FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date) AND "remaining_sessions" IS NULL) > 0
+            COUNT(*) AS sold,
+            COUNT(*) FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active,
+            COUNT(DISTINCT "member_id") FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active_members,
+            CASE WHEN COUNT(*) FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date) AND "remaining_sessions" IS NULL) > 0
               THEN NULL
-              ELSE COALESCE(SUM("remaining_sessions") FILTER (WHERE "sold_at_branch_id" = CAST(${branchId} AS uuid) AND "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)), 0)
+              ELSE COALESCE(SUM("remaining_sessions") FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)), 0)
             END AS remaining_sessions
-          FROM "subscriptions" WHERE "plan_id" = CAST(${plan.id} AS uuid)
-        `),
-        this.prisma.subscription.count({ where: { planId: plan.id, status: { not: 'CANCELLED' } } }),
-      ]);
-      const row = branchRows[0];
+          FROM "subscriptions"
+          WHERE "plan_id" = CAST(${plan.id} AS uuid)
+            AND "sold_at_branch_id" = CAST(${branch.id} AS uuid)
+            ${periodClause}
+        `);
+        const row = rows[0];
+        sold += row?.sold ?? 0n;
+        active += row?.active ?? 0n;
+        activeMembers += row?.active_members ?? 0n;
+        if (row?.remaining_sessions === null) hasUnlimitedSessions = true;
+        else remainingSessions += row?.remaining_sessions ?? 0n;
+      }
+      const totalNonCancelled = await this.prisma.subscription.count({
+        where: { planId: plan.id, soldAtBranchId: { in: branchIds }, status: { not: 'CANCELLED' } },
+      });
       return {
         planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,
-        sold: Number(row?.sold ?? 0n), active: Number(row?.active ?? 0n),
-        activeMembers: Number(row?.active_members ?? 0n),
-        remainingSessions: row?.remaining_sessions === null || row?.remaining_sessions === undefined ? null : Number(row.remaining_sessions),
+        sold: Number(sold), active: Number(active), activeMembers: Number(activeMembers),
+        remainingSessions: hasUnlimitedSessions ? null : Number(remainingSessions),
         seatsLeft: plan.maxSales === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
       };
     }));
     return {
       branchId,
+      branchIds,
+      period,
+      dataScope: options.dataScope ?? 'currentBranch',
+      totalPlans: plans.length,
+      activePlanCount: plans.filter((plan) => plan.isActive && !plan.archivedAt).length,
+      inactivePlanCount: plans.filter((plan) => !plan.isActive && !plan.archivedAt).length,
       archivedCount: plans.filter((plan) => plan.archivedAt !== null).length,
       inAppCount: plans.filter((plan) => plan.showInApp && plan.isActive && !plan.archivedAt).length,
       items,

@@ -183,6 +183,7 @@ export class EmployeeContractsService {
   async updateDraftVersion(actor: StaffContext, contractId: string, versionId: string, dto: UpdateEmployeeContractVersionDto) {
     this.require(actor, 'hr.contracts.update');
     return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
       const existing = await tx.employeeContractVersion.findFirst({ where: { id: versionId, contractId } });
       if (!existing) throw new NotFoundException('Contract version not found');
       if (existing.status !== EmployeeContractVersionStatus.DRAFT) throw new ConflictException('Only draft versions can be edited');

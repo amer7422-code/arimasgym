@@ -7,6 +7,7 @@ export type CounterCardSetting = {
   label?: string;
   color: string;
   size: string;
+  shape: string;
   sortOrder: number;
   period?: string;
 };

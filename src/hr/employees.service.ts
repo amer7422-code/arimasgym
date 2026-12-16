@@ -111,6 +111,8 @@ export class EmployeesService {
     assertDates(startsOn, endsOn);
     return this.prisma.$transaction(async tx => {
       await this.findVisible(tx, actor, dto.employeeProfileId);
+      // Serialize period creation per employee so concurrent rehire requests cannot both pass the active-period check.
+      await tx.$queryRaw`SELECT id FROM employee_profiles WHERE id = ${dto.employeeProfileId}::uuid FOR UPDATE`;
       const activePeriod = await tx.employmentPeriod.findFirst({
         where: { employeeProfileId: dto.employeeProfileId, endsOn: null },
         select: { id: true },

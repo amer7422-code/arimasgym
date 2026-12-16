@@ -35415,11 +35415,27 @@
             "nullable": true
           },
           "benefitsSnapshot": {
-            "type": "object",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "array",
+                "items": {}
+              }
+            ],
             "nullable": true
           },
           "termsSnapshot": {
-            "type": "object",
+            "oneOf": [
+              {
+                "type": "object"
+              },
+              {
+                "type": "array",
+                "items": {}
+              }
+            ],
             "nullable": true
           },
           "status": {

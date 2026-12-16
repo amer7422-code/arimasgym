@@ -37,6 +37,12 @@ type MemberDetail = {
   phone: string;
   gender: 'MALE' | 'FEMALE' | null;
   birthDate: string | null;
+  identityType: 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER' | null;
+  identityNumber: string | null;
+  identityOnFile: boolean;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  guardianRelation: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
@@ -75,6 +81,11 @@ type MemberForm = {
   phone: string;
   gender: '' | 'MALE' | 'FEMALE';
   birthDate: string;
+  identityType: '' | 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER';
+  identityNumber: string;
+  guardianName: string;
+  guardianPhone: string;
+  guardianRelation: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   notes: string;
@@ -86,6 +97,11 @@ const emptyForm: MemberForm = {
   phone: '',
   gender: '',
   birthDate: '',
+  identityType: '',
+  identityNumber: '',
+  guardianName: '',
+  guardianPhone: '',
+  guardianRelation: '',
   emergencyContactName: '',
   emergencyContactPhone: '',
   notes: '',
@@ -122,6 +138,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const canWrite = auth.hasPermission('member.write');
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
+  const canReadContacts = auth.hasPermission('member.contact.read');
+  const canManageContacts = auth.hasPermission('member.contact.manage');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -140,6 +158,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const [transferOpen, setTransferOpen] = useState(false);
   const [targetBranchId, setTargetBranchId] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [registrationRules, setRegistrationRules] = useState<{ requireIdentity: boolean; requireGuardianForMinors: boolean } | null>(null);
 
   const text = {
     title: isArabic ? 'الأعضاء' : 'Members',
@@ -259,6 +278,25 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
 
   useEffect(() => {
+    if (formMode !== 'create' || !branchId) {
+      setRegistrationRules(null);
+      return;
+    }
+    let cancelled = false;
+    void apiRequest<{ settings: { requireIdentity: boolean; requireGuardianForMinors: boolean } }>(
+      `/enrollments/options?branchId=${encodeURIComponent(branchId)}`,
+    ).then((result) => {
+      if (!cancelled) setRegistrationRules({
+        requireIdentity: result.settings.requireIdentity,
+        requireGuardianForMinors: result.settings.requireGuardianForMinors,
+      });
+    }).catch(() => {
+      if (!cancelled) setRegistrationRules(null);
+    });
+    return () => { cancelled = true; };
+  }, [formMode, branchId]);
+
+  useEffect(() => {
     if (initialMemberId) {
       void loadMember(initialMemberId);
       return;
@@ -280,6 +318,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   function startCreate() {
     setActionError(null);
     setForm(emptyForm);
+    setRegistrationRules(null);
     setFormMode('create');
     setSelectedId(null);
     setDetail(null);
@@ -293,6 +332,11 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
       phone: detail.phone,
       gender: detail.gender ?? '',
       birthDate: detail.birthDate ?? '',
+      identityType: detail.identityType ?? '',
+      identityNumber: '',
+      guardianName: detail.guardianName ?? '',
+      guardianPhone: detail.guardianPhone ?? '',
+      guardianRelation: detail.guardianRelation ?? '',
       emergencyContactName: detail.emergencyContactName ?? '',
       emergencyContactPhone: detail.emergencyContactPhone ?? '',
       notes: detail.notes ?? '',
@@ -319,8 +363,12 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             homeBranchId: branchId,
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
-            ...(form.emergencyContactName.trim() ? { emergencyContactName: form.emergencyContactName.trim() } : {}),
-            ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            ...(form.identityType && form.identityNumber.trim() ? { identityType: form.identityType, identityNumber: form.identityNumber.trim() } : {}),
+            ...(canManageContacts && form.guardianName.trim() ? { guardianName: form.guardianName.trim() } : {}),
+            ...(canManageContacts && form.guardianPhone.trim() ? { guardianPhone: form.guardianPhone.trim() } : {}),
+            ...(canManageContacts && form.guardianRelation.trim() ? { guardianRelation: form.guardianRelation.trim() } : {}),
+            ...(canManageContacts && form.emergencyContactName.trim() ? { emergencyContactName: form.emergencyContactName.trim() } : {}),
+            ...(canManageContacts && form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
             ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
           },
         });
@@ -336,8 +384,13 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             phone: form.phone.trim(),
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
-            emergencyContactName: form.emergencyContactName.trim(),
-            ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            ...(canManageContacts ? {
+              emergencyContactName: form.emergencyContactName.trim(),
+              ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+              guardianName: form.guardianName.trim(),
+              guardianPhone: form.guardianPhone.trim(),
+              guardianRelation: form.guardianRelation.trim(),
+            } : {}),
             notes: form.notes,
             status: form.status,
           },
@@ -478,8 +531,31 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
               </div>
-              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
+              {formMode === 'create' && (
+                <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+                  <p className="text-sm font-bold text-slate-800">{isArabic ? 'وثيقة الهوية' : 'Identity document'}</p>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'نوع الوثيقة' : 'Document type'}{registrationRules?.requireIdentity ? ' *' : ''}</span>
+                      <select className="form-control" onChange={(event) => setForm({ ...form, identityType: event.target.value as MemberForm['identityType'] })} value={form.identityType}>
+                        <option value="">—</option><option value="NATIONAL_ID">{isArabic ? 'رقم وطني' : 'National ID'}</option><option value="PASSPORT">{isArabic ? 'جواز سفر' : 'Passport'}</option><option value="RESIDENCE_PERMIT">{isArabic ? 'إقامة' : 'Residence permit'}</option><option value="OTHER">{isArabic ? 'أخرى' : 'Other'}</option>
+                      </select>
+                    </label>
+                    <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'رقم الوثيقة' : 'Document number'}{registrationRules?.requireIdentity ? ' *' : ''}</span><input className="form-control" maxLength={40} onChange={(event) => setForm({ ...form, identityNumber: event.target.value })} value={form.identityNumber} /></label>
+                  </div>
+                </div>
+              )}
+              {canManageContacts && (
+                <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
+                  <p className="text-sm font-bold text-slate-800">{isArabic ? 'ولي الأمر وجهة اتصال الطوارئ' : 'Guardian and emergency contact'}</p>
+                  {registrationRules?.requireGuardianForMinors && <p className="text-xs text-slate-500">{isArabic ? 'إذا لم يُدخل تاريخ الميلاد أو كان العضو دون 18 عاماً، يلزم اسم ولي الأمر ورقم هاتفه.' : 'If birth date is missing or the member is under 18, guardian name and phone are required.'}</p>}
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'اسم ولي الأمر' : 'Guardian name'}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, guardianName: event.target.value })} value={form.guardianName} /></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'هاتف ولي الأمر' : 'Guardian phone'}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, guardianPhone: event.target.value })} value={form.guardianPhone} /></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'صلة القرابة' : 'Relationship'}</span><input className="form-control" maxLength={40} onChange={(event) => setForm({ ...form, guardianRelation: event.target.value })} value={form.guardianRelation} /></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label>
+              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label>
+                </div>
+              )}
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.notes}</span><textarea className="form-control min-h-24" maxLength={2000} onChange={(event) => setForm({ ...form, notes: event.target.value })} value={form.notes} /></label>
               {formMode === 'edit' && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.status}</span><select className="form-control" onChange={(event) => setForm({ ...form, status: event.target.value as MemberForm['status'] })} value={form.status}><option value="ACTIVE">{text.active}</option><option value="INACTIVE">{text.inactive}</option><option value="BLOCKED">{text.blocked}</option></select></label>}
               {actionError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
@@ -499,7 +575,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
                 {canReadFinancials && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance ?? "0", detail.balanceCurrency ?? detail.homeBranch.currency, locale)}</p></div>}
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>
+                {canReadContacts && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}
+                {canReadContacts && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{isArabic ? 'ولي الأمر' : 'Guardian'}</p><p className="mt-1 text-sm">{detail.guardianName || '—'} · {detail.guardianPhone || '—'}</p></div>}
               </div>
               {canWrite && <div className="flex flex-wrap gap-2"><button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={startEdit} type="button">{text.edit}</button>{auth.branches.length > 1 && <button className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => { setTargetBranchId(branches[0]?.id ?? ''); setTransferOpen(true); }} type="button"><ArrowLeftRight className="me-2 inline h-4 w-4" />{text.transfer}</button>}</div>}
               {transferOpen && <form className="space-y-3 rounded-2xl border border-amber-200 bg-amber-50 p-4" onSubmit={submitTransfer}><label className="block space-y-1.5"><span className="text-sm font-bold">{text.chooseBranch}</span><select className="form-control" onChange={(event) => setTargetBranchId(event.target.value)} value={targetBranchId}>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.code} — {branch.name}</option>)}</select></label><div className="flex gap-2"><button className="primary-button" disabled={saving || !targetBranchId} type="submit">{text.confirmTransfer}</button><button className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-bold" onClick={() => setTransferOpen(false)} type="button">{text.cancel}</button></div></form>}

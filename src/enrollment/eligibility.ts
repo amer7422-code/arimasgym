@@ -56,14 +56,15 @@ export function checkEligibility(
   member: EligibilityMember,
   plan: EligibilityPlan | null,
   onDay: string,
+  options: { includeRegistrationRequirements?: boolean } = {},
 ): EligibilityIssue[] {
   const issues: EligibilityIssue[] = [];
   const age = member.birthDate ? ageOn(member.birthDate, onDay) : null;
 
-  if (settings.requireIdentity && !member.hasIdentity) {
+  if (options.includeRegistrationRequirements !== false && settings.requireIdentity && !member.hasIdentity) {
     issues.push({ code: 'IDENTITY_REQUIRED', overridable: true, message: 'An identity document is required' });
   }
-  if (settings.requireGuardianForMinors && !member.hasGuardian) {
+  if (options.includeRegistrationRequirements !== false && settings.requireGuardianForMinors && !member.hasGuardian) {
     // Without a birth date the age is unknown, so leaving it empty must not skip the guardian rule.
     if (age === null) {
       issues.push({ code: 'GUARDIAN_BIRTH_DATE_REQUIRED', overridable: false, message: "Enter the birth date, or a guardian's name and phone" });

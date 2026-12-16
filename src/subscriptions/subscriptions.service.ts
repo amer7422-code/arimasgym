@@ -532,7 +532,7 @@ export class SubscriptionsService {
       if (from && to && from > to) throw new BadRequestException(`${name} must not be after its end date`);
     }
     const q = dto.q?.trim();
-    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
+    const phoneQuery = q?.replace(/[\s\-()]/g, '');
     const where: Prisma.SubscriptionWhereInput = {
       member: { homeBranchId: dto.branchId },
       ...(dto.status ? { status: dto.status } : {}),
@@ -546,7 +546,7 @@ export class SubscriptionsService {
       ...(q ? { member: { homeBranchId: dto.branchId, OR: [
         { fullName: { contains: q, mode: 'insensitive' } },
         ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
-        ...(/^\\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+        ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
       ] } } : {}),
     };
     const today = todayIn(branch.timezone);

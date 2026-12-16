@@ -24,7 +24,6 @@ type CounterSetting = {
   color: string;
   size: string;
   sortOrder: number;
-  period?: string;
 };
 
 @Injectable()
@@ -73,7 +72,7 @@ export class CounterCustomizationService {
   private defaults(page: CounterPage) {
     return { cards: KEYS[page].map((key, sortOrder) => ({
       key, visible: true, color: 'slate', size: 'md', sortOrder,
-    })) };
+    })), period: 'all', dataScope: 'currentBranch' };
   }
 
   private validate(page: CounterPage, value: Record<string, unknown>): CounterSettings {
@@ -81,7 +80,7 @@ export class CounterCustomizationService {
       throw new BadRequestException('Invalid counter settings');
     }
     const seen = new Set<string>();
-    const cards = value.cards.map((raw, index) => {
+    const cards = value.cards.map((raw) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BadRequestException('Invalid counter card');
       const card = raw as Record<string, unknown>;
       const key = card.key;
@@ -95,12 +94,9 @@ export class CounterCustomizationService {
       if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= KEYS[page].length) throw new BadRequestException('Invalid counter order');
       const label = card.label;
       if (label !== undefined && (typeof label !== 'string' || label.trim().length > 40)) throw new BadRequestException('Counter label must be 40 characters or fewer');
-      const period = card.period;
-      if (period !== undefined && (typeof period !== 'string' || !PERIODS.includes(period))) throw new BadRequestException('Invalid counter period');
       return {
         key, visible: card.visible, color, size, sortOrder,
         ...(typeof label === 'string' && label.trim() ? { label: label.trim() } : {}),
-        ...(typeof period === 'string' ? { period } : {}),
       };
     });
     const period = typeof value.period === 'string' ? value.period : 'all';

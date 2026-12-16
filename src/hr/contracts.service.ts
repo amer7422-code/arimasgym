@@ -210,7 +210,7 @@ export class EmployeeContractsService {
 
   async submit(actor: StaffContext, contractId: string, versionId: string) {
     this.require(actor, 'hr.contracts.submit');
-    const updated = await this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.DRAFT, async (tx, version) => {
+    const updated = await this.transition(contractId, versionId, EmployeeContractVersionStatus.DRAFT, async (tx, version) => {
       const saved = await tx.employeeContractVersion.update({
         where: { id: version.id },
         data: { status: EmployeeContractVersionStatus.UNDER_REVIEW, submittedById: actor.userId, submittedAt: new Date() },
@@ -223,7 +223,7 @@ export class EmployeeContractsService {
 
   async approve(actor: StaffContext, contractId: string, versionId: string) {
     this.require(actor, 'hr.contracts.approve');
-    return this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.UNDER_REVIEW, async (tx, version) => {
+    return this.transition(contractId, versionId, EmployeeContractVersionStatus.UNDER_REVIEW, async (tx, version) => {
       const hasCompensation = version.compensationAmount !== null;
       if (hasCompensation && !actor.permissions.has('hr.compensation.read' as never)) {
         throw new ForbiddenException('Approving a version containing compensation requires hr.compensation.read');
@@ -266,7 +266,7 @@ export class EmployeeContractsService {
   }
 
   private async transition<T>(
-    actor: StaffContext, contractId: string, versionId: string, expected: EmployeeContractVersionStatus,
+    contractId: string, versionId: string, expected: EmployeeContractVersionStatus,
     operation: (tx: Db, version: Prisma.EmployeeContractVersionGetPayload<object>) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {

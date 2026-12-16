@@ -144,14 +144,18 @@ CREATE FUNCTION employee_contract_version_validate() RETURNS trigger LANGUAGE pl
 DECLARE
   period_id uuid;
   employee_id uuid;
+  contract_status "EmployeeContractStatus";
   period_start date;
   period_end date;
 BEGIN
-  SELECT c."employment_period_id", c."employee_profile_id"
-    INTO period_id, employee_id
+  SELECT c."employment_period_id", c."employee_profile_id", c."status"
+    INTO period_id, employee_id, contract_status
     FROM "employee_contracts" c WHERE c."id" = NEW."contract_id" FOR UPDATE;
   IF NOT FOUND THEN
     RAISE EXCEPTION 'employee contract not found' USING ERRCODE = 'foreign_key_violation';
+  END IF;
+  IF contract_status = 'TERMINATED' THEN
+    RAISE EXCEPTION 'a terminated contract cannot receive a new or changed version' USING ERRCODE = 'check_violation';
   END IF;
   IF TG_OP = 'INSERT' THEN
     IF NEW."version" <> (SELECT "current_version" + 1 FROM "employee_contracts" WHERE "id" = NEW."contract_id") THEN
@@ -249,6 +253,12 @@ BEGIN
   END IF;
   IF OLD."status" = 'DRAFT' AND NEW."status" NOT IN ('DRAFT', 'ACTIVE', 'TERMINATED') THEN
     RAISE EXCEPTION 'invalid employee contract lifecycle transition' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW."status" = 'ACTIVE' AND NOT EXISTS (
+    SELECT 1 FROM "employee_contract_versions"
+    WHERE "contract_id" = NEW."id" AND "status" = 'APPROVED'
+  ) THEN
+    RAISE EXCEPTION 'an employee contract cannot become active without an approved version' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END $;

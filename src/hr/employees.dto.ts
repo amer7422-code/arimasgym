@@ -31,4 +31,9 @@ export class CreatePlacementDto {
   @Transform(clean) @Length(2, 120) title!: string;
   @Matches(DATE_ONLY) startsOn!: string;
   @IsOptional() @Matches(DATE_ONLY) endsOn?: string | null;
+  @IsOptional() isPrimary?: boolean;
+}
+
+export class ClosePlacementDto {
+  @Matches(DATE_ONLY) endsOn!: string;
 }

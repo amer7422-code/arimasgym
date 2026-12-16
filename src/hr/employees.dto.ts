@@ -1,7 +1,7 @@
 import { Transform } from 'class-transformer';
 import { IsBoolean, IsOptional, IsUUID, Length, Matches } from 'class-validator';
 
-const DATE_ONLY = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 const clean = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
 
 export class CreateEmployeeDto {

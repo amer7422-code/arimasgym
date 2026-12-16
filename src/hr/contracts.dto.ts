@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsDefined, IsObject, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
+import { IsDefined, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -33,12 +33,10 @@ export class ContractVersionInputDto {
   compensationFrequency?: string | null;
 
   @IsOptional()
-  @IsObject()
-  benefitsSnapshot?: Record<string, unknown> | null;
+  benefitsSnapshot?: unknown;
 
   @IsOptional()
-  @IsObject()
-  termsSnapshot?: Record<string, unknown> | null;
+  termsSnapshot?: unknown;
 }
 
 export class CreateEmployeeContractDto {

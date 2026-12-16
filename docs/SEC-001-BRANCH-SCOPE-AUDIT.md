@@ -49,7 +49,7 @@ PRs #16, #17, #22, #25, #26 and #28 passed the full CI workflow: Prisma validati
 | `GET /members`, detail, statement; create/update/transfer | home-branch scope; explicit target-branch assertion on create/transfer; statement ledger lines additionally filtered by journal-entry branch | Scoped. Owner sees consolidated entries; branch staff see only their branch-scope entries. |
 | `GET/POST/PATCH /leads`, follow-up, conversion | lead branch checked; conversion delegates to member creation, which asserts target home branch | Scoped. |
 | `GET /branches`; branch create/update | list filtered to scope; branch mutation permission is owner-only | Scoped. |
-| `GET/POST/PATCH /staff`, assignments, password reset, enable/disable | list and nested assignments filtered; mutations use `loadManageable` and `checkGrantable` | Scoped after PR #16. |
+| `GET/POST /staff`, `PATCH /staff/{userId}` (another account only), `PATCH /staff/me`, assignments, password reset, enable/disable | list and nested assignments filtered; administrative mutations use `loadManageable` and `checkGrantable`; self profile is token-bound and requires `staff.self.update` | Scoped; HR-01 separates self-service from staff management. |
 | `GET/POST/PATCH /plans` | list filtered to global + allowed branch plans; plan mutation permission is owner-only | Scoped after PR #16. |
 | `GET/POST/freeze/unfreeze/cancel /subscriptions` | sell checks member home branch and sale branch; resource actions check member home branch | Scoped. |
 | `GET /reports/*`, `GET /audit-logs` | `scopedBranchIds`, branch filters and explicit `assertBranch`; debtor report now filters both member home branch and journal-entry branch | Scoped after follow-up. |

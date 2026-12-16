@@ -55,7 +55,7 @@
 | `role.manage` | ✓ | — | — | — | — | — |
 | `staff.assign.manager` | ✓ | — | — | — | — | — |
 | `staff.assign.accountant` | ✓ | — | — | — | — | — |
-| `staff.self.update` (edit your own name, phone and email; needs `staff.manage` to reach the route) | ✓ | — | — | — | — | — |
+| `staff.self.update` (edit only your own name, phone and email through `PATCH /staff/me`; does not grant staff management) | ✓ | — | — | — | — | — |
 | `whatsapp.template.manage` (WA-001: WhatsApp template library; organization-level; sends nothing) | ✓ | — | — | — | — | — |
 | `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; WA-004: turn automatic messages on or off, pick their template and delay; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
@@ -79,7 +79,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /branches`, `PATCH /branches/:id` | `branch.manage` |
 | `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
 | `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
-| All `/staff/*` operations | `staff.manage` |
+| `GET /staff`, `POST /staff`, `PATCH /staff/:userId` (another account only), `POST /staff/:userId/password`, `PUT /staff/:userId/assignments`, `POST /staff/:userId/disable`, `enable` | `staff.manage` |
+| `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone and email only |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |

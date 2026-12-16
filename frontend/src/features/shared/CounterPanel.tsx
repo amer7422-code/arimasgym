@@ -41,7 +41,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
 
   useEffect(() => {
     let alive = true;
-    void counterCustomizationApi.get(page).then((result) => {
+    void Promise.resolve().then(() => counterCustomizationApi.get(page)).then((result) => {
       if (!alive) return;
       setCanCustomize(result.canCustomize);
       const savedPeriod = result.settings.period ?? 'all';

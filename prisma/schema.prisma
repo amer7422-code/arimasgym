@@ -323,7 +323,7 @@ model EmployeeProfile {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user                 User                  @relation(fields: [userId], references: [id], onDelete: SetNull)
+  user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   employmentPeriods    EmploymentPeriod[]
 
   @@map("employee_profiles")

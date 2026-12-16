@@ -443,7 +443,9 @@ export class SubscriptionsService {
         ptPlanTypeIds: configured?.ptPlanTypeIds ?? [],
       };
       let hasGymMembership = false;
-      if (eligibilitySettings.ptRequiresGymMembership && plan.typeId && eligibilitySettings.ptPlanTypeIds.includes(plan.typeId)) {
+      let qualifyingGymSubscriptionIds: string[] = [];
+      const isPersonalTrainingPlan = plan.typeId !== null && eligibilitySettings.ptPlanTypeIds.includes(plan.typeId);
+      if (eligibilitySettings.ptRequiresGymMembership && isPersonalTrainingPlan) {
         const currentSubscriptions = await tx.subscription.findMany({
           where: {
             memberId: member.id,
@@ -451,11 +453,12 @@ export class SubscriptionsService {
             startDate: { lte: toDbDate(startDate) },
             endDate: { gte: toDbDate(startDate) },
           },
-          select: { plan: { select: { typeId: true } } },
+          select: { id: true, plan: { select: { typeId: true } } },
         });
-        hasGymMembership = currentSubscriptions.some((current) =>
-          current.plan.typeId === null || !eligibilitySettings.ptPlanTypeIds.includes(current.plan.typeId),
-        );
+        qualifyingGymSubscriptionIds = currentSubscriptions
+          .filter((current) => current.plan.typeId === null || !eligibilitySettings.ptPlanTypeIds.includes(current.plan.typeId))
+          .map((current) => current.id);
+        hasGymMembership = qualifyingGymSubscriptionIds.length > 0;
       }
       const eligibilityIssues = checkEligibility(eligibilitySettings, {
         gender: member.gender,
@@ -473,12 +476,18 @@ export class SubscriptionsService {
       }
 
       const endDate = addDays(startDate, plan.durationDays - 1);
+      // A PT add-on may overlap only with the active gym subscription that qualifies it.
+      // All other overlaps (including PT-to-PT) remain blocked.
+      const allowedGymOverlapIds = isPersonalTrainingPlan && eligibilitySettings.ptRequiresGymMembership && hasGymMembership
+        ? qualifyingGymSubscriptionIds
+        : [];
       const overlap = await tx.subscription.findFirst({
         where: {
           memberId: member.id,
           status: { not: 'CANCELLED' },
           startDate: { lte: toDbDate(endDate) },
           endDate: { gte: toDbDate(startDate) },
+          ...(allowedGymOverlapIds.length ? { NOT: { id: { in: allowedGymOverlapIds } } } : {}),
         },
         select: { id: true },
       });

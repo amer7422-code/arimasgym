@@ -12,7 +12,7 @@ import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { checkEligibility, type EligibilitySettings } from '../members/eligibility';
 import { IDENTITY_TYPES } from '../members/members.dto';
-import { normalizeIdentityNumber } from '../members/members.service';
+import { normalizeIdentityNumber } from '../members/identity';
 import type { ImportMembersResponse, ImportRowErrorResponse } from './imports.response';
 
 export const IMPORT_COLUMNS = [

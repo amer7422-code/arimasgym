@@ -5,6 +5,7 @@ import type { StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { DashboardCustomizationService } from './dashboard-customization.service';
 import type { CounterPage, SetCounterCustomizationDto } from './counter-customization.dto';
+import { isDateString } from '../common/dates';
 
 const KEYS: Record<CounterPage, string[]> = {
   subscriptions: ['total', 'active', 'upcoming', 'frozen', 'expired', 'cancelled'],
@@ -13,6 +14,8 @@ const KEYS: Record<CounterPage, string[]> = {
 const COLORS = ['slate', 'blue', 'cyan', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
 const SIZES = ['sm', 'md', 'lg'];
 const PERIODS = ['all', 'today', '7d', '30d', '90d', 'custom'];
+
+type CounterSettings = { cards: CounterSetting[]; period: string; dataScope: string; periodFrom?: string; periodTo?: string };
 
 type CounterSetting = {
   key: string;
@@ -73,7 +76,7 @@ export class CounterCustomizationService {
     })) };
   }
 
-  private validate(page: CounterPage, value: Record<string, unknown>): { cards: CounterSetting[] } {
+  private validate(page: CounterPage, value: Record<string, unknown>): CounterSettings {
     if (!value || typeof value !== 'object' || !Array.isArray(value.cards) || value.cards.length > KEYS[page].length) {
       throw new BadRequestException('Invalid counter settings');
     }
@@ -100,6 +103,23 @@ export class CounterCustomizationService {
         ...(typeof period === 'string' ? { period } : {}),
       };
     });
-    return { cards: cards.sort((a, b) => a.sortOrder - b.sortOrder) };
+    const period = typeof value.period === 'string' ? value.period : 'all';
+    const dataScope = typeof value.dataScope === 'string' ? value.dataScope : 'currentBranch';
+    if (!PERIODS.includes(period)) throw new BadRequestException('Invalid counter period');
+    if (!['currentBranch', 'accessibleBranches'].includes(dataScope)) throw new BadRequestException('Invalid counter data scope');
+    const periodFrom = value.periodFrom;
+    const periodTo = value.periodTo;
+    if (periodFrom !== undefined && (typeof periodFrom !== 'string' || !isDateString(periodFrom))) throw new BadRequestException('Invalid periodFrom');
+    if (periodTo !== undefined && (typeof periodTo !== 'string' || !isDateString(periodTo))) throw new BadRequestException('Invalid periodTo');
+    if (period === 'custom' && (typeof periodFrom !== 'string' || typeof periodTo !== 'string' || periodFrom > periodTo)) {
+      throw new BadRequestException('Custom period requires a valid periodFrom and periodTo range');
+    }
+    return {
+      cards: cards.sort((a, b) => a.sortOrder - b.sortOrder),
+      period,
+      dataScope,
+      ...(typeof periodFrom === 'string' ? { periodFrom } : {}),
+      ...(typeof periodTo === 'string' ? { periodTo } : {}),
+    };
   }
 }

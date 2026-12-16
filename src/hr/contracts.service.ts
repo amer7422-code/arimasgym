@@ -36,6 +36,7 @@ function assertCompensationGroup(input: VersionInput, existing?: {
 function assertSnapshotSize(value: unknown, field: string): void {
   if (value === undefined || value === null) return;
   const encoded = JSON.stringify(value);
+  if (typeof encoded !== 'string') throw new BadRequestException(`${field} must be JSON serializable`);
   if (Buffer.byteLength(encoded, 'utf8') > 16_384) throw new BadRequestException(`${field} exceeds the 16 KB limit`);
   if (typeof value !== 'object') throw new BadRequestException(`${field} must be a JSON object or array`);
   const inspect = (item: unknown): void => {

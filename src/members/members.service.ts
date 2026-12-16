@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma, type IdentityDocumentType } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
@@ -10,6 +10,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
+import { checkEligibility, type EligibilitySettings } from '../enrollment/eligibility';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 
@@ -69,9 +70,36 @@ export class MembersService {
   async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
+    const identity = identityPair(dto.identityType, dto.identityNumber);
+    const hasContactData = Boolean(dto.emergencyContactName?.trim() || dto.emergencyContactPhone?.trim() || dto.guardianName?.trim() || dto.guardianPhone?.trim() || dto.guardianRelation?.trim());
+    if (hasContactData && !hasPermission(staff, 'member.contact.manage', dto.homeBranchId)) {
+      throw new ForbiddenException('Recording guardian or emergency contact details needs member.contact.manage');
+    }
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
-      const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
+      const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true, timezone: true } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      const configured = await tx.subscriptionSettings.findUnique({ where: { id: 1 } });
+      const settings: EligibilitySettings = {
+        requireIdentity: configured?.requireIdentity ?? false,
+        requireGuardianForMinors: configured?.requireGuardianForMinors ?? false,
+        ptRequiresGymMembership: configured?.ptRequiresGymMembership ?? false,
+        ptMinAge: configured?.ptMinAge ?? 16,
+        ptPlanTypeIds: configured?.ptPlanTypeIds ?? [],
+      };
+      const registrationIssues = checkEligibility(settings, {
+        gender: dto.gender ?? null,
+        birthDate: dto.birthDate?.slice(0, 10) ?? null,
+        hasIdentity: Boolean(identity.identityNumber),
+        hasGuardian: Boolean(dto.guardianName?.trim() && dto.guardianPhone?.trim()),
+        hasGymMembership: false,
+      }, null, todayIn(branch.timezone));
+      const hardIssues = registrationIssues.filter((issue) => !issue.overridable);
+      if (hardIssues.length) throw new BadRequestException(hardIssues.map((issue) => issue.message).join('; '));
+      const identityIssues = registrationIssues.filter((issue) => issue.code === 'IDENTITY_REQUIRED');
+      if (identityIssues.length) {
+        if (!hasPermission(staff, 'member.identity.override', dto.homeBranchId)) throw new ForbiddenException('An identity document is required');
+        if (!dto.overrideReason?.trim()) throw new BadRequestException('Write the reason for the identity requirement override');
+      }
       const member = await tx.member.create({
         data: {
           fullName: dto.fullName.trim(),
@@ -82,14 +110,17 @@ export class MembersService {
           emergencyContactName: dto.emergencyContactName,
           emergencyContactPhone: dto.emergencyContactPhone ? phoneOrThrow(dto.emergencyContactPhone, 'emergencyContactPhone') : undefined,
           notes: dto.notes,
-          ...identityPair(dto.identityType, dto.identityNumber),
+          ...identity,
           guardianName: dto.guardianName?.trim() || undefined,
           guardianPhone: dto.guardianPhone ? phoneOrThrow(dto.guardianPhone, 'guardianPhone') : undefined,
           guardianRelation: dto.guardianRelation?.trim() || undefined,
         },
         select: MEMBER_LIST_SELECT,
       });
-      await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, tx);
+      await this.audit.record({
+        action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId,
+        ...(identityIssues.length ? { data: { overridden: ['IDENTITY_REQUIRED'], overrideReason: dto.overrideReason!.trim() } } : {}),
+      }, tx);
       await this.outbox.append(tx, {
         eventType: 'member.created', aggregateType: 'member', aggregateId: member.id,
         branchId: dto.homeBranchId, payload: { memberId: member.id, branchId: dto.homeBranchId, memberNo: member.memberNo },
@@ -144,6 +175,7 @@ export class MembersService {
     const today = todayIn(member.homeBranch.timezone);
     const canReadFinancials = hasPermission(staff, 'member.finance.read', member.homeBranchId);
     const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
+    const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId);
     const balance = canReadFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : null;
     return {
       id: member.id,
@@ -152,14 +184,14 @@ export class MembersService {
       phone: member.phone,
       gender: member.gender,
       birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
-      emergencyContactName: member.emergencyContactName,
-      emergencyContactPhone: member.emergencyContactPhone,
+      emergencyContactName: canReadContacts ? member.emergencyContactName : null,
+      emergencyContactPhone: canReadContacts ? member.emergencyContactPhone : null,
       identityType: member.identityType,
       identityNumber: canReadIdentity ? member.identityNumber : null,
       identityOnFile: member.identityNumber !== null,
-      guardianName: member.guardianName,
-      guardianPhone: member.guardianPhone,
-      guardianRelation: member.guardianRelation,
+      guardianName: canReadContacts ? member.guardianName : null,
+      guardianPhone: canReadContacts ? member.guardianPhone : null,
+      guardianRelation: canReadContacts ? member.guardianRelation : null,
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,
@@ -182,8 +214,42 @@ export class MembersService {
   async update(staff: StaffContext, id: string, dto: UpdateMemberDto): Promise<MemberDetailResponse> {
     try {
       await this.prisma.$transaction(async (tx) => {
-        const before = await tx.member.findUnique({ where: { id }, select: { homeBranchId: true } });
+        const before = await tx.member.findUnique({
+          where: { id },
+          select: {
+            homeBranchId: true, birthDate: true, identityType: true, identityNumber: true,
+            guardianName: true, guardianPhone: true, homeBranch: { select: { timezone: true } },
+          },
+        });
         if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
+        const contactFieldsChanged = ['emergencyContactName', 'emergencyContactPhone', 'guardianName', 'guardianPhone', 'guardianRelation']
+          .some((field) => Object.prototype.hasOwnProperty.call(dto, field));
+        if (contactFieldsChanged && !hasPermission(staff, 'member.contact.manage', before.homeBranchId)) {
+          throw new ForbiddenException('Changing guardian or emergency contact details needs member.contact.manage');
+        }
+        if (dto.identityType !== undefined || dto.identityNumber !== undefined) {
+          const settings = await tx.subscriptionSettings.findUnique({ where: { id: 1 }, select: { requireIdentity: true } });
+          if (settings?.requireIdentity && !(dto.identityType && dto.identityNumber?.trim())) {
+            throw new BadRequestException('An identity document is required');
+          }
+        }
+        if (dto.birthDate !== undefined || dto.guardianName !== undefined || dto.guardianPhone !== undefined) {
+          const settings = await tx.subscriptionSettings.findUnique({ where: { id: 1 }, select: { requireGuardianForMinors: true } });
+          if (settings?.requireGuardianForMinors) {
+            const birthDate = dto.birthDate?.slice(0, 10) ?? (before.birthDate ? fromDbDate(before.birthDate) : null);
+            const guardianName = dto.guardianName === undefined ? before.guardianName : dto.guardianName.trim() || null;
+            const guardianPhone = dto.guardianPhone === undefined ? before.guardianPhone : dto.guardianPhone.trim() || null;
+            const hasGuardian = Boolean(guardianName?.trim() && guardianPhone?.trim());
+            const age = birthDate ? (() => {
+              const [by, bm, bd] = birthDate.split('-').map(Number);
+              const [y, m, d] = todayIn(before.homeBranch.timezone).split('-').map(Number);
+              return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+            })() : null;
+            if (!hasGuardian && (age === null || age < 18)) {
+              throw new BadRequestException(age === null ? 'Enter the birth date or a guardian\'s name and phone' : 'A member under 18 needs a guardian\'s name and phone');
+            }
+          }
+        }
         await tx.member.update({
           where: { id },
           data: {

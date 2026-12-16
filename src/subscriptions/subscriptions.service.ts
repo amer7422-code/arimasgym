@@ -266,7 +266,7 @@ export class SubscriptionsService {
   }
 
   async planStats(staff: StaffContext, branchId: string) {
-    this.assertOwner(staff);
+    if (!hasPermission(staff, 'plan.manage', branchId)) throw new ForbiddenException('Missing plan.manage permission');
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
     if (!branch) throw new NotFoundException('Branch not found');

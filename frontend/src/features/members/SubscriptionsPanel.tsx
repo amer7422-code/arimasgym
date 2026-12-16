@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useAuth } from '../../auth/AuthProvider';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, type PendingRequest } from '../../shared/pendingRequest';
+import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import SubscriptionActions from './SubscriptionActions';
 
 type SubscriptionSummary = {
@@ -71,6 +72,7 @@ export default function SubscriptionsPanel(props: Props) {
     canFreeze, canCancel, isArabic, onChanged,
   } = props;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
+  const { user } = useAuth();
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -78,9 +80,9 @@ export default function SubscriptionsPanel(props: Props) {
   // retry sends the same Idempotency-Key and the server returns the first sale instead of selling a renewal.
   const pendingScope = staffScope(user?.id, `sale.${memberId}`);
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
-  const [planId, setPlanId] = useState(() => pendingSale?.body.planId ?? '');
-  const [startDate, setStartDate] = useState(() => pendingSale?.body.startDate ?? '');
-  const [salePrice, setSalePrice] = useState(() => pendingSale?.body.price ?? '');
+  const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
+  const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
+  const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);

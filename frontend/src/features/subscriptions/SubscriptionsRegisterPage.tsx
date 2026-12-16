@@ -211,12 +211,12 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
           void load(page, appliedFilters);
         }}
         counters={[
-          { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: formatNumber(stats?.total ?? 0, locale) },
-          { key: 'active', label: isArabic ? 'النشطة' : 'Active', value: formatNumber(stats?.active ?? 0, locale) },
-          { key: 'upcoming', label: isArabic ? 'القادمة' : 'Upcoming', value: formatNumber(stats?.upcoming ?? 0, locale) },
-          { key: 'frozen', label: isArabic ? 'المجمّدة' : 'Frozen', value: formatNumber(stats?.frozen ?? 0, locale) },
-          { key: 'expired', label: isArabic ? 'المنتهية' : 'Expired', value: formatNumber(stats?.expired ?? 0, locale) },
-          { key: 'cancelled', label: isArabic ? 'الملغاة' : 'Cancelled', value: formatNumber(stats?.cancelled ?? 0, locale) },
+          { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: stats ? formatNumber(stats.total, locale) : '—' },
+          { key: 'active', label: isArabic ? 'النشطة' : 'Active', value: stats ? formatNumber(stats.active, locale) : '—' },
+          { key: 'upcoming', label: isArabic ? 'القادمة' : 'Upcoming', value: stats ? formatNumber(stats.upcoming, locale) : '—' },
+          { key: 'frozen', label: isArabic ? 'المجمّدة' : 'Frozen', value: stats ? formatNumber(stats.frozen, locale) : '—' },
+          { key: 'expired', label: isArabic ? 'المنتهية' : 'Expired', value: stats ? formatNumber(stats.expired, locale) : '—' },
+          { key: 'cancelled', label: isArabic ? 'الملغاة' : 'Cancelled', value: stats ? formatNumber(stats.cancelled, locale) : '—' },
         ]}
       />
 

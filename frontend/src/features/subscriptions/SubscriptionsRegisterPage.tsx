@@ -3,6 +3,7 @@ import { AlertCircle, LoaderCircle, RefreshCw, Search } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import CounterPanel from '../shared/CounterPanel';
 
 type SubscriptionState = 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'EXPIRED' | 'CANCELLED';
 type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'CANCELLED';
@@ -25,6 +26,7 @@ type RegisterRow = {
 };
 
 type RegisterResponse = { items: RegisterRow[]; page: number; pageSize: number; total: number };
+type RegisterStats = { total: number; active: number; upcoming: number; frozen: number; expired: number; cancelled: number; asOf: string };
 type Filters = {
   q: string;
   status: '' | PersistedStatus;
@@ -79,6 +81,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<RegisterResponse | null>(null);
+  const [stats, setStats] = useState<RegisterStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -122,6 +125,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const load = useCallback(async (nextPage: number, nextFilters: Filters) => {
     if (!branchId) {
       setData(null);
+      setStats(null);
       setLoading(false);
       setError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
       return;
@@ -140,9 +144,13 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       for (const key of ['startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'] as const) {
         if (nextFilters[key]) params.set(key, nextFilters[key]);
       }
-      const result = await apiRequest<RegisterResponse>(`/subscriptions?${params.toString()}`);
+      const [result, statsResult] = await Promise.all([
+        apiRequest<RegisterResponse>(`/subscriptions?${params.toString()}`),
+        apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null),
+      ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
+      setStats(statsResult);
       setPage(result.page);
     } catch (requestError) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
@@ -159,6 +167,7 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     setAppliedFilters(emptyFilters);
     setPage(1);
     setData(null);
+    setStats(null);
     void load(1, emptyFilters);
   }, [branchId, load]);
 
@@ -187,6 +196,19 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
         </div>
         <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">{words.readOnly}</p>
       </header>
+
+      <CounterPanel
+        page="subscriptions"
+        isArabic={isArabic}
+        counters={[
+          { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: formatNumber(stats?.total ?? 0, locale) },
+          { key: 'active', label: isArabic ? 'النشطة' : 'Active', value: formatNumber(stats?.active ?? 0, locale) },
+          { key: 'upcoming', label: isArabic ? 'القادمة' : 'Upcoming', value: formatNumber(stats?.upcoming ?? 0, locale) },
+          { key: 'frozen', label: isArabic ? 'المجمّدة' : 'Frozen', value: formatNumber(stats?.frozen ?? 0, locale) },
+          { key: 'expired', label: isArabic ? 'المنتهية' : 'Expired', value: formatNumber(stats?.expired ?? 0, locale) },
+          { key: 'cancelled', label: isArabic ? 'الملغاة' : 'Cancelled', value: formatNumber(stats?.cancelled ?? 0, locale) },
+        ]}
+      />
 
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <form className="space-y-3" onSubmit={applyFilters}>

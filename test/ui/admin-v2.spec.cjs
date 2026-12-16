@@ -1391,7 +1391,7 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   expect(conversion.method).toBe('POST');
   expect(conversion.body).toMatchObject({
     gender: 'FEMALE', birthDate: '1995-05-20', identityType: 'NATIONAL_ID',
-    identityNumber: 'LEAD1201', guardianName: 'ولي الأمر', guardianPhone: '+249950000121',
+    identityNumber: 'LEAD-1201', guardianName: 'ولي الأمر', guardianPhone: '+249950000121',
   });
   await expect(page.getByText('أصبح عضواً')).toBeVisible();
 });

@@ -175,7 +175,8 @@ export class MembersService {
     const today = todayIn(member.homeBranch.timezone);
     const canReadFinancials = hasPermission(staff, 'member.finance.read', member.homeBranchId);
     const canReadIdentity = hasPermission(staff, 'member.identity.read', member.homeBranchId);
-    const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId);
+    const canReadContacts = hasPermission(staff, 'member.contact.read', member.homeBranchId)
+      || hasPermission(staff, 'member.contact.manage', member.homeBranchId);
     const balance = canReadFinancials ? await this.ledger.memberBalance(member.id, member.homeBranch.currency) : null;
     return {
       id: member.id,
@@ -222,8 +223,8 @@ export class MembersService {
           },
         });
         if (!before || !canAccessBranch(staff, before.homeBranchId)) throw new NotFoundException();
-        const contactFieldsChanged = ['emergencyContactName', 'emergencyContactPhone', 'guardianName', 'guardianPhone', 'guardianRelation']
-          .some((field) => Object.prototype.hasOwnProperty.call(dto, field));
+        const contactFieldsChanged = dto.emergencyContactName !== undefined || dto.emergencyContactPhone !== undefined
+          || dto.guardianName !== undefined || dto.guardianPhone !== undefined || dto.guardianRelation !== undefined;
         if (contactFieldsChanged && !hasPermission(staff, 'member.contact.manage', before.homeBranchId)) {
           throw new ForbiddenException('Changing guardian or emergency contact details needs member.contact.manage');
         }

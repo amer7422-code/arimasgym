@@ -46,7 +46,7 @@ The existing route destinations remain canonical; no parallel quick-add or conve
 - `POST /leads/{id}/convert` accepts optional birth date, identity document and guardian details, then uses that same member-creation service.
 - `PATCH /members/{id}` revalidates identity and guardian requirements when registration-sensitive fields change. Guardian/emergency contact writes require `member.contact.manage`.
 - `GET /members/{id}` redacts guardian/emergency details unless `member.contact.read` or `member.contact.manage` is held; identity number remains separately protected by `member.identity.read`.
-- `POST /imports/members` is also a member-creation path: dry-run and commit enforce the same identity/guardian settings; commit creates rows through `MembersService` in the same transaction as imported subscriptions/opening balances.
+- `POST /imports/members` is also a member-creation path: dry-run and commit enforce the same identity/guardian settings; commit revalidates the shared member registration policy inside the same transaction as imported subscriptions/opening balances.
 - `POST /subscriptions` checks the selected plan's age, gender and personal-training rules. It does not reapply registration-only identity/guardian requirements to existing members; missing profile data is required only when a plan eligibility rule depends on it. A qualifying active gym subscription may overlap a PT add-on only when `ptRequiresGymMembership` is enabled; PT-to-PT and other overlaps remain blocked.
 
 ## 2. Route inventory

@@ -72,6 +72,10 @@
     {
       "name": "WhatsApp",
       "description": "WA-001 template library and Cloud API settings; WA-002 linked numbers (QR or pairing code, official API slot) and contact consent. Nothing is sent automatically."
+    },
+    {
+      "name": "HR",
+      "description": "Employee profiles, employment history and contracts."
     }
   ],
   "paths": {
@@ -23307,6 +23311,389 @@
           }
         }
       }
+    },
+    "/hr/employees": {
+      "get": {
+        "summary": "List employees visible in the caller's branch scope",
+        "operationId": "listHrEmployees",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employee.read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create an employee profile and initial employment placement",
+        "operationId": "createHrEmployee",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employee.manage"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/employees/{id}": {
+      "get": {
+        "summary": "Get an employee visible in the caller's branch scope",
+        "operationId": "getHrEmployee",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employee.read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "summary": "Update an employee profile",
+        "operationId": "updateHrEmployee",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employee.manage"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeProfileResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEmployeeDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/employment-periods": {
+      "get": {
+        "summary": "List employment periods visible in the caller's branch scope",
+        "operationId": "listHrEmploymentPeriods",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employeeProfileId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employee.read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentPeriodResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create a new employment period and its primary placement",
+        "operationId": "createHrEmploymentPeriod",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employment.manage"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentPeriodResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmploymentPeriodDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/employment-periods/{id}/close": {
+      "patch": {
+        "summary": "Close an employment period after all placements are closed",
+        "operationId": "closeHrEmploymentPeriod",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employment.manage"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentPeriodResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseEmploymentPeriodDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/placements": {
+      "post": {
+        "summary": "Create an additional employment placement",
+        "operationId": "createHrEmploymentPlacement",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employment.manage"
+        ],
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentPlacementResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlacementDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/placements/{id}/close": {
+      "patch": {
+        "summary": "Close an employment placement",
+        "operationId": "closeHrEmploymentPlacement",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.employment.manage"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmploymentPlacementResponse"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClosePlacementDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -35531,6 +35918,170 @@
             }
           }
         }
+      },
+      "CreateEmployeeDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fullName",
+          "branchId",
+          "title",
+          "startsOn"
+        ],
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "UpdateEmployeeDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [],
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          }
+        }
+      },
+      "CreateEmploymentPeriodDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "employeeProfileId",
+          "branchId",
+          "title",
+          "startsOn"
+        ],
+        "properties": {
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "CreatePlacementDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "employmentPeriodId",
+          "employeeProfileId",
+          "branchId",
+          "title",
+          "startsOn"
+        ],
+        "properties": {
+          "employmentPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "isPrimary": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ClosePlacementDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "endsOn"
+        ],
+        "properties": {
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "CloseEmploymentPeriodDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "endsOn"
+        ],
+        "properties": {
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "EmployeeProfileResponse": {
+        "type": "object",
+        "description": "Employee profile with employment periods and only branch-visible placements for the caller.",
+        "additionalProperties": true
+      },
+      "EmploymentPeriodResponse": {
+        "type": "object",
+        "description": "Employment period with placements filtered to the caller's branch scope.",
+        "additionalProperties": true
+      },
+      "EmploymentPlacementResponse": {
+        "type": "object",
+        "description": "Employment placement record.",
+        "additionalProperties": true
       }
     }
   }

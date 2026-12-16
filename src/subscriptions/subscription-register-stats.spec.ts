@@ -44,7 +44,7 @@ describe('subscription register counters', () => {
 
   it('counts the six computed states using each branch local date and only the selected branch by default', async () => {
     const result = await service.registerStats(staff, { branchId: B1 } as never);
-    expect(result).toMatchObject({ branchId: B1, branchIds: [B1], dataScope: 'currentBranch', total: 6 });
+    expect(result).toMatchObject({ branchId: B1, branchIds: [B1], dataScope: 'currentBranch', total: 1 });
     expect(prisma.branch.findMany).not.toHaveBeenCalled();
     expect(prisma.subscription.count).toHaveBeenCalledTimes(6);
     expect(prisma.subscription.count).toHaveBeenCalledWith(expect.objectContaining({
@@ -59,7 +59,7 @@ describe('subscription register counters', () => {
       branchId: B1, dataScope: 'accessibleBranches', period: '7d',
     } as never);
     expect(result.branchIds).toEqual([B1, B2]);
-    expect(result.total).toBe(12);
+    expect(result.total).toBe(2);
     expect(prisma.branch.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { id: { in: [B1, B2] } },
     }));

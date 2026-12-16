@@ -87,6 +87,7 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     try {
       const result = await counterCustomizationApi.save(page, { cards: settings, period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });
       setSettings(result.settings.cards);
+      onOptionsChange?.({ period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });
       setEditing(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (isArabic ? 'تعذر حفظ التخصيص.' : 'Could not save customization.'));

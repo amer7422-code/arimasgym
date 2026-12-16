@@ -58,7 +58,7 @@ export const PERMISSIONS = [
   'role.manage',
   'staff.assign.manager',
   'staff.assign.accountant',
-  // Editing one's own name, phone (the login) and email on the staff screen. OWNER only by default.
+  // Editing only the authenticated account's name, phone (the login) and email through PATCH /staff/me. OWNER only by default.
   'staff.self.update',
   // WhatsApp (WA-001). Organization-level; OWNER only by default. Phase 1 sends no message.
   'whatsapp.template.manage',

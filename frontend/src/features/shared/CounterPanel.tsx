@@ -84,6 +84,10 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     setSettings(sorted.map((item, sortOrder) => ({ ...item, sortOrder })));
   }
   async function save() {
+    if (period === 'custom' && (!periodFrom || !periodTo || periodFrom > periodTo)) {
+      setError(isArabic ? 'حدد فترة صحيحة من تاريخ وإلى تاريخ.' : 'Choose a valid custom date range.');
+      return;
+    }
     setBusy(true); setError(null);
     try {
       const result = await counterCustomizationApi.save(page, { cards: settings, period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });

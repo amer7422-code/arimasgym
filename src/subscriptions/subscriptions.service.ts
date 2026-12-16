@@ -518,6 +518,51 @@ export class SubscriptionsService {
     return db ? run(db) : this.prisma.$transaction(run);
   }
 
+  async registerStats(staff: StaffContext, dto: SubscriptionRegisterQueryDto) {
+    assertBranch(staff, dto.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, timezone: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const ranges = [
+      ['startDateFrom', dto.startDateFrom, dto.startDateTo],
+      ['endDateFrom', dto.endDateFrom, dto.endDateTo],
+    ] as const;
+    for (const [name, from, to] of ranges) {
+      if (from && !isDateString(from)) throw new BadRequestException(`${name} must be a valid YYYY-MM-DD date`);
+      if (to && !isDateString(to)) throw new BadRequestException(`${name.replace('From', 'To')} must be a valid YYYY-MM-DD date`);
+      if (from && to && from > to) throw new BadRequestException(`${name} must not be after its end date`);
+    }
+    const q = dto.q?.trim();
+    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
+    const where: Prisma.SubscriptionWhereInput = {
+      member: { homeBranchId: dto.branchId },
+      ...(dto.status ? { status: dto.status } : {}),
+      ...(dto.planId ? { planId: dto.planId } : {}),
+      ...(dto.startDateFrom || dto.startDateTo
+        ? { startDate: { ...(dto.startDateFrom ? { gte: toDbDate(dto.startDateFrom) } : {}), ...(dto.startDateTo ? { lte: toDbDate(dto.startDateTo) } : {}) } }
+        : {}),
+      ...(dto.endDateFrom || dto.endDateTo
+        ? { endDate: { ...(dto.endDateFrom ? { gte: toDbDate(dto.endDateFrom) } : {}), ...(dto.endDateTo ? { lte: toDbDate(dto.endDateTo) } : {}) } }
+        : {}),
+      ...(q ? { member: { homeBranchId: dto.branchId, OR: [
+        { fullName: { contains: q, mode: 'insensitive' } },
+        ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
+        ...(/^\\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+      ] } } : {}),
+    };
+    const today = todayIn(branch.timezone);
+    const count = (extra: Prisma.SubscriptionWhereInput = {}) =>
+      this.prisma.subscription.count({ where: { AND: [where, extra] } });
+    const [total, cancelled, expired, frozen, upcoming, active] = await Promise.all([
+      count(),
+      count({ status: 'CANCELLED' }),
+      count({ status: { not: 'CANCELLED' }, endDate: { lt: toDbDate(today) } }),
+      count({ status: 'FROZEN', endDate: { gte: toDbDate(today) } }),
+      count({ status: 'ACTIVE', startDate: { gt: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
+      count({ status: 'ACTIVE', startDate: { lte: toDbDate(today) }, endDate: { gte: toDbDate(today) } }),
+    ]);
+    return { branchId: dto.branchId, asOf: today, total, active, upcoming, frozen, expired, cancelled };
+  }
+
   // Read-only register: staff may see subscriptions only for members managed by
   // the selected home branch. Sale origin is metadata, never the privacy boundary.
   async listRegister(staff: StaffContext, dto: SubscriptionRegisterQueryDto): Promise<SubscriptionRegisterResponse> {

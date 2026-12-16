@@ -75,7 +75,7 @@ Contracts and compensation are organization-wide sensitive records. New permissi
 - `hr.compensation.read`
 - `hr.compensation.manage`
 
-The API must omit compensation fields unless the caller holds `hr.compensation.read`. Supplying or changing compensation requires `hr.compensation.manage` (and the relevant contract create/update permission). Approval of a version containing compensation requires the approver to hold compensation-read permission. All permissions must be added to both the TypeScript registry and PostgreSQL `permission_catalog`; default grants remain OWNER-only.
+The API must omit compensation fields unless the caller holds `hr.compensation.read`. Because `benefitsSnapshot` and `termsSnapshot` are flexible JSON and may contain compensation under arbitrary keys or prose, both snapshots are also withheld without `hr.compensation.read`; this avoids relying on an incomplete key-name denylist. Supplying or changing compensation requires `hr.compensation.manage` (and the relevant contract create/update permission). Approval of a version containing compensation requires the approver to hold compensation-read permission. All permissions must be added to both the TypeScript registry and PostgreSQL `permission_catalog`; default grants remain OWNER-only.
 
 ## 6. Audit and privacy
 

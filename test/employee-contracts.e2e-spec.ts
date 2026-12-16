@@ -91,8 +91,15 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
     expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
     expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');
+    expect(detail.body.versions[0]).not.toHaveProperty('benefitsSnapshot');
+    expect(detail.body.versions[0]).not.toHaveProperty('termsSnapshot');
+    const ownerDetail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(ownerToken)).expect(200);
+    expect(ownerDetail.body.versions[0].benefitsSnapshot).toEqual({ transport: true });
+    expect(ownerDetail.body.versions[0].termsSnapshot).toEqual({ probationDays: 90 });
     const history = await api().get(`/hr/contracts/${created.body.id}/history`).set(auth(readOnlyHrToken)).expect(200);
     expect(history.body[0]).not.toHaveProperty('compensationAmount');
+    expect(history.body[0]).not.toHaveProperty('benefitsSnapshot');
+    expect(history.body[0]).not.toHaveProperty('termsSnapshot');
     const draftId = detail.body.versions[0].id as string;
     const submitted = await api().post(`/hr/contracts/${created.body.id}/versions/${draftId}/submit`).set(auth(readOnlyHrToken)).expect(201);
     expect(submitted.body).not.toHaveProperty('compensationAmount');
@@ -101,11 +108,11 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   });
 
   it('submits and approves versions, supersedes the previous approval, and prevents mutation or deletion', async () => {
-    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     const first = created.body.versions[0];
     await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/submit`).set(auth(ownerToken)).expect(201);
-    await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(readOnlyHrToken)).expect(403);
-    const approved = await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(ownerToken)).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(ownerToken)).expect(403);
+    const approved = await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(readOnlyHrToken)).expect(201);
     expect(approved.body.status).toBe('APPROVED');
     expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('ACTIVE');
 
@@ -117,12 +124,10 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
 
     const next = await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
       startsOn: '2026-02-01', employmentType: 'FULL_TIME',
-      compensationType: 'FIXED', compensationAmount: '14000.00',
-      compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
       termsSnapshot: { probationDays: 60 },
     }).expect(201);
     await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/submit`).set(auth(ownerToken)).expect(201);
-    await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/approve`).set(auth(ownerToken)).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/approve`).set(auth(readOnlyHrToken)).expect(201);
     expect((await prisma.employeeContractVersion.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('SUPERSEDED');
   });
 

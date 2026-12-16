@@ -202,3 +202,15 @@ The `feat/hr-02b-employment-history` branch adds:
 - [ ] Automated architecture dependency guard added if the codebase introduces stable module boundary metadata.
 
 **Status:** current domain ownership and allowed dependency map documented; exhaustive database cardinality and full feature traceability remain separate acceptance tasks.
+
+
+## HR-02D — employee API and access boundaries
+
+- `EmployeeProfile` is the durable employee identity and may optionally link to one login `User`; the login remains the authentication identity.
+- `EmploymentPeriod` represents one hiring spell. Rehire creates a new period after the prior period and its placements are closed.
+- `EmploymentPlacement` represents a role at one branch. Branch-scoped reads include only placements in the caller's branch scope; write operations verify the requested branch on the server.
+- Closing a placement or employment period is a one-way historical transition. A period can be closed only after every placement in that period is closed, and only when the caller can access every placement affected.
+- HR employee and employment changes write audit records and identifier-only outbox events in the same database transaction.
+- Contract approval is independent from submission: the submitting user cannot approve that version.
+- PostgreSQL exclusion constraints prevent overlapping employment periods and overlapping primary placements; row locks serialize primary-placement checks. Placements may be backfilled into a closed period only when their dates remain within its recorded bounds; the database enforces those bounds.
+- Payroll, contract document storage, and an employment approval lifecycle are not introduced by this slice.

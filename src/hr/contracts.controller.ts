@@ -20,6 +20,12 @@ export class EmployeeContractsController {
     return this.contracts.get(actor, id);
   }
 
+  @Get(':id/history')
+  @RequirePermission('hr.contracts.read', { scope: 'org' })
+  history(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string) {
+    return this.contracts.history(actor, id);
+  }
+
   @Post()
   @RequirePermission('hr.contracts.create', { scope: 'org' })
   create(@CurrentStaff() actor: StaffContext, @Body() dto: CreateEmployeeContractDto) {

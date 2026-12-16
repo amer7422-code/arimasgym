@@ -296,6 +296,7 @@ model User {
   createdMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingCreatedBy")
   updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
+  counterCustomizationPreferences CounterCustomizationPreference[]
   heldPosOrders                               PosHeldOrder[]
   claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
   finalizedPosHeldOrders                      PosHeldOrder[]                   @relation("PosHeldOrderFinalizedBy")
@@ -482,6 +483,24 @@ model DashboardCustomizationAccessSetting {
   @@unique([subjectType, subjectKey])
   @@index([subjectType, enabled])
   @@map("dashboard_customization_access_settings")
+}
+
+
+// Per-user presentation preferences for the subscription and package counter panels.
+// These settings never affect the underlying subscription or financial calculations.
+model CounterCustomizationPreference {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  page      String   @db.VarChar(32)
+  settings  Json     @default("{}")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, page])
+  @@index([page])
+  @@map("counter_customization_preferences")
 }
 
 // ---------- Members and leads ----------

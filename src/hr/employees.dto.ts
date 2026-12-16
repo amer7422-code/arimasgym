@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
+import { IsBoolean, IsOptional, IsUUID, Length, Matches } from 'class-validator';
 
 const DATE_ONLY = /^\\d{4}-\\d{2}-\\d{2}$/;
 const clean = ({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value;
@@ -31,7 +31,7 @@ export class CreatePlacementDto {
   @Transform(clean) @Length(2, 120) title!: string;
   @Matches(DATE_ONLY) startsOn!: string;
   @IsOptional() @Matches(DATE_ONLY) endsOn?: string | null;
-  @IsOptional() isPrimary?: boolean;
+  @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
 
 export class ClosePlacementDto {

@@ -38,6 +38,9 @@
 | `member.contact.read` (MEM-ADD-001: guardian and emergency contact on the member profile; hidden and not editable without it) | ✓ | ✓ | ✓ | — | — | — |
 | `member.identity.read` (MEM-ADD-001: see the identity document number on the member profile; others see only that one is on file) | ✓ | — | — | — | — | — |
 | `subscription.settings.manage` (MEM-ADD-001: organization-wide subscription settings; organization-level) | ✓ | — | — | — | — | — |
+| `member.followup.manage` (MEM-ADD-002: plan, complete and list member follow-ups in the branch) | ✓ | ✓ | ✓ | — | — | — |
+| `member.health.read` (MEM-ADD-002: view the sport and health profile; sensitive health data) | ✓ | — | — | — | — | — |
+| `member.health.write` (MEM-ADD-002: enter or change the sport and health profile; audit names changed fields, never values) | ✓ | — | — | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |

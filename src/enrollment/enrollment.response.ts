@@ -13,6 +13,11 @@ export interface SubscriptionSettingsResponse {
   ptMinAge: number;
   ptPlanTypeIds: string[];
   sources: string[];
+  // MEM-ADD-002.
+  healthProfileMode: 'OFF' | 'OPTIONAL' | 'REQUIRED';
+  defaultFollowUpDays: number | null;
+  helpVideoUrl: string | null;
+  trainerCapacity: number;
   updatedAt: string;
 }
 
@@ -29,6 +34,8 @@ export interface EnrollmentOptionsResponse {
     canOverride: boolean;
     canCollect: boolean;
     canManageSettings: boolean;
+    canFollowUp: boolean;
+    canWriteHealth: boolean;
   };
   // Cash needs an open drawer at the branch.
   cashSessionOpen: boolean;
@@ -48,8 +55,8 @@ export interface EnrollmentOptionsResponse {
     maxAge: number | null;
   }[];
   sellers: { id: string; name: string }[];
-  // Trainers at the branch, fewest active members first; the first one is the suggestion.
-  trainers: { id: string; name: string; activeMembers: number }[];
+  // Trainers at the branch, fewest active members first. The suggestion is the first one below capacity.
+  trainers: { id: string; name: string; activeMembers: number; capacity: number }[];
   suggestedTrainerId: string | null;
   currentUserId: string;
 }
@@ -78,6 +85,9 @@ export interface EnrollmentResponse {
   balanceCurrency: string;
   // Rules passed by override (recorded in the audit log with the reason).
   overridden: string[];
+  // MEM-ADD-002: the follow-up planned at registration and how much of the health profile was filled in.
+  followUpId: string | null;
+  healthProfile: { answered: number; total: number } | null;
 }
 
 export interface EnrollmentDraftSummary {

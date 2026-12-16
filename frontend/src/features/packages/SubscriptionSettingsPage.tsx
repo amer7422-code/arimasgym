@@ -14,6 +14,10 @@ type Settings = {
   ptMinAge: number;
   ptPlanTypeIds: string[];
   sources: string[];
+  healthProfileMode: 'OFF' | 'OPTIONAL' | 'REQUIRED';
+  defaultFollowUpDays: number | null;
+  helpVideoUrl: string | null;
+  trainerCapacity: number;
   updatedAt: string;
 };
 
@@ -54,6 +58,13 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     addSource: isArabic ? 'إضافة مصدر' : 'Add source',
     removeSource: isArabic ? 'حذف المصدر' : 'Remove source',
     save: isArabic ? 'حفظ الإعدادات' : 'Save settings',
+    healthMode: isArabic ? 'الملف الرياضي والصحي عند الإضافة' : 'Sport and health profile when adding a member',
+    healthModes: { OFF: isArabic ? 'مخفي' : 'Hidden', OPTIONAL: isArabic ? 'اختياري' : 'Optional', REQUIRED: isArabic ? 'مطلوب (الأسئلة الصحية الخمسة)' : 'Required (the five health questions)' },
+    followUpDays: isArabic ? 'اقتراح المتابعة القادمة بعد (أيام)' : 'Suggest the next follow-up after (days)',
+    followUpDaysHint: isArabic ? 'اتركه فارغاً لعدم الاقتراح.' : 'Leave empty to suggest none.',
+    trainerCapacity: isArabic ? 'الحد الأقصى لمشتركي المدرب' : 'Most members per trainer',
+    trainerCapacityHint: isArabic ? 'يُقترح المدرب الأقل انشغالاً ممن لم يصل لهذا الحد.' : 'The least busy trainer below this limit is suggested.',
+    videoUrl: isArabic ? 'رابط فيديو الشرح للموظفين (https)' : 'Staff walkthrough video link (https)',
     savedOk: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
     loading: isArabic ? 'جارٍ التحميل…' : 'Loading…',
   };
@@ -94,7 +105,11 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     setError(null);
     try {
       const { subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources } = settings;
-      const body = { subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources };
+      const body = {
+        subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources,
+        healthProfileMode: settings.healthProfileMode, defaultFollowUpDays: settings.defaultFollowUpDays,
+        helpVideoUrl: settings.helpVideoUrl ?? '', trainerCapacity: settings.trainerCapacity,
+      };
       const next = await apiRequest<Settings>('/subscription-settings', { method: 'PUT', body });
       setSettings(next);
       setSaved(true);
@@ -150,6 +165,29 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                     <input checked={settings[key]} className="h-5 w-5" onChange={(event) => patch({ [key]: event.target.checked } as Partial<Settings>)} type="checkbox" />
                   </label>
                 ))}
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.healthMode}</span>
+                  <select className="form-control" onChange={(event) => patch({ healthProfileMode: event.target.value as Settings['healthProfileMode'] })} value={settings.healthProfileMode}>
+                    {(['OFF', 'OPTIONAL', 'REQUIRED'] as const).map((mode) => <option key={mode} value={mode}>{t.healthModes[mode]}</option>)}
+                  </select>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.followUpDays}</span>
+                  <input className="form-control" max={365} min={0} onChange={(event) => patch({ defaultFollowUpDays: event.target.value === '' ? null : Math.max(0, Math.min(365, Number(event.target.value) || 0)) })} placeholder="—" type="number" value={settings.defaultFollowUpDays ?? ''} />
+                  <span className="text-xs text-slate-500">{t.followUpDaysHint}</span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.trainerCapacity}</span>
+                  <input className="form-control" max={1000} min={1} onChange={(event) => patch({ trainerCapacity: Math.max(1, Math.min(1000, Number(event.target.value) || 1)) })} type="number" value={settings.trainerCapacity} />
+                  <span className="text-xs text-slate-500">{t.trainerCapacityHint}</span>
+                </label>
+                <label className="block space-y-1.5">
+                  <span className="text-sm font-bold">{t.videoUrl}</span>
+                  <input className="form-control" dir="ltr" maxLength={500} onChange={(event) => patch({ helpVideoUrl: event.target.value })} pattern="https://.+" placeholder="https://" type="url" value={settings.helpVideoUrl ?? ''} />
+                </label>
               </div>
 
               <label className="block max-w-xs space-y-1.5">

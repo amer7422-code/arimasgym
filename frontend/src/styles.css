@@ -326,6 +326,7 @@ select:focus-visible {
   /* Club: teal */
   --acc-members: #23948b;
   --acc-memberCreate: #1f8a7a;
+  --acc-followUps: #2f7f95;
   --acc-subscriptions: #2a87a6;
   --acc-leads: #3a9f86;
   --acc-import: #5e8c88;
@@ -361,6 +362,7 @@ select:focus-visible {
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="home"] { --item-accent: var(--acc-home); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="members"] { --item-accent: var(--acc-members); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="memberCreate"] { --item-accent: var(--acc-memberCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="followUps"] { --item-accent: var(--acc-followUps); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptions"] { --item-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="leads"] { --item-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="import"] { --item-accent: var(--acc-import); }
@@ -387,6 +389,7 @@ select:focus-visible {
 /* Colour of the page that is open (page title dot, welcome hero). Adding a page keeps the blue overview colour. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="members"] { --section-accent: var(--acc-members); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="memberCreate"] { --section-accent: var(--acc-memberCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="followUps"] { --section-accent: var(--acc-followUps); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptions"] { --section-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="leads"] { --section-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="import"] { --section-accent: var(--acc-import); }

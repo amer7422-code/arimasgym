@@ -459,6 +459,8 @@ export class SubscriptionsService {
           sellerId,
           trainerId: dto.trainerId ?? null,
           source: dto.source?.trim() || null,
+          preferredTime: dto.preferredTime ?? null,
+          trainerNote: dto.trainerNote?.trim() || null,
         },
       });
       let invoiceId: string | null = null;
@@ -746,6 +748,8 @@ export class SubscriptionsService {
       sellerId: sub.sellerId,
       trainerId: sub.trainerId,
       source: sub.source,
+      preferredTime: sub.preferredTime,
+      trainerNote: sub.trainerNote,
       maxFreezeDays: sub.maxFreezeDays,
     };
   }

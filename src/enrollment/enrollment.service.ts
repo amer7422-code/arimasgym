@@ -16,6 +16,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { checkEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
+import { healthCompletion } from '../member-care/health-profile';
+import { MemberCareService } from '../member-care/member-care.service';
 import type {
   CreateEnrollmentDto,
   EnrollmentQuoteDto,
@@ -49,6 +51,10 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     ptMinAge: s.ptMinAge,
     ptPlanTypeIds: s.ptPlanTypeIds,
     sources: s.sources,
+    healthProfileMode: s.healthProfileMode as SubscriptionSettingsResponse['healthProfileMode'],
+    defaultFollowUpDays: s.defaultFollowUpDays,
+    helpVideoUrl: s.helpVideoUrl,
+    trainerCapacity: s.trainerCapacity,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -82,6 +88,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     private readonly subscriptions: SubscriptionsService,
     private readonly finance: FinanceService,
     private readonly ledger: LedgerService,
+    private readonly care: MemberCareService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -138,6 +145,11 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           ptMinAge: dto.ptMinAge,
           ptPlanTypeIds,
           sources,
+          healthProfileMode: dto.healthProfileMode,
+          defaultFollowUpDays: dto.defaultFollowUpDays,
+          // An empty string clears the video link.
+          helpVideoUrl: dto.helpVideoUrl === undefined ? undefined : dto.helpVideoUrl?.trim() || null,
+          trainerCapacity: dto.trainerCapacity,
           updatedById: staff.userId,
         },
       });
@@ -197,8 +209,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       : [];
     const loadOf = new Map(loads.map((l) => [l.trainerId as string, l._count._all]));
     const trainers = trainerIds
-      .map((id) => ({ id, name: people.get(id)!.name, activeMembers: loadOf.get(id) ?? 0 }))
+      .map((id) => ({ id, name: people.get(id)!.name, activeMembers: loadOf.get(id) ?? 0, capacity: settings.trainerCapacity }))
       .sort((a, b) => a.activeMembers - b.activeMembers || a.name.localeCompare(b.name));
+    // The least busy trainer who still has room; none when every trainer is full.
+    const suggested = trainers.find((t) => t.activeMembers < t.capacity) ?? null;
 
     const typeCounts = new Map<string | null, number>();
     for (const { plan } of sellable) typeCounts.set(plan.typeId, (typeCounts.get(plan.typeId) ?? 0) + 1);
@@ -215,6 +229,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         canOverride: hasPermission(staff, 'member.identity.override', branchId),
         canCollect: hasPermission(staff, 'payment.collect', branchId),
         canManageSettings: hasPermission(staff, 'subscription.settings.manage', branchId),
+        canFollowUp: hasPermission(staff, 'member.followup.manage', branchId),
+        canWriteHealth: hasPermission(staff, 'member.health.write', branchId),
       },
       cashSessionOpen: openSession !== null,
       packageTypes: [
@@ -236,7 +252,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       })),
       sellers: [...people.values()].map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       trainers,
-      suggestedTrainerId: trainers[0]?.id ?? null,
+      suggestedTrainerId: suggested?.id ?? null,
       currentUserId: staff.userId,
     };
   }
@@ -298,6 +314,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       if (!hasPermission(staff, 'subscription.sell', dto.branchId)) throw new ForbiddenException('Selling a subscription needs subscription.sell');
       if (sub.payments.length > 0 && !hasPermission(staff, 'payment.collect', dto.branchId)) throw new ForbiddenException('Taking a payment needs payment.collect');
     }
+    if (dto.followUp && !hasPermission(staff, 'member.followup.manage', dto.branchId)) throw new ForbiddenException('Planning a follow-up needs member.followup.manage');
+    if (dto.healthProfile && !hasPermission(staff, 'member.health.write', dto.branchId)) throw new ForbiddenException('The sport and health profile needs member.health.write');
     const overrideReason = dto.overrideReason?.trim() || undefined;
 
     return this.prisma.$transaction(async (tx) => {
@@ -320,6 +338,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         hasGymMembership: false,
       };
       const issues = checkEligibility(settings, eligibilityMember, planInfo?.plan ?? null, startDate);
+      if (dto.healthProfile && settings.healthProfileMode === 'OFF') throw new BadRequestException('The sport and health profile is turned off in the subscription settings');
+      if (settings.healthProfileMode === 'REQUIRED' && !healthCompletion(dto.healthProfile ?? {}).healthQuestionsAnswered) {
+        issues.push({ code: 'HEALTH_PROFILE_REQUIRED', overridable: false, message: 'Answer the five health questions (injuries, conditions, medicines, allergies, doctor\'s clearance)' });
+      }
       const overridden = this.applyOverride(staff, dto.branchId, issues, overrideReason);
 
       // The price comes from the server, never from the screen.
@@ -361,6 +383,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           sellerId: sub.sellerId,
           trainerId: sub.trainerId,
           source: sub.source,
+          preferredTime: sub.preferredTime,
+          trainerNote: sub.trainerNote,
         }, tx, { overrideReason: overridden.length ? overrideReason : undefined });
         subscription = sale;
         for (const payment of sub.payments) {
@@ -376,6 +400,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           payments.push({ id: paid.id, receiptNo: paid.receiptNo, amount: paid.amount, method: paid.method, currency: paid.currency });
         }
       }
+
+      const followUp = dto.followUp ? await this.care.create(staff, member.id, dto.followUp, tx) : null;
+      const health = dto.healthProfile ? await this.care.saveHealth(staff, member.id, dto.healthProfile, tx) : null;
 
       if (dto.draftId) await tx.memberEnrollmentDraft.deleteMany({ where: { id: dto.draftId, branchId: dto.branchId, createdById: staff.userId } });
       await this.audit.record({
@@ -399,6 +426,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)),
         balanceCurrency: currency,
         overridden: overridden.map((i) => i.code),
+        followUpId: followUp?.id ?? null,
+        healthProfile: health ? { answered: health.answered, total: health.total } : null,
       };
     }, ENROLL_TX);
   }

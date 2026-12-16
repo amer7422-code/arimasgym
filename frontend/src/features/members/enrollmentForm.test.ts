@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   amountFromPercent,
+  emptyFollowUp,
+  emptyHealth,
   emptyMember,
   emptySubscription,
   endDateOf,
   enrollmentBody,
   finalPrice,
+  healthAnswered,
+  healthProfileBody,
+  normalizeForm,
   hadPrivateDetails,
   withoutPrivateDetails,
   paidTotal,
@@ -50,6 +55,8 @@ describe('add member form rules', () => {
         payments: [{ method: 'CASH', amount: '5000', reference: '' }, { method: 'CARD', amount: '', reference: 'x' }],
       },
       overrideReason: '',
+      followUp: emptyFollowUp('2026-12-16', null),
+      health: emptyHealth,
     }, 'branch-1', 'draft-1');
     expect(body).toEqual({
       branchId: 'branch-1',
@@ -60,8 +67,27 @@ describe('add member form rules', () => {
         payments: [{ method: 'CASH', amount: '5000.00' }],
       },
     });
-    const memberOnly = enrollmentBody({ step: 2, member: { ...emptyMember, fullName: 'أحمد', phone: '+249912345670' }, subscription: { ...emptySubscription('2026-12-16'), enabled: false }, overrideReason: ' سبب ' }, 'b', null);
+    const memberOnly = enrollmentBody({ step: 2, member: { ...emptyMember, fullName: 'أحمد', phone: '+249912345670' }, subscription: { ...emptySubscription('2026-12-16'), enabled: false }, overrideReason: ' سبب ', followUp: emptyFollowUp('2026-12-16', null), health: emptyHealth }, 'b', null);
     expect(memberOnly).toEqual({ branchId: 'b', member: { fullName: 'أحمد', phone: '+249912345670' }, overrideReason: 'سبب' });
+  });
+
+  it('counts health answers and sends only the given ones, numbers as numbers', () => {
+    const health = { ...emptyHealth, goal: 'FITNESS', heightCm: '175', weightKg: '82.5', injuries: ' لا يوجد ', doctorClearance: 'no' as const };
+    expect(healthAnswered(emptyHealth)).toEqual({ answered: 0, total: 11, questionsAnswered: false });
+    expect(healthAnswered(health)).toEqual({ answered: 5, total: 11, questionsAnswered: false });
+    expect(healthProfileBody(health)).toEqual({ goal: 'FITNESS', heightCm: 175, weightKg: '82.5', injuries: 'لا يوجد', doctorClearance: false });
+    expect(healthProfileBody({ ...emptyHealth, weightKg: '8' })).toBeNull();
+  });
+
+  it('suggests a follow-up from the settings and fills old drafts', () => {
+    expect(emptyFollowUp('2026-12-30', 7, 'u1')).toMatchObject({ enabled: true, date: '2027-01-06', assignedToId: 'u1' });
+    expect(emptyFollowUp('2026-12-30', null).enabled).toBe(false);
+    const old = normalizeForm({ step: 2, member: { ...emptyMember, fullName: 'قديم' }, subscription: emptySubscription('2026-12-16') }, '2026-12-16');
+    expect(old.health).toEqual(emptyHealth);
+    expect(old.followUp.enabled).toBe(false);
+    expect(old.subscription.trainerNote).toBe('');
+    const withFollowUp = enrollmentBody({ ...old, followUp: { ...old.followUp, enabled: true, date: '2026-12-20', time: '09:30', note: ' اتصال ' } }, 'b', null);
+    expect(withFollowUp.followUp).toMatchObject({ channel: 'CALL', note: 'اتصال', dueAt: expect.stringMatching(/^2026-12-2/) });
   });
 });
 
@@ -72,8 +98,13 @@ describe('form kept after a save with no answer', () => {
       member: { ...emptyMember, fullName: 'سارة', phone: '0912345678', identityType: 'PASSPORT' as const, identityNumber: 'A1234567', guardianName: 'أحمد', guardianPhone: '0911111111', emergencyContactPhone: '0922222222', notes: 'ملاحظة' },
       subscription: emptySubscription('2026-12-16'),
       overrideReason: '',
+      followUp: emptyFollowUp('2026-12-16', null),
+      health: { ...emptyHealth, medicalConditions: 'ربو', medications: 'دواء' },
     };
     const kept = withoutPrivateDetails(form);
+    expect(JSON.stringify(kept)).not.toContain('ربو');
+    expect(kept.health).toEqual(emptyHealth);
+    expect(hadPrivateDetails({ ...kept, health: { ...emptyHealth, allergies: 'فول' } })).toBe(true);
     expect(JSON.stringify(kept)).not.toContain('A1234567');
     expect(JSON.stringify(kept)).not.toContain('0911111111');
     expect(JSON.stringify(kept)).not.toContain('0922222222');

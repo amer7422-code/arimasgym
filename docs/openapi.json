@@ -23335,7 +23335,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmployeeProfileResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeProfileResponse"
+                  }
                 }
               }
             }
@@ -23505,7 +23508,10 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/EmploymentPeriodResponse"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/EmploymentPeriodResponse"
+                  }
                 }
               }
             }
@@ -36070,18 +36076,151 @@
       },
       "EmployeeProfileResponse": {
         "type": "object",
-        "description": "Employee profile with employment periods and only branch-visible placements for the caller.",
-        "additionalProperties": true
+        "description": "Employee profile. Employment periods and placements are limited to the caller's branch scope; update responses may omit employmentPeriods.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "employeeNo",
+          "fullName",
+          "userId",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeNo": {
+            "type": "integer"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "employmentPeriods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmploymentPeriodResponse"
+            }
+          }
+        }
       },
       "EmploymentPeriodResponse": {
         "type": "object",
-        "description": "Employment period with placements filtered to the caller's branch scope.",
-        "additionalProperties": true
+        "description": "Employment period. Placements are filtered to the caller's branch scope when returned in a scoped employee or period response.",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "employeeProfileId",
+          "startsOn",
+          "endsOn",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "placements": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmploymentPlacementResponse"
+            }
+          }
+        }
       },
       "EmploymentPlacementResponse": {
         "type": "object",
         "description": "Employment placement record.",
-        "additionalProperties": true
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "employmentPeriodId",
+          "employeeProfileId",
+          "branchId",
+          "title",
+          "isPrimary",
+          "startsOn",
+          "endsOn",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employmentPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "title": {
+            "type": "string"
+          },
+          "isPrimary": {
+            "type": "boolean"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
       }
     }
   }

@@ -373,8 +373,13 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
         page="packages"
         isArabic={isArabic}
         onOptionsChange={(options) => {
+          const previous = statsOptionsRef.current;
+          const changed = previous.period !== options.period
+            || previous.dataScope !== options.dataScope
+            || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
+            || (previous.periodTo ?? '') !== (options.periodTo ?? '');
           statsOptionsRef.current = options;
-          void load();
+          if (changed) void load();
         }}
         onSettingsChange={setCounterSettings}
         counters={[

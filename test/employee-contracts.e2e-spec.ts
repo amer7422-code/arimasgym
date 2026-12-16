@@ -45,6 +45,9 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     await prisma.rolePermissionSetting.create({
       data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.read', granted: true, updatedById: ownerId },
     });
+    await prisma.rolePermissionSetting.create({
+      data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.submit', granted: true, updatedById: ownerId },
+    });
     const profile = await prisma.employeeProfile.create({ data: { fullName: 'HR-02C Contract Employee' } });
     employeeProfileId = profile.id;
     const period = await prisma.employmentPeriod.create({
@@ -78,6 +81,9 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
     expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
     expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');
+    const draftId = detail.body.versions[0].id as string;
+    const submitted = await api().post(`/hr/contracts/${created.body.id}/versions/${draftId}/submit`).set(auth(readOnlyHrToken)).expect(201);
+    expect(submitted.body).not.toHaveProperty('compensationAmount');
     await api().post('/hr/contracts').set(auth(readOnlyHrToken)).send(contractInput(randomUUID().slice(0, 8))).expect(403);
     await api().get(`/hr/contracts/${created.body.id}`).set({ Authorization: 'Bearer invalid' }).expect(401);
   });

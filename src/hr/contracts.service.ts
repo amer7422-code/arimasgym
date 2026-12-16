@@ -1,0 +1,284 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { EmployeeContractStatus, EmployeeContractVersionStatus, Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import type { StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
+import type { ContractVersionInputDto, CreateEmployeeContractDto, TerminateEmployeeContractDto, UpdateEmployeeContractVersionDto } from './contracts.dto';
+
+type VersionInput = ContractVersionInputDto | UpdateEmployeeContractVersionDto;
+type Db = Prisma.TransactionClient;
+
+const VERSION_INCLUDE = { versions: { orderBy: { version: 'desc' as const } } } as const;
+
+function dateOnly(value: string): Date {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new BadRequestException('Dates must use YYYY-MM-DD');
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException('Invalid calendar date');
+  return date;
+}
+
+function assertCompensationGroup(input: VersionInput, existing?: {
+  compensationType: string | null; compensationAmount: Prisma.Decimal | null;
+  compensationCurrency: string | null; compensationFrequency: string | null;
+}): boolean {
+  const values = {
+    type: input.compensationType === undefined ? existing?.compensationType ?? null : input.compensationType,
+    amount: input.compensationAmount === undefined ? existing?.compensationAmount?.toString() ?? null : input.compensationAmount,
+    currency: input.compensationCurrency === undefined ? existing?.compensationCurrency ?? null : input.compensationCurrency,
+    frequency: input.compensationFrequency === undefined ? existing?.compensationFrequency ?? null : input.compensationFrequency,
+  };
+  const count = Object.values(values).filter((value) => value !== null && value !== undefined).length;
+  if (count !== 0 && count !== 4) throw new BadRequestException('Compensation type, amount, currency and frequency must be supplied together');
+  if (values.amount !== null && Number(values.amount) < 0) throw new BadRequestException('Compensation amount cannot be negative');
+  return count === 4;
+}
+
+function assertSnapshotSize(value: unknown, field: string): void {
+  if (value === undefined || value === null) return;
+  const encoded = JSON.stringify(value);
+  if (encoded.length > 16_384) throw new BadRequestException(`${field} exceeds the 16 KB limit`);
+  if (Array.isArray(value) || typeof value !== 'object') throw new BadRequestException(`${field} must be a JSON object`);
+}
+
+function versionData(input: VersionInput, existing?: {
+  startsOn: Date; endsOn: Date | null; employmentType: string;
+  compensationType: string | null; compensationAmount: Prisma.Decimal | null;
+  compensationCurrency: string | null; compensationFrequency: string | null;
+  benefitsSnapshot: Prisma.JsonValue | null; termsSnapshot: Prisma.JsonValue | null;
+}) {
+  const startsOn = input.startsOn === undefined ? existing!.startsOn : dateOnly(input.startsOn);
+  const endsOn = input.endsOn === undefined ? existing?.endsOn ?? null : input.endsOn === null ? null : dateOnly(input.endsOn);
+  if (endsOn && endsOn < startsOn) throw new BadRequestException('Contract end date must not precede its start date');
+  assertSnapshotSize(input.benefitsSnapshot, 'benefitsSnapshot');
+  assertSnapshotSize(input.termsSnapshot, 'termsSnapshot');
+  const hasCompensation = assertCompensationGroup(input, existing);
+  return {
+    startsOn,
+    endsOn,
+    employmentType: input.employmentType ?? existing?.employmentType,
+    compensationType: input.compensationType === undefined ? existing?.compensationType ?? null : input.compensationType,
+    compensationAmount: input.compensationAmount === undefined
+      ? existing?.compensationAmount ?? null
+      : input.compensationAmount === null ? null : new Prisma.Decimal(input.compensationAmount),
+    compensationCurrency: input.compensationCurrency === undefined ? existing?.compensationCurrency ?? null : input.compensationCurrency,
+    compensationFrequency: input.compensationFrequency === undefined ? existing?.compensationFrequency ?? null : input.compensationFrequency,
+    benefitsSnapshot: input.benefitsSnapshot === undefined ? existing?.benefitsSnapshot ?? Prisma.DbNull : input.benefitsSnapshot === null ? Prisma.DbNull : input.benefitsSnapshot as Prisma.InputJsonValue,
+    termsSnapshot: input.termsSnapshot === undefined ? existing?.termsSnapshot ?? Prisma.DbNull : input.termsSnapshot === null ? Prisma.DbNull : input.termsSnapshot as Prisma.InputJsonValue,
+    hasCompensation,
+  };
+}
+
+@Injectable()
+export class EmployeeContractsService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  private require(actor: StaffContext, permission: string): void {
+    if (!actor.permissions.has(permission as never)) throw new ForbiddenException();
+  }
+
+  private requireCompensationManage(actor: StaffContext, input: VersionInput, existing?: Parameters<typeof assertCompensationGroup>[1]): void {
+    const supplied = ['compensationType', 'compensationAmount', 'compensationCurrency', 'compensationFrequency']
+      .some((key) => Object.prototype.hasOwnProperty.call(input, key));
+    const hasCompensation = assertCompensationGroup(input, existing);
+    if ((supplied || hasCompensation) && !actor.permissions.has('hr.compensation.manage' as never)) {
+      throw new ForbiddenException('Compensation changes require hr.compensation.manage');
+    }
+  }
+
+  private safeVersion<T extends Record<string, unknown>>(version: T, canReadCompensation: boolean): T {
+    if (canReadCompensation) return version;
+    const { compensationType: _type, compensationAmount: _amount, compensationCurrency: _currency, compensationFrequency: _frequency, ...safe } = version;
+    return safe as T;
+  }
+
+  private safeContract<T extends { versions?: Array<Record<string, unknown>> }>(contract: T, actor: StaffContext): T {
+    const canRead = actor.permissions.has('hr.compensation.read' as never);
+    return { ...contract, ...(contract.versions ? { versions: contract.versions.map((v) => this.safeVersion(v, canRead)) } : {}) } as T;
+  }
+
+  async list(actor: StaffContext, status?: string) {
+    this.require(actor, 'hr.contracts.read');
+    if (status && !Object.values(EmployeeContractStatus).includes(status as EmployeeContractStatus)) throw new BadRequestException('Invalid contract status');
+    const rows = await this.prisma.employeeContract.findMany({
+      where: status ? { status: status as EmployeeContractStatus } : undefined,
+      include: VERSION_INCLUDE,
+      orderBy: [{ createdAt: 'desc' }, { contractNumber: 'asc' }],
+      take: 100,
+    });
+    return rows.map((row) => this.safeContract(row, actor));
+  }
+
+  async get(actor: StaffContext, id: string) {
+    this.require(actor, 'hr.contracts.read');
+    const contract = await this.prisma.employeeContract.findUnique({ where: { id }, include: VERSION_INCLUDE });
+    if (!contract) throw new NotFoundException('Contract not found');
+    return this.safeContract(contract, actor);
+  }
+
+  async create(actor: StaffContext, dto: CreateEmployeeContractDto) {
+    this.require(actor, 'hr.contracts.create');
+    this.requireCompensationManage(actor, dto.initialVersion);
+    const data = versionData(dto.initialVersion);
+    return this.prisma.$transaction(async (tx) => {
+      const period = await tx.employmentPeriod.findFirst({
+        where: { id: dto.employmentPeriodId, employeeProfileId: dto.employeeProfileId },
+        select: { id: true, startsOn: true, endsOn: true },
+      });
+      if (!period) throw new NotFoundException('Employment period not found for employee');
+      this.assertWithinPeriod(data.startsOn, data.endsOn, period.startsOn, period.endsOn);
+      const contract = await tx.employeeContract.create({
+        data: {
+          employeeProfileId: dto.employeeProfileId,
+          employmentPeriodId: dto.employmentPeriodId,
+          contractNumber: dto.contractNumber,
+          contractType: dto.contractType,
+          createdById: actor.userId,
+        },
+      });
+      await tx.employeeContractVersion.create({
+        data: {
+          contractId: contract.id, version: 1, startsOn: data.startsOn, endsOn: data.endsOn,
+          employmentType: data.employmentType!, compensationType: data.compensationType,
+          compensationAmount: data.compensationAmount, compensationCurrency: data.compensationCurrency,
+          compensationFrequency: data.compensationFrequency, benefitsSnapshot: data.benefitsSnapshot,
+          termsSnapshot: data.termsSnapshot, createdById: actor.userId,
+        },
+      });
+      const updated = await tx.employeeContract.update({ where: { id: contract.id }, data: { currentVersion: 1 }, include: VERSION_INCLUDE });
+      await this.audit.record({
+        action: 'HR_CONTRACT_CREATED', entity: 'employee_contract', entityId: contract.id,
+        data: { contractNumber: contract.contractNumber, contractType: contract.contractType, version: 1 },
+      }, tx);
+      return this.safeContract(updated, actor);
+    });
+  }
+
+  async createVersion(actor: StaffContext, contractId: string, dto: ContractVersionInputDto) {
+    this.require(actor, 'hr.contracts.update');
+    this.requireCompensationManage(actor, dto);
+    const data = versionData(dto);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
+      const contract = await tx.employeeContract.findUnique({ where: { id: contractId } });
+      if (!contract) throw new NotFoundException('Contract not found');
+      if (contract.status === EmployeeContractStatus.TERMINATED) throw new ConflictException('A terminated contract cannot receive a new version');
+      const period = await tx.employmentPeriod.findUnique({ where: { id: contract.employmentPeriodId }, select: { startsOn: true, endsOn: true } });
+      if (!period) throw new NotFoundException('Employment period not found');
+      this.assertWithinPeriod(data.startsOn, data.endsOn, period.startsOn, period.endsOn);
+      const version = await tx.employeeContractVersion.create({
+        data: {
+          contractId, version: contract.currentVersion + 1, startsOn: data.startsOn, endsOn: data.endsOn,
+          employmentType: data.employmentType!, compensationType: data.compensationType,
+          compensationAmount: data.compensationAmount, compensationCurrency: data.compensationCurrency,
+          compensationFrequency: data.compensationFrequency, benefitsSnapshot: data.benefitsSnapshot,
+          termsSnapshot: data.termsSnapshot, createdById: actor.userId,
+        },
+      });
+      await tx.employeeContract.update({ where: { id: contractId }, data: { currentVersion: version.version } });
+      await this.audit.record({ action: 'HR_CONTRACT_VERSION_CREATED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
+      return this.safeVersion(version as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
+    });
+  }
+
+  async updateDraftVersion(actor: StaffContext, contractId: string, versionId: string, dto: UpdateEmployeeContractVersionDto) {
+    this.require(actor, 'hr.contracts.update');
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.employeeContractVersion.findFirst({ where: { id: versionId, contractId } });
+      if (!existing) throw new NotFoundException('Contract version not found');
+      if (existing.status !== EmployeeContractVersionStatus.DRAFT) throw new ConflictException('Only draft versions can be edited');
+      this.requireCompensationManage(actor, dto, existing);
+      const data = versionData(dto, existing);
+      const contract = await tx.employeeContract.findUnique({ where: { id: contractId } });
+      if (!contract) throw new NotFoundException('Contract not found');
+      const period = await tx.employmentPeriod.findUnique({ where: { id: contract.employmentPeriodId }, select: { startsOn: true, endsOn: true } });
+      if (!period) throw new NotFoundException('Employment period not found');
+      this.assertWithinPeriod(data.startsOn, data.endsOn, period.startsOn, period.endsOn);
+      const updated = await tx.employeeContractVersion.update({
+        where: { id: versionId },
+        data: {
+          startsOn: data.startsOn, endsOn: data.endsOn, employmentType: data.employmentType!,
+          compensationType: data.compensationType, compensationAmount: data.compensationAmount,
+          compensationCurrency: data.compensationCurrency, compensationFrequency: data.compensationFrequency,
+          benefitsSnapshot: data.benefitsSnapshot, termsSnapshot: data.termsSnapshot,
+        },
+      });
+      await this.audit.record({ action: 'HR_CONTRACT_VERSION_DRAFT_UPDATED', entity: 'employee_contract_version', entityId: versionId, data: { contractId, version: updated.version } }, tx);
+      return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
+    });
+  }
+
+  async submit(actor: StaffContext, contractId: string, versionId: string) {
+    this.require(actor, 'hr.contracts.submit');
+    return this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.DRAFT, async (tx, version) => {
+      const updated = await tx.employeeContractVersion.update({
+        where: { id: version.id },
+        data: { status: EmployeeContractVersionStatus.UNDER_REVIEW, submittedById: actor.userId, submittedAt: new Date() },
+      });
+      await this.audit.record({ action: 'HR_CONTRACT_VERSION_SUBMITTED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
+      return updated;
+    });
+  }
+
+  async approve(actor: StaffContext, contractId: string, versionId: string) {
+    this.require(actor, 'hr.contracts.approve');
+    return this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.UNDER_REVIEW, async (tx, version) => {
+      const hasCompensation = version.compensationAmount !== null;
+      if (hasCompensation && !actor.permissions.has('hr.compensation.read' as never)) {
+        throw new ForbiddenException('Approving a version containing compensation requires hr.compensation.read');
+      }
+      const previous = await tx.employeeContractVersion.findMany({
+        where: { contractId, status: EmployeeContractVersionStatus.APPROVED },
+        orderBy: { startsOn: 'desc' },
+      });
+      if (previous.some((item) => item.startsOn >= version.startsOn)) {
+        throw new ConflictException('A new approved version must start after the latest approved version');
+      }
+      await tx.employeeContractVersion.updateMany({
+        where: { contractId, status: EmployeeContractVersionStatus.APPROVED },
+        data: { status: EmployeeContractVersionStatus.SUPERSEDED },
+      });
+      const updated = await tx.employeeContractVersion.update({
+        where: { id: version.id },
+        data: { status: EmployeeContractVersionStatus.APPROVED, approvedById: actor.userId, approvedAt: new Date() },
+      });
+      await tx.employeeContract.update({ where: { id: contractId }, data: { status: EmployeeContractStatus.ACTIVE } });
+      await this.audit.record({ action: 'HR_CONTRACT_VERSION_APPROVED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version, supersededVersions: previous.map((item) => item.version) } }, tx);
+      return updated;
+    });
+  }
+
+  async terminate(actor: StaffContext, contractId: string, dto: TerminateEmployeeContractDto) {
+    this.require(actor, 'hr.contracts.terminate');
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
+      const contract = await tx.employeeContract.findUnique({ where: { id: contractId } });
+      if (!contract) throw new NotFoundException('Contract not found');
+      if (contract.status === EmployeeContractStatus.TERMINATED) throw new ConflictException('Contract is already terminated');
+      const updated = await tx.employeeContract.update({
+        where: { id: contractId },
+        data: { status: EmployeeContractStatus.TERMINATED, terminatedAt: new Date(), terminatedById: actor.userId, terminationReason: dto.reason },
+      });
+      await this.audit.record({ action: 'HR_CONTRACT_TERMINATED', entity: 'employee_contract', entityId: contractId, data: { contractNumber: contract.contractNumber, reason: dto.reason } }, tx);
+      return updated;
+    });
+  }
+
+  private async transition<T>(
+    actor: StaffContext, contractId: string, versionId: string, expected: EmployeeContractVersionStatus,
+    operation: (tx: Db, version: Prisma.EmployeeContractVersionGetPayload<object>) => Promise<T>,
+  ): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;
+      const version = await tx.employeeContractVersion.findFirst({ where: { id: versionId, contractId } });
+      if (!version) throw new NotFoundException('Contract version not found');
+      if (version.status !== expected) throw new ConflictException('Invalid contract version lifecycle transition');
+      return operation(tx, version);
+    });
+  }
+
+  private assertWithinPeriod(startsOn: Date, endsOn: Date | null, periodStart: Date, periodEnd: Date | null): void {
+    if (startsOn < periodStart || (periodEnd && (!endsOn || endsOn > periodEnd))) {
+      throw new BadRequestException('Contract version dates must be contained within the employment period');
+    }
+  }
+}

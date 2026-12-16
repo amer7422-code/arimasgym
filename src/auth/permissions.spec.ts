@@ -73,6 +73,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'BranchesController.removeClosure': { kind: 'permission', permissions: ['branch.manage'] },
   'StaffController.list': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.create': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.updateOwnProfile': { kind: 'permission', permissions: ['staff.self.update'] },
   'StaffController.update': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.resetPassword': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.setAssignments': { kind: 'permission', permissions: ['staff.manage'] },

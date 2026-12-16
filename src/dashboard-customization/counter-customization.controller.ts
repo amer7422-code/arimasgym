@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Put } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Get, Param, Put } from '@nestjs/common';
 import { CurrentStaff } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { CounterCustomizationService } from './counter-customization.service';
@@ -10,7 +10,7 @@ export class CounterCustomizationController {
 
   @Get(':page')
   get(@CurrentStaff() staff: StaffContext, @Param('page') page: CounterPage) {
-    if (page !== 'subscriptions' && page !== 'packages') throw new Error('Unknown counter page');
+    if (page !== 'subscriptions' && page !== 'packages') throw new BadRequestException('Unknown counter page');
     return this.service.get(staff, page);
   }
 

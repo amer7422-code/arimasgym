@@ -123,6 +123,17 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     }).expect(400);
   });
 
+  it('accepts bounded JSON arrays but rejects credential-like snapshot fields', async () => {
+    const arrayContract = contractInput(randomUUID().slice(0, 8), false);
+    arrayContract.initialVersion.termsSnapshot = ['First clause', 'Second clause'];
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(arrayContract).expect(201);
+    expect(created.body.versions[0].termsSnapshot).toEqual(['First clause', 'Second clause']);
+
+    const unsafe = contractInput(randomUUID().slice(0, 8), false);
+    unsafe.initialVersion.termsSnapshot = { attachments: [{ refreshToken: 'must-not-be-stored' }] };
+    await api().post('/hr/contracts').set(auth(ownerToken)).send(unsafe).expect(400);
+  });
+
   it('serializes concurrent version allocation and keeps audit metadata free of compensation values', async () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     const [first, second] = await Promise.all([

@@ -5,7 +5,7 @@ import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
 import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
-import { hasPermission, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
+import { hasPermission, narrowScopeToPermissions, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
@@ -36,6 +36,9 @@ const STAFF_SELECT = {
   lastLoginAt: true,
   staffAssignments: { select: ASSIGNMENT_RESPONSE_SELECT },
 } as const;
+
+type StaffProfileData = { fullName?: string; phone?: string; email?: string | null };
+type StaffProfileRecord = Prisma.UserGetPayload<{ select: typeof STAFF_SELECT }>;
 
 @Injectable()
 export class OrgService {
@@ -104,20 +107,25 @@ export class OrgService {
   // permissions from the database inside the transaction, so a role edited a moment ago is already taken into
   // account, and the last-owner check cannot race another owner's removal.
 
-  async listStaff(staff: StaffContext): Promise<StaffResponse[]> {
-    const assignmentScope = staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } };
-    return this.prisma.user.findMany({
-      where: { staffAssignments: { some: assignmentScope } },
-      select: {
-        id: true,
-        fullName: true,
-        phone: true,
-        email: true,
-        status: true,
-        lastLoginAt: true,
-        staffAssignments: { where: assignmentScope, select: ASSIGNMENT_RESPONSE_SELECT },
-      },
-      orderBy: { createdAt: 'asc' },
+  async listStaff(actor: StaffContext): Promise<StaffResponse[]> {
+    return this.withRbacLock(async (tx) => {
+      const current = await loadStaffContext(tx, actor.userId);
+      if (!current.permissions.has('staff.manage')) throw new ForbiddenException();
+      const scoped = narrowScopeToPermissions(current, ['staff.manage']);
+      const assignmentScope = scoped.branchScope.kind === 'all' ? {} : { branchId: { in: scoped.branchScope.branchIds } };
+      return tx.user.findMany({
+        where: { staffAssignments: { some: assignmentScope } },
+        select: {
+          id: true,
+          fullName: true,
+          phone: true,
+          email: true,
+          status: true,
+          lastLoginAt: true,
+          staffAssignments: { where: assignmentScope, select: ASSIGNMENT_RESPONSE_SELECT },
+        },
+        orderBy: { createdAt: 'asc' },
+      });
     });
   }
 
@@ -189,30 +197,14 @@ export class OrgService {
     });
   }
 
-  // Name, phone and email. An owner may also edit their own; nobody edits a user they cannot manage.
+  // Administrative updates apply to another manageable account only. Own-profile changes use /staff/me.
   async updateStaff(actor: StaffContext, userId: string, dto: UpdateStaffDto): Promise<StaffResponse> {
-    const data: { fullName?: string; phone?: string; email?: string | null } = {};
-    if (dto.fullName !== undefined) data.fullName = dto.fullName;
-    if (dto.phone !== undefined) {
-      const phone = normalizePhone(dto.phone);
-      if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
-      data.phone = phone;
-    }
-    if (dto.email !== undefined) data.email = dto.email === null ? null : dto.email.toLowerCase();
+    const data = this.staffProfileData(dto);
     try {
       return await this.withRbacLock(async (tx) => {
-        const { target } = await this.loadManageable(tx, actor, userId, { selfProfile: true });
-        const changed = Object.keys(data).filter((k) => data[k as keyof typeof data] !== target[k as keyof typeof target]);
-        if (changed.length === 0) return target;
-        const updated = await tx.user.update({ where: { id: userId }, data, select: STAFF_SELECT });
-        const pick = (u: typeof target) => Object.fromEntries(changed.map((k) => [k, u[k as keyof typeof u]]));
-        const branchId = auditBranchId(target.staffAssignments);
-        await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: userId, branchId, data: { before: pick(target), after: pick(updated) } }, tx);
-        await this.outbox.append(tx, {
-          eventType: 'identity.staff.profile_updated', aggregateType: 'user', aggregateId: userId,
-          branchId, payload: { userId, changedFieldNames: changed },
-        });
-        return updated;
+        const { target } = await this.loadManageable(tx, actor, userId);
+        if (target.id === actor.userId) throw new ForbiddenException('Use PATCH /staff/me to update your own profile');
+        return this.persistStaffProfile(tx, target, data);
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -220,6 +212,53 @@ export class OrgService {
       }
       throw error;
     }
+  }
+
+  // Identity is derived only from the authenticated staff context, never from a path/body user id.
+  async updateOwnStaffProfile(actor: StaffContext, dto: UpdateStaffDto): Promise<StaffResponse> {
+    const data = this.staffProfileData(dto);
+    try {
+      return await this.withRbacLock(async (tx) => {
+        const current = await loadStaffContext(tx, actor.userId);
+        if (!isOwner(current) && !current.permissions.has('staff.self.update')) {
+          throw new ForbiddenException('Editing your own profile needs staff.self.update');
+        }
+        const target = await tx.user.findUnique({ where: { id: actor.userId }, select: STAFF_SELECT });
+        if (!target || target.staffAssignments.length === 0) throw new NotFoundException();
+        return this.persistStaffProfile(tx, target, data);
+      });
+    } catch (error) {
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+        throw new ConflictException('A user with this phone or email already exists');
+      }
+      throw error;
+    }
+  }
+
+  private staffProfileData(dto: UpdateStaffDto): StaffProfileData {
+    const data: StaffProfileData = {};
+    if (dto.fullName !== undefined) data.fullName = dto.fullName;
+    if (dto.phone !== undefined) {
+      const phone = normalizePhone(dto.phone);
+      if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
+      data.phone = phone;
+    }
+    if (dto.email !== undefined) data.email = dto.email === null ? null : dto.email.toLowerCase();
+    return data;
+  }
+
+  private async persistStaffProfile(tx: Prisma.TransactionClient, target: StaffProfileRecord, data: StaffProfileData): Promise<StaffResponse> {
+    const changed = Object.keys(data).filter((key) => data[key as keyof StaffProfileData] !== target[key as keyof StaffProfileRecord]);
+    if (changed.length === 0) return target;
+    const updated = await tx.user.update({ where: { id: target.id }, data, select: STAFF_SELECT });
+    const pick = (user: StaffProfileRecord) => Object.fromEntries(changed.map((key) => [key, user[key as keyof StaffProfileRecord]]));
+    const branchId = auditBranchId(target.staffAssignments);
+    await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: target.id, branchId, data: { before: pick(target), after: pick(updated) } }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'identity.staff.profile_updated', aggregateType: 'user', aggregateId: target.id,
+      branchId, payload: { userId: target.id, changedFieldNames: changed },
+    });
+    return updated;
   }
 
   // Sets a temporary password for another staff member and ends all their sessions.
@@ -256,21 +295,14 @@ export class OrgService {
     }, { timeout: RBAC_TRANSACTION_TIMEOUT_MS });
   }
 
-  // §6.2, with the actor's and the target's permissions read now. Anyone the actor may not manage is reported
-  // as not found.
-  // Editing yourself: the owner may; anyone else needs staff.self.update for the profile, and never for roles,
-  // status or password (those routes refuse self-changes after this).
-  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string, opts: { selfProfile?: boolean } = {}) {
+  // Management is strictly for another account. Self-service is handled by updateOwnStaffProfile.
+  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string) {
     const target = await tx.user.findUnique({ where: { id: userId }, select: STAFF_SELECT });
     if (!target || target.staffAssignments.length === 0) throw new NotFoundException();
+    if (target.id === actor.userId) throw new ForbiddenException('Use the dedicated self-service route');
     const current = await loadStaffContext(tx, actor.userId);
     const targetContext = await loadStaffContext(tx, userId);
     const targetAssignments = target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId, customRoleId: a.customRoleId }));
-    if (target.id === actor.userId) {
-      if (isOwner(current)) return { current, target };
-      if (opts.selfProfile && current.permissions.has('staff.self.update')) return { current, target };
-      throw new ForbiddenException('Editing your own profile needs staff.self.update');
-    }
     if (manageRefusal(current, targetContext, targetAssignments) !== null) throw new NotFoundException();
     return { current, target };
   }

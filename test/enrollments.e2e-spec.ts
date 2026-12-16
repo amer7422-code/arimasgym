@@ -299,6 +299,10 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.owner).post('/subscriptions', {
       memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
     }, idem()).expect(403);
+    await as(tok.owner).post('/subscriptions', {
+      memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
+      overrideReason: 'تعذر إثبات تاريخ الميلاد وقت البيع',
+    }, idem()).expect(201);
 
     await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: null } });
 

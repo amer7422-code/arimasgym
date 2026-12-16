@@ -156,6 +156,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     expect([first.status, second.status]).toEqual([201, 201]);
     const versions = await prisma.employeeContractVersion.findMany({ where: { contractId: created.body.id }, orderBy: { version: 'asc' } });
     expect(versions.map((version) => version.version)).toEqual([1, 2, 3]);
+    expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).currentVersion).toBe(3);
     const events = await prisma.auditLog.findMany({ where: { entity: { in: ['employee_contract', 'employee_contract_version'] } } });
     expect(JSON.stringify(events)).not.toContain('12500');
   });

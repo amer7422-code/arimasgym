@@ -325,3 +325,19 @@ High-volume list endpoints now share the response shape:
 - Add browser and E2E coverage for pagination boundaries and ensure every UI consumer uses the page envelope.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.
+
+## HR-02C — Employee contracts
+
+| Method | Path | Authentication | Required permission(s) | Request DTO | Success |
+|---|---|---|---|---|---|
+| `GET` | `/hr/contracts` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `POST` | `/hr/contracts` | staff | `hr.contracts.create` (ORG) | CreateEmployeeContractDto | 201 |
+| `GET` | `/hr/contracts/{id}` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `GET` | `/hr/contracts/{id}/history` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `POST` | `/hr/contracts/{id}/versions` | staff | `hr.contracts.update` (ORG) | ContractVersionInputDto | 201 |
+| `PATCH` | `/hr/contracts/{id}/versions/{versionId}` | staff | `hr.contracts.update` (ORG) | UpdateEmployeeContractVersionDto | 200 |
+| `POST` | `/hr/contracts/{id}/versions/{versionId}/submit` | staff | `hr.contracts.submit` (ORG) | — | 201 |
+| `POST` | `/hr/contracts/{id}/versions/{versionId}/approve` | staff | `hr.contracts.approve` (ORG) | — | 201 |
+| `POST` | `/hr/contracts/{id}/terminate` | staff | `hr.contracts.terminate` (ORG) | TerminateEmployeeContractDto | 201 |
+
+Compensation fields are omitted unless `hr.compensation.read` is held; compensation changes require `hr.compensation.manage`. Dates are ISO calendar dates (`YYYY-MM-DD`). Version history is immutable after approval. These endpoints do not calculate or pay payroll and do not write to Finance or LedgerService.

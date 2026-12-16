@@ -181,6 +181,20 @@ enum MembershipPolicyCapabilityScopeType {
   BRANCH
 }
 
+enum EmployeeContractStatus {
+  DRAFT
+  ACTIVE
+  TERMINATED
+}
+
+enum EmployeeContractVersionStatus {
+  DRAFT
+  UNDER_REVIEW
+  APPROVED
+  SUPERSEDED
+  EXPIRED
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -310,6 +324,11 @@ model User {
   followUpsDone                               MemberFollowUp[]                 @relation("FollowUpDoneBy")
   followUpsCreated                            MemberFollowUp[]                 @relation("FollowUpCreatedBy")
   healthProfilesUpdated                       MemberHealthProfile[]
+  createdEmployeeContracts                    EmployeeContract[]        @relation("EmployeeContractCreatedBy")
+  terminatedEmployeeContracts                 EmployeeContract[]        @relation("EmployeeContractTerminatedBy")
+  createdEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionCreatedBy")
+  submittedEmployeeContractVersions           EmployeeContractVersion[] @relation("EmployeeContractVersionSubmittedBy")
+  approvedEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionApprovedBy")
 
   @@map("users")
 }
@@ -325,6 +344,7 @@ model EmployeeProfile {
 
   user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
   employmentPeriods    EmploymentPeriod[]
+  contracts            EmployeeContract[]
 
   @@map("employee_profiles")
 }
@@ -339,6 +359,7 @@ model EmploymentPeriod {
 
   employeeProfile EmployeeProfile       @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
   placements      EmploymentPlacement[] @relation("PeriodPlacements")
+  contracts        EmployeeContract[] @relation("ContractPeriod")
 
   @@unique([id, employeeProfileId], map: "employment_periods_id_employee_profile_id_key")
   @@index([employeeProfileId, startsOn])
@@ -364,6 +385,64 @@ model EmploymentPlacement {
   @@index([employmentPeriodId, startsOn])
   @@index([branchId, startsOn])
   @@map("employment_placements")
+}
+
+// HR-02C: contract identity is tied to one employee and one employment period.
+model EmployeeContract {
+  id                  String                 @id @default(uuid()) @db.Uuid
+  employeeProfileId   String                 @map("employee_profile_id") @db.Uuid
+  employmentPeriodId  String                 @map("employment_period_id") @db.Uuid
+  contractNumber      String                 @unique(map: "employee_contracts_number_key") @map("contract_number") @db.VarChar(64)
+  contractType        String                 @map("contract_type") @db.VarChar(40)
+  status              EmployeeContractStatus @default(DRAFT)
+  currentVersion      Int                    @default(0) @map("current_version")
+  createdById         String                 @map("created_by_id") @db.Uuid
+  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  terminatedAt        DateTime?              @map("terminated_at") @db.Timestamptz(6)
+  terminatedById      String?                @map("terminated_by_id") @db.Uuid
+  terminationReason   String?                @map("termination_reason") @db.VarChar(500)
+
+  employeeProfile  EmployeeProfile  @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  employmentPeriod EmploymentPeriod @relation("ContractPeriod", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employee_contracts_period_employee_fkey")
+  createdBy        User             @relation("EmployeeContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  terminatedBy     User?            @relation("EmployeeContractTerminatedBy", fields: [terminatedById], references: [id], onDelete: Restrict)
+  versions         EmployeeContractVersion[]
+
+  @@index([employeeProfileId, createdAt])
+  @@index([employmentPeriodId])
+  @@map("employee_contracts")
+}
+
+model EmployeeContractVersion {
+  id                    String                          @id @default(uuid()) @db.Uuid
+  contractId            String                          @map("contract_id") @db.Uuid
+  version               Int
+  startsOn              DateTime                        @map("starts_on") @db.Date
+  endsOn                DateTime?                       @map("ends_on") @db.Date
+  employmentType        String                          @map("employment_type") @db.VarChar(40)
+  compensationType      String?                         @map("compensation_type") @db.VarChar(40)
+  compensationAmount    Decimal?                        @map("compensation_amount") @db.Decimal(18, 2)
+  compensationCurrency  String?                         @map("compensation_currency") @db.Char(3)
+  compensationFrequency String?                         @map("compensation_frequency") @db.VarChar(32)
+  benefitsSnapshot      Json?                           @map("benefits_snapshot")
+  termsSnapshot         Json?                           @map("terms_snapshot")
+  status                EmployeeContractVersionStatus  @default(DRAFT)
+  createdById           String                          @map("created_by_id") @db.Uuid
+  createdAt             DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
+  submittedById         String?                         @map("submitted_by_id") @db.Uuid
+  submittedAt           DateTime?                       @map("submitted_at") @db.Timestamptz(6)
+  approvedById          String?                         @map("approved_by_id") @db.Uuid
+  approvedAt             DateTime?                       @map("approved_at") @db.Timestamptz(6)
+
+  contract   EmployeeContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  createdBy  User             @relation("EmployeeContractVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy User?           @relation("EmployeeContractVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  approvedBy User?            @relation("EmployeeContractVersionApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+
+  @@unique([contractId, version], map: "employee_contract_versions_contract_version_key")
+  @@index([contractId, status, startsOn])
+  @@map("employee_contract_versions")
 }
 
 // A staff role at one branch, or at every branch when branchId is null.

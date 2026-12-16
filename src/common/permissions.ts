@@ -66,6 +66,15 @@ export const PERMISSIONS = [
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
   'whatsapp.message.manage',
+  // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
+  'hr.contracts.read',
+  'hr.contracts.create',
+  'hr.contracts.update',
+  'hr.contracts.submit',
+  'hr.contracts.approve',
+  'hr.contracts.terminate',
+  'hr.compensation.read',
+  'hr.compensation.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -129,6 +138,14 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
   'whatsapp.message.manage': 'ORG',
+  'hr.contracts.read': 'ORG',
+  'hr.contracts.create': 'ORG',
+  'hr.contracts.update': 'ORG',
+  'hr.contracts.submit': 'ORG',
+  'hr.contracts.approve': 'ORG',
+  'hr.contracts.terminate': 'ORG',
+  'hr.compensation.read': 'ORG',
+  'hr.compensation.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

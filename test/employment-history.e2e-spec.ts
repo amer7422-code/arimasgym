@@ -106,15 +106,15 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
 
   it('serializes concurrent overlapping primary placements and permits a transfer after closing the previous placement', async () => {
     const employee = await profile('Concurrent Placement Employee');
-    const employment = await period(employee.id, '2026-01-01', '2026-12-31');
+    const employment = await period(employee.id, '2026-01-01');
     const results = await Promise.allSettled([
       placement({
         employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
-        startsOn: '2026-01-01', endsOn: '2026-12-31', title: 'Trainer', isPrimary: true,
+        startsOn: '2026-01-01', title: 'Trainer', isPrimary: true,
       }),
       placement({
         employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchB,
-        startsOn: '2026-01-01', endsOn: '2026-12-31', title: 'Branch Manager', isPrimary: true,
+        startsOn: '2026-01-01', title: 'Branch Manager', isPrimary: true,
       }),
     ]);
 

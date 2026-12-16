@@ -1324,8 +1324,8 @@ test('React subscription sale excludes plans without a price in the active branc
 test('React leads workspace creates enquiries, records follow-ups and converts with scoped permissions', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
-    roles: ['OWNER'], permissions: ['lead.manage', 'member.write'],
-    branchPermissions: [{ branchId: null, permissions: ['lead.manage', 'member.write'] }],
+    roles: ['OWNER'], permissions: ['lead.manage', 'member.write', 'member.contact.manage', 'member.identity.override'],
+    branchPermissions: [{ branchId: null, permissions: ['lead.manage', 'member.write', 'member.contact.manage', 'member.identity.override'] }],
   });
   let lead = {
     id: 'lead-1', fullName: 'سارة محمد', phone: '+249911122233',
@@ -1377,9 +1377,22 @@ test('React leads workspace creates enquiries, records follow-ups and converts w
   await expect(page.getByRole('status')).toContainText('تم حفظ المتابعة');
   expect(requests.find((item) => item.path === '/leads/lead-1/follow-ups').body).toEqual({ note: 'تم التواصل وتحديد موعد زيارة' });
 
-  await page.getByRole('button', { name: 'تحويل إلى عضو' }).click();
+  await page.getByRole('button', { name: 'تحويل إلى عضو' }).first().click();
+  await expect(page.getByText('استكمال بيانات العضو قبل التحويل')).toBeVisible();
+  await page.getByLabel('الجنس').selectOption('FEMALE');
+  await page.getByLabel('تاريخ الميلاد').fill('1995-05-20');
+  await page.getByLabel('نوع وثيقة الهوية').selectOption('NATIONAL_ID');
+  await page.getByLabel('رقم الهوية').fill('LEAD-1201');
+  await page.getByLabel('اسم ولي الأمر').fill('ولي الأمر');
+  await page.getByLabel('هاتف ولي الأمر').fill('+249950000121');
+  await page.getByRole('button', { name: 'تحويل إلى عضو' }).first().click();
   await expect(page.getByRole('status')).toContainText('1201');
-  expect(requests.find((item) => item.path === '/leads/lead-1/convert').method).toBe('POST');
+  const conversion = requests.find((item) => item.path === '/leads/lead-1/convert');
+  expect(conversion.method).toBe('POST');
+  expect(conversion.body).toMatchObject({
+    gender: 'FEMALE', birthDate: '1995-05-20', identityType: 'NATIONAL_ID',
+    identityNumber: 'LEAD-1201', guardianName: 'ولي الأمر', guardianPhone: '+249950000121',
+  });
   await expect(page.getByText('أصبح عضواً')).toBeVisible();
 });
 
@@ -1637,7 +1650,7 @@ test('React member import requires a successful dry run and commits the same val
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions: ['import.run'],
-    branchPermissions: [{ branchId: null, permissions: ['import.run'] }],
+    branchPermissions: [{ branchId: null, permissions: ['import.run', 'member.write'] }],
   });
   const requests = [];
   await page.route('**/imports/members', async (route) => {

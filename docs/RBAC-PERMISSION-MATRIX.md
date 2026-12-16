@@ -14,6 +14,8 @@
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
+| `member.contact.read` (guardian and emergency contact fields in member profile) | ✓ | ✓ | ✓ | — | — | — |
+| `member.contact.manage` (create/update guardian and emergency contact fields; also grants read) | ✓ | ✓ | ✓ | — | — | — |
 | `lead.manage` | ✓ | ✓ | ✓ | — | — | — |
 | `plan.manage` | ✓ | — | — | — | — | — |
 | `membership.policy.manage` | ✓ | — | — | — | — | — |
@@ -88,13 +90,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage`, plus in the service (SEC-PLAN-01): organization-wide plans and access beyond the home branch are OWNER-only; any other caller manages only plans of a branch in their scope |
-| `POST /subscriptions` | `subscription.sell` |
+| `POST /subscriptions` | `subscription.sell`; overridable plan-eligibility issues additionally require `member.identity.override` and an audit reason |
 | `GET /subscriptions/:id` | `member.finance.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |
-| `GET /members`, `GET /members/:id` | `member.read` (financial fields additionally require `member.finance.read`) |
+| `GET /members`, `GET /members/:id` | `member.read`; guardian/emergency fields additionally require `member.contact.read` or `member.contact.manage`; identity number requires `member.identity.read`; financial fields additionally require `member.finance.read` |
 | `GET /members/:id/statement` | `member.finance.read` |
-| `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write` |
+| `POST /members`, `PATCH /members/:id`, `POST /members/:id/transfer` | `member.write`; guardian/emergency fields additionally require `member.contact.manage`; birth-date/guardian/identity changes are revalidated against current registration settings |
 | All `/membership-policies/*` operations, including capability settings and version history | `membership.policy.manage` (OWNER only) + branch scope for branch-specific settings |
 | `GET /catalog/units`, `GET /catalog/categories`, `GET /catalog/products`, `GET /catalog/products/:id`, `GET /catalog/products/:id/images/:imageId` | `product.read` + branch scope of the branch or record |
 | `POST/PATCH /catalog/units` | `unit.manage` (OWNER only); system units cannot change |
@@ -108,7 +110,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /pos/sales`, `GET /pos/sales/:id` | `order.read` + branch scope |
 | `POST /pos/sales/:id/cancel` | `pos.cancel` + branch scope; Idempotency-Key. Point-of-sale payments are refused by the manual refund, allocation and allocation-reversal routes |
 | All `/leads/*` operations except conversion | `lead.manage` |
-| `POST /leads/:id/convert` | `lead.manage` and `member.write` |
+| `POST /leads/:id/convert` | `lead.manage` and `member.write`; conversion uses the shared member-registration policy and `member.contact.manage` for supplied guardian details |
 | All `/cash-sessions/*` operations | `cash.session` |
 | `POST /payments`, `GET /payments`, `GET /payments/:id` | `payment.collect` |
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
@@ -117,7 +119,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/check-ins/*` operations | `checkin.record` |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
-| `POST /imports/members` | `import.run` |
+| `POST /imports/members` | `import.run` and `member.write`; contact columns additionally require `member.contact.manage` |
 | All `/roles/*` operations (SEC-RBAC-01) | `role.manage` for all branches (organization level); the OWNER role and kiosk permissions outside the allow-list cannot be edited |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
 | `GET /outbox/workers` | `branch.manage` (OWNER only); bounded heartbeat metadata projection, no event payloads or member data |

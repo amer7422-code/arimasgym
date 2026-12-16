@@ -45,6 +45,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'discount.unlimited': { group: 'SUBSCRIPTIONS', label: 'خصم غير محدود (تجاوز حد الباقة)', description: 'منح خصم أكبر من الحد الأقصى المحدد في الباقة. صلاحية حساسة تُسجَّل في سجل التدقيق.' },
   'member.identity.override': { group: 'MEMBERS', label: 'تجاوز متطلبات الهوية والسن', description: 'حفظ عضو دون وثيقة هوية، أو بيع التدريب الشخصي دون اشتراك جيم أو دون تاريخ ميلاد، مع كتابة السبب. تبقى شروط السن الخاصة بالباقة سارية.' },
   'member.identity.read': { group: 'MEMBERS', label: 'عرض رقم الهوية', description: 'رؤية رقم وثيقة الهوية في ملف العضو. من لا يملكها يرى أن الوثيقة مسجلة دون رقمها.' },
+  'member.contact.read': { group: 'MEMBERS', label: 'عرض بيانات الاتصال الإضافية', description: 'عرض بيانات ولي الأمر وجهة اتصال الطوارئ. متاحة للمالك ومدير الفرع والاستقبال افتراضياً.' },
+  'member.contact.manage': { group: 'MEMBERS', label: 'إدارة بيانات الاتصال الإضافية', description: 'إضافة وتعديل بيانات ولي الأمر وجهة اتصال الطوارئ، مع تسجيل التغييرات في تدقيق العضو.' },
   'subscription.settings.manage': { group: 'SUBSCRIPTIONS', label: 'إعدادات الاشتراكات', description: 'ضبط السلوك الافتراضي عند إضافة عضو واشتراك لكل الفروع: هل الاشتراك اختياري، وشروط الهوية وولي الأمر والتدريب الشخصي، ومصادر الاشتراك.' },
   'member.followup.manage': { group: 'MEMBERS', label: 'متابعات الأعضاء', description: 'تحديد موعد المتابعة القادمة للعضو (اتصال أو واتساب أو زيارة)، وإنجازها أو إلغاؤها، وعرض قائمة المتابعات المستحقة في الفرع.' },
   'member.health.read': { group: 'MEMBERS', label: 'عرض الملف الرياضي والصحي', description: 'عرض الأهداف ومستوى اللياقة والإصابات والأمراض والأدوية والحساسية وإذن الطبيب. بيانات صحية حساسة.' },

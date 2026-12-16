@@ -31,6 +31,12 @@ type LeadForm = {
   source: string;
   nextFollowUpAt: string;
 };
+type ConvertForm = {
+  gender: '' | 'MALE' | 'FEMALE'; birthDate: string;
+  identityType: '' | 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER'; identityNumber: string;
+  guardianName: string; guardianPhone: string; guardianRelation: string; overrideReason: string;
+};
+const emptyConvertForm: ConvertForm = { gender: '', birthDate: '', identityType: '', identityNumber: '', guardianName: '', guardianPhone: '', guardianRelation: '', overrideReason: '' };
 
 const emptyForm: LeadForm = { fullName: '', phone: '', source: '', nextFollowUpAt: '' };
 
@@ -51,7 +57,9 @@ export default function LeadsPage({ isArabic }: Props) {
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
-  const canConvert = auth.hasPermission('member.write');
+  const canConvert = auth.hasPermission('lead.manage') && auth.hasPermission('member.write');
+  const canManageContacts = auth.hasPermission('member.contact.manage');
+  const canOverrideIdentity = auth.hasPermission('member.identity.override');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [dueOnly, setDueOnly] = useState(false);
   const [page, setPage] = useState(1);
@@ -66,6 +74,8 @@ export default function LeadsPage({ isArabic }: Props) {
   const [actionBusy, setActionBusy] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [convertTarget, setConvertTarget] = useState<Lead | null>(null);
+  const [convertForm, setConvertForm] = useState<ConvertForm>(emptyConvertForm);
 
   const text = {
     title: isArabic ? 'العملاء المحتملون' : 'Leads',
@@ -193,12 +203,38 @@ export default function LeadsPage({ isArabic }: Props) {
     }
   }
 
-  async function convertLead(lead: Lead) {
-    setActionBusy(lead.id);
+  function convertLead(lead: Lead) {
+    setConvertTarget(lead);
+    setConvertForm(emptyConvertForm);
+    setActionError(null);
+    setNotice(null);
+  }
+
+  async function submitConversion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!convertTarget) return;
+    if (Boolean(convertForm.identityType) !== Boolean(convertForm.identityNumber.trim())) {
+      setActionError(isArabic ? 'أدخل نوع وثيقة الهوية ورقمها معاً.' : 'Enter both the identity document type and number.');
+      return;
+    }
+    setActionBusy(convertTarget.id);
     setActionError(null);
     setNotice(null);
     try {
-      const member = await apiRequest<{ memberNo: number }>(`/leads/${lead.id}/convert`, { method: 'POST', body: {} });
+      const member = await apiRequest<{ memberNo: number }>(`/leads/${convertTarget.id}/convert`, {
+        method: 'POST',
+        body: {
+          ...(convertForm.gender ? { gender: convertForm.gender } : {}),
+          ...(convertForm.birthDate ? { birthDate: convertForm.birthDate } : {}),
+          ...(convertForm.identityType && convertForm.identityNumber.trim() ? { identityType: convertForm.identityType, identityNumber: convertForm.identityNumber.trim() } : {}),
+          ...(canManageContacts && convertForm.guardianName.trim() ? { guardianName: convertForm.guardianName.trim() } : {}),
+          ...(canManageContacts && convertForm.guardianPhone.trim() ? { guardianPhone: convertForm.guardianPhone.trim() } : {}),
+          ...(canManageContacts && convertForm.guardianRelation.trim() ? { guardianRelation: convertForm.guardianRelation.trim() } : {}),
+          ...(canOverrideIdentity && convertForm.overrideReason.trim() ? { overrideReason: convertForm.overrideReason.trim() } : {}),
+        },
+      });
+      setConvertTarget(null);
+      setConvertForm(emptyConvertForm);
       setNotice(isArabic ? `تم تحويل العميل إلى عضو رقم ${member.memberNo}.` : `Lead converted to member #${member.memberNo}.`);
       await load(page, dueOnly);
     } catch (error) {
@@ -231,6 +267,29 @@ export default function LeadsPage({ isArabic }: Props) {
 
       {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {actionError && <p className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">{actionError}</p>}
+
+      {convertTarget && (
+        <form className="space-y-4 rounded-3xl border border-teal-200 bg-white p-5 shadow-sm" onSubmit={submitConversion}>
+          <div className="flex items-center justify-between gap-3">
+            <div><h2 className="font-extrabold">{isArabic ? 'استكمال بيانات العضو قبل التحويل' : 'Complete member details before conversion'}</h2><p className="mt-1 text-sm text-slate-500">{convertTarget.fullName} · {convertTarget.phone}</p></div>
+            <button className="icon-button" onClick={() => setConvertTarget(null)} type="button" aria-label={isArabic ? 'إلغاء' : 'Cancel'}><X className="h-4 w-4" /></button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'الجنس' : 'Gender'}</span><select className="form-control" value={convertForm.gender} onChange={(event) => setConvertForm({ ...convertForm, gender: event.target.value as ConvertForm['gender'] })}><option value="">—</option><option value="MALE">{isArabic ? 'ذكر' : 'Male'}</option><option value="FEMALE">{isArabic ? 'أنثى' : 'Female'}</option></select></label>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'تاريخ الميلاد' : 'Birth date'}</span><input className="form-control" type="date" value={convertForm.birthDate} onChange={(event) => setConvertForm({ ...convertForm, birthDate: event.target.value })} /></label>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'نوع وثيقة الهوية' : 'Identity document type'}</span><select className="form-control" value={convertForm.identityType} onChange={(event) => setConvertForm({ ...convertForm, identityType: event.target.value as ConvertForm['identityType'] })}><option value="">—</option><option value="NATIONAL_ID">{isArabic ? 'رقم وطني' : 'National ID'}</option><option value="PASSPORT">{isArabic ? 'جواز سفر' : 'Passport'}</option><option value="RESIDENCE_PERMIT">{isArabic ? 'إقامة' : 'Residence permit'}</option><option value="OTHER">{isArabic ? 'أخرى' : 'Other'}</option></select></label>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'رقم الهوية' : 'Identity number'}</span><input className="form-control" maxLength={40} value={convertForm.identityNumber} onChange={(event) => setConvertForm({ ...convertForm, identityNumber: event.target.value })} /></label>
+          </div>
+          {canManageContacts && <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 sm:grid-cols-2">
+            <p className="text-sm font-bold sm:col-span-2">{isArabic ? 'بيانات ولي الأمر' : 'Guardian details'}</p>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'اسم ولي الأمر' : 'Guardian name'}</span><input className="form-control" maxLength={120} value={convertForm.guardianName} onChange={(event) => setConvertForm({ ...convertForm, guardianName: event.target.value })} /></label>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'هاتف ولي الأمر' : 'Guardian phone'}</span><input className="form-control" dir="ltr" maxLength={30} value={convertForm.guardianPhone} onChange={(event) => setConvertForm({ ...convertForm, guardianPhone: event.target.value })} /></label>
+            <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'صلة القرابة' : 'Relationship'}</span><input className="form-control" maxLength={40} value={convertForm.guardianRelation} onChange={(event) => setConvertForm({ ...convertForm, guardianRelation: event.target.value })} /></label>
+          </div>}
+          {canOverrideIdentity && <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'سبب تجاوز شرط الهوية (إن لزم)' : 'Reason to override identity requirement (if needed)'}</span><textarea className="form-control" maxLength={500} value={convertForm.overrideReason} onChange={(event) => setConvertForm({ ...convertForm, overrideReason: event.target.value })} /></label>}
+          <div className="flex flex-wrap gap-2"><button className="primary-button" disabled={Boolean(actionBusy)} type="submit">{actionBusy ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{isArabic ? 'تحويل إلى عضو' : 'Convert to member'}</button><button className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-bold" onClick={() => setConvertTarget(null)} type="button">{isArabic ? 'إلغاء' : 'Cancel'}</button></div>
+        </form>
+      )}
 
       <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div className="mb-5 flex flex-wrap items-center justify-between gap-3">

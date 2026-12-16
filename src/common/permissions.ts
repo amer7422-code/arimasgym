@@ -17,11 +17,14 @@ export const PERMISSIONS = [
   'subscription.freeze',
   'subscription.cancel',
   'discount.apply',
-  // MEM-ADD-001. OWNER only by default.
+  // MEM-ADD-001: identity overrides/number and subscription settings are OWNER-only by default.
   'discount.unlimited',
   'member.identity.override',
   'member.identity.read',
   'subscription.settings.manage',
+  // Guardian/emergency contact access is granted to OWNER, BRANCH_MANAGER and RECEPTIONIST by default.
+  'member.contact.read',
+  'member.contact.manage',
   // MEM-ADD-002. Follow-ups go to managers and reception by default; health data stays with the owner
   // until the owner grants it to a role.
   'member.followup.manage',
@@ -97,6 +100,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'discount.unlimited': 'BRANCH',
   'member.identity.override': 'BRANCH',
   'member.identity.read': 'BRANCH',
+  'member.contact.read': 'BRANCH',
+  'member.contact.manage': 'BRANCH',
   'subscription.settings.manage': 'ORG',
   'member.followup.manage': 'BRANCH',
   'member.health.read': 'BRANCH',
@@ -158,6 +163,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'member.read',
     'member.finance.read',
     'member.write',
+    'member.contact.read',
+    'member.contact.manage',
     'lead.manage',
     'member.followup.manage',
     'subscription.sell',
@@ -194,6 +201,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   RECEPTIONIST: [
     'member.read',
     'member.write',
+    'member.contact.read',
+    'member.contact.manage',
     'lead.manage',
     'member.followup.manage',
     'subscription.expiring.manage',

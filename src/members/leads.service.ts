@@ -136,7 +136,12 @@ export class LeadsService {
     const member = await this.prisma.$transaction(async (tx) => {
       const created = await this.members.create(
         staff,
-        { fullName: lead.fullName, phone: lead.phone, homeBranchId: dto.homeBranchId ?? lead.branchId, gender: dto.gender },
+        {
+          fullName: lead.fullName, phone: lead.phone, homeBranchId: dto.homeBranchId ?? lead.branchId,
+          gender: dto.gender, birthDate: dto.birthDate, identityType: dto.identityType, identityNumber: dto.identityNumber,
+          guardianName: dto.guardianName, guardianPhone: dto.guardianPhone, guardianRelation: dto.guardianRelation,
+          overrideReason: dto.overrideReason,
+        },
         tx,
       );
       const closed = await tx.lead.updateMany({

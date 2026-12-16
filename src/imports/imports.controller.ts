@@ -8,12 +8,12 @@ import type { ImportMembersResponse } from './imports.response';
 export class ImportMembersDto {
   @IsUUID() branchId!: string;
   @IsBoolean() dryRun!: boolean;
-  // The CSV file content as text (UTF-8). Columns: see IMPORT_COLUMNS.
+  // The CSV file content as text (UTF-8). Columns: see IMPORT_COLUMNS; registration fields are validated with member settings.
   @IsString() @MaxLength(5_000_000) csv!: string;
 }
 
 @Controller('imports')
-@RequirePermission('import.run', { scope: 'branch' })
+@RequirePermission('import.run', 'member.write', { scope: 'branch' })
 export class ImportsController {
   constructor(private readonly imports: ImportsService) {}
 

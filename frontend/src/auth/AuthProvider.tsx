@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { claimPendingFor, clearAllPending } from '../shared/pendingRequest';
 import {
   apiRequest,
   branchStorageKey,
@@ -78,6 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const becomeAnonymous = useCallback((nextMessage: string | null = null) => {
     clearSessionTokens();
+    clearAllPending();
     setUser(null);
     setBranches([]);
     setBranchId(null);
@@ -87,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const loadIdentity = useCallback(async (forceBranchChoice: boolean) => {
     const currentUser = await apiRequest<AuthenticatedUser>('/auth/me');
+    claimPendingFor(currentUser.id);
     setUser(currentUser);
 
     if (currentUser.mustChangePassword) {

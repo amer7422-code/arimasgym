@@ -15,7 +15,7 @@ import { listPriceAt, SubscriptionsService } from '../subscriptions/subscription
 import { PrismaService } from '../prisma/prisma.service';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
-import { checkEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
+import { checkEligibility, type EligibilityIssue, type EligibilityMember } from '../members/eligibility';
 import { healthCompletion } from '../member-care/health-profile';
 import { MemberCareService } from '../member-care/member-care.service';
 import type {
@@ -373,6 +373,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         guardianName: m.guardianName,
         guardianPhone: m.guardianPhone,
         guardianRelation: m.guardianRelation,
+        overrideReason: overridden.some((issue) => issue.code === 'IDENTITY_REQUIRED') ? overrideReason : undefined,
       }, tx);
 
       let subscription: EnrollmentResponse['subscription'] = null;

@@ -38,6 +38,17 @@ This is an implementation-derived operational API contract. Typed response schem
 
 The checked-in OpenAPI inventory currently contains **77 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
+## 1.2 Member registration and contact-data policy
+
+The existing route destinations remain canonical; no parallel quick-add or conversion endpoint is introduced:
+
+- `POST /members` (quick add) and `POST /enrollments` (full enrollment) both call `MembersService.create`, which enforces the same organization-wide identity and guardian settings on the server.
+- `POST /leads/{id}/convert` accepts optional birth date, identity document and guardian details, then uses that same member-creation service.
+- `PATCH /members/{id}` revalidates identity and guardian requirements when registration-sensitive fields change. Guardian/emergency contact writes require `member.contact.manage`.
+- `GET /members/{id}` redacts guardian/emergency details unless `member.contact.read` or `member.contact.manage` is held; identity number remains separately protected by `member.identity.read`.
+- `POST /imports/members` is also a member-creation path: dry-run and commit enforce the same identity/guardian settings; commit revalidates the shared member registration policy inside the same transaction as imported subscriptions/opening balances.
+- `POST /subscriptions` checks the selected plan's age, gender and personal-training rules; an overridable issue requires `member.identity.override` plus `overrideReason` and is recorded in audit. It does not reapply registration-only identity/guardian requirements to existing members; missing profile data is required only when a plan eligibility rule depends on it. A qualifying active gym subscription may overlap a PT add-on only when `ptRequiresGymMembership` is enabled; PT-to-PT and other overlaps remain blocked.
+
 ## 2. Route inventory
 
 | Method | Path | Authentication | Required permission(s) | Request DTO | Success |
@@ -158,7 +169,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |
 | `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |
 | `GET` | `/audit-logs` | staff | audit.read | — | 200 |
-| `POST` | `/imports/members` | staff | import.run | ImportMembersDto | 200 |
+| `POST` | `/imports/members` | staff | import.run + member.write; contact columns additionally require member.contact.manage | ImportMembersDto (CSV supports birth_date, identity_type, identity_number and guardian/emergency contact fields) | 200 |
 | `GET` | `/outbox/dead-letters` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
 | `POST` | `/outbox/dead-letters/{eventId}/replay` | staff | branch.manage (OWNER only) | ReplayDeadLetterDto | 200 |
 | `GET` | `/outbox/workers` | staff | branch.manage (OWNER only) | optional limit 1–100 | 200 |
@@ -175,7 +186,7 @@ The global AuthGuard reloads user/member active state and staff assignments from
 
 ### Current permissions
 
-`branch.manage`, `staff.manage`, `member.read`, `member.write`, `lead.manage`, `plan.manage`, `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `discount.apply`, `payment.collect`, `payment.refund`, `invoice.read`, `invoice.issue`, `credit_note.issue`, `payment.allocate`, `cash.session`, `checkin.record`, `report.view`, `import.run`, `audit.read`.
+`branch.manage`, `staff.manage`, `member.read`, `member.write`, `member.identity.read`, `member.identity.override`, `member.contact.read`, `member.contact.manage`, `lead.manage`, `plan.manage`, `subscription.sell`, `subscription.freeze`, `subscription.cancel`, `discount.apply`, `payment.collect`, `payment.refund`, `invoice.read`, `invoice.issue`, `credit_note.issue`, `payment.allocate`, `cash.session`, `checkin.record`, `report.view`, `import.run`, `audit.read`.
 
 Important implementation facts:
 

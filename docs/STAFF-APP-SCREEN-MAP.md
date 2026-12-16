@@ -15,8 +15,8 @@ A future staff app must use STAFF audience tokens and the same backend permissio
 | SAPP-002 | Password/session | `POST /auth/password`, refresh/logout | Authenticated staff | API exists; app absent |
 | SAPP-003 | Branch context | `GET /branches` | Staff authentication; backend filters visible branches | API exists; app absent |
 | SAPP-004 | Reception / QR scanner | `POST /check-ins`, `GET /check-ins` | `checkin.record` | API exists; app absent |
-| SAPP-005 | Member search/profile | `GET /members`, detail, statement | `member.read` | API exists; app absent |
-| SAPP-006 | Member create/edit/transfer | `POST/PATCH /members`, transfer | `member.write` | API exists; app absent |
+| SAPP-005 | Member search/profile | `GET /members`, detail, statement | `member.read`; identity number additionally needs `member.identity.read`; guardian/emergency details need `member.contact.read` or `member.contact.manage` | API exists; app absent |
+| SAPP-006 | Member create/edit/transfer | `POST/PATCH /members`, transfer | `member.write`; guardian/emergency writes additionally need `member.contact.manage`; registration settings are enforced server-side | API exists; app absent |
 | SAPP-007 | Leads/follow-up | `/leads`, follow-ups, convert | `lead.manage`, plus `member.write` for conversion | API exists; app absent |
 | SAPP-008 | Plans/subscriptions | `/plans`, `/subscriptions`, freeze/unfreeze/cancel | `plan.manage`, `subscription.sell/freeze/cancel` | API exists; app absent |
 | SAPP-009 | Cash/payments | `/cash-sessions`, `/payments`, allocations/refunds | `cash.session`, `payment.collect/allocate/refund` | API exists; app absent |

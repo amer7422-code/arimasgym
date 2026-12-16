@@ -158,7 +158,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
   'AuditLogsController.list': { kind: 'permission', permissions: ['audit.read'] },
-  'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
+  'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run', 'member.write'] },
   'OutboxDeadLettersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxWorkersController.list': { kind: 'permission', permissions: ['branch.manage'] },
@@ -235,7 +235,7 @@ function routesFor(controller: ControllerClass) {
 const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly string[]> = {
   OWNER: [...PERMISSIONS],
   BRANCH_MANAGER: [
-    'staff.manage', 'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell',
+    'staff.manage', 'member.read', 'member.finance.read', 'member.write', 'member.contact.read', 'member.contact.manage', 'lead.manage', 'member.followup.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'subscription.edit', 'subscription.seller.update', 'subscription.activation', 'subscription.expiring.manage',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
@@ -244,7 +244,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read',
   ],
   RECEPTIONIST: [
-    'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
+    'member.read', 'member.finance.read', 'member.write', 'member.contact.read', 'member.contact.manage', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read', 'pos.sell', 'order.read',
   ],
   ACCOUNTANT: [

@@ -75,6 +75,8 @@ export class SellSubscriptionDto {
   // MEM-ADD-002: preferences for the trainer.
   @IsOptional() @IsIn(['MORNING', 'AFTERNOON', 'EVENING']) preferredTime?: 'MORNING' | 'AFTERNOON' | 'EVENING';
   @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
+  // A reasoned override is accepted only for overridable plan-eligibility issues and authorized staff.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class FreezeDto {

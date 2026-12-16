@@ -974,6 +974,43 @@ describe('gym operations (e2e)', () => {
       await as(tok.rec1).post('/imports/members', { branchId: ids.b1, dryRun: true, csv: good }).expect(403);
     });
 
+    it('applies member identity and guardian requirements to CSV preview and commit', async () => {
+      await as(tok.owner).put('/subscription-settings', {
+        requireIdentity: true, requireGuardianForMinors: true,
+      }).expect(200);
+
+      const header = 'full_name,phone,gender,birth_date,identity_type,identity_number,guardian_name,guardian_phone,guardian_relation,emergency_contact_name,emergency_contact_phone,plan_name,start_date,end_date,remaining_sessions,opening_balance';
+      const invalid = `${header}\nعضو ناقص,+249914000005,MALE\n`;
+      const previewInvalid = await as(tok.manager).post('/imports/members', {
+        branchId: ids.b1, dryRun: true, csv: invalid,
+      }).expect(200);
+      expect(previewInvalid.body.ok).toBe(false);
+      expect(previewInvalid.body.errors.map((e: { field: string }) => e.field)).toEqual(expect.arrayContaining(['identity_type', 'guardian_name']));
+      expect(await prisma.member.count({ where: { phone: '+249914000005' } })).toBe(0);
+
+      const good = `${header}\nقاصر استيراد,+249914000006,MALE,2012-05-01,NATIONAL_ID,IMP-1003,ولي الأمر,+249950000033,الأب,قريب,+249950000034,,,,,\n`;
+      const preview = await as(tok.manager).post('/imports/members', {
+        branchId: ids.b1, dryRun: true, csv: good,
+      }).expect(200);
+      expect(preview.body).toMatchObject({ ok: true, imported: 0, summary: { rows: 1 } });
+
+      const committed = await as(tok.manager).post('/imports/members', {
+        branchId: ids.b1, dryRun: false, csv: good,
+      }).expect(200);
+      expect(committed).toMatchObject({ body: { ok: true, imported: 1 } });
+      const imported = await prisma.member.findUniqueOrThrow({ where: { phone: '+249914000006' } });
+      expect(imported).toMatchObject({
+        identityType: 'NATIONAL_ID', identityNumber: 'IMP1003',
+        guardianName: 'ولي الأمر', guardianPhone: '+249950000033',
+        emergencyContactName: 'قريب', emergencyContactPhone: '+249950000034',
+      });
+      expect(imported.birthDate?.toISOString().slice(0, 10)).toBe('2012-05-01');
+
+      await as(tok.owner).put('/subscription-settings', {
+        requireIdentity: false, requireGuardianForMinors: false,
+      }).expect(200);
+    });
+
     it('audit rows carry the actor roles and the request id', async () => {
       const res = await as(tok.rec1).post('/members', { fullName: 'تدقيق', phone: '+249915000001', homeBranchId: ids.b1 }).set('X-Request-Id', 'trace-abc-123').expect(201);
       expect(res.headers['x-request-id']).toBe('trace-abc-123');

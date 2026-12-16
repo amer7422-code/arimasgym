@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, type PendingRequest } from '../../shared/pendingRequest';
+import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import {
   AlertCircle, BadgePercent, Box, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
   Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
   amountFromPercent, withFirstAmount, emptyFollowUp, emptyHealth, healthAnswered, normalizeForm, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
-  stepOneProblems, toCents, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
+  stepOneProblems, toCents, hadPrivateDetails, withoutPrivateDetails, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
 import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
 import { MemberCodeCard } from './MemberCarePanels';
@@ -62,11 +62,12 @@ function newKey(): string {
   return `enroll-${crypto.randomUUID()}`;
 }
 
-type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null }>;
+type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null; retype: boolean }>;
 
 export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId ?? '';
+  const canManageContacts = auth.hasPermission('member.contact.manage');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const t = useMemo(() => text(isArabic), [isArabic]);
   const x = useMemo(() => extrasText(isArabic), [isArabic]);
@@ -84,10 +85,15 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const [showProblems, setShowProblems] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
-  // A save whose answer never arrived is kept in the browser with its Idempotency-Key and form, so after a page
-  // reload the same save can be sent again and the server returns the member it already created.
-  const pendingScope = `enroll.${branchId}`;
-  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => (branchId ? loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null : null));
+  // Pending registration is isolated by staff and branch; only a redacted restore form and request hash are stored.
+  const pendingScope = branchId ? staffScope(auth.user?.id, `enroll.${branchId}`) : null;
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+  const [pendingRestored, setPendingRestored] = useState(false);
+
+  useEffect(() => {
+    setPendingSave(loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+    setPendingRestored(false);
+  }, [pendingScope]);
 
   const loadDrafts = useCallback(async () => {
     if (!branchId) return;
@@ -133,6 +139,9 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const localFinal = finalPrice(listPrice, sub?.discountAmount ?? '');
   const subscribing = Boolean(sub?.enabled && sub.planId);
   const total = sub ? paidTotal(sub.payments) : '0.00';
+  const pendingDiffers = pendingRestored && pendingSave !== null && form !== null
+    && !isSameRequest(pendingSave, enrollmentBody(form, branchId, draftId));
+  const pendingBlocked = pendingSave !== null && (!pendingRestored || pendingDiffers);
 
   // Server quote: price, discount, end date and the rules. Refreshed shortly after the inputs settle.
   const member = form?.member;
@@ -252,20 +261,25 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   }
 
   async function save() {
-    if (!form || !canSave) return;
+    if (!form || !canSave || pendingBlocked) return;
     const body = enrollmentBody(form, branchId, draftId);
-    const key = pendingKeyFor(pendingScope, body, { restore: { form, draftId }, newKey });
+    const key = pendingKeyFor(pendingScope, body, {
+      restore: { form: withoutPrivateDetails(form), draftId, retype: hadPrivateDetails(form) }, newKey,
+    });
     setSaving(true);
     setMessage(null);
     try {
       const result = await apiRequest<Saved>('/enrollments', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
       clearPending(pendingScope);
       setPendingSave(null);
+      setPendingRestored(false);
       setSaved(result);
     } catch (error) {
       // Only a clear refusal proves nothing was saved; otherwise the key stays for the retry.
       if (error instanceof ApiError && isDefiniteRefusal(error.status)) clearPending(pendingScope);
-      setPendingSave(loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
+      const kept = loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null;
+      setPendingSave(kept);
+      if (!kept) setPendingRestored(false);
       setMessage({ kind: 'error', text: errorText(error, t.saveFailed) });
     } finally {
       setSaving(false);
@@ -404,10 +418,11 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
 
       {pendingSave?.restore && !saving && (
         <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="status">
-          <p>{t.pendingSave}</p>
+          <p>{pendingDiffers ? t.pendingChanged : t.pendingSave}</p>
+          {pendingSave.restore.retype && <p className="mt-1">{t.pendingRetype}</p>}
           <div className="flex flex-wrap gap-2">
-            <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" onClick={() => { const r = pendingSave.restore!; setForm(normalizeForm(r.form, options.today)); setDraftId(r.draftId); setShowProblems(false); }} type="button">{t.restorePending}</button>
-            <button className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold" onClick={() => { clearPending(pendingScope); setPendingSave(null); }} type="button">{t.discardPending}</button>
+            <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" onClick={() => { const r = pendingSave.restore!; setForm(normalizeForm(r.form, options.today)); setDraftId(r.draftId); setPendingRestored(true); setShowProblems(false); }} type="button">{t.restorePending}</button>
+            <button className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold" onClick={() => { clearPending(pendingScope); setPendingSave(null); setPendingRestored(false); }} type="button">{t.discardPending}</button>
           </div>
         </div>
       )}
@@ -437,16 +452,22 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                   </select>
                 </label>
                 <label className={field}><span className={label}>{t.identityNumber}{settings.requireIdentity ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
-                <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
-                  <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
-                    <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
-                    <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
-                  </div>
-                </fieldset>
-                <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
-                <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                {canManageContacts ? (
+                  <>
+                    <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
+                      <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
+                        <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
+                        <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
+                      </div>
+                    </fieldset>
+                    <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
+                    <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                  </>
+                ) : settings.requireGuardianForMinors ? (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">{isArabic ? 'يلزم أن يسجل موظف يملك صلاحية إدارة بيانات الاتصال بيانات ولي الأمر لهذا العضو.' : 'A staff member with permission to manage contact details must enter the guardian information for this member.'}</p>
+                ) : null}
                 <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
                 {showProblems && problems.length > 0 && (
                   <ul className="space-y-1 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2" role="alert">{problems.map((p) => <li key={p}>• {problemText[p]}</li>)}</ul>
@@ -647,7 +668,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           {form.step === 1 ? (
             <button className="primary-button" onClick={next} type="button">{t.next}{isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</button>
           ) : (
-            <button className="primary-button" disabled={!canSave} onClick={() => void save()} type="button">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{t.saveMember}</button>
+            <button className="primary-button" disabled={!canSave || pendingBlocked} onClick={() => void save()} type="button">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{t.saveMember}</button>
           )}
         </div>
       </footer>
@@ -799,6 +820,8 @@ function text(ar: boolean) {
     saveMember: pick('حفظ إضافة العضو', 'Save member'),
     saveFailed: pick('تعذر حفظ العضو.', 'Could not save the member.'),
     pendingSave: pick('لم تصل نتيجة حفظ سابق لعضو، وربما تم. استرجع البيانات واضغط حفظ مرة أخرى: إن كان قد تم فستظهر بيانات العضو المحفوظ دون تكرار.', 'An earlier save got no answer and may have gone through. Restore it and save again: if it went through, you get the saved member without a second one.'),
+    pendingRetype: pick('أُخفيت بيانات الهوية والميلاد والاتصال والصحة ومراجع الدفع من التخزين المحلي لحمايتها. أعد إدخالها قبل إعادة المحاولة.', 'Identity, birth date, contact, health and payment-reference details were omitted from local storage for privacy. Re-enter them before retrying.'),
+    pendingChanged: pick('تختلف البيانات عن محاولة الحفظ السابقة. أعد إدخال البيانات الخاصة كما كانت، أو تحقق من قائمة الأعضاء ثم تجاهل المحاولة السابقة قبل إنشاء طلب جديد.', 'The form differs from the earlier save. Re-enter the private details exactly, or check the member list and discard the earlier attempt before creating a new request.'),
     restorePending: pick('استرجاع البيانات', 'Restore it'),
     discardPending: pick('تحققت، تجاهلها', 'Checked, discard it'),
     savedTitle: pick('تمت إضافة العضو', 'Member added'),

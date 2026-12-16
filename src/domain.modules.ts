@@ -120,7 +120,7 @@ export class MemberAppModule {}
 export class ReportsModule {}
 
 @Module({
-  imports: [FinanceModule],
+  imports: [FinanceModule, MembersModule],
   controllers: [ImportsController],
   providers: [ImportsService],
 })

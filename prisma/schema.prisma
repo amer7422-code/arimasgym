@@ -392,7 +392,7 @@ model EmployeeContract {
   id                  String                 @id @default(uuid()) @db.Uuid
   employeeProfileId   String                 @map("employee_profile_id") @db.Uuid
   employmentPeriodId  String                 @map("employment_period_id") @db.Uuid
-  contractNumber      String                 @unique @map("contract_number") @db.VarChar(64)
+  contractNumber      String                 @unique(map: "employee_contracts_number_key") @map("contract_number") @db.VarChar(64)
   contractType        String                 @map("contract_type") @db.VarChar(40)
   status              EmployeeContractStatus @default(DRAFT)
   currentVersion      Int                    @default(0) @map("current_version")

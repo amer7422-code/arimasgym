@@ -173,7 +173,7 @@ The route names below are taken from the current checked-in OpenAPI contract. Qu
 | Reports | GET /reports/summary; GET /reports/expiring; GET /reports/debtors; GET /reports/trial-balance | report.view; branch and currency semantics remain server-owned |
 | Audit | GET /audit-logs | audit.read; branch-filtered read-only history |
 | Import | POST /imports/members | import.run; branchId must be within caller scope; dry-run and commit are server-validated |
-| Administration | GET/POST/PATCH /branches; GET /staff; POST/PATCH /staff; PUT /staff/{userId}/assignments; POST /staff/{userId}/password; POST /staff/{userId}/disable; POST /staff/{userId}/enable; GET /branches/{id}/schedule; PUT /branches/{id}/hours; POST /branches/{id}/closures; DELETE /branches/{id}/closures/{closureId} | branch.manage and staff.manage by operation; server enforces owner-only branch operations, assignment grant limits and branch scope |
+| Administration | GET/POST/PATCH /branches; GET/POST /staff; PATCH /staff/{userId} (other account); PATCH /staff/me (current account); PUT /staff/{userId}/assignments; POST /staff/{userId}/password; POST /staff/{userId}/disable; POST /staff/{userId}/enable; branch schedule/hours/closures routes | branch.manage and staff.manage for administration; staff.self.update only for own name/phone/email; server enforces owner-only branch operations, assignment grant limits and branch scope |
 
 ### 5.1 Member-facing API boundary
 

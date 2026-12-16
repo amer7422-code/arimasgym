@@ -10,7 +10,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
-import { checkEligibility, type EligibilitySettings } from '../enrollment/eligibility';
+import { checkEligibility, type EligibilitySettings } from './eligibility';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 

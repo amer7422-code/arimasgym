@@ -61,7 +61,8 @@ The operation IDs below are copied from the current `docs/openapi.json` contract
 | `PATCH /branches/{id}` | `patch_branches_id` | staff | `branch.manage` | Organization |
 | `GET /staff` | `get_staff` | staff | `staff.manage` | Organization |
 | `POST /staff` | `post_staff` | staff | `staff.manage` | Organization |
-| `PATCH /staff/{userId}` | `patch_staff_userId` | staff | `staff.manage` | Organization |
+| `PATCH /staff/me` | `patch_staff_me` | staff | `staff.self.update` | Organization / own account |
+| `PATCH /staff/{userId}` | `patch_staff_userId` | staff | `staff.manage` (another account only) | Organization |
 | `POST /staff/{userId}/password` | `post_staff_userId_password` | staff | `staff.manage` | Organization |
 | `PUT /staff/{userId}/assignments` | `put_staff_userId_assignments` | staff | `staff.manage` | Organization |
 | `POST /staff/{userId}/disable` | `post_staff_userId_disable` | staff | `staff.manage` | Organization |

@@ -797,7 +797,6 @@ function DashboardShell() {
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
-            {/* Mobile navigation trigger is direction-start in the header. */}
           </div>
         </header>
 

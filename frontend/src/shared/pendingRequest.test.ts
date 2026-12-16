@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor } from './pendingRequest';
+import { claimPendingFor, clearAllPending, clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope } from './pendingRequest';
 
 describe('pending request keys', () => {
   afterEach(() => window.localStorage.clear());
@@ -27,6 +27,20 @@ describe('pending request keys', () => {
     pendingKeyFor('sale.m2', { a: 1 }, { newKey: () => 'k' });
     clearPending('sale.m2');
     expect(loadPending('sale.m2')).toBeNull();
+  });
+
+  it('isolates pending requests by staff and clears them when the signed-in user changes or logs out', () => {
+    claimPendingFor('staff-a');
+    const a = staffScope('staff-a', 'enroll.b1');
+    const b = staffScope('staff-b', 'enroll.b1');
+    expect(a).not.toBe(b);
+    pendingKeyFor(a, { memberId: 'm1' }, { newKey: () => 'staff-a-key' });
+    expect(loadPending(a)).not.toBeNull();
+    claimPendingFor('staff-b');
+    expect(loadPending(a)).toBeNull();
+    pendingKeyFor(b, { memberId: 'm2' }, { newKey: () => 'staff-b-key' });
+    clearAllPending();
+    expect(loadPending(b)).toBeNull();
   });
 
   it('keeps the key unless the server clearly refused', () => {

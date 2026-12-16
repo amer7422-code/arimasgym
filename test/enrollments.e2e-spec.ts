@@ -293,14 +293,12 @@ describe('add member and subscription (e2e)', () => {
       name: 'باقة بعمر محدد', durationDays: 30, price: '18000.00', access: 'HOME_BRANCH',
     }).expect(201);
     await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: 18 } });
-    const anotherOldMember = await as(tok.rec).post('/members', {
-      ...member({ birthDate: undefined }), homeBranchId: ids.b1,
-    }).expect(201);
+    // Reuse the legacy member created before registration rules were enabled.
     await as(tok.owner).post('/subscriptions', {
-      memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
+      memberId: oldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
     }, idem()).expect(403);
     const overriddenSale = await as(tok.owner).post('/subscriptions', {
-      memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
+      memberId: oldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
       overrideReason: 'تعذر إثبات تاريخ الميلاد وقت البيع',
     }, idem()).expect(201);
     const overrideAudit = await prisma.auditLog.findFirst({

@@ -10,6 +10,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   let ownerToken: string;
   let ownerId: string;
   let readOnlyHrToken: string;
+  let branchOnlyToken: string;
   let employeeProfileId: string;
   let employmentPeriodId: string;
 
@@ -42,6 +43,9 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     ownerId = owner.userId;
     const readOnly = await staffWithToken(app, prisma, '+249900009202', [{ role: 'BRANCH_MANAGER' }]);
     readOnlyHrToken = readOnly.token;
+    const branch = await prisma.branch.create({ data: { code: 'HR02C-TEST', name: 'HR-02C Test Branch' } });
+    const branchOnly = await staffWithToken(app, prisma, '+249900009203', [{ role: 'BRANCH_MANAGER', branchId: branch.id }]);
+    branchOnlyToken = branchOnly.token;
     await prisma.rolePermissionSetting.create({
       data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.read', granted: true, updatedById: ownerId },
     });
@@ -78,6 +82,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   it('requires organization-level HR permission and redacts compensation without its dedicated read permission', async () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
     await api().get('/hr/contracts').set(auth(readOnlyHrToken)).expect(200);
+    await api().get('/hr/contracts').set(auth(branchOnlyToken)).expect(403);
     const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
     expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
     expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');

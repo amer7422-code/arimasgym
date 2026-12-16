@@ -67,9 +67,9 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     expect(created.body.currentVersion).toBe(1);
     expect(created.body.versions).toHaveLength(1);
     expect(created.body.versions[0]).toMatchObject({
-      version: 1, status: 'DRAFT', compensationAmount: '12500',
-      compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
+      version: 1, status: 'DRAFT', compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
     });
+    expect(Number(created.body.versions[0].compensationAmount)).toBe(12500);
     expect(await prisma.journalEntry.count()).toBe(journalEntriesBefore);
     expect(await prisma.employeeContract.count()).toBe(1);
     expect(await prisma.employeeContractVersion.count()).toBe(1);

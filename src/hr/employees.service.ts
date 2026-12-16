@@ -111,6 +111,11 @@ export class EmployeesService {
     assertDates(startsOn, endsOn);
     return this.prisma.$transaction(async tx => {
       await this.findVisible(tx, actor, dto.employeeProfileId);
+      const activePeriod = await tx.employmentPeriod.findFirst({
+        where: { employeeProfileId: dto.employeeProfileId, endsOn: null },
+        select: { id: true },
+      });
+      if (activePeriod) throw new ConflictException('Close the current employment period before creating another period');
       const period = await tx.employmentPeriod.create({ data: { employeeProfileId: dto.employeeProfileId, startsOn, endsOn } });
       const placement = await tx.employmentPlacement.create({ data: {
         employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId,

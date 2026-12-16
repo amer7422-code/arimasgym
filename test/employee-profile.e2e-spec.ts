@@ -34,12 +34,12 @@ describe('HR-02A employee profile persistence (e2e)', () => {
       data: { phone: '+249911000101', fullName: 'Login Identity' },
     });
     const profile = await prisma.employeeProfile.create({
-      data: { fullName: 'Employee Linked To Login', user: { connect: { id: user.id } } },
+      data: { fullName: 'Employee Linked To Login', userId: user.id },
     });
 
     expect(profile.userId).toBe(user.id);
     await expect(prisma.employeeProfile.create({
-      data: { fullName: 'Second Profile For Same Login', user: { connect: { id: user.id } } },
+      data: { fullName: 'Second Profile For Same Login', userId: user.id },
     })).rejects.toMatchObject({ code: 'P2002' });
     expect(await prisma.employeeProfile.count({ where: { userId: user.id } })).toBe(1);
   });

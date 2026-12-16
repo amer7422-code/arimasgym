@@ -85,15 +85,15 @@ export class EmployeeContractsService {
     }
   }
 
-  private safeVersion<T extends Record<string, unknown>>(version: T, canReadCompensation: boolean): T {
+  private safeVersion(version: Record<string, unknown>, canReadCompensation: boolean): Record<string, unknown> {
     if (canReadCompensation) return version;
     const { compensationType: _type, compensationAmount: _amount, compensationCurrency: _currency, compensationFrequency: _frequency, ...safe } = version;
-    return safe as T;
+    return safe;
   }
 
-  private safeContract<T extends { versions?: Array<Record<string, unknown>> }>(contract: T, actor: StaffContext): T {
+  private safeContract<T extends { versions: unknown[] }>(contract: T, actor: StaffContext): T {
     const canRead = actor.permissions.has('hr.compensation.read' as never);
-    return { ...contract, ...(contract.versions ? { versions: contract.versions.map((v) => this.safeVersion(v, canRead)) } : {}) } as T;
+    return { ...contract, versions: contract.versions.map((version) => this.safeVersion(version as Record<string, unknown>, canRead)) } as T;
   }
 
   async list(actor: StaffContext, status?: string) {
@@ -267,7 +267,7 @@ export class EmployeeContractsService {
 
   private async transition<T>(
     contractId: string, versionId: string, expected: EmployeeContractVersionStatus,
-    operation: (tx: Db, version: Prisma.EmployeeContractVersionGetPayload<object>) => Promise<T>,
+    operation: (tx: Db, version: Prisma.EmployeeContractVersionGetPayload<{}>) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;

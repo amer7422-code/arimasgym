@@ -218,6 +218,10 @@ describe('add member and subscription (e2e)', () => {
 
     const quickAdult = member({ birthDate: '1990-01-01' });
     await as(tok.rec).post('/members', { ...quickAdult, homeBranchId: ids.b1 }).expect(403);
+    const identityOverride = await as(tok.owner).post('/members', {
+      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1, overrideReason: 'تعذر إحضار الوثيقة وقت التسجيل',
+    }).expect(201);
+    expect(await prisma.auditLog.count({ where: { action: 'MEMBER_CREATED', entityId: identityOverride.body.id } })).toBe(1);
 
     const quickMinor = member({ birthDate: '2014-01-01', identityType: 'NATIONAL_ID', identityNumber: 'QA-1001' });
     await as(tok.rec).post('/members', { ...quickMinor, homeBranchId: ids.b1 }).expect(400);
@@ -226,6 +230,8 @@ describe('add member and subscription (e2e)', () => {
       ...quickMinor, phone: nextPhone(), homeBranchId: ids.b1,
       guardianName: 'ولي الأمر', guardianPhone: '+249950088001', emergencyContactName: 'قريب',
     }).expect(201);
+    const receptionView = await as(tok.rec).get(`/members/${savedMinor.body.id}`).expect(200);
+    expect(receptionView.body).toMatchObject({ guardianName: 'ولي الأمر', guardianPhone: '+249950088001', emergencyContactName: 'قريب' });
     const trainerView = await as(tok.trainerUser).get(`/members/${savedMinor.body.id}`).expect(200);
     expect(trainerView.body).toMatchObject({
       guardianName: null, guardianPhone: null, guardianRelation: null,

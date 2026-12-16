@@ -56,7 +56,7 @@ jobs:
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: No tenant columns (single-gym model)
         run: |
-          if grep -rniE 'tenant' prisma/migrations || grep -vE '^\\s*//' prisma/schema.prisma | grep -niE 'tenant'; then
+          if grep -rniE 'tenant' prisma/migrations || grep -vE '^[[:space:]]*//' prisma/schema.prisma | grep -niE 'tenant'; then
             echo "tenant reference found"; exit 1
           fi
       - run: npm run lint

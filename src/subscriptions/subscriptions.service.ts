@@ -471,7 +471,8 @@ export class SubscriptionsService {
       if (hardEligibilityIssues.length) {
         throw new BadRequestException(hardEligibilityIssues.map((issue) => issue.message).join('; '));
       }
-      if (eligibilityIssues.length && (!extra.overrideReason?.trim() || !hasPermission(staff, 'member.identity.override', dto.branchId))) {
+      const overrideReason = extra.overrideReason ?? dto.overrideReason;
+      if (eligibilityIssues.length && (!overrideReason?.trim() || !hasPermission(staff, 'member.identity.override', dto.branchId))) {
         throw new ForbiddenException(`${eligibilityIssues.map((issue) => issue.message).join('; ')}. An authorized override with a reason is required`);
       }
 
@@ -557,7 +558,7 @@ export class SubscriptionsService {
             memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate,
             sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
-            ...(extra.overrideReason ? { overrideReason: extra.overrideReason } : {}),
+            ...(eligibilityIssues.length && overrideReason ? { overrideReason, overriddenEligibility: eligibilityIssues.map((issue) => issue.code) } : {}),
           },
         },
         tx,

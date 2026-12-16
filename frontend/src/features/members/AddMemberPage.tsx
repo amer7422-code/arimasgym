@@ -67,6 +67,7 @@ type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: stri
 export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId ?? '';
+  const canManageContacts = auth.hasPermission('member.contact.manage');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const t = useMemo(() => text(isArabic), [isArabic]);
   const x = useMemo(() => extrasText(isArabic), [isArabic]);
@@ -437,16 +438,22 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                   </select>
                 </label>
                 <label className={field}><span className={label}>{t.identityNumber}{settings.requireIdentity ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
-                <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
-                  <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
-                    <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
-                    <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
-                  </div>
-                </fieldset>
-                <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
-                <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                {canManageContacts ? (
+                  <>
+                    <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
+                      <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
+                        <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
+                        <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
+                      </div>
+                    </fieldset>
+                    <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
+                    <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                  </>
+                ) : settings.requireGuardianForMinors ? (
+                  <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800 sm:col-span-2">{isArabic ? 'يلزم أن يسجل موظف يملك صلاحية إدارة بيانات الاتصال بيانات ولي الأمر لهذا العضو.' : 'A staff member with permission to manage contact details must enter the guardian information for this member.'}</p>
+                ) : null}
                 <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
                 {showProblems && problems.length > 0 && (
                   <ul className="space-y-1 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2" role="alert">{problems.map((p) => <li key={p}>• {problemText[p]}</li>)}</ul>

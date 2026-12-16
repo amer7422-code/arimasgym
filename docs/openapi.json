@@ -3736,7 +3736,7 @@
         },
         "x-idempotency": "required",
         "x-branch-scope": "Subscription is checked through its member/branch relationship; sell validates staff access to the sale branch",
-        "description": "A single sale operation handles first sale and renewal. When startDate is omitted, the server schedules the new subscription for the day after the latest non-cancelled current/future subscription ends. An explicit startDate is accepted only when it does not overlap another non-cancelled subscription for the member, except an active qualifying gym subscription may overlap a personal-training add-on when ptRequiresGymMembership is enabled. PT-to-PT and all other overlaps remain rejected. New sales are blocked while the member has an active frozen subscription. Sales for one member are serialized. Direct sales and renewals enforce plan-specific gender, age and personal-training eligibility. Registration-only identity and guardian requirements are not reapplied to existing members; missing data is required only when a selected plan's eligibility rules need it.",
+        "description": "A single sale operation handles first sale and renewal. When startDate is omitted, the server schedules the new subscription for the day after the latest non-cancelled current/future subscription ends. An explicit startDate is accepted only when it does not overlap another non-cancelled subscription for the member, except an active qualifying gym subscription may overlap a personal-training add-on when ptRequiresGymMembership is enabled. PT-to-PT and all other overlaps remain rejected. New sales are blocked while the member has an active frozen subscription. Sales for one member are serialized. Direct sales and renewals enforce plan-specific gender, age and personal-training eligibility. Registration-only identity and guardian requirements are not reapplied to existing members; missing data is required only when a selected plan's eligibility rules need it. An overridable plan-eligibility issue may be accepted only with member.identity.override and a 3–500 character overrideReason, which is recorded in the audit event.",
         "x-renewal-policy": "POST /subscriptions is the only sale/renewal operation; omitted startDate schedules the next day after the latest non-cancelled current/future subscription end.",
         "x-overlap-policy": "Reject inclusive date-range overlap with non-cancelled subscriptions, except an active qualifying gym subscription may overlap a personal-training add-on when ptRequiresGymMembership is enabled; PT-to-PT and all other overlaps remain rejected.",
         "x-concurrency-control": "Member row is locked inside the sale transaction before checking existing periods and creating the subscription.",
@@ -23575,6 +23575,12 @@
           "trainerNote": {
             "type": "string",
             "maxLength": 500
+          },
+          "overrideReason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500,
+            "description": "Required when an overridable plan-eligibility issue is accepted; caller must have member.identity.override in the branch."
           }
         }
       },

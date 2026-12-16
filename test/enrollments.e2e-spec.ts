@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { EnrollmentService } from '../src/enrollment/enrollment.service';
+import { MembersService } from '../src/members/members.service';
+import type { StaffContext } from '../src/auth/staff-scope';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -205,6 +207,96 @@ describe('add member and subscription (e2e)', () => {
     await as(tok.owner).put('/subscription-settings', { subscriptionOptional: false, requireIdentity: false, requireGuardianForMinors: false, ptRequiresGymMembership: false }).expect(200);
     await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(400);
     await as(tok.owner).put('/subscription-settings', { subscriptionOptional: true }).expect(200);
+  });
+
+  it('enforces registration rules on quick add and lead conversion, not only the enrollment wizard', async () => {
+    await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: true,
+      requireGuardianForMinors: true,
+    }).expect(200);
+
+    const quickAdult = member({ birthDate: '1990-01-01' });
+    await as(tok.rec).post('/members', { ...quickAdult, homeBranchId: ids.b1 }).expect(403);
+
+    const quickMinor = member({ birthDate: '2014-01-01', identityType: 'NATIONAL_ID', identityNumber: 'QA-1001' });
+    await as(tok.rec).post('/members', { ...quickMinor, homeBranchId: ids.b1 }).expect(400);
+
+    const savedMinor = await as(tok.rec).post('/members', {
+      ...quickMinor, phone: nextPhone(), homeBranchId: ids.b1,
+      guardianName: 'ولي الأمر', guardianPhone: '+249950088001', emergencyContactName: 'قريب',
+    }).expect(201);
+    const trainerView = await as(tok.trainerUser).get(`/members/${savedMinor.body.id}`).expect(200);
+    expect(trainerView.body).toMatchObject({
+      guardianName: null, guardianPhone: null, guardianRelation: null,
+      emergencyContactName: null, emergencyContactPhone: null,
+    });
+    // A member.write caller without the dedicated contact permission cannot mutate contact fields,
+    // even when invoking the service directly rather than relying on the UI.
+    const restrictedStaff: StaffContext = {
+      userId: ids.trainer,
+      roles: ['TRAINER'],
+      permissions: new Set(['member.read', 'member.write']),
+      branchScope: { kind: 'some', branchIds: [ids.b1] },
+      grants: [{ branchId: ids.b1, permissions: new Set(['member.read', 'member.write']) }],
+    };
+    await expect(app.get(MembersService).update(restrictedStaff, savedMinor.body.id, { guardianName: 'تغيير غير مصرح' }))
+      .rejects.toThrow('member.contact.manage');
+
+    const lead = await as(tok.rec).post('/leads', {
+      branchId: ids.b1, fullName: 'عميل للتحويل', phone: nextPhone(),
+    }).expect(201);
+    await as(tok.rec).post(`/leads/${lead.body.id}/convert`, {}).expect(400);
+    const converted = await as(tok.rec).post(`/leads/${lead.body.id}/convert`, {
+      birthDate: '1992-03-01', identityType: 'PASSPORT', identityNumber: 'LEAD-1002',
+    }).expect(201);
+    expect(converted.body.memberNo).toEqual(expect.any(Number));
+
+    await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: false, requireGuardianForMinors: false,
+    }).expect(200);
+  });
+
+  it('rechecks guardian rules when a member birth date or guardian details are edited', async () => {
+    await as(tok.owner).put('/subscription-settings', { requireGuardianForMinors: true }).expect(200);
+    const created = await as(tok.rec).post('/members', {
+      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1,
+    }).expect(201);
+    await as(tok.rec).patch(`/members/${created.body.id}`, { birthDate: '2014-01-01' }).expect(400);
+    const corrected = await as(tok.rec).patch(`/members/${created.body.id}`, {
+      birthDate: '2014-01-01', guardianName: 'الأب', guardianPhone: '+249950088002',
+    }).expect(200);
+    expect(corrected.body).toMatchObject({ birthDate: '2014-01-01', guardianName: 'الأب' });
+    await as(tok.owner).put('/subscription-settings', { requireGuardianForMinors: false }).expect(200);
+  });
+
+  it('applies plan eligibility on direct sales without reapplying registration-only rules to old members', async () => {
+    const oldMember = await as(tok.rec).post('/members', {
+      ...member({ birthDate: undefined }), homeBranchId: ids.b1,
+    }).expect(201);
+    await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: true, requireGuardianForMinors: true,
+    }).expect(200);
+
+    // Missing registration-only data does not block a sale to a plan with no age/gender requirement.
+    await as(tok.owner).post('/subscriptions', {
+      memberId: oldMember.body.id, planId: ids.gym, branchId: ids.b1,
+    }, idem()).expect(201);
+
+    const agePlan = await as(tok.owner).post('/plans', {
+      name: 'باقة بعمر محدد', durationDays: 30, price: '18000.00', access: 'HOME_BRANCH',
+    }).expect(201);
+    await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: 18 } });
+    const anotherOldMember = await as(tok.rec).post('/members', {
+      ...member({ birthDate: undefined }), homeBranchId: ids.b1,
+    }).expect(201);
+    await as(tok.owner).post('/subscriptions', {
+      memberId: anotherOldMember.body.id, planId: agePlan.body.id, branchId: ids.b1,
+    }, idem()).expect(403);
+
+    await prisma.plan.update({ where: { id: agePlan.body.id }, data: { minAge: null } });
+    await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: false, requireGuardianForMinors: false,
+    }).expect(200);
   });
 
   it('checks the seller and the trainer belong to the branch', async () => {

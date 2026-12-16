@@ -22874,6 +22874,392 @@
         "x-branch-scope": "Authenticated staff member's own account; permission is checked in the current staff assignment scope.",
         "description": "Updates only the authenticated account's full name, phone and email. The user id is derived from the staff access token; assignments, roles, account status and password cannot be changed here."
       }
+    },
+    "/hr/contracts": {
+      "get": {
+        "summary": "List employee contracts",
+        "operationId": "listEmployeeContracts",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DRAFT",
+                "ACTIVE",
+                "TERMINATED"
+              ]
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractResponse[]"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Create employee contract and initial draft version",
+        "operationId": "createEmployeeContract",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.create"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateEmployeeContractDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}": {
+      "get": {
+        "summary": "Get employee contract and version history",
+        "operationId": "getEmployeeContract",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.read"
+        ],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}/versions": {
+      "post": {
+        "summary": "Create next contract draft version",
+        "operationId": "createEmployeeContractVersion",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.update"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractVersionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}/versions/{versionId}": {
+      "patch": {
+        "summary": "Update a draft contract version",
+        "operationId": "updateEmployeeContractDraftVersion",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.update"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateEmployeeContractVersionDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}/versions/{versionId}/submit": {
+      "post": {
+        "summary": "Submit a draft contract version for review",
+        "operationId": "submitEmployeeContractVersion",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.submit"
+        ],
+        "responses": {
+          "201": {
+            "description": "Submitted",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}/versions/{versionId}/approve": {
+      "post": {
+        "summary": "Approve a contract version",
+        "operationId": "approveEmployeeContractVersion",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "versionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.approve"
+        ],
+        "responses": {
+          "201": {
+            "description": "Approved",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/hr/contracts/{id}/terminate": {
+      "post": {
+        "summary": "Terminate an employee contract",
+        "operationId": "terminateEmployeeContract",
+        "tags": [
+          "HR"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "hr.contracts.terminate"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TerminateEmployeeContractDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Terminated",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeContractResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -34757,6 +35143,297 @@
           "cancelled": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "ContractVersionInputDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsOn",
+          "employmentType"
+        ],
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "employmentType": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40
+          },
+          "compensationAmount": {
+            "type": "string",
+            "pattern": "^\\\\d{1,16}(?:\\\\.\\\\d{1,2})?$",
+            "nullable": true
+          },
+          "compensationCurrency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "nullable": true
+          },
+          "compensationFrequency": {
+            "type": "string",
+            "maxLength": 32,
+            "nullable": true
+          },
+          "benefitsSnapshot": {
+            "type": "object",
+            "nullable": true
+          },
+          "termsSnapshot": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "CreateEmployeeContractDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "contractNumber",
+          "contractType",
+          "employeeProfileId",
+          "employmentPeriodId",
+          "initialVersion"
+        ],
+        "properties": {
+          "contractNumber": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64
+          },
+          "contractType": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employmentPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "initialVersion": {
+            "$ref": "#/components/schemas/ContractVersionInputDto"
+          }
+        }
+      },
+      "UpdateEmployeeContractVersionDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "employmentType": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 40
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 40
+          },
+          "compensationAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "compensationCurrency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "nullable": true
+          },
+          "compensationFrequency": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 32
+          },
+          "benefitsSnapshot": {
+            "type": "object",
+            "nullable": true
+          },
+          "termsSnapshot": {
+            "type": "object",
+            "nullable": true
+          }
+        }
+      },
+      "TerminateEmployeeContractDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 500
+          }
+        }
+      },
+      "EmployeeContractVersionResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "employmentType": {
+            "type": "string"
+          },
+          "compensationType": {
+            "type": "string",
+            "nullable": true
+          },
+          "compensationAmount": {
+            "type": "string",
+            "nullable": true
+          },
+          "compensationCurrency": {
+            "type": "string",
+            "nullable": true
+          },
+          "compensationFrequency": {
+            "type": "string",
+            "nullable": true
+          },
+          "benefitsSnapshot": {
+            "type": "object",
+            "nullable": true
+          },
+          "termsSnapshot": {
+            "type": "object",
+            "nullable": true
+          },
+          "status": {
+            "type": "string"
+          },
+          "createdById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "submittedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "approvedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "approvedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        }
+      },
+      "EmployeeContractResponse": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employeeProfileId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "employmentPeriodId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "contractNumber": {
+            "type": "string"
+          },
+          "contractType": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "currentVersion": {
+            "type": "integer"
+          },
+          "createdById": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "terminatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "terminatedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "terminationReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EmployeeContractVersionResponse"
+            }
           }
         }
       }

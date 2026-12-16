@@ -135,12 +135,10 @@ export class EmployeesService {
       });
       if (activePeriod) throw new ConflictException('Close the current employment period before creating another period');
       const period = await tx.employmentPeriod.create({ data: { employeeProfileId: dto.employeeProfileId, startsOn, endsOn } });
-      if (endsOn) await tx.$queryRaw`SELECT set_config('arimas.allow_initial_closed_period_placement', 'on', true)`;
       const placement = await tx.employmentPlacement.create({ data: {
         employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId,
         title: dto.title, startsOn, endsOn, isPrimary: true,
       } });
-      if (endsOn) await tx.$queryRaw`SELECT set_config('arimas.allow_initial_closed_period_placement', 'off', true)`;
       await this.audit.record({ action: 'HR_EMPLOYMENT_PERIOD_CREATED', entity: 'employment_period', entityId: period.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, placementId: placement.id } }, tx);
       await this.outbox.append(tx, { eventType: 'hr.employment.period.created', aggregateType: 'employment_period', aggregateId: period.id, branchId: dto.branchId, payload: { employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, placementId: placement.id, branchId: dto.branchId } });
       return { ...period, placements: [placement] };
@@ -163,8 +161,7 @@ export class EmployeesService {
       const period = await tx.employmentPeriod.findFirst({ where: { id: dto.employmentPeriodId, employeeProfileId: dto.employeeProfileId } });
       if (!period) throw new NotFoundException('Employment period not found for employee');
       await this.findVisible(tx, actor, dto.employeeProfileId);
-      if (period.endsOn) throw new ConflictException('Cannot add a placement to a closed employment period');
-      if (startsOn < period.startsOn) throw new BadRequestException('Placement dates must be contained within the employment period');
+      if (startsOn < period.startsOn || (period.endsOn && (!endsOn || endsOn > period.endsOn))) throw new BadRequestException('Placement dates must be contained within the employment period');
       if (dto.isPrimary ?? false) {
         // Serialize primary-placement checks across every period belonging to this employee.
         await tx.$queryRaw`SELECT id FROM employee_profiles WHERE id = ${dto.employeeProfileId}::uuid FOR UPDATE`;

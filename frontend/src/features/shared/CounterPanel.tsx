@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Settings2, RotateCcw, Save, X, GripVertical, ChevronUp, ChevronDown } from 'lucide-react';
 import { counterCustomizationApi, type CounterCardSetting, type CounterPage } from './counterCustomizationApi';
 
@@ -21,6 +21,9 @@ const defaults = (counters: CounterValue[]): CounterCardSetting[] => counters.ma
 }));
 
 export default function CounterPanel({ page, counters, isArabic }: Props) {
+  const countersRef = useRef(counters);
+  countersRef.current = counters;
+  const counterKeys = counters.map((item) => item.key).join('|');
   const [settings, setSettings] = useState<CounterCardSetting[]>([]);
   const [canCustomize, setCanCustomize] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -33,12 +36,12 @@ export default function CounterPanel({ page, counters, isArabic }: Props) {
       if (!alive) return;
       setCanCustomize(result.canCustomize);
       const saved = new Map(result.settings.cards.map((item) => [item.key, item]));
-      setSettings(counters.map((item, index) => saved.get(item.key) ?? defaults(counters)[index]));
+      setSettings(countersRef.current.map((item, index) => saved.get(item.key) ?? defaults(countersRef.current)[index]));
     }).catch(() => {
-      if (alive) setSettings(defaults(counters));
+      if (alive) setSettings(defaults(countersRef.current));
     });
     return () => { alive = false; };
-  }, [page, counters]);
+  }, [page, counterKeys]);
 
   const ordered = useMemo(() => [...settings].sort((a, b) => a.sortOrder - b.sortOrder), [settings]);
   const visible = ordered.filter((setting) => setting.visible).map((setting) => ({

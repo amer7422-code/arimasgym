@@ -57,6 +57,7 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     mocks.apiRequest.mockImplementation(async (path: string) => {
       if (path === '/branches?includeInactive=true') return [{ ...mocks.auth.branches[0], timezone: 'Africa/Khartoum', currency: 'SDG', address: null, phone: null, isActive: true }];
       if (path === '/staff') return [trainer];
+      if (path === '/staff/me') return trainer;
       if (path === '/dashboard-customization/settings') return { roles: [], staffOverrides: [] };
       if (path === '/roles') return [{ key: 'TRAINER', kind: 'SYSTEM', name: 'TRAINER', baseRole: 'TRAINER' }, { key: CUSTOM, kind: 'CUSTOM', name: 'Head coach', baseRole: 'TRAINER' }];
       if (path === `/staff/${trainer.id}/assignments`) return trainer;
@@ -91,6 +92,21 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     const call = mocks.apiRequest.mock.calls.find(([path]) => path === `/staff/${trainer.id}/assignments`);
     expect(call).toBeDefined();
     expect((call![1] as { body: unknown }).body).toEqual({ assignments: [{ role: 'TRAINER', branchId: BRANCH, customRoleId: CUSTOM }] });
+  });
+
+  it('uses /staff/me when editing the authenticated account profile', async () => {
+    mocks.auth.user = { id: trainer.id };
+    await act(async () => root.render(<AdministrationPage isArabic={false} />));
+    await flush();
+    const heading = Array.from(document.querySelectorAll('h3')).find((item) => item.textContent === 'Senior Trainer')!;
+    await act(async () => heading.parentElement!.nextElementSibling!.querySelector('button')!.click());
+    const profileForm = Array.from(document.querySelectorAll('form')).find((form) =>
+      form.querySelector('input[name="fullName"]') && form.querySelector('input[name="phone"]') && form.querySelector('input[name="email"]'),
+    )!;
+    await act(async () => profileForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    await flush();
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/staff/me', expect.objectContaining({ method: 'PATCH' }));
+    expect(mocks.apiRequest).not.toHaveBeenCalledWith(`/staff/${trainer.id}`, expect.objectContaining({ method: 'PATCH' }));
   });
 
   it('does not ask for custom roles without role.manage', async () => {

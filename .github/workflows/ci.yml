@@ -14,7 +14,9 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:18
+        # Public ECR mirror of the Docker Official postgres image avoids Docker Hub
+        # credential/rate-limit failures during GitHub Actions service initialization.
+        image: public.ecr.aws/dolarapp/dockerhub/library/postgres:18
         env:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci
@@ -54,7 +56,7 @@ jobs:
         run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - name: No tenant columns (single-gym model)
         run: |
-          if grep -rniE 'tenant' prisma/migrations || grep -vE '^\s*//' prisma/schema.prisma | grep -niE 'tenant'; then
+          if grep -rniE 'tenant' prisma/migrations || grep -vE '^\\s*//' prisma/schema.prisma | grep -niE 'tenant'; then
             echo "tenant reference found"; exit 1
           fi
       - run: npm run lint
@@ -76,4 +78,3 @@ jobs:
         run: for file in admin-v2/assets/*.js; do node --check "$file"; done
       - name: Run dashboard browser tests
         run: npm run test:ui
-

@@ -1,4 +1,5 @@
 import type { StaffContext } from '../auth/staff-scope';
+import type { Permission } from '../common/permissions';
 import type { PrismaService } from '../prisma/prisma.service';
 import type { AuditService } from '../audit/audit.service';
 import type { LedgerService } from '../finance/ledger.service';
@@ -10,9 +11,9 @@ const B1 = '11111111-1111-4111-8111-111111111111';
 const manager: StaffContext = {
   userId: 'manager-1',
   roles: ['BRANCH_MANAGER'],
-  permissions: new Set(['plan.manage']),
+  permissions: new Set<Permission>(['plan.manage']),
   branchScope: { kind: 'some', branchIds: [B1] },
-  grants: [{ branchId: B1, permissions: new Set(['plan.manage']) }],
+  grants: [{ branchId: B1, permissions: new Set<Permission>(['plan.manage']) }],
 };
 
 describe('package counter statistics scope', () => {

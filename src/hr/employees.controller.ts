@@ -23,7 +23,7 @@ export class EmploymentPeriodsController {
   @Patch(':id/close') @RequirePermission('hr.employment.manage', { scope: 'branch' })
   close(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseEmploymentPeriodDto) { return this.employees.closePeriod(actor, id, dto.endsOn); }
   @Get() @RequirePermission('hr.employee.read', { scope: 'branch' })
-  list(@CurrentStaff() actor: StaffContext, @Query('employeeProfileId') employeeProfileId?: string) { return this.employees.periods(actor, employeeProfileId); }
+  list(@CurrentStaff() actor: StaffContext, @Query('employeeProfileId', new ParseUUIDPipe({ optional: true })) employeeProfileId?: string) { return this.employees.periods(actor, employeeProfileId); }
   @Post() @RequirePermission('hr.employment.manage', { scope: 'branch' })
   create(@CurrentStaff() actor: StaffContext, @Body() dto: CreateEmploymentPeriodDto) { return this.employees.createPeriod(actor, dto); }
 }

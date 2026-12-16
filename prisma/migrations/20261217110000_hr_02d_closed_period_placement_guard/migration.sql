@@ -17,7 +17,7 @@ BEGIN
   END IF;
 
   IF period_ends_on IS NOT NULL
-     AND NOT (TG_OP = 'INSERT' AND current_setting('arimas.allow_initial_closed_period_placement', true) = 'on') THEN
+     AND NOT (TG_OP = 'INSERT' AND COALESCE(current_setting('arimas.allow_initial_closed_period_placement', true), 'off') = 'on') THEN
     RAISE EXCEPTION 'cannot add or modify placements in a closed employment period'
       USING ERRCODE = 'check_violation';
   END IF;

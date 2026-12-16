@@ -174,6 +174,16 @@ CREATE TRIGGER "employee_contract_versions_validate"
   BEFORE INSERT OR UPDATE OF "contract_id", "version", "starts_on", "ends_on"
   ON "employee_contract_versions" FOR EACH ROW EXECUTE FUNCTION employee_contract_version_validate();
 
+-- Keep the parent sequence authoritative even for writes outside the HTTP service.
+CREATE FUNCTION employee_contract_version_advance_current() RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  UPDATE "employee_contracts" SET "current_version" = NEW."version" WHERE "id" = NEW."contract_id";
+  RETURN NEW;
+END $;
+CREATE TRIGGER "employee_contract_versions_advance_current"
+  AFTER INSERT ON "employee_contract_versions"
+  FOR EACH ROW EXECUTE FUNCTION employee_contract_version_advance_current();
+
 -- Approved snapshots cannot be edited. The only allowed mutation is a lifecycle transition to SUPERSEDED/EXPIRED.
 CREATE FUNCTION employee_contract_version_immutable() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN

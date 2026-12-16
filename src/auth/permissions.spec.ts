@@ -158,7 +158,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },
   'AuditLogsController.list': { kind: 'permission', permissions: ['audit.read'] },
-  'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run'] },
+  'ImportsController.importMembers': { kind: 'permission', permissions: ['import.run', 'member.write'] },
   'OutboxDeadLettersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxWorkersController.list': { kind: 'permission', permissions: ['branch.manage'] },

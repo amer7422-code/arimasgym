@@ -135,6 +135,8 @@ export class EmployeesService {
     const startsOn = dateOnly(dto.startsOn), endsOn = dto.endsOn ? dateOnly(dto.endsOn) : null;
     assertDates(startsOn, endsOn);
     return this.prisma.$transaction(async tx => {
+      // Serialize placement creation with period closure. All mutations lock the period first.
+      await tx.$queryRaw`SELECT id FROM employment_periods WHERE id = ${dto.employmentPeriodId}::uuid FOR UPDATE`;
       const period = await tx.employmentPeriod.findFirst({ where: { id: dto.employmentPeriodId, employeeProfileId: dto.employeeProfileId } });
       if (!period) throw new NotFoundException('Employment period not found for employee');
       await this.findVisible(tx, actor, dto.employeeProfileId);
@@ -153,6 +155,8 @@ export class EmployeesService {
     requirePermission(actor, 'hr.employment.manage');
     const endsOn = dateOnly(endsOnValue);
     return this.prisma.$transaction(async tx => {
+      // Serialize all period/placement lifecycle transitions on the parent period row.
+      await tx.$queryRaw`SELECT id FROM employment_periods WHERE id = ${periodId}::uuid FOR UPDATE`;
       const period = await tx.employmentPeriod.findUnique({ where: { id: periodId }, include: { placements: true } });
       if (!period) throw new NotFoundException('Employment period not found');
       const allowedBranchIds = actor.branchScope.kind === 'all' ? null : new Set(actor.branchScope.branchIds);
@@ -177,6 +181,10 @@ export class EmployeesService {
     requirePermission(actor, 'hr.employment.manage');
     const endsOn = dateOnly(endsOnValue);
     return this.prisma.$transaction(async tx => {
+      // Resolve the parent id, then lock the period before reading/updating the placement.
+      const parent = await tx.employmentPlacement.findUnique({ where: { id: placementId }, select: { employmentPeriodId: true } });
+      if (!parent) throw new NotFoundException('Employment placement not found');
+      await tx.$queryRaw`SELECT id FROM employment_periods WHERE id = ${parent.employmentPeriodId}::uuid FOR UPDATE`;
       const placement = await tx.employmentPlacement.findUnique({ where: { id: placementId } });
       if (!placement) throw new NotFoundException('Employment placement not found');
       assertBranch(actor, placement.branchId);

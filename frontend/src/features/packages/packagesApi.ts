@@ -59,7 +59,7 @@ export const packagesApi = {
     const params = new URLSearchParams({ branchId, period: options.period ?? 'all', dataScope: options.dataScope ?? 'currentBranch' });
     if (options.periodFrom) params.set('periodFrom', options.periodFrom);
     if (options.periodTo) params.set('periodTo', options.periodTo);
-    return apiRequest<{ branchId: string; branchIds: string[]; period: string; dataScope: string; totalPlans: number; activePlanCount: number; inactivePlanCount: number; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null }[] }>(`/plans/stats?${params.toString()}`);
+    return apiRequest<{ branchId: string; branchIds: string[]; period: string; dataScope: string; totalPlans: number; activePlanCount: number; inactivePlanCount: number; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null; seatsLeftAvailable: boolean }[] }>(`/plans/stats?${params.toString()}`);
   },
   setBranchPrice: (id: string, branchId: string, price: string) =>
     apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'PUT', body: { price } }),

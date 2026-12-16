@@ -441,7 +441,7 @@ model EmployeeContractVersion {
   submittedBy User?           @relation("EmployeeContractVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
   approvedBy User?            @relation("EmployeeContractVersionApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
 
-  @@unique([contractId, version])
+  @@unique([contractId, version], map: "employee_contract_versions_contract_version_key")
   @@index([contractId, status, startsOn])
   @@map("employee_contract_versions")
 }

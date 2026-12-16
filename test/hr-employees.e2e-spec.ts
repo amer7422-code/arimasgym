@@ -180,18 +180,20 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
       fullName: 'HR-02D Primary Collision', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
     }).expect(201);
     const period = created.body.employmentPeriods[0];
+    const initialPlacement = period.placements[0];
+    await api().patch(`/hr/placements/${initialPlacement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
     const attempts = await Promise.all([
       api().post('/hr/placements').set(auth(ownerToken)).send({
         employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
-        title: 'Primary A', startsOn: '2026-01-01', isPrimary: true,
+        title: 'Primary A', startsOn: '2026-02-01', isPrimary: true,
       }),
       api().post('/hr/placements').set(auth(ownerToken)).send({
         employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
-        title: 'Primary B', startsOn: '2026-01-01', isPrimary: true,
+        title: 'Primary B', startsOn: '2026-02-01', isPrimary: true,
       }),
     ]);
-    expect(attempts.map(result => result.status).sort()).toEqual([409, 409]);
-    expect(await prisma.employmentPlacement.count({ where: { employeeProfileId: created.body.id, isPrimary: true } })).toBe(1);
+    expect(attempts.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(await prisma.employmentPlacement.count({ where: { employeeProfileId: created.body.id, isPrimary: true, endsOn: null } })).toBe(1);
   });
 
   it('does not allow adding a placement to a closed employment period', async () => {

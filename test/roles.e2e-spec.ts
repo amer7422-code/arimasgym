@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { todayIn } from '../src/common/dates';
+import { loadStaffContext } from '../src/auth/staff-loader';
+import { OrgService } from '../src/org/org.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
@@ -150,6 +152,13 @@ describe('roles and permissions (e2e)', () => {
   });
 
   it('routes a manager self-profile change through /staff/me only', async () => {
+    // Call the service directly to prove the database-reloaded permission check is authoritative
+    // even when the HTTP guard is bypassed by an internal caller.
+    const org = app.get(OrgService);
+    const managerContext = await loadStaffContext(prisma, ids.manager);
+    await expect(org.updateOwnStaffProfile(managerContext, { fullName: 'Service must reject this' }))
+      .rejects.toThrow('Editing your own profile needs staff.self.update');
+
     await auth(tok.manager).patch('/staff/me', { fullName: 'Manager Renamed' }).expect(403);
     await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
       changes: [{ permission: 'staff.self.update', granted: true }],

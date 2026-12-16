@@ -307,7 +307,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     activeSubscriptions: serverStats?.items.reduce((sum, item) => sum + item.active, 0) ?? 0,
     activeMembers: serverStats?.items.reduce((sum, item) => sum + item.activeMembers, 0) ?? 0,
     remainingSessions: serverStats?.items.some((item) => item.remainingSessions === null) ? null : serverStats?.items.reduce((sum, item) => sum + (item.remainingSessions ?? 0), 0) ?? 0,
-    seatsLeft: serverStats?.items.some((item) => item.seatsLeft !== null) ? serverStats.items.reduce((sum, item) => sum + (item.seatsLeft ?? 0), 0) : null,
+    seatsLeft: serverStats?.items.length && serverStats.items.every((item) => item.seatsLeft !== null) ? serverStats.items.reduce((sum, item) => sum + (item.seatsLeft ?? 0), 0) : null,
   }), [branch?.currency, packages, serverStats]);
 
   if (!canManage) return null;

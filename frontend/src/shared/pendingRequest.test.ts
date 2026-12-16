@@ -8,7 +8,7 @@ describe('pending request keys', () => {
     let n = 0;
     const next = () => `k${++n}`;
     const body = { memberId: 'm1', planId: 'p1', branchId: 'b1' };
-    const first = pendingKeyFor('sale.m1', body, { newKey: next, restore: { step: 2 } });
+    const first = pendingKeyFor('sale.m1', body, { keepBody: true, newKey: next, restore: { step: 2 } });
     // A page reload keeps localStorage, so the retry sends the first key.
     expect(pendingKeyFor('sale.m1', { ...body }, { keepBody: true, newKey: next })).toBe(first);
     expect(loadPending<typeof body>('sale.m1')?.body).toEqual(body);
@@ -17,7 +17,7 @@ describe('pending request keys', () => {
 
   it('does not persist a request body unless the caller explicitly opts in', () => {
     const body = { identityNumber: 'private-value' };
-    pendingKeyFor('enroll.u1.b1', body, { newKey: next });
+    pendingKeyFor('enroll.u1.b1', body, { newKey: () => 'private' });
     expect(loadPending<typeof body>('enroll.u1.b1')?.body).toBeUndefined();
   });
 

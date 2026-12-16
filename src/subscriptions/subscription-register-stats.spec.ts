@@ -71,6 +71,35 @@ describe('subscription register counters', () => {
     expect(createdAtWindows[0]?.gte.getTime()).not.toBe(createdAtWindows[6]?.gte.getTime());
   });
 
+  it('applies the register search, status, plan and date filters to every counter query', async () => {
+    await service.registerStats(staff, {
+      branchId: B1,
+      q: 'Ali',
+      status: 'FROZEN',
+      planId: '33333333-3333-4333-8333-333333333333',
+      startDateFrom: '2026-01-01',
+      endDateTo: '2026-01-31',
+    } as never);
+
+    expect(prisma.subscription.count).toHaveBeenCalledTimes(6);
+    for (const [args] of prisma.subscription.count.mock.calls) {
+      const where = (args as { where: { AND: [Record<string, unknown>, Record<string, unknown>] } }).where.AND[0];
+      expect(where).toMatchObject({
+        member: {
+          homeBranchId: B1,
+          OR: [
+            { fullName: { contains: 'Ali', mode: 'insensitive' } },
+            { phone: { contains: 'Ali' } },
+          ],
+        },
+        status: 'FROZEN',
+        planId: '33333333-3333-4333-8333-333333333333',
+        startDate: { gte: expect.any(Date) },
+        endDate: { lte: expect.any(Date) },
+      });
+    }
+  });
+
   it('rejects an incomplete custom date range before querying subscription data', async () => {
     await expect(service.registerStats(staff, { branchId: B1, period: 'custom' } as never))
       .rejects.toThrow('Custom period needs periodFrom and periodTo');

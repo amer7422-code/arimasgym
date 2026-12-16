@@ -61,11 +61,15 @@ export class EmployeesService {
     const startsOn = dateOnly(dto.startsOn);
     return this.prisma.$transaction(async tx => {
       if (dto.userId) {
+        const linkedUser = await tx.user.findFirst({ where: { id: dto.userId, status: 'ACTIVE' }, select: { id: true } });
+        if (!linkedUser) throw new NotFoundException('Active login account not found');
+        const existingProfile = await tx.employeeProfile.findUnique({ where: { userId: dto.userId }, select: { id: true } });
+        if (existingProfile) throw new ConflictException('This login account is already linked to an employee profile');
         const linkedStaff = await tx.staffAssignment.findFirst({
-          where: { userId: dto.userId, OR: [{ branchId: dto.branchId }, { branchId: null }] },
+          where: { userId: dto.userId, role: { not: 'KIOSK' }, OR: [{ branchId: dto.branchId }, { branchId: null }] },
           select: { id: true },
         });
-        if (!linkedStaff) throw new BadRequestException('The linked login account must have a staff assignment in the selected branch');
+        if (!linkedStaff) throw new BadRequestException('The linked login account must have a non-kiosk staff assignment in the selected branch');
       }
       const profile = await tx.employeeProfile.create({ data: { fullName: dto.fullName, userId: dto.userId ?? null } });
       const period = await tx.employmentPeriod.create({ data: { employeeProfileId: profile.id, startsOn } });

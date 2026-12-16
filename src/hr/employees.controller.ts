@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { ClosePlacementDto, CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, UpdateEmployeeDto } from './employees.dto';
+import { CloseEmploymentPeriodDto, ClosePlacementDto, CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, UpdateEmployeeDto } from './employees.dto';
 import { EmployeesService } from './employees.service';
 
 @Controller('hr/employees')
@@ -20,6 +20,8 @@ export class EmployeesController {
 @Controller('hr/employment-periods')
 export class EmploymentPeriodsController {
   constructor(private readonly employees: EmployeesService) {}
+  @Patch(':id/close') @RequirePermission('hr.employment.manage', { scope: 'branch' })
+  close(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CloseEmploymentPeriodDto) { return this.employees.closePeriod(actor, id, dto.endsOn); }
   @Get() @RequirePermission('hr.employee.read', { scope: 'branch' })
   list(@CurrentStaff() actor: StaffContext, @Query('employeeProfileId') employeeProfileId?: string) { return this.employees.periods(actor, employeeProfileId); }
   @Post() @RequirePermission('hr.employment.manage', { scope: 'branch' })

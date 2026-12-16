@@ -79,8 +79,8 @@ export class EmployeeContractsService {
   private requireCompensationManage(actor: StaffContext, input: VersionInput, existing?: Parameters<typeof assertCompensationGroup>[1]): void {
     const supplied = ['compensationType', 'compensationAmount', 'compensationCurrency', 'compensationFrequency']
       .some((key) => Object.prototype.hasOwnProperty.call(input, key));
-    const hasCompensation = assertCompensationGroup(input, existing);
-    if ((supplied || hasCompensation) && !actor.permissions.has('hr.compensation.manage' as never)) {
+    assertCompensationGroup(input, existing);
+    if (supplied && !actor.permissions.has('hr.compensation.manage' as never)) {
       throw new ForbiddenException('Compensation changes require hr.compensation.manage');
     }
   }
@@ -258,7 +258,7 @@ export class EmployeeContractsService {
         where: { id: contractId },
         data: { status: EmployeeContractStatus.TERMINATED, terminatedAt: new Date(), terminatedById: actor.userId, terminationReason: dto.reason },
       });
-      await this.audit.record({ action: 'HR_CONTRACT_TERMINATED', entity: 'employee_contract', entityId: contractId, data: { contractNumber: contract.contractNumber, reason: dto.reason } }, tx);
+      await this.audit.record({ action: 'HR_CONTRACT_TERMINATED', entity: 'employee_contract', entityId: contractId, data: { contractNumber: contract.contractNumber, terminationReasonProvided: true } }, tx);
       return updated;
     });
   }

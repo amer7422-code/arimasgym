@@ -57,9 +57,6 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     await prisma.rolePermissionSetting.create({
       data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.approve', granted: true, updatedById: ownerId },
     });
-    await prisma.rolePermissionSetting.create({
-      data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.compensation.read', granted: true, updatedById: ownerId },
-    });
     const profile = await prisma.employeeProfile.create({ data: { fullName: 'HR-02C Contract Employee' } });
     employeeProfileId = profile.id;
     const period = await prisma.employmentPeriod.create({
@@ -104,7 +101,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   });
 
   it('submits and approves versions, supersedes the previous approval, and prevents mutation or deletion', async () => {
-    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     const first = created.body.versions[0];
     await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/submit`).set(auth(ownerToken)).expect(201);
     await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(ownerToken)).expect(403);

@@ -52,6 +52,7 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     root = createRoot(document.getElementById('root')!);
     mocks.apiRequest.mockReset();
     mocks.auth.hasPermission.mockReturnValue(true);
+    mocks.auth.user = { id: 'owner-id' };
     mocks.auth.branches = [{ id: BRANCH, code: 'MAIN', name: 'Main' }];
     mocks.auth.branchId = BRANCH;
     mocks.apiRequest.mockImplementation(async (path: string) => {

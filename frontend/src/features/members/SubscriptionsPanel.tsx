@@ -83,14 +83,6 @@ export default function SubscriptionsPanel(props: Props) {
   const pendingScope = staffScope(user?.id, `sale.${branchId ?? 'none'}.${memberId}`);
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
 
-  useEffect(() => {
-    const pending = loadPending<SaleBody>(pendingScope);
-    setPendingSale(pending);
-    setPlanId(pending?.body?.planId ?? '');
-    setStartDate(pending?.body?.startDate ?? '');
-    setSalePrice(pending?.body?.price ?? '');
-    setOverrideReason(pending?.body?.overrideReason ?? '');
-  }, [pendingScope]);
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
@@ -105,6 +97,15 @@ export default function SubscriptionsPanel(props: Props) {
   const [freezeStart, setFreezeStart] = useState('');
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
+
+  useEffect(() => {
+    const pending = loadPending<SaleBody>(pendingScope);
+    setPendingSale(pending);
+    setPlanId(pending?.body?.planId ?? '');
+    setStartDate(pending?.body?.startDate ?? '');
+    setSalePrice(pending?.body?.price ?? '');
+    setOverrideReason(pending?.body?.overrideReason ?? '');
+  }, [pendingScope]);
 
   const words = {
     sell: isArabic ? 'بيع اشتراك / تجديد' : 'Sell subscription / renew',

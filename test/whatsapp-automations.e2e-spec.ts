@@ -382,7 +382,7 @@ describe('whatsapp automations on events (e2e)', () => {
       subscriptionId,
       method: 'MANUAL' as const,
       result: 'ALLOWED' as const,
-      reason: 'OK',
+      reason: 'OK' as const,
       decidedAt: new Date(at),
     });
     await prisma.accessDecision.createMany({

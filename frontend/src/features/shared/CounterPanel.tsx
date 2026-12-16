@@ -3,7 +3,7 @@ import { Settings2, RotateCcw, Save, X, GripVertical, ChevronUp, ChevronDown } f
 import { counterCustomizationApi, type CounterCardSetting, type CounterPage } from './counterCustomizationApi';
 
 type CounterValue = { key: string; label: string; value: string; help?: string; supportsPeriod?: boolean };
-type Props = { page: CounterPage; counters: CounterValue[]; isArabic: boolean; onOptionsChange?: (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => void };
+type Props = { page: CounterPage; counters: CounterValue[]; isArabic: boolean; onOptionsChange?: (options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string }) => void; onSettingsChange?: (settings: CounterCardSetting[]) => void };
 
 const colors: Record<string, string> = {
   slate: 'border-slate-200 bg-slate-50 text-slate-900',
@@ -21,12 +21,14 @@ const defaults = (counters: CounterValue[]): CounterCardSetting[] => counters.ma
   key: item.key, visible: true, color: 'slate', size: 'md', shape: 'rounded-2xl', sortOrder,
 }));
 
-export default function CounterPanel({ page, counters, isArabic, onOptionsChange }: Props) {
+export default function CounterPanel({ page, counters, isArabic, onOptionsChange, onSettingsChange }: Props) {
   const countersRef = useRef(counters);
   countersRef.current = counters;
   const counterKeys = counters.map((item) => item.key).join('|');
   const onOptionsChangeRef = useRef(onOptionsChange);
   onOptionsChangeRef.current = onOptionsChange;
+  const onSettingsChangeRef = useRef(onSettingsChange);
+  onSettingsChangeRef.current = onSettingsChange;
   const [settings, setSettings] = useState<CounterCardSetting[]>([]);
   const [canCustomize, setCanCustomize] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -49,9 +51,11 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
       setPeriod(savedPeriod); setDataScope(savedScope); setPeriodFrom(savedFrom); setPeriodTo(savedTo);
       onOptionsChangeRef.current?.({ period: savedPeriod, dataScope: savedScope, periodFrom: savedFrom || undefined, periodTo: savedTo || undefined });
       const saved = new Map(result.settings.cards.map((item) => [item.key, item]));
-      setSettings(countersRef.current.map((item, index) => saved.get(item.key) ?? defaults(countersRef.current)[index]));
+      const nextSettings = countersRef.current.map((item, index) => saved.get(item.key) ?? defaults(countersRef.current)[index]);
+      setSettings(nextSettings);
+      onSettingsChangeRef.current?.(nextSettings);
     }).catch(() => {
-      if (alive) setSettings(defaults(countersRef.current));
+      if (alive) { const nextSettings = defaults(countersRef.current); setSettings(nextSettings); onSettingsChangeRef.current?.(nextSettings); }
     });
     return () => { alive = false; };
   }, [page, counterKeys]);
@@ -92,13 +96,14 @@ export default function CounterPanel({ page, counters, isArabic, onOptionsChange
     try {
       const result = await counterCustomizationApi.save(page, { cards: settings, period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });
       setSettings(result.settings.cards);
+      onSettingsChange?.(result.settings.cards);
       onOptionsChange?.({ period, dataScope, periodFrom: periodFrom || undefined, periodTo: periodTo || undefined });
       setEditing(false);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : (isArabic ? 'تعذر حفظ التخصيص.' : 'Could not save customization.'));
     } finally { setBusy(false); }
   }
-  function reset() { setSettings(defaults(counters)); setPeriod('all'); setDataScope('currentBranch'); setPeriodFrom(''); setPeriodTo(''); }
+  function reset() { const nextSettings = defaults(counters); setSettings(nextSettings); onSettingsChange?.(nextSettings); setPeriod('all'); setDataScope('currentBranch'); setPeriodFrom(''); setPeriodTo(''); }
 
   return (
     <section className="space-y-3" aria-label={isArabic ? 'عدادات الصفحة' : 'Page counters'}>

@@ -83,6 +83,7 @@ type MemberForm = {
   birthDate: string;
   identityType: '' | 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER';
   identityNumber: string;
+  overrideReason: string;
   guardianName: string;
   guardianPhone: string;
   guardianRelation: string;
@@ -99,6 +100,7 @@ const emptyForm: MemberForm = {
   birthDate: '',
   identityType: '',
   identityNumber: '',
+  overrideReason: '',
   guardianName: '',
   guardianPhone: '',
   guardianRelation: '',
@@ -139,6 +141,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
   const canManageContacts = auth.hasPermission('member.contact.manage');
+  const canOverrideIdentity = auth.hasPermission('member.identity.override');
   const canReadContacts = auth.hasPermission('member.contact.read') || canManageContacts;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
@@ -334,6 +337,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
       birthDate: detail.birthDate ?? '',
       identityType: detail.identityType ?? '',
       identityNumber: '',
+      overrideReason: '',
       guardianName: detail.guardianName ?? '',
       guardianPhone: detail.guardianPhone ?? '',
       guardianRelation: detail.guardianRelation ?? '',
@@ -368,6 +372,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
             ...(form.identityType && form.identityNumber.trim() ? { identityType: form.identityType, identityNumber: form.identityNumber.trim() } : {}),
+            ...(canOverrideIdentity && form.overrideReason.trim() ? { overrideReason: form.overrideReason.trim() } : {}),
             ...(canManageContacts && form.guardianName.trim() ? { guardianName: form.guardianName.trim() } : {}),
             ...(canManageContacts && form.guardianPhone.trim() ? { guardianPhone: form.guardianPhone.trim() } : {}),
             ...(canManageContacts && form.guardianRelation.trim() ? { guardianRelation: form.guardianRelation.trim() } : {}),
@@ -535,6 +540,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
               </div>
+              {formMode === 'create' && canOverrideIdentity && (
+                <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'سبب تجاوز شرط الهوية (إن لزم)' : 'Reason to override identity requirement (if needed)'}</span><textarea className="form-control" maxLength={500} onChange={(event) => setForm({ ...form, overrideReason: event.target.value })} value={form.overrideReason} /></label>
+              )}
               {formMode === 'create' && (
                 <div className="space-y-3 rounded-2xl border border-slate-200 p-4">
                   <p className="text-sm font-bold text-slate-800">{isArabic ? 'وثيقة الهوية' : 'Identity document'}</p>

@@ -117,8 +117,6 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
 
     const next = await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
       startsOn: '2026-02-01', employmentType: 'FULL_TIME',
-      compensationType: 'FIXED', compensationAmount: '14000.00',
-      compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
       termsSnapshot: { probationDays: 60 },
     }).expect(201);
     await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/submit`).set(auth(ownerToken)).expect(201);

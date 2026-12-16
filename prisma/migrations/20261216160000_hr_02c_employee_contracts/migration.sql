@@ -129,9 +129,11 @@ BEGIN
   IF NOT FOUND THEN
     RAISE EXCEPTION 'contract employment period does not belong to employee' USING ERRCODE = 'foreign_key_violation';
   END IF;
-  IF NEW."employment_period_id" IS DISTINCT FROM OLD."employment_period_id"
-     AND TG_OP = 'UPDATE' THEN
-    RAISE EXCEPTION 'a contract cannot be moved to another employment period' USING ERRCODE = 'check_violation';
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW."employment_period_id" IS DISTINCT FROM OLD."employment_period_id"
+       OR NEW."employee_profile_id" IS DISTINCT FROM OLD."employee_profile_id" THEN
+      RAISE EXCEPTION 'a contract cannot be moved to another employee or employment period' USING ERRCODE = 'check_violation';
+    END IF;
   END IF;
   RETURN NEW;
 END $$;

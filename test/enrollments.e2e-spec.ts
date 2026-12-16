@@ -3,6 +3,7 @@ import request from 'supertest';
 import { EnrollmentService } from '../src/enrollment/enrollment.service';
 import { MembersService } from '../src/members/members.service';
 import type { StaffContext } from '../src/auth/staff-scope';
+import { todayIn } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -297,17 +298,17 @@ describe('add member and subscription (e2e)', () => {
 
     // PT is an add-on: it may overlap only the qualifying active gym membership.
     const ptMember = await as(tok.rec).post('/members', {
-      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1,
+      ...member({ birthDate: '1990-01-01', identityType: 'OTHER', identityNumber: 'PT-GYM-1001' }), homeBranchId: ids.b1,
     }).expect(201);
     const noGymMember = await as(tok.rec).post('/members', {
-      ...member({ birthDate: '1990-01-01' }), homeBranchId: ids.b1,
+      ...member({ birthDate: '1990-01-01', identityType: 'OTHER', identityNumber: 'PT-GYM-1002' }), homeBranchId: ids.b1,
     }).expect(201);
     await as(tok.owner).put('/subscription-settings', {
       requireIdentity: true, requireGuardianForMinors: true,
       ptRequiresGymMembership: true, ptPlanTypeIds: [ids.ptType], ptMinAge: 16,
     }).expect(200);
     const branch = await prisma.branch.findUniqueOrThrow({ where: { id: ids.b1 }, select: { timezone: true } });
-    const today = (await import('../src/common/dates')).todayIn(branch.timezone);
+    const today = todayIn(branch.timezone);
     await as(tok.owner).post('/subscriptions', {
       memberId: ptMember.body.id, planId: ids.gym, branchId: ids.b1, startDate: today,
     }, idem()).expect(201);

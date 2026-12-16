@@ -228,14 +228,17 @@ export class MembersService {
         if (contactFieldsChanged && !hasPermission(staff, 'member.contact.manage', before.homeBranchId)) {
           throw new ForbiddenException('Changing guardian or emergency contact details needs member.contact.manage');
         }
-        if (dto.identityType !== undefined || dto.identityNumber !== undefined) {
-          const settings = await tx.subscriptionSettings.findUnique({ where: { id: 1 }, select: { requireIdentity: true } });
-          if (settings?.requireIdentity && !(dto.identityType && dto.identityNumber?.trim())) {
+        const registrationFieldsChanged = dto.identityType !== undefined || dto.identityNumber !== undefined
+          || dto.birthDate !== undefined || dto.guardianName !== undefined || dto.guardianPhone !== undefined;
+        if (registrationFieldsChanged) {
+          const settings = await tx.subscriptionSettings.findUnique({
+            where: { id: 1 }, select: { requireIdentity: true, requireGuardianForMinors: true },
+          });
+          const nextIdentityType = dto.identityType === undefined ? before.identityType : dto.identityType;
+          const nextIdentityNumber = dto.identityNumber === undefined ? before.identityNumber : dto.identityNumber;
+          if (settings?.requireIdentity && !(nextIdentityType && nextIdentityNumber?.trim())) {
             throw new BadRequestException('An identity document is required');
           }
-        }
-        if (dto.birthDate !== undefined || dto.guardianName !== undefined || dto.guardianPhone !== undefined) {
-          const settings = await tx.subscriptionSettings.findUnique({ where: { id: 1 }, select: { requireGuardianForMinors: true } });
           if (settings?.requireGuardianForMinors) {
             const birthDate = dto.birthDate?.slice(0, 10) ?? (before.birthDate ? fromDbDate(before.birthDate) : null);
             const guardianName = dto.guardianName === undefined ? before.guardianName : dto.guardianName.trim() || null;

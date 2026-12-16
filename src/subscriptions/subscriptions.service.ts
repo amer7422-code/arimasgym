@@ -298,12 +298,11 @@ export class SubscriptionsService {
       orderBy: [{ name: 'asc' }],
     });
 
-    const items = await Promise.all(plans.map(async (plan) => {
-      let sold = 0n;
-      let active = 0n;
-      let activeMembers = 0n;
-      let remainingSessions = 0n;
-      let hasUnlimitedSessions = false;
+    const metrics = new Map(plans.map((plan) => [plan.id, {
+      sold: 0n, active: 0n, activeMembers: 0n, remainingSessions: 0n, hasUnlimitedSessions: false,
+    }]));
+    if (plans.length > 0) {
+      const planIds = plans.map((plan) => Prisma.sql`CAST(${plan.id} AS uuid)`);
       for (const branch of branches) {
         const today = todayIn(branch.timezone);
         const from = period === 'today' ? today
@@ -316,8 +315,11 @@ export class SubscriptionsService {
         const periodClause = from
           ? Prisma.sql`AND "created_at" >= ${localMidnightUtc(from, branch.timezone)} AND "created_at" < ${localMidnightUtc(addDays(to, 1), branch.timezone)}`
           : Prisma.empty;
-        const rows = await this.prisma.$queryRaw<Array<{ sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null }>>(Prisma.sql`
+        const rows = await this.prisma.$queryRaw<Array<{
+          plan_id: string; sold: bigint; active: bigint; active_members: bigint; remaining_sessions: bigint | null;
+        }>>(Prisma.sql`
           SELECT
+            "plan_id"::text AS plan_id,
             COUNT(*) AS sold,
             COUNT(*) FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active,
             COUNT(DISTINCT "member_id") FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)) AS active_members,
@@ -326,31 +328,51 @@ export class SubscriptionsService {
               ELSE COALESCE(SUM("remaining_sessions") FILTER (WHERE "status" = 'ACTIVE' AND "start_date" <= CAST(${toDbDate(today)} AS date) AND "end_date" >= CAST(${toDbDate(today)} AS date)), 0)
             END AS remaining_sessions
           FROM "subscriptions"
-          WHERE "plan_id" = CAST(${plan.id} AS uuid)
+          WHERE "plan_id" IN (${Prisma.join(planIds)})
             AND "sold_at_branch_id" = CAST(${branch.id} AS uuid)
             ${periodClause}
+          GROUP BY "plan_id"
         `);
-        const row = rows[0];
-        sold += row?.sold ?? 0n;
-        active += row?.active ?? 0n;
-        activeMembers += row?.active_members ?? 0n;
-        if (row?.remaining_sessions === null) hasUnlimitedSessions = true;
-        else remainingSessions += row?.remaining_sessions ?? 0n;
+        for (const row of rows) {
+          const aggregate = metrics.get(row.plan_id);
+          if (!aggregate) continue;
+          aggregate.sold += row.sold;
+          aggregate.active += row.active;
+          aggregate.activeMembers += row.active_members;
+          if (row.remaining_sessions === null) aggregate.hasUnlimitedSessions = true;
+          else aggregate.remainingSessions += row.remaining_sessions;
+        }
       }
-      // Organization-wide capacity spans branches outside a manager's scope. Do not disclose or
-      // infer that hidden occupancy; expose seatsLeft only when the caller can see every branch.
-      const canSeeCapacity = plan.maxSales === null || plan.branchId !== null || staff.branchScope.kind === 'all';
-      const totalNonCancelled = plan.maxSales !== null && canSeeCapacity ? await this.prisma.subscription.count({
-        where: { planId: plan.id, ...(plan.branchId === null ? {} : { soldAtBranchId: { in: branchIds } }), status: { not: 'CANCELLED' } },
-      }) : null;
+    }
+
+    const capacityPlanIds = plans
+      .filter((plan) => plan.maxSales !== null && (plan.branchId !== null || staff.branchScope.kind === 'all'))
+      .map((plan) => plan.id);
+    const capacityCounts = capacityPlanIds.length > 0
+      ? await this.prisma.subscription.groupBy({
+          by: ['planId'],
+          where: {
+            planId: { in: capacityPlanIds },
+            status: { not: 'CANCELLED' },
+            ...(staff.branchScope.kind === 'all' ? {} : { soldAtBranchId: { in: branchIds } }),
+          },
+          _count: { _all: true },
+        })
+      : [];
+    const capacityByPlan = new Map(capacityCounts.map((row) => [row.planId, row._count._all]));
+
+    const items = plans.map((plan) => {
+      const aggregate = metrics.get(plan.id)!;
+      const seatsLeftAvailable = plan.maxSales === null || plan.branchId !== null || staff.branchScope.kind === 'all';
+      const totalNonCancelled = capacityByPlan.get(plan.id);
       return {
         planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,
-        sold: Number(sold), active: Number(active), activeMembers: Number(activeMembers),
-        remainingSessions: hasUnlimitedSessions ? null : Number(remainingSessions),
-        seatsLeft: plan.maxSales === null || totalNonCancelled === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
-        seatsLeftAvailable: canSeeCapacity,
+        sold: Number(aggregate.sold), active: Number(aggregate.active), activeMembers: Number(aggregate.activeMembers),
+        remainingSessions: aggregate.hasUnlimitedSessions ? null : Number(aggregate.remainingSessions),
+        seatsLeft: plan.maxSales === null || totalNonCancelled === undefined ? null : Math.max(0, plan.maxSales - totalNonCancelled),
+        seatsLeftAvailable,
       };
-    }));
+    });
     return {
       branchId,
       branchIds,

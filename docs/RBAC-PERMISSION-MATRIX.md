@@ -90,7 +90,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
 | `POST /plans`, `PATCH /plans/:id` | `plan.manage`, plus in the service (SEC-PLAN-01): organization-wide plans and access beyond the home branch are OWNER-only; any other caller manages only plans of a branch in their scope |
-| `POST /subscriptions` | `subscription.sell` |
+| `POST /subscriptions` | `subscription.sell`; overridable plan-eligibility issues additionally require `member.identity.override` and an audit reason |
 | `GET /subscriptions/:id` | `member.finance.read` |
 | `POST /subscriptions/:id/freeze`, `unfreeze` | `subscription.freeze` |
 | `POST /subscriptions/:id/cancel` | `subscription.cancel` |

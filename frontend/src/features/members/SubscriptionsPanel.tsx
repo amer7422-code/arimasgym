@@ -80,6 +80,10 @@ export default function SubscriptionsPanel(props: Props) {
   // retry sends the same Idempotency-Key and the server returns the first sale instead of selling a renewal.
   const pendingScope = staffScope(user?.id, `sale.${branchId ?? 'none'}.${memberId}`);
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
+
+  useEffect(() => {
+    setPendingSale(loadPending<SaleBody>(pendingScope));
+  }, [pendingScope]);
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');

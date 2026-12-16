@@ -16,12 +16,15 @@ BEGIN
       USING ERRCODE = 'foreign_key_violation';
   END IF;
 
-  IF period_ends_on IS NOT NULL THEN
+  IF period_ends_on IS NOT NULL
+     AND NOT (TG_OP = 'INSERT' AND current_setting('arimas.allow_initial_closed_period_placement', true) = 'on') THEN
     RAISE EXCEPTION 'cannot add or modify placements in a closed employment period'
       USING ERRCODE = 'check_violation';
   END IF;
 
-  IF NEW."starts_on" < period_starts_on THEN
+  IF NEW."starts_on" < period_starts_on
+     OR (period_ends_on IS NOT NULL AND
+         (NEW."ends_on" IS NULL OR NEW."ends_on" > period_ends_on)) THEN
     RAISE EXCEPTION 'employment placement dates must be contained within its employment period'
       USING ERRCODE = 'check_violation';
   END IF;

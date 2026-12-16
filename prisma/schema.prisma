@@ -239,7 +239,6 @@ model Branch {
   memberFollowUps                    MemberFollowUp[]
   whatsappAccounts                   WhatsappAccount[]
   employmentPlacements                EmploymentPlacement[]
-  employeeContracts                  EmployeeContract[]
 
   @@map("branches")
 }

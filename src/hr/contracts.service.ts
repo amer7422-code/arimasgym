@@ -37,7 +37,18 @@ function assertSnapshotSize(value: unknown, field: string): void {
   if (value === undefined || value === null) return;
   const encoded = JSON.stringify(value);
   if (encoded.length > 16_384) throw new BadRequestException(`${field} exceeds the 16 KB limit`);
-  if (Array.isArray(value) || typeof value !== 'object') throw new BadRequestException(`${field} must be a JSON object`);
+  if (typeof value !== 'object') throw new BadRequestException(`${field} must be a JSON object or array`);
+  const inspect = (item: unknown): void => {
+    if (Array.isArray(item)) { item.forEach(inspect); return; }
+    if (!item || typeof item !== 'object') return;
+    for (const [key, nested] of Object.entries(item)) {
+      if (/(password|passphrase|secret|credential|access.?token|refresh.?token)/i.test(key)) {
+        throw new BadRequestException(`${field} cannot contain secret or credential fields`);
+      }
+      inspect(nested);
+    }
+  };
+  inspect(value);
 }
 
 function versionData(input: VersionInput, existing?: {
@@ -155,7 +166,7 @@ export class EmployeeContractsService {
           termsSnapshot: data.termsSnapshot, createdById: actor.userId,
         },
       });
-      const updated = await tx.employeeContract.update({ where: { id: contract.id }, data: { currentVersion: 1 }, include: VERSION_INCLUDE });
+      const updated = await tx.employeeContract.findUniqueOrThrow({ where: { id: contract.id }, include: VERSION_INCLUDE });
       await this.audit.record({
         action: 'HR_CONTRACT_CREATED', entity: 'employee_contract', entityId: contract.id,
         data: { contractNumber: contract.contractNumber, contractType: contract.contractType, version: 1 },
@@ -185,7 +196,6 @@ export class EmployeeContractsService {
           termsSnapshot: data.termsSnapshot, createdById: actor.userId,
         },
       });
-      await tx.employeeContract.update({ where: { id: contractId }, data: { currentVersion: version.version } });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_CREATED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
       return this.safeVersion(version as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
     });

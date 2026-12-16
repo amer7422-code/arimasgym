@@ -325,7 +325,6 @@ model EmployeeProfile {
 
   user                 User                  @relation(fields: [userId], references: [id], onDelete: SetNull)
   employmentPeriods    EmploymentPeriod[]
-  employmentPlacements EmploymentPlacement[] @relation("EmployeePlacements")
 
   @@map("employee_profiles")
 }
@@ -359,7 +358,6 @@ model EmploymentPlacement {
   updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employmentPeriod EmploymentPeriod @relation("PeriodPlacements", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict)
-  employeeProfile  EmployeeProfile  @relation("EmployeePlacements", fields: [employeeProfileId], references: [id], onDelete: Restrict)
   branch           Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@index([employeeProfileId, startsOn])

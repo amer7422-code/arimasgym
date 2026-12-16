@@ -44,6 +44,15 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     expect(created.body.employeeNo).toEqual(expect.any(Number));
     expect(created.body.employmentPeriods).toHaveLength(1);
     expect(created.body.employmentPeriods[0].placements[0]).toMatchObject({ branchId: branchA, title: 'Receptionist', isPrimary: true });
+
+    const auditRows = await prisma.auditLog.findMany({ where: { entity: 'employee_profile', entityId: created.body.id } });
+    const outboxRows = await prisma.outboxEvent.findMany({ where: { aggregateType: 'employee_profile', aggregateId: created.body.id } });
+    expect(auditRows).toHaveLength(1);
+    expect(auditRows[0].action).toBe('HR_EMPLOYEE_CREATED');
+    expect(outboxRows).toHaveLength(1);
+    expect(outboxRows[0].eventType).toBe('hr.employee.created');
+    expect(JSON.stringify(auditRows)).not.toContain('HR-02D Employee');
+    expect(JSON.stringify(outboxRows)).not.toContain('HR-02D Employee');
   });
 
   it('limits employee list and detail to placements in the caller branch scope', async () => {
@@ -73,8 +82,17 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     }).expect(201);
     const period = created.body.employmentPeriods[0];
     const placement = period.placements[0];
-    await api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
-    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    const placementClosures = await Promise.all([
+      api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
+      api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
+    ]);
+    expect(placementClosures.map(result => result.status).sort()).toEqual([200, 409]);
+
+    const periodClosures = await Promise.all([
+      api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
+      api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }),
+    ]);
+    expect(periodClosures.map(result => result.status).sort()).toEqual([200, 409]);
     await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
       employeeProfileId: created.body.id, branchId: branchA, title: 'Senior Trainer', startsOn: '2026-02-01',
     }).expect(201);

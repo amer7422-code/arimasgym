@@ -17,13 +17,14 @@ export const PERMISSIONS = [
   'subscription.freeze',
   'subscription.cancel',
   'discount.apply',
-  // MEM-ADD-001. OWNER only by default.
+  // MEM-ADD-001: identity overrides/number and subscription settings are OWNER-only by default.
   'discount.unlimited',
   'member.identity.override',
   'member.identity.read',
+  'subscription.settings.manage',
+  // Guardian/emergency contact access is granted to OWNER, BRANCH_MANAGER and RECEPTIONIST by default.
   'member.contact.read',
   'member.contact.manage',
-  'subscription.settings.manage',
   // MEM-ADD-002. Follow-ups go to managers and reception by default; health data stays with the owner
   // until the owner grants it to a role.
   'member.followup.manage',

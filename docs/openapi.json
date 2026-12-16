@@ -14483,7 +14483,7 @@
     "/plans/stats": {
       "get": {
         "operationId": "get_plans_stats",
-        "summary": "Read package statistics for one branch",
+        "summary": "Read package statistics for the selected branch or all accessible branches",
         "tags": [
           "Subscriptions"
         ],
@@ -14499,6 +14499,54 @@
             "schema": {
               "type": "string",
               "format": "uuid"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "today",
+                "7d",
+                "30d",
+                "90d",
+                "custom"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "dataScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "currentBranch",
+                "accessibleBranches"
+              ],
+              "default": "currentBranch"
+            }
+          },
+          {
+            "name": "periodFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "periodTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -14589,7 +14637,8 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Owner-only; package counts by selected selling branch; seat cap is organization-wide"
+        "x-branch-scope": "Selected branch or permission-narrowed accessible branches. Organization-wide capacity is only returned when the caller can see every branch.",
+        "description": "Requires plan.manage in the requested branch. Aggregates package sales and current active subscription metrics over the selected creation period. Accessible-branch scope is restricted to the caller's effective branch scope. Organization-wide seat capacity is omitted when the caller cannot see every branch."
       }
     },
     "/plans/{id}/archive": {
@@ -22329,6 +22378,379 @@
         ],
         "x-branch-scope": "member.read in the member's home branch."
       }
+    },
+    "/counter-customization/{page}": {
+      "get": {
+        "operationId": "get_counter_customization_page",
+        "summary": "Read the authenticated staff member's counter preferences",
+        "description": "Returns only the caller's preferences for the requested page. OWNER can customize; other staff may save only when the existing dashboard-customization access setting is enabled for their user or role.",
+        "tags": [
+          "Dashboard customization"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "subscriptions",
+                "packages"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Counter preferences and whether the caller may customize them",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterCustomizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid staff token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "User-owned preference only; no other user's settings are readable."
+      }
+    },
+    "/counter-customization": {
+      "put": {
+        "operationId": "put_counter_customization",
+        "summary": "Save the authenticated staff member's counter preferences",
+        "description": "Saves only the caller's presentation settings. The service validates allowed counter keys, labels, order, color, size, shape, reporting period and branch scope. Does not change source data or business calculations.",
+        "tags": [
+          "Dashboard customization"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCounterCustomizationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Saved counter preferences",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CounterCustomizationResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid staff token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-custom-access-gate": "OWNER or existing dashboard-customization access enabled for this user/role; writes are always scoped to the authenticated user."
+      }
+    },
+    "/subscriptions/stats": {
+      "get": {
+        "operationId": "get_subscriptions_stats",
+        "summary": "Read computed subscription state counters",
+        "description": "Counts the same computed states as the subscription register. Applies register search and filters, branch-local date boundaries, and the caller's effective branch scope. Periods filter subscription creation timestamps; no member PII or financial amounts are returned.",
+        "tags": [
+          "Subscriptions"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "FROZEN",
+                "CANCELLED"
+              ]
+            }
+          },
+          {
+            "name": "planId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "startDateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "startDateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDateFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "endDateTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "today",
+                "7d",
+                "30d",
+                "90d",
+                "custom"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "dataScope",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "currentBranch",
+                "accessibleBranches"
+              ],
+              "default": "currentBranch"
+            }
+          },
+          {
+            "name": "periodFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "periodTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Computed state counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionRegisterStatsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid staff token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Selected branch or all branches within the permission-narrowed member.read scope. Each branch's local timezone is used independently."
+      }
     }
   },
   "components": {
@@ -29703,6 +30125,12 @@
         "additionalProperties": false,
         "required": [
           "branchId",
+          "branchIds",
+          "period",
+          "dataScope",
+          "totalPlans",
+          "activePlanCount",
+          "inactivePlanCount",
           "archivedCount",
           "inAppCount",
           "items"
@@ -29731,7 +30159,8 @@
                 "active",
                 "activeMembers",
                 "remainingSessions",
-                "seatsLeft"
+                "seatsLeft",
+                "seatsLeftAvailable"
               ],
               "properties": {
                 "planId": {
@@ -29779,9 +30208,49 @@
                       "type": "null"
                     }
                   ]
+                },
+                "seatsLeftAvailable": {
+                  "type": "boolean"
                 }
               }
             }
+          },
+          "branchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "all",
+              "today",
+              "7d",
+              "30d",
+              "90d",
+              "custom"
+            ]
+          },
+          "dataScope": {
+            "type": "string",
+            "enum": [
+              "currentBranch",
+              "accessibleBranches"
+            ]
+          },
+          "totalPlans": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "activePlanCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "inactivePlanCount": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -33918,6 +34387,253 @@
           "imageDataUrl": {
             "type": "string",
             "description": "data:image/png;base64 card with the QR code and the Code 128 barcode"
+          }
+        }
+      },
+      "CounterCardSetting": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "visible",
+          "color",
+          "size",
+          "shape",
+          "sortOrder"
+        ],
+        "properties": {
+          "key": {
+            "type": "string",
+            "enum": [
+              "total",
+              "active",
+              "upcoming",
+              "frozen",
+              "expired",
+              "cancelled",
+              "inactive",
+              "archived",
+              "inApp",
+              "averagePrice",
+              "sold",
+              "activeSubscriptions",
+              "activeMembers",
+              "remainingSessions",
+              "seatsLeft"
+            ]
+          },
+          "visible": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "color": {
+            "type": "string",
+            "enum": [
+              "slate",
+              "blue",
+              "cyan",
+              "teal",
+              "green",
+              "amber",
+              "orange",
+              "rose",
+              "violet"
+            ]
+          },
+          "size": {
+            "type": "string",
+            "enum": [
+              "sm",
+              "md",
+              "lg"
+            ]
+          },
+          "shape": {
+            "type": "string",
+            "enum": [
+              "rounded-xl",
+              "rounded-2xl",
+              "rounded-3xl",
+              "rounded-full"
+            ]
+          },
+          "sortOrder": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          }
+        }
+      },
+      "CounterSettings": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "cards",
+          "period",
+          "dataScope"
+        ],
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CounterCardSetting"
+            }
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "all",
+              "today",
+              "7d",
+              "30d",
+              "90d",
+              "custom"
+            ]
+          },
+          "dataScope": {
+            "type": "string",
+            "enum": [
+              "currentBranch",
+              "accessibleBranches"
+            ]
+          },
+          "periodFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "periodTo": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "SetCounterCustomizationDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "page",
+          "settings"
+        ],
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "subscriptions",
+              "packages"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CounterSettings"
+          }
+        }
+      },
+      "CounterCustomizationResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "page",
+          "settings",
+          "updatedAt",
+          "canCustomize"
+        ],
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "subscriptions",
+              "packages"
+            ]
+          },
+          "settings": {
+            "$ref": "#/components/schemas/CounterSettings"
+          },
+          "updatedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "canCustomize": {
+            "type": "boolean"
+          }
+        }
+      },
+      "SubscriptionRegisterStatsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "branchIds",
+          "period",
+          "dataScope",
+          "total",
+          "active",
+          "upcoming",
+          "frozen",
+          "expired",
+          "cancelled"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "all",
+              "today",
+              "7d",
+              "30d",
+              "90d",
+              "custom"
+            ]
+          },
+          "dataScope": {
+            "type": "string",
+            "enum": [
+              "currentBranch",
+              "accessibleBranches"
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "upcoming": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "frozen": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "expired": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cancelled": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

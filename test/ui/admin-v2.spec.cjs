@@ -251,7 +251,11 @@ test('owner enters the dashboard directly and can switch branches on desktop and
 
   const sidebar = page.locator('aside');
   await expect(sidebar).not.toBeInViewport();
-  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const rtlMenuTrigger = page.getByRole('button', { name: 'فتح القائمة' });
+  await expect(rtlMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
+  const rtlMenuBox = await rtlMenuTrigger.boundingBox();
+  expect(rtlMenuBox.x + rtlMenuBox.width).toBeGreaterThan(350);
+  await rtlMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   // The drawer has no X button; it closes by tapping outside it or with Escape.
   await expect(sidebar.getByRole('button', { name: 'إغلاق القائمة' })).toHaveCount(0);
@@ -2217,7 +2221,11 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   await expect(sidebar).not.toBeInViewport();
   await page.getByRole('button', { name: 'تغيير اللغة' }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
-  await page.getByRole('button', { name: 'Open navigation' }).click();
+  const ltrMenuTrigger = page.getByRole('button', { name: 'Open navigation' });
+  await expect(ltrMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
+  const ltrMenuBox = await ltrMenuTrigger.boundingBox();
+  expect(ltrMenuBox.x).toBeLessThan(40);
+  await ltrMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'Club management' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Members', exact: true })).toBeVisible();
@@ -2227,6 +2235,10 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   await expect(sidebar.getByRole('button', { name: 'Close navigation' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(sidebar).not.toBeInViewport();
+
+  // The hamburger is mobile-only; desktop keeps the existing sidebar controls.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
 });
 
 test('navigation hides empty domain groups for a kiosk role', async ({ page }) => {

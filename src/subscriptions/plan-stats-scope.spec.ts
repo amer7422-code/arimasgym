@@ -43,7 +43,7 @@ describe('package counter statistics scope', () => {
     prisma.branch.findUnique.mockResolvedValue({ id: B1, timezone: 'Africa/Khartoum' });
     prisma.branch.findMany.mockResolvedValue([{ id: B1, timezone: 'Africa/Khartoum' }]);
     prisma.plan.findMany.mockResolvedValue([plan]);
-    prisma.$queryRaw.mockResolvedValue([{ sold: 3n, active: 2n, active_members: 2n, remaining_sessions: 5n }]);
+    prisma.$queryRaw.mockResolvedValue([{ plan_id: 'plan-1', sold: 3n, active: 2n, active_members: 2n, remaining_sessions: 5n }]);
     prisma.subscription.count.mockResolvedValue(7);
   });
 

@@ -78,7 +78,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [plansError, setPlansError] = useState<string | null>(null);
   // A sale whose answer never arrived is kept in the browser (survives a reload) and restored here, so the
   // retry sends the same Idempotency-Key and the server returns the first sale instead of selling a renewal.
-  const pendingScope = staffScope(user?.id, `sale.${memberId}`);
+  const pendingScope = staffScope(user?.id, `sale.${branchId ?? 'none'}.${memberId}`);
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');

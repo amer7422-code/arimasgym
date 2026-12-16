@@ -289,6 +289,7 @@ model User {
 
   staffAssignments                            StaffAssignment[]
   member                                      Member?
+  employeeProfile                            EmployeeProfile?
   auditLogs                                   AuditLog[]
   refreshTokens                               RefreshToken[]
   createdMembershipPolicies                   MembershipPolicy[]                         @relation("MembershipPolicyCreatedBy")
@@ -310,6 +311,20 @@ model User {
   healthProfilesUpdated                       MemberHealthProfile[]
 
   @@map("users")
+}
+
+// HR-02A: stable employee identity, independent from login and branch assignments.
+model EmployeeProfile {
+  id         String   @id @default(uuid()) @db.Uuid
+  employeeNo Int      @unique @default(autoincrement()) @map("employee_no")
+  fullName   String   @map("full_name")
+  userId     String?  @unique @map("user_id") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@map("employee_profiles")
 }
 
 // A staff role at one branch, or at every branch when branchId is null.

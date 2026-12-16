@@ -8377,7 +8377,8 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "import.run"
+          "import.run",
+          "member.write"
         ],
         "parameters": [],
         "responses": {
@@ -8487,7 +8488,8 @@
             }
           }
         },
-        "x-branch-scope": "Import branchId must be within staff branch scope"
+        "x-branch-scope": "Import branchId must be within staff branch scope",
+        "description": "CSV import is a member-creation path: it requires both import.run and member.write. Dry-run validates the same identity and guardian registration settings as POST /members; CSV may include birth_date, identity_type, identity_number, guardian_name, guardian_phone, guardian_relation, emergency_contact_name and emergency_contact_phone. Contact fields additionally require member.contact.manage. Commit revalidates all rows and writes members through MembersService in one transaction."
       }
     },
     "/branches/{id}/schedule": {
@@ -24078,7 +24080,7 @@
           "csv": {
             "type": "string",
             "maxLength": 5000000,
-            "description": "UTF-8 CSV text; see import column documentation"
+            "description": "UTF-8 CSV text. Required columns: full_name, phone. Optional columns: gender, birth_date, identity_type, identity_number, guardian_name, guardian_phone, guardian_relation, emergency_contact_name, emergency_contact_phone, plan_name, start_date, end_date, remaining_sessions, opening_balance. Registration settings are enforced on dry-run and commit."
           }
         }
       },

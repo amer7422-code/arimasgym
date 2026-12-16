@@ -3,7 +3,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { AlertCircle, LoaderCircle, PauseCircle, PlayCircle, Plus, RefreshCw, XCircle } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
+import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import SubscriptionActions from './SubscriptionActions';
 
 type SubscriptionSummary = {
@@ -46,7 +46,7 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -72,7 +72,9 @@ export default function SubscriptionsPanel(props: Props) {
     canFreeze, canCancel, isArabic, onChanged,
   } = props;
   const locale = isArabic ? 'ar-EG' : 'en-GB';
-  const { user } = useAuth();
+  const auth = useAuth();
+  const { user } = auth;
+  const canOverrideEligibility = auth.hasPermission('member.identity.override');
   const [plans, setPlans] = useState<Plan[]>([]);
   const [plansLoading, setPlansLoading] = useState(false);
   const [plansError, setPlansError] = useState<string | null>(null);
@@ -82,11 +84,17 @@ export default function SubscriptionsPanel(props: Props) {
   const [pendingSale, setPendingSale] = useState<PendingRequest<SaleBody> | null>(() => loadPending<SaleBody>(pendingScope));
 
   useEffect(() => {
-    setPendingSale(loadPending<SaleBody>(pendingScope));
+    const pending = loadPending<SaleBody>(pendingScope);
+    setPendingSale(pending);
+    setPlanId(pending?.body?.planId ?? '');
+    setStartDate(pending?.body?.startDate ?? '');
+    setSalePrice(pending?.body?.price ?? '');
+    setOverrideReason(pending?.body?.overrideReason ?? '');
   }, [pendingScope]);
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
+  const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -131,6 +139,7 @@ export default function SubscriptionsPanel(props: Props) {
     pendingSale: isArabic ? 'لم تصل نتيجة محاولة بيع سابقة لهذا العضو، وربما تمت. اضغط تأكيد البيع بنفس الاختيارات: إن كانت قد تمت فلن تُسجّل مرة ثانية.' : 'An earlier sale to this member got no answer and may have gone through. Press Confirm sale with the same choices: if it went through, it is not recorded twice.',
     pendingChanged: isArabic ? 'غيّرت الاختيارات عن المحاولة السابقة. أعدها كما كانت، أو تحقق من اشتراكات العضو أعلاه ثم تجاهل المحاولة السابقة.' : 'The choices differ from the earlier attempt. Put them back, or check the subscriptions below and then discard the earlier attempt.',
     discardPending: isArabic ? 'تحققت، تجاهل المحاولة السابقة' : 'Checked, discard the earlier attempt',
+    overrideReason: isArabic ? 'سبب تجاوز شرط أهلية الخطة (إن لزم)' : 'Reason to override plan eligibility (if needed)',
   };
 
   useEffect(() => {
@@ -159,9 +168,9 @@ export default function SubscriptionsPanel(props: Props) {
 
   function currentSaleBody(): SaleBody | null {
     if (!branchId || !planId) return null;
-    return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
+    return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}), ...(canOverrideEligibility && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}) };
   }
-  const pendingDiffers = pendingSale !== null && JSON.stringify(currentSaleBody()) !== pendingSale.signature;
+  const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
 
   function discardPending() {
     clearPending(pendingScope);
@@ -192,6 +201,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
     } catch (saleError) {
       if (!saleCommitted) {
         // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
@@ -212,6 +222,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
       setNotice(words.saleDone);
     } catch {
       setError(words.refreshFailed);
@@ -344,6 +355,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {canOverrideEligibility && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><textarea className="form-control min-h-16" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} minLength={3} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
                 <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">

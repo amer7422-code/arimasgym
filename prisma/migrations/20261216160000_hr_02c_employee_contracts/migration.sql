@@ -179,11 +179,11 @@ CREATE TRIGGER "employee_contract_versions_validate"
   ON "employee_contract_versions" FOR EACH ROW EXECUTE FUNCTION employee_contract_version_validate();
 
 -- Keep the parent sequence authoritative even for writes outside the HTTP service.
-CREATE FUNCTION employee_contract_version_advance_current() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION employee_contract_version_advance_current() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   UPDATE "employee_contracts" SET "current_version" = NEW."version" WHERE "id" = NEW."contract_id";
   RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER "employee_contract_versions_advance_current"
   AFTER INSERT ON "employee_contract_versions"
   FOR EACH ROW EXECUTE FUNCTION employee_contract_version_advance_current();
@@ -232,7 +232,7 @@ CREATE TRIGGER "employee_contracts_no_delete"
   FOR EACH ROW EXECUTE FUNCTION employee_contract_no_delete();
 
 -- Contract identity cannot be rewritten; current_version advances one step at a time.
-CREATE FUNCTION employee_contract_identity_fixed() RETURNS trigger LANGUAGE plpgsql AS $
+CREATE FUNCTION employee_contract_identity_fixed() RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
   IF NEW."employee_profile_id" IS DISTINCT FROM OLD."employee_profile_id"
      OR NEW."employment_period_id" IS DISTINCT FROM OLD."employment_period_id"
@@ -261,7 +261,7 @@ BEGIN
     RAISE EXCEPTION 'an employee contract cannot become active without an approved version' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
-END $;
+END $$;
 CREATE TRIGGER "employee_contracts_identity_fixed"
   BEFORE UPDATE ON "employee_contracts"
   FOR EACH ROW EXECUTE FUNCTION employee_contract_identity_fixed();

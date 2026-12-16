@@ -2519,7 +2519,7 @@ test('subscription register exposes loading, retry and empty states', async ({ p
   const firstResponse = new Promise((resolve) => { releaseFirstResponse = resolve; });
   await page.route('**/subscriptions**', async (route) => {
     const pathname = new URL(route.request().url()).pathname;
-    if (pathname === '/subscriptions/stats') {
+    if (pathname.endsWith('/subscriptions/stats')) {
       return route.fulfill({
         status: 200,
         contentType: 'application/json',

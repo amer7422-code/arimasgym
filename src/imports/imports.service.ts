@@ -98,8 +98,10 @@ export class ImportsService {
       const err = (field: string, message: string) => errors.push({ row, field, message });
       const fullName = r.full_name ?? '';
       if (fullName.length < 2) err('full_name', 'required, at least 2 characters');
+      if (fullName.length > 120) err('full_name', 'at most 120 characters');
       const phone = normalizePhone(r.phone ?? '');
       if (!phone) err('phone', 'must be in international format, e.g. +249912345678');
+      else if (phone.length > 30) err('phone', 'at most 30 characters');
       else if (existing.has(phone)) err('phone', 'a member with this phone already exists');
       else if (seen.has(phone)) err('phone', 'duplicate phone in this file');
       if (phone) seen.add(phone);
@@ -124,6 +126,7 @@ export class ImportsService {
       const guardianPhone = guardianPhoneRaw ? normalizePhone(guardianPhoneRaw) : null;
       if (guardianName.length > 120 || (guardianName && guardianName.length < 2)) err('guardian_name', '2 to 120 characters');
       if (guardianPhoneRaw && !guardianPhone) err('guardian_phone', 'must be in international format, e.g. +249912345678');
+      if (guardianPhone && guardianPhone.length > 30) err('guardian_phone', 'at most 30 characters');
       const guardianRelation = (r.guardian_relation ?? '').trim();
       if (guardianRelation.length > 40) err('guardian_relation', 'at most 40 characters');
       const emergencyContactName = (r.emergency_contact_name ?? '').trim();
@@ -131,6 +134,7 @@ export class ImportsService {
       const emergencyPhoneRaw = (r.emergency_contact_phone ?? '').trim();
       const emergencyContactPhone = emergencyPhoneRaw ? normalizePhone(emergencyPhoneRaw) : null;
       if (emergencyPhoneRaw && !emergencyContactPhone) err('emergency_contact_phone', 'must be in international format, e.g. +249912345678');
+      if (emergencyContactPhone && emergencyContactPhone.length > 30) err('emergency_contact_phone', 'at most 30 characters');
       const hasContactData = Boolean(guardianName || guardianPhoneRaw || guardianRelation || emergencyContactName || emergencyPhoneRaw);
       if (hasContactData && !hasPermission(staff, 'member.contact.manage', branchId)) {
         err('guardian_name', 'guardian/emergency contact fields require member.contact.manage');

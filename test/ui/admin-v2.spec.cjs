@@ -1637,7 +1637,7 @@ test('React member import requires a successful dry run and commits the same val
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
     roles: ['OWNER'], permissions: ['import.run'],
-    branchPermissions: [{ branchId: null, permissions: ['import.run'] }],
+    branchPermissions: [{ branchId: null, permissions: ['import.run', 'member.write'] }],
   });
   const requests = [];
   await page.route('**/imports/members', async (route) => {

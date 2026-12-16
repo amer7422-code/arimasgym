@@ -69,6 +69,7 @@ export class MembersService {
 
   async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
+    if (!hasPermission(staff, 'member.write', dto.homeBranchId)) throw new ForbiddenException('Creating a member needs member.write');
     const phone = phoneOrThrow(dto.phone);
     const identity = identityPair(dto.identityType, dto.identityNumber);
     const hasContactData = Boolean(dto.emergencyContactName?.trim() || dto.emergencyContactPhone?.trim() || dto.guardianName?.trim() || dto.guardianPhone?.trim() || dto.guardianRelation?.trim());

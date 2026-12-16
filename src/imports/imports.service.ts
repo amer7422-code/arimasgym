@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
+import type { IdentityDocumentType } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
@@ -169,7 +170,7 @@ export class ImportsService {
         phone: phone ?? '',
         gender: (gender || null) as 'MALE' | 'FEMALE' | null,
         birthDate: birthDate && isDateString(birthDate) ? birthDate : null,
-        identityType: identityTypeValid ? identityTypeRaw : null,
+        identityType: identityTypeValid ? identityTypeRaw as IdentityDocumentType : null,
         identityNumber: identityTypeValid && identityNumber ? identityNumber : null,
         guardianName: guardianName || null,
         guardianPhone,

@@ -68,6 +68,18 @@ describe('MEM-ADD-001 eligibility', () => {
     expect(checkEligibility(settings, newMember, null, '2026-12-16')).toEqual([]);
   });
 
+  it('can check plan eligibility without reapplying registration-only requirements to existing members', () => {
+    const existingMemberWithoutRegistrationData = { gender: 'MALE' as const, hasIdentity: false, hasGuardian: false, hasGymMembership: false };
+    const noPlanRules = checkEligibility({
+      ...settings, requireIdentity: true, requireGuardianForMinors: true,
+    }, existingMemberWithoutRegistrationData, plainPlan, '2026-12-16', { includeRegistrationRequirements: false });
+    expect(noPlanRules).toEqual([]);
+    const ageRestricted = checkEligibility(settings, existingMemberWithoutRegistrationData, {
+      ...plainPlan, minAge: 18,
+    }, '2026-12-16', { includeRegistrationRequirements: false });
+    expect(ageRestricted.map((issue) => issue.code)).toEqual(['PLAN_BIRTH_DATE_REQUIRED']);
+  });
+
   it('keeps the plan age and gender rules even for an override holder', () => {
     const plan = { typeId: null, eligibleGender: 'FEMALE' as const, minAge: 18, maxAge: null };
     const issues = checkEligibility(settings, { ...newMember, gender: 'MALE', birthDate: '2015-01-01' }, plan, '2026-12-16');

@@ -170,4 +170,57 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     const receptionist = await staffWithToken(app, prisma, '+249900009303', [{ role: 'RECEPTIONIST', branchId: branchA }]);
     await api().get('/hr/employees').set(auth(receptionist.token)).expect(403);
   });
+
+  it('validates employeeProfileId as a UUID query parameter', async () => {
+    await api().get('/hr/employment-periods?employeeProfileId=not-a-uuid').set(auth(ownerToken)).expect(400);
+  });
+
+  it('rejects a second overlapping primary placement, including concurrent requests', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Primary Collision', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const period = created.body.employmentPeriods[0];
+    const attempts = await Promise.all([
+      api().post('/hr/placements').set(auth(ownerToken)).send({
+        employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
+        title: 'Primary A', startsOn: '2026-01-01', isPrimary: true,
+      }),
+      api().post('/hr/placements').set(auth(ownerToken)).send({
+        employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
+        title: 'Primary B', startsOn: '2026-01-01', isPrimary: true,
+      }),
+    ]);
+    expect(attempts.map(result => result.status).sort()).toEqual([409, 409]);
+    expect(await prisma.employmentPlacement.count({ where: { employeeProfileId: created.body.id, isPrimary: true } })).toBe(1);
+  });
+
+  it('does not allow adding a placement to a closed employment period', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Closed Period Guard', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const period = created.body.employmentPeriods[0];
+    const placement = period.placements[0];
+    await api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().post('/hr/placements').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, employmentPeriodId: period.id, branchId: branchB,
+      title: 'Historical Addition', startsOn: '2026-01-10', endsOn: '2026-01-20', isPrimary: false,
+    }).expect(409);
+    expect(await prisma.employmentPlacement.count({ where: { employmentPeriodId: period.id } })).toBe(1);
+  });
+
+  it('maps a database-enforced overlap with a closed historical period to HTTP 409', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Historical Overlap', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const period = created.body.employmentPeriods[0];
+    const placement = period.placements[0];
+    await api().patch(`/hr/placements/${placement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().patch(`/hr/employment-periods/${period.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, branchId: branchA, title: 'Overlapping Rehire',
+      startsOn: '2026-01-15', endsOn: '2026-02-15',
+    }).expect(409);
+  });
+
 });

@@ -119,7 +119,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/check-ins/*` operations | `checkin.record` |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
-| `POST /imports/members` | `import.run` |
+| `POST /imports/members` | `import.run` and `member.write`; contact columns additionally require `member.contact.manage` |
 | All `/roles/*` operations (SEC-RBAC-01) | `role.manage` for all branches (organization level); the OWNER role and kiosk permissions outside the allow-list cannot be edited |
 | `GET /outbox/dead-letters`, `POST /outbox/dead-letters/:eventId/replay` | `branch.manage` (OWNER only); listing omits event payloads, replay requires a controlled reason code and creates an audit row |
 | `GET /outbox/workers` | `branch.manage` (OWNER only); bounded heartbeat metadata projection, no event payloads or member data |

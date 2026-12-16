@@ -1,5 +1,5 @@
-import { Transform } from 'class-transformer';
-import { IsDateString, IsObject, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsObject, IsOptional, IsString, Length, Matches, MaxLength, ValidateNested } from 'class-validator';
 
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -56,6 +56,8 @@ export class CreateEmployeeContractDto {
   @Matches(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
   employmentPeriodId!: string;
 
+  @ValidateNested()
+  @Type(() => ContractVersionInputDto)
   initialVersion!: ContractVersionInputDto;
 }
 

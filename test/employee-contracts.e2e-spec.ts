@@ -110,7 +110,7 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
   it('rejects contract versions outside the employment period and prevents shortening the period past them', async () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     await expect(prisma.employmentPeriod.update({
-      where: { id: employmentPeriodId }, data: { endsOn: new Date('2025-12-31T00:00:00.000Z') },
+      where: { id: employmentPeriodId }, data: { endsOn: new Date('2026-01-31T00:00:00.000Z') },
     })).rejects.toThrow('employment period dates cannot exclude an existing contract version');
     await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
       startsOn: '2025-12-31', employmentType: 'FULL_TIME',

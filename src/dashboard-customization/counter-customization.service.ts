@@ -1,0 +1,105 @@
+import { BadRequestException, ForbiddenException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import type { StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
+import { DashboardCustomizationService } from './dashboard-customization.service';
+import type { CounterPage, SetCounterCustomizationDto } from './counter-customization.dto';
+
+const KEYS: Record<CounterPage, string[]> = {
+  subscriptions: ['total', 'active', 'upcoming', 'frozen', 'expired', 'cancelled'],
+  packages: ['total', 'active', 'inactive', 'archived', 'inApp', 'averagePrice', 'sold', 'activeSubscriptions', 'activeMembers', 'remainingSessions', 'seatsLeft'],
+};
+const COLORS = ['slate', 'blue', 'cyan', 'teal', 'green', 'amber', 'orange', 'rose', 'violet'];
+const SIZES = ['sm', 'md', 'lg'];
+const PERIODS = ['all', 'today', '7d', '30d', '90d', 'custom'];
+
+type CounterSetting = {
+  key: string;
+  visible: boolean;
+  label?: string;
+  color: string;
+  size: string;
+  sortOrder: number;
+  period?: string;
+};
+
+@Injectable()
+export class CounterCustomizationService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly dashboardCustomization: DashboardCustomizationService,
+  ) {}
+
+  async get(staff: StaffContext, page: CounterPage) {
+    const row = await this.prisma.counterCustomizationPreference.findUnique({
+      where: { userId_page: { userId: staff.userId, page } },
+      select: { settings: true, updatedAt: true },
+    });
+    return { page, settings: row?.settings ?? this.defaults(page), updatedAt: row?.updatedAt.toISOString() ?? null,
+      canCustomize: await this.canCustomize(staff) };
+  }
+
+  async save(staff: StaffContext, dto: SetCounterCustomizationDto) {
+    if (!(await this.canCustomize(staff))) throw new ForbiddenException('Counter customization is not enabled for this account');
+    const settings = this.validate(dto.page, dto.settings);
+    const saved = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.counterCustomizationPreference.upsert({
+        where: { userId_page: { userId: staff.userId, page: dto.page } },
+        create: { userId: staff.userId, page: dto.page, settings: settings as unknown as Prisma.InputJsonValue },
+        update: { settings: settings as unknown as Prisma.InputJsonValue },
+        select: { settings: true, updatedAt: true },
+      });
+      await this.audit.record({
+        action: 'COUNTER_CUSTOMIZATION_UPDATED',
+        entity: 'counter_customization',
+        entityId: staff.userId,
+        data: { page: dto.page, keys: settings.cards.map((card) => card.key) },
+      }, tx);
+      return row;
+    });
+    return { page: dto.page, settings: saved.settings, updatedAt: saved.updatedAt.toISOString(), canCustomize: true };
+  }
+
+  private async canCustomize(staff: StaffContext): Promise<boolean> {
+    if (staff.roles.includes('OWNER')) return true;
+    return (await this.dashboardCustomization.getAccess(staff)).enabled;
+  }
+
+  private defaults(page: CounterPage) {
+    return { cards: KEYS[page].map((key, sortOrder) => ({
+      key, visible: true, color: 'slate', size: 'md', sortOrder,
+    })) };
+  }
+
+  private validate(page: CounterPage, value: Record<string, unknown>): { cards: CounterSetting[] } {
+    if (!value || typeof value !== 'object' || !Array.isArray(value.cards) || value.cards.length > KEYS[page].length) {
+      throw new BadRequestException('Invalid counter settings');
+    }
+    const seen = new Set<string>();
+    const cards = value.cards.map((raw, index) => {
+      if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BadRequestException('Invalid counter card');
+      const card = raw as Record<string, unknown>;
+      const key = card.key;
+      if (typeof key !== 'string' || !KEYS[page].includes(key) || seen.has(key)) throw new BadRequestException('Unknown or duplicate counter key');
+      seen.add(key);
+      if (typeof card.visible !== 'boolean') throw new BadRequestException('Counter visibility must be boolean');
+      const color = typeof card.color === 'string' ? card.color : 'slate';
+      const size = typeof card.size === 'string' ? card.size : 'md';
+      if (!COLORS.includes(color) || !SIZES.includes(size)) throw new BadRequestException('Invalid counter appearance');
+      const sortOrder = Number(card.sortOrder);
+      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= KEYS[page].length) throw new BadRequestException('Invalid counter order');
+      const label = card.label;
+      if (label !== undefined && (typeof label !== 'string' || label.trim().length > 40)) throw new BadRequestException('Counter label must be 40 characters or fewer');
+      const period = card.period;
+      if (period !== undefined && (typeof period !== 'string' || !PERIODS.includes(period))) throw new BadRequestException('Invalid counter period');
+      return {
+        key, visible: card.visible, color, size, sortOrder,
+        ...(typeof label === 'string' && label.trim() ? { label: label.trim() } : {}),
+        ...(typeof period === 'string' ? { period } : {}),
+      };
+    });
+    return { cards: cards.sort((a, b) => a.sortOrder - b.sortOrder) };
+  }
+}

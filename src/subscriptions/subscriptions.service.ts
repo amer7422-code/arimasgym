@@ -550,7 +550,7 @@ export class SubscriptionsService {
       : [selectedBranch];
 
     const q = dto.q?.trim();
-    const phoneQuery = q?.replace(/[\\s\\-()]/g, '');
+    const phoneQuery = q?.replace(/[\s\-()]/g, '');
     const totals = { total: 0, active: 0, upcoming: 0, frozen: 0, expired: 0, cancelled: 0 };
     for (const branch of branches) {
       const today = todayIn(branch.timezone);
@@ -579,7 +579,7 @@ export class SubscriptionsService {
         ...(q ? { member: { homeBranchId: branch.id, OR: [
           { fullName: { contains: q, mode: 'insensitive' } },
           ...(phoneQuery ? [{ phone: { contains: phoneQuery } }] : []),
-          ...(/^\\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
+          ...(/^\d{1,9}$/.test(q) ? [{ memberNo: Number(q) }] : []),
         ] } } : {}),
       };
       const count = (extra: Prisma.SubscriptionWhereInput = {}) =>

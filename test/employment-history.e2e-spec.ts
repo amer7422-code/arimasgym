@@ -137,7 +137,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
 
   it('keeps placements inside their employee period and prevents shortening a period past its placements', async () => {
     const employee = await profile('Placement Boundary Employee');
-    const employment = await period(employee.id, '2026-01-01', '2026-06-30');
+    const employment = await period(employee.id, '2026-01-01');
 
     await expect(placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,

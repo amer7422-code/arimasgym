@@ -171,7 +171,7 @@ export default function SubscriptionsPanel(props: Props) {
     setBusy(true);
     setError(null);
     setNotice(null);
-    const key = pendingKeyFor(pendingScope, saleBody);
+    const key = pendingKeyFor(pendingScope, saleBody, { keepBody: true });
     let saleCommitted = false;
     try {
       await apiRequest('/subscriptions', {

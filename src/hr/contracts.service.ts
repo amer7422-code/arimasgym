@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { EmployeeContractStatus, EmployeeContractVersionStatus, Prisma, type EmployeeContractVersion } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
 import type { StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import type { ContractVersionInputDto, CreateEmployeeContractDto, TerminateEmployeeContractDto, UpdateEmployeeContractVersionDto } from './contracts.dto';
@@ -82,7 +83,7 @@ function versionData(input: VersionInput, existing?: {
 
 @Injectable()
 export class EmployeeContractsService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly outbox: OutboxService) {}
 
   private require(actor: StaffContext, permission: string): void {
     if (!actor.permissions.has(permission as never)) throw new ForbiddenException();
@@ -176,6 +177,8 @@ export class EmployeeContractsService {
         action: 'HR_CONTRACT_CREATED', entity: 'employee_contract', entityId: contract.id,
         data: { contractNumber: contract.contractNumber, contractType: contract.contractType, version: 1 },
       }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.created', aggregateType: 'employee_contract', aggregateId: contract.id,
+        payload: { contractId: contract.id, employeeProfileId: contract.employeeProfileId, employmentPeriodId: contract.employmentPeriodId, version: 1 } });
       return this.safeContract(updated, actor);
     });
   }
@@ -202,6 +205,8 @@ export class EmployeeContractsService {
         },
       });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_CREATED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.version.created', aggregateType: 'employee_contract', aggregateId: contractId,
+        payload: { contractId, versionId: version.id, version: version.version } });
       return this.safeVersion(version as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
     });
   }
@@ -232,6 +237,8 @@ export class EmployeeContractsService {
         },
       });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_DRAFT_UPDATED', entity: 'employee_contract_version', entityId: versionId, data: { contractId, version: updated.version } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.version.draft_updated', aggregateType: 'employee_contract', aggregateId: contractId,
+        payload: { contractId, versionId, version: updated.version } });
       return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
     });
   }
@@ -244,6 +251,8 @@ export class EmployeeContractsService {
         data: { status: EmployeeContractVersionStatus.UNDER_REVIEW, submittedById: actor.userId, submittedAt: new Date() },
       });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_SUBMITTED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.version.submitted', aggregateType: 'employee_contract', aggregateId: contractId,
+        payload: { contractId, versionId: version.id, version: version.version } });
       return saved;
     });
     return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
@@ -276,6 +285,8 @@ export class EmployeeContractsService {
       });
       await tx.employeeContract.update({ where: { id: contractId }, data: { status: EmployeeContractStatus.ACTIVE } });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_APPROVED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version, supersededVersions: previous.map((item) => item.version) } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.version.approved', aggregateType: 'employee_contract', aggregateId: contractId,
+        payload: { contractId, versionId: version.id, version: version.version } });
       return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
     });
   }
@@ -292,6 +303,8 @@ export class EmployeeContractsService {
         data: { status: EmployeeContractStatus.TERMINATED, terminatedAt: new Date(), terminatedById: actor.userId, terminationReason: dto.reason },
       });
       await this.audit.record({ action: 'HR_CONTRACT_TERMINATED', entity: 'employee_contract', entityId: contractId, data: { contractNumber: contract.contractNumber, terminationReasonProvided: true } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.contract.terminated', aggregateType: 'employee_contract', aggregateId: contractId,
+        payload: { contractId, terminationReasonProvided: true } });
       return updated;
     });
   }

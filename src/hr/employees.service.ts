@@ -123,11 +123,30 @@ export class EmployeesService {
       if (startsOn < period.startsOn || (period.endsOn && (!endsOn || endsOn > period.endsOn))) throw new BadRequestException('Placement dates must be contained within the employment period');
       const created = await tx.employmentPlacement.create({ data: {
         employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, branchId: dto.branchId,
-        title: dto.title, startsOn, endsOn,
+        title: dto.title, startsOn, endsOn, isPrimary: dto.isPrimary ?? false,
       } });
       await this.audit.record({ action: 'HR_EMPLOYMENT_PLACEMENT_CREATED', entity: 'employment_placement', entityId: created.id, branchId: dto.branchId, data: { employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id } }, tx);
       await this.outbox.append(tx, { eventType: 'hr.employment.placement.created', aggregateType: 'employment_placement', aggregateId: created.id, branchId: dto.branchId, payload: { placementId: created.id, employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, branchId: dto.branchId } });
       return created;
+    });
+  }
+
+  async closePlacement(actor: StaffContext, placementId: string, endsOnValue: string) {
+    requirePermission(actor, 'hr.employment.manage');
+    const endsOn = dateOnly(endsOnValue);
+    return this.prisma.$transaction(async tx => {
+      const placement = await tx.employmentPlacement.findUnique({ where: { id: placementId } });
+      if (!placement) throw new NotFoundException('Employment placement not found');
+      assertBranch(actor, placement.branchId);
+      if (placement.endsOn) throw new ConflictException('Employment placement is already closed');
+      if (endsOn < placement.startsOn) throw new BadRequestException('Placement end date must not precede its start date');
+      const period = await tx.employmentPeriod.findUnique({ where: { id: placement.employmentPeriodId } });
+      if (!period) throw new NotFoundException('Employment period not found');
+      if (period.endsOn && endsOn > period.endsOn) throw new BadRequestException('Placement end date must be contained within the employment period');
+      const updated = await tx.employmentPlacement.update({ where: { id: placementId }, data: { endsOn } });
+      await this.audit.record({ action: 'HR_EMPLOYMENT_PLACEMENT_CLOSED', entity: 'employment_placement', entityId: placementId, branchId: placement.branchId, data: { employmentPeriodId: placement.employmentPeriodId, endsOn: endsOnValue } }, tx);
+      await this.outbox.append(tx, { eventType: 'hr.employment.placement.closed', aggregateType: 'employment_placement', aggregateId: placementId, branchId: placement.branchId, payload: { placementId, employmentPeriodId: placement.employmentPeriodId, branchId: placement.branchId } });
+      return updated;
     });
   }
 

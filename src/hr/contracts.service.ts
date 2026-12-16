@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { EmployeeContractStatus, EmployeeContractVersionStatus, Prisma } from '@prisma/client';
+import { EmployeeContractStatus, EmployeeContractVersionStatus, Prisma, type EmployeeContractVersion } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
@@ -98,7 +98,11 @@ export class EmployeeContractsService {
 
   private safeVersion(version: Record<string, unknown>, canReadCompensation: boolean): Record<string, unknown> {
     if (canReadCompensation) return version;
-    const { compensationType: _type, compensationAmount: _amount, compensationCurrency: _currency, compensationFrequency: _frequency, ...safe } = version;
+    const safe = { ...version };
+    delete safe.compensationType;
+    delete safe.compensationAmount;
+    delete safe.compensationCurrency;
+    delete safe.compensationFrequency;
     return safe;
   }
 
@@ -289,7 +293,7 @@ export class EmployeeContractsService {
 
   private async transition<T>(
     contractId: string, versionId: string, expected: EmployeeContractVersionStatus,
-    operation: (tx: Db, version: Prisma.EmployeeContractVersionGetPayload<{}>) => Promise<T>,
+    operation: (tx: Db, version: EmployeeContractVersion) => Promise<T>,
   ): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM employee_contracts WHERE id = ${contractId}::uuid FOR UPDATE`;

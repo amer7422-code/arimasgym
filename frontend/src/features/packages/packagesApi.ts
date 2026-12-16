@@ -55,7 +55,12 @@ export const packagesApi = {
   types: () => apiRequest<PackageType[]>('/plan-types'),
   createType: (body: { name: string; sortOrder?: number }) => apiRequest<PackageType>('/plan-types', { method: 'POST', body }),
   updateType: (id: string, body: { name?: string; sortOrder?: number; isActive?: boolean }) => apiRequest<PackageType>(`/plan-types/${q(id)}`, { method: 'PATCH', body }),
-  stats: (branchId: string) => apiRequest<{ branchId: string; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null }[] }>(`/plans/stats?branchId=${q(branchId)}`),
+  stats: (branchId: string, options: { period?: string; dataScope?: string; periodFrom?: string; periodTo?: string } = {}) => {
+    const params = new URLSearchParams({ branchId, period: options.period ?? 'all', dataScope: options.dataScope ?? 'currentBranch' });
+    if (options.periodFrom) params.set('periodFrom', options.periodFrom);
+    if (options.periodTo) params.set('periodTo', options.periodTo);
+    return apiRequest<{ branchId: string; branchIds: string[]; period: string; dataScope: string; totalPlans: number; activePlanCount: number; inactivePlanCount: number; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null }[] }>(`/plans/stats?${params.toString()}`);
+  },
   setBranchPrice: (id: string, branchId: string, price: string) =>
     apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'PUT', body: { price } }),
   // 204 No Content: the caller updates its own list.

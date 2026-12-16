@@ -22,6 +22,7 @@ describe('CounterCustomizationService', () => {
   beforeEach(() => {
     jest.clearAllMocks();
     prisma.$transaction.mockImplementation((callback: (tx: unknown) => Promise<unknown>) => callback(prisma));
+    dashboard.getAccess.mockResolvedValue({ enabled: false, source: 'DEFAULT' });
     service = new CounterCustomizationService(
       prisma as unknown as PrismaService,
       audit as unknown as AuditService,

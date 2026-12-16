@@ -95,12 +95,12 @@ export class UpdateEmployeeContractVersionDto {
   compensationFrequency?: string | null;
 
   @IsOptional()
-  @IsObject()
-  benefitsSnapshot?: Record<string, unknown> | null;
+  @Allow()
+  benefitsSnapshot?: unknown;
 
   @IsOptional()
-  @IsObject()
-  termsSnapshot?: Record<string, unknown> | null;
+  @Allow()
+  termsSnapshot?: unknown;
 }
 
 export class ContractListQueryDto {

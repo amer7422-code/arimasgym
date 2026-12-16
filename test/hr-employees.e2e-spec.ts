@@ -216,6 +216,30 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     expect(await prisma.employmentPlacement.count({ where: { employmentPeriodId: period.id } })).toBe(1);
   });
 
+  it('creates a closed historical period with its initial placement but blocks later additions', async () => {
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      fullName: 'HR-02D Closed Period Creation', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',
+    }).expect(201);
+    const initialPeriod = created.body.employmentPeriods[0];
+    const initialPlacement = initialPeriod.placements[0];
+    await api().patch(`/hr/placements/${initialPlacement.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+    await api().patch(`/hr/employment-periods/${initialPeriod.id}/close`).set(auth(ownerToken)).send({ endsOn: '2026-01-31' }).expect(200);
+
+    const historical = await api().post('/hr/employment-periods').set(auth(ownerToken)).send({
+      employeeProfileId: created.body.id, branchId: branchA, title: 'Historical Trainer',
+      startsOn: '2026-02-01', endsOn: '2026-02-28',
+    }).expect(201);
+    expect(historical.body.endsOn).toBe('2026-02-28T00:00:00.000Z');
+    expect(historical.body.placements).toHaveLength(1);
+    expect(historical.body.placements[0].endsOn).toBe('2026-02-28T00:00:00.000Z');
+
+    await expect(prisma.employmentPlacement.create({ data: {
+      employmentPeriodId: historical.body.id, employeeProfileId: created.body.id, branchId: branchB,
+      title: 'Unauthorized Historical Addition', startsOn: new Date('2026-02-05T00:00:00.000Z'),
+      endsOn: new Date('2026-02-10T00:00:00.000Z'), isPrimary: false,
+    } })).rejects.toThrow();
+  });
+
   it('maps a database-enforced overlap with a closed historical period to HTTP 409', async () => {
     const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
       fullName: 'HR-02D Historical Overlap', branchId: branchA, title: 'Trainer', startsOn: '2026-01-01',

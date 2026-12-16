@@ -210,14 +210,15 @@ export class EmployeeContractsService {
 
   async submit(actor: StaffContext, contractId: string, versionId: string) {
     this.require(actor, 'hr.contracts.submit');
-    return this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.DRAFT, async (tx, version) => {
-      const updated = await tx.employeeContractVersion.update({
+    const updated = await this.transition(actor, contractId, versionId, EmployeeContractVersionStatus.DRAFT, async (tx, version) => {
+      const saved = await tx.employeeContractVersion.update({
         where: { id: version.id },
         data: { status: EmployeeContractVersionStatus.UNDER_REVIEW, submittedById: actor.userId, submittedAt: new Date() },
       });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_SUBMITTED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version } }, tx);
-      return updated;
+      return saved;
     });
+    return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
   }
 
   async approve(actor: StaffContext, contractId: string, versionId: string) {
@@ -244,7 +245,7 @@ export class EmployeeContractsService {
       });
       await tx.employeeContract.update({ where: { id: contractId }, data: { status: EmployeeContractStatus.ACTIVE } });
       await this.audit.record({ action: 'HR_CONTRACT_VERSION_APPROVED', entity: 'employee_contract_version', entityId: version.id, data: { contractId, version: version.version, supersededVersions: previous.map((item) => item.version) } }, tx);
-      return updated;
+      return this.safeVersion(updated as unknown as Record<string, unknown>, actor.permissions.has('hr.compensation.read' as never));
     });
   }
 

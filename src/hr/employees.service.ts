@@ -148,7 +148,8 @@ export class EmployeesService {
     return this.prisma.$transaction(async tx => {
       const period = await tx.employmentPeriod.findUnique({ where: { id: periodId }, include: { placements: true } });
       if (!period) throw new NotFoundException('Employment period not found');
-      if (actor.branchScope.kind !== 'all' && period.placements.some(p => !actor.branchScope.branchIds.includes(p.branchId))) {
+      const allowedBranchIds = actor.branchScope.kind === 'all' ? null : new Set(actor.branchScope.branchIds);
+      if (allowedBranchIds && period.placements.some(p => !allowedBranchIds.has(p.branchId))) {
         throw new ForbiddenException('Closing an employment period requires access to every placement in that period');
       }
       if (period.placements.length === 0) throw new NotFoundException('Employment period not found');

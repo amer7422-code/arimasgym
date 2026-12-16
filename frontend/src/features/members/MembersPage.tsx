@@ -540,6 +540,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
               </div>
+              {formMode === 'create' && !canManageContacts && registrationRules?.requireGuardianForMinors && (
+                <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{isArabic ? 'إعدادات المؤسسة تتطلب بيانات ولي الأمر عند عدم معرفة العمر أو إذا كان العضو قاصراً. يلزم موظف يملك صلاحية إدارة بيانات الاتصال لإكمال التسجيل.' : 'Organization settings require guardian details when age is unknown or the member is a minor. A staff member with contact-management permission must complete this registration.'}</p>
+              )}
               {formMode === 'create' && canOverrideIdentity && (
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{isArabic ? 'سبب تجاوز شرط الهوية (إن لزم)' : 'Reason to override identity requirement (if needed)'}</span><textarea className="form-control" maxLength={500} onChange={(event) => setForm({ ...form, overrideReason: event.target.value })} value={form.overrideReason} /></label>
               )}

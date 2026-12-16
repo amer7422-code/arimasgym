@@ -28,7 +28,7 @@ describe('package counter statistics scope', () => {
     },
     plan: { findMany: jest.fn() },
     $queryRaw: jest.fn(),
-    subscription: { count: jest.fn() },
+    subscription: { count: jest.fn(), groupBy: jest.fn() },
   };
   const service = new SubscriptionsService(
     prisma as unknown as PrismaService,
@@ -59,5 +59,15 @@ describe('package counter statistics scope', () => {
     }));
     // Organization-wide capacity is hidden from a manager whose scope is only one branch.
     expect(prisma.subscription.count).not.toHaveBeenCalled();
+  });
+
+  it('calculates branch-owned package capacity only from the manager accessible branches', async () => {
+    prisma.plan.findMany.mockResolvedValue([{ ...plan, branchId: B1 }]);
+    prisma.subscription.groupBy.mockResolvedValue([{ planId: 'plan-1', _count: { _all: 7 } }]);
+    const result = await service.planStats(manager, B1, { dataScope: 'currentBranch' });
+    expect(result.items[0]).toMatchObject({ seatsLeft: 93, seatsLeftAvailable: true });
+    expect(prisma.subscription.groupBy).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ soldAtBranchId: { in: [B1] } }),
+    }));
   });
 });

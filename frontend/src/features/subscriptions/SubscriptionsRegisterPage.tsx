@@ -207,8 +207,13 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
         page="subscriptions"
         isArabic={isArabic}
         onOptionsChange={(options) => {
+          const previous = statsOptionsRef.current;
+          const changed = previous.period !== options.period
+            || previous.dataScope !== options.dataScope
+            || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
+            || (previous.periodTo ?? '') !== (options.periodTo ?? '');
           statsOptionsRef.current = options;
-          void load(page, appliedFilters);
+          if (changed) void load(page, appliedFilters);
         }}
         counters={[
           { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: stats ? formatNumber(stats.total, locale) : '—' },

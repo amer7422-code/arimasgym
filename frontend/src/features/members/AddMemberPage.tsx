@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, type PendingRequest } from '../../shared/pendingRequest';
+import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import {
   AlertCircle, BadgePercent, Box, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
   Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
@@ -9,7 +9,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
   amountFromPercent, withFirstAmount, emptyFollowUp, emptyHealth, healthAnswered, normalizeForm, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
-  stepOneProblems, toCents, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
+  stepOneProblems, toCents, hadPrivateDetails, withoutPrivateDetails, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
 import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
 import { MemberCodeCard } from './MemberCarePanels';
@@ -62,7 +62,7 @@ function newKey(): string {
   return `enroll-${crypto.randomUUID()}`;
 }
 
-type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null }>;
+type PendingSave = PendingRequest<unknown, { form: EnrollmentForm; draftId: string | null; retype: boolean }>;
 
 export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Props) {
   const auth = useAuth();
@@ -85,10 +85,9 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const [showProblems, setShowProblems] = useState(false);
   const [saved, setSaved] = useState<Saved | null>(null);
   const [openPanels, setOpenPanels] = useState<Record<string, boolean>>({});
-  // A save whose answer never arrived is kept in the browser with its Idempotency-Key and form, so after a page
-  // reload the same save can be sent again and the server returns the member it already created.
-  const pendingScope = `enroll.${branchId}`;
-  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => (branchId ? loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null : null));
+  // Pending registration is isolated by staff and branch; only a redacted restore form and request hash are stored.
+  const pendingScope = branchId ? staffScope(auth.user?.id, `enroll.${branchId}`) : null;
+  const [pendingSave, setPendingSave] = useState<PendingSave | null>(() => loadPending<unknown, PendingSave['restore']>(pendingScope) as PendingSave | null);
 
   const loadDrafts = useCallback(async () => {
     if (!branchId) return;
@@ -255,7 +254,9 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   async function save() {
     if (!form || !canSave) return;
     const body = enrollmentBody(form, branchId, draftId);
-    const key = pendingKeyFor(pendingScope, body, { restore: { form, draftId }, newKey });
+    const key = pendingKeyFor(pendingScope, body, {
+      restore: { form: withoutPrivateDetails(form), draftId, retype: hadPrivateDetails(form) }, newKey,
+    });
     setSaving(true);
     setMessage(null);
     try {
@@ -406,6 +407,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
       {pendingSave?.restore && !saving && (
         <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900" role="status">
           <p>{t.pendingSave}</p>
+          {pendingSave.restore.retype && <p className="mt-1">{t.pendingRetype}</p>}
           <div className="flex flex-wrap gap-2">
             <button className="rounded-xl bg-amber-700 px-3 py-2 text-xs font-bold text-white" onClick={() => { const r = pendingSave.restore!; setForm(normalizeForm(r.form, options.today)); setDraftId(r.draftId); setShowProblems(false); }} type="button">{t.restorePending}</button>
             <button className="rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-bold" onClick={() => { clearPending(pendingScope); setPendingSave(null); }} type="button">{t.discardPending}</button>
@@ -806,6 +808,7 @@ function text(ar: boolean) {
     saveMember: pick('حفظ إضافة العضو', 'Save member'),
     saveFailed: pick('تعذر حفظ العضو.', 'Could not save the member.'),
     pendingSave: pick('لم تصل نتيجة حفظ سابق لعضو، وربما تم. استرجع البيانات واضغط حفظ مرة أخرى: إن كان قد تم فستظهر بيانات العضو المحفوظ دون تكرار.', 'An earlier save got no answer and may have gone through. Restore it and save again: if it went through, you get the saved member without a second one.'),
+    pendingRetype: pick('أُخفيت بيانات الهوية والميلاد والاتصال والصحة من التخزين المحلي لحمايتها. أعد إدخالها قبل إعادة المحاولة.', 'Identity, birth date, contact and health details were omitted from local storage for privacy. Re-enter them before retrying.'),
     restorePending: pick('استرجاع البيانات', 'Restore it'),
     discardPending: pick('تحققت، تجاهلها', 'Checked, discard it'),
     savedTitle: pick('تمت إضافة العضو', 'Member added'),

@@ -58,7 +58,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     expect(first.employeeProfileId).toBe(employee.id);
     expect(second.employeeProfileId).toBe(employee.id);
     await expect(period(employee.id, '2026-01-31', '2026-02-10'))
-      .rejects.toMatchObject({ code: 'P2004' });
+      .rejects.toThrow('conflicting key value violates exclusion constraint');
     expect(await prisma.employmentPeriod.count({ where: { employeeProfileId: employee.id } })).toBe(2);
   });
 
@@ -94,14 +94,14 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     await expect(placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchB,
       startsOn: '2026-06-30', endsOn: '2026-12-31', title: 'Accountant', isPrimary: true,
-    })).rejects.toMatchObject({ code: 'P2004' });
+    })).rejects.toThrow('conflicting key value violates exclusion constraint');
 
     await prisma.employmentPlacement.update({
       where: { id: primary.id }, data: { endsOn: day('2026-06-30') },
     });
     await expect(prisma.employmentPlacement.update({
       where: { id: primary.id }, data: { endsOn: day('2026-07-01') },
-    })).rejects.toMatchObject({ code: 'P2004' });
+    })).rejects.toThrow('employment placement dates must be contained within its employment period');
   });
 
   it('serializes concurrent overlapping primary placements and permits a transfer after closing the previous placement', async () => {
@@ -110,11 +110,11 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     const results = await Promise.allSettled([
       placement({
         employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
-        startsOn: '2026-01-01', title: 'Trainer', isPrimary: true,
+        startsOn: '2026-01-01', endsOn: '2026-12-31', title: 'Trainer', isPrimary: true,
       }),
       placement({
         employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchB,
-        startsOn: '2026-02-01', title: 'Branch Manager', isPrimary: true,
+        startsOn: '2026-02-01', endsOn: '2026-12-31', title: 'Branch Manager', isPrimary: true,
       }),
     ]);
 
@@ -142,7 +142,7 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     await expect(placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
       startsOn: '2025-12-31', endsOn: '2026-01-31',
-    })).rejects.toMatchObject({ code: 'P2004' });
+    })).rejects.toThrow('employment period dates cannot exclude an existing placement');
 
     const existing = await placement({
       employeeProfileId: employee.id, employmentPeriodId: employment.id, branchId: branchA,
@@ -166,6 +166,6 @@ describe('HR-02B employment periods and placements (PostgreSQL)', () => {
     })).rejects.toMatchObject({ code: 'P2003' });
 
     await expect(prisma.employmentPeriod.delete({ where: { id: employment.id } }))
-      .rejects.toMatchObject({ code: 'P2004' });
+      .rejects.toThrow('employment periods are historical records and cannot be deleted');
   });
 });

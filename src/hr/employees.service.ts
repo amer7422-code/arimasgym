@@ -90,7 +90,7 @@ export class EmployeesService {
       const before = await this.findVisible(tx, actor, id);
       const updated = await tx.employeeProfile.update({ where: { id }, data: { fullName: dto.fullName } });
       await this.audit.record({ action: 'HR_EMPLOYEE_UPDATED', entity: 'employee_profile', entityId: id, data: { fullNameChanged: before.fullName !== updated.fullName } }, tx);
-      await this.outbox.append(tx, { eventType: 'hr.employee.updated', aggregateType: 'employee_profile', aggregateId: id, payload: { employeeProfileId: id, fullNameChanged: before.fullName !== updated.fullName } });
+      await this.outbox.append(tx, { eventType: 'hr.employee.updated', aggregateType: 'employee_profile', aggregateId: id, payload: { employeeProfileId: id, nameChanged: before.fullName !== updated.fullName } });
       return updated;
     });
   }

@@ -136,6 +136,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const total = sub ? paidTotal(sub.payments) : '0.00';
   const pendingDiffers = pendingRestored && pendingSave !== null && form !== null
     && !isSameRequest(pendingSave, enrollmentBody(form, branchId, draftId));
+  const pendingBlocked = pendingSave !== null && (!pendingRestored || pendingDiffers);
 
   // Server quote: price, discount, end date and the rules. Refreshed shortly after the inputs settle.
   const member = form?.member;
@@ -255,7 +256,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   }
 
   async function save() {
-    if (!form || !canSave || pendingDiffers) return;
+    if (!form || !canSave || pendingBlocked) return;
     const body = enrollmentBody(form, branchId, draftId);
     const key = pendingKeyFor(pendingScope, body, {
       restore: { form: withoutPrivateDetails(form), draftId, retype: hadPrivateDetails(form) }, newKey,
@@ -662,7 +663,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           {form.step === 1 ? (
             <button className="primary-button" onClick={next} type="button">{t.next}{isArabic ? <ChevronLeft className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}</button>
           ) : (
-            <button className="primary-button" disabled={!canSave} onClick={() => void save()} type="button">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{t.saveMember}</button>
+            <button className="primary-button" disabled={!canSave || pendingBlocked} onClick={() => void save()} type="button">{saving ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <UserPlus className="h-4 w-4" />}{t.saveMember}</button>
           )}
         </div>
       </footer>

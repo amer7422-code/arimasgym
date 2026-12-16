@@ -334,14 +334,17 @@ export class SubscriptionsService {
         if (row?.remaining_sessions === null) hasUnlimitedSessions = true;
         else remainingSessions += row?.remaining_sessions ?? 0n;
       }
-      const totalNonCancelled = await this.prisma.subscription.count({
+      // Organization-wide capacity spans branches outside a manager's scope. Do not disclose or
+      // infer that hidden occupancy; expose seatsLeft only when the caller can see every branch.
+      const canSeeCapacity = plan.branchId !== null || staff.branchScope.kind === 'all';
+      const totalNonCancelled = canSeeCapacity ? await this.prisma.subscription.count({
         where: { planId: plan.id, soldAtBranchId: { in: branchIds }, status: { not: 'CANCELLED' } },
-      });
+      }) : null;
       return {
         planId: plan.id, name: plan.name, typeName: plan.type?.name ?? null,
         sold: Number(sold), active: Number(active), activeMembers: Number(activeMembers),
         remainingSessions: hasUnlimitedSessions ? null : Number(remainingSessions),
-        seatsLeft: plan.maxSales === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
+        seatsLeft: plan.maxSales === null || totalNonCancelled === null ? null : Math.max(0, plan.maxSales - totalNonCancelled),
       };
     }));
     return {

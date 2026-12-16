@@ -339,8 +339,8 @@ export class SubscriptionsService {
       }
       // Organization-wide capacity spans branches outside a manager's scope. Do not disclose or
       // infer that hidden occupancy; expose seatsLeft only when the caller can see every branch.
-      const canSeeCapacity = plan.branchId !== null || staff.branchScope.kind === 'all';
-      const totalNonCancelled = canSeeCapacity ? await this.prisma.subscription.count({
+      const canSeeCapacity = plan.maxSales === null || plan.branchId !== null || staff.branchScope.kind === 'all';
+      const totalNonCancelled = plan.maxSales !== null && canSeeCapacity ? await this.prisma.subscription.count({
         where: { planId: plan.id, ...(plan.branchId === null ? {} : { soldAtBranchId: { in: branchIds } }), status: { not: 'CANCELLED' } },
       }) : null;
       return {

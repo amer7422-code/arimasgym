@@ -1,0 +1,132 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { randomUUID } from 'node:crypto';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, resetDatabase, staffWithToken } from './helpers';
+
+describe('HR-02C employee contracts (PostgreSQL)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let ownerToken: string;
+  let ownerId: string;
+  let readOnlyHrToken: string;
+  let employeeProfileId: string;
+  let employmentPeriodId: string;
+
+  const api = () => request(app.getHttpServer());
+  const auth = (token: string) => ({ Authorization: `Bearer ${token}` });
+  const contractInput = (suffix: string, compensation = true) => ({
+    contractNumber: `HR-${suffix}`,
+    contractType: 'EMPLOYMENT',
+    employeeProfileId,
+    employmentPeriodId,
+    initialVersion: {
+      startsOn: '2026-01-01',
+      employmentType: 'FULL_TIME',
+      ...(compensation ? {
+        compensationType: 'FIXED',
+        compensationAmount: '12500.00',
+        compensationCurrency: 'SDG',
+        compensationFrequency: 'MONTHLY',
+      } : {}),
+      benefitsSnapshot: { transport: true },
+      termsSnapshot: { probationDays: 90 },
+    },
+  });
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    const owner = await staffWithToken(app, prisma, '+249900009201', [{ role: 'OWNER' }]);
+    ownerToken = owner.token;
+    ownerId = owner.userId;
+    const readOnly = await staffWithToken(app, prisma, '+249900009202', [{ role: 'BRANCH_MANAGER' }]);
+    readOnlyHrToken = readOnly.token;
+    await prisma.rolePermissionSetting.create({
+      data: { role: 'BRANCH_MANAGER', branchId: null, permission: 'hr.contracts.read', granted: true, updatedById: ownerId },
+    });
+    const profile = await prisma.employeeProfile.create({ data: { fullName: 'HR-02C Contract Employee' } });
+    employeeProfileId = profile.id;
+    const period = await prisma.employmentPeriod.create({
+      data: { employeeProfileId, startsOn: new Date('2026-01-01T00:00:00.000Z') },
+    });
+    employmentPeriodId = period.id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('creates a contract with an immutable version and never posts payroll or ledger activity', async () => {
+    const journalEntriesBefore = await prisma.journalEntry.count();
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
+    expect(created.body.status).toBe('DRAFT');
+    expect(created.body.currentVersion).toBe(1);
+    expect(created.body.versions).toHaveLength(1);
+    expect(created.body.versions[0]).toMatchObject({
+      version: 1, status: 'DRAFT', compensationAmount: '12500',
+      compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
+    });
+    expect(await prisma.journalEntry.count()).toBe(journalEntriesBefore);
+    expect(await prisma.employeeContract.count()).toBe(1);
+    expect(await prisma.employeeContractVersion.count()).toBe(1);
+  });
+
+  it('requires organization-level HR permission and redacts compensation without its dedicated read permission', async () => {
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
+    await api().get('/hr/contracts').set(auth(readOnlyHrToken)).expect(200);
+    const detail = await api().get(`/hr/contracts/${created.body.id}`).set(auth(readOnlyHrToken)).expect(200);
+    expect(detail.body.versions[0]).not.toHaveProperty('compensationAmount');
+    expect(detail.body.versions[0]).not.toHaveProperty('compensationCurrency');
+    await api().post('/hr/contracts').set(auth(readOnlyHrToken)).send(contractInput(randomUUID().slice(0, 8))).expect(403);
+    await api().get(`/hr/contracts/${created.body.id}`).set({ Authorization: 'Bearer invalid' }).expect(401);
+  });
+
+  it('submits and approves versions, supersedes the previous approval, and prevents mutation or deletion', async () => {
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8))).expect(201);
+    const first = created.body.versions[0];
+    await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/submit`).set(auth(ownerToken)).expect(201);
+    const approved = await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(ownerToken)).expect(201);
+    expect(approved.body.status).toBe('APPROVED');
+    expect((await prisma.employeeContract.findUniqueOrThrow({ where: { id: created.body.id } })).status).toBe('ACTIVE');
+
+    await expect(prisma.employeeContractVersion.update({
+      where: { id: first.id }, data: { termsSnapshot: { tampered: true } },
+    })).rejects.toThrow('approved contract version snapshots are immutable');
+    await expect(prisma.employeeContractVersion.delete({ where: { id: first.id } }))
+      .rejects.toThrow('contract versions are historical records and cannot be deleted');
+
+    const next = await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      startsOn: '2026-02-01', employmentType: 'FULL_TIME',
+      compensationType: 'FIXED', compensationAmount: '14000.00',
+      compensationCurrency: 'SDG', compensationFrequency: 'MONTHLY',
+      termsSnapshot: { probationDays: 60 },
+    }).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/submit`).set(auth(ownerToken)).expect(201);
+    await api().post(`/hr/contracts/${created.body.id}/versions/${next.body.id}/approve`).set(auth(ownerToken)).expect(201);
+    expect((await prisma.employeeContractVersion.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('SUPERSEDED');
+  });
+
+  it('rejects contract versions outside the employment period and prevents shortening the period past them', async () => {
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
+    await expect(prisma.employmentPeriod.update({
+      where: { id: employmentPeriodId }, data: { endsOn: new Date('2025-12-31T00:00:00.000Z') },
+    })).rejects.toThrow('employment period dates cannot exclude an existing contract version');
+    await api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({
+      startsOn: '2025-12-31', employmentType: 'FULL_TIME',
+    }).expect(400);
+  });
+
+  it('serializes concurrent version allocation and keeps audit metadata free of compensation values', async () => {
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
+    const [first, second] = await Promise.all([
+      api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({ startsOn: '2026-02-01', employmentType: 'FULL_TIME' }),
+      api().post(`/hr/contracts/${created.body.id}/versions`).set(auth(ownerToken)).send({ startsOn: '2026-03-01', employmentType: 'PART_TIME' }),
+    ]);
+    expect([first.status, second.status]).toEqual([201, 201]);
+    const versions = await prisma.employeeContractVersion.findMany({ where: { contractId: created.body.id }, orderBy: { version: 'asc' } });
+    expect(versions.map((version) => version.version)).toEqual([1, 2, 3]);
+    const events = await prisma.auditLog.findMany({ where: { entity: { in: ['employee_contract', 'employee_contract_version'] } } });
+    expect(JSON.stringify(events)).not.toContain('12500');
+  });
+});

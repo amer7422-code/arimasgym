@@ -82,6 +82,7 @@ export class CounterCustomizationService {
       throw new BadRequestException('Invalid counter settings');
     }
     const seen = new Set<string>();
+    const seenOrders = new Set<number>();
     const cards = value.cards.map((raw) => {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new BadRequestException('Invalid counter card');
       const card = raw as Record<string, unknown>;
@@ -94,7 +95,8 @@ export class CounterCustomizationService {
       const shape = typeof card.shape === 'string' ? card.shape : 'rounded-2xl';
       if (!COLORS.includes(color) || !SIZES.includes(size) || !SHAPES.includes(shape)) throw new BadRequestException('Invalid counter appearance');
       const sortOrder = Number(card.sortOrder);
-      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= KEYS[page].length) throw new BadRequestException('Invalid counter order');
+      if (!Number.isInteger(sortOrder) || sortOrder < 0 || sortOrder >= KEYS[page].length || seenOrders.has(sortOrder)) throw new BadRequestException('Invalid or duplicate counter order');
+      seenOrders.add(sortOrder);
       const label = card.label;
       if (label !== undefined && (typeof label !== 'string' || label.trim().length > 40)) throw new BadRequestException('Counter label must be 40 characters or fewer');
       return {

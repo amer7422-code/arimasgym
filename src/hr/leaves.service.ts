@@ -374,7 +374,8 @@ export class LeavesService {
     });
     const remaining = allowance - (taken._sum.days ?? 0);
     if (days > remaining) {
-      throw new BadRequestException({ message: `Not enough ${type.name} leave left: ${Math.max(0, remaining)} of ${allowance} days`, reason: 'BALANCE', remaining: Math.max(0, remaining) });
+      // The error envelope keeps only the message, so the numbers are in it.
+      throw new BadRequestException(`Not enough ${type.name} leave left: ${Math.max(0, remaining)} of ${allowance} days`);
     }
   }
 
@@ -387,10 +388,7 @@ export class LeavesService {
       select: { id: true, startsOn: true, endsOn: true, status: true },
     });
     if (clash) {
-      throw new ConflictException({
-        message: 'These days overlap another leave request of the same employee',
-        clash: { id: clash.id, startsOn: fromDbDate(clash.startsOn), endsOn: fromDbDate(clash.endsOn), status: clash.status },
-      });
+      throw new ConflictException(`These days overlap another ${clash.status === 'APPROVED' ? 'approved' : 'waiting'} leave of the same employee, ${fromDbDate(clash.startsOn)} to ${fromDbDate(clash.endsOn)}`);
     }
   }
 

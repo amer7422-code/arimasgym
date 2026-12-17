@@ -126,7 +126,7 @@ describe('staff leave (e2e)', () => {
     await as(tok.manager).put('/hr/leaves/allowances', { employeeProfileId: ids.coach, leaveTypeId: ids.annual, year, days: 4 }).expect(403);
     await as(tok.owner).put('/hr/leaves/allowances', { employeeProfileId: ids.coach, leaveTypeId: ids.annual, year, days: 4 }).expect(200);
     const refused = await as(tok.coach).post('/hr/leaves', { branchId: ids.b1, leaveTypeId: ids.annual, startsOn: day(12), endsOn: day(13), reason: 'Two more' }).expect(400);
-    expect(refused.body.reason).toBe('BALANCE');
+    expect(refused.body.message).toBe('Not enough Annual leave left: 1 of 4 days');
     ids.oneMore = (await as(tok.coach).post('/hr/leaves', { branchId: ids.b1, leaveTypeId: ids.annual, startsOn: day(12), endsOn: day(12), reason: 'One more' }).expect(201)).body.id;
     mine = (await as(tok.coach).get(`/hr/leaves/me?year=${year}`).expect(200)).body;
     expect(annual()).toMatchObject({ allowance: 4, custom: true, used: 3, pending: 1, remaining: 0 });

@@ -3,6 +3,7 @@ import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
 import { BrandingController } from '../branding/branding.controller';
+import { NotificationsController } from '../notifications/notifications.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -38,7 +39,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController, NotificationsController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -176,6 +177,9 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'DashboardCustomizationController.getAccess': { kind: 'staff' },
   'BrandingController.get': { kind: 'staff' },
   'BrandingController.update': { kind: 'permission', permissions: ['branding.manage'] },
+  'NotificationsController.list': { kind: 'staff' },
+  'NotificationsController.markRead': { kind: 'staff' },
+  'NotificationsController.markAllRead': { kind: 'staff' },
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.setSetting': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.deleteSetting': { kind: 'permission', permissions: ['staff.manage'] },

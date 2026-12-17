@@ -27,10 +27,24 @@ function brandingStore(initial = {}) {
   return { identity: null, accentMode: null, updatedAt: null, puts: [], saves: 0, delayGetMs: 0, ...initial };
 }
 
-async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
+// The notification centre's server state: the current alerts and what was marked read.
+function notificationStore(items = []) {
+  return { items, reads: [], gets: 0 };
+}
+
+async function mockApi(page, givenUser, { branding = brandingStore(), notifications = notificationStore() } = {}) {
   const user = withSettingsDefaults(givenUser);
   const permitted = (permission) => (user.permissions ?? []).includes(permission)
     || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
+  await page.route(/^https?:\/\/[^/]+\/notifications(\/[a-z-]+)?$/, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path === '/notifications/read') notifications.reads.push(...request.postDataJSON().keys);
+    if (request.method() === 'POST' && path === '/notifications/read-all') notifications.reads.push(...notifications.items.map((item) => item.key));
+    if (request.method() === 'GET') notifications.gets += 1;
+    const items = notifications.items.map((item) => ({ ...item, read: notifications.reads.includes(item.key) }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length, truncated: false }) });
+  });
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();
     if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => globalThis.setTimeout(resolve, branding.delayGetMs));
@@ -3489,4 +3503,63 @@ test('users sidebar menu separates the user list from creating a new user', asyn
   await expect(page.getByRole('heading', { name: 'مستخدم جديد', level: 1 })).toBeVisible();
   await expect(page.getByLabel('الاسم')).toBeVisible();
   await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
+});
+
+test('the notification centre lists alert cards by category, opens their screens and marks them read', async ({ page }) => {
+  const branch = '00000000-0000-4000-8000-000000000001';
+  const notifications = notificationStore([
+    { key: 'cash.session_left_open:00000000-0000-4000-8000-0000000000c1', kind: 'cash.session_left_open', category: 'team', branchId: branch, branchName: 'الخرطوم', at: new Date(Date.now() - 20 * 3_600_000).toISOString(), staffName: 'أحمد' },
+    { key: 'leads.follow_up_due:' + branch + ':2026-12-17', kind: 'leads.follow_up_due', category: 'messages', branchId: branch, branchName: 'الخرطوم', at: new Date(Date.now() - 2 * 3_600_000).toISOString(), count: 3 },
+    { key: 'subscriptions.expiring:00000000-0000-4000-8000-0000000000a1:2099-01-01', kind: 'subscriptions.expiring', category: 'subscriptions', branchId: branch, branchName: 'الخرطوم', at: '2098-12-31T22:00:00.000Z', memberId: 'member-1', memberName: 'أمنية كمال', planName: 'شهري' },
+  ]);
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'],
+    permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'],
+    branchPermissions: [{ branchId: null, permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'] }],
+  }, { notifications });
+  await page.route('**/subscriptions/expiring**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20, withinDays: 7, expiredDays: 0, truncated: false }) }));
+  await login(page);
+
+  const bell = page.getByRole('button', { name: 'الإشعارات: 3 غير مقروء' });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'مركز الإشعارات' });
+  await expect(panel.locator('.notification-card')).toHaveCount(3);
+  await expect(panel.getByText('أمنية كمال: الاشتراك على وشك الانتهاء')).toBeVisible();
+  await expect(panel.getByText('متابعات متأخرة')).toBeVisible();
+  await expect(panel.getByText('منذ ساعتين')).toBeVisible();
+
+  // Categories filter the cards and show their counts.
+  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await expect(panel.locator('.notification-card')).toHaveCount(1);
+  await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
+  await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
+  await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
+
+  // A card's button opens its screen and marks it read.
+  await panel.getByRole('button', { name: /^الكل/ }).click();
+  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
+  await expect(page).toHaveURL(/#\/club\/expiring$/);
+  await expect(panel).toHaveCount(0);
+  expect(notifications.reads).toEqual([
+    'cash.session_left_open:00000000-0000-4000-8000-0000000000c1',
+    'subscriptions.expiring:00000000-0000-4000-8000-0000000000a1:2099-01-01',
+  ]);
+
+  await page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' }).click();
+  await page.getByRole('button', { name: 'تعليم الكل كمقروء' }).click();
+  await expect(page.getByRole('button', { name: 'الإشعارات', exact: true })).toBeVisible();
+});
+
+test('staff without any alert permission have no bell', async ({ page }) => {
+  await mockApi(page, {
+    id: 'trainer-1', fullName: 'مدرب', phone: '+249900000003', roles: ['TRAINER'],
+    permissions: ['member.read'], branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  await expect(page.getByRole('button', { name: 'تغيير اللغة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^الإشعارات/ })).toHaveCount(0);
 });

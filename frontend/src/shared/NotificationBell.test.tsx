@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const mocks = vi.hoisted(() => ({ apiRequest: vi.fn() }));
+
+vi.mock('../api/client', () => ({
+  ApiError: class ApiError extends Error {
+    constructor(message: string, readonly status: number) { super(message); }
+  },
+  apiRequest: mocks.apiRequest,
+}));
+
+import NotificationBell, { NOTIFICATION_PREVIEW_COUNT, notificationActions, notificationCopy, relativeTime, type NotificationItem } from './NotificationBell';
+
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const NOW = new Date(2026, 11, 17, 15, 0, 0);
+const BRANCH = '00000000-0000-4000-8000-000000000001';
+const SUB = '00000000-0000-4000-8000-00000000000a';
+const expiring = (over: Partial<NotificationItem> = {}): NotificationItem => ({
+  key: `subscriptions.expiring:${SUB}:2026-12-20`, kind: 'subscriptions.expiring', category: 'subscriptions', branchId: BRANCH,
+  branchName: 'الخرطوم', at: '2026-12-19T22:00:00.000Z', memberId: 'member-1', memberName: 'أمنية كمال', planName: 'شهري', read: false, ...over,
+});
+const leads: NotificationItem = {
+  key: `leads.follow_up_due:${BRANCH}:2026-12-17`, kind: 'leads.follow_up_due', category: 'messages', branchId: BRANCH, branchName: 'الخرطوم',
+  at: new Date(NOW.getTime() - 2 * 3_600_000).toISOString(), count: 3, read: true,
+};
+const cash: NotificationItem = {
+  key: `cash.session_left_open:${SUB}`, kind: 'cash.session_left_open', category: 'team', branchId: BRANCH, branchName: 'الخرطوم',
+  at: new Date(NOW.getTime() - 20 * 3_600_000).toISOString(), staffName: 'أحمد', read: false,
+};
+
+let root: Root | undefined;
+let container: HTMLDivElement | undefined;
+let state: { items: NotificationItem[]; unreadCount: number; truncated: boolean };
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  state = { items: [cash, leads, expiring()], unreadCount: 2, truncated: false };
+  mocks.apiRequest.mockReset();
+  mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string; body?: { keys?: string[] } }) => {
+    if (path === '/notifications' && !init) return state;
+    if (path === '/notifications/read' && init?.method === 'POST') {
+      const items = state.items.map((i) => (init.body?.keys?.includes(i.key) ? { ...i, read: true } : i));
+      state = { ...state, items, unreadCount: items.filter((i) => !i.read).length };
+      return state;
+    }
+    if (path === '/notifications/read-all' && init?.method === 'POST') {
+      state = { ...state, items: state.items.map((i) => ({ ...i, read: true })), unreadCount: 0 };
+      return state;
+    }
+    throw new Error(`unexpected ${path}`);
+  });
+});
+
+afterEach(() => {
+  if (root) act(() => root?.unmount());
+  container?.remove();
+  root = undefined;
+  container = undefined;
+  vi.useRealTimers();
+});
+
+async function mount(onOpen = vi.fn()) {
+  container = document.createElement('div');
+  document.body.append(container);
+  root = createRoot(container);
+  await act(async () => root?.render(<NotificationBell isArabic onOpen={onOpen} />));
+  return { view: container, onOpen };
+}
+
+const bellOf = (view: HTMLElement) => view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement;
+const buttonWith = (view: HTMLElement, text: string) => Array.from(view.querySelectorAll('button')).find((b) => b.textContent?.includes(text)) as HTMLButtonElement;
+
+describe('notification centre', () => {
+  it('words each card in Arabic and English, with its time', () => {
+    expect(notificationCopy(expiring(), true, NOW)).toEqual({
+      title: 'أمنية كمال: الاشتراك على وشك الانتهاء',
+      body: 'ينتهي اشتراك «شهري» في 2026-12-20 ولم يُجدَّد بعد. يرجى التواصل لتجديد الاشتراك.',
+      time: 'ينتهي خلال 3 أيام',
+    });
+    expect(notificationCopy(cash, true, NOW).time).toBe('فُتح منذ 20 ساعة');
+    expect(notificationCopy(expiring({ kind: 'subscriptions.ended', key: `subscriptions.ended:${SUB}:2026-12-16` }), false, NOW).time).toBe('Ended yesterday');
+    expect(notificationCopy(leads, true, NOW)).toMatchObject({ title: 'متابعات متأخرة', body: 'يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.' });
+    expect(notificationCopy(cash, false, NOW)).toEqual({ title: 'Cash drawer left open', body: 'The الخرطوم drawer opened by أحمد on an earlier day is still open.', time: 'Opened 20 hours ago' });
+    expect(relativeTime(new Date(NOW.getTime() - 15 * 60_000).toISOString(), NOW, false)).toBe('15 minutes ago');
+  });
+
+  it('gives each card buttons that open the screen where the work is done', () => {
+    expect(notificationActions(expiring(), true).map((a) => [a.label, a.route])).toEqual([['عرض ملف العميل', '#/members/member-1'], ['قائمة التجديد', '#/club/expiring']]);
+    expect(notificationActions(leads, true).map((a) => a.route)).toEqual(['#/leads']);
+    expect(notificationActions(cash, true).map((a) => a.route)).toEqual(['#/finance/cash']);
+  });
+
+  it('shows the unread count, filters by category with counts, and marks one card read', async () => {
+    const { view } = await mount();
+    expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات: 2 غير مقروء');
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(3);
+    expect(buttonWith(panel, 'الكل').textContent).toContain('3');
+    await act(async () => buttonWith(panel, 'الاشتراكات والتجديد').click());
+    expect(Array.from(panel.querySelectorAll('.notification-card')).map((c) => c.getAttribute('data-kind'))).toEqual(['subscriptions.expiring']);
+
+    await act(async () => (panel.querySelector('button[aria-label^="تعليم كمقروء"]') as HTMLButtonElement).click());
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', { method: 'POST', body: { keys: [expiring().key] } });
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-read')).toBe('true');
+    expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات: 1 غير مقروء');
+  });
+
+  it('opens a screen from a card, marking it read and closing the panel', async () => {
+    const { view, onOpen } = await mount();
+    await act(async () => bellOf(view).click());
+    await act(async () => buttonWith(view, 'عرض ملف العميل').click());
+    expect(onOpen).toHaveBeenCalledWith('#/members/member-1');
+    expect(view.querySelector('[role="dialog"]')).toBeNull();
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', { method: 'POST', body: { keys: [expiring().key] } });
+  });
+
+  it('marks everything read, and shows all cards when asked', async () => {
+    const many = Array.from({ length: NOTIFICATION_PREVIEW_COUNT + 3 }, (_, i) =>
+      expiring({ key: `subscriptions.expiring:00000000-0000-4000-8000-${String(i).padStart(12, '0')}:2026-12-20` }));
+    state = { items: many, unreadCount: many.length, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    expect(view.querySelectorAll('.notification-card')).toHaveLength(NOTIFICATION_PREVIEW_COUNT);
+    await act(async () => buttonWith(view, 'عرض جميع الإشعارات').click());
+    expect(view.querySelectorAll('.notification-card')).toHaveLength(NOTIFICATION_PREVIEW_COUNT + 3);
+    await act(async () => (view.querySelector('button[aria-label="تعليم الكل كمقروء"]') as HTMLButtonElement).click());
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read-all', { method: 'POST', body: undefined });
+    expect(view.querySelector('.notification-badge')).toBeNull();
+  });
+
+  it('says when there is nothing, and offers a retry when loading fails', async () => {
+    state = { items: [], unreadCount: 0, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    expect(view.textContent).toContain('لا توجد إشعارات هنا الآن.');
+    await act(async () => bellOf(view).click());
+    mocks.apiRequest.mockRejectedValue(new Error('offline'));
+    await act(async () => bellOf(view).click());
+    expect(view.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل الإشعارات.');
+  });
+});

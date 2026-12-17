@@ -730,3 +730,57 @@ select:focus-visible {
   .permission-notice { animation: permission-notice-in 180ms ease-out; }
 }
 @keyframes permission-notice-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Notification centre: the unread count on the bell. */
+.notification-badge {
+  position: absolute;
+  inset-block-start: -0.25rem;
+  inset-inline-end: -0.25rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 0.85rem;
+  text-align: center;
+}
+
+/* Notification centre panel (owner's example screens, 2026-12-17): a calm teal, cards per alert, coloured by category. */
+.notification-panel { --notif: #2f7d7b; --notif-soft: #e6f1f0; background: #eef5f4; border-color: #d3e5e3; }
+[data-accent-mode="club"] .notification-panel { --notif: var(--club-primary); }
+.notification-head { background: #eef5f4; }
+.notification-head > span:first-child { color: var(--notif); }
+.notification-unread-count { color: var(--notif); }
+.notification-square-button {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.9rem;
+  border: 1px solid #cfe0de; background: #fff; color: #475569; transition: background 150ms;
+}
+.notification-square-button:hover:not(:disabled) { background: #f1f5f9; }
+.notification-square-button:disabled { opacity: 0.45; }
+.notification-head .notification-square-button { color: var(--notif); width: 3.25rem; }
+.notification-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.5rem; padding: 0.35rem 0.85rem;
+  border-radius: 999px; border: 1px solid #d3e5e3; background: #fff; color: #1e293b; font-size: 0.85rem; font-weight: 700;
+}
+.notification-chip-count { min-width: 1.6rem; padding: 0.05rem 0.4rem; border-radius: 999px; text-align: center; color: #475569; }
+.notification-chip[data-active="true"] { background: var(--notif); border-color: var(--notif); color: #fff; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.45); }
+.notification-chip[data-active="true"] .notification-chip-count { background: rgba(255, 255, 255, 0.2); color: #fff; }
+.notification-card { background: #fff; border-color: #d9e7e5; }
+.notification-card[data-read="true"] { background: #f8fafc; }
+.notification-icon { background: var(--notif-soft); color: var(--notif); border: 1px solid #d3e5e3; }
+.notification-card[data-category="subscriptions"] .notification-icon { background: #fdf1d8; color: #b7791f; border-color: #f6dfb0; }
+.notification-card[data-kind="subscriptions.ended"] .notification-icon { background: #fde8e4; color: #c2410c; border-color: #f8cfc6; }
+.notification-card[data-category="team"] { background: #f7efe7; border-color: #ead8c6; }
+.notification-card[data-category="team"] .notification-icon { background: #e8f3ea; color: #2f855a; border-color: #cde5d3; }
+.notification-dot { width: 0.7rem; height: 0.7rem; border-radius: 999px; background: var(--notif); box-shadow: 0 0 0 4px var(--notif-soft); }
+.notification-action {
+  display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-height: 2.75rem; padding: 0.4rem 0.6rem;
+  border-radius: 0.9rem; border: 1px solid #c9dbe0; background: #fff; color: #1e5a78; font-size: 0.85rem; font-weight: 700;
+}
+.notification-action:hover { background: #f1f7f9; }
+.notification-footer { color: var(--notif); }
+.notification-footer-arrow { background: var(--notif); color: #fff; }

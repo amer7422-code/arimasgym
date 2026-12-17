@@ -5,6 +5,10 @@ import { AppModule } from '../src/app.module';
 import { configureApp } from '../src/app.setup';
 import { parseEnv } from '../src/config/env';
 import { PrismaService } from '../src/prisma/prisma.service';
+import { WhatsappAccountsService } from '../src/whatsapp/accounts.service';
+import { WhatsappConsentService } from '../src/whatsapp/consent.service';
+import { WhatsappLease } from '../src/whatsapp/lease';
+import * as memberCode from '../src/whatsapp/member-code';
 import { WhatsappMessagesService } from '../src/whatsapp/messages.service';
 import type { LinkMethod, LinkSnapshot, ProviderHandlers, WhatsappChannelProvider } from '../src/whatsapp/providers/provider';
 import { WebQrProvider } from '../src/whatsapp/providers/web-qr.provider';
@@ -206,6 +210,9 @@ describe('whatsapp send queue (e2e)', () => {
     });
     expect(await queue.runOnce(at(50))).toBe(0);
     expect(await message(interrupted.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', claimedBy: null });
+    // WA-009: release never sends an interrupted message again, even when staff pick it.
+    expect((await owner.post('/whatsapp/messages/release', { ids: [interrupted.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    expect(await message(interrupted.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', attempts: 0 });
 
     // Quiet hours hold the retry; outside them it goes.
     const hour = localHour(at(120), 'Africa/Khartoum');
@@ -216,5 +223,181 @@ describe('whatsapp send queue (e2e)', () => {
     expect(await queue.runOnce(at(120))).toBe(1);
     expect(await message(third)).toMatchObject({ status: 'SENT', attempts: 2, reason: null });
     expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000002', text: 'third' });
+  });
+
+  it('sends only while this server holds the number, and ignores status from a server that lost it (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    expect(account.status).toBe('CONNECTED');
+    await grant('+249912000009');
+    const queued = await owner.post('/whatsapp/messages', { to: '+249912000009', kind: 'SERVICE', text: 'fenced' }).expect(201);
+    expect(queued.body.status).toBe('QUEUED');
+
+    // Another server instance took the number; this one still has its old connection open.
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: 'other-instance', leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null },
+    });
+    const sentBefore = fake.sent.length;
+    expect(await queue.runOnce(at(300))).toBe(0);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'QUEUED', claimedBy: null });
+    expect(fake.sent).toHaveLength(sentBefore);
+    await owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000009', text: 'x' }).expect(409);
+    // A late status from the old connection changes nothing.
+    await fake.handlers?.onStatus({ accountId, status: 'DISCONNECTED', reason: 'LATE_CALLBACK' });
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).status).toBe('CONNECTED');
+
+    // Back with this instance, it sends.
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: app.get(WhatsappLease).instanceId, leaseExpiresAt: new Date(Date.now() + 90_000) },
+    });
+    await fake.start(accountId, { method: 'QR' });
+    expect(await queue.runOnce(at(310))).toBe(1);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'SENT' });
+    expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId, to: '+249912000009', text: 'fenced' });
+  });
+
+  it('reads the lease again right before a send and ignores status once the lease has run out (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    const instanceId = app.get(WhatsappLease).instanceId;
+    const setLease = (leaseOwner: string, ms: number) =>
+      prisma.whatsappAccount.update({ where: { id: accountId }, data: { leaseOwner, leaseExpiresAt: new Date(Date.now() + ms), nextSendAt: null } });
+    await setLease(instanceId, 90_000);
+    await grant('+249912000010');
+
+    // Test message: the number moves to another server after the account was loaded, while the consent is checked.
+    const consent = app.get(WhatsappConsentService);
+    const original = consent.hasConsent.bind(consent);
+    const consentSpy = jest.spyOn(consent, 'hasConsent').mockImplementation(async (...args) => {
+      await setLease('other-instance', 90_000);
+      return original(...args);
+    });
+    const sentBefore = fake.sent.length;
+    const testsBefore = await prisma.whatsappMessage.count({ where: { source: 'TEST', status: 'SENT' } });
+    try {
+      await owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000010', text: 'race' }).expect(409);
+    } finally {
+      consentSpy.mockRestore();
+    }
+    expect(fake.sent).toHaveLength(sentBefore);
+    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST', status: 'SENT' } })).toBe(testsBefore);
+    expect(await prisma.whatsappMessage.findFirstOrThrow({ where: { source: 'TEST', body: 'race' } })).toMatchObject({
+      status: 'FAILED',
+      reason: 'TEST_NOT_SENT',
+      claimedBy: null,
+    });
+
+    // Status callback: this server still names itself the holder, but its lease has run out and no one took it.
+    await setLease(instanceId, -1_000);
+    await fake.handlers?.onStatus({ accountId, status: 'DISCONNECTED', reason: 'EXPIRED_LEASE' });
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).status).toBe('CONNECTED');
+
+    // Membership image: the lease runs out while the image is being made, so nothing is sent.
+    await setLease(instanceId, 90_000);
+    const queued = await prisma.whatsappMessage.create({
+      data: { accountId, toPhone: '+249912000010', consentKind: 'SERVICE', source: 'AUTOMATION', body: 'welcome', memberCode: '1001' },
+    });
+    const makeImage = memberCode.memberCodePng;
+    const imageSpy = jest.spyOn(memberCode, 'memberCodePng').mockImplementation(async (code: string) => {
+      await setLease(instanceId, -1_000);
+      return makeImage(code);
+    });
+    const imagesBefore = fake.images.length;
+    try {
+      expect(await queue.runOnce(at(400))).toBe(0);
+    } finally {
+      imageSpy.mockRestore();
+    }
+    expect(fake.images).toHaveLength(imagesBefore);
+    expect(await message(queued.id)).toMatchObject({ status: 'QUEUED', claimedBy: null, attempts: 0 });
+
+    // With the lease renewed, the same message goes out.
+    await setLease(instanceId, 90_000);
+    expect(await queue.runOnce(at(420))).toBe(1);
+    expect(await message(queued.id)).toMatchObject({ status: 'SENT' });
+    expect(fake.images[fake.images.length - 1]).toMatchObject({ accountId, to: '+249912000010', caption: 'welcome' });
+  });
+
+  it('reserves a test message under the daily limit and send gap, and never resends one whose record failed (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    const accountId = account.id;
+    const instanceId = app.get(WhatsappLease).instanceId;
+    await prisma.whatsappAccount.update({
+      where: { id: accountId },
+      data: { leaseOwner: instanceId, leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null, dailyLimit: 30 },
+    });
+    await grant('+249912000011');
+    const testMessage = (text: string) => owner.post(`/whatsapp/accounts/${accountId}/test-message`, { to: '+249912000011', text });
+
+    // Five at once: the first reserves the number's send gap, so exactly one goes out.
+    const results = await Promise.all(['a', 'b', 'c', 'd', 'e'].map((text) => testMessage(`burst-${text}`)));
+    const accepted = results.filter((result) => result.status === 200);
+    expect(accepted).toHaveLength(1);
+    const refused = results.filter((result) => result.status !== 200);
+    expect(refused.map((result) => [result.status, result.body.error])).toEqual(Array(4).fill([409, 'SEND_GAP']));
+    expect(await prisma.whatsappMessage.count({ where: { source: 'TEST', body: { startsWith: 'burst-' } } })).toBe(1);
+    expect((await prisma.whatsappAccount.findUniqueOrThrow({ where: { id: accountId } })).nextSendAt?.getTime()).toBeGreaterThan(Date.now());
+    // The gap holds for the next one too.
+    expect((await testMessage('x').expect(409)).body.error).toBe('SEND_GAP');
+
+    // The daily limit counts every test message reserved today: at the limit, the next one is refused.
+    await prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: null, dailyLimit: accepted[0]?.body.sentToday as number } });
+    expect((await testMessage('over').expect(422)).body.error).toBe('DAILY_LIMIT_REACHED');
+
+    // WhatsApp takes the message but its record cannot be saved: the attempt stays SENDING, then the queue marks
+    // it interrupted, and release never sends it again.
+    await prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: null, dailyLimit: 30 } });
+    const accounts = app.get(WhatsappAccountsService);
+    const finish = jest.spyOn(accounts as unknown as { finishTestSend: (id: string, data: { status?: string }) => Promise<void> }, 'finishTestSend');
+    finish.mockImplementation(async (_id, data) => {
+      if (data.status === 'SENT') throw new Error('database unavailable');
+    });
+    const sentBefore = fake.sent.length;
+    try {
+      await testMessage('lost-record').expect(500);
+    } finally {
+      finish.mockRestore();
+    }
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    const lost = await prisma.whatsappMessage.findFirstOrThrow({ where: { source: 'TEST', body: 'lost-record' } });
+    expect(lost).toMatchObject({ status: 'SENDING', attempts: 1 });
+    await queue.runOnce(at(600));
+    expect(await message(lost.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
+    expect((await owner.post('/whatsapp/messages/release', { ids: [lost.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    expect(await message(lost.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+  });
+
+  it('never sends a queued message again when WhatsApp took it but saving the result failed (WA-009)', async () => {
+    const account = await prisma.whatsappAccount.findFirstOrThrow({ where: { isAutoSend: true, archivedAt: null } });
+    await prisma.whatsappAccount.update({
+      where: { id: account.id },
+      data: { leaseOwner: app.get(WhatsappLease).instanceId, leaseExpiresAt: new Date(Date.now() + 90_000), nextSendAt: null },
+    });
+    await grant('+249912000012');
+    const queued = await owner.post('/whatsapp/messages', { to: '+249912000012', kind: 'SERVICE', text: 'saved-once' }).expect(201);
+    expect(queued.body.status).toBe('QUEUED');
+
+    const markSent = jest.spyOn(queue as unknown as { markSent: () => Promise<void> }, 'markSent').mockRejectedValueOnce(new Error('database unavailable'));
+    const sentBefore = fake.sent.length;
+    try {
+      expect(await queue.runOnce(at(800))).toBe(0);
+    } finally {
+      markSent.mockRestore();
+    }
+    // WhatsApp took it once; the failed save is not a failed send, so it is not queued for a retry.
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    expect(fake.sent[fake.sent.length - 1]).toEqual({ accountId: account.id, to: '+249912000012', text: 'saved-once' });
+    expect(await message(queued.body.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED', attempts: 1, claimedBy: null });
+
+    // Later passes and a release by staff do not send it again.
+    await prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt: null } });
+    await queue.runOnce(at(900));
+    expect((await owner.post('/whatsapp/messages/release', { ids: [queued.body.id] }).expect(200)).body).toEqual({ queued: 0, stillHeld: 0 });
+    await queue.runOnce(at(1000));
+    expect(fake.sent).toHaveLength(sentBefore + 1);
+    expect(await message(queued.body.id)).toMatchObject({ status: 'FAILED', reason: 'INTERRUPTED' });
   });
 });

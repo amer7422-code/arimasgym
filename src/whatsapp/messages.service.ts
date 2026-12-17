@@ -26,6 +26,7 @@ import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { WhatsappConsentService } from './consent.service';
+import { WhatsappLease } from './lease';
 import { memberCodePng } from './member-code';
 import { MetaCloudProvider } from './providers/meta-cloud.provider';
 import { NotConnectedError, type WhatsappChannelProvider } from './providers/provider';
@@ -41,10 +42,19 @@ import type { WhatsappMessageListResponse, WhatsappMessageResponse, WhatsappRele
 // one interrupted mid-send is marked FAILED with reason INTERRUPTED instead of being retried.
 
 const TICK_MS = 5_000;
-const CLAIM_MS = 120_000;
+// How long a send may run before its message counts as interrupted (the queue's and a test message's).
+export const CLAIM_MS = 120_000;
 
 const CANCELLABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.QUEUED, WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
 const RELEASABLE: WhatsappMessageStatus[] = [WhatsappMessageStatus.HELD, WhatsappMessageStatus.FAILED];
+// WA-009: a message interrupted mid-send may already have arrived, so release never sends it again. A test
+// message is sent by hand from one number, so it is never released into the queue either.
+const NEVER_RELEASED = 'INTERRUPTED';
+const RELEASABLE_WHERE: Prisma.WhatsappMessageWhereInput = {
+  status: { in: RELEASABLE },
+  source: { not: WhatsappMessageSource.TEST },
+  OR: [{ reason: null }, { reason: { not: NEVER_RELEASED } }],
+};
 
 type MessageWithAccount = WhatsappMessage & { account: { label: string } | null };
 
@@ -98,6 +108,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
     private readonly consent: WhatsappConsentService,
+    private readonly lease: WhatsappLease,
     webQr: WebQrProvider,
     metaCloud: MetaCloudProvider,
     @Inject(APP_ENV) private readonly env: AppEnv,
@@ -243,7 +254,7 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
   async release(staff: StaffContext, dto: ReleaseWhatsappMessagesDto): Promise<WhatsappReleaseResponse> {
     const account = await this.autoSendAccount();
     const place = placement(account);
-    const where: Prisma.WhatsappMessageWhereInput = { status: { in: RELEASABLE }, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
+    const where: Prisma.WhatsappMessageWhereInput = { ...RELEASABLE_WHERE, ...(dto.ids ? { id: { in: dto.ids } } : {}) };
     return this.prisma.$transaction(async (tx) => {
       const result = await tx.whatsappMessage.updateMany({
         where,
@@ -295,6 +306,8 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       let sent = 0;
       for (const account of accounts) {
         if (!this.providers[account.provider].isRunning(account.id)) continue;
+        // WA-009: a connection open here is not enough; this instance must still hold the number's lease.
+        if (!this.lease.heldOn(account)) continue;
         if (account.nextSendAt && account.nextSendAt > now) continue;
         const sentToday = await this.prisma.whatsappMessage.count({
           where: { accountId: account.id, status: WhatsappMessageStatus.SENT, sentAt: { gte: dayStart } },
@@ -362,19 +375,22 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       return false;
     }
     const nextSendAt = new Date(now.getTime() + randomGapMs(rules));
+    let providerMessageId: string | null;
     try {
       const provider = this.providers[account.provider];
-      const { providerMessageId } = message.memberCode
-        ? await provider.sendImage(account.id, message.toPhone, await memberCodePng(message.memberCode), message.body)
-        : await provider.sendText(account.id, message.toPhone, message.body);
-      await this.prisma.$transaction([
-        this.prisma.whatsappMessage.update({
-          where: { id: messageId },
-          data: { ...released, status: WhatsappMessageStatus.SENT, reason: null, sentAt: now, providerMessageId, attempts: message.attempts + 1 },
-        }),
-        this.prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt } }),
-      ]);
-      return true;
+      // The membership image is made before the lease check, so nothing awaits between the check and the send.
+      const image = message.memberCode ? await memberCodePng(message.memberCode) : null;
+      // WA-009: check the lease once more right before sending; another instance may have taken the number, or
+      // this one's lease may have run out, since the pass started. The message goes back to the queue untouched.
+      // The provider call is outside the database, so the number can still move in the moment after this check;
+      // the check narrows that window to the one provider call and cannot close it.
+      if (account.provider === WhatsappProvider.WEB_QR && !(await this.lease.holds(account.id))) {
+        await this.prisma.whatsappMessage.update({ where: { id: messageId }, data: { ...released, status: WhatsappMessageStatus.QUEUED } });
+        return false;
+      }
+      ({ providerMessageId } = image
+        ? await provider.sendImage(account.id, message.toPhone, image, message.body)
+        : await provider.sendText(account.id, message.toPhone, message.body));
     } catch (error) {
       if (error instanceof NotConnectedError) {
         await this.prisma.whatsappMessage.update({
@@ -398,6 +414,49 @@ export class WhatsappMessagesService implements OnApplicationBootstrap, OnModule
       ]);
       return false;
     }
+    // WA-009: WhatsApp has taken the message. A failure from here on is a failed save, not a failed send, so it
+    // is never retried (that would send the message twice): the message is marked interrupted instead. If even
+    // that write fails, it stays SENDING until its claim runs out and the next pass marks it interrupted.
+    const attempts = message.attempts + 1;
+    try {
+      await this.markSent(messageId, account.id, { attempts, providerMessageId, sentAt: now, nextSendAt });
+      return true;
+    } catch (error) {
+      this.logger.error(`message ${messageId} was sent but its result was not saved: ${(error as Error).message}`);
+      await this.prisma
+        .$transaction([
+          this.prisma.whatsappMessage.updateMany({
+            where: { id: messageId, status: WhatsappMessageStatus.SENDING },
+            data: { ...released, attempts, providerMessageId, status: WhatsappMessageStatus.FAILED, reason: NEVER_RELEASED },
+          }),
+          this.prisma.whatsappAccount.update({ where: { id: account.id }, data: { nextSendAt } }),
+        ])
+        .catch((saveError: Error) => this.logger.error(`message ${messageId} stays SENDING until its claim runs out: ${saveError.message}`));
+      return false;
+    }
+  }
+
+  // Saves a message WhatsApp took, and the number's next send time.
+  private async markSent(
+    messageId: string,
+    accountId: string,
+    result: { attempts: number; providerMessageId: string | null; sentAt: Date; nextSendAt: Date },
+  ): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.whatsappMessage.update({
+        where: { id: messageId },
+        data: {
+          claimedBy: null,
+          claimedUntil: null,
+          status: WhatsappMessageStatus.SENT,
+          reason: null,
+          sentAt: result.sentAt,
+          providerMessageId: result.providerMessageId,
+          attempts: result.attempts,
+        },
+      }),
+      this.prisma.whatsappAccount.update({ where: { id: accountId }, data: { nextSendAt: result.nextSendAt } }),
+    ]);
   }
 
   // WA-008: a branch's own number while it is connected, else the auto-send number.

@@ -11,8 +11,10 @@ type CheckInRow = {
   result: 'ALLOWED' | 'DENIED';
   reason: string;
   reasonText: string;
-  method: 'MANUAL' | 'QR';
+  method: 'MANUAL' | 'QR' | 'INVITE';
   member: { fullName: string; memberNo: number } | null;
+  // REF-001: an invited friend's visit.
+  guestName?: string | null;
 };
 
 type CheckInPageResponse = {
@@ -32,6 +34,8 @@ type CheckInResponse = {
   balance: string | null;
   balanceCurrency: string | null;
   subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
+  // REF-001: an invited friend's one-visit pass.
+  guest?: { leadId: string; fullName: string; invitedBy: string | null } | null;
 };
 
 type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity'; refreshKey?: number; onCheckInRecorded?: () => void };
@@ -73,7 +77,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     reason: isArabic ? 'السبب' : 'Reason',
     allowed: isArabic ? 'مسموح بالدخول' : 'Access allowed',
     denied: isArabic ? 'الدخول مرفوض' : 'Access denied',
-    invalid: isArabic ? 'أدخل رقم عضوية صحيحًا أو امسح رمز QR صالحًا.' : 'Enter a valid membership number or scan a valid QR token.',
+    invalid: isArabic ? 'أدخل رقم عضوية صحيحًا أو امسح رمز QR أو رمز دعوة صالحًا.' : 'Enter a valid membership number, or scan a valid QR token or invitation code.',
     branchMissing: isArabic ? 'لا يوجد فرع نشط. سجّل الدخول واختر فرعًا أولًا.' : 'No active branch. Sign in and select a branch first.',
     noIdentity: isArabic ? 'العضو غير معروف أو لم يسمح الخادم بعرض بياناته.' : 'Member identity is unavailable or hidden by the server.',
     remaining: isArabic ? 'جلسات متبقية' : 'Sessions remaining',
@@ -197,7 +201,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               disabled={!branchId || submitting}
               inputMode="text"
               onChange={(event) => setInput(event.target.value)}
-              placeholder={isArabic ? 'مثال: 1025 أو امسح QR' : 'e.g. 1025 or scan QR'}
+              placeholder={isArabic ? 'مثال: 1025 أو امسح QR أو رمز دعوة INV-' : 'e.g. 1025, scan QR or an INV- invitation code'}
               value={input}
             />
           </label>
@@ -219,7 +223,13 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                 <h3 className={`font-extrabold ${result.result === 'ALLOWED' ? 'text-emerald-900' : 'text-rose-900'}`}>{result.result === 'ALLOWED' ? text.allowed : text.denied}</h3>
                 <p className="mt-1 text-sm font-semibold">{result.reasonText}</p>
                 {result.member && <p className="mt-2 text-sm">{formatNumber(result.member.memberNo, isArabic ? 'ar-EG' : 'en-GB')} — {result.member.fullName}</p>}
-                {!result.member && <p className="mt-2 text-xs text-slate-600">{text.noIdentity}</p>}
+                {result.guest && (
+                  <p className="mt-2 text-sm">
+                    {isArabic ? 'ضيف مدعو' : 'Invited guest'}: <bdi dir="auto">{result.guest.fullName}</bdi>
+                    {result.guest.invitedBy && <> · {isArabic ? 'بدعوة من' : 'invited by'} <bdi dir="auto">{result.guest.invitedBy}</bdi></>}
+                  </p>
+                )}
+                {!result.member && !result.guest && <p className="mt-2 text-xs text-slate-600">{text.noIdentity}</p>}
                 {result.subscription && (
                   <p className="mt-2 text-xs text-slate-700">
                     {text.expires}: {result.subscription.endDate}
@@ -272,7 +282,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                 {rows.map((row) => (
                   <tr key={row.id}>
                     <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}</td>
-                    <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : '—'}</td>
+                    <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : row.guestName ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${row.result === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>
                         {row.result === 'ALLOWED' ? text.allowedBadge : text.deniedBadge}

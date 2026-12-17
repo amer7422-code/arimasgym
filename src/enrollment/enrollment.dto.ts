@@ -138,4 +138,9 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() requireGender?: boolean;
   @IsOptional() @IsBoolean() requireBirthDate?: boolean;
   @IsOptional() @IsBoolean() requireEmergencyContact?: boolean;
+  // REF-001: invite a friend. On or off, days the friend's one-visit pass lasts, and the inviter's free days
+  // when the friend's first paid subscription is sold (0 = no reward).
+  @IsOptional() @IsBoolean() inviteFriendEnabled?: boolean;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) inviteValidDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) referralRewardDays?: number;
 }

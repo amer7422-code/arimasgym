@@ -64,6 +64,12 @@ export class CreateLeadDto {
   @IsOptional() @IsUUID() referredByMemberId?: string;
 }
 
+// REF-001: invitations left for a member, counted in the branch's today.
+export class InviteAllowanceQueryDto {
+  @IsUUID() branchId!: string;
+  @IsUUID() memberId!: string;
+}
+
 export class UpdateLeadDto {
   @IsOptional() @IsIn(LEAD_STATUSES.filter((s) => s !== 'CONVERTED')) status?: LeadStatus;
   @IsOptional() @IsDateString() nextFollowUpAt?: string;

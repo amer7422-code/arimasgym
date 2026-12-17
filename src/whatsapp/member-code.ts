@@ -1,5 +1,6 @@
 import { deflateSync } from 'node:zlib';
 import QRCode from 'qrcode';
+import { INVITE_CODE_PATTERN } from '../members/referrals';
 
 // WA-006: the member's code card sent with the welcome message. The member's code is the membership number the
 // app gives every member automatically when they are registered (members.member_no); it is the code reception
@@ -106,6 +107,20 @@ export interface MemberCodeCard {
 
 export function memberCodeCard(code: string): MemberCodeCard {
   if (!MEMBER_CODE_PATTERN.test(code)) throw new Error('A member code is a membership number');
+  return codeCard(code);
+}
+
+// REF-001: an invited friend's pass, drawn the same way from its INV- code.
+export function inviteCodePng(code: string): Promise<Buffer> {
+  try {
+    if (!INVITE_CODE_PATTERN.test(code)) throw new Error('An invitation code looks like INV-ABCD2345');
+    return Promise.resolve(codeCard(code).png);
+  } catch (error) {
+    return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  }
+}
+
+function codeCard(code: string): MemberCodeCard {
   const qr = QRCode.create(code, { errorCorrectionLevel: 'M' }).modules;
   const qrSize = (qr.size + QR_QUIET * 2) * QR_SCALE;
   const bars = code128B(code).widths;

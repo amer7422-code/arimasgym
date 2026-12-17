@@ -20,6 +20,8 @@ export interface PlanResponse {
   maxDiscountPercent: string | null;
   // MEM-ADD-004.
   guardianRequired: boolean;
+  // REF-001: friends a member of this package may invite during one subscription.
+  guestPasses: number;
   isActive: boolean;
   // F-53: list prices at branches that override the plan price (organization-wide plans only).
   branchPrices: { branchId: string; price: string; currency: string }[];

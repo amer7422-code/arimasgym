@@ -26,6 +26,10 @@ export interface SubscriptionSettingsResponse {
   requireGender: boolean;
   requireBirthDate: boolean;
   requireEmergencyContact: boolean;
+  // REF-001.
+  inviteFriendEnabled: boolean;
+  inviteValidDays: number;
+  referralRewardDays: number;
   updatedAt: string;
 }
 

@@ -107,6 +107,7 @@ enum InvoiceLineKind {
 enum CheckInMethod {
   QR
   MANUAL
+  INVITE
 }
 
 enum AccessResult {
@@ -129,6 +130,10 @@ enum AccessReason {
   QR_REUSED
   BRANCH_CLOSED
   OUTSIDE_ALLOWED_TIME
+  INVITE_NOT_FOUND
+  INVITE_EXPIRED
+  INVITE_USED
+  INVITE_CLOSED
 }
 
 enum FreezeMinimumExtension {
@@ -694,6 +699,15 @@ model Lead {
   convertedMemberId String?    @unique @map("converted_member_id") @db.Uuid
   // REF-001: the member who invited this friend (invite a friend). Kept if the member is removed as null.
   referredByMemberId String?   @map("referred_by_member_id") @db.Uuid
+  // REF-001: the invited friend's one-visit pass (a code printed as a QR and a barcode), counted against the
+  // inviter's current subscription, and the free days the inviter got when the friend first subscribed.
+  inviteCode           String?   @unique @map("invite_code") @db.VarChar(16)
+  inviteExpiresAt      DateTime? @map("invite_expires_at") @db.Timestamptz(6)
+  inviteUsedAt         DateTime? @map("invite_used_at") @db.Timestamptz(6)
+  inviteSubscriptionId String?   @map("invite_subscription_id") @db.Uuid
+  rewardGrantedAt      DateTime? @map("reward_granted_at") @db.Timestamptz(6)
+  rewardDays           Int?      @map("reward_days") @db.SmallInt
+  rewardSubscriptionId String?   @map("reward_subscription_id") @db.Uuid
   createdById       String?    @map("created_by_id") @db.Uuid
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -701,11 +715,15 @@ model Lead {
   branch          Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
   convertedMember Member?        @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
   referredBy      Member?        @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
+  inviteSubscription Subscription? @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
+  rewardSubscription Subscription? @relation("LeadRewardSubscription", fields: [rewardSubscriptionId], references: [id], onDelete: SetNull)
   followUps       LeadFollowUp[]
+  accessDecisions AccessDecision[]
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
   @@index([referredByMemberId])
+  @@index([inviteSubscriptionId])
   @@map("leads")
 }
 
@@ -859,6 +877,8 @@ model Subscription {
   invoiceLines    InvoiceLine[]
   seller          User?                @relation("SubscriptionSeller", fields: [sellerId], references: [id], onDelete: SetNull)
   trainer         User?                @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  invitedLeads    Lead[]               @relation("LeadInviteSubscription")
+  rewardLeads     Lead[]               @relation("LeadRewardSubscription")
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1197,6 +1217,8 @@ model AccessDecision {
   branchId       String        @map("branch_id") @db.Uuid
   memberId       String?       @map("member_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
+  // REF-001: an invited friend's visit (method INVITE) names the lead instead of a member.
+  leadId         String?       @map("lead_id") @db.Uuid
   method         CheckInMethod
   result         AccessResult
   reason         AccessReason
@@ -1206,9 +1228,11 @@ model AccessDecision {
   branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member       Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: Restrict)
 
   @@index([branchId, decidedAt])
   @@index([memberId, decidedAt])
+  @@index([leadId])
   @@map("access_decisions")
 }
 
@@ -1926,6 +1950,11 @@ model SubscriptionSettings {
   requireGender            Boolean  @default(false) @map("require_gender")
   requireBirthDate         Boolean  @default(false) @map("require_birth_date")
   requireEmergencyContact  Boolean  @default(false) @map("require_emergency_contact")
+  // REF-001. Invite a friend is off until the owner turns it on. Days an invited friend's pass stays valid (one
+  // visit), and the free days the inviter gets when the friend's first paid subscription is sold (0 = no reward).
+  inviteFriendEnabled      Boolean  @default(false) @map("invite_friend_enabled")
+  inviteValidDays          Int      @default(7) @map("invite_valid_days") @db.SmallInt
+  referralRewardDays       Int      @default(7) @map("referral_reward_days") @db.SmallInt
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

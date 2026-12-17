@@ -6,9 +6,12 @@ import { normalizePhone } from '../auth/identity';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
-import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
+import { addDays, localMidnightUtc, todayIn } from '../common/dates';
+import { inviteCodePng } from '../whatsapp/member-code';
+import { inviteAllowance, loadReferralSettings, newInviteCode } from './referrals';
+import type { ConvertLeadDto, CreateLeadDto, FollowUpDto, InviteAllowanceQueryDto, ListLeadsDto, UpdateLeadDto } from './members.dto';
 import { MembersService } from './members.service';
-import type { LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+import type { InviteAllowanceResponse, InviteCardResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Injectable()
 export class LeadsService {
@@ -24,14 +27,34 @@ export class LeadsService {
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
     return this.prisma.$transaction(async (tx) => {
+      // REF-001: an invited friend uses one invitation of the inviter's current subscription and gets a one-visit pass.
+      let invite: { code: string; expiresAt: Date; subscriptionId: string } | null = null;
       if (dto.referredByMemberId) {
-        const inviter = await tx.member.findUnique({ where: { id: dto.referredByMemberId }, select: { homeBranchId: true } });
+        const settings = await loadReferralSettings(tx);
+        if (!settings.enabled) throw new BadRequestException('Invite a friend is turned off in the settings');
+        // Serialises invitations by the same member, so two at once cannot both take the last one.
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${dto.referredByMemberId} AS uuid) FOR UPDATE`);
+        const inviter = await tx.member.findUnique({ where: { id: dto.referredByMemberId }, select: { homeBranchId: true, phone: true, status: true } });
         if (!inviter || !canAccessBranch(staff, inviter.homeBranchId)) throw new BadRequestException('The inviting member was not found');
+        if (inviter.status !== 'ACTIVE') throw new BadRequestException('The inviting member is not active');
+        if (inviter.phone === phone) throw new BadRequestException('A member cannot invite themselves');
+        if (await tx.member.findUnique({ where: { phone }, select: { id: true } })) throw new ConflictException('This friend is already a member');
+        const branch = await tx.branch.findUniqueOrThrow({ where: { id: dto.branchId }, select: { timezone: true } });
+        const today = todayIn(branch.timezone);
+        const allowance = await inviteAllowance(tx, dto.referredByMemberId, today);
+        if (!allowance.subscriptionId) throw new BadRequestException('The inviting member has no current subscription');
+        if (allowance.total === 0) throw new BadRequestException("The inviting member's package gives no invitations");
+        if (allowance.remaining === 0) throw new BadRequestException('The inviting member has used all invitations of the current subscription');
+        // Valid through the end of the last day in the branch's time zone.
+        invite = { code: newInviteCode(), expiresAt: localMidnightUtc(addDays(today, settings.validDays), branch.timezone), subscriptionId: allowance.subscriptionId };
       }
       const lead = await tx.lead.create({
         data: {
           branchId: dto.branchId,
           referredByMemberId: dto.referredByMemberId ?? null,
+          inviteCode: invite?.code ?? null,
+          inviteExpiresAt: invite?.expiresAt ?? null,
+          inviteSubscriptionId: invite?.subscriptionId ?? null,
           fullName: dto.fullName.trim(),
           phone,
           source: dto.source,
@@ -42,7 +65,7 @@ export class LeadsService {
       });
       await this.audit.record({
         action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId,
-        ...(lead.referredByMemberId ? { data: { referredByMemberId: lead.referredByMemberId } } : {}),
+        ...(lead.referredByMemberId ? { data: { referredByMemberId: lead.referredByMemberId, inviteSubscriptionId: lead.inviteSubscriptionId, inviteExpiresAt: lead.inviteExpiresAt?.toISOString() ?? null } } : {}),
       }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
@@ -50,6 +73,33 @@ export class LeadsService {
       });
       return lead;
     });
+  }
+
+  // REF-001: what the invite screen shows before a member invites: on or off, and the invitations left today.
+  async inviteAllowance(staff: StaffContext, dto: InviteAllowanceQueryDto): Promise<InviteAllowanceResponse> {
+    assertBranch(staff, dto.branchId);
+    const [settings, branch, member] = await Promise.all([
+      loadReferralSettings(this.prisma),
+      this.prisma.branch.findUnique({ where: { id: dto.branchId }, select: { timezone: true } }),
+      this.prisma.member.findUnique({ where: { id: dto.memberId }, select: { homeBranchId: true } }),
+    ]);
+    if (!branch) throw new NotFoundException('Branch not found');
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+    const allowance = await inviteAllowance(this.prisma, dto.memberId, todayIn(branch.timezone));
+    return { enabled: settings.enabled, validDays: settings.validDays, rewardDays: settings.rewardDays, ...allowance };
+  }
+
+  // REF-001: the friend's pass as a picture (QR code on top, barcode under it), to send or show at the door.
+  async inviteCard(staff: StaffContext, id: string): Promise<InviteCardResponse> {
+    const lead = await this.load(staff, id);
+    if (!lead.inviteCode || !lead.inviteExpiresAt) throw new NotFoundException('This lead has no invitation pass');
+    const png = await inviteCodePng(lead.inviteCode);
+    return {
+      code: lead.inviteCode,
+      expiresAt: lead.inviteExpiresAt.toISOString(),
+      usedAt: lead.inviteUsedAt?.toISOString() ?? null,
+      image: `data:image/png;base64,${png.toString('base64')}`,
+    };
   }
 
   async list(staff: StaffContext, dto: ListLeadsDto): Promise<LeadPageResponse> {
@@ -146,6 +196,7 @@ export class LeadsService {
         staff,
         { fullName: lead.fullName, phone: lead.phone, homeBranchId: dto.homeBranchId ?? lead.branchId, gender: dto.gender },
         tx,
+        { skipInvitedLeadLink: true },
       );
       const closed = await tx.lead.updateMany({
         where: { id, status: { not: 'CONVERTED' } },

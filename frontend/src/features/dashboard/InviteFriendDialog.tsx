@@ -1,23 +1,27 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { CheckCircle2, LoaderCircle, MessageCircle, Search, X } from 'lucide-react';
+import { CheckCircle2, Download, LoaderCircle, MessageCircle, Search, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
-import { INVITE_SOURCE, inviteMessage, whatsappLink } from './inviteFriend';
+import { INVITE_SOURCE, inviteBlocker, inviteMessage, passLastDay, whatsappLink, type InviteAllowance } from './inviteFriend';
 
-// REF-001: invite a friend from the dashboard "+" menu.
+// REF-001: invite a friend from the dashboard "+" menu. The member's current subscription grants the invitations;
+// the friend gets a one-visit pass shown as a QR code and a barcode.
 
 type MemberHit = { id: string; memberNo: number; fullName: string };
 type Props = { isArabic: boolean; branchId: string; clubName: string; onClose: () => void };
+type Saved = { link: string | null; code: string | null; lastDay: string | null; image: string | null };
 
 export default function InviteFriendDialog({ isArabic, branchId, clubName, onClose }: Props) {
   const t = text(isArabic);
+  const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
   const [hits, setHits] = useState<MemberHit[]>([]);
   const [inviter, setInviter] = useState<MemberHit | null>(null);
+  const [allowance, setAllowance] = useState<InviteAllowance | null>(null);
   const [friendName, setFriendName] = useState('');
   const [friendPhone, setFriendPhone] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState<{ link: string | null } | null>(null);
+  const [saved, setSaved] = useState<Saved | null>(null);
 
   useEffect(() => {
     if (inviter || query.trim().length < 2) { setHits([]); return; }
@@ -31,17 +35,44 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
     return () => { cancelled = true; window.clearTimeout(handle); };
   }, [query, inviter, branchId]);
 
+  useEffect(() => {
+    setAllowance(null);
+    if (!inviter) return;
+    let cancelled = false;
+    const params = new URLSearchParams({ branchId, memberId: inviter.id });
+    apiRequest<InviteAllowance>(`/leads/invite-allowance?${params.toString()}`)
+      .then((result) => { if (!cancelled) setAllowance(result); })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(err instanceof ApiError ? err.message : (isArabic ? 'تعذر قراءة دعوات العضو.' : "Could not read the member's invitations."));
+      });
+    return () => { cancelled = true; };
+  }, [inviter, branchId, isArabic]);
+
+  const blocker = allowance ? inviteBlocker(allowance, isArabic) : null;
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     if (!inviter || friendName.trim().length < 2 || !friendPhone.trim()) { setError(t.missing); return; }
+    if (blocker) { setError(blocker); return; }
     setSaving(true);
     setError(null);
     try {
-      const lead = await apiRequest<{ phone: string }>('/leads', {
+      const lead = await apiRequest<{ id: string; phone: string; inviteCode: string | null; inviteExpiresAt: string | null }>('/leads', {
         method: 'POST',
         body: { branchId, fullName: friendName.trim(), phone: friendPhone.trim(), source: INVITE_SOURCE, referredByMemberId: inviter.id },
       });
-      setSaved({ link: whatsappLink(lead.phone, inviteMessage(friendName, inviter.fullName, clubName)) });
+      const lastDay = lead.inviteExpiresAt ? passLastDay(lead.inviteExpiresAt, 'ar-EG') : null;
+      const pass = lead.inviteCode && lastDay ? { code: lead.inviteCode, lastDay } : undefined;
+      // The picture is a convenience; the code in the message works on its own.
+      const card = lead.inviteCode
+        ? await apiRequest<{ image: string }>(`/leads/${lead.id}/invite-card`).catch(() => null)
+        : null;
+      setSaved({
+        link: whatsappLink(lead.phone, inviteMessage(friendName, inviter.fullName, clubName, pass)),
+        code: lead.inviteCode,
+        lastDay: lead.inviteExpiresAt ? passLastDay(lead.inviteExpiresAt, locale) : null,
+        image: card?.image ?? null,
+      });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : t.failed);
     } finally {
@@ -51,7 +82,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
 
   return (
     <div aria-labelledby="invite-title" aria-modal="true" className="fixed inset-0 z-50 grid place-items-center bg-slate-900/40 p-4" role="dialog">
-      <div className="w-full max-w-md space-y-4 rounded-3xl bg-white p-5 shadow-xl" dir={isArabic ? 'rtl' : 'ltr'}>
+      <div className="max-h-[90vh] w-full max-w-md space-y-4 overflow-auto rounded-3xl bg-white p-5 shadow-xl" dir={isArabic ? 'rtl' : 'ltr'}>
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-black" id="invite-title">{t.title}</h2>
           <button aria-label={t.close} className="icon-button" onClick={onClose} type="button"><X className="h-4 w-4" /></button>
@@ -60,6 +91,16 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
         {saved ? (
           <div className="space-y-3" role="status">
             <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" />{t.saved}</p>
+            {saved.code && (
+              <div className="space-y-2 rounded-2xl border border-slate-200 p-3 text-center">
+                {saved.image && <img alt={t.passAlt} className="mx-auto max-h-64" src={saved.image} />}
+                <p className="font-mono text-lg font-black" dir="ltr">{saved.code}</p>
+                {saved.lastDay && <p className="text-sm text-slate-600">{t.validUntil(saved.lastDay)}</p>}
+                {saved.image && (
+                  <a className="inline-flex items-center gap-2 text-sm font-bold text-teal-700" download={`${saved.code}.png`} href={saved.image}><Download className="h-4 w-4" />{t.download}</a>
+                )}
+              </div>
+            )}
             {saved.link ? (
               <a className="primary-button w-full justify-center" href={saved.link} rel="noopener noreferrer" target="_blank"><MessageCircle className="h-4 w-4" />{t.whatsapp}</a>
             ) : <p className="text-sm text-slate-500">{t.noLink}</p>}
@@ -72,7 +113,7 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
               {inviter ? (
                 <span className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm">
                   <span className="font-bold">{inviter.fullName} · #{inviter.memberNo}</span>
-                  <button className="text-xs font-bold text-teal-700" onClick={() => { setInviter(null); setQuery(''); }} type="button">{t.change}</button>
+                  <button className="text-xs font-bold text-teal-700" onClick={() => { setInviter(null); setQuery(''); setError(null); }} type="button">{t.change}</button>
                 </span>
               ) : (
                 <span className="relative block">
@@ -90,11 +131,16 @@ export default function InviteFriendDialog({ isArabic, branchId, clubName, onClo
                 ))}
               </ul>
             )}
+            {inviter && allowance && (
+              blocker
+                ? <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900" role="note">{blocker}</p>
+                : <p className="text-sm font-semibold text-slate-600">{t.left(allowance.remaining, allowance.total)}</p>
+            )}
             <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.friendName} *</span><input className="form-control" maxLength={120} onChange={(e) => setFriendName(e.target.value)} value={friendName} /></label>
             <label className="block space-y-1.5"><span className="text-sm font-semibold">{t.friendPhone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setFriendPhone(e.target.value)} placeholder="+2499…" value={friendPhone} /></label>
-            <p className="text-xs text-slate-500">{t.note}</p>
+            <p className="text-xs text-slate-500">{allowance && !blocker ? t.notePass(allowance.validDays, allowance.rewardDays) : t.note}</p>
             {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{error}</p>}
-            <button className="primary-button w-full justify-center" disabled={saving} type="submit">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{t.save}</button>
+            <button className="primary-button w-full justify-center" disabled={saving || Boolean(blocker)} type="submit">{saving && <LoaderCircle className="h-4 w-4 animate-spin" />}{t.save}</button>
           </form>
         )}
       </div>
@@ -112,9 +158,17 @@ function text(ar: boolean) {
     change: p('تغيير', 'Change'),
     friendName: p('اسم الصديق', "Friend's name"),
     friendPhone: p('هاتف الصديق', "Friend's phone"),
+    left: (remaining: number, total: number) => p(`الدعوات المتبقية في اشتراكه: ${remaining} من ${total}`, `Invitations left on this subscription: ${remaining} of ${total}`),
     note: p('يُسجَّل الصديق عميلاً محتملاً مرتبطاً بالعضو. الدعوة تُرسل من واتساب على هاتفك، ولا يُرسل شيء تلقائياً.', 'The friend is saved as a lead linked to the member. You send the invitation from WhatsApp on your phone; nothing is sent automatically.'),
+    notePass: (days: number, reward: number) => p(
+      `يحصل الصديق على رمز لزيارة واحدة صالح ${days} أيام.${reward > 0 ? ` وعند أول اشتراك مدفوع له تُضاف ${reward} أيام لاشتراك العضو.` : ''} الدعوة تُرسل من واتساب على هاتفك.`,
+      `The friend gets a one-visit code valid for ${days} days.${reward > 0 ? ` When they first pay for a subscription, the member gets ${reward} extra days.` : ''} You send it from WhatsApp on your phone.`,
+    ),
     save: p('حفظ الدعوة', 'Save invitation'),
     saved: p('حُفظت الدعوة في العملاء المحتملين.', 'The invitation is saved in leads.'),
+    passAlt: p('رمز الدعوة: QR وباركود', 'Invitation code: QR and barcode'),
+    validUntil: (day: string) => p(`صالح لزيارة واحدة حتى ${day}`, `Valid for one visit until ${day}`),
+    download: p('تنزيل صورة الرمز', 'Download the code picture'),
     whatsapp: p('إرسال الدعوة على واتساب', 'Send the invitation on WhatsApp'),
     noLink: p('تعذر تجهيز رابط واتساب لهذا الرقم.', 'A WhatsApp link could not be made for this number.'),
     done: p('تم', 'Done'),

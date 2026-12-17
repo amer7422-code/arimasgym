@@ -17,6 +17,12 @@ describe('parseCheckInInput', () => {
     expect(parseCheckInInput('x'.repeat(401))).toBeNull();
   });
 
+  it('reads an invited friend\'s pass code, also in lower case', () => {
+    expect(parseCheckInInput('INV-ABCD2345')).toEqual({ inviteCode: 'INV-ABCD2345' });
+    expect(parseCheckInInput(' inv-abcd2345 ')).toEqual({ inviteCode: 'INV-ABCD2345' });
+    expect(parseCheckInInput('INV-ABCD234O')).toBeNull();
+  });
+
   it('rejects empty and malformed scanner input', () => {
     expect(parseCheckInInput('')).toBeNull();
     expect(parseCheckInInput('   ')).toBeNull();

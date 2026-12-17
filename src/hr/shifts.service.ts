@@ -5,6 +5,7 @@ import type { StaffContext } from '../auth/staff-scope';
 import { addDays, daysBetween, fromDbDate, isDateString, todayIn, toDbDate } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
 import { shiftInstants, templateMinutes, weekdayOf } from './shift-math';
+import { approvedLeaveDays, type LeaveDay } from './leave-days';
 import type {
   AssignShiftsDto,
   ClearShiftsDto,
@@ -72,6 +73,9 @@ export interface ShiftPlanResponse {
   employees: PlanEmployee[];
   shifts: PlannedShiftResponse[];
   templates: ShiftTemplateResponse[];
+  // HR-LEAVES-04: approved leave of these employees in the range, one entry per day, at any branch. Planned shifts on
+  // those days stay; the planner warns before more are added.
+  leaves: LeaveDay[];
 }
 
 export interface ShiftWriteResult {
@@ -264,9 +268,10 @@ export class ShiftsService {
       this.listTemplates(actor, branchId, false),
       this.settings(actor, branchId),
     ]);
+    const leaves = await approvedLeaveDays(this.prisma, employees.map((e) => e.employeeProfileId), from, to);
     return {
       branchId, timeZone: branch.timezone, weekStartsOn: settings.weekStartsOn, from, to,
-      employees, shifts: shifts.map(toShiftResponse), templates,
+      employees, shifts: shifts.map(toShiftResponse), templates, leaves,
     };
   }
 

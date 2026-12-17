@@ -26,7 +26,8 @@ const KEY_RE = new RegExp(
   + `|cash\\.session_left_open:${UUID}`
   + `|whatsapp\\.account_disconnected:${UUID}:\\d{1,15}`
   + `|attendance\\.late_today:${UUID}:\\d{4}-\\d{2}-\\d{2}`
-  + `|attendance\\.correction_pending:${UUID}:\\d{1,15})$`,
+  + `|attendance\\.correction_pending:${UUID}:\\d{1,15}`
+  + `|leaves\\.request_pending:${UUID}:\\d{1,15})$`,
 );
 
 interface BranchRow { id: string; name: string; timezone: string }
@@ -97,6 +98,7 @@ export class NotificationsService {
       ...(await this.leadFollowUps(inScope('leads'), now)),
       ...(await this.subscriptions(inScope('subscriptions'), now, truncation)),
       ...(await this.staffAttendance(inScope('attendance'), now)),
+      ...(await this.leaveRequests(inScope('leaves'))),
     ];
     return { items, truncated: truncation.value, receiving };
   }
@@ -177,6 +179,25 @@ export class NotificationsService {
       if (count > 0 && newest) {
         items.push({
           key: `attendance.correction_pending:${branch.id}:${newest.createdAt.getTime()}`, kind: 'attendance.correction_pending', category: 'team',
+          branchId: branch.id, branchName: branch.name, at: newest.createdAt.toISOString(), count,
+        });
+      }
+    }
+    return items;
+  }
+
+  // HR-LEAVES-04: per branch, leave requests waiting for a decision, keyed by the newest one so a new request makes
+  // the alert unread again.
+  private async leaveRequests(branches: BranchRow[]): Promise<Item[]> {
+    const items: Item[] = [];
+    for (const branch of branches) {
+      const [count, newest] = await Promise.all([
+        this.prisma.leaveRequest.count({ where: { branchId: branch.id, status: 'PENDING' } }),
+        this.prisma.leaveRequest.findFirst({ where: { branchId: branch.id, status: 'PENDING' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+      ]);
+      if (count > 0 && newest) {
+        items.push({
+          key: `leaves.request_pending:${branch.id}:${newest.createdAt.getTime()}`, kind: 'leaves.request_pending', category: 'team',
           branchId: branch.id, branchName: branch.name, at: newest.createdAt.toISOString(), count,
         });
       }

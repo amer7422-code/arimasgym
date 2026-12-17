@@ -1642,6 +1642,21 @@ model WhatsappTemplate {
 }
 
 // At most one row (id = 1, CHECK constraint). With no row the defaults apply.
+// Settings (owner decision 2026-12-16): the club's name, logo, two colours and the colour style every staff
+// member sees. One row for the organization. Changed only with branding.manage; read by every staff member.
+model ClubBranding {
+  id             Int      @id @default(1)
+  clubName       String?  @map("club_name") @db.VarChar(60)
+  logo           String?
+  primaryColor   String?  @map("primary_color") @db.VarChar(7)
+  secondaryColor String?  @map("secondary_color") @db.VarChar(7)
+  accentMode     String?  @map("accent_mode") @db.VarChar(16)
+  updatedById    String?  @map("updated_by_id") @db.Uuid
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("club_branding")
+}
+
 model WhatsappSettings {
   id                 Int              @id @default(1)
   provider           WhatsappProvider @default(META_CLOUD_API)

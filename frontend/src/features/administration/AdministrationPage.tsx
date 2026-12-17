@@ -10,13 +10,16 @@ type AssignmentDraft = { role: string; branchId: string; customRoleId: string | 
 type Staff = { id: string; fullName: string | null; phone: string; email: string | null; status: string; lastLoginAt: string | null; staffAssignments: Assignment[] };
 type DashboardAccessSettings = { roles: { role: string; enabled: boolean }[]; staffOverrides: { userId: string; enabled: boolean; updatedAt: string }[] };
 type Schedule = { branchId: string; timezone: string; openNow: boolean; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { id: string; startsOn: string; endsOn: string; reason: string }[] };
-type Props = { isArabic: boolean; view?: 'all' | 'users' | 'create' };
+// view: inside Settings each part opens on its own ("branches", "dashboard", "staff"); the Users menu opens the
+// user list ("users") or the new-user form ("create"); "all" keeps the whole page (default).
+type Props = { isArabic: boolean; view?: 'all' | 'branches' | 'dashboard' | 'staff' | 'users' | 'create' };
 const rolesForOwner = ['RECEPTIONIST', 'TRAINER', 'KIOSK', 'BRANCH_MANAGER', 'ACCOUNTANT'];
 const rolesForManager = ['RECEPTIONIST', 'TRAINER', 'KIOSK'];
 const weekdays = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 
 export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
+  const shows = (part: 'branches' | 'dashboard' | 'staff') => view === 'all' || view === part || (part === 'staff' && (view === 'users' || view === 'create'));
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
@@ -25,7 +28,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
   const scheduleRequestVersion = useRef(0);
   const canBranches = auth.hasPermission('branch.manage');
   const canStaff = auth.hasPermission('staff.manage');
-  const canAdmin = view === 'all' ? canBranches || canStaff : canStaff;
+  const canAdmin = view === 'all' ? canBranches || canStaff : view === 'branches' ? canBranches : canStaff;
   const roleOptions = auth.isOwner ? rolesForOwner : rolesForManager;
 
   const [branches, setBranches] = useState<BranchRow[]>([]);
@@ -302,12 +305,12 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
 
   return (
     <div className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ORGANIZATION</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div><button className="secondary-button" disabled={loading || busy} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button></header>
+      {(view === 'all' || view === 'users' || view === 'create') && <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ORGANIZATION</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div><button className="secondary-button" disabled={loading || busy} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button></header>}
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</div>}
 
-      {view === 'all' && canBranches && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {canBranches && shows('branches') && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Building2 className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.branches}</h2></div>
         {branches.map((branch) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={branch.id}>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{branch.code} — {branch.name}</h3><p className="text-xs text-slate-500">{branch.currency} · {branch.timezone} · {branch.isActive ? t.active : t.inactive}</p></div><div className="flex gap-2">{auth.isOwner && <button className="secondary-button" onClick={() => setBranchEditor(branchEditor === branch.id ? null : branch.id)} type="button">{t.edit}</button>}<button className="secondary-button" onClick={() => void toggleSchedule(branch)} type="button"><CalendarClock className="h-4 w-4" />{expandedBranch === branch.id ? (isArabic ? 'إخفاء المواعيد' : 'Hide schedule') : (isArabic ? 'المواعيد والإغلاقات' : 'Hours & closures')}</button></div></div>
@@ -323,7 +326,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
         {auth.isOwner && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createBranch(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إنشاء فرع جديد' : 'Create branch'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الرمز' : 'Code'}</span><input className="form-control" maxLength={10} minLength={2} name="code" pattern="[A-Za-z0-9]{2,10}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="name" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العملة (ISO)' : 'Currency (ISO)'}</span><input className="form-control" defaultValue="SDG" maxLength={3} minLength={3} name="currency" pattern="[A-Za-z]{3}" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'المنطقة الزمنية' : 'Time zone'}</span><input className="form-control" defaultValue="Africa/Khartoum" name="timezone" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'العنوان' : 'Address'}</span><input className="form-control" name="address" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف' : 'Phone'}</span><input className="form-control" name="phone" /></label><button className="primary-button sm:col-span-2" disabled={busy} type="submit"><Plus className="h-4 w-4" />{isArabic ? 'إضافة الفرع' : 'Create branch'}</button></form>}
       </section>}
 
-      {view === 'all' && auth.isOwner && canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {auth.isOwner && canStaff && shows('dashboard') && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div><h2 className="font-extrabold">{isArabic ? 'السماح بتخصيص الداشبورد' : 'Dashboard customization access'}</h2><p className="mt-1 text-sm text-slate-500">{isArabic ? 'عند التعطيل يختفي زر التخصيص وأدوات التحريك من حسابات الدور. يمكن منح استثناء لموظف بعينه.' : 'When disabled, dashboard edit controls are hidden. Individual staff overrides take precedence over role defaults.'}</p></div>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {dashboardAccess.roles.map((item) => <label className="flex items-center gap-3 rounded-xl bg-slate-50 p-3 text-sm font-semibold" key={item.role}>
@@ -334,7 +337,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
         </div>
       </section>}
 
-      {canStaff && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {canStaff && shows('staff') && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.staff}</h2></div>
         {view !== 'create' && staff.map((member) => <article className="space-y-3 rounded-xl border border-slate-100 p-4" key={member.id}>
           <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="font-bold">{member.fullName || member.phone}</h3><p className="text-xs text-slate-500" dir="ltr">{member.phone} · {member.staffAssignments.map((item) => `${item.customRole ? customLabel(item.customRole.name, item.role) : systemRoleName(item.role, isArabic)} (${item.branch?.code ?? (isArabic ? 'كل الفروع' : 'All branches')})`).join('، ')} · {member.status}</p></div><div className="flex gap-2"><button className="secondary-button" onClick={() => openStaff(member)} type="button">{expandedStaff === member.id ? (isArabic ? 'إغلاق' : 'Close') : t.edit}</button>{member.id !== auth.user?.id && <button className="secondary-button" disabled={busy} onClick={() => void toggleStaff(member)} type="button">{member.status === 'ACTIVE' ? (isArabic ? 'تعطيل' : 'Disable') : (isArabic ? 'تفعيل' : 'Enable')}</button>}</div></div>
@@ -356,7 +359,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
           </div>}
         </article>)}
         {view !== 'create' && !staff.length && <p className="text-sm text-slate-500">{t.empty}</p>}
-        {view !== 'users' && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createStaff(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إضافة مستخدم' : 'Add user'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="fullName" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف الدولي' : 'International phone'}</span><input className="form-control" dir="ltr" name="phone" placeholder="+249…" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'البريد (اختياري)' : 'Email (optional)'}</span><input className="form-control" name="email" type="email" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'كلمة مرور مؤقتة' : 'Temporary password'}</span><input className="form-control" minLength={12} name="password" required type="password" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الدور' : 'Role'}</span><select className="form-control" name="role" value={createRole} onChange={(event) => setCreateRole(event.target.value)}>{roleChoices}</select></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الفرع' : 'Branch'}</span><select className="form-control" name="branchId" value={createBranchId} onChange={(event) => setCreateBranchId(event.target.value)}>{auth.isOwner && <option value="ALL">{isArabic ? 'كل الفروع' : 'All branches'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><button className="primary-button sm:col-span-2" disabled={busy || !auth.branches.length} type="submit"><Plus className="h-4 w-4" />{view === 'all' ? (isArabic ? 'إنشاء حساب الموظف' : 'Create staff account') : (isArabic ? 'إنشاء حساب المستخدم' : 'Create user account')}</button></form>}
+        {view !== 'users' && <form className="grid gap-3 border-t border-slate-100 pt-4 sm:grid-cols-2" onSubmit={(event) => void createStaff(event)}><h3 className="font-bold sm:col-span-2">{isArabic ? 'إضافة مستخدم' : 'Add user'}</h3><label className="space-y-1 text-sm"><span>{isArabic ? 'الاسم' : 'Name'}</span><input className="form-control" maxLength={100} minLength={2} name="fullName" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الهاتف الدولي' : 'International phone'}</span><input className="form-control" dir="ltr" name="phone" placeholder="+249…" required /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'البريد (اختياري)' : 'Email (optional)'}</span><input className="form-control" name="email" type="email" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'كلمة مرور مؤقتة' : 'Temporary password'}</span><input className="form-control" minLength={12} name="password" required type="password" /></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الدور' : 'Role'}</span><select className="form-control" name="role" value={createRole} onChange={(event) => setCreateRole(event.target.value)}>{roleChoices}</select></label><label className="space-y-1 text-sm"><span>{isArabic ? 'الفرع' : 'Branch'}</span><select className="form-control" name="branchId" value={createBranchId} onChange={(event) => setCreateBranchId(event.target.value)}>{auth.isOwner && <option value="ALL">{isArabic ? 'كل الفروع' : 'All branches'}</option>}{auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label><button className="primary-button sm:col-span-2" disabled={busy || !auth.branches.length} type="submit"><Plus className="h-4 w-4" />{view === 'all' || view === 'staff' ? (isArabic ? 'إنشاء حساب الموظف' : 'Create staff account') : (isArabic ? 'إنشاء حساب المستخدم' : 'Create user account')}</button></form>}
       </section>}
     </div>
   );

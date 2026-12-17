@@ -44,6 +44,8 @@ export interface MemberDetailResponse {
   // Null for staff without member.identity.read; identityOnFile still says whether one is stored.
   identityNumber: string | null;
   identityOnFile: boolean;
+  // Guardian and emergency contact are null for staff without member.contact.read.
+  contactsHidden: boolean;
   guardianName: string | null;
   guardianPhone: string | null;
   guardianRelation: string | null;

@@ -169,8 +169,9 @@ describe('gym operations (e2e)', () => {
       expect(cleared.body.email).toBeNull();
       await as(tok.manager).patch(`/staff/${ids.owner}`, { fullName: 'Taken Over' }).expect(404); // outside a manager's reach
       await as(tok.rec1).patch(`/staff/${ids.newRec}`, { fullName: 'Test Name' }).expect(403); // no staff.manage
-      const own = await as(tok.owner).patch(`/staff/${ids.owner}`, { fullName: 'المالك' }).expect(200); // the owner may edit their own profile
+      const own = await as(tok.owner).patch('/staff/me', { fullName: 'المالك' }).expect(200);
       expect(own.body.fullName).toBe('المالك');
+      await as(tok.owner).patch(`/staff/${ids.owner}`, { fullName: 'مسار إداري' }).expect(403);
       const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_UPDATED', entityId: ids.newRec }, orderBy: { createdAt: 'desc' } });
       expect(audit?.data).toEqual({ before: { email: 'rec@example.com' }, after: { email: null } });
       const profileEvents = await prisma.outboxEvent.findMany({

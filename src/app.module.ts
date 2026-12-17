@@ -24,6 +24,8 @@ import { CatalogModule } from './catalog/catalog.module';
 import { PosModule } from './pos/pos.module';
 import { RolesModule } from './roles/roles.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
+import { EmployeeContractsModule } from './hr/contracts.module';
+import { EmployeesModule } from './hr/employees.module';
 
 @Module({
   imports: [
@@ -49,6 +51,8 @@ import { WhatsappModule } from './whatsapp/whatsapp.module';
     PosModule,
     RolesModule,
     WhatsappModule,
+    EmployeeContractsModule,
+    EmployeesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

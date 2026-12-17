@@ -3,6 +3,7 @@ import { AlertCircle, LoaderCircle, RefreshCw, Search } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
+import CounterPanel from '../shared/CounterPanel';
 
 type SubscriptionState = 'UPCOMING' | 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'EXPIRED' | 'CANCELLED';
 type PersistedStatus = 'ACTIVE' | 'FROZEN' | 'SUSPENDED' | 'CANCELLED';
@@ -25,6 +26,7 @@ type RegisterRow = {
 };
 
 type RegisterResponse = { items: RegisterRow[]; page: number; pageSize: number; total: number };
+type RegisterStats = { total: number; active: number; upcoming: number; frozen: number; expired: number; cancelled: number; asOf: string };
 type Filters = {
   q: string;
   status: '' | PersistedStatus;
@@ -76,11 +78,14 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const statsRequestVersion = useRef(0);
+  const statsOptionsRef = useRef<{ period: string; dataScope: string; periodFrom?: string; periodTo?: string }>({ period: 'all', dataScope: 'currentBranch' });
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [filters, setFilters] = useState<Filters>(emptyFilters);
   const [appliedFilters, setAppliedFilters] = useState<Filters>(emptyFilters);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<RegisterResponse | null>(null);
+  const [stats, setStats] = useState<RegisterStats | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -125,11 +130,13 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
   const load = useCallback(async (nextPage: number, nextFilters: Filters) => {
     if (!branchId) {
       setData(null);
+      setStats(null);
       setLoading(false);
       setError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
       return;
     }
     const version = ++requestVersion.current;
+    const statsVersion = ++statsRequestVersion.current;
     setLoading(true);
     setError(null);
     try {
@@ -143,9 +150,18 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
       for (const key of ['startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'] as const) {
         if (nextFilters[key]) params.set(key, nextFilters[key]);
       }
-      const result = await apiRequest<RegisterResponse>(`/subscriptions?${params.toString()}`);
+      const statsOptions = statsOptionsRef.current;
+      params.set('period', statsOptions.period);
+      params.set('dataScope', statsOptions.dataScope);
+      if (statsOptions.periodFrom) params.set('periodFrom', statsOptions.periodFrom);
+      if (statsOptions.periodTo) params.set('periodTo', statsOptions.periodTo);
+      const [result, statsResult] = await Promise.all([
+        apiRequest<RegisterResponse>(`/subscriptions?${params.toString()}`),
+        apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null),
+      ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
+      if (statsVersion === statsRequestVersion.current) setStats(statsResult);
       setPage(result.page);
     } catch (requestError) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
@@ -155,13 +171,33 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
     }
   }, [branchId, isArabic]);
 
+  const loadStats = useCallback(async (
+    options: { period: string; dataScope: string; periodFrom?: string; periodTo?: string },
+    nextFilters: Filters = appliedFilters,
+  ) => {
+    if (!branchId) return;
+    const version = ++statsRequestVersion.current;
+    const params = new URLSearchParams({ branchId, period: options.period, dataScope: options.dataScope });
+    if (options.periodFrom) params.set('periodFrom', options.periodFrom);
+    if (options.periodTo) params.set('periodTo', options.periodTo);
+    if (nextFilters.q.trim()) params.set('q', nextFilters.q.trim());
+    if (nextFilters.status) params.set('status', nextFilters.status);
+    for (const key of ['startDateFrom', 'startDateTo', 'endDateFrom', 'endDateTo'] as const) {
+      if (nextFilters[key]) params.set(key, nextFilters[key]);
+    }
+    const result = await apiRequest<RegisterStats>(`/subscriptions/stats?${params.toString()}`).catch(() => null);
+    if (version === statsRequestVersion.current && activeBranch.current === branchId) setStats(result);
+  }, [branchId, appliedFilters]);
+
   useEffect(() => {
     activeBranch.current = branchId;
     requestVersion.current += 1;
+    statsRequestVersion.current += 1;
     setFilters(emptyFilters);
     setAppliedFilters(emptyFilters);
     setPage(1);
     setData(null);
+    setStats(null);
     void load(1, emptyFilters);
   }, [branchId, load]);
 
@@ -190,6 +226,28 @@ export default function SubscriptionsRegisterPage({ isArabic }: { isArabic: bool
         </div>
         <p className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-500">{words.readOnly}</p>
       </header>
+
+      <CounterPanel
+        page="subscriptions"
+        isArabic={isArabic}
+        onOptionsChange={(options) => {
+          const previous = statsOptionsRef.current;
+          const changed = previous.period !== options.period
+            || previous.dataScope !== options.dataScope
+            || (previous.periodFrom ?? '') !== (options.periodFrom ?? '')
+            || (previous.periodTo ?? '') !== (options.periodTo ?? '');
+          statsOptionsRef.current = options;
+          if (changed) void loadStats(options, appliedFilters);
+        }}
+        counters={[
+          { key: 'total', label: isArabic ? 'إجمالي الاشتراكات' : 'Total subscriptions', value: stats ? formatNumber(stats.total, locale) : '—' },
+          { key: 'active', label: isArabic ? 'النشطة' : 'Active', value: stats ? formatNumber(stats.active, locale) : '—' },
+          { key: 'upcoming', label: isArabic ? 'القادمة' : 'Upcoming', value: stats ? formatNumber(stats.upcoming, locale) : '—' },
+          { key: 'frozen', label: isArabic ? 'المجمّدة' : 'Frozen', value: stats ? formatNumber(stats.frozen, locale) : '—' },
+          { key: 'expired', label: isArabic ? 'المنتهية' : 'Expired', value: stats ? formatNumber(stats.expired, locale) : '—' },
+          { key: 'cancelled', label: isArabic ? 'الملغاة' : 'Cancelled', value: stats ? formatNumber(stats.cancelled, locale) : '—' },
+        ]}
+      />
 
       <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
         <form className="space-y-3" onSubmit={applyFilters}>

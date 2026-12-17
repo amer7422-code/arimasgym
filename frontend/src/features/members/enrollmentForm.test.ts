@@ -11,6 +11,8 @@ import {
   healthAnswered,
   healthProfileBody,
   normalizeForm,
+  hadPrivateDetails,
+  withoutPrivateDetails,
   paidTotal,
   percentFromAmount,
   stepOneProblems,
@@ -86,5 +88,29 @@ describe('add member form rules', () => {
     expect(old.subscription.trainerNote).toBe('');
     const withFollowUp = enrollmentBody({ ...old, followUp: { ...old.followUp, enabled: true, date: '2026-12-20', time: '09:30', note: ' اتصال ' } }, 'b', null);
     expect(withFollowUp.followUp).toMatchObject({ channel: 'CALL', note: 'اتصال', dueAt: expect.stringMatching(/^2026-12-2/) });
+  });
+});
+
+describe('form kept after a save with no answer', () => {
+  it('keeps no identity, guardian, emergency contact or notes', () => {
+    const form = {
+      step: 1 as const,
+      member: { ...emptyMember, fullName: 'سارة', phone: '0912345678', identityType: 'PASSPORT' as const, identityNumber: 'A1234567', guardianName: 'أحمد', guardianPhone: '0911111111', emergencyContactPhone: '0922222222', notes: 'ملاحظة' },
+      subscription: emptySubscription('2026-12-16'),
+      overrideReason: '',
+      followUp: emptyFollowUp('2026-12-16', null),
+      health: { ...emptyHealth, medicalConditions: 'ربو', medications: 'دواء' },
+    };
+    const kept = withoutPrivateDetails(form);
+    expect(JSON.stringify(kept)).not.toContain('ربو');
+    expect(kept.health).toEqual(emptyHealth);
+    expect(hadPrivateDetails({ ...kept, health: { ...emptyHealth, allergies: 'فول' } })).toBe(true);
+    expect(JSON.stringify(kept)).not.toContain('A1234567');
+    expect(JSON.stringify(kept)).not.toContain('0911111111');
+    expect(JSON.stringify(kept)).not.toContain('0922222222');
+    expect(kept.member.fullName).toBe('سارة');
+    expect(kept.member.identityType).toBe('PASSPORT');
+    expect(hadPrivateDetails(form)).toBe(true);
+    expect(hadPrivateDetails(kept)).toBe(false);
   });
 });

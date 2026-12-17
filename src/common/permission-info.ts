@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -16,6 +16,7 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'STORE', name: 'المتجر والمخزون', description: 'المنتجات والأصناف والمخزون ونقطة البيع.' },
   { key: 'MARKETING', name: 'التسويق وواتساب', description: 'قوالب رسائل واتساب وإعدادات الربط مع المزوّد الرسمي.' },
   { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
+  { key: 'HR', name: 'الموارد البشرية', description: 'ملفات الموظفين وفترات التوظيف والعقود وبيانات التعويضات التعاقدية.' },
 ];
 
 export interface PermissionInfo {
@@ -30,7 +31,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'staff.manage': { group: 'STAFF_ROLES', label: 'إدارة الموظفين', description: 'إضافة موظفين في الفرع وتعديل بياناتهم وكلمات مرورهم وتفعيلهم أو إيقافهم.' },
   'staff.assign.manager': { group: 'STAFF_ROLES', label: 'تعيين مديري الفروع', description: 'منح دور مدير الفرع لموظف أو إدارة من يحمله.' },
   'staff.assign.accountant': { group: 'STAFF_ROLES', label: 'تعيين المحاسبين', description: 'منح دور المحاسب لموظف أو إدارة من يحمله.' },
-  'staff.self.update': { group: 'STAFF_ROLES', label: 'تعديل بياناتي بنفسي', description: 'يسمح لمن يدير الموظفين بتعديل اسمه ورقم هاتفه (اسم الدخول) وبريده بنفسه. المالك يملكها دائما.' },
+  'staff.self.update': { group: 'STAFF_ROLES', label: 'تعديل بياناتي بنفسي', description: 'يسمح بتعديل اسم الحساب ورقم الهاتف والبريد للحساب الحالي فقط عبر PATCH /staff/me؛ ولا يمنح إدارة حسابات الموظفين أو تكليفاتهم.' },
   'role.manage': { group: 'STAFF_ROLES', label: 'تخصيص الأدوار والصلاحيات', description: 'تشغيل الصلاحيات وإيقافها لكل دور وإنشاء أدوار مخصصة. من يملكها يتحكم فعليا في النظام.' },
   'member.read': { group: 'MEMBERS', label: 'عرض الأعضاء', description: 'البحث عن الأعضاء وفتح ملفاتهم دون البيانات المالية.' },
   'member.finance.read': { group: 'MEMBERS', label: 'عرض البيانات المالية للأعضاء', description: 'رؤية أرصدة الأعضاء وكشوف حساباتهم واشتراكاتهم.' },
@@ -44,6 +45,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'discount.apply': { group: 'SUBSCRIPTIONS', label: 'خصم على الاشتراك', description: 'منح خصم عند بيع اشتراك، في حدود الحد الأقصى للخصم في الباقة إن وُجد.' },
   'discount.unlimited': { group: 'SUBSCRIPTIONS', label: 'خصم غير محدود (تجاوز حد الباقة)', description: 'منح خصم أكبر من الحد الأقصى المحدد في الباقة. صلاحية حساسة تُسجَّل في سجل التدقيق.' },
   'member.identity.override': { group: 'MEMBERS', label: 'تجاوز متطلبات الهوية والسن', description: 'حفظ عضو دون وثيقة هوية، أو بيع التدريب الشخصي دون اشتراك جيم أو دون تاريخ ميلاد، مع كتابة السبب. تبقى شروط السن الخاصة بالباقة سارية.' },
+  'member.contact.read': { group: 'MEMBERS', label: 'عرض بيانات ولي الأمر وجهة الطوارئ', description: 'رؤية اسم ولي الأمر وهاتفه وصلته، واسم جهة الطوارئ وهاتفها في ملف العضو.' },
   'member.identity.read': { group: 'MEMBERS', label: 'عرض رقم الهوية', description: 'رؤية رقم وثيقة الهوية في ملف العضو. من لا يملكها يرى أن الوثيقة مسجلة دون رقمها.' },
   'subscription.settings.manage': { group: 'SUBSCRIPTIONS', label: 'إعدادات الاشتراكات', description: 'ضبط السلوك الافتراضي عند إضافة عضو واشتراك لكل الفروع: هل الاشتراك اختياري، وشروط الهوية وولي الأمر والتدريب الشخصي، ومصادر الاشتراك.' },
   'member.followup.manage': { group: 'MEMBERS', label: 'متابعات الأعضاء', description: 'تحديد موعد المتابعة القادمة للعضو (اتصال أو واتساب أو زيارة)، وإنجازها أو إلغاؤها، وعرض قائمة المتابعات المستحقة في الفرع.' },
@@ -81,4 +83,15 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'whatsapp.account.manage': { group: 'MARKETING', label: 'حسابات واتساب', description: 'إضافة أرقام واتساب وربطها بمسح QR أو برمز ربط، وفك ربطها، وإرسال رسالة تجريبية لرقم موافق.' },
   'whatsapp.consent.manage': { group: 'MARKETING', label: 'موافقات واتساب', description: 'تسجيل موافقة العضو أو سحبها على الرسائل الخدمية والتسويقية عبر واتساب.' },
   'whatsapp.message.manage': { group: 'MARKETING', label: 'رسائل واتساب', description: 'إرسال رسالة واتساب لرقم موافق عبر طابور الإرسال، ورؤية سجل الرسائل، وإعادة إرسال المعلقة أو إلغاؤها.' },
+  'hr.employee.read': { group: 'HR', label: 'عرض ملفات الموظفين', description: 'عرض ملفات الموظفين وسجلهم الوظيفي داخل الفروع المسموح بها فقط.' },
+  'hr.employee.manage': { group: 'HR', label: 'إدارة ملفات الموظفين', description: 'إنشاء ملفات الموظفين وتعديل بياناتها الأساسية وربطها بحساب دخول موظف ضمن نطاق الفرع.' },
+  'hr.employment.manage': { group: 'HR', label: 'إدارة فترات العمل والتكليفات', description: 'إنشاء فترات العمل والتكليفات الفرعية وإغلاقها مع حفظ التاريخ ومنع تجاوز نطاق الفروع.' },
+  'hr.contracts.read': { group: 'HR', label: 'عرض عقود الموظفين', description: 'عرض بيانات العقود وإصداراتها وسجلها التاريخي دون بيانات التعويضات إلا بصلاحية منفصلة.' },
+  'hr.contracts.create': { group: 'HR', label: 'إنشاء عقود الموظفين', description: 'إنشاء عقد موظف ومسودته التعاقدية الأولى.' },
+  'hr.contracts.update': { group: 'HR', label: 'تعديل مسودات العقود', description: 'إنشاء إصدار تعاقدي جديد وتعديل المسودات غير المعتمدة فقط.' },
+  'hr.contracts.submit': { group: 'HR', label: 'إرسال العقود للمراجعة', description: 'قفل مسودة العقد وإرسالها إلى مسار الاعتماد.' },
+  'hr.contracts.approve': { group: 'HR', label: 'اعتماد العقود', description: 'اعتماد إصدار تعاقدي قيد المراجعة وتفعيل العقد وفق شروطه.' },
+  'hr.contracts.terminate': { group: 'HR', label: 'إنهاء العقود', description: 'إنهاء العقد مع حفظ السبب والسجل التاريخي.' },
+  'hr.compensation.read': { group: 'HR', label: 'عرض بيانات التعويضات', description: 'رؤية مبالغ الأجر والعملة ودورية الدفع المسجلة في الإصدار التعاقدي.' },
+  'hr.compensation.manage': { group: 'HR', label: 'إدارة بيانات التعويضات', description: 'إضافة أو تعديل بيانات التعويضات في مسودات العقود فقط، دون احتساب الرواتب أو صرفها.' },
 };

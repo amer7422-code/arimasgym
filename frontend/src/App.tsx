@@ -29,7 +29,7 @@ import {
   Globe2,
   LayoutDashboard,
   LoaderCircle,
-  LayoutGrid,
+  Menu,
   LockKeyhole,
   ShieldCheck,
   Settings,
@@ -782,6 +782,7 @@ function DashboardShell() {
 
       <div className={`min-h-screen ${sidebarSide === 'end' ? 'lg:pe-20' : 'lg:ps-20'}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+          <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" aria-hidden="true" /></button>
           {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {auth.isOwner && (
@@ -804,8 +805,6 @@ function DashboardShell() {
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
-            {/* Phones have no sidebar on screen; this opens it. Sign out is in the staff menu. */}
-            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </header>
 

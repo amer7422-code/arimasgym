@@ -50,3 +50,8 @@ Migration `20261216010000_mem_add_002_followups_health`: tables `member_follow_u
 ## 6. Not in this part
 
 OCR of identity cards (needs an outside provider and its cost: owner's choice), self-registration QR (spec PR 165 waits on the owner), wallet use at registration (a new member has no balance), dark mode (whole app), and the remaining settings sections and permissions, which come with their features in the next parts.
+
+## 7. Review fixes (Dec 16)
+
+- The follow-ups "Today" tab (`view=today`) lists only what is due from the start of today to the start of tomorrow in the branch time zone; anything earlier is under "Overdue". The Arabic label is now "اليوم". e2e: `member-care.e2e-spec.ts` checks yesterday's follow-up is not in "Today".
+- A save with no answer keeps the wizard's health answers out of the browser too; staff type them again before retrying.

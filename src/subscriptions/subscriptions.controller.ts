@@ -33,8 +33,15 @@ export class PlansController {
 
   @Get('stats')
   @RequirePermission('plan.manage', { scope: 'mixed' })
-  stats(@CurrentStaff() staff: StaffContext, @Query('branchId', ParseUUIDPipe) branchId: string) {
-    return this.subs.planStats(staff, branchId);
+  stats(
+    @CurrentStaff() staff: StaffContext,
+    @Query('branchId', ParseUUIDPipe) branchId: string,
+    @Query('period') period?: 'all' | 'today' | '7d' | '30d' | '90d' | 'custom',
+    @Query('dataScope') dataScope?: 'currentBranch' | 'accessibleBranches',
+    @Query('periodFrom') periodFrom?: string,
+    @Query('periodTo') periodTo?: string,
+  ) {
+    return this.subs.planStats(staff, branchId, { period, dataScope, periodFrom, periodTo });
   }
 
   @Post(':id/archive')
@@ -115,6 +122,12 @@ export class SubscriptionsController {
   @RequirePermission('subscription.expiring.manage', { scope: 'branch' })
   expiring(@CurrentStaff() staff: StaffContext, @Query() query: ExpiringSubscriptionsQueryDto): Promise<ExpiringSubscriptionsResponse> {
     return this.subs.listExpiring(staff, query);
+  }
+
+  @Get('stats')
+  @RequirePermission('member.read', { scope: 'branch' })
+  stats(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto) {
+    return this.subs.registerStats(staff, query);
   }
 
   @Get(':id')

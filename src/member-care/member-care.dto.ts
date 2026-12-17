@@ -30,7 +30,7 @@ export class UpdateFollowUpDto {
 
 export class ListFollowUpsDto {
   @IsUUID() branchId!: string;
-  // overdue: open and due before now; today: open and due today in the branch time zone; upcoming: open and later.
+  // overdue: open and due before today; today: open and due today in the branch time zone; upcoming: open and later.
   @IsOptional() @IsIn(['overdue', 'today', 'upcoming', 'open', 'closed']) view?: 'overdue' | 'today' | 'upcoming' | 'open' | 'closed';
   @IsOptional() @Transform(({ value }) => value === true || value === 'true') @IsBoolean() mine?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(500) page?: number;

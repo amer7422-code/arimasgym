@@ -1,4 +1,5 @@
-import type { Gender } from '@prisma/client';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import type { Gender, Prisma } from '@prisma/client';
 import { ageOn } from '../subscriptions/sale-rules';
 
 // MEM-ADD-001: the registration rules from the subscription settings and the plan.
@@ -92,5 +93,36 @@ export function checkEligibility(
       issues.push({ code: 'PT_GYM_MEMBERSHIP_REQUIRED', overridable: true, message: 'Personal training needs a current gym subscription' });
     }
   }
+  return issues;
+}
+
+// The registration rules as stored in the subscription settings, or their defaults before anyone saved them.
+export const DEFAULT_RULE_SETTINGS: EligibilitySettings = {
+  requireIdentity: false,
+  requireGuardianForMinors: false,
+  ptRequiresGymMembership: false,
+  ptMinAge: 16,
+  ptPlanTypeIds: [],
+};
+
+export async function loadRuleSettings(db: Prisma.TransactionClient): Promise<EligibilitySettings> {
+  const row = await db.subscriptionSettings.findUnique({
+    where: { id: 1 },
+    select: { requireIdentity: true, requireGuardianForMinors: true, ptRequiresGymMembership: true, ptMinAge: true, ptPlanTypeIds: true },
+  });
+  return row ?? DEFAULT_RULE_SETTINGS;
+}
+
+// The same check on every way a member is added or a subscription is sold: the add-member form, quick
+// registration, converting a lead and selling from the member's profile. A rule with no override refuses;
+// an overridable one needs member.identity.override and a written reason. Returns the rules passed by override.
+export function enforceEligibility(issues: EligibilityIssue[], canOverride: boolean, reason: string | undefined): EligibilityIssue[] {
+  const hard = issues.filter((i) => !i.overridable);
+  if (hard.length) throw new BadRequestException(hard.map((i) => i.message).join('; '));
+  if (issues.length === 0) return [];
+  if (!canOverride) {
+    throw new ForbiddenException(`${issues.map((i) => i.message).join('; ')}. Only a user with member.identity.override can save past this`);
+  }
+  if (!reason) throw new BadRequestException('Write the reason for the override');
   return issues;
 }

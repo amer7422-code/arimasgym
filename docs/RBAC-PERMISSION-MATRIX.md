@@ -41,6 +41,11 @@
 | `member.followup.manage` (MEM-ADD-002: plan, complete and list member follow-ups in the branch) | ✓ | ✓ | ✓ | — | — | — |
 | `member.health.read` (MEM-ADD-002: view the sport and health profile; sensitive health data) | ✓ | — | — | — | — | — |
 | `member.health.write` (MEM-ADD-002: enter or change the sport and health profile; audit names changed fields, never values) | ✓ | — | — | — | — | — |
+| `subscription.edit` (MEM-ADD-003: trainer, source, preferences, start date before first check-in; price never) | ✓ | ✓ | — | — | — | — |
+| `subscription.seller.update` (MEM-ADD-003: change the seller with a reason) | ✓ | ✓ | — | — | — | — |
+| `subscription.activation` (MEM-ADD-003: suspend and resume; SUSPENDED gives no entry) | ✓ | ✓ | — | — | — | — |
+| `subscription.freeze.backdate` (MEM-ADD-003: freeze from a past date within the settings limit, no check-in since) | ✓ | — | — | — | — | — |
+| `subscription.expiring.manage` (MEM-ADD-003: expiring and expired subscriptions list) | ✓ | ✓ | ✓ | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |

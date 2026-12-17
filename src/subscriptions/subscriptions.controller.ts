@@ -2,9 +2,12 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPi
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
-import { CancelDto, CreatePlanDto, CreatePlanTypeDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdatePlanTypeDto } from './subscriptions.dto';
+import {
+  CancelDto, CreatePlanDto, CreatePlanTypeDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SetPlanBranchPriceDto,
+  SubscriptionRegisterQueryDto, SuspendSubscriptionDto, UpdatePlanDto, UpdatePlanTypeDto, UpdateSellerDto,
+} from './subscriptions.dto';
 import { SubscriptionsService } from './subscriptions.service';
-import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 
 @Controller('plans')
 export class PlansController {
@@ -114,6 +117,13 @@ export class SubscriptionsController {
     return this.subs.sell(staff, dto);
   }
 
+  // MEM-ADD-003: subscriptions ending soon or ended lately, for calls and renewals.
+  @Get('expiring')
+  @RequirePermission('subscription.expiring.manage', { scope: 'branch' })
+  expiring(@CurrentStaff() staff: StaffContext, @Query() query: ExpiringSubscriptionsQueryDto): Promise<ExpiringSubscriptionsResponse> {
+    return this.subs.listExpiring(staff, query);
+  }
+
   @Get('stats')
   @RequirePermission('member.read', { scope: 'branch' })
   stats(@CurrentStaff() staff: StaffContext, @Query() query: SubscriptionRegisterQueryDto) {
@@ -130,7 +140,7 @@ export class SubscriptionsController {
   @HttpCode(HttpStatus.OK)
   @RequirePermission('subscription.freeze', { scope: 'branch' })
   freeze(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: FreezeDto): Promise<SubscriptionResponse> {
-    return this.subs.freeze(staff, id, dto.reason);
+    return this.subs.freeze(staff, id, dto);
   }
 
   @Post(':id/unfreeze')
@@ -145,5 +155,33 @@ export class SubscriptionsController {
   @RequirePermission('subscription.cancel', { scope: 'branch' })
   cancel(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: CancelDto): Promise<SubscriptionCancelResponse> {
     return this.subs.cancel(staff, id, dto.reason);
+  }
+
+  // MEM-ADD-003: trainer, source, preferences, note, and the start date before first use.
+  @Patch(':id')
+  @RequirePermission('subscription.edit', { scope: 'branch' })
+  edit(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: EditSubscriptionDto): Promise<SubscriptionResponse> {
+    return this.subs.edit(staff, id, dto);
+  }
+
+  @Post(':id/seller')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('subscription.seller.update', { scope: 'branch' })
+  updateSeller(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateSellerDto): Promise<SubscriptionResponse> {
+    return this.subs.updateSeller(staff, id, dto);
+  }
+
+  @Post(':id/suspend')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('subscription.activation', { scope: 'branch' })
+  suspend(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SuspendSubscriptionDto): Promise<SubscriptionResponse> {
+    return this.subs.suspend(staff, id, dto.reason);
+  }
+
+  @Post(':id/resume')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermission('subscription.activation', { scope: 'branch' })
+  resume(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<SubscriptionResponse> {
+    return this.subs.resume(staff, id);
   }
 }

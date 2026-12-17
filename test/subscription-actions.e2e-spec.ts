@@ -1,0 +1,180 @@
+import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { addDays, todayIn } from '../src/common/dates';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
+
+// MEM-ADD-003: edit, seller change, suspend and resume, backdated freeze and the expiring list.
+describe('subscription actions (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  const tok: Record<string, string> = {};
+  const ids: Record<string, string> = {};
+  let today = '';
+
+  const http = () => request(app.getHttpServer());
+  const as = (token: string) => ({
+    get: (url: string) => http().get(url).set('Authorization', `Bearer ${token}`),
+    post: (url: string, body: object = {}, key?: string) => {
+      const r = http().post(url).set('Authorization', `Bearer ${token}`);
+      return (key ? r.set('Idempotency-Key', key) : r).send(body);
+    },
+    put: (url: string, body: object) => http().put(url).set('Authorization', `Bearer ${token}`).send(body),
+    patch: (url: string, body: object) => http().patch(url).set('Authorization', `Bearer ${token}`).send(body),
+  });
+
+  let phoneSeq = 100;
+  const nextPhone = () => `+2499610${String(phoneSeq++).padStart(5, '0')}`;
+  const newMember = async (name: string) =>
+    (await as(tok.rec).post('/members', { fullName: name, phone: nextPhone(), homeBranchId: ids.b1 }).expect(201)).body.id as string;
+  const sell = async (memberId: string, startDate?: string) =>
+    (await as(tok.owner).post('/subscriptions', { memberId, planId: ids.plan, branchId: ids.b1, ...(startDate ? { startDate } : {}) }, idem()).expect(201)).body;
+  const entered = (memberId: string, subscriptionId: string, decidedAt = new Date()) =>
+    prisma.accessDecision.create({ data: { branchId: ids.b1, memberId, subscriptionId, method: 'MANUAL', result: 'ALLOWED', reason: 'OK', decidedAt } });
+
+  beforeAll(async () => {
+    ({ app, prisma } = await createTestApp());
+    await resetDatabase(prisma);
+    const owner = await staffWithToken(app, prisma, '+249961000001', [{ role: 'OWNER' }]);
+    tok.owner = owner.token;
+    ids.owner = owner.userId;
+    ids.b1 = (await as(tok.owner).post('/branches', { code: 'ACT1', name: 'فرع الإجراءات' }).expect(201)).body.id;
+    ids.b2 = (await as(tok.owner).post('/branches', { code: 'ACT2', name: 'فرع آخر' }).expect(201)).body.id;
+    const branch = await prisma.branch.findUniqueOrThrow({ where: { id: ids.b1 } });
+    today = todayIn(branch.timezone);
+    const rec = await staffWithToken(app, prisma, '+249961000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+    tok.rec = rec.token;
+    ids.rec = rec.userId;
+    const manager = await staffWithToken(app, prisma, '+249961000003', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }]);
+    tok.manager = manager.token;
+    ids.manager = manager.userId;
+    const trainer = await staffWithToken(app, prisma, '+249961000004', [{ role: 'TRAINER', branchId: ids.b1 }]);
+    ids.trainer = trainer.userId;
+    tok.trainer = trainer.token;
+    ids.otherTrainer = (await staffWithToken(app, prisma, '+249961000005', [{ role: 'TRAINER', branchId: ids.b2 }])).userId;
+    tok.recB2 = (await staffWithToken(app, prisma, '+249961000006', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).token;
+    ids.plan = (await as(tok.owner).post('/plans', { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', maxFreezeDays: 14 }).expect(201)).body.id;
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('edits trainer, source, preferences and note, and keeps them branch-bound', async () => {
+    const member = await newMember('عضو التعديل');
+    const sub = await sell(member);
+    await as(tok.rec).patch(`/subscriptions/${sub.id}`, { source: 'واتساب' }).expect(403);
+    const edited = await as(tok.manager).patch(`/subscriptions/${sub.id}`, {
+      trainerId: ids.trainer, source: ' واتساب ', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة',
+    }).expect(200);
+    expect(edited.body).toMatchObject({ trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة' });
+    // The edit screen reads these from the member profile, which needs only member.read, not member.finance.read.
+    const profile = await as(tok.trainer).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({
+      trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة', sellerId: expect.any(String),
+    });
+    expect(profile.body.subscriptions[0].price).toBeUndefined();
+    await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: ids.otherTrainer }).expect(400);
+    const cleared = await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: null, preferredTime: null }).expect(200);
+    expect(cleared.body).toMatchObject({ trainerId: null, preferredTime: null });
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_EDITED', entityId: sub.id }, orderBy: { createdAt: 'asc' } });
+    expect(audit?.data).toMatchObject({ trainerId: ids.trainer, source: 'واتساب', trainerNoteChanged: true });
+  });
+
+  it('moves the start date only with a reason and only before first use', async () => {
+    const member = await newMember('عضو تأجيل البداية');
+    const sub = await sell(member);
+    const later = addDays(today, 3);
+    await as(tok.manager).patch(`/subscriptions/${sub.id}`, { startDate: later }).expect(400);
+    const moved = await as(tok.manager).patch(`/subscriptions/${sub.id}`, { startDate: later, reason: 'سفر العضو' }).expect(200);
+    expect(moved.body).toMatchObject({ startDate: later, endDate: addDays(later, 29), state: 'UPCOMING' });
+    expect(await prisma.outboxEvent.count({ where: { eventType: 'membership.subscription.rescheduled', aggregateId: sub.id } })).toBe(1);
+
+    const used = await sell(await newMember('عضو حضر'));
+    await entered(used.memberId, used.id);
+    await as(tok.manager).patch(`/subscriptions/${used.id}`, { startDate: addDays(today, 2), reason: 'تأجيل' }).expect(409);
+  });
+
+  it('changes the seller with a reason, only to staff of the branch', async () => {
+    const sub = await sell(await newMember('عضو البائع'));
+    expect(sub.sellerId).toBe(ids.owner);
+    await as(tok.rec).post(`/subscriptions/${sub.id}/seller`, { sellerId: ids.rec, reason: 'البيع تم بواسطتها' }).expect(403);
+    await as(tok.manager).post(`/subscriptions/${sub.id}/seller`, { sellerId: ids.otherTrainer, reason: 'خطأ' }).expect(400);
+    const changed = await as(tok.manager).post(`/subscriptions/${sub.id}/seller`, { sellerId: ids.rec, reason: 'البيع تم بواسطتها' }).expect(200);
+    expect(changed.body.sellerId).toBe(ids.rec);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'SUBSCRIPTION_SELLER_CHANGED', entityId: sub.id } });
+    expect(audit?.data).toMatchObject({ from: ids.owner, to: ids.rec, reason: 'البيع تم بواسطتها' });
+  });
+
+  it('suspends and resumes; a suspended subscription opens no door and keeps its dates', async () => {
+    const member = await newMember('عضو الإيقاف');
+    const sub = await sell(member);
+    await as(tok.rec).post(`/subscriptions/${sub.id}/suspend`, { reason: 'مخالفة' }).expect(403);
+    await as(tok.manager).post(`/subscriptions/${sub.id}/suspend`, {}).expect(400);
+    const suspended = await as(tok.manager).post(`/subscriptions/${sub.id}/suspend`, { reason: 'مخالفة اللوائح' }).expect(200);
+    expect(suspended.body).toMatchObject({ state: 'SUSPENDED', startDate: sub.startDate, endDate: sub.endDate });
+    await as(tok.manager).post(`/subscriptions/${sub.id}/suspend`, { reason: 'مرة ثانية' }).expect(409);
+    await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, {}).expect(409);
+
+    await as(tok.owner).post('/payments', { memberId: member, branchId: ids.b1, amount: '15000.00', method: 'BANK_TRANSFER' }, idem()).expect(201);
+    const door = await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId: member }).expect(201);
+    expect(door.body).toMatchObject({ result: 'DENIED', reason: 'NO_VALID_SUBSCRIPTION' });
+    const register = await as(tok.rec).get(`/subscriptions?branchId=${ids.b1}&status=SUSPENDED`).expect(200);
+    expect(register.body.items.map((r: { id: string }) => r.id)).toContain(sub.id);
+
+    const resumed = await as(tok.manager).post(`/subscriptions/${sub.id}/resume`).expect(200);
+    expect(resumed.body.state).toBe('ACTIVE');
+    await as(tok.manager).post(`/subscriptions/${sub.id}/resume`).expect(409);
+    const open = await as(tok.rec).post('/check-ins', { branchId: ids.b1, memberId: member }).expect(201);
+    expect(open.body.result).toBe('ALLOWED');
+  });
+
+  it('starts a freeze on an earlier day only with the backdate permission, inside the limit and with no entry since', async () => {
+    const sub = await sell(await newMember('عضو تجميد سابق'), addDays(today, -10));
+    const threeDaysAgo = addDays(today, -3);
+    await as(tok.manager).post(`/subscriptions/${sub.id}/freeze`, { startDate: threeDaysAgo }).expect(403);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: addDays(today, 1) }).expect(400);
+    await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: addDays(today, -8) }).expect(400);
+    // Access decisions are append-only, so the refused case uses a member of its own.
+    const came = await sell(await newMember('عضو حضر بعد اليوم'), addDays(today, -10));
+    await entered(came.memberId, came.id, new Date(Date.now() - 86_400_000));
+    await as(tok.owner).post(`/subscriptions/${came.id}/freeze`, { startDate: threeDaysAgo }).expect(409);
+
+    const frozen = await as(tok.owner).post(`/subscriptions/${sub.id}/freeze`, { startDate: threeDaysAgo, reason: 'مرض' }).expect(200);
+    expect(frozen.body.state).toBe('FROZEN');
+    const unfrozen = await as(tok.owner).post(`/subscriptions/${sub.id}/unfreeze`).expect(200);
+    expect(unfrozen.body).toMatchObject({ frozenDaysUsed: 3, endDate: addDays(sub.endDate, 3) });
+
+    await as(tok.owner).put('/subscription-settings', { freezeBackdateMaxDays: 2 }).expect(200);
+    const other = await sell(await newMember('عضو حد التجميد'), addDays(today, -10));
+    await as(tok.owner).post(`/subscriptions/${other.id}/freeze`, { startDate: threeDaysAgo }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { freezeBackdateMaxDays: 7 }).expect(200);
+  });
+
+  it('lists subscriptions ending soon, leaving out members who renewed unless asked', async () => {
+    const ending = await sell(await newMember('عضو ينتهي قريباً'), addDays(today, -27));
+    const renewedMember = await newMember('عضو جدّد');
+    const renewedOld = await sell(renewedMember, addDays(today, -28));
+    await sell(renewedMember);
+    const ended = await sell(await newMember('عضو انتهى'), addDays(today, -31));
+
+    await as(tok.rec).get(`/subscriptions/expiring?branchId=${ids.b1}`).expect(200);
+    await as(tok.recB2).get(`/subscriptions/expiring?branchId=${ids.b1}`).expect(403);
+    const soon = await as(tok.rec).get(`/subscriptions/expiring?branchId=${ids.b1}&withinDays=3`).expect(200);
+    const soonIds = soon.body.items.map((r: { subscriptionId: string }) => r.subscriptionId);
+    expect(soonIds).toContain(ending.id);
+    expect(soonIds).not.toContain(renewedOld.id);
+    expect(soonIds).not.toContain(ended.id);
+    expect(soon.body.items.find((r: { subscriptionId: string }) => r.subscriptionId === ending.id)).toMatchObject({ daysLeft: 2, renewed: false, member: { fullName: 'عضو ينتهي قريباً' } });
+
+    const withRenewed = await as(tok.rec).get(`/subscriptions/expiring?branchId=${ids.b1}&withinDays=3&includeRenewed=true`).expect(200);
+    expect(withRenewed.body.items.find((r: { subscriptionId: string }) => r.subscriptionId === renewedOld.id)).toMatchObject({ renewed: true });
+    const lately = await as(tok.rec).get(`/subscriptions/expiring?branchId=${ids.b1}&withinDays=0&expiredDays=5&includeRenewed=false`).expect(200);
+    expect(lately.body.items.find((r: { subscriptionId: string }) => r.subscriptionId === ended.id)).toMatchObject({ daysLeft: -2, state: 'EXPIRED' });
+
+    await as(tok.owner).put('/subscription-settings', { expiringWindowDays: 1 }).expect(200);
+    const narrow = await as(tok.rec).get(`/subscriptions/expiring?branchId=${ids.b1}`).expect(200);
+    expect(narrow.body.withinDays).toBe(1);
+    expect(narrow.body.items.map((r: { subscriptionId: string }) => r.subscriptionId)).not.toContain(ending.id);
+  });
+});

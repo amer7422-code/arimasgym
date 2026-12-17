@@ -19,6 +19,7 @@ import {
   Tags,
   UserPlus,
   CalendarClock,
+  Hourglass,
   SlidersHorizontal,
   Library,
   PlugZap,
@@ -42,6 +43,7 @@ import {
 import MembersPage from './features/members/MembersPage';
 import AddMemberPage from './features/members/AddMemberPage';
 import FollowUpsPage from './features/members/FollowUpsPage';
+import ExpiringSubscriptionsPage from './features/members/ExpiringSubscriptionsPage';
 import SubscriptionSettingsPage from './features/packages/SubscriptionSettingsPage';
 import SubscriptionsRegisterPage from './features/subscriptions/SubscriptionsRegisterPage';
 import PackagesPage from './features/packages/PackagesPage';
@@ -82,7 +84,7 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -93,6 +95,7 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   members: '#/members',
   memberCreate: '#/members/new',
   followUps: '#/club/follow-ups',
+  expiring: '#/club/expiring',
   subscriptionSettings: '#/plans/subscription-settings',
   subscriptions: '#/subscriptions',
   plans: '#/plans',
@@ -409,6 +412,7 @@ function DashboardShell() {
   const canOpenMemberCreate = auth.hasPermission('member.write');
   const canOpenSubscriptionSettings = auth.hasPermission('subscription.settings.manage');
   const canOpenFollowUps = auth.hasPermission('member.followup.manage');
+  const canOpenExpiring = auth.hasPermission('subscription.expiring.manage');
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
@@ -473,6 +477,7 @@ function DashboardShell() {
   const showingWhatsappAutomations = activeSection === 'whatsappAutomations' && canOpenWhatsappSettings;
   const showingMemberCreate = activeSection === 'memberCreate' && canOpenMemberCreate;
   const showingFollowUps = activeSection === 'followUps' && canOpenFollowUps;
+  const showingExpiring = activeSection === 'expiring' && canOpenExpiring;
   const showingSubscriptionSettings = activeSection === 'subscriptionSettings' && canOpenSubscriptionSettings;
   const navigationGroups: DashboardNavigationGroup[] = [
     {
@@ -482,6 +487,7 @@ function DashboardShell() {
         { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
         { id: 'memberCreate', label: isArabic ? 'إضافة عضو' : 'Add member', icon: UserPlus, allowed: canOpenMemberCreate },
         { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: CalendarClock, allowed: canOpenFollowUps },
+        { id: 'expiring', label: isArabic ? 'اشتراكات تنتهي قريباً' : 'Expiring subscriptions', icon: Hourglass, allowed: canOpenExpiring },
         { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: ClipboardList, allowed: canOpenSubscriptions },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
@@ -616,6 +622,7 @@ function DashboardShell() {
         members: canOpenMembers,
         memberCreate: canOpenMemberCreate,
         followUps: canOpenFollowUps,
+        expiring: canOpenExpiring,
         subscriptionSettings: canOpenSubscriptionSettings,
         subscriptions: canOpenSubscriptions,
         plans: canOpenPlans,
@@ -661,7 +668,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring]);
 
 
   function toggleSidebarPin() {
@@ -714,6 +721,7 @@ function DashboardShell() {
       members: 'club',
       memberCreate: 'club',
       followUps: 'club',
+      expiring: 'club',
       subscriptionSettings: 'packages',
       subscriptions: 'club',
       plans: 'packages',
@@ -878,6 +886,8 @@ function DashboardShell() {
             />
           ) : showingFollowUps ? (
             <FollowUpsPage isArabic={isArabic} key={auth.branchId ?? 'no-branch'} />
+          ) : showingExpiring ? (
+            <ExpiringSubscriptionsPage isArabic={isArabic} key={auth.branchId ?? 'no-branch'} />
           ) : showingSubscriptionSettings ? (
             <SubscriptionSettingsPage isArabic={isArabic} />
           ) : showingMembers ? (

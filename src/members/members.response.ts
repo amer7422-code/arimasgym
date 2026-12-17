@@ -28,6 +28,12 @@ export interface MemberSubscriptionSummary {
   currency?: string;
   access: BranchAccess;
   remainingSessions: number | null;
+  // MEM-ADD-003: what the edit and seller screens show; nothing here is financial.
+  sellerId: string | null;
+  trainerId: string | null;
+  source: string | null;
+  preferredTime: string | null;
+  trainerNote: string | null;
 }
 
 export interface MemberDetailResponse {

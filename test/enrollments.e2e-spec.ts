@@ -201,6 +201,24 @@ describe('add member and subscription (e2e)', () => {
     const pt = await as(tok.owner).post('/enrollments', ptBody({ overrideReason: 'باقة تدريب فقط بموافقة الإدارة' }), idem()).expect(201);
     expect(pt.body.overridden).toEqual(['PT_GYM_MEMBERSHIP_REQUIRED']);
 
+    // The same rules on quick registration and on a sale from the member's profile.
+    const quick = (extra: object = {}) => ({ fullName: 'تسجيل سريع', phone: nextPhone(), homeBranchId: ids.b1, birthDate: '1990-01-01', ...extra });
+    await as(tok.rec).post('/members', quick()).expect(403);
+    await as(tok.owner).post('/members', quick()).expect(400);
+    const quickNoBirth = await as(tok.rec).post('/members', quick({ birthDate: undefined, identityType: 'OTHER', identityNumber: 'Q-0001' })).expect(400);
+    expect(JSON.stringify(quickNoBirth.body)).toContain('Enter the birth date');
+    const quickOk = await as(tok.rec).post('/members', quick({ identityType: 'OTHER', identityNumber: 'Q-0002' })).expect(201);
+    const quickOverride = await as(tok.owner).post('/members', quick({ overrideReason: 'سيحضر البطاقة' })).expect(201);
+    const quickAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_CREATED', entityId: quickOverride.body.id } });
+    expect(quickAudit.data).toMatchObject({ overridden: ['IDENTITY_REQUIRED'], overrideReason: 'سيحضر البطاقة' });
+    // A sale checks the member as stored: this one has no identity on file.
+    await as(tok.rec).post('/subscriptions', { memberId: quickOverride.body.id, planId: ids.gym, branchId: ids.b1 }, idem()).expect(403);
+    await as(tok.owner).post('/subscriptions', { memberId: quickOverride.body.id, planId: ids.gym, branchId: ids.b1 }, idem()).expect(400);
+    const soldOverride = await as(tok.owner).post('/subscriptions', { memberId: quickOverride.body.id, planId: ids.gym, branchId: ids.b1, overrideReason: 'سيحضر البطاقة' }, idem()).expect(201);
+    const saleAudit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'SUBSCRIPTION_SOLD', entityId: soldOverride.body.id } });
+    expect(saleAudit.data).toMatchObject({ overridden: ['IDENTITY_REQUIRED'], overrideReason: 'سيحضر البطاقة' });
+    await as(tok.rec).post('/subscriptions', { memberId: quickOk.body.id, planId: ids.gym, branchId: ids.b1 }, idem()).expect(201);
+
     // A subscription may become required.
     await as(tok.owner).put('/subscription-settings', { subscriptionOptional: false, requireIdentity: false, requireGuardianForMinors: false, ptRequiresGymMembership: false }).expect(200);
     await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(400);

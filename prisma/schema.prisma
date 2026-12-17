@@ -68,6 +68,9 @@ enum SubscriptionStatus {
   ACTIVE
   FROZEN
   CANCELLED
+  // MEM-ADD-003: stopped by staff (subscription.activation). Gives no entry and no extra days; resuming
+  // makes it ACTIVE again with the same dates.
+  SUSPENDED
 }
 
 enum PaymentMethod {
@@ -1906,6 +1909,10 @@ model SubscriptionSettings {
   helpVideoUrl             String?  @map("help_video_url") @db.VarChar(500)
   // Members one trainer takes at most; the suggested trainer is the least busy one below it.
   trainerCapacity          Int      @default(40) @map("trainer_capacity") @db.SmallInt
+  // MEM-ADD-003. How many days back a freeze may start (with subscription.freeze.backdate).
+  freezeBackdateMaxDays    Int      @default(7) @map("freeze_backdate_max_days") @db.SmallInt
+  // Days ahead the expiring-subscriptions list looks by default.
+  expiringWindowDays       Int      @default(7) @map("expiring_window_days") @db.SmallInt
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

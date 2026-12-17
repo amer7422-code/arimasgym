@@ -4,6 +4,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { formatCurrency, formatDate, formatNumber } from '../../shared/formatters';
 import { clearPending, isDefiniteRefusal, isSameRequest, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import { useAuth } from '../../auth/AuthProvider';
+import SubscriptionActions from './SubscriptionActions';
 
 type SubscriptionSummary = {
   id: string;
@@ -15,6 +16,11 @@ type SubscriptionSummary = {
   currency?: string;
   access: string;
   remainingSessions: number | null;
+  sellerId?: string | null;
+  trainerId?: string | null;
+  source?: string | null;
+  preferredTime?: string | null;
+  trainerNote?: string | null;
 };
 
 type Plan = {
@@ -36,11 +42,18 @@ type Props = {
   canFreeze: boolean;
   canCancel: boolean;
   canReadFinancials: boolean;
+  // MEM-ADD-003.
+  canEdit?: boolean;
+  // member.identity.override: may pass an overridable registration rule with a reason.
+  canOverrideRules?: boolean;
+  canChangeSeller?: boolean;
+  canActivate?: boolean;
+  canBackdateFreeze?: boolean;
   isArabic: boolean;
   onChanged: () => Promise<void>;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -52,6 +65,7 @@ function stateName(state: string, isArabic: boolean): string {
     ACTIVE: ['نشط', 'Active'],
     UPCOMING: ['قادم', 'Upcoming'],
     FROZEN: ['مجمّد', 'Frozen'],
+    SUSPENDED: ['موقوف', 'Suspended'],
     EXPIRED: ['منتهي', 'Expired'],
     CANCELLED: ['ملغي', 'Cancelled'],
   };
@@ -77,6 +91,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
+  const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,6 +99,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [freezeTarget, setFreezeTarget] = useState<string | null>(null);
   const [freezeReason, setFreezeReason] = useState('');
+  const [freezeStart, setFreezeStart] = useState('');
   const [cancelTarget, setCancelTarget] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState('');
 
@@ -93,6 +109,7 @@ export default function SubscriptionsPanel(props: Props) {
     choosePlan: isArabic ? 'اختر خطة متاحة' : 'Choose an available plan',
     startDate: isArabic ? 'تاريخ البداية (اختياري)' : 'Start date (optional)',
     salePrice: isArabic ? 'سعر البيع بعد الخصم (اختياري)' : 'Discounted sale price (optional)',
+    overrideReason: isArabic ? 'سبب تجاوز شرط التسجيل (عند الحاجة)' : 'Reason to pass a registration rule (if needed)',
     automaticDate: isArabic ? 'اتركه فارغًا ليحدد النظام بداية التجديد تلقائيًا بعد آخر اشتراك.' : 'Leave blank to schedule renewal after the latest subscription.',
     sellButton: isArabic ? 'تأكيد البيع' : 'Confirm sale',
     loadingPlans: isArabic ? 'جارٍ تحميل الخطط…' : 'Loading plans…',
@@ -103,6 +120,8 @@ export default function SubscriptionsPanel(props: Props) {
     cancel: isArabic ? 'إلغاء الاشتراك' : 'Cancel subscription',
     reason: isArabic ? 'السبب' : 'Reason',
     optionalReason: isArabic ? 'سبب التجميد (اختياري)' : 'Freeze reason (optional)',
+    freezeFrom: isArabic ? 'يبدأ التجميد من (لتجميد بأثر رجعي)' : 'Freeze starts on (for a past day)',
+    freezeFromHint: isArabic ? 'اتركه فارغاً ليبدأ اليوم. يُسمح فقط بأيام لم يحضر فيها العضو، وفي حدود إعدادات الاشتراكات.' : 'Leave blank to start today. Only days the member did not come, within the subscription settings.',
     cancelReason: isArabic ? 'سبب الإلغاء (مطلوب)' : 'Cancellation reason (required)',
     confirmFreeze: isArabic ? 'تأكيد التجميد' : 'Confirm freeze',
     confirmCancel: isArabic ? 'تأكيد الإلغاء' : 'Confirm cancellation',
@@ -146,7 +165,10 @@ export default function SubscriptionsPanel(props: Props) {
 
   function currentSaleBody(): SaleBody | null {
     if (!branchId || !planId) return null;
-    return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
+    return {
+      memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}),
+      ...(props.canOverrideRules && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+    };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
 
@@ -179,6 +201,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
     } catch (saleError) {
       if (!saleCommitted) {
         // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
@@ -199,6 +222,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
       setNotice(words.saleDone);
     } catch {
       setError(words.refreshFailed);
@@ -214,7 +238,7 @@ export default function SubscriptionsPanel(props: Props) {
     try {
       await apiRequest(`/subscriptions/${subscriptionId}/freeze`, {
         method: 'POST',
-        body: freezeReason.trim() ? { reason: freezeReason.trim() } : {},
+        body: { ...(freezeReason.trim() ? { reason: freezeReason.trim() } : {}), ...(props.canBackdateFreeze && freezeStart ? { startDate: freezeStart } : {}) },
       });
     } catch (actionError) {
       setError(messageOf(actionError, isArabic ? 'تعذر تجميد الاشتراك.' : 'Could not freeze subscription.'));
@@ -223,6 +247,7 @@ export default function SubscriptionsPanel(props: Props) {
     }
     setFreezeTarget(null);
     setFreezeReason('');
+    setFreezeStart('');
     setActionNeedsRefresh(true);
     setNotice(words.actionDone);
     try {
@@ -330,6 +355,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
                 <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">
@@ -358,7 +384,7 @@ export default function SubscriptionsPanel(props: Props) {
               <p className="mt-1 text-xs text-slate-600">{props.canReadFinancials && subscription.price !== undefined && subscription.currency ? <>{formatCurrency(subscription.price, subscription.currency, locale)} · </> : null}{subscription.remainingSessions === null ? '—' : formatNumber(subscription.remainingSessions, locale)} {isArabic ? 'جلسة متبقية' : 'sessions left'}</p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {canFreeze && subscription.state === 'ACTIVE' && (
-                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
+                  <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => { setFreezeTarget(subscription.id); setFreezeReason(''); setFreezeStart(''); setError(null); }} type="button"><PauseCircle className="me-1 inline h-4 w-4" />{words.freeze}</button>
                 )}
                 {canFreeze && subscription.state === 'FROZEN' && (
                   <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" disabled={busy || actionNeedsRefresh} onClick={() => void unfreeze(subscription.id)} type="button"><PlayCircle className="me-1 inline h-4 w-4" />{words.unfreeze}</button>
@@ -367,9 +393,26 @@ export default function SubscriptionsPanel(props: Props) {
                   <button className="rounded-xl border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700" disabled={busy || actionNeedsRefresh} onClick={() => { setCancelTarget(subscription.id); setCancelReason(''); setError(null); }} type="button"><XCircle className="me-1 inline h-4 w-4" />{words.cancel}</button>
                 )}
               </div>
+              {(props.canEdit || props.canChangeSeller || props.canActivate) && (
+                <div className="mt-2">
+                  <SubscriptionActions
+                    branchId={branchId}
+                    canActivate={props.canActivate ?? false}
+                    canChangeSeller={props.canChangeSeller ?? false}
+                    canEdit={props.canEdit ?? false}
+                    detail={{ startDate: subscription.startDate, sellerId: subscription.sellerId ?? null, trainerId: subscription.trainerId ?? null, source: subscription.source ?? null, preferredTime: subscription.preferredTime ?? null, trainerNote: subscription.trainerNote ?? null }}
+                    disabled={busy || actionNeedsRefresh}
+                    isArabic={isArabic}
+                    onDone={async () => { setNotice(words.actionDone); await onChanged(); }}
+                    state={subscription.state}
+                    subscriptionId={subscription.id}
+                  />
+                </div>
+              )}
               {freezeTarget === subscription.id && (
                 <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(event) => { event.preventDefault(); void freeze(subscription.id); }}>
                   <label className="block space-y-1"><span className="text-xs font-bold">{words.optionalReason}</span><input className="form-control" maxLength={500} onChange={(event) => setFreezeReason(event.target.value)} value={freezeReason} /></label>
+                  {props.canBackdateFreeze && <label className="block space-y-1"><span className="text-xs font-bold">{words.freezeFrom}</span><input className="form-control" max={new Date().toISOString().slice(0, 10)} onChange={(event) => setFreezeStart(event.target.value)} type="date" value={freezeStart} /><span className="block text-xs text-slate-500">{words.freezeFromHint}</span></label>}
                   <div className="flex gap-2"><button className="primary-button" disabled={busy || actionNeedsRefresh} type="submit">{words.confirmFreeze}</button><button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => setFreezeTarget(null)} type="button">{words.dismiss}</button></div>
                 </form>
               )}

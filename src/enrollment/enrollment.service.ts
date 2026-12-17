@@ -15,7 +15,7 @@ import { listPriceAt, SubscriptionsService } from '../subscriptions/subscription
 import { PrismaService } from '../prisma/prisma.service';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
-import { checkEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
+import { checkEligibility, enforceEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
 import { healthCompletion } from '../member-care/health-profile';
 import { MemberCareService } from '../member-care/member-care.service';
 import type {
@@ -55,6 +55,8 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     defaultFollowUpDays: s.defaultFollowUpDays,
     helpVideoUrl: s.helpVideoUrl,
     trainerCapacity: s.trainerCapacity,
+    freezeBackdateMaxDays: s.freezeBackdateMaxDays,
+    expiringWindowDays: s.expiringWindowDays,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -150,6 +152,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           // An empty string clears the video link.
           helpVideoUrl: dto.helpVideoUrl === undefined ? undefined : dto.helpVideoUrl?.trim() || null,
           trainerCapacity: dto.trainerCapacity,
+          freezeBackdateMaxDays: dto.freezeBackdateMaxDays,
+          expiringWindowDays: dto.expiringWindowDays,
           updatedById: staff.userId,
         },
       });
@@ -369,7 +373,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         guardianName: m.guardianName,
         guardianPhone: m.guardianPhone,
         guardianRelation: m.guardianRelation,
-      }, tx);
+      }, tx, { rulesChecked: true });
 
       let subscription: EnrollmentResponse['subscription'] = null;
       const payments: EnrollmentResponse['payments'] = [];
@@ -385,7 +389,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           source: sub.source,
           preferredTime: sub.preferredTime,
           trainerNote: sub.trainerNote,
-        }, tx, { overrideReason: overridden.length ? overrideReason : undefined });
+        }, tx, { rulesChecked: true, overrideReason: overridden.length ? overrideReason : undefined });
         subscription = sale;
         for (const payment of sub.payments) {
           const paid = await this.finance.collect(staff, {
@@ -435,14 +439,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
   // Refuses a rule that has no override, or one with an override the caller may not use or gave no reason for.
   // Returns the rules that were passed by override.
   private applyOverride(staff: StaffContext, branchId: string, issues: EligibilityIssue[], reason: string | undefined): EligibilityIssue[] {
-    const hard = issues.filter((i) => !i.overridable);
-    if (hard.length) throw new BadRequestException(hard.map((i) => i.message).join('; '));
-    if (issues.length === 0) return [];
-    if (!hasPermission(staff, 'member.identity.override', branchId)) {
-      throw new ForbiddenException(`${issues.map((i) => i.message).join('; ')}. Only a user with member.identity.override can save past this`);
-    }
-    if (!reason) throw new BadRequestException('Write the reason for the override');
-    return issues;
+    return enforceEligibility(issues, hasPermission(staff, 'member.identity.override', branchId), reason);
   }
 
   // ---------- drafts ----------

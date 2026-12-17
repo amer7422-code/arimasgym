@@ -18,6 +18,9 @@ export interface SubscriptionSettingsResponse {
   defaultFollowUpDays: number | null;
   helpVideoUrl: string | null;
   trainerCapacity: number;
+  // MEM-ADD-003.
+  freezeBackdateMaxDays: number;
+  expiringWindowDays: number;
   updatedAt: string;
 }
 

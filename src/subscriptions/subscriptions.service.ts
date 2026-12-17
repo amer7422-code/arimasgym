@@ -11,10 +11,13 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
-import type { PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
-import type { CreatePlanDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto } from './subscriptions.dto';
+import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
+import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
+import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
 const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true, type: true } as const;
+// MEM-ADD-003: the expiring list reads at most this many subscriptions of one branch per request.
+const EXPIRING_SCAN_LIMIT = 2000;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
 // F-53: the list price at a branch: its own row, else the plan price when the currencies match.
@@ -453,7 +456,7 @@ export class SubscriptionsService {
     staff: StaffContext,
     dto: SellSubscriptionDto,
     db?: Prisma.TransactionClient,
-    extra: { overrideReason?: string } = {},
+    extra: { overrideReason?: string; rulesChecked?: boolean } = {},
   ): Promise<SubscriptionSaleResponse> {
     assertBranch(staff, dto.branchId);
     const run = async (tx: Prisma.TransactionClient): Promise<SubscriptionSaleResponse> => {
@@ -517,6 +520,37 @@ export class SubscriptionsService {
         select: { id: true },
       });
       if (overlap) throw new ConflictException('Subscription dates overlap an existing non-cancelled subscription');
+
+      // A sale from the member's profile follows the same registration rules as the add-member form:
+      // identity, guardian for minors, the plan's age and gender, and personal training.
+      let overrideReason = extra.overrideReason;
+      let overridden: string[] = [];
+      if (!extra.rulesChecked) {
+        const settings = await loadRuleSettings(tx);
+        const personalTraining = plan.typeId !== null && settings.ptPlanTypeIds.includes(plan.typeId);
+        const gymMembership = settings.ptRequiresGymMembership && personalTraining
+          ? await tx.subscription.findFirst({
+              where: {
+                memberId: member.id,
+                status: { not: 'CANCELLED' },
+                startDate: { lte: toDbDate(startDate) },
+                endDate: { gte: toDbDate(startDate) },
+                plan: { OR: [{ typeId: null }, { typeId: { notIn: settings.ptPlanTypeIds } }] },
+              },
+              select: { id: true },
+            })
+          : null;
+        const issues = checkEligibility(settings, {
+          gender: member.gender,
+          birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
+          hasIdentity: Boolean(member.identityType && member.identityNumber),
+          hasGuardian: Boolean(member.guardianName && member.guardianPhone),
+          hasGymMembership: gymMembership !== null,
+        }, plan, startDate);
+        const reason = dto.overrideReason?.trim() || undefined;
+        overridden = enforceEligibility(issues, hasPermission(staff, 'member.identity.override', dto.branchId), reason).map((i) => i.code);
+        if (overridden.length) overrideReason = reason;
+      }
       const allowedBranchIds =
         plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
 
@@ -582,7 +616,8 @@ export class SubscriptionsService {
             memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate,
             sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
-            ...(extra.overrideReason ? { overrideReason: extra.overrideReason } : {}),
+            ...(overrideReason ? { overrideReason } : {}),
+            ...(overridden.length ? { overridden } : {}),
           },
         },
         tx,
@@ -772,7 +807,8 @@ export class SubscriptionsService {
     return this.view(sub, todayIn(tz));
   }
 
-  async freeze(staff: StaffContext, id: string, reason?: string): Promise<SubscriptionResponse> {
+  async freeze(staff: StaffContext, id: string, dto: FreezeDto = {}): Promise<SubscriptionResponse> {
+    const { reason } = dto;
     const { sub, tz } = await this.load(staff, id);
     const updated = await this.prisma.$transaction(async (tx) => {
       await this.lockMember(tx, sub.memberId);
@@ -782,6 +818,22 @@ export class SubscriptionsService {
       const state = subscriptionState(current, today);
       if (state !== 'ACTIVE') throw new ConflictException(`Only an active subscription can be frozen (it is ${state})`);
       if (current.frozenDaysUsed >= current.maxFreezeDays) throw new ConflictException('No freeze days left on this subscription');
+      // MEM-ADD-003: a freeze can start on an earlier day the member did not come.
+      const startDate = dto.startDate ?? today;
+      if (startDate !== today) {
+        if (!isDateString(startDate)) throw new BadRequestException('startDate is not a valid date');
+        if (startDate > today) throw new BadRequestException('A freeze cannot start in the future');
+        if (!hasPermission(staff, 'subscription.freeze.backdate', sub.member.homeBranchId)) throw new ForbiddenException('Starting a freeze in the past needs subscription.freeze.backdate');
+        const { freezeBackdateMaxDays } = await this.actionSettings(tx);
+        if (daysBetween(startDate, today) > freezeBackdateMaxDays) throw new BadRequestException(`A freeze can start at most ${freezeBackdateMaxDays} days back`);
+        if (startDate < fromDbDate(current.startDate)) throw new BadRequestException('A freeze cannot start before the subscription');
+        const [entered, overlapping] = await Promise.all([
+          tx.accessDecision.count({ where: { memberId: current.memberId, result: 'ALLOWED', decidedAt: { gte: localMidnightUtc(startDate, tz) } } }),
+          tx.subscriptionFreeze.count({ where: { subscriptionId: id, endDate: { gt: toDbDate(startDate) } } }),
+        ]);
+        if (entered > 0) throw new ConflictException('The member entered the club since that day');
+        if (overlapping > 0) throw new ConflictException('An earlier freeze covers that day');
+      }
 
       // Freezing extends the current end date on unfreeze. Do not allow it to
       // move into a later subscription that has already been sold.
@@ -793,8 +845,8 @@ export class SubscriptionsService {
 
       const changed = await tx.subscription.updateMany({ where: { id, status: 'ACTIVE' }, data: { status: 'FROZEN' } });
       if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
-      await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(today), reason, createdById: staff.userId } });
-      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason } }, tx);
+      await tx.subscriptionFreeze.create({ data: { subscriptionId: id, startDate: toDbDate(startDate), reason, createdById: staff.userId } });
+      await this.audit.record({ action: 'SUBSCRIPTION_FROZEN', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId, data: { reason, ...(startDate !== today ? { startDate, backdated: true } : {}) } }, tx);
       await this.outbox.append(tx, {
         eventType: 'membership.subscription.frozen', aggregateType: 'subscription', aggregateId: id,
         branchId: current.soldAtBranchId,
@@ -880,6 +932,192 @@ export class SubscriptionsService {
       return tx.subscription.findUniqueOrThrow({ where: { id } });
     });
     return { ...this.view(updated, todayIn(tz)), balance: fmt(await this.ledger.memberBalance(sub.memberId, sub.currency)), balanceCurrency: sub.currency };
+  }
+
+  // ---------- MEM-ADD-003: subscription actions ----------
+
+  private async actionSettings(db: Prisma.TransactionClient) {
+    const s = await db.subscriptionSettings.findUnique({ where: { id: 1 }, select: { freezeBackdateMaxDays: true, expiringWindowDays: true } });
+    return { freezeBackdateMaxDays: s?.freezeBackdateMaxDays ?? 7, expiringWindowDays: s?.expiringWindowDays ?? 7 };
+  }
+
+  // Trainer, source, preferences and note change freely. Moving the start date keeps the
+  // length and is allowed only before the subscription was ever used or frozen.
+  async edit(staff: StaffContext, id: string, dto: EditSubscriptionDto): Promise<SubscriptionResponse> {
+    const { sub, tz } = await this.load(staff, id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current || current.status === 'CANCELLED') throw new ConflictException('A cancelled subscription cannot be edited');
+      const today = todayIn(tz);
+      const data: Prisma.SubscriptionUncheckedUpdateInput = {};
+      const changes: Record<string, string | null> = {};
+
+      if (dto.trainerId !== undefined) {
+        if (dto.trainerId !== null && !(await staffAtBranch(tx, dto.trainerId, current.soldAtBranchId, 'TRAINER'))) {
+          throw new BadRequestException('The trainer is not an active trainer at this branch');
+        }
+        data.trainerId = dto.trainerId;
+        changes.trainerId = dto.trainerId;
+      }
+      if (dto.source !== undefined) {
+        const source = dto.source.trim() || null;
+        data.source = source;
+        changes.source = source;
+      }
+      if (dto.preferredTime !== undefined) {
+        data.preferredTime = dto.preferredTime;
+        changes.preferredTime = dto.preferredTime;
+      }
+      if (dto.trainerNote !== undefined) data.trainerNote = dto.trainerNote.trim() || null;
+
+      let moved: { from: string; to: string; endDate: string } | null = null;
+      if (dto.startDate !== undefined && dto.startDate !== fromDbDate(current.startDate)) {
+        if (!dto.reason) throw new BadRequestException('Moving the start date needs a reason');
+        if (!isDateString(dto.startDate)) throw new BadRequestException('startDate is not a valid date');
+        const state = subscriptionState(current, today);
+        if (state !== 'UPCOMING' && state !== 'ACTIVE') throw new ConflictException(`The dates of a ${state.toLowerCase()} subscription cannot move`);
+        if (dto.startDate < addDays(today, -31)) throw new BadRequestException('startDate is too far in the past');
+        const [used, freezes] = await Promise.all([
+          tx.accessDecision.count({ where: { subscriptionId: id, result: 'ALLOWED' } }),
+          tx.subscriptionFreeze.count({ where: { subscriptionId: id } }),
+        ]);
+        if (used > 0) throw new ConflictException('The member already entered on this subscription; its dates cannot move');
+        if (freezes > 0) throw new ConflictException('This subscription was frozen; its dates cannot move');
+        const endDate = addDays(dto.startDate, daysBetween(fromDbDate(current.startDate), fromDbDate(current.endDate)));
+        const overlap = await tx.subscription.findFirst({
+          where: { memberId: current.memberId, id: { not: id }, status: { not: 'CANCELLED' }, startDate: { lte: toDbDate(endDate) }, endDate: { gte: toDbDate(dto.startDate) } },
+          select: { id: true },
+        });
+        if (overlap) throw new ConflictException('The new dates overlap another subscription of this member');
+        data.startDate = toDbDate(dto.startDate);
+        data.endDate = toDbDate(endDate);
+        moved = { from: fromDbDate(current.startDate), to: dto.startDate, endDate };
+      }
+      if (Object.keys(data).length === 0) return current;
+
+      const after = await tx.subscription.update({ where: { id }, data });
+      await this.audit.record({
+        action: 'SUBSCRIPTION_EDITED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId,
+        data: {
+          ...changes,
+          ...(dto.trainerNote !== undefined ? { trainerNoteChanged: true } : {}),
+          ...(moved ? { startDateFrom: moved.from, startDateTo: moved.to, endDate: moved.endDate, reason: dto.reason ?? null } : {}),
+        },
+      }, tx);
+      if (moved) {
+        await this.outbox.append(tx, {
+          eventType: 'membership.subscription.rescheduled', aggregateType: 'subscription', aggregateId: id,
+          branchId: current.soldAtBranchId,
+          payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId, startDate: moved.to, endDate: moved.endDate },
+        });
+      }
+      return after;
+    });
+    return this.view(updated, todayIn(tz));
+  }
+
+  async updateSeller(staff: StaffContext, id: string, dto: UpdateSellerDto): Promise<SubscriptionResponse> {
+    const { sub, tz } = await this.load(staff, id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current || current.status === 'CANCELLED') throw new ConflictException('A cancelled subscription cannot be changed');
+      if (current.sellerId === dto.sellerId) return current;
+      if (!(await staffAtBranch(tx, dto.sellerId, current.soldAtBranchId))) throw new BadRequestException('The seller is not active staff at this branch');
+      const after = await tx.subscription.update({ where: { id }, data: { sellerId: dto.sellerId } });
+      await this.audit.record({
+        action: 'SUBSCRIPTION_SELLER_CHANGED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId,
+        data: { from: current.sellerId, to: dto.sellerId, reason: dto.reason },
+      }, tx);
+      return after;
+    });
+    return this.view(updated, todayIn(tz));
+  }
+
+  // Suspending stops entry without moving the dates; the days pass. Resuming makes it active again.
+  async suspend(staff: StaffContext, id: string, reason: string): Promise<SubscriptionResponse> {
+    return this.setSuspended(staff, id, true, reason);
+  }
+
+  async resume(staff: StaffContext, id: string): Promise<SubscriptionResponse> {
+    return this.setSuspended(staff, id, false);
+  }
+
+  private async setSuspended(staff: StaffContext, id: string, suspend: boolean, reason?: string): Promise<SubscriptionResponse> {
+    const { sub, tz } = await this.load(staff, id);
+    const updated = await this.prisma.$transaction(async (tx) => {
+      await this.lockMember(tx, sub.memberId);
+      const current = await tx.subscription.findUnique({ where: { id } });
+      if (!current) throw new NotFoundException();
+      const state = subscriptionState(current, todayIn(tz));
+      if (suspend && state !== 'ACTIVE' && state !== 'UPCOMING') throw new ConflictException(`Only an active or upcoming subscription can be suspended (it is ${state})`);
+      if (!suspend && current.status !== 'SUSPENDED') throw new ConflictException('Subscription is not suspended');
+      const changed = await tx.subscription.updateMany({
+        where: { id, status: suspend ? 'ACTIVE' : 'SUSPENDED' },
+        data: { status: suspend ? 'SUSPENDED' : 'ACTIVE' },
+      });
+      if (changed.count !== 1) throw new ConflictException('Subscription changed meanwhile');
+      await this.audit.record({
+        action: suspend ? 'SUBSCRIPTION_SUSPENDED' : 'SUBSCRIPTION_RESUMED', entity: 'subscription', entityId: id, branchId: current.soldAtBranchId,
+        data: suspend ? { reason: reason ?? null } : {},
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: suspend ? 'membership.subscription.suspended' : 'membership.subscription.resumed', aggregateType: 'subscription', aggregateId: id,
+        branchId: current.soldAtBranchId,
+        payload: { subscriptionId: id, memberId: current.memberId, branchId: current.soldAtBranchId },
+      });
+      return tx.subscription.findUniqueOrThrow({ where: { id } });
+    });
+    return this.view(updated, todayIn(tz));
+  }
+
+  // Subscriptions of the branch's members that end soon or ended lately, for calls and renewals.
+  async listExpiring(staff: StaffContext, query: ExpiringSubscriptionsQueryDto): Promise<ExpiringSubscriptionsResponse> {
+    assertBranch(staff, query.branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: query.branchId }, select: { timezone: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const settings = await this.actionSettings(this.prisma);
+    const withinDays = query.withinDays ?? settings.expiringWindowDays;
+    const expiredDays = query.expiredDays ?? 0;
+    const today = todayIn(branch.timezone);
+    const rows = await this.prisma.subscription.findMany({
+      where: {
+        member: { homeBranchId: query.branchId },
+        status: { in: ['ACTIVE', 'FROZEN'] },
+        endDate: { gte: toDbDate(addDays(today, -expiredDays)), lte: toDbDate(addDays(today, withinDays)) },
+      },
+      select: {
+        id: true, memberId: true, startDate: true, endDate: true, status: true, sellerId: true, trainerId: true, remainingSessions: true,
+        member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
+        plan: { select: { id: true, name: true } },
+      },
+      orderBy: [{ endDate: 'asc' }, { id: 'asc' }],
+      take: EXPIRING_SCAN_LIMIT,
+    });
+    // A member who already holds a later subscription has renewed.
+    const later = rows.length === 0 ? [] : await this.prisma.subscription.findMany({
+      where: { memberId: { in: [...new Set(rows.map((r) => r.memberId))] }, status: { not: 'CANCELLED' }, endDate: { gt: toDbDate(today) } },
+      select: { id: true, memberId: true, startDate: true },
+    });
+    const renewed = (r: (typeof rows)[number]) => later.some((l) => l.memberId === r.memberId && l.id !== r.id && l.startDate.getTime() > r.endDate.getTime());
+    const all = rows
+      .map((r) => ({
+        subscriptionId: r.id,
+        member: r.member,
+        plan: r.plan,
+        startDate: fromDbDate(r.startDate),
+        endDate: fromDbDate(r.endDate),
+        daysLeft: daysBetween(today, fromDbDate(r.endDate)),
+        state: subscriptionState(r, today),
+        remainingSessions: r.remainingSessions,
+        sellerId: r.sellerId,
+        trainerId: r.trainerId,
+        renewed: renewed(r),
+      }))
+      .filter((r) => query.includeRenewed || !r.renewed);
+    const { page, pageSize, skip, take } = pageWindow(query);
+    return { ...pageResult(all.slice(skip, skip + take), all.length, page, pageSize), withinDays, expiredDays, truncated: rows.length === EXPIRING_SCAN_LIMIT };
   }
 
   private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {

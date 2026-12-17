@@ -10,6 +10,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
+import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
 
@@ -66,12 +67,26 @@ export class MembersService {
     private readonly outbox: OutboxService,
   ) {}
 
-  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient): Promise<MemberListItem> {
+  // extra.rulesChecked: the add-member form has already applied the registration rules in its own transaction.
+  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient, extra: { rulesChecked?: boolean } = {}): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
-      const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true } });
+      const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true, timezone: true } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+      // Quick registration and lead conversion follow the same identity and guardian rules as the add-member form.
+      const overrideReason = dto.overrideReason?.trim() || undefined;
+      let overridden: string[] = [];
+      if (!extra.rulesChecked) {
+        const issues = checkEligibility(await loadRuleSettings(tx), {
+          gender: dto.gender ?? null,
+          birthDate: dto.birthDate?.slice(0, 10) ?? null,
+          hasIdentity: Boolean(dto.identityType && dto.identityNumber?.trim()),
+          hasGuardian: Boolean(dto.guardianName?.trim() && dto.guardianPhone?.trim()),
+          hasGymMembership: false,
+        }, null, todayIn(branch.timezone));
+        overridden = enforceEligibility(issues, hasPermission(staff, 'member.identity.override', dto.homeBranchId), overrideReason).map((i) => i.code);
+      }
       const member = await tx.member.create({
         data: {
           fullName: dto.fullName.trim(),
@@ -89,7 +104,10 @@ export class MembersService {
         },
         select: MEMBER_LIST_SELECT,
       });
-      await this.audit.record({ action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId }, tx);
+      await this.audit.record({
+        action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId,
+        ...(overridden.length ? { data: { overridden, overrideReason: overrideReason ?? null } } : {}),
+      }, tx);
       await this.outbox.append(tx, {
         eventType: 'member.created', aggregateType: 'member', aggregateId: member.id,
         branchId: dto.homeBranchId, payload: { memberId: member.id, branchId: dto.homeBranchId, memberNo: member.memberNo },
@@ -176,6 +194,11 @@ export class MembersService {
         ...(canReadFinancials ? { price: fmt(s.price), currency: s.currency } : {}),
         access: s.access,
         remainingSessions: s.remainingSessions,
+        sellerId: s.sellerId,
+        trainerId: s.trainerId,
+        source: s.source,
+        preferredTime: s.preferredTime,
+        trainerNote: s.trainerNote,
       })),
       createdAt: member.createdAt,
     };

@@ -127,4 +127,7 @@ export class UpdateSubscriptionSettingsDto {
   // https only; an empty string clears it.
   @IsOptional() @IsString() @MaxLength(500) @Matches(/^(https:\/\/\S+)?$/, { message: 'helpVideoUrl must start with https://' }) helpVideoUrl?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(1000) trainerCapacity?: number;
+  // MEM-ADD-003: how far back a freeze may start, and the default window of the expiring list.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) freezeBackdateMaxDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) expiringWindowDays?: number;
 }

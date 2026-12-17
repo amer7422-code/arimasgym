@@ -130,6 +130,11 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.unfreeze': { kind: 'permission', permissions: ['subscription.freeze'] },
   'SubscriptionsController.cancel': { kind: 'permission', permissions: ['subscription.cancel'] },
+  'SubscriptionsController.expiring': { kind: 'permission', permissions: ['subscription.expiring.manage'] },
+  'SubscriptionsController.edit': { kind: 'permission', permissions: ['subscription.edit'] },
+  'SubscriptionsController.updateSeller': { kind: 'permission', permissions: ['subscription.seller.update'] },
+  'SubscriptionsController.suspend': { kind: 'permission', permissions: ['subscription.activation'] },
+  'SubscriptionsController.resume': { kind: 'permission', permissions: ['subscription.activation'] },
   'MembersController.search': { kind: 'permission', permissions: ['member.read'] },
   'MembersController.create': { kind: 'permission', permissions: ['member.write'] },
   'MembersController.get': { kind: 'permission', permissions: ['member.read'] },
@@ -240,13 +245,14 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
   BRANCH_MANAGER: [
     'staff.manage', 'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
+    'subscription.edit', 'subscription.seller.update', 'subscription.activation', 'subscription.expiring.manage',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
   ],
   RECEPTIONIST: [
-    'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell', 'subscription.freeze',
+    'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read', 'pos.sell', 'order.read',
   ],
   ACCOUNTANT: [

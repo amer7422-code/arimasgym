@@ -91,6 +91,14 @@ export const PERMISSIONS = [
   // HR-STAFF-02. Teams inside one branch; defaults follow staff.manage (OWNER, BRANCH_MANAGER).
   'hr.teams.read',
   'hr.teams.manage',
+  // HR-SHIFTS-03. Staff shifts and attendance; defaults OWNER and BRANCH_MANAGER. hr.attendance.scan records a
+  // staff member's attendance from their code, so reception and the kiosk hold it too (owner's choice).
+  'hr.shifts.read',
+  'hr.shifts.manage',
+  'hr.attendance.read',
+  'hr.attendance.record',
+  'hr.attendance.correct',
+  'hr.attendance.scan',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -107,6 +115,8 @@ export const PERMISSIONS = [
   'notify.leads',
   'notify.cash',
   'notify.whatsapp',
+  // HR-SHIFTS-03: late or absent staff today, and attendance corrections waiting; defaults follow hr.attendance.read.
+  'notify.attendance',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -187,6 +197,12 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.employment.manage': 'BRANCH',
   'hr.teams.read': 'BRANCH',
   'hr.teams.manage': 'BRANCH',
+  'hr.shifts.read': 'BRANCH',
+  'hr.shifts.manage': 'BRANCH',
+  'hr.attendance.read': 'BRANCH',
+  'hr.attendance.record': 'BRANCH',
+  'hr.attendance.correct': 'BRANCH',
+  'hr.attendance.scan': 'BRANCH',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',
@@ -199,11 +215,13 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.leads': 'BRANCH',
   'notify.cash': 'BRANCH',
   'notify.whatsapp': 'ORG',
+  'notify.attendance': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
-// settings say; the database rejects any other kiosk row. Adding one needs the owner's approval.
-export const KIOSK_ALLOWED: readonly Permission[] = ['checkin.record'];
+// settings say; the database rejects any other kiosk row. Adding one needs the owner's approval
+// (hr.attendance.scan: owner's yes on 2026-12-17, the kiosk scans a staff code to record attendance only).
+export const KIOSK_ALLOWED: readonly Permission[] = ['checkin.record', 'hr.attendance.scan'];
 
 // R5: a custom role is built on one of these. Never OWNER (S1, P1) and never KIOSK (K1).
 export const CUSTOM_ROLE_BASES: readonly StaffRole[] = ['BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER'];
@@ -223,6 +241,12 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'staff.status',
     'hr.teams.read',
     'hr.teams.manage',
+    'hr.shifts.read',
+    'hr.shifts.manage',
+    'hr.attendance.read',
+    'hr.attendance.record',
+    'hr.attendance.correct',
+    'hr.attendance.scan',
     'member.read',
     'member.contact.read',
     'member.finance.read',
@@ -263,6 +287,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.subscriptions',
     'notify.leads',
     'notify.cash',
+    'notify.attendance',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -278,6 +303,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'invoice.read',
     'cash.session',
     'checkin.record',
+    'hr.attendance.scan',
     'product.read',
     'stock.read',
     'pos.sell',
@@ -288,7 +314,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash'],
   TRAINER: ['member.read'],
-  KIOSK: ['checkin.record'],
+  KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
 // The permission an assigner needs to give each base role (SEC-RBAC-01 §6.3). OWNER is never grantable

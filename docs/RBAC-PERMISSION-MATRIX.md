@@ -18,6 +18,12 @@
 | `staff.status` (disable/enable, with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
 | `hr.teams.read` (staff teams of a branch; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
 | `hr.teams.manage` (create, rename, archive teams, set members and leads; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
+| `hr.shifts.read` (shift templates, weekly plan, attendance settings; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
+| `hr.shifts.manage` (create and edit templates, plan and clear shifts, rotations, grace settings; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.read` (staff attendance records and correction requests of a branch; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.record` (clock someone in or out at the moment; ask for a correction of someone else's record; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.correct` (correct someone else's record at once; approve or reject correction requests; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
+| `hr.attendance.scan` (scan a staff member's one-minute attendance code at reception; HR-SHIFTS-03) | ✓ | ✓ | ✓ | — | — | ✓ |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -79,6 +85,7 @@
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
+| `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -111,6 +118,14 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PUT /staff/me/photo` (HR-STAFF-02) | `staff.self.update` |
 | `GET /hr/teams` (HR-STAFF-02) | `hr.teams.read`, teams in the caller's branch scope |
 | `POST /hr/teams`, `PATCH /hr/teams/:id`, `PUT /hr/teams/:id/members` (HR-STAFF-02) | `hr.teams.manage`, team branch in scope |
+| `GET /hr/shift-templates`, `GET /hr/shifts`, `GET /hr/shifts/settings` (HR-SHIFTS-03) | `hr.shifts.read`, branch in scope |
+| `POST /hr/shift-templates`, `PATCH`/`DELETE /hr/shift-templates/:id`, `POST /hr/shifts/assign`, `/clear`, `/rotation`, `PUT /hr/shifts/settings` (HR-SHIFTS-03) | `hr.shifts.manage`, branch in scope; planned people must work at the branch that day |
+| `GET /hr/attendance`, `GET /hr/attendance/corrections` (HR-SHIFTS-03) | `hr.attendance.read`, branch in scope |
+| `POST /hr/attendance/scan` (HR-SHIFTS-03, idempotent) | `hr.attendance.scan`, branch in scope, kiosk allowed; the code is signed and valid for 60 seconds |
+| `POST /hr/attendance/events` (HR-SHIFTS-03, idempotent) | `hr.attendance.record`, branch in scope; never one's own record |
+| `GET /hr/attendance/me`, `GET /hr/attendance/me/code` (HR-SHIFTS-03) | Staff authentication, own staff file only; refused for kiosk-only accounts |
+| `POST /hr/attendance/corrections` (HR-SHIFTS-03) | Own record: staff authentication, waits for a decision. Someone else's: `hr.attendance.correct` (applied at once) or `hr.attendance.record` (waits) |
+| `POST /hr/attendance/corrections/:id/approve`, `/reject` (HR-SHIFTS-03) | `hr.attendance.correct`; never about one's own record |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
@@ -223,3 +238,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - An alert shows in a branch only when the reader holds both its receive permission and the permission of the screen it opens there. The WhatsApp alert needs both at organization level.
 - Code defaults follow the screen permission, and migration `20261217180000_notif_rbac_01_receive_permissions` copies every existing setting row of each screen permission to its receive code, so nobody's bell changes on release.
 - Per-employee exceptions (`staff_notification_preferences`), set from the staff edit page, replace the receive permission for that employee in every branch (ON or OFF). An exception never replaces the screen permission. Changing one needs `staff.update` + `staff.manage` in every branch of the employee, is refused for one's own account, and is written to the audit log.
+
+## HR-SHIFTS-03 — Shifts and staff attendance (owner approval 2026-12-17)
+
+- Six BRANCH-level codes: `hr.shifts.read`, `hr.shifts.manage`, `hr.attendance.read`, `hr.attendance.record`, `hr.attendance.correct` and `hr.attendance.scan`. All default to OWNER and BRANCH_MANAGER; `hr.attendance.scan` also to RECEPTIONIST and KIOSK, and it is the kiosk's second allowed code (with `checkin.record`).
+- `notify.attendance` joins the Roles group "الإشعارات والتنبيهات" (BRANCH; default OWNER and BRANCH_MANAGER). It shows the day's late clock-ins and pending corrections, only together with `hr.attendance.read`. Per-employee exceptions accept the new kind `attendance`.
+- Clock-ins come from a staff member's own code, signed by the server and valid for 60 seconds, scanned at the club (reception or kiosk), or from a manager at the moment it happens. There is no clock-in from a phone away from the club. Anything in the past is a correction.
+- Nobody records or decides about their own attendance. A correction of one's own record, or one asked by a holder of `hr.attendance.record` only, waits for a decision by a holder of `hr.attendance.correct`.

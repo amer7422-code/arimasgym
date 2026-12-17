@@ -24,7 +24,9 @@ const KEY_RE = new RegExp(
   `^(?:subscriptions\\.(?:expiring|ended):${UUID}:\\d{4}-\\d{2}-\\d{2}`
   + `|leads\\.follow_up_due:${UUID}:\\d{4}-\\d{2}-\\d{2}`
   + `|cash\\.session_left_open:${UUID}`
-  + `|whatsapp\\.account_disconnected:${UUID}:\\d{1,15})$`,
+  + `|whatsapp\\.account_disconnected:${UUID}:\\d{1,15}`
+  + `|attendance\\.late_today:${UUID}:\\d{4}-\\d{2}-\\d{2}`
+  + `|attendance\\.correction_pending:${UUID}:\\d{1,15})$`,
 );
 
 interface BranchRow { id: string; name: string; timezone: string }
@@ -94,6 +96,7 @@ export class NotificationsService {
       ...(scopes.get('whatsapp')?.kind === 'all' ? await this.whatsappDisconnected() : []),
       ...(await this.leadFollowUps(inScope('leads'), now)),
       ...(await this.subscriptions(inScope('subscriptions'), now, truncation)),
+      ...(await this.staffAttendance(inScope('attendance'), now)),
     ];
     return { items, truncated: truncation.value, receiving };
   }
@@ -133,6 +136,54 @@ export class NotificationsService {
   }
 
   // One alert per branch and day, like the owner's "overdue follow-ups" example: the count, and how old the oldest is.
+  // HR-SHIFTS-03: per branch and day, staff whose strict shift started past the grace minutes without a clock-in, or
+  // who clocked in late; and per branch, attendance corrections waiting for a decision (keyed by the newest one).
+  private async staffAttendance(branches: BranchRow[], now: Date): Promise<Item[]> {
+    const items: Item[] = [];
+    for (const branch of branches) {
+      const today = todayIn(branch.timezone, now);
+      const grace = (await this.prisma.attendanceSettings.findUnique({ where: { branchId: branch.id }, select: { lateGraceMinutes: true } }))?.lateGraceMinutes ?? 10;
+      const shifts = await this.prisma.employeeShift.findMany({
+        where: { branchId: branch.id, workDate: toDbDate(today), kind: 'STRICT', startsAt: { lt: new Date(now.getTime() - grace * 60_000) } },
+        select: { employeeProfileId: true, startsAt: true, endsAt: true },
+        orderBy: { startsAt: 'asc' },
+      });
+      if (shifts.length > 0) {
+        const events = await this.prisma.employeeAttendanceEvent.findMany({
+          where: {
+            branchId: branch.id, type: 'IN', voidedAt: null, employeeProfileId: { in: [...new Set(shifts.map((s) => s.employeeProfileId))] },
+            occurredAt: { gte: new Date(Math.min(...shifts.map((s) => s.startsAt.getTime())) - 4 * 3_600_000), lte: now },
+          },
+          select: { employeeProfileId: true, occurredAt: true },
+        });
+        const late = shifts.filter((s) => {
+          const firstIn = events
+            .filter((e) => e.employeeProfileId === s.employeeProfileId && e.occurredAt.getTime() >= s.startsAt.getTime() - 4 * 3_600_000 && e.occurredAt <= s.endsAt)
+            .sort((a, b) => a.occurredAt.getTime() - b.occurredAt.getTime())[0];
+          return !firstIn || firstIn.occurredAt.getTime() > s.startsAt.getTime() + grace * 60_000;
+        });
+        const people = new Set(late.map((s) => s.employeeProfileId));
+        if (people.size > 0) {
+          items.push({
+            key: `attendance.late_today:${branch.id}:${today}`, kind: 'attendance.late_today', category: 'team',
+            branchId: branch.id, branchName: branch.name, at: (late[0]?.startsAt ?? now).toISOString(), count: people.size,
+          });
+        }
+      }
+      const [count, newest] = await Promise.all([
+        this.prisma.employeeAttendanceCorrection.count({ where: { branchId: branch.id, status: 'PENDING' } }),
+        this.prisma.employeeAttendanceCorrection.findFirst({ where: { branchId: branch.id, status: 'PENDING' }, orderBy: { createdAt: 'desc' }, select: { createdAt: true } }),
+      ]);
+      if (count > 0 && newest) {
+        items.push({
+          key: `attendance.correction_pending:${branch.id}:${newest.createdAt.getTime()}`, kind: 'attendance.correction_pending', category: 'team',
+          branchId: branch.id, branchName: branch.name, at: newest.createdAt.toISOString(), count,
+        });
+      }
+    }
+    return items;
+  }
+
   private async leadFollowUps(branches: BranchRow[], now: Date): Promise<Item[]> {
     const items: Item[] = [];
     for (const branch of branches) {

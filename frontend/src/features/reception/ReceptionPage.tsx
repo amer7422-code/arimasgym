@@ -4,6 +4,7 @@ import { apiRequest, ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from './parse-check-in';
 import { formatCurrency, formatNumber, formatTime } from '../../shared/formatters';
+import { newIdempotencyKey, type StaffScanResult } from '../hr/hrShared';
 
 type CheckInRow = {
   id: string;
@@ -46,6 +47,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   const [input, setInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CheckInResponse | null>(null);
+  const [staffResult, setStaffResult] = useState<StaffScanResult | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [rows, setRows] = useState<CheckInRow[]>([]);
   const [page, setPage] = useState(1);
@@ -145,6 +147,27 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     setSubmitting(true);
     setActionError(null);
     setResult(null);
+    setStaffResult(null);
+    if ('staffCode' in parsed) {
+      // HR-SHIFTS-03: a staff code records the employee's clock-in or clock-out, never a member check-in.
+      try {
+        const staff = await apiRequest<StaffScanResult>('/hr/attendance/scan', {
+          method: 'POST',
+          body: { branchId: submittedBranch, code: parsed.staffCode },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        });
+        if (!mounted.current || activeBranch.current !== submittedBranch) return;
+        setStaffResult(staff);
+        setInput('');
+        inputRef.current?.focus();
+      } catch (error) {
+        if (!mounted.current || activeBranch.current !== submittedBranch) return;
+        setActionError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل حضور الموظف.' : 'Staff attendance failed.'));
+      } finally {
+        if (mounted.current && activeBranch.current === submittedBranch) setSubmitting(false);
+      }
+      return;
+    }
     try {
       const response = await apiRequest<CheckInResponse>('/check-ins', {
         method: 'POST',
@@ -201,7 +224,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               disabled={!branchId || submitting}
               inputMode="text"
               onChange={(event) => setInput(event.target.value)}
-              placeholder={isArabic ? 'مثال: 1025 أو امسح QR أو رمز دعوة INV-' : 'e.g. 1025, scan QR or an INV- invitation code'}
+              placeholder={isArabic ? 'مثال: 1025 أو امسح QR أو رمز دعوة INV- أو رمز موظف' : 'e.g. 1025, scan QR, an INV- invitation code or a staff code'}
               value={input}
             />
           </label>
@@ -212,6 +235,21 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
         </form>
 
         {actionError && <p className="mt-4 flex items-start gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm leading-6 text-rose-700" role="alert"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />{actionError}</p>}
+
+        {staffResult && (
+          <div className="mt-5 rounded-2xl border border-sky-200 bg-sky-50 p-4 sm:p-5" aria-live="assertive">
+            <div className="flex items-start gap-3">
+              <CheckCircle2 className="mt-0.5 h-6 w-6 shrink-0 text-sky-700" aria-hidden="true" />
+              <div className="min-w-0">
+                <h3 className="font-extrabold text-sky-900">
+                  {staffResult.type === 'IN' ? (isArabic ? 'حضور موظف' : 'Staff clock-in') : (isArabic ? 'انصراف موظف' : 'Staff clock-out')}
+                </h3>
+                <p className="mt-1 text-sm font-semibold"><bdi dir="auto">{staffResult.fullName}</bdi> · {formatTime(staffResult.occurredAt, isArabic ? 'ar-EG' : 'en-GB')}</p>
+                {staffResult.duplicate && <p className="mt-1 text-xs text-slate-600">{isArabic ? 'سُجّل قبل لحظات، فلم يُكرر.' : 'Recorded moments ago, so it was not repeated.'}</p>}
+              </div>
+            </div>
+          </div>
+        )}
 
         {result && (
           <div className={`mt-5 rounded-2xl border p-4 sm:p-5 ${result.result === 'ALLOWED' ? 'border-emerald-200 bg-emerald-50' : 'border-rose-200 bg-rose-50'}`} aria-live="assertive">

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom';
 import {
   Bell, BellRing, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
-  Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
+  ClipboardList, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 
@@ -11,7 +11,9 @@ export type NotificationKind =
   | 'subscriptions.ended'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
-  | 'whatsapp.account_disconnected';
+  | 'whatsapp.account_disconnected'
+  | 'attendance.late_today'
+  | 'attendance.correction_pending';
 
 export type NotificationCategory = 'subscriptions' | 'team' | 'messages';
 
@@ -36,7 +38,7 @@ export type NotificationItem = {
 type NotificationsResponse = { items: NotificationItem[]; unreadCount: number; truncated: boolean; receiving?: string[] };
 
 /** The permissions behind the alerts. Staff who hold none of them see no bell. */
-export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session', 'whatsapp.account.manage'] as const;
+export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session', 'whatsapp.account.manage', 'hr.attendance.read'] as const;
 
 /** How often the bell looks again while the page is open. */
 export const NOTIFICATION_REFRESH_MS = 5 * 60_000;
@@ -59,6 +61,8 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
   'whatsapp.account_disconnected': WifiOff,
+  'attendance.late_today': Clock3,
+  'attendance.correction_pending': ClipboardList,
 };
 
 export type NotificationAction = { id: string; label: string; route: string; icon: LucideIcon };
@@ -78,6 +82,9 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'cash', label: isArabic ? 'فتح الصندوق' : 'Open cash', route: '#/finance/cash', icon: Wallet }];
     case 'whatsapp.account_disconnected':
       return [{ id: 'whatsapp', label: isArabic ? 'فتح حسابات واتساب' : 'Open WhatsApp numbers', route: '#/marketing/whatsapp/accounts', icon: MessageSquareText }];
+    case 'attendance.late_today':
+    case 'attendance.correction_pending':
+      return [{ id: 'attendance', label: isArabic ? 'فتح سجلات الحضور' : 'Open attendance', route: '#/hr/attendance', icon: Users }];
   }
 }
 
@@ -147,6 +154,20 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'تغيرت حالة حساب واتساب', body: `انقطع اتصال رقم «${label}»${branch ? ` الخاص بفرع ${branch}` : ''}. افتح حسابات واتساب لمراجعته.`, time: relativeTime(item.at, now, isArabic) }
         : { title: 'A WhatsApp number changed state', body: `The «${label}» number${branch ? ` of ${branch}` : ''} is disconnected. Open WhatsApp numbers to review it.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    case 'attendance.late_today': {
+      const n = item.count ?? 0;
+      const first = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'تأخر في الحضور اليوم', body: `${n === 1 ? 'موظف واحد لم يحضر في موعد ورديته' : `${n} موظفين لم يحضروا في موعد ورديتهم`} اليوم في فرع ${branch}.`, time: `أول وردية بدأت ${first}` }
+        : { title: 'Late clock-ins today', body: `${n === 1 ? 'One person has' : `${n} people have`} not clocked in on time for today's shift at ${branch}.`, time: `First shift started ${first}` };
+    }
+    case 'attendance.correction_pending': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'تصحيحات حضور تنتظر القرار', body: `يوجد ${n} ${n === 1 ? 'طلب تصحيح حضور' : 'طلبات تصحيح حضور'} في فرع ${branch} تنتظر الاعتماد أو الرفض.`, time: `أحدثها ${newest}` }
+        : { title: 'Attendance corrections waiting', body: `${n} attendance ${n === 1 ? 'correction is' : 'corrections are'} waiting for a decision at ${branch}.`, time: `Newest ${newest}` };
     }
   }
 }

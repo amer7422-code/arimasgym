@@ -29,6 +29,7 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { EmployeeContractsModule } from './hr/contracts.module';
 import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';
+import { StaffShiftsModule } from './hr/shifts.module';
 
 @Module({
   imports: [
@@ -59,6 +60,7 @@ import { StaffTeamsModule } from './hr/teams.module';
     EmployeeContractsModule,
     EmployeesModule,
     StaffTeamsModule,
+    StaffShiftsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

@@ -67,7 +67,7 @@ export default function RolesPage({ isArabic }: Props) {
     confirmLabel: ar ? 'كلمة التأكيد' : 'Confirmation word',
     readOnly: ar ? 'هذا الدور للعرض فقط.' : 'This role is read-only.',
     ownerNote: ar ? 'المالك يملك كل الصلاحيات دائما ولا يمكن تقليلها.' : 'The owner always holds every permission.',
-    kioskNote: ar ? 'جهاز الكشك متاح للجمهور، لذلك لا يملك إلا تسجيل الحضور.' : 'The kiosk is public, so it can only record check-ins.',
+    kioskNote: ar ? 'جهاز الكشك متاح للجمهور، لذلك لا يملك إلا تسجيل حضور الأعضاء ومسح رمز حضور الموظف.' : 'The kiosk is public, so it can only record member check-ins and scan staff attendance codes.',
     holders: (n: number) => (ar ? `${n} موظف` : `${n} staff`),
     granted: (n: number, total: number) => (ar ? `${n} من ${total} صلاحية` : `${n} of ${total} permissions`),
     custom: ar ? 'دور مخصص' : 'Custom role',

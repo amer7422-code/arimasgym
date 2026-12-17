@@ -55,8 +55,8 @@ describe('parseCsv', () => {
 });
 
 describe('permissionsFor', () => {
-  it('gives a kiosk check-in only and an owner everything', () => {
-    expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record']);
+  it('gives a kiosk member check-in and staff code scans only, and an owner everything', () => {
+    expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect(permissionsFor(['OWNER']).has('branch.manage')).toBe(true);
     expect(permissionsFor(['RECEPTIONIST']).has('discount.apply')).toBe(false);
     expect(permissionsFor(['RECEPTIONIST', 'ACCOUNTANT']).has('payment.refund')).toBe(true);

@@ -39,13 +39,13 @@ describe('staff payroll (e2e)', () => {
 
   async function salary(employee: { profile: string; period: string }, amount: string, currency: string, number: string): Promise<void> {
     const contract = await prisma.employeeContract.create({
-      data: { employeeProfileId: employee.profile, employmentPeriodId: employee.period, contractNumber: number, contractType: 'EMPLOYMENT', status: 'ACTIVE', currentVersion: 1, createdById: ids.ownerUser },
+      data: { employeeProfileId: employee.profile, employmentPeriodId: employee.period, contractNumber: number, contractType: 'EMPLOYMENT', status: 'ACTIVE', createdById: ids.ownerUser },
     });
     await prisma.employeeContractVersion.create({
       data: {
         contractId: contract.id, version: 1, startsOn: toDbDate('2020-01-01'), employmentType: 'FULL_TIME', compensationType: 'SALARY',
         compensationAmount: amount, compensationCurrency: currency, compensationFrequency: 'MONTHLY', status: 'APPROVED',
-        createdById: ids.ownerUser, submittedById: ids.ownerUser, approvedById: ids.ownerUser, approvedAt: new Date(),
+        createdById: ids.ownerUser, submittedById: ids.ownerUser, submittedAt: new Date(), approvedById: ids.ownerUser, approvedAt: new Date(),
       },
     });
   }

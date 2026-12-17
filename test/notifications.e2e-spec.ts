@@ -71,9 +71,9 @@ describe('notification centre (e2e)', () => {
     await lead('Tomorrow', new Date(localMidnightUtc(addDays(today, 1), TZ).getTime() + 3_600_000));
     await lead('Lost', new Date(midnight.getTime() - 3_600_000), 'LOST');
 
-    // Beta: a drawer opened yesterday and still open; a drawer opened today.
-    await prisma.cashSession.create({ data: { branchId: ids.b as string, openingFloat: '0', openedById: ids.owner as string, openedAt: new Date(midnight.getTime() - 3_600_000) } });
-    await prisma.cashSession.create({ data: { branchId: ids.b as string, openingFloat: '0', openedById: ids.owner as string, openedAt: new Date(midnight.getTime() + 60_000), openMarker: 'today' } });
+    // A branch has one open drawer at most. Beta's was opened yesterday and is still open; Alpha's was opened today.
+    await prisma.cashSession.create({ data: { branchId: ids.b as string, openingFloat: '0', openedById: ids.owner as string, openedAt: new Date(midnight.getTime() - 3_600_000), openMarker: 'OPEN' } });
+    await prisma.cashSession.create({ data: { branchId: ids.a as string, openingFloat: '0', openedById: ids.owner as string, openedAt: new Date(midnight.getTime() + 60_000), openMarker: 'OPEN' } });
   });
 
   afterAll(async () => {
@@ -88,6 +88,8 @@ describe('notification centre (e2e)', () => {
     expect(byKind(items, 'leads.follow_up_due', ids.a as string)).toMatchObject({ count: 2 });
     expect(byKind(items, 'cash.session_left_open', ids.b as string)).toMatchObject({ count: 1, branchName: 'Beta' });
     expect(items.filter((i) => i.branchId === ids.b && i.kind !== 'cash.session_left_open')).toEqual([]);
+    // Alpha's drawer was opened today, so it is not an alert.
+    expect(byKind(items, 'cash.session_left_open', ids.a as string)).toBeUndefined();
     expect(res.body.unreadCount).toBe(4);
     expect(byKind(items, 'leads.follow_up_due', ids.a as string)?.key).toBe(`leads.follow_up_due:${ids.a}:${today}`);
     expect(JSON.stringify(res.body)).not.toMatch(/Member \d|Overdue|\+249/);
@@ -134,7 +136,7 @@ describe('notification centre (e2e)', () => {
   });
 
   it('stops an alert once the cause is dealt with', async () => {
-    await prisma.cashSession.updateMany({ where: { branchId: ids.b as string, openMarker: null }, data: { closedAt: new Date() } });
+    await prisma.cashSession.updateMany({ where: { branchId: ids.b as string }, data: { closedAt: new Date(), openMarker: null } });
     const items = (await list(tok.owner).expect(200)).body.items as Item[];
     expect(byKind(items, 'cash.session_left_open', ids.b as string)).toBeUndefined();
   });

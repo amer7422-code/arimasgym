@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   Activity,
   FolderTree,
@@ -10,7 +10,6 @@ import {
   Pin,
   PlusCircle,
   PinOff,
-  Palette,
   FileText,
   FileUp,
   ArrowLeft,
@@ -52,6 +51,7 @@ import InvoicesPage from './features/invoices/InvoicesPage';
 import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
+import SettingsPage, { type SettingsLink } from './features/settings/SettingsPage';
 import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
@@ -66,10 +66,11 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-import { persistAccentMode, readAccentMode, type AccentMode } from './shared/accentPreference';
-import AccentModeSelector from './shared/AccentModeSelector';
+import { readAccentMode, type AccentMode } from './shared/accentPreference';
+import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
+import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
-import SidebarAppearanceSelector from './shared/SidebarAppearanceSelector';
+import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
   persistSidebarSide,
   persistSidebarTheme,
@@ -79,8 +80,8 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
-type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
+type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
@@ -101,6 +102,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reports: '#/reports',
   import: '#/club/import',
   administration: '#/system/administration',
+  staffUsers: '#/system/users',
+  staffCreate: '#/system/users/new',
   roles: '#/system/roles',
   policies: '#/system/membership-policies',
   products: '#/store/products',
@@ -184,15 +187,18 @@ function FullPageStatus({ label }: { label: string }) {
   );
 }
 
-function Brand({ compactDesktop = false, inverse = false }: { compactDesktop?: boolean; inverse?: boolean }) {
+function Brand({ compactDesktop = false, inverse = false, club = null }: { compactDesktop?: boolean; inverse?: boolean; club?: ClubIdentity | null }) {
   // inverse: the same ARIMAS GYM mark and name, drawn for the dark sidebar.
+  // club: with the club identity style on, the club's logo and name take the place of ARIMAS GYM.
   return (
     <div className={`flex min-w-0 items-center ${compactDesktop ? 'gap-3 lg:gap-1' : 'gap-3'}`}>
-      <div className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl text-white ${inverse ? 'bg-white/10 ring-1 ring-white/15' : 'bg-slate-900'} ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
-        <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />
+      <div className={`grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-2xl text-white ${club?.logo ? 'bg-white ring-1 ring-slate-200' : club ? 'club-brand-mark' : inverse ? 'bg-white/10 ring-1 ring-white/15' : 'bg-slate-900'} ${compactDesktop ? 'lg:h-8 lg:w-8' : ''}`}>
+        {club?.logo
+          ? <img alt="" className="h-full w-full object-contain" src={club.logo} />
+          : <Activity className={`h-6 w-6 ${compactDesktop ? 'lg:h-5 lg:w-5' : ''}`} aria-hidden="true" />}
       </div>
       <div className={`min-w-0 overflow-hidden whitespace-nowrap transition-[max-width,opacity] duration-200 ${compactDesktop ? 'lg:max-w-0 lg:opacity-0' : 'lg:max-w-32 lg:opacity-100'}`}>
-        <p className={`truncate text-sm font-extrabold tracking-[0.12em] ${inverse ? 'text-white' : 'text-slate-950'}`}>ARIMAS GYM</p>
+        <p className={`truncate text-sm font-extrabold ${club?.name ? '' : 'tracking-[0.12em]'} ${inverse ? 'text-white' : 'text-slate-950'}`}>{club?.name || 'ARIMAS GYM'}</p>
         <p className={`mt-0.5 text-xs ${inverse ? 'text-slate-400' : 'text-slate-500'}`}>نظام إدارة النادي</p>
       </div>
     </div>
@@ -360,8 +366,18 @@ function PasswordChangeScreen() {
 function DashboardShell() {
   const auth = useAuth();
   const [locale, setLocale] = useState<'ar' | 'en'>(() => localStorage.getItem('arimas.locale') === 'en' ? 'en' : 'ar');
-  const [accentMode, setAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
-  const [appearanceOpen, setAppearanceOpen] = useState(false);
+  // The club identity and colour style come from the server, so every device shows the same. Until a
+  // club-wide colour style is chosen, each person keeps the style they picked before (kept on their device).
+  const [branding, setBranding] = useState<ClubBranding>(() => readBrandingCache(localStorage));
+  // The cached copy only paints early; nothing is saved until the server copy has loaded.
+  const [brandingStatus, setBrandingStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
+  const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
+  const clubIdentity = branding.identity;
+  const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
+  const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
+  const clubStyleVariables = effectiveAccentMode === 'club' && clubIdentity
+    ? paletteCssVariables(generateClubPalette(clubIdentity.primary, clubIdentity.secondary)) as CSSProperties
+    : undefined;
   const [sidebarTheme, setSidebarTheme] = useState<SidebarTheme>(() => readSidebarTheme(auth.user?.id, localStorage));
   const [sidebarSide, setSidebarSide] = useState<SidebarSide>(() => readSidebarSide(auth.user?.id, localStorage));
   const [mobileNavigationOpen, setMobileNavigationOpen] = useState(false);
@@ -380,7 +396,7 @@ function DashboardShell() {
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
-  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, system: true });
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, users: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
@@ -397,7 +413,30 @@ function DashboardShell() {
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenImport = auth.hasPermission('import.run');
-  const canOpenAdministration = auth.hasPermission('branch.manage') || auth.hasPermission('staff.manage');
+  // Settings open with settings.view (owner decision 2026-12-16); the parts inside check their own permissions.
+  const canOpenAdministration = auth.hasPermission('settings.view');
+  const canOpenUsers = auth.hasPermission('staff.manage');
+  const canManageBranding = auth.hasPermission('branding.manage');
+  const signedInUserId = auth.user?.id;
+  const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
+  useEffect(() => {
+    if (!signedInUserId) return;
+    let cancelled = false;
+    fetchBranding()
+      .then((loaded) => {
+        if (cancelled) return;
+        setBranding(loaded);
+        writeBrandingCache(loaded, localStorage);
+        setBrandingStatus('ready');
+      })
+      .catch(() => { if (!cancelled) setBrandingStatus('failed'); });
+    return () => { cancelled = true; };
+  }, [signedInUserId, brandingLoadRequest]);
+
+  function reloadBranding() {
+    setBrandingStatus('loading');
+    setBrandingLoadRequest((count) => count + 1);
+  }
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
   const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
@@ -417,6 +456,8 @@ function DashboardShell() {
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
+  const showingStaffUsers = activeSection === 'staffUsers' && canOpenUsers;
+  const showingStaffCreate = activeSection === 'staffCreate' && canOpenUsers;
   const showingPolicies = activeSection === 'policies' && canOpenPolicies;
   const showingRoles = activeSection === 'roles' && canOpenRoles;
   const showingProducts = activeSection === 'products' && canOpenStore;
@@ -486,6 +527,14 @@ function DashboardShell() {
       label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
       items: [
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: BarChart3, allowed: canOpenReports },
+      ],
+    },
+    {
+      id: 'users',
+      label: isArabic ? 'المستخدمون' : 'Users',
+      items: [
+        { id: 'staffUsers', label: isArabic ? 'قائمة المستخدمين' : 'User list', icon: Users, allowed: canOpenUsers },
+        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: UserPlus, allowed: canOpenUsers },
       ],
     },
     {
@@ -576,6 +625,8 @@ function DashboardShell() {
         reports: canOpenReports,
         import: canOpenImport,
         administration: canOpenAdministration,
+        staffUsers: canOpenUsers,
+        staffCreate: canOpenUsers,
         roles: canOpenRoles,
         policies: canOpenPolicies,
         products: canOpenStore,
@@ -605,7 +656,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
 
 
   function toggleSidebarPin() {
@@ -614,10 +665,28 @@ function DashboardShell() {
     localStorage.setItem(sidebarPinKey, String(next));
   }
 
-  function changeAccentMode(mode: AccentMode) {
-    setAccentMode(mode);
-    persistAccentMode(auth.user?.id, mode, localStorage);
-    setAppearanceOpen(false);
+  // Saves the club identity and colour style for every staff member. Needs branding.manage; the server checks it too.
+  async function changeBranding(next: Omit<ClubBranding, 'updatedAt'>): Promise<void> {
+    if (!canManageBranding) throw new Error(isArabic ? 'تعديل الهوية يحتاج صلاحية العلامة التجارية والهوية.' : 'Changing the identity needs the brand and identity permission.');
+    if (brandingStatus !== 'ready') throw new Error(isArabic ? 'انتظر حتى تُحمَّل الهوية المحفوظة.' : 'Wait until the saved identity has loaded.');
+    try {
+      const saved = await saveBranding({ ...next, updatedAt: branding.updatedAt });
+      setBranding(saved);
+      writeBrandingCache(saved, localStorage);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        // Another device saved since this one read it: load the newer copy and save nothing.
+        reloadBranding();
+        throw new Error(isArabic
+          ? 'غُيّرت الهوية من جهاز آخر قبل قليل، فلم يُحفظ شيء. حمّلتُ الهوية الأحدث؛ راجع الحقول ثم طبّق مجدداً.'
+          : 'The identity was just changed on another device, so nothing was saved. The newer one is loaded; check the fields, then apply again.');
+      }
+      throw error;
+    }
+  }
+
+  function openSettingsLink(link: SettingsLink) {
+    navigate(link);
   }
 
   // The sidebar colour and side stay open in the menu, so both can be tried in one visit.
@@ -652,6 +721,8 @@ function DashboardShell() {
       reports: 'insights',
       audit: 'system',
       administration: 'system',
+      staffUsers: 'users',
+      staffCreate: 'users',
       roles: 'system',
       policies: 'system',
       products: 'store',
@@ -673,7 +744,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={accentMode} data-accent-section={activeSection} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
@@ -704,7 +775,7 @@ function DashboardShell() {
         }}
       >
         <div className="flex h-14 shrink-0 items-center justify-between gap-1 overflow-hidden">
-          <Brand compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
+          <Brand club={effectiveAccentMode === 'club' ? clubIdentity : null} compactDesktop={sidebarCollapsed} inverse={sidebarTheme === 'dark' || sidebarTheme === 'navy'} />
           <div className="flex shrink-0 items-center gap-1">
             <button aria-label={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} aria-pressed={sidebarPinned} className={`icon-button hidden lg:inline-flex ${sidebarCollapsed ? 'lg:h-8 lg:w-8 lg:p-1' : ''}`} onClick={toggleSidebarPin} title={isArabic ? (sidebarPinned ? 'إلغاء تثبيت القائمة الجانبية' : 'تثبيت القائمة الجانبية مفتوحة') : (sidebarPinned ? 'Unpin sidebar' : 'Pin sidebar open')} type="button">
               {sidebarPinned ? <PinOff className="h-5 w-5" aria-hidden="true" /> : <Pin className="h-5 w-5" aria-hidden="true" />}
@@ -787,15 +858,6 @@ function DashboardShell() {
               </label>
             )}
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
-            <div className="relative">
-              <button aria-label={isArabic ? 'إعدادات مظهر الألوان' : 'Color appearance settings'} aria-expanded={appearanceOpen} className="icon-button" onClick={() => setAppearanceOpen((open) => !open)} title={isArabic ? 'مظهر الألوان' : 'Color appearance'} type="button"><Palette className="h-5 w-5" aria-hidden="true" /></button>
-              {appearanceOpen && <div className="absolute end-0 top-full z-50 mt-2 max-h-[80vh] w-64 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-3 shadow-xl">
-                <p className="px-2 pb-2 text-xs font-bold text-slate-500">{isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'}</p>
-                <AccentModeSelector isArabic={isArabic} mode={accentMode} onChange={changeAccentMode} />
-                <div className="my-3 h-px bg-slate-200" aria-hidden="true" />
-                <SidebarAppearanceSelector isArabic={isArabic} onSideChange={changeSidebarSide} onThemeChange={changeSidebarTheme} side={sidebarSide} theme={sidebarTheme} />
-              </div>}
-            </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
           </div>
         </header>
@@ -856,8 +918,39 @@ function DashboardShell() {
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (
             <RolesPage isArabic={isArabic} />
+          ) : showingStaffUsers ? (
+            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="users" />
+          ) : showingStaffCreate ? (
+            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="create" />
           ) : showingAdministration ? (
-            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
+            <SettingsPage
+              key={auth.branchId ?? 'no-branch'}
+              access={{
+                branches: auth.hasPermission('branch.manage'),
+                staff: auth.hasPermission('staff.manage'),
+                dashboard: auth.isOwner && auth.hasPermission('staff.manage'),
+                roles: canOpenRoles,
+                policies: canOpenPolicies,
+                plans: canOpenPlans,
+                whatsappSettings: canOpenWhatsappSettings,
+                whatsappTemplates: canOpenWhatsappTemplates,
+              }}
+              branding={{
+                accentMode: effectiveAccentMode,
+                clubAccentMode: branding.accentMode,
+                sidebarTheme,
+                sidebarSide,
+                onSidebarThemeChange: changeSidebarTheme,
+                onSidebarSideChange: changeSidebarSide,
+                clubIdentity,
+                canEditIdentity: canManageBranding,
+                brandingStatus,
+                onBrandingReload: reloadBranding,
+                onBrandingChange: changeBranding,
+              }}
+              isArabic={isArabic}
+              onNavigate={openSettingsLink}
+            />
           ) : (
             <DashboardPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onNavigate={navigate} />
           )}

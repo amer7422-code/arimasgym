@@ -66,6 +66,10 @@ export const PERMISSIONS = [
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
   'whatsapp.message.manage',
+  // Settings screen (owner decision 2026-12-16). settings.view opens it (frontend only); branding.manage guards
+  // PUT /settings/branding, which changes the club name, logo, colours and the colour style everyone sees.
+  'settings.view',
+  'branding.manage',
   // HR-02D. Employee and placement access is constrained to the assigned branch scope.
   'hr.employee.read',
   'hr.employee.manage',
@@ -142,6 +146,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
   'whatsapp.message.manage': 'ORG',
+  'settings.view': 'BRANCH',
+  'branding.manage': 'ORG',
   'hr.employee.read': 'BRANCH',
   'hr.employee.manage': 'BRANCH',
   'hr.employment.manage': 'BRANCH',
@@ -202,6 +208,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'pos.discount',
     'pos.cancel',
     'order.read',
+    'settings.view',
   ],
   RECEPTIONIST: [
     'member.read',

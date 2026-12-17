@@ -31,7 +31,7 @@ const CUSTOM_BASES = ['BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT', 'TRAINER']
 
 // Design §8: granting one of these needs a typed confirmation, because each hands over control of staff,
 // branches or the permission system itself.
-export const HIGH_IMPACT = ['role.manage', 'staff.manage', 'staff.assign.manager', 'staff.assign.accountant', 'branch.manage'];
+export const HIGH_IMPACT = ['role.manage', 'staff.manage', 'staff.assign.manager', 'staff.assign.accountant', 'branch.manage', 'branding.manage'];
 export const CONFIRM_WORD = { ar: 'أوافق', en: 'CONFIRM' };
 
 const errorText = (error: unknown, fallback: string) => (error instanceof ApiError || error instanceof Error ? error.message : fallback);

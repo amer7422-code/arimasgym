@@ -27,6 +27,8 @@ export interface PermissionInfo {
 
 export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'branch.manage': { group: 'ORGANIZATION', label: 'إدارة الفروع', description: 'إنشاء الفروع وتعديلها وضبط ساعات العمل والإغلاقات، وإعادة تشغيل الأحداث المتعثرة.' },
+  'settings.view': { group: 'ORGANIZATION', label: 'فتح الإعدادات', description: 'فتح شاشة الإعدادات من القائمة الجانبية. ما بداخلها من فروع وموظفين وواتساب يبقى بصلاحياته الخاصة.' },
+  'branding.manage': { group: 'ORGANIZATION', label: 'العلامة التجارية والهوية', description: 'تغيير اسم النادي وشعاره وألوانه ونمط ألوان الواجهة الذي يراه جميع الموظفين.' },
   'unit.manage': { group: 'ORGANIZATION', label: 'وحدات القياس', description: 'إضافة وحدات القياس المستخدمة في المنتجات لكل الفروع.' },
   'staff.manage': { group: 'STAFF_ROLES', label: 'إدارة الموظفين', description: 'إضافة موظفين في الفرع وتعديل بياناتهم وكلمات مرورهم وتفعيلهم أو إيقافهم.' },
   'staff.assign.manager': { group: 'STAFF_ROLES', label: 'تعيين مديري الفروع', description: 'منح دور مدير الفرع لموظف أو إدارة من يحمله.' },

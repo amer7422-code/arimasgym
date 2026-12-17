@@ -7,7 +7,51 @@ const branches = [
   { id: 'branch-2', code: 'OMD1', name: 'أم درمان', isActive: true },
 ];
 
-async function mockApi(page, user) {
+// The server's code defaults for the settings permissions (owner decision 2026-12-16): the owner holds both,
+// a branch manager opens settings. Tests that list permissions by hand get them the way the server would.
+const SETTINGS_DEFAULTS = { OWNER: ['settings.view', 'branding.manage'], BRANCH_MANAGER: ['settings.view'] };
+function withSettingsDefaults(user) {
+  const extra = [...new Set((user.roles ?? []).flatMap((role) => SETTINGS_DEFAULTS[role] ?? []))];
+  if (extra.length === 0) return user;
+  const add = (list) => [...new Set([...(list ?? []), ...extra])];
+  return {
+    ...user,
+    permissions: add(user.permissions),
+    ...(Array.isArray(user.branchPermissions)
+      ? { branchPermissions: user.branchPermissions.map((grant) => ({ ...grant, permissions: add(grant.permissions) })) }
+      : {}),
+  };
+}
+
+function brandingStore(initial = {}) {
+  return { identity: null, accentMode: null, updatedAt: null, puts: [], saves: 0, delayGetMs: 0, ...initial };
+}
+
+async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
+  const user = withSettingsDefaults(givenUser);
+  const permitted = (permission) => (user.permissions ?? []).includes(permission)
+    || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
+  await page.route('**/settings/branding', async (route) => {
+    const request = route.request();
+    if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => globalThis.setTimeout(resolve, branding.delayGetMs));
+    if (request.method() === 'PUT') {
+      if (!permitted('branding.manage')) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
+      const body = request.postDataJSON();
+      branding.puts.push(body);
+      // Like the server: a save based on an older read is refused and writes nothing.
+      if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== branding.updatedAt) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'changed elsewhere' }) });
+      }
+      branding.identity = body.primaryColor
+        ? { name: body.clubName ?? '', logo: body.logo ?? null, primary: body.primaryColor, secondary: body.secondaryColor }
+        : null;
+      branding.accentMode = body.accentMode ?? null;
+      branding.saves += 1;
+      branding.updatedAt = new Date(Date.UTC(2026, 11, 16, 0, 0, branding.saves)).toISOString();
+    }
+    const { identity, accentMode, updatedAt } = branding;
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ identity, accentMode, updatedAt }) });
+  });
   await page.route('**/auth/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/staff/login') {
@@ -64,6 +108,18 @@ async function login(page) {
   await page.getByLabel('رقم الهاتف أو اسم المستخدم').fill('+249900000000');
   await page.getByLabel('كلمة المرور').fill('test-password');
   await page.getByRole('button', { name: 'دخول إلى النظام' }).click();
+}
+
+// Settings open on "brand and identity", which holds the colour style and the sidebar options.
+async function openAppearanceSettings(page) {
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'اختيار نمط الألوان' })).toBeVisible();
+}
+
+// Opens one settings item (for example the staff list) from the settings menus.
+async function openSettingsItem(page, group, item) {
+  await page.getByRole('navigation', { name: 'مجموعات الإعدادات' }).getByRole('button', { name: group, exact: true }).click();
+  await page.getByRole('navigation', { name: 'عناصر الإعدادات' }).getByRole('button', { name: item, exact: true }).click();
 }
 
 
@@ -1735,6 +1791,7 @@ test('React administration manages branch details, weekly hours and closure date
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await openSettingsItem(page, 'عام', 'الفروع والمواقع');
   await expect(page.getByText('KRT1 — الخرطوم')).toBeVisible();
   await page.getByRole('button', { name: 'المواعيد والإغلاقات' }).click();
   await expect(page.getByText('المواعيد الأسبوعية')).toBeVisible();
@@ -1857,6 +1914,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
   await page.getByRole('button', { name: 'تعديل' }).last().click();
@@ -2090,6 +2148,7 @@ test('branch manager sees only the administration sections granted to the role',
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.locator('select[name="role"] option')).toHaveCount(3);
   // Role names are shown in the interface language; the values sent to the API stay the role codes.
@@ -2334,7 +2393,10 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   const layoutWidth = await page.evaluate(() => globalThis.document.documentElement.clientWidth);
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().right))).toBe(layoutWidth);
 
-  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await openAppearanceSettings(page);
+  // The colour options now live in Settings, which becomes the current page.
+  const settingsPage = sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true });
+  await expect(settingsPage).toHaveAttribute('aria-current', 'page');
   const colours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
   const sides = page.getByRole('group', { name: 'موضع القائمة الجانبية' });
 
@@ -2347,14 +2409,14 @@ test('sidebar colour and side can be changed and the current page uses the ARIMA
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'glass');
   await expect.poll(() => background(sidebar)).toBe('rgba(255, 255, 255, 0.52)');
   await expect.poll(() => sidebar.evaluate((element) => globalThis.getComputedStyle(element).backdropFilter)).toContain('blur');
-  await expect.poll(() => background(currentPage)).toBe('rgba(15, 23, 42, 0.88)');
+  await expect.poll(() => background(settingsPage)).toBe('rgba(15, 23, 42, 0.88)');
 
   // Light sidebar: the current page flips to navy with white text, still the brand pair.
   await colours.getByRole('button', { name: 'فاتح' }).click();
   await expect(sidebar).toHaveAttribute('data-sidebar-theme', 'light');
   await expect(colours.getByRole('button', { name: 'فاتح' })).toHaveAttribute('aria-pressed', 'true');
   await expect.poll(() => background(sidebar)).toBe('rgb(255, 255, 255)');
-  await expect.poll(() => background(currentPage)).toBe('rgb(15, 23, 42)');
+  await expect.poll(() => background(settingsPage)).toBe('rgb(15, 23, 42)');
 
   // Move the sidebar to the other side; the page content moves its margin with it.
   await sides.getByRole('button', { name: 'على اليسار' }).click();
@@ -2394,6 +2456,7 @@ test('administration workspace keeps a stable sidebar and supports a persistent 
   const sidebar = page.locator('aside');
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' })
     .getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).click();
+  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await page.getByRole('main').hover();
   await expect(sidebar).toHaveClass(/lg:w-20/);
@@ -2639,7 +2702,7 @@ test('direct workspace URLs fall back to overview when the user lacks permission
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' })).toBeVisible();
-  await page.goto('/admin/#/system/administration');
+  await page.goto('/admin/#/reports');
 
   await expect(page).toHaveURL(/\/admin\/#\/$/);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'نظرة عامة' })).toHaveAttribute('aria-current', 'page');
@@ -3061,7 +3124,7 @@ test('calm functional colours give every section its own colour within its group
   // Group names carry no coloured dot in any style.
   await expect(groupDots).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await openAppearanceSettings(page);
   await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الألوان الوظيفية الهادئة' }).click();
   await expect(page.locator('[data-accent-mode="functional"]')).toHaveCount(1);
   await expect(groupDots).toHaveCount(0);
@@ -3074,7 +3137,7 @@ test('calm functional colours give every section its own colour within its group
   // On the light sidebar the colours are the palette values themselves; every section keeps its own colour.
   // Choosing a colour style closes the appearance menu, so open it again.
   const sidebarColours = page.getByRole('group', { name: 'لون القائمة الجانبية' });
-  if (!(await sidebarColours.isVisible())) await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await expect(sidebarColours).toBeVisible();
   await sidebarColours.getByRole('button', { name: 'فاتح' }).click();
   await expect.poll(() => iconColour('الأعضاء')).toBe('rgb(35, 148, 139)');
   await expect.poll(() => iconColour('الفواتير')).toBe('rgb(93, 143, 63)');
@@ -3083,27 +3146,28 @@ test('calm functional colours give every section its own colour within its group
   expect(new Set(lightColours).size).toBe(sectionNames.length);
 
   // The current page keeps the ARIMAS navy and white.
-  await expect.poll(() => sidebar.getByRole('button', { name: 'نظرة عامة' }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }).locator('.nav-section-icon').evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
 });
 
 
 test('liquid glass style gives frosted surfaces and iOS-style gradient icon tiles', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore();
   await mockApi(page, {
     id: 'owner-liquid-glass',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
     permissions: ['member.read', 'report.view', 'invoice.read'],
-  });
+  }, { branding });
   await login(page);
 
   const sidebar = page.locator('aside');
   const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
   const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
 
-  await page.getByRole('button', { name: 'إعدادات مظهر الألوان' }).click();
+  await openAppearanceSettings(page);
   await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
   await expect(page.locator('[data-accent-mode="liquid"]')).toHaveCount(1);
 
@@ -3119,10 +3183,10 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await expect.poll(() => style(page.locator('[data-accent-mode="liquid"]'), 'backgroundImage')).toContain('radial-gradient');
 
   // The current page keeps the ARIMAS navy and white row.
-  await expect.poll(() => style(sidebar.getByRole('button', { name: 'نظرة عامة' }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
+  await expect.poll(() => style(sidebar.getByRole('button', { name: 'الإدارة والإعدادات', exact: true }), 'backgroundColor')).toBe('rgb(255, 255, 255)');
 
   // The choice is kept for this user on this device.
-  expect(await page.evaluate(() => globalThis.localStorage.getItem('arimas.accent-mode:owner-liquid-glass'))).toBe('liquid');
+  expect(branding.accentMode).toBe('liquid');
 });
 
 
@@ -3205,3 +3269,219 @@ test('top bar shows the staff member, and the staff menu holds the staff file, s
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
 });
 
+
+test('settings hold the brand and identity: the club identity is generated from a name and two colours and styles the app', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await mockApi(page, {
+    id: 'owner-club-identity',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view'],
+  });
+  await login(page);
+
+  // The top bar has no colour button any more; settings open on brand and identity.
+  await expect(page.locator('header').getByRole('button', { name: 'إعدادات مظهر الألوان' })).toHaveCount(0);
+  await openAppearanceSettings(page);
+  const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
+  await expect(styles.getByRole('button', { name: 'هوية النادي' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'لون القائمة الجانبية' })).toBeVisible();
+
+  await page.getByLabel('اسم النادي').fill('Optimum Gym');
+  await page.getByLabel('اللون الأساسي', { exact: true }).fill('#2c888b');
+  await page.getByLabel('اللون الثانوي', { exact: true }).fill('#f53433');
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toBeDisabled();
+  await page.getByRole('button', { name: 'توليد الهوية' }).click();
+  await expect(page.getByRole('group', { name: 'ألوان الهوية المولّدة' })).toBeVisible();
+  await page.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+
+  const root = page.locator('[data-accent-mode]');
+  await expect(root).toHaveAttribute('data-accent-mode', 'club');
+  await expect.poll(() => root.evaluate((element) => element.style.getPropertyValue('--club-secondary'))).toBe('#f53433');
+  await expect(page.locator('aside')).toContainText('Optimum Gym');
+  await expect(styles.getByRole('button', { name: 'هوية النادي' })).toHaveAttribute('aria-pressed', 'true');
+  // Buttons carry white text on the club colour, deepened enough to read.
+  await expect.poll(() => page.getByRole('button', { name: 'توليد الهوية' }).evaluate((element) => globalThis.getComputedStyle(element).color)).toBe('rgb(255, 255, 255)');
+
+  // The identity stays after a reload, then the default look comes back on request.
+  await page.reload();
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+  await page.getByRole('button', { name: 'استعادة المظهر الافتراضي' }).click();
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'current');
+  await expect(page.locator('aside')).toContainText('ARIMAS GYM');
+});
+
+test('without the brand and identity permission, staff who open settings see the club identity and colour style read-only', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore({ identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' }, accentMode: 'club' });
+  await mockApi(page, {
+    id: 'staff-club-identity',
+    fullName: 'موظف استقبال',
+    phone: '+249922222223',
+    roles: ['RECEPTIONIST'],
+    permissions: ['member.read', 'settings.view'],
+  }, { branding });
+  await login(page);
+  await page.getByLabel('الفرع').selectOption('branch-2');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+
+  await openAppearanceSettings(page);
+  await expect(page.getByText('تعديل اسم النادي وشعاره وألوانه ونمط ألوان الواجهة يحتاج صلاحية «العلامة التجارية والهوية».')).toBeVisible();
+  await expect(page.getByLabel('اسم النادي')).toHaveCount(0);
+  await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveCount(0);
+  await expect(page.locator('#club-logo')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'توليد الهوية' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toHaveCount(0);
+
+  // The club-wide colour style applies to them and cannot be changed; the sidebar stays theirs to choose.
+  await expect(page.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+  const styles = page.getByRole('group', { name: 'اختيار نمط الألوان' });
+  await expect(styles.getByRole('button', { name: 'هوية النادي' })).toHaveAttribute('aria-pressed', 'true');
+  for (const name of ['هوية النادي', 'الألوان الوظيفية الهادئة']) await expect(styles.getByRole('button', { name })).toBeDisabled();
+  await expect(page.getByText('يختار نمط الألوان من يملك صلاحية العلامة التجارية والهوية، ويسري على الجميع.')).toBeVisible();
+  await expect(page.locator('aside')).toContainText('Optimum Gym');
+  await expect(page.getByRole('group', { name: 'لون القائمة الجانبية' })).toBeVisible();
+
+  // Nothing was sent to change the identity, and a direct attempt is refused by the server.
+  expect(branding.puts).toHaveLength(0);
+  const refused = await page.evaluate(async () => (await globalThis.fetch('/settings/branding', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ primaryColor: null, secondaryColor: null, accentMode: null }) })).status);
+  expect(refused).toBe(403);
+  expect(branding.identity).toMatchObject({ name: 'Optimum Gym' });
+});
+
+test('a club identity the owner saves on one device shows on another staff member’s device', async ({ browser, baseURL }) => {
+  const branding = brandingStore();
+  const ownerContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  const staffContext = await browser.newContext({ baseURL, viewport: { width: 1440, height: 900 }, reducedMotion: 'reduce' });
+  try {
+    const owner = await ownerContext.newPage();
+    await mockApi(owner, { id: 'owner-shared-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+    await login(owner);
+    await openAppearanceSettings(owner);
+    await owner.getByLabel('اسم النادي').fill('Optimum Gym');
+    await owner.getByLabel('اللون الأساسي', { exact: true }).fill('#2c888b');
+    await owner.getByLabel('اللون الثانوي', { exact: true }).fill('#f53433');
+    await owner.getByRole('button', { name: 'توليد الهوية' }).click();
+    await owner.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+    await expect(owner.getByText('حُفظت هوية النادي وطُبّقت على الواجهة في كل الأجهزة.')).toBeVisible();
+    expect(branding.puts.at(-1)).toMatchObject({ clubName: 'Optimum Gym', primaryColor: '#2c888b', secondaryColor: '#f53433', accentMode: 'club' });
+
+    // A receptionist on another device, with nothing stored there, gets the same identity from the server.
+    const staff = await staffContext.newPage();
+    await mockApi(staff, { id: 'staff-shared-identity', fullName: 'موظف استقبال', phone: '+249922222224', roles: ['RECEPTIONIST'], permissions: ['member.read'] }, { branding });
+    await login(staff);
+    await staff.getByLabel('الفرع').selectOption('branch-2');
+    await staff.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+    await expect(staff.locator('[data-accent-mode]')).toHaveAttribute('data-accent-mode', 'club');
+    await expect(staff.locator('aside')).toContainText('Optimum Gym');
+    await expect.poll(() => staff.locator('[data-accent-mode]').evaluate((element) => element.style.getPropertyValue('--club-secondary'))).toBe('#f53433');
+  } finally {
+    await ownerContext.close();
+    await staffContext.close();
+  }
+});
+
+test('the identity form waits for the saved identity, follows it when it arrives and keeps edits made meanwhile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore({
+    identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' },
+    accentMode: 'club',
+    updatedAt: '2026-12-15T10:00:00.000Z',
+    delayGetMs: 2500,
+  });
+  await mockApi(page, { id: 'owner-slow-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+  await login(page);
+  await openAppearanceSettings(page);
+
+  // Opened before the saved identity arrived: nothing can be saved yet.
+  await expect(page.getByText('جارٍ تحميل الهوية المحفوظة… يُفعَّل الحفظ بعد وصولها.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' })).toBeDisabled();
+
+  // When it arrives, the untouched fields show it and saving opens.
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym');
+  await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveValue('#2c888b');
+  await expect(page.getByText('جارٍ تحميل الهوية المحفوظة… يُفعَّل الحفظ بعد وصولها.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toBeEnabled();
+  await page.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+  await expect(page.getByText('حُفظت هوية النادي وطُبّقت على الواجهة في كل الأجهزة.')).toBeVisible();
+  expect(branding.puts.at(-1)).toMatchObject({ clubName: 'Optimum Gym', primaryColor: '#2c888b', expectedUpdatedAt: '2026-12-15T10:00:00.000Z' });
+
+  // Another device renames the club. After a reload, an edit typed before that newer copy arrives stays as typed.
+  branding.identity = { ...branding.identity, name: 'Optimum Gym Club' };
+  await page.reload();
+  await openAppearanceSettings(page);
+  await page.getByLabel('اسم النادي').fill('Optimum Gym Khartoum');
+  await expect(page.getByText('وصلت هوية محفوظة أحدث. تعديلاتك باقية؛ راجعها قبل التطبيق.')).toBeVisible();
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym Khartoum');
+});
+
+test('a save based on an identity another device has since changed is refused, and the newer one loads', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore({
+    identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' },
+    accentMode: 'club',
+    updatedAt: '2026-12-15T10:00:00.000Z',
+  });
+  await mockApi(page, { id: 'owner-stale-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+  await login(page);
+  await openAppearanceSettings(page);
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym');
+
+  // Meanwhile another device saves a newer identity.
+  branding.identity = { name: 'Optimum Gym Omdurman', logo: null, primary: '#1d4ed8', secondary: '#f59e0b' };
+  branding.updatedAt = '2026-12-15T11:00:00.000Z';
+
+  await page.getByLabel('اسم النادي').fill('Optimum Gym Bahri');
+  await page.getByRole('button', { name: 'توليد الهوية' }).click();
+  await page.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+  await expect(page.getByText('غُيّرت الهوية من جهاز آخر قبل قليل، فلم يُحفظ شيء. حمّلتُ الهوية الأحدث؛ راجع الحقول ثم طبّق مجدداً.')).toBeVisible();
+  expect(branding.identity.name).toBe('Optimum Gym Omdurman');
+  // The newer identity now styles the app; the owner's own edit is still in the field to decide on.
+  await expect(page.locator('aside')).toContainText('Optimum Gym Omdurman');
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym Bahri');
+});
+
+test('users sidebar menu separates the user list from creating a new user', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-users-menu',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['staff.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['staff.manage'] }],
+  });
+  await page.route('**/staff', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([]),
+  }));
+
+  await login(page);
+  if (await page.getByRole('heading', { name: 'اختر فرع العمل' }).isVisible().catch(() => false)) {
+    await page.getByLabel('الفرع').selectOption('branch-1');
+    await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  }
+
+  const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
+  const usersGroup = navigation.getByRole('button', { name: 'المستخدمون', exact: true });
+  await expect(usersGroup).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'قائمة المستخدمين' })).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'مستخدم جديد' })).toBeVisible();
+
+  await navigation.getByRole('button', { name: 'قائمة المستخدمين' }).click();
+  await expect(page.getByRole('heading', { name: 'قائمة المستخدمين', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'إضافة مستخدم' })).toHaveCount(0);
+
+  await navigation.getByRole('button', { name: 'مستخدم جديد' }).click();
+  await expect(page.getByRole('heading', { name: 'مستخدم جديد', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('الاسم')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
+});

@@ -1,7 +1,7 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CloseEmploymentPeriodDto, ClosePlacementDto, CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, UpdateEmployeeDto } from './employees.dto';
+import { CloseEmploymentPeriodDto, ClosePlacementDto, CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, TransferPlacementDto, UpdateEmployeeDto } from './employees.dto';
 import { EmployeesService } from './employees.service';
 
 @Controller('hr/employees')
@@ -35,4 +35,7 @@ export class EmploymentPlacementsController {
   close(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ClosePlacementDto) { return this.employees.closePlacement(actor, id, dto.endsOn); }
   @Post() @RequirePermission('hr.employment.manage', { scope: 'branch' })
   create(@CurrentStaff() actor: StaffContext, @Body() dto: CreatePlacementDto) { return this.employees.createPlacement(actor, dto); }
+  // HR-SCREENS-06: one step for a move between branches (close the current main workplace, open the new one).
+  @Post('transfer') @HttpCode(200) @RequirePermission('hr.employment.manage', { scope: 'branch' })
+  transfer(@CurrentStaff() actor: StaffContext, @Body() dto: TransferPlacementDto) { return this.employees.transfer(actor, dto); }
 }

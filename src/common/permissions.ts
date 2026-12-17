@@ -115,6 +115,9 @@ export const PERMISSIONS = [
   'hr.payroll.disburse',
   'hr.payroll.approve',
   'hr.payroll.manage',
+  // HR-SCREENS-06: the switches that show or hide each employee-file tab, staff report and the trainer workspace.
+  // Organization level, owner only by default.
+  'hr.screens.manage',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -140,6 +143,8 @@ export const PERMISSIONS = [
   'notify.leaves',
   // HR-PAYROLL-05: months waiting for review, approval or payment; no defaults outside the owner.
   'notify.payroll',
+  // HR-SCREENS-06: contract versions waiting for approval; organization level like contracts, owner only by default.
+  'notify.contracts',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -235,6 +240,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.payroll.disburse': 'BRANCH',
   'hr.payroll.approve': 'ORG',
   'hr.payroll.manage': 'ORG',
+  'hr.screens.manage': 'ORG',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',
@@ -252,6 +258,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.stock': 'BRANCH',
   'notify.leaves': 'BRANCH',
   'notify.payroll': 'BRANCH',
+  'notify.contracts': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

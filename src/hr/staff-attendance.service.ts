@@ -283,14 +283,23 @@ export class StaffAttendanceService {
   async mine(actor: StaffContext, from: string, to: string, now = new Date()): Promise<MyAttendanceResponse> {
     assertRange(from, to);
     const profile = await this.ownProfile(actor);
+    return { employeeProfileId: profile.id, fullName: profile.fullName, rows: await this.rowsFor(profile.id, from, to, 'all', now) };
+  }
+
+  // HR-SCREENS-06: one employee's days, for their own page or their employee file. `branchIds` limits the rows to
+  // the branches the reader may see ('all' for everything).
+  async rowsFor(profileId: string, from: string, to: string, branchIds: readonly string[] | 'all', now = new Date()): Promise<MyAttendanceResponse['rows']> {
+    assertRange(from, to);
+    const profile = { id: profileId };
+    const branchWhere = branchIds === 'all' ? {} : { branchId: { in: [...branchIds] } };
     const window = { start: new Date(toDbDate(from).getTime() - 86_400_000 - MATCH_AFTER_MS), end: new Date(toDbDate(addDays(to, 2)).getTime()) };
     const [shiftRows, eventRows] = await Promise.all([
       this.prisma.employeeShift.findMany({
-        where: { employeeProfileId: profile.id, workDate: { gte: toDbDate(from), lte: toDbDate(to) } },
+        where: { employeeProfileId: profile.id, ...branchWhere, workDate: { gte: toDbDate(from), lte: toDbDate(to) } },
         select: { id: true, employeeProfileId: true, branchId: true, templateId: true, workDate: true, name: true, color: true, startsAt: true, endsAt: true, breakMinutes: true, kind: true, overtimeAllowed: true, branch: { select: { timezone: true } } },
       }),
       this.prisma.employeeAttendanceEvent.findMany({
-        where: { employeeProfileId: profile.id, voidedAt: null, occurredAt: { gte: window.start, lt: window.end } },
+        where: { employeeProfileId: profile.id, ...branchWhere, voidedAt: null, occurredAt: { gte: window.start, lt: window.end } },
         select: { ...EVENT_SELECT, branchId: true, branch: { select: { timezone: true } } },
         orderBy: { occurredAt: 'asc' },
       }),
@@ -318,10 +327,11 @@ export class StaffAttendanceService {
     }
     const seen = new Set(rows.map((r) => r.workDate));
     for (const leave of leaves.values()) {
+      if (branchIds !== 'all' && !branchIds.includes(leave.branchId)) continue;
       if (!seen.has(leave.date)) rows.push({ branchId: leave.branchId, workDate: leave.date, shift: null, ...withLeave('SCHEDULED', leave), ...emptyDay() });
     }
     rows.sort((a, b) => b.workDate.localeCompare(a.workDate));
-    return { employeeProfileId: profile.id, fullName: profile.fullName, rows };
+    return rows;
   }
 
   // Anyone may ask to correct their own attendance. For someone else's, the caller needs hr.attendance.correct at the

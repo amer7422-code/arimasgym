@@ -17,6 +17,7 @@ import { ShiftPlanController, ShiftTemplatesController } from '../hr/shifts.cont
 import { StaffAttendanceController } from '../hr/staff-attendance.controller';
 import { LeaveTypesController, LeavesController } from '../hr/leaves.controller';
 import { PayrollController } from '../hr/payroll.controller';
+import { StaffScreensController } from '../hr/staff-screens.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -53,6 +54,7 @@ const CONTROLLERS = [
   EnrollmentsController, SubscriptionSettingsController,
   MemberCareController, MemberFollowUpsController,
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
+  StaffScreensController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -87,6 +89,15 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeavesController.reject': { kind: 'permission', permissions: ['hr.leaves.approve'] },
   'LeavesController.cancel': { kind: 'staff' },
   'LeavesController.setAllowance': { kind: 'permission', permissions: ['hr.leaves.manage'] },
+  // HR-SCREENS-06.
+  'StaffScreensController.settings': { kind: 'staff' },
+  'StaffScreensController.updateSettings': { kind: 'permission', permissions: ['hr.screens.manage'] },
+  'StaffScreensController.file': { kind: 'permission', permissions: ['hr.employee.read'] },
+  'StaffScreensController.headcount': { kind: 'permission', permissions: ['report.view', 'hr.employee.read'] },
+  'StaffScreensController.attendance': { kind: 'permission', permissions: ['report.view', 'hr.attendance.read'] },
+  'StaffScreensController.leaves': { kind: 'permission', permissions: ['report.view', 'hr.leaves.read'] },
+  'StaffScreensController.payrollCost': { kind: 'permission', permissions: ['report.view', 'hr.payroll.read'] },
+  'StaffScreensController.trainer': { kind: 'staff' },
   'PayrollController.settings': { kind: 'staff' },
   'PayrollController.updateSettings': { kind: 'permission', permissions: ['hr.payroll.manage'] },
   'PayrollController.mine': { kind: 'staff' },

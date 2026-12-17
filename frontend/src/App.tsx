@@ -421,7 +421,9 @@ function DashboardShell() {
   const canOpenImport = auth.hasPermission('import.run');
   // Settings open with settings.view (owner decision 2026-12-16); the parts inside check their own permissions.
   const canOpenAdministration = auth.hasPermission('settings.view');
-  const canOpenUsers = auth.hasPermission('staff.manage');
+  // HR-RBAC-01: the list needs staff.read; a new account needs staff.create together with staff.manage.
+  const canOpenUsers = auth.hasPermission('staff.read');
+  const canOpenStaffCreate = auth.hasPermission('staff.create') && auth.hasPermission('staff.manage');
   const canManageBranding = auth.hasPermission('branding.manage');
   const signedInUserId = auth.user?.id;
   const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
@@ -463,7 +465,7 @@ function DashboardShell() {
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
   const showingStaffUsers = activeSection === 'staffUsers' && canOpenUsers;
-  const showingStaffCreate = activeSection === 'staffCreate' && canOpenUsers;
+  const showingStaffCreate = activeSection === 'staffCreate' && canOpenStaffCreate;
   const showingPolicies = activeSection === 'policies' && canOpenPolicies;
   const showingRoles = activeSection === 'roles' && canOpenRoles;
   const showingProducts = activeSection === 'products' && canOpenStore;
@@ -542,7 +544,7 @@ function DashboardShell() {
       label: isArabic ? 'المستخدمون' : 'Users',
       items: [
         { id: 'staffUsers', label: isArabic ? 'قائمة المستخدمين' : 'User list', icon: Users, allowed: canOpenUsers },
-        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: UserPlus, allowed: canOpenUsers },
+        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: UserPlus, allowed: canOpenStaffCreate },
       ],
     },
     {
@@ -635,7 +637,7 @@ function DashboardShell() {
         import: canOpenImport,
         administration: canOpenAdministration,
         staffUsers: canOpenUsers,
-        staffCreate: canOpenUsers,
+        staffCreate: canOpenStaffCreate,
         roles: canOpenRoles,
         policies: canOpenPolicies,
         products: canOpenStore,
@@ -668,7 +670,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring]);
 
 
   function toggleSidebarPin() {
@@ -943,7 +945,7 @@ function DashboardShell() {
               key={auth.branchId ?? 'no-branch'}
               access={{
                 branches: auth.hasPermission('branch.manage'),
-                staff: auth.hasPermission('staff.manage'),
+                staff: auth.hasPermission('staff.read') || (auth.hasPermission('staff.create') && auth.hasPermission('staff.manage')),
                 dashboard: auth.isOwner && auth.hasPermission('staff.manage'),
                 roles: canOpenRoles,
                 policies: canOpenPolicies,

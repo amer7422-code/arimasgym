@@ -63,13 +63,13 @@ export class StaffController {
   constructor(private readonly org: OrgService) {}
 
   @Get()
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext): Promise<StaffResponse[]> {
     return this.org.listStaff(staff);
   }
 
   @Post()
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.create', 'staff.manage', { scope: 'branch' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateStaffDto): Promise<StaffResponse> {
     return this.org.createStaff(staff, dto);
   }
@@ -81,13 +81,13 @@ export class StaffController {
   }
 
   @Patch(':userId')
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.update', 'staff.manage', { scope: 'branch' })
   update(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: UpdateStaffDto): Promise<StaffResponse> {
     return this.org.updateStaff(staff, userId, dto);
   }
 
   @Post(':userId/password')
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.password.reset', 'staff.manage', { scope: 'branch' })
   @HttpCode(HttpStatus.OK)
   resetPassword(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ResetStaffPasswordDto): Promise<ResetStaffPasswordResponse> {
     return this.org.resetPassword(staff, userId, dto.password);
@@ -100,14 +100,14 @@ export class StaffController {
   }
 
   @Post(':userId/disable')
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.status', 'staff.manage', { scope: 'branch' })
   @HttpCode(HttpStatus.OK)
   disable(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string): Promise<StaffResponse> {
     return this.org.setStatus(staff, userId, 'DISABLED');
   }
 
   @Post(':userId/enable')
-  @RequirePermission('staff.manage', { scope: 'branch' })
+  @RequirePermission('staff.status', 'staff.manage', { scope: 'branch' })
   @HttpCode(HttpStatus.OK)
   enable(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string): Promise<StaffResponse> {
     return this.org.setStatus(staff, userId, 'ACTIVE');

@@ -2152,7 +2152,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "staff.manage"
+          "staff.read"
         ],
         "parameters": [],
         "responses": {
@@ -2265,6 +2265,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.create",
           "staff.manage"
         ],
         "parameters": [],
@@ -2388,6 +2389,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.update",
           "staff.manage"
         ],
         "parameters": [
@@ -2520,6 +2522,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.password.reset",
           "staff.manage"
         ],
         "parameters": [
@@ -2785,6 +2788,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.status",
           "staff.manage"
         ],
         "parameters": [
@@ -2907,6 +2911,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.status",
           "staff.manage"
         ],
         "parameters": [

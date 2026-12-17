@@ -54,7 +54,8 @@ import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
 import SettingsPage, { type SettingsLink } from './features/settings/SettingsPage';
-import AdministrationPage from './features/administration/AdministrationPage';
+import StaffCreatePage from './features/staff/StaffCreatePage';
+import StaffDirectoryPage from './features/staff/StaffDirectoryPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import RolesPage from './features/roles/RolesPage';
@@ -673,6 +674,33 @@ function DashboardShell() {
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
   }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring]);
 
+  // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
+  // when their role may open it. A link to any other screen is left alone.
+  const defaultHomeApplied = useRef(false);
+  useEffect(() => {
+    if (defaultHomeApplied.current || !auth.user) return;
+    defaultHomeApplied.current = true;
+    const homeAccess: Partial<Record<DashboardSection, boolean>> = {
+      reception: canOpenReception,
+      members: canOpenMembers,
+      memberCreate: canOpenMemberCreate,
+      subscriptions: canOpenSubscriptions,
+      followUps: canOpenFollowUps,
+      expiring: canOpenExpiring,
+      leads: canOpenLeads,
+      cash: canOpenCash,
+      invoices: canOpenInvoices,
+      pos: canOpenPos,
+      reports: canOpenReports,
+      staffUsers: canOpenUsers,
+    };
+    const section = auth.user.defaultHomePage as DashboardSection | null | undefined;
+    if (!section || !homeAccess[section]) return;
+    const hash = window.location.hash;
+    if (hash && hash !== DASHBOARD_SECTION_HASHES.home) return;
+    window.location.hash = DASHBOARD_SECTION_HASHES[section];
+  }, [auth.user, canOpenReception, canOpenMembers, canOpenMemberCreate, canOpenSubscriptions, canOpenFollowUps, canOpenExpiring, canOpenLeads, canOpenCash, canOpenInvoices, canOpenPos, canOpenReports, canOpenUsers]);
+
 
   function toggleSidebarPin() {
     const next = !sidebarPinned;
@@ -941,9 +969,9 @@ function DashboardShell() {
           ) : showingRoles ? (
             <RolesPage isArabic={isArabic} />
           ) : showingStaffUsers ? (
-            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="users" />
+            <StaffDirectoryPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingStaffCreate ? (
-            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="create" />
+            <StaffCreatePage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingAdministration ? (
             <SettingsPage
               key={auth.branchId ?? 'no-branch'}

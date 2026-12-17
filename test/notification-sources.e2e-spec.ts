@@ -57,7 +57,7 @@ describe('notification centre linked to the app (e2e)', () => {
 
     // WhatsApp: one message failed an hour ago, one two days ago, one sent.
     const message = (status: 'FAILED' | 'SENT', updatedAt: Date) => prisma.whatsappMessage.create({
-      data: { toPhone: '+249913000002', consentKind: 'SERVICE', source: 'MANUAL', body: 'Hello', status, updatedAt },
+      data: { toPhone: '+249913000002', consentKind: 'SERVICE', source: 'MANUAL', body: 'Hello', status, sentAt: status === 'SENT' ? updatedAt : null, updatedAt },
     });
     ids.failedAt = new Date(Date.now() - 3_600_000).toISOString();
     await message('FAILED', new Date(ids.failedAt));

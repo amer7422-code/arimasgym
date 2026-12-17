@@ -462,6 +462,12 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
               <li className="flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><CalendarDays aria-hidden="true" className="h-4 w-4 text-slate-400" />{pkg.durationDays} {t.days}</li>
               <li className="flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Ticket aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.sessions(pkg.sessions)}</li>
               <li className="col-span-2 flex items-center gap-1.5 rounded-xl bg-slate-50 px-3 py-2"><Snowflake aria-hidden="true" className="h-4 w-4 text-slate-400" />{t.freeze(pkg.maxFreezeDays)} · {accessLabel(pkg.access)}</li>
+              {/* SRV-01: free services the package includes. */}
+              {(pkg.includedServices?.length ?? 0) > 0 && (
+                <li className="col-span-2 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-800">
+                  {(isArabic ? 'يشمل: ' : 'Includes: ') + pkg.includedServices!.map((s) => `${s.name} ×${s.quantity}`).join(isArabic ? '، ' : ', ')}
+                </li>
+              )}
             </ul>
 
             {serverStats?.items.find((item) => item.planId === pkg.id) && (() => {

@@ -3,6 +3,7 @@ import { ArrowRight, CalendarDays, Info, LoaderCircle, Save, SlidersHorizontal, 
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { SECONDARY_BUTTON } from '../store/ProductEditor';
+import PlanServicesEditor from '../services/PlanServicesEditor';
 import { DURATION_CHIPS, packagesApi, type Package, type PackageAccess, type PackageType } from './packagesApi';
 
 export type PackageFormMode = { kind: 'create'; from?: Package } | { kind: 'edit'; pkg: Package };
@@ -366,6 +367,9 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           <button className={SECONDARY_BUTTON} disabled={busy} onClick={onCancel} type="button">{t.cancel}</button>
         </div>
       </form>
+
+      {/* SRV-01: free services in the package; hidden while services are off in Settings. */}
+      {editing && auth.hasPermission('service.read') && <PlanServicesEditor isArabic={isArabic} planBranchId={editing.branchId} planId={editing.id} />}
 
       {editing && !editing.branchId && auth.isOwner && (
         <Card icon={<Wallet aria-hidden="true" className="h-5 w-5 text-slate-500" />} title={t.branchPrices}>

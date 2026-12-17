@@ -13,16 +13,21 @@ import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sale-rules';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { grantReferralReward } from '../members/referrals';
+import { copyServiceBalances } from '../services/balances';
 import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
-const PLAN_INCLUDE = { allowedBranches: true, branchPrices: true, type: true } as const;
+// SRV-01: the services a package includes are shown with it.
+const PLAN_INCLUDE = {
+  allowedBranches: true, branchPrices: true, type: true,
+  serviceInclusions: { include: { service: { select: { name: true } } } },
+} as const;
 // MEM-ADD-003: the expiring list reads at most this many subscriptions of one branch per request.
 const EXPIRING_SCAN_LIMIT = 2000;
 type PlanWithBranches = Prisma.PlanGetPayload<{ include: typeof PLAN_INCLUDE }>;
 
 // F-53: the list price at a branch: its own row, else the plan price when the currencies match.
-export function listPriceAt(plan: PlanWithBranches, branch: { id: string; currency: string }): { price: Prisma.Decimal; currency: string } | null {
+export function listPriceAt(plan: Pick<PlanWithBranches, 'branchId' | 'branchPrices' | 'price' | 'currency'>, branch: { id: string; currency: string }): { price: Prisma.Decimal; currency: string } | null {
   if (plan.branchId && plan.branchId !== branch.id) return null;
   const own = plan.branchPrices.find((b) => b.branchId === branch.id);
   if (own) return { price: own.price, currency: own.currency };
@@ -52,6 +57,9 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     isActive: p.isActive,
     branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
     priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
+    includedServices: p.serviceInclusions
+      .map((i) => ({ serviceId: i.serviceId, name: i.service.name, quantity: i.quantity }))
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
@@ -584,6 +592,8 @@ export class SubscriptionsService {
           trainerNote: dto.trainerNote?.trim() || null,
         },
       });
+      // SRV-01: the services the package includes become this subscription's own balances.
+      await copyServiceBalances(tx, plan.id, sub.id);
       let invoiceId: string | null = null;
       if (price.greaterThan(0)) {
         const saleEntryId = await this.ledger.post(tx, {

@@ -145,6 +145,15 @@ export const PERMISSIONS = [
   'notify.payroll',
   // HR-SCREENS-06: contract versions waiting for approval; organization level like contracts, owner only by default.
   'notify.contracts',
+  // SRV-01 (owner approval 2026-12-17): services and services included in packages. service.manage follows plan.manage:
+  // organization-wide services are the owner's, a branch manager manages their own branch's services (PKG-02 D7).
+  // Reception and managers record a use of an included service; managers reverse one (D9). The on/off switch and
+  // the service form layout are the owner's.
+  'service.read',
+  'service.manage',
+  'service.redeem',
+  'service.reverse',
+  'service.settings.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -259,6 +268,11 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.leaves': 'BRANCH',
   'notify.payroll': 'BRANCH',
   'notify.contracts': 'ORG',
+  'service.read': 'BRANCH',
+  'service.manage': 'MIXED',
+  'service.redeem': 'BRANCH',
+  'service.reverse': 'BRANCH',
+  'service.settings.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -336,6 +350,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.followups',
     'notify.stock',
     'notify.leaves',
+    'service.read',
+    'service.manage',
+    'service.redeem',
+    'service.reverse',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -361,6 +379,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.cash',
     'notify.followups',
     'notify.stock',
+    'service.read',
+    'service.redeem',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock'],
   TRAINER: ['member.read'],

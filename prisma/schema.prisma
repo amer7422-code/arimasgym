@@ -264,6 +264,9 @@ model Branch {
   attendanceSettings                  AttendanceSettings?
   leaveRequests                       LeaveRequest[]
   payrollPeriods                      PayrollPeriod[]
+  services                            Service[]
+  serviceBranchPrices                 ServiceBranchPrice[]
+  serviceUses                         ServiceUse[]
 
   @@map("branches")
 }
@@ -1237,6 +1240,7 @@ model Plan {
   allowedBranches PlanBranch[]
   branchPrices    PlanBranchPrice[]
   subscriptions   Subscription[]
+  serviceInclusions PlanServiceInclusion[]
 
   @@unique([branchId, name])
   @@index([typeId])
@@ -1332,6 +1336,8 @@ model Subscription {
   trainer         User?                @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
   invitedLeads    Lead[]               @relation("LeadInviteSubscription")
   rewardLeads     Lead[]               @relation("LeadRewardSubscription")
+  serviceBalances SubscriptionServiceBalance[]
+  serviceUses     ServiceUse[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -2548,4 +2554,156 @@ model StaffNotificationPreference {
 
   @@id([userId, kind], map: "staff_notification_preferences_pkey")
   @@map("staff_notification_preferences")
+}
+
+// ---------- Services (SRV-01) ----------
+// Owner approval 2026-12-17 ("اعتمد التوصيات"): the club's services (physiotherapy, cupping, InBody, extra freeze
+// days...) in categories, with a price per branch, and services included free in packages. A package's inclusions
+// are copied onto each subscription when it is sold (subscription_service_balances); the desk records a use, which a
+// manager may reverse once. Bookings, availability and paid service sales come in later phases (SRV-02 onwards).
+
+enum ServiceKind {
+  // A session with a duration (physiotherapy, massage, InBody...).
+  SESSION
+  // Extra freeze days for the member's subscription; what a sale adds is decided in SRV-03.
+  FREEZE_DAYS
+}
+
+// Organization-wide service categories. Names are unique case-insensitively (raw SQL index).
+model ServiceCategory {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(60)
+  color     String   @default("#0f766e") @db.VarChar(7)
+  sortOrder Int      @default(0) @map("sort_order")
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  services Service[]
+
+  @@map("service_categories")
+}
+
+// A service of the whole organization (branch_id null, the owner's) or of one branch. Name unique per scope
+// case-insensitively (raw SQL index, NULLS NOT DISTINCT).
+model Service {
+  id                  String      @id @default(uuid()) @db.Uuid
+  branchId            String?     @map("branch_id") @db.Uuid
+  categoryId          String?     @map("category_id") @db.Uuid
+  name                String      @db.VarChar(80)
+  kind                ServiceKind @default(SESSION)
+  description         String?     @db.VarChar(1000)
+  // Minutes between the starts of two appointments, and the session length the member sees (null = the interval).
+  slotIntervalMinutes Int         @default(60) @map("slot_interval_minutes") @db.SmallInt
+  sessionMinutes      Int?        @map("session_minutes") @db.SmallInt
+  // Minutes kept free after a session (cleaning, notes), and how many people one appointment takes.
+  bufferMinutes       Int         @default(0) @map("buffer_minutes") @db.SmallInt
+  capacity            Int         @default(1) @db.SmallInt
+  // FREEZE_DAYS only: the days one sale adds.
+  freezeDays          Int?        @map("freeze_days") @db.SmallInt
+  price               Decimal     @db.Decimal(12, 2)
+  currency            String      @default("SDG") @db.Char(3)
+  // Picture shown in the lists and the member app, as a data: URL (like member photos).
+  image               String?
+  eligibleGender      Gender?     @map("eligible_gender")
+  isActive            Boolean     @default(true) @map("is_active")
+  // Taken by appointment (SRV-02). Off: used at the desk only.
+  bookable            Boolean     @default(true)
+  showInQuickActions  Boolean     @default(false) @map("show_in_quick_actions")
+  showInApp           Boolean     @default(false) @map("show_in_app")
+  sortOrder           Int         @default(0) @map("sort_order")
+  createdById         String?     @map("created_by_id") @db.Uuid
+  createdAt           DateTime    @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt           DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch       Branch?                      @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  category     ServiceCategory?             @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  branchPrices ServiceBranchPrice[]
+  inclusions   PlanServiceInclusion[]
+  balances     SubscriptionServiceBalance[]
+  uses         ServiceUse[]
+
+  @@index([branchId])
+  @@index([categoryId])
+  @@map("services")
+}
+
+// Price of an organization-wide service at one branch, in that branch's currency (as plan_branch_prices).
+model ServiceBranchPrice {
+  serviceId String   @map("service_id") @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  price     Decimal  @db.Decimal(12, 2)
+  currency  String   @db.Char(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  branch  Branch  @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@id([serviceId, branchId])
+  @@index([branchId])
+  @@map("service_branch_prices")
+}
+
+// How many uses of a service a package includes for free (PKG-02 §4.4).
+model PlanServiceInclusion {
+  planId    String @map("plan_id") @db.Uuid
+  serviceId String @map("service_id") @db.Uuid
+  quantity  Int    @db.SmallInt
+
+  plan    Plan    @relation(fields: [planId], references: [id], onDelete: Restrict)
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@id([planId, serviceId])
+  @@index([serviceId])
+  @@map("plan_service_inclusions")
+}
+
+// Copied from the package when the subscription is sold. Editing the package never changes it.
+model SubscriptionServiceBalance {
+  subscriptionId String @map("subscription_id") @db.Uuid
+  serviceId      String @map("service_id") @db.Uuid
+  total          Int    @db.SmallInt
+  used           Int    @default(0) @db.SmallInt
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+
+  @@id([subscriptionId, serviceId])
+  @@index([serviceId])
+  @@map("subscription_service_balances")
+}
+
+// One use of an included service. Append-only (trigger): only the one-time reversal may change a row.
+model ServiceUse {
+  id             String    @id @default(uuid()) @db.Uuid
+  subscriptionId String    @map("subscription_id") @db.Uuid
+  serviceId      String    @map("service_id") @db.Uuid
+  branchId       String    @map("branch_id") @db.Uuid
+  usedAt         DateTime  @default(now()) @map("used_at") @db.Timestamptz(6)
+  recordedById   String    @map("recorded_by_id") @db.Uuid
+  note           String?   @db.VarChar(300)
+  reversedAt     DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedById   String?   @map("reversed_by_id") @db.Uuid
+  reversalReason String?   @map("reversal_reason") @db.VarChar(300)
+
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId, usedAt])
+  @@index([branchId, usedAt])
+  @@index([serviceId])
+  @@map("service_uses")
+}
+
+// The services switches (one row). Off until the owner turns it on. form_layout: which fields of the service form
+// show and which are required, and which buttons show (service-layout.ts).
+model ServiceSettings {
+  id          Int      @id @default(1) @db.SmallInt
+  enabled     Boolean  @default(false)
+  formLayout  Json     @default("{}") @map("form_layout")
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("service_settings")
 }

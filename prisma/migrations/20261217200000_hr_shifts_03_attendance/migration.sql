@@ -145,7 +145,7 @@ CREATE INDEX "employee_attendance_events_branch_id_occurred_at_idx" ON "employee
 
 CREATE INDEX "employee_attendance_corrections_branch_id_status_idx" ON "employee_attendance_corrections"("branch_id", "status");
 
-CREATE INDEX "employee_attendance_corrections_employee_profile_id_created_at_idx" ON "employee_attendance_corrections"("employee_profile_id", "created_at");
+CREATE INDEX "employee_attendance_corrections_employee_profile_id_created_idx" ON "employee_attendance_corrections"("employee_profile_id", "created_at");
 
 ALTER TABLE "shift_templates" ADD CONSTRAINT "shift_templates_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 

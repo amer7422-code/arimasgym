@@ -70,7 +70,8 @@ export class FinanceService {
     }
   }
 
-  // Expected cash = opening float + cash taken - cash refunded in this session.
+  // Expected cash = opening float + cash taken - cash refunded - cash salaries paid from this drawer
+  // (HR-PAYROLL-05, only when the payroll settings say cash salaries come out of the open drawer).
   // Any difference is posted to cash over/short, so the ledger matches the drawer.
   async closeSession(staff: StaffContext, id: string, dto: CloseCashSessionDto): Promise<CashSessionResponse> {
     return this.prisma.$transaction(async (tx) => {
@@ -82,7 +83,8 @@ export class FinanceService {
       const sums = await tx.payment.groupBy({ by: ['kind'], where: { cashSessionId: id, method: 'CASH' }, _sum: { amount: true } });
       const taken = sums.find((s) => s.kind === 'PAYMENT')?._sum.amount ?? ZERO;
       const refunded = sums.find((s) => s.kind === 'REFUND')?._sum.amount ?? ZERO;
-      const expected = session.openingFloat.plus(taken).minus(refunded);
+      const salaries = await tx.payrollSlip.aggregate({ where: { cashSessionId: id }, _sum: { net: true } });
+      const expected = session.openingFloat.plus(taken).minus(refunded).minus(salaries._sum.net ?? ZERO);
       const counted = toMoney(dto.countedCash);
       const difference = counted.minus(expected);
 

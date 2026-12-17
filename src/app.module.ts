@@ -31,6 +31,7 @@ import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';
 import { StaffShiftsModule } from './hr/shifts.module';
 import { LeavesModule } from './hr/leaves.module';
+import { PayrollModule } from './hr/payroll.module';
 
 @Module({
   imports: [
@@ -63,6 +64,7 @@ import { LeavesModule } from './hr/leaves.module';
     StaffTeamsModule,
     StaffShiftsModule,
     LeavesModule,
+    PayrollModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

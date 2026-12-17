@@ -13,7 +13,10 @@ export type NotificationKind =
   | 'whatsapp.messages_failed'
   | 'members.follow_up_due'
   | 'stock.low'
-  | 'leaves.request_pending';
+  | 'leaves.request_pending'
+  | 'payroll.review_pending'
+  | 'payroll.approval_pending'
+  | 'payroll.payment_pending';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.

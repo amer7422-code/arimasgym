@@ -105,6 +105,16 @@ export const PERMISSIONS = [
   'hr.leaves.read',
   'hr.leaves.approve',
   'hr.leaves.manage',
+  // HR-PAYROLL-05 (owner approval 2026-12-17). Monthly payroll: money and personal data, so no defaults outside the
+  // owner. Calculate, review and disburse are branch level; approve (freezes the month and posts it to the ledger)
+  // and manage (the payroll settings) are the organization's. Nobody reviews their own calculation or approves a
+  // month they calculated, nobody approves or pays their own payslip.
+  'hr.payroll.read',
+  'hr.payroll.calculate',
+  'hr.payroll.review',
+  'hr.payroll.disburse',
+  'hr.payroll.approve',
+  'hr.payroll.manage',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -128,6 +138,8 @@ export const PERMISSIONS = [
   'notify.stock',
   // HR-LEAVES-04: leave requests waiting for a decision; defaults follow hr.leaves.approve.
   'notify.leaves',
+  // HR-PAYROLL-05: months waiting for review, approval or payment; no defaults outside the owner.
+  'notify.payroll',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -217,6 +229,12 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.leaves.read': 'BRANCH',
   'hr.leaves.approve': 'BRANCH',
   'hr.leaves.manage': 'ORG',
+  'hr.payroll.read': 'BRANCH',
+  'hr.payroll.calculate': 'BRANCH',
+  'hr.payroll.review': 'BRANCH',
+  'hr.payroll.disburse': 'BRANCH',
+  'hr.payroll.approve': 'ORG',
+  'hr.payroll.manage': 'ORG',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',
@@ -233,6 +251,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.followups': 'BRANCH',
   'notify.stock': 'BRANCH',
   'notify.leaves': 'BRANCH',
+  'notify.payroll': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the

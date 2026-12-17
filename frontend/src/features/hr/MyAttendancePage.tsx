@@ -4,6 +4,7 @@ import { ApiError, apiRequest } from '../../api/client';
 import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';
 import { LeaveRequestForm } from './LeaveRequestForm';
+import { MyPayslips } from './MyPayslips';
 import { addDaysIso, durationText, errorText, isoDay, LEAVE_STATUS_LABELS, query, STATUS_LABELS, weekdayName, weekdayOfIso, type LeaveRequest, type MyAttendance, type MyLeaves, type StaffCode } from './hrShared';
 
 // HR-SHIFTS-03: the signed-in staff member's own attendance. The code changes every minute and is scanned at the
@@ -154,6 +155,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
           })}
         </ul>}
       </section>}
+
+      <MyPayslips isArabic={isArabic} />
 
       {mine && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <h2 className="border-b border-slate-100 p-4 font-extrabold">{pick('آخر أسبوعين', 'The last two weeks')}</h2>

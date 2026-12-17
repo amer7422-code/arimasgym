@@ -84,7 +84,7 @@ export default function LeavesPage({ isArabic }: Props) {
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{pick('الورديات والحضور', 'SHIFTS & ATTENDANCE')}</p>
           <h1 className="mt-2 text-2xl font-black text-slate-950">{pick('إجازات الموظفين', 'Staff leave')}</h1>
-          <p className="mt-2 text-sm text-slate-500">{pick('أيام تقويمية كاملة. لا يعتمد أحد إجازته بنفسه. «مدفوعة» علامة فقط ولا تغيّر الراتب.', 'Whole calendar days. Nobody approves their own leave. "Paid" is a mark only and changes no pay.')}</p>
+          <p className="mt-2 text-sm text-slate-500">{pick('أيام تقويمية كاملة. لا يعتمد أحد إجازته بنفسه. أيام الإجازة «بدون أجر» تُخصم من الراتب الشهري عندما تسمح إعدادات الرواتب بذلك.', 'Whole calendar days. Nobody approves their own leave. Unpaid leave days are deducted from the monthly salary when the payroll settings say so.')}</p>
         </div>
         <div className="flex gap-2">
           {canApprove && <button className="primary-button" onClick={() => setAdding((v) => !v)} type="button"><CalendarPlus className="h-4 w-4" />{pick('إضافة إجازة لموظف', 'Add leave for an employee')}</button>}

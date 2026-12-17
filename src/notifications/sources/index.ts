@@ -2,6 +2,7 @@ import { staffAttendanceSource } from './attendance';
 import { cashLeftOpenSource } from './cash';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
+import { payrollSource } from './payroll';
 import { lowStockSource } from './stock';
 import { subscriptionsSource } from './subscriptions';
 import type { NotificationSource } from './types';
@@ -23,5 +24,6 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   subscriptionsSource,
   staffAttendanceSource,
   leaveRequestsSource,
+  payrollSource,
   lowStockSource,
 ];

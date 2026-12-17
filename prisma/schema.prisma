@@ -263,6 +263,7 @@ model Branch {
   attendanceCorrections               EmployeeAttendanceCorrection[]
   attendanceSettings                  AttendanceSettings?
   leaveRequests                       LeaveRequest[]
+  payrollPeriods                      PayrollPeriod[]
 
   @@map("branches")
 }
@@ -385,6 +386,7 @@ model EmployeeProfile {
   attendanceCorrections EmployeeAttendanceCorrection[]
   leaveRequests        LeaveRequest[]
   leaveAllowances      LeaveAllowance[]
+  payrollSlips         PayrollSlip[]
 
   @@map("employee_profiles")
 }
@@ -692,6 +694,134 @@ model LeaveRequest {
   @@index([branchId, status])
   @@index([leaveTypeId])
   @@map("leave_requests")
+}
+
+// ---------- HR-PAYROLL-05: monthly payroll ----------
+enum PayrollPeriodStatus {
+  CALCULATED
+  REVIEWED
+  APPROVED
+  CLOSED
+}
+
+enum PayrollLineKind {
+  ALLOWANCE
+  BONUS
+  DEDUCTION
+  ADJUSTMENT
+  ABSENCE
+  UNPAID_LEAVE
+}
+
+enum PayrollDayDivisor {
+  THIRTY
+  MONTH_DAYS
+}
+
+enum PayrollCashSource {
+  OUTSIDE_DRAWER
+  OPEN_DRAWER
+}
+
+// One row (id 1) for the whole organization. Every switch is the owner's, from Settings.
+model PayrollSettings {
+  id                  Int               @id @default(1) @db.SmallInt
+  dayDivisor          PayrollDayDivisor @default(THIRTY) @map("day_divisor")
+  cashSource          PayrollCashSource @default(OUTSIDE_DRAWER) @map("cash_source")
+  deductUnpaidLeave   Boolean           @default(true) @map("deduct_unpaid_leave")
+  deductAbsence       Boolean           @default(true) @map("deduct_absence")
+  staffSeePayslips    Boolean           @default(true) @map("staff_see_payslips")
+  referenceRequired   Boolean           @default(true) @map("reference_required")
+  reviewerMayApprove  Boolean           @default(false) @map("reviewer_may_approve")
+  updatedById         String?           @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("payroll_settings")
+}
+
+// One month of one paying branch, in that branch's currency.
+model PayrollPeriod {
+  id               String              @id @default(uuid()) @db.Uuid
+  branchId         String              @map("branch_id") @db.Uuid
+  year             Int                 @db.SmallInt
+  month            Int                 @db.SmallInt
+  currency         String              @db.Char(3)
+  status           PayrollPeriodStatus @default(CALCULATED)
+  dayDivisor       PayrollDayDivisor   @map("day_divisor")
+  total            Decimal             @default(0) @db.Decimal(14, 2)
+  excluded         Json                @default("[]")
+  calculatedById   String              @map("calculated_by_id") @db.Uuid
+  calculatedAt     DateTime            @map("calculated_at") @db.Timestamptz(6)
+  reviewedById     String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt       DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  approvedById     String?             @map("approved_by_id") @db.Uuid
+  approvedAt       DateTime?           @map("approved_at") @db.Timestamptz(6)
+  accrualEntryId   String?             @unique @map("accrual_entry_id") @db.Uuid
+  closedAt         DateTime?           @map("closed_at") @db.Timestamptz(6)
+  returnNote       String?             @map("return_note") @db.VarChar(300)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  accrualEntry JournalEntry? @relation("PayrollAccrual", fields: [accrualEntryId], references: [id], onDelete: Restrict)
+  slips        PayrollSlip[]
+
+  @@unique([branchId, year, month], map: "payroll_periods_branch_month_key")
+  @@index([branchId, status])
+  @@map("payroll_periods")
+}
+
+// One employee's payslip in one month. Amounts are copied at calculation and frozen at approval.
+model PayrollSlip {
+  id                String         @id @default(uuid()) @db.Uuid
+  periodId          String         @map("period_id") @db.Uuid
+  employeeProfileId String         @map("employee_profile_id") @db.Uuid
+  contractVersionId String         @map("contract_version_id") @db.Uuid
+  monthlySalary     Decimal        @map("monthly_salary") @db.Decimal(14, 2)
+  dayRate           Decimal        @map("day_rate") @db.Decimal(14, 4)
+  contractDays      Int            @map("contract_days") @db.SmallInt
+  basePay           Decimal        @map("base_pay") @db.Decimal(14, 2)
+  additions         Decimal        @default(0) @db.Decimal(14, 2)
+  deductions        Decimal        @default(0) @db.Decimal(14, 2)
+  net               Decimal        @db.Decimal(14, 2)
+  paidAt            DateTime?      @map("paid_at") @db.Timestamptz(6)
+  paidById          String?        @map("paid_by_id") @db.Uuid
+  paymentMethod     PaymentMethod? @map("payment_method")
+  paymentReference  String?        @map("payment_reference") @db.VarChar(80)
+  cashSessionId     String?        @map("cash_session_id") @db.Uuid
+  paymentEntryId    String?        @unique @map("payment_entry_id") @db.Uuid
+
+  period          PayrollPeriod     @relation(fields: [periodId], references: [id], onDelete: Restrict)
+  employeeProfile EmployeeProfile   @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  cashSession     CashSession?      @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  paymentEntry    JournalEntry?     @relation("PayrollPayment", fields: [paymentEntryId], references: [id], onDelete: Restrict)
+  lines           PayrollSlipLine[]
+
+  @@unique([periodId, employeeProfileId], map: "payroll_slips_period_employee_key")
+  @@index([employeeProfileId])
+  @@index([cashSessionId])
+  @@map("payroll_slips")
+}
+
+// A line of a payslip. AUTO lines (ABSENCE, UNPAID_LEAVE) are rebuilt on every calculation; a waived AUTO line stays
+// waived. Amounts are positive; ADJUSTMENT may be negative.
+model PayrollSlipLine {
+  id          String          @id @default(uuid()) @db.Uuid
+  slipId      String          @map("slip_id") @db.Uuid
+  kind        PayrollLineKind
+  auto        Boolean         @default(false)
+  label       String          @db.VarChar(80)
+  days        Int?            @db.SmallInt
+  amount      Decimal         @db.Decimal(14, 2)
+  reason      String?         @db.VarChar(300)
+  waived      Boolean         @default(false)
+  waiveReason String?         @map("waive_reason") @db.VarChar(300)
+  createdById String          @map("created_by_id") @db.Uuid
+  createdAt   DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  slip PayrollSlip @relation(fields: [slipId], references: [id], onDelete: Cascade)
+
+  @@index([slipId])
+  @@map("payroll_slip_lines")
 }
 
 // HR-02C: contract identity is tied to one employee and one employment period.
@@ -1317,6 +1447,8 @@ model JournalEntry {
   creditNote CreditNote?
   reversalOf JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
   reversedBy JournalEntry? @relation("Reversal")
+  payrollAccrual PayrollPeriod? @relation("PayrollAccrual")
+  payrollPayment PayrollSlip?   @relation("PayrollPayment")
 
   @@index([branchId, postedAt])
   @@index([sourceType, sourceId])
@@ -1355,8 +1487,9 @@ model CashSession {
   closedAt     DateTime? @map("closed_at") @db.Timestamptz(6)
   closingNote  String?   @map("closing_note")
 
-  branch   Branch    @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  payments Payment[]
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  payments     Payment[]
+  payrollSlips PayrollSlip[]
 
   @@unique([branchId, openMarker])
   @@map("cash_sessions")

@@ -52,6 +52,7 @@ import AuditPage from './features/audit/AuditPage';
 import ReportsPage from './features/reports/ReportsPage';
 import ImportPage from './features/imports/ImportPage';
 import SettingsPage, { type SettingsLink } from './features/settings/SettingsPage';
+import AdministrationPage from './features/administration/AdministrationPage';
 import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import RolesPage from './features/roles/RolesPage';
@@ -79,8 +80,8 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
-type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
+type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
@@ -101,6 +102,8 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   reports: '#/reports',
   import: '#/club/import',
   administration: '#/system/administration',
+  staffUsers: '#/system/users',
+  staffCreate: '#/system/users/new',
   roles: '#/system/roles',
   policies: '#/system/membership-policies',
   products: '#/store/products',
@@ -393,7 +396,7 @@ function DashboardShell() {
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
-  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, system: true });
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, users: true, system: true });
   const isArabic = locale === 'ar';
   const activeBranch = auth.branches.find((branch) => branch.id === auth.branchId);
   const canOpenReception = auth.hasPermission('checkin.record');
@@ -410,9 +413,9 @@ function DashboardShell() {
   const canOpenAudit = auth.hasPermission('audit.read');
   const canOpenReports = auth.hasPermission('report.view');
   const canOpenImport = auth.hasPermission('import.run');
-  // Settings open for every staff member but the kiosk device: the look of the app is theirs to choose,
-  // and the admin parts inside check their own permissions.
+  // Settings open with settings.view (owner decision 2026-12-16); the parts inside check their own permissions.
   const canOpenAdministration = auth.hasPermission('settings.view');
+  const canOpenUsers = auth.hasPermission('staff.manage');
   const canManageBranding = auth.hasPermission('branding.manage');
   const signedInUserId = auth.user?.id;
   const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
@@ -453,6 +456,8 @@ function DashboardShell() {
   const showingReports = activeSection === 'reports' && canOpenReports;
   const showingImport = activeSection === 'import' && canOpenImport;
   const showingAdministration = activeSection === 'administration' && canOpenAdministration;
+  const showingStaffUsers = activeSection === 'staffUsers' && canOpenUsers;
+  const showingStaffCreate = activeSection === 'staffCreate' && canOpenUsers;
   const showingPolicies = activeSection === 'policies' && canOpenPolicies;
   const showingRoles = activeSection === 'roles' && canOpenRoles;
   const showingProducts = activeSection === 'products' && canOpenStore;
@@ -522,6 +527,14 @@ function DashboardShell() {
       label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
       items: [
         { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: BarChart3, allowed: canOpenReports },
+      ],
+    },
+    {
+      id: 'users',
+      label: isArabic ? 'المستخدمون' : 'Users',
+      items: [
+        { id: 'staffUsers', label: isArabic ? 'قائمة المستخدمين' : 'User list', icon: Users, allowed: canOpenUsers },
+        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: UserPlus, allowed: canOpenUsers },
       ],
     },
     {
@@ -612,6 +625,8 @@ function DashboardShell() {
         reports: canOpenReports,
         import: canOpenImport,
         administration: canOpenAdministration,
+        staffUsers: canOpenUsers,
+        staffCreate: canOpenUsers,
         roles: canOpenRoles,
         policies: canOpenPolicies,
         products: canOpenStore,
@@ -641,7 +656,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
 
 
   function toggleSidebarPin() {
@@ -706,6 +721,8 @@ function DashboardShell() {
       reports: 'insights',
       audit: 'system',
       administration: 'system',
+      staffUsers: 'users',
+      staffCreate: 'users',
       roles: 'system',
       policies: 'system',
       products: 'store',
@@ -901,6 +918,10 @@ function DashboardShell() {
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (
             <RolesPage isArabic={isArabic} />
+          ) : showingStaffUsers ? (
+            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="users" />
+          ) : showingStaffCreate ? (
+            <AdministrationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} view="create" />
           ) : showingAdministration ? (
             <SettingsPage
               key={auth.branchId ?? 'no-branch'}

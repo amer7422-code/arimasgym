@@ -16,6 +16,11 @@ type SubscriptionSummary = {
   currency?: string;
   access: string;
   remainingSessions: number | null;
+  sellerId?: string | null;
+  trainerId?: string | null;
+  source?: string | null;
+  preferredTime?: string | null;
+  trainerNote?: string | null;
 };
 
 type Plan = {
@@ -385,6 +390,7 @@ export default function SubscriptionsPanel(props: Props) {
                     canActivate={props.canActivate ?? false}
                     canChangeSeller={props.canChangeSeller ?? false}
                     canEdit={props.canEdit ?? false}
+                    detail={{ startDate: subscription.startDate, sellerId: subscription.sellerId ?? null, trainerId: subscription.trainerId ?? null, source: subscription.source ?? null, preferredTime: subscription.preferredTime ?? null, trainerNote: subscription.trainerNote ?? null }}
                     disabled={busy || actionNeedsRefresh}
                     isArabic={isArabic}
                     onDone={async () => { setNotice(words.actionDone); await onChanged(); }}

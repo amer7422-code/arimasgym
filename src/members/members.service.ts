@@ -176,6 +176,11 @@ export class MembersService {
         ...(canReadFinancials ? { price: fmt(s.price), currency: s.currency } : {}),
         access: s.access,
         remainingSessions: s.remainingSessions,
+        sellerId: s.sellerId,
+        trainerId: s.trainerId,
+        source: s.source,
+        preferredTime: s.preferredTime,
+        trainerNote: s.trainerNote,
       })),
       createdAt: member.createdAt,
     };

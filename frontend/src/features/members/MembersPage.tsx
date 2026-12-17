@@ -515,8 +515,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 canSell={auth.hasPermission('subscription.sell')}
                 canFreeze={auth.hasPermission('subscription.freeze')}
                 canCancel={auth.hasPermission('subscription.cancel')}
-                canEdit={auth.hasPermission('subscription.edit')}
-                canChangeSeller={auth.hasPermission('subscription.seller.update')}
+                // Both screens list trainers, sources or sellers from /enrollments/options, which needs member.write.
+                canEdit={auth.hasPermission('subscription.edit') && auth.hasPermission('member.write')}
+                canChangeSeller={auth.hasPermission('subscription.seller.update') && auth.hasPermission('member.write')}
                 canActivate={auth.hasPermission('subscription.activation')}
                 canBackdateFreeze={auth.hasPermission('subscription.freeze.backdate')}
                 canReadFinancials={canReadFinancials}

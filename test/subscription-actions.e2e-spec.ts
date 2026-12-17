@@ -48,7 +48,9 @@ describe('subscription actions (e2e)', () => {
     const manager = await staffWithToken(app, prisma, '+249961000003', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }]);
     tok.manager = manager.token;
     ids.manager = manager.userId;
-    ids.trainer = (await staffWithToken(app, prisma, '+249961000004', [{ role: 'TRAINER', branchId: ids.b1 }])).userId;
+    const trainer = await staffWithToken(app, prisma, '+249961000004', [{ role: 'TRAINER', branchId: ids.b1 }]);
+    ids.trainer = trainer.userId;
+    tok.trainer = trainer.token;
     ids.otherTrainer = (await staffWithToken(app, prisma, '+249961000005', [{ role: 'TRAINER', branchId: ids.b2 }])).userId;
     tok.recB2 = (await staffWithToken(app, prisma, '+249961000006', [{ role: 'RECEPTIONIST', branchId: ids.b2 }])).token;
     ids.plan = (await as(tok.owner).post('/plans', { name: 'شهري', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', maxFreezeDays: 14 }).expect(201)).body.id;
@@ -66,6 +68,18 @@ describe('subscription actions (e2e)', () => {
       trainerId: ids.trainer, source: ' واتساب ', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة',
     }).expect(200);
     expect(edited.body).toMatchObject({ trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة' });
+    // The edit screen reads these from the member profile, which needs only member.read, not member.finance.read.
+    const profile = await as(tok.trainer).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({
+      trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة', sellerId: expect.any(String),
+    });
+    expect(profile.body.subscriptions[0].price).toBeUndefined();
+    // The edit screen reads these from the member profile, which needs only member.read, not member.finance.read.
+    const profile = await as(tok.trainer).get(`/members/${member}`).expect(200);
+    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({
+      trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة', sellerId: expect.any(String),
+    });
+    expect(profile.body.subscriptions[0].price).toBeUndefined();
     await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: ids.otherTrainer }).expect(400);
     const cleared = await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: null, preferredTime: null }).expect(200);
     expect(cleared.body).toMatchObject({ trainerId: null, preferredTime: null });

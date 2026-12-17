@@ -77,3 +77,10 @@ Migration `20261216020000_mem_add_003_subscription_actions`: enum value `SUSPEND
 ## 7. Not in this phase
 
 Upgrade and downgrade, transfer between members with two approvals, refunds and installment plans, reasons for financial changes, invitations and their history, renewals and returning members, rewards and points, data deletion requests. Each comes with its own permissions and settings.
+
+## 8. Review fixes (Dec 17)
+
+- The edit and change-seller screens no longer call `GET /subscriptions/:id` (which needs `member.finance.read`). The member profile now gives each subscription's seller, trainer, source, preferred time and trainer note (none of them financial), and the screens start from those.
+- Both buttons show only to staff who also hold `member.write`, because the trainer, source and seller lists come from `/enrollments/options`. Price and currency in the profile stay limited to `member.finance.read`; the API schema now marks them optional.
+- e2e: a trainer (member.read only) sees the edited trainer, source, time and note in the profile and no price.
+- Known gap: the subscription register counters (from another feature) count a suspended subscription only in the total, not in any state bucket.

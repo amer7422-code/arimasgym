@@ -26183,9 +26183,13 @@
           "startDate",
           "endDate",
           "state",
-          "price",
           "access",
-          "remainingSessions"
+          "remainingSessions",
+          "sellerId",
+          "trainerId",
+          "source",
+          "preferredTime",
+          "trainerNote"
         ],
         "properties": {
           "id": {
@@ -26236,6 +26240,66 @@
                 "type": "null"
               }
             ]
+          },
+          "sellerId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trainerId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "preferredTime": {
+            "oneOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MORNING",
+                  "AFTERNOON",
+                  "EVENING"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trainerNote": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "currency": {
+            "type": "string"
           }
         }
       },

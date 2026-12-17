@@ -7,11 +7,13 @@ import { ApiError, apiRequest } from '../../api/client';
 type Mode = 'edit' | 'seller' | 'suspend' | null;
 type Person = { id: string; name: string };
 type Options = { sellers: Person[]; trainers: (Person & { activeMembers: number; capacity: number })[]; settings: { sources: string[] } };
-type Detail = { startDate: string; trainerId: string | null; sellerId: string | null; source: string | null; preferredTime: string | null; trainerNote: string | null };
+export type SubscriptionDetail = { startDate: string; trainerId: string | null; sellerId: string | null; source: string | null; preferredTime: string | null; trainerNote: string | null };
 
 type Props = {
   subscriptionId: string;
   state: string;
+  // From the member profile (member.read), so opening the edit needs no finance permission.
+  detail: SubscriptionDetail;
   branchId: string | null;
   isArabic: boolean;
   canEdit: boolean;
@@ -29,10 +31,9 @@ function messageOf(error: unknown, fallback: string): string {
 }
 
 export default function SubscriptionActions(props: Props) {
-  const { subscriptionId, state, branchId, isArabic, canEdit, canChangeSeller, canActivate, disabled, onDone } = props;
+  const { subscriptionId, state, branchId, isArabic, canEdit, canChangeSeller, canActivate, disabled, onDone, detail } = props;
   const [mode, setMode] = useState<Mode>(null);
   const [options, setOptions] = useState<Options | null>(null);
-  const [detail, setDetail] = useState<Detail | null>(null);
   const [form, setForm] = useState({ trainerId: '', source: '', preferredTime: '', trainerNote: '', startDate: '', sellerId: '', reason: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,14 +64,9 @@ export default function SubscriptionActions(props: Props) {
     setMode(next);
     setForm((current) => ({ ...current, reason: '' }));
     if (next === 'suspend' || !branchId) return;
+    setForm({ trainerId: detail.trainerId ?? '', source: detail.source ?? '', preferredTime: detail.preferredTime ?? '', trainerNote: detail.trainerNote ?? '', startDate: detail.startDate, sellerId: detail.sellerId ?? '', reason: '' });
     try {
-      const [opts, sub] = await Promise.all([
-        options ? Promise.resolve(options) : apiRequest<Options>(`/enrollments/options?branchId=${encodeURIComponent(branchId)}`),
-        detail ? Promise.resolve(detail) : apiRequest<Detail>(`/subscriptions/${subscriptionId}`),
-      ]);
-      setOptions(opts);
-      setDetail(sub);
-      setForm({ trainerId: sub.trainerId ?? '', source: sub.source ?? '', preferredTime: sub.preferredTime ?? '', trainerNote: sub.trainerNote ?? '', startDate: sub.startDate, sellerId: sub.sellerId ?? '', reason: '' });
+      if (!options) setOptions(await apiRequest<Options>(`/enrollments/options?branchId=${encodeURIComponent(branchId)}`));
     } catch (reason) {
       setError(messageOf(reason, t.failed));
     }
@@ -82,7 +78,6 @@ export default function SubscriptionActions(props: Props) {
     try {
       await apiRequest(path, { method, body });
       setMode(null);
-      setDetail(null);
       await onDone();
     } catch (reason) {
       setError(messageOf(reason, t.failed));
@@ -93,7 +88,6 @@ export default function SubscriptionActions(props: Props) {
 
   function saveEdit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!detail) return;
     const body: Record<string, string | null> = {};
     if (form.trainerId !== (detail.trainerId ?? '')) body.trainerId = form.trainerId || null;
     if (form.source !== (detail.source ?? '')) body.source = form.source;
@@ -112,7 +106,7 @@ export default function SubscriptionActions(props: Props) {
 
   const live = state !== 'CANCELLED' && state !== 'EXPIRED';
   const datesMovable = state === 'UPCOMING' || state === 'ACTIVE';
-  const startChanged = detail !== null && form.startDate !== '' && form.startDate !== detail.startDate;
+  const startChanged = form.startDate !== '' && form.startDate !== detail.startDate;
   const patch = (next: Partial<typeof form>) => setForm((current) => ({ ...current, ...next }));
 
   return (
@@ -125,7 +119,7 @@ export default function SubscriptionActions(props: Props) {
       </div>
 
       {mode === 'edit' && (
-        !detail || !options ? <p className="mt-3 text-xs text-slate-500">{error ? null : t.loading}</p> : (
+        !options ? <p className="mt-3 text-xs text-slate-500">{error ? null : t.loading}</p> : (
           <form className="mt-3 grid gap-2 rounded-xl bg-slate-50 p-3 sm:grid-cols-2" onSubmit={saveEdit}>
             <label className="space-y-1"><span className="block text-xs font-bold">{t.trainer}</span>
               <select className="form-control" onChange={(e) => patch({ trainerId: e.target.value })} value={form.trainerId}>
@@ -164,7 +158,7 @@ export default function SubscriptionActions(props: Props) {
       )}
 
       {mode === 'seller' && (
-        !detail || !options ? <p className="mt-3 text-xs text-slate-500">{error ? null : t.loading}</p> : (
+        !options ? <p className="mt-3 text-xs text-slate-500">{error ? null : t.loading}</p> : (
           <form className="mt-3 space-y-2 rounded-xl bg-slate-50 p-3" onSubmit={(e) => { e.preventDefault(); void run(`/subscriptions/${subscriptionId}/seller`, 'POST', { sellerId: form.sellerId, reason: form.reason.trim() }); }}>
             <label className="block space-y-1"><span className="text-xs font-bold">{t.seller}</span>
               <select className="form-control" onChange={(e) => patch({ sellerId: e.target.value })} required value={form.sellerId}>

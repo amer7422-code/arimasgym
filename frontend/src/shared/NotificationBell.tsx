@@ -2,11 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom';
 import {
   Bell, BellRing, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
-  ClipboardList, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
+  ClipboardList, MessageSquareWarning, Package, PhoneCall, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 
-export type NotificationKind =
+// The kinds this screen has words for. NOTIF-HUB-01: the server may send a kind added after this screen was built;
+// the bell then shows a plain card for it instead of breaking, until its words are added here.
+export type KnownNotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'leads.follow_up_due'
@@ -14,9 +16,14 @@ export type NotificationKind =
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'
+  | 'whatsapp.messages_failed'
+  | 'members.follow_up_due'
+  | 'stock.low'
   | 'leaves.request_pending';
 
-export type NotificationCategory = 'subscriptions' | 'team' | 'messages';
+export type NotificationKind = KnownNotificationKind | (string & {});
+
+export type NotificationCategory = 'subscriptions' | 'team' | 'messages' | 'store';
 
 export type NotificationItem = {
   key: string;
@@ -26,6 +33,7 @@ export type NotificationItem = {
   branchName: string | null;
   at: string;
   count?: number;
+  outCount?: number;
   memberId?: string;
   memberName?: string;
   planName?: string;
@@ -38,8 +46,8 @@ export type NotificationItem = {
 // exceptions switch every alert off, so the bell is hidden.
 type NotificationsResponse = { items: NotificationItem[]; unreadCount: number; truncated: boolean; receiving?: string[] };
 
-/** The permissions behind the alerts. Staff who hold none of them see no bell. */
-export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session', 'whatsapp.account.manage', 'hr.attendance.read', 'hr.leaves.read'] as const;
+/** NOTIF-HUB-01: the bell asks the server for every signed-in staff member and shows itself only when the server says
+ * the reader receives at least one kind of alert, so a new feature's alerts need no change here to reach the right people. */
 
 /** How often the bell looks again while the page is open. */
 export const NOTIFICATION_REFRESH_MS = 5 * 60_000;
@@ -54,9 +62,10 @@ const FILTERS: { id: Filter; ar: string; en: string; icon: LucideIcon }[] = [
   { id: 'subscriptions', ar: 'الاشتراكات والتجديد', en: 'Subscriptions and renewals', icon: Crown },
   { id: 'team', ar: 'الفريق والصندوق', en: 'Team and cash', icon: Users },
   { id: 'messages', ar: 'الرسائل والتنبيهات', en: 'Messages and reminders', icon: MessageSquareText },
+  { id: 'store', ar: 'المتجر والمخزون', en: 'Store and stock', icon: Store },
 ];
 
-const ICONS: Record<NotificationKind, LucideIcon> = {
+const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'subscriptions.expiring': Timer,
   'subscriptions.ended': TimerOff,
   'leads.follow_up_due': Bell,
@@ -65,7 +74,14 @@ const ICONS: Record<NotificationKind, LucideIcon> = {
   'attendance.late_today': Clock3,
   'attendance.correction_pending': ClipboardList,
   'leaves.request_pending': CalendarDays,
+  'whatsapp.messages_failed': MessageSquareWarning,
+  'members.follow_up_due': PhoneCall,
+  'stock.low': Package,
 };
+
+export function notificationIcon(item: NotificationItem): LucideIcon {
+  return ICONS[item.kind as KnownNotificationKind] ?? Bell;
+}
 
 export type NotificationAction = { id: string; label: string; route: string; icon: LucideIcon };
 
@@ -89,6 +105,14 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'attendance', label: isArabic ? 'فتح سجلات الحضور' : 'Open attendance', route: '#/hr/attendance', icon: Users }];
     case 'leaves.request_pending':
       return [{ id: 'leaves', label: isArabic ? 'فتح الإجازات' : 'Open leave', route: '#/hr/leaves', icon: CalendarDays }];
+    case 'whatsapp.messages_failed':
+      return [{ id: 'messages', label: isArabic ? 'فتح رسائل واتساب' : 'Open WhatsApp messages', route: '#/marketing/whatsapp/messages', icon: MessageSquareText }];
+    case 'members.follow_up_due':
+      return [{ id: 'followUps', label: isArabic ? 'فتح متابعات الأعضاء' : 'Open member follow-ups', route: '#/club/follow-ups', icon: PhoneCall }];
+    case 'stock.low':
+      return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
+    default:
+      return [];
   }
 }
 
@@ -180,6 +204,31 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
         ? { title: 'طلبات إجازة تنتظر القرار', body: `يوجد ${n} ${n === 1 ? 'طلب إجازة' : 'طلبات إجازة'} في فرع ${branch} تنتظر الاعتماد أو الرفض.`, time: `أحدثها ${newest}` }
         : { title: 'Leave requests waiting', body: `${n} leave ${n === 1 ? 'request is' : 'requests are'} waiting for a decision at ${branch}.`, time: `Newest ${newest}` };
     }
+    case 'whatsapp.messages_failed': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'رسائل واتساب لم تُرسل', body: `${n === 1 ? 'رسالة واتساب واحدة فشل' : `${n} رسائل واتساب فشل`} إرسالها خلال آخر يوم. افتح رسائل واتساب لمعرفة السبب وإعادة الإرسال.`, time: `أحدثها ${newest}` }
+        : { title: 'WhatsApp messages not sent', body: `${n === 1 ? 'One WhatsApp message' : `${n} WhatsApp messages`} failed to send in the last day. Open WhatsApp messages to see why and send again.`, time: `Newest ${newest}` };
+    }
+    case 'members.follow_up_due': {
+      const n = item.count ?? 0;
+      const oldest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'متابعات أعضاء مستحقة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعضو' : 'متابعات لأعضاء'} موعدها اليوم أو فات في فرع ${branch}.`, time: `أقدمها ${oldest}` }
+        : { title: 'Member follow-ups due', body: `${n} member ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}.`, time: `Oldest ${oldest}` };
+    }
+    case 'stock.low': {
+      const n = item.count ?? 0;
+      const out = item.outCount ?? 0;
+      return isArabic
+        ? { title: 'مخزون منخفض', body: `${n === 1 ? 'منتج واحد' : `${n} منتجات`} في فرع ${branch} نفد أو وصل إلى حد إعادة الطلب${out > 0 ? `، منها ${out} نفد تماماً` : ''}.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'Low stock', body: `${n === 1 ? 'One product' : `${n} products`} at ${branch} ${n === 1 ? 'is' : 'are'} out of stock or at the reorder level${out > 0 ? `, ${out} fully out` : ''}.`, time: relativeTime(item.at, now, isArabic) };
+    }
+    default:
+      return isArabic
+        ? { title: 'تنبيه جديد', body: branch ? `تنبيه جديد في فرع ${branch}.` : 'تنبيه جديد في النظام.', time: relativeTime(item.at, now, isArabic) }
+        : { title: 'New alert', body: branch ? `A new alert at ${branch}.` : 'A new alert in the system.', time: relativeTime(item.at, now, isArabic) };
   }
 }
 
@@ -338,7 +387,8 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const BellIcon = unread > 0 ? BellRing : Bell;
   const More = isArabic ? ChevronLeft : ChevronRight;
 
-  if (!open && data?.receiving !== undefined && data.receiving.length === 0) return null;
+  // Nothing to show until the server says this reader receives some kind of alert.
+  if (!open && (!data || (data.receiving !== undefined && data.receiving.length === 0))) return null;
 
   return (
     <div className="relative" ref={rootRef}>
@@ -389,7 +439,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
           </div>
 
           <div aria-label={isArabic ? 'تصنيف الإشعارات' : 'Notification categories'} className="flex flex-wrap gap-2 border-y border-slate-100 bg-white px-4 py-3" role="group">
-            {FILTERS.map((option) => {
+            {FILTERS.filter((option) => option.id !== 'store' || filter === 'store' || countOf('store') > 0).map((option) => {
               const Icon = option.icon;
               const active = filter === option.id;
               return (
@@ -420,7 +470,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
             {status !== 'failed' && visible.length > 0 && (
               <ul className="space-y-2">
                 {visible.map((item) => {
-                  const Icon = ICONS[item.kind];
+                  const Icon = notificationIcon(item);
                   const copy = notificationCopy(item, isArabic, now);
                   const actions = notificationActions(item, isArabic);
                   return (

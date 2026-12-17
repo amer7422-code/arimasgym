@@ -32,6 +32,10 @@ function notificationStore(items = []) {
   return { items, reads: [], gets: 0 };
 }
 
+// NOTIF-HUB-01: like the server, a reader receives a kind of alert when they can open one of its screens (the role
+// defaults follow the screens). The bell shows only for a reader who receives at least one kind.
+const ALERT_SCREENS = { subscriptions: 'subscription.expiring.manage', leads: 'lead.manage', cash: 'cash.session', whatsapp: 'whatsapp.account.manage', attendance: 'hr.attendance.read', leaves: 'hr.leaves.read', followups: 'member.followup.manage', stock: 'stock.read' };
+
 async function mockApi(page, givenUser, { branding = brandingStore(), notifications = notificationStore() } = {}) {
   const user = withSettingsDefaults(givenUser);
   const permitted = (permission) => (user.permissions ?? []).includes(permission)
@@ -43,7 +47,8 @@ async function mockApi(page, givenUser, { branding = brandingStore(), notificati
     if (request.method() === 'POST' && path === '/notifications/read-all') notifications.reads.push(...notifications.items.map((item) => item.key));
     if (request.method() === 'GET') notifications.gets += 1;
     const items = notifications.items.map((item) => ({ ...item, read: notifications.reads.includes(item.key) }));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length, truncated: false }) });
+    const receiving = Object.entries(ALERT_SCREENS).filter(([, screen]) => permitted(screen)).map(([kind]) => kind);
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length, truncated: false, receiving }) });
   });
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();

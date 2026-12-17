@@ -58,16 +58,7 @@ export class InventoryService {
 
   // Active, stock-tracked products of a branch that are out of stock or at/under their threshold.
   async lowStockProductIds(db: Pick<Tx, '$queryRaw'>, branchId: string, only?: 'LOW' | 'OUT'): Promise<string[]> {
-    const rows = await db.$queryRaw<{ product_id: string }[]>`
-      SELECT s.product_id
-      FROM product_stocks s JOIN products p ON p.id = s.product_id
-      WHERE s.branch_id = ${branchId}::uuid AND p.status = 'ACTIVE'
-        AND (
-          (${only ?? null}::text IS NULL AND (s.quantity <= 0 OR (s.low_stock_threshold IS NOT NULL AND s.quantity <= s.low_stock_threshold)))
-          OR (${only ?? null}::text = 'OUT' AND s.quantity <= 0)
-          OR (${only ?? null}::text = 'LOW' AND s.quantity > 0 AND s.low_stock_threshold IS NOT NULL AND s.quantity <= s.low_stock_threshold)
-        )`;
-    return rows.map((row) => row.product_id);
+    return lowStockProductIdsIn(db, branchId, only);
   }
 
   async movements(staff: StaffContext, productId: string, query: MovementListQueryDto): Promise<PageResult<StockMovementResponse>> {
@@ -239,4 +230,18 @@ export class InventoryService {
   private async record(tx: Tx, staff: StaffContext, action: string, productId: string, branchId: string, data: Prisma.InputJsonValue) {
     await this.audit.record({ action, entity: 'product', entityId: productId, actorUserId: staff.userId, actorRoles: staff.roles, branchId, data }, tx);
   }
+}
+
+// The same list for the bell's low-stock alert (NOTIF-HUB-01), so the alert and the stock screen count alike.
+export async function lowStockProductIdsIn(db: Pick<Tx, '$queryRaw'>, branchId: string, only?: 'LOW' | 'OUT'): Promise<string[]> {
+  const rows = await db.$queryRaw<{ product_id: string }[]>`
+    SELECT s.product_id
+    FROM product_stocks s JOIN products p ON p.id = s.product_id
+    WHERE s.branch_id = ${branchId}::uuid AND p.status = 'ACTIVE'
+      AND (
+        (${only ?? null}::text IS NULL AND (s.quantity <= 0 OR (s.low_stock_threshold IS NOT NULL AND s.quantity <= s.low_stock_threshold)))
+        OR (${only ?? null}::text = 'OUT' AND s.quantity <= 0)
+        OR (${only ?? null}::text = 'LOW' AND s.quantity > 0 AND s.low_stock_threshold IS NOT NULL AND s.quantity <= s.low_stock_threshold)
+      )`;
+  return rows.map((row) => row.product_id);
 }

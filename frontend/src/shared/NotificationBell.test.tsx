@@ -159,6 +159,42 @@ describe('notification centre', () => {
   });
 });
 
+describe('notification centre linked to the app', () => {
+  const at = new Date(NOW.getTime() - 2 * 3_600_000).toISOString();
+  const followUps: NotificationItem = { key: `members.follow_up_due:${BRANCH}:2026-12-17`, kind: 'members.follow_up_due', category: 'messages', branchId: BRANCH, branchName: 'الخرطوم', at, count: 2, read: false };
+  const stock: NotificationItem = { key: `stock.low:${BRANCH}:2026-12-17`, kind: 'stock.low', category: 'store', branchId: BRANCH, branchName: 'الخرطوم', at, count: 3, outCount: 1, read: false };
+  const failed: NotificationItem = { key: 'whatsapp.messages_failed:1765980000000', kind: 'whatsapp.messages_failed', category: 'messages', branchId: null, branchName: null, at, count: 1, read: false };
+
+  it('words the new cards and opens the screens behind them', () => {
+    expect(notificationCopy(followUps, true, NOW)).toMatchObject({ title: 'متابعات أعضاء مستحقة', body: 'يوجد 2 متابعات لأعضاء موعدها اليوم أو فات في فرع الخرطوم.' });
+    expect(notificationCopy(stock, true, NOW)).toMatchObject({ title: 'مخزون منخفض', body: '3 منتجات في فرع الخرطوم نفد أو وصل إلى حد إعادة الطلب، منها 1 نفد تماماً.' });
+    expect(notificationCopy(failed, false, NOW)).toMatchObject({ title: 'WhatsApp messages not sent' });
+    expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);
+    expect(notificationActions(stock, true).map((a) => a.route)).toEqual(['#/store/products']);
+    expect(notificationActions(failed, true).map((a) => a.route)).toEqual(['#/marketing/whatsapp/messages']);
+  });
+
+  it('shows a plain card for a kind of alert this screen does not know yet', () => {
+    const future: NotificationItem = { key: 'leave.request_pending:x', kind: 'leave.request_pending', category: 'team', branchId: BRANCH, branchName: 'الخرطوم', at, read: false };
+    expect(notificationCopy(future, true, NOW)).toMatchObject({ title: 'تنبيه جديد', body: 'تنبيه جديد في فرع الخرطوم.' });
+    expect(notificationActions(future, true)).toEqual([]);
+  });
+
+  it('adds the store chip only when there are store alerts', async () => {
+    state = { items: [cash, leads], unreadCount: 1, truncated: false, receiving: ['cash', 'leads'] };
+    let mounted = await mount();
+    await act(async () => bellOf(mounted.view).click());
+    expect(buttonWith(mounted.view, 'المتجر والمخزون')).toBeUndefined();
+    act(() => root?.unmount());
+    container?.remove();
+    root = undefined;
+    state = { items: [cash, stock], unreadCount: 2, truncated: false, receiving: ['cash', 'stock'] };
+    mounted = await mount();
+    await act(async () => bellOf(mounted.view).click());
+    expect(buttonWith(mounted.view, 'المتجر والمخزون')).toBeDefined();
+  });
+});
+
 describe('notification centre on a phone', () => {
   const width = window.innerWidth;
   afterEach(() => {

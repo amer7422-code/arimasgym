@@ -25210,7 +25210,7 @@
           }
         ],
         "x-branch-scope": "Each alert is computed for the branches where the reader holds the permission that alert needs.",
-        "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number. NOTIF-RBAC-01: each kind also needs its receive permission (notify.subscriptions, notify.leads, notify.cash, notify.whatsapp) or the reader's own exception."
+        "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number. NOTIF-RBAC-01: each kind also needs its receive permission (notify.subscriptions, notify.leads, notify.cash, notify.whatsapp) or the reader's own exception. NOTIF-HUB-01: also member follow-ups due (member.followup.manage, notify.followups), low stock (stock.read, notify.stock) and WhatsApp messages that failed in the last day (whatsapp.message.manage, notify.whatsapp)."
       }
     },
     "/notifications/read": {
@@ -42959,7 +42959,13 @@
               "subscriptions.ended",
               "leads.follow_up_due",
               "cash.session_left_open",
-              "whatsapp.account_disconnected"
+              "whatsapp.account_disconnected",
+              "attendance.late_today",
+              "attendance.correction_pending",
+              "whatsapp.messages_failed",
+              "members.follow_up_due",
+              "stock.low",
+              "leaves.request_pending"
             ]
           },
           "category": {
@@ -42967,7 +42973,8 @@
             "enum": [
               "subscriptions",
               "team",
-              "messages"
+              "messages",
+              "store"
             ]
           },
           "branchId": {
@@ -43011,6 +43018,11 @@
           },
           "read": {
             "type": "boolean"
+          },
+          "outCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "stock.low: how many of count are out of stock."
           }
         }
       },
@@ -43046,7 +43058,11 @@
                 "subscriptions",
                 "leads",
                 "cash",
-                "whatsapp"
+                "whatsapp",
+                "attendance",
+                "leaves",
+                "followups",
+                "stock"
               ]
             },
             "description": "Alert kinds the reader receives somewhere; empty means no bell."
@@ -43262,7 +43278,11 @@
               "subscriptions",
               "leads",
               "cash",
-              "whatsapp"
+              "whatsapp",
+              "attendance",
+              "leaves",
+              "followups",
+              "stock"
             ]
           },
           "mode": {
@@ -43285,7 +43305,7 @@
           "preferences": {
             "type": "array",
             "minItems": 1,
-            "maxItems": 4,
+            "maxItems": 8,
             "items": {
               "$ref": "#/components/schemas/NotificationPreferenceDto"
             }
@@ -43300,7 +43320,8 @@
           "mode",
           "hasScreen",
           "fromRole",
-          "receives"
+          "receives",
+          "label"
         ],
         "properties": {
           "kind": {
@@ -43309,7 +43330,11 @@
               "subscriptions",
               "leads",
               "cash",
-              "whatsapp"
+              "whatsapp",
+              "attendance",
+              "leaves",
+              "followups",
+              "stock"
             ]
           },
           "mode": {
@@ -43331,6 +43356,10 @@
           "receives": {
             "type": "boolean",
             "description": "The employee receives this alert now."
+          },
+          "label": {
+            "type": "string",
+            "description": "The switch's Arabic name in Roles."
           }
         }
       },

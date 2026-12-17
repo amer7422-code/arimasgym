@@ -10,10 +10,14 @@ export type NotificationKind =
   | 'whatsapp.account_disconnected'
   | 'attendance.late_today'
   | 'attendance.correction_pending'
+  | 'whatsapp.messages_failed'
+  | 'members.follow_up_due'
+  | 'stock.low'
   | 'leaves.request_pending';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
-export type NotificationCategory = 'subscriptions' | 'team' | 'messages';
+// NOTIF-HUB-01 adds the store's chip.
+export type NotificationCategory = 'subscriptions' | 'team' | 'messages' | 'store';
 
 export interface NotificationItem {
   // Stable for as long as the alert means the same thing, so a read stays read; a new situation gets a new key.
@@ -27,6 +31,8 @@ export interface NotificationItem {
   at: string;
   // For grouped alerts (lead follow-ups): how many records.
   count?: number;
+  // stock.low: how many of count are out of stock (the rest are at or under their low-stock level).
+  outCount?: number;
   // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
   memberId?: string;
   memberName?: string;
@@ -77,6 +83,8 @@ export class SetNotificationPreferencesDto {
 
 export interface NotificationPreferenceItem {
   kind: ReceiveKind;
+  // The switch's Arabic name in Roles.
+  label: string;
   mode: NotificationPreferenceMode;
   // The employee can open the screen this alert leads to, in at least one branch.
   hasScreen: boolean;

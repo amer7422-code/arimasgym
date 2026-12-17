@@ -14,7 +14,8 @@ type MemberListItem = {
   id: string;
   memberNo: number;
   fullName: string;
-  phone: string;
+  // MEM-ADD-005: null when the member was added without a phone.
+  phone: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   homeBranchId: string;
   homeBranch: { code: string; name: string };
@@ -36,7 +37,9 @@ type MemberDetail = {
   id: string;
   memberNo: number;
   fullName: string;
-  phone: string;
+  phone: string | null;
+  // MEM-ADD-005: null without member.contact.read.
+  email?: string | null;
   gender: 'MALE' | 'FEMALE' | null;
   birthDate: string | null;
   emergencyContactName: string | null;
@@ -86,6 +89,7 @@ type Props = { isArabic: boolean; initialMemberId?: string | null };
 type MemberForm = {
   fullName: string;
   phone: string;
+  email: string;
   gender: '' | 'MALE' | 'FEMALE';
   birthDate: string;
   emergencyContactName: string;
@@ -104,6 +108,7 @@ type MemberForm = {
 const emptyForm: MemberForm = {
   fullName: '',
   phone: '',
+  email: '',
   gender: '',
   birthDate: '',
   emergencyContactName: '',
@@ -188,6 +193,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     memberNo: isArabic ? 'رقم العضوية' : 'Member no.',
     name: isArabic ? 'الاسم' : 'Name',
     phone: isArabic ? 'الهاتف' : 'Phone',
+    email: isArabic ? 'البريد الإلكتروني' : 'Email',
     branch: isArabic ? 'الفرع' : 'Branch',
     status: isArabic ? 'الحالة' : 'Status',
     profile: isArabic ? 'ملف العضو' : 'Member profile',
@@ -328,7 +334,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     setActionError(null);
     setForm({
       fullName: detail.fullName,
-      phone: detail.phone,
+      phone: detail.phone ?? '',
+      email: detail.email ?? '',
       gender: detail.gender ?? '',
       birthDate: detail.birthDate ?? '',
       emergencyContactName: detail.emergencyContactName ?? '',
@@ -348,7 +355,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
 
   async function submitMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!form.fullName.trim() || !form.phone.trim()) {
+    const phoneNeeded = !(formMode === 'edit' && detail && !detail.phone);
+    if (!form.fullName.trim() || (phoneNeeded && !form.phone.trim())) {
       setActionError(text.required);
       return;
     }
@@ -362,6 +370,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             fullName: form.fullName.trim(),
             phone: form.phone.trim(),
             homeBranchId: branchId,
+            ...(form.email.trim() ? { email: form.email.trim() } : {}),
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
             ...(form.emergencyContactName.trim() ? { emergencyContactName: form.emergencyContactName.trim() } : {}),
@@ -384,7 +393,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
           method: 'PATCH',
           body: {
             fullName: form.fullName.trim(),
-            phone: form.phone.trim(),
+            ...(form.phone.trim() ? { phone: form.phone.trim() } : {}),
+            ...(detail.contactsHidden ? {} : { email: form.email.trim() }),
             ...(form.gender ? { gender: form.gender } : {}),
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
             ...(detail.contactsHidden ? {} : { emergencyContactName: form.emergencyContactName.trim() }),
@@ -502,7 +512,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                           if (window.location.hash === nextHash) void loadMember(member.id);
                           else window.location.hash = nextHash;
                         }} type="button">{member.fullName}</button></td>
-                        <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone}</td>
+                        <td className="px-3 py-3 tabular-nums" dir="ltr">{member.phone || '—'}</td>
                         <td className="px-3 py-3 text-slate-500">{member.homeBranch.code}</td>
                       </tr>
                     ))}
@@ -528,7 +538,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
               <div className="flex items-center justify-between gap-3"><h2 className="font-extrabold text-slate-900">{formMode === 'create' ? text.create : text.edit}</h2><button aria-label={text.cancel} className="icon-button" onClick={() => setFormMode(null)} type="button"><X className="h-4 w-4" /></button></div>
               {formMode === 'create' && <MemberPhotoPicker isArabic={isArabic} onChange={(photo) => setForm({ ...form, photo })} value={form.photo} />}
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.name} *</span><input className="form-control" minLength={2} maxLength={120} onChange={(event) => setForm({ ...form, fullName: event.target.value })} required value={form.fullName} /></label>
-              <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, phone: event.target.value })} required value={form.phone} /></label>
+              {(() => { const phoneNeeded = !(formMode === 'edit' && detail && !detail.phone); return (<label className="block space-y-1.5"><span className="text-sm font-semibold">{text.phone}{phoneNeeded ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, phone: event.target.value })} required={phoneNeeded} value={form.phone} /></label>); })()}
+              {!(formMode === 'edit' && detail?.contactsHidden) && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.email}</span><input className="form-control" dir="ltr" inputMode="email" maxLength={254} onChange={(event) => setForm({ ...form, email: event.target.value })} type="email" value={form.email} /></label>}
               <div className="grid gap-3 sm:grid-cols-2">
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.gender}</span><select className="form-control" onChange={(event) => setForm({ ...form, gender: event.target.value as MemberForm['gender'] })} value={form.gender}><option value="">—</option><option value="MALE">{text.male}</option><option value="FEMALE">{text.female}</option></select></label>
                 <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.birthDate}</span><input className="form-control" type="date" onChange={(event) => setForm({ ...form, birthDate: event.target.value })} value={form.birthDate} /></label>
@@ -568,7 +579,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabel(detail.status, isArabic)}</span>
               </div>
               <div className="grid gap-3 sm:grid-cols-2">
-                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone}</p></div>
+                <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.phone}</p><p className="mt-1 font-semibold tabular-nums" dir="ltr">{detail.phone || '—'}</p></div>
+                {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.email}</p><p className="mt-1 text-sm" dir="ltr">{detail.email || '—'}</p></div>}
                 {canReadFinancials && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.balance}</p><p className="mt-1 font-bold tabular-nums">{formatCurrency(detail.balance ?? "0", detail.balanceCurrency ?? detail.homeBranch.currency, locale)}</p></div>}
                 <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.created}</p><p className="mt-1 text-sm">{formatDate(detail.createdAt, locale)}</p></div>
                 {!detail.contactsHidden && <div className="rounded-2xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{text.emergencyName}</p><p className="mt-1 text-sm">{detail.emergencyContactName || '—'}</p></div>}

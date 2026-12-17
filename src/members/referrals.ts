@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import type { AuditService } from '../audit/audit.service';
 import type { OutboxService } from '../events/outbox.service';
@@ -55,26 +56,64 @@ export async function inviteAllowance(db: Prisma.TransactionClient, memberId: st
 // the invited lead: the newest open invited lead with the same phone is closed as converted to the new member.
 export async function linkInvitedLead(
   tx: Prisma.TransactionClient,
-  member: { id: string; phone: string },
+  member: { id: string; phone: string | null },
   audit: AuditService,
   outbox: OutboxService,
 ): Promise<void> {
+  // MEM-ADD-005: a member saved without a phone cannot be matched this way (an invite code still links them).
+  if (!member.phone) return;
   const lead = await tx.lead.findFirst({
     where: { phone: member.phone, referredByMemberId: { not: null }, convertedMemberId: null, status: { not: 'CONVERTED' } },
     orderBy: { createdAt: 'desc' },
     select: { id: true, branchId: true },
   });
   if (!lead) return;
+  await closeInvitedLead(tx, lead, member.id, { matchedByPhone: true }, audit, outbox);
+}
+
+// MEM-ADD-005: the invite code the new member brings to the add-member screen. Checked before the member is saved,
+// so a wrong code stops the save instead of being dropped. An expired or used one-visit pass still links: the code
+// proves who invited the friend, and the reward follows the friend's first paid subscription.
+export async function findInvitedLeadByCode(tx: Prisma.TransactionClient, code: string): Promise<{ id: string; branchId: string }> {
+  const lead = await tx.lead.findUnique({
+    where: { inviteCode: code.trim().toUpperCase() },
+    select: { id: true, branchId: true, referredByMemberId: true, convertedMemberId: true },
+  });
+  if (!lead || !lead.referredByMemberId) throw new BadRequestException('This invite code was not found');
+  if (lead.convertedMemberId) throw new BadRequestException('This invite code already belongs to a member');
+  return { id: lead.id, branchId: lead.branchId };
+}
+
+export async function linkInvitedLeadByCode(
+  tx: Prisma.TransactionClient,
+  lead: { id: string; branchId: string },
+  memberId: string,
+  audit: AuditService,
+  outbox: OutboxService,
+): Promise<void> {
+  const linked = await closeInvitedLead(tx, lead, memberId, { matchedByInviteCode: true }, audit, outbox);
+  if (!linked) throw new BadRequestException('This invite code already belongs to a member');
+}
+
+async function closeInvitedLead(
+  tx: Prisma.TransactionClient,
+  lead: { id: string; branchId: string },
+  memberId: string,
+  how: Record<string, boolean>,
+  audit: AuditService,
+  outbox: OutboxService,
+): Promise<boolean> {
   const closed = await tx.lead.updateMany({
     where: { id: lead.id, convertedMemberId: null },
-    data: { status: 'CONVERTED', convertedMemberId: member.id, nextFollowUpAt: null },
+    data: { status: 'CONVERTED', convertedMemberId: memberId, nextFollowUpAt: null },
   });
-  if (closed.count !== 1) return;
-  await audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: lead.id, branchId: lead.branchId, data: { memberId: member.id, matchedByPhone: true } }, tx);
+  if (closed.count !== 1) return false;
+  await audit.record({ action: 'LEAD_CONVERTED', entity: 'lead', entityId: lead.id, branchId: lead.branchId, data: { memberId, ...how } }, tx);
   await outbox.append(tx, {
     eventType: 'crm.lead.converted', aggregateType: 'lead', aggregateId: lead.id,
-    branchId: lead.branchId, payload: { leadId: lead.id, memberId: member.id, branchId: lead.branchId },
+    branchId: lead.branchId, payload: { leadId: lead.id, memberId, branchId: lead.branchId },
   });
+  return true;
 }
 
 // Called by every subscription sale, inside its transaction. Grants the inviter's reward once, on the friend's

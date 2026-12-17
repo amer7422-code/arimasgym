@@ -19,6 +19,9 @@ export type MemberStep = {
   notes: string;
   // MEM-ADD-004: a small PNG, JPEG or WebP data URL, or ''.
   photo: string;
+  // MEM-ADD-005: shown when the owner turns them on in the add-member layout.
+  email: string;
+  inviteCode: string;
 };
 
 export type PaymentLine = { method: PaymentMethod; amount: string; reference: string };
@@ -117,6 +120,7 @@ export function normalizeForm(data: Partial<EnrollmentForm> & Pick<EnrollmentFor
 export const emptyMember: MemberStep = {
   fullName: '', phone: '', gender: '', birthDate: '', identityType: '', identityNumber: '',
   guardianName: '', guardianPhone: '', guardianRelation: '', emergencyContactName: '', emergencyContactPhone: '', notes: '', photo: '',
+  email: '', inviteCode: '',
 };
 
 export function emptySubscription(today: string, sellerId = ''): SubscriptionStep {
@@ -182,13 +186,21 @@ export function ageOn(birthDate: string, day: string): number | null {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 
-export type StepOneProblem = 'name' | 'phone' | 'identityPair' | 'identityRequired' | 'guardian';
+export type StepOneProblem = 'name' | 'phone' | 'identityPair' | 'identityRequired' | 'guardian' | 'email' | 'inviteCode';
 
 // What stops "Next" on step 1. An identity the settings require can still be overridden on step 2.
-export function stepOneProblems(member: MemberStep, rules: { requireGuardianForMinors: boolean }, today: string): StepOneProblem[] {
+// MEM-ADD-005: the phone is needed unless the owner made it optional; a typed email or invite code must look right.
+export function stepOneProblems(
+  member: MemberStep,
+  rules: { requireGuardianForMinors: boolean },
+  today: string,
+  layout: { phoneRequired: boolean } = { phoneRequired: true },
+): StepOneProblem[] {
   const problems: StepOneProblem[] = [];
   if (member.fullName.trim().length < 2) problems.push('name');
-  if (!member.phone.trim()) problems.push('phone');
+  if (layout.phoneRequired && !member.phone.trim()) problems.push('phone');
+  if (member.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(member.email.trim())) problems.push('email');
+  if (member.inviteCode.trim() && !/^INV-[A-HJ-NP-Z2-9]{8}$/.test(member.inviteCode.trim().toUpperCase())) problems.push('inviteCode');
   if (Boolean(member.identityType) !== Boolean(member.identityNumber.trim())) problems.push('identityPair');
   const age = ageOn(member.birthDate, today);
   if (rules.requireGuardianForMinors && age !== null && age < 18 && !(member.guardianName.trim() && member.guardianPhone.trim())) problems.push('guardian');
@@ -249,9 +261,12 @@ export function hadPrivateDetails(form: EnrollmentForm): boolean {
 }
 
 export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: string | null): Record<string, unknown> {
-  const m = form.member;
-  const member: Record<string, unknown> = { fullName: m.fullName.trim(), phone: m.phone.trim() };
+  // A draft saved before MEM-ADD-005 has no email or invite code.
+  const m = { ...emptyMember, ...form.member };
+  const member: Record<string, unknown> = { fullName: m.fullName.trim() };
   const optional: [string, string][] = [
+    // MEM-ADD-005: the phone may be empty when the owner made it optional.
+    ['phone', m.phone.trim()], ['email', m.email.trim()], ['inviteCode', m.inviteCode.trim().toUpperCase()],
     ['gender', m.gender], ['birthDate', m.birthDate], ['identityType', m.identityType], ['identityNumber', m.identityNumber.trim()],
     ['guardianName', m.guardianName.trim()], ['guardianPhone', m.guardianPhone.trim()], ['guardianRelation', m.guardianRelation.trim()],
     ['emergencyContactName', m.emergencyContactName.trim()], ['emergencyContactPhone', m.emergencyContactPhone.trim()], ['notes', m.notes.trim()],

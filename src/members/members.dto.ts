@@ -1,7 +1,10 @@
 import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { PaginationDto } from '../common/pagination';
+import { EMAIL_PATTERN } from '../enrollment/add-member-layout';
 import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from '../enrollment/eligibility';
+
+const EMAIL_OR_EMPTY = /^(\s*|[^\s@]+@[^\s@]+\.[^\s@]+)$/;
 
 export const IDENTITY_TYPES: IdentityDocumentType[] = ['NATIONAL_ID', 'PASSPORT', 'RESIDENCE_PERMIT', 'OTHER'];
 
@@ -9,6 +12,8 @@ export class CreateMemberDto {
   @IsString() @Length(2, 120) fullName!: string;
   @IsString() @MaxLength(30) phone!: string;
   @IsUUID() homeBranchId!: string;
+  // MEM-ADD-005.
+  @IsOptional() @IsString() @MaxLength(254) @Matches(EMAIL_PATTERN, { message: 'email is not a valid address' }) email?: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
   @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string;
@@ -29,6 +34,8 @@ export class CreateMemberDto {
 export class UpdateMemberDto {
   @IsOptional() @IsString() @Length(2, 120) fullName?: string;
   @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  // MEM-ADD-005: an empty string clears it.
+  @IsOptional() @IsString() @MaxLength(254) @Matches(EMAIL_OR_EMPTY, { message: 'email is not a valid address' }) email?: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
   @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string;

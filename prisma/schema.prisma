@@ -951,7 +951,9 @@ model Member {
   userId                String?      @unique @map("user_id") @db.Uuid
   homeBranchId          String       @map("home_branch_id") @db.Uuid
   fullName              String       @map("full_name")
-  phone                 String       @unique // E.164
+  // E.164. MEM-ADD-005: empty only when the owner made the phone optional on the add-member screen.
+  phone                 String?      @unique
+  email                 String?      @db.VarChar(254)
   gender                Gender?
   birthDate             DateTime?    @map("birth_date") @db.Date
   emergencyContactName  String?      @map("emergency_contact_name")
@@ -2270,6 +2272,8 @@ model SubscriptionSettings {
   referralRewardDays       Int      @default(7) @map("referral_reward_days") @db.SmallInt
   // MEM-APP-PHOTO: a member may change their own photo from the member app. Off until the owner turns it on.
   memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
+  // MEM-ADD-005: which add-member fields and buttons show and which fields are required (add-member-layout.ts).
+  addMemberLayout          Json     @default("{}") @map("add_member_layout")
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

@@ -50,14 +50,14 @@ export interface ReportSummaryResponse {
 
 export interface ExpiringSubscriptionReportRow {
   branch: string;
-  member: { id: string; memberNo: number; fullName: string; phone: string };
+  member: { id: string; memberNo: number; fullName: string; phone: string | null };
   plan: string;
   endDate: string;
   remainingSessions: number | null;
 }
 
 export interface DebtorReportRow {
-  member: { id: string; memberNo: number; fullName: string; phone: string; homeBranch: { code: string } } | null;
+  member: { id: string; memberNo: number; fullName: string; phone: string | null; homeBranch: { code: string } } | null;
   currency: string;
   balance: string;
 }

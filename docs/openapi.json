@@ -30156,6 +30156,12 @@
             "maxLength": 120000,
             "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
             "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "description": "MEM-ADD-005."
           }
         }
       },
@@ -30231,6 +30237,11 @@
           "guardianRelation": {
             "type": "string",
             "maxLength": 40
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "description": "An empty string clears it (MEM-ADD-005)."
           }
         }
       },
@@ -30914,7 +30925,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           },
           "homeBranch": {
             "type": "object",
@@ -30951,7 +30970,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           }
         }
       },
@@ -31039,7 +31066,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           },
           "status": {
             "type": "string",
@@ -31132,7 +31167,8 @@
           "guardianName",
           "guardianPhone",
           "guardianRelation",
-          "hasPhoto"
+          "hasPhoto",
+          "email"
         ],
         "properties": {
           "id": {
@@ -31146,7 +31182,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           },
           "gender": {
             "oneOf": [
@@ -31274,6 +31318,17 @@
           },
           "hasPhoto": {
             "type": "boolean"
+          },
+          "email": {
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for staff without member.contact.read (MEM-ADD-005)."
           }
         }
       },
@@ -32053,7 +32108,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           }
         }
       },
@@ -34022,7 +34085,15 @@
             "type": "string"
           },
           "phone": {
-            "type": "string"
+            "oneOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the member was added without a phone (MEM-ADD-005)."
           },
           "homeBranch": {
             "type": "string"
@@ -39992,7 +40063,8 @@
           "inviteFriendEnabled",
           "inviteValidDays",
           "referralRewardDays",
-          "memberPhotoSelfService"
+          "memberPhotoSelfService",
+          "addMemberLayout"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -40098,6 +40170,9 @@
           "memberPhotoSelfService": {
             "type": "boolean",
             "description": "MEM-APP-PHOTO: members may change their own photo from the member app."
+          },
+          "addMemberLayout": {
+            "$ref": "#/components/schemas/AddMemberLayout"
           }
         }
       },
@@ -40228,6 +40303,10 @@
           "memberPhotoSelfService": {
             "type": "boolean",
             "description": "MEM-APP-PHOTO: members may change their own photo from the member app."
+          },
+          "addMemberLayout": {
+            "type": "object",
+            "description": "MEM-ADD-005: { fields, buttons, rules }; keys left out keep their default. Unknown keys or values are refused."
           }
         }
       },
@@ -40235,8 +40314,7 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "fullName",
-          "phone"
+          "fullName"
         ],
         "properties": {
           "fullName": {
@@ -40246,7 +40324,8 @@
           },
           "phone": {
             "type": "string",
-            "maxLength": 30
+            "maxLength": 30,
+            "description": "May be left out only when the owner made the phone optional (MEM-ADD-005)."
           },
           "gender": {
             "type": "string",
@@ -40304,6 +40383,17 @@
             "maxLength": 120000,
             "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
             "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "format": "email",
+            "description": "MEM-ADD-005."
+          },
+          "inviteCode": {
+            "type": "string",
+            "pattern": "^INV-[A-HJ-NP-Z2-9]{8}$",
+            "description": "The invite a friend code the new member brings; links them to the inviter (MEM-ADD-005)."
           }
         }
       },
@@ -44081,6 +44171,218 @@
           "defaultDays": {
             "type": "integer",
             "nullable": true
+          }
+        }
+      },
+      "AddMemberLayout": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fields",
+          "buttons",
+          "rules"
+        ],
+        "description": "MEM-ADD-005: every field and button of the add-member screen and its mode, and the extra rules.",
+        "properties": {
+          "fields": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "phone",
+              "photo",
+              "gender",
+              "birthDate",
+              "identity",
+              "email",
+              "emergencyContact",
+              "notes",
+              "inviteCode",
+              "seller",
+              "trainer",
+              "source"
+            ],
+            "properties": {
+              "phone": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "photo": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "gender": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "birthDate": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "identity": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "email": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "emergencyContact": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "notes": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "inviteCode": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "seller": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "trainer": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "enum": [
+                  "HIDDEN",
+                  "OPTIONAL",
+                  "REQUIRED"
+                ]
+              }
+            }
+          },
+          "buttons": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "camera",
+              "saveDraft",
+              "helpVideo",
+              "suggestedTrainer",
+              "discount",
+              "installment",
+              "splitPayment",
+              "paymentNotes"
+            ],
+            "properties": {
+              "camera": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "saveDraft": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "helpVideo": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "suggestedTrainer": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "discount": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "installment": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "splitPayment": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              },
+              "paymentNotes": {
+                "type": "string",
+                "enum": [
+                  "SHOWN",
+                  "HIDDEN"
+                ]
+              }
+            }
+          },
+          "rules": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "threeWordName"
+            ],
+            "properties": {
+              "threeWordName": {
+                "type": "boolean"
+              }
+            }
           }
         }
       }

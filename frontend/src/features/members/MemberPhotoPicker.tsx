@@ -15,9 +15,11 @@ type Props = {
   hint?: string;
   // Replaces the default note under the picture (HR-STAFF-02 uses the picker for staff photos).
   note?: string;
+  // MEM-ADD-005: the owner can hide the camera button on the add-member screen.
+  camera?: boolean;
 };
 
-export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint, note }: Props) {
+export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint, note, camera = true }: Props) {
   const t = photoText(isArabic);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraFallback = useRef<HTMLInputElement>(null);
@@ -100,7 +102,7 @@ export default function MemberPhotoPicker({ isArabic, value, onChange, required 
         <>
           <div className="flex flex-wrap gap-2">
             <button className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={disabled} onClick={() => fileInput.current?.click()} type="button"><Upload className="me-1 h-4 w-4" />{t.upload}</button>
-            <button className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={disabled} onClick={() => void openCamera()} type="button"><Camera className="me-1 h-4 w-4" />{t.camera}</button>
+            {camera && <button className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={disabled} onClick={() => void openCamera()} type="button"><Camera className="me-1 h-4 w-4" />{t.camera}</button>}
             {value && <button className="inline-flex items-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-rose-700 hover:bg-slate-50 disabled:opacity-50" disabled={disabled} onClick={() => onChange('')} type="button"><Trash2 className="me-1 h-4 w-4" />{t.remove}</button>}
           </div>
           <button

@@ -4,6 +4,8 @@ import {
 } from '@nestjs/common';
 import { Prisma, type SubscriptionSettings } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { OutboxService } from '../events/outbox.service';
+import { findInvitedLeadByCode, linkInvitedLeadByCode } from '../members/referrals';
 import { assertBranch, assertOrganizationLevel, hasPermission, type StaffContext } from '../auth/staff-scope';
 import { addDays, isDateString, todayIn } from '../common/dates';
 import { fmt, toMoney } from '../common/money';
@@ -15,6 +17,7 @@ import { listPriceAt, SubscriptionsService } from '../subscriptions/subscription
 import { PrismaService } from '../prisma/prisma.service';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
+import { EMAIL_PATTERN, hasThreeWords, readLayout, writeLayout, type AddMemberLayout } from './add-member-layout';
 import { checkEligibility, enforceEligibility, type EligibilityIssue, type EligibilityMember } from './eligibility';
 import { healthCompletion } from '../member-care/health-profile';
 import { MemberCareService } from '../member-care/member-care.service';
@@ -65,6 +68,7 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     inviteValidDays: s.inviteValidDays,
     referralRewardDays: s.referralRewardDays,
     memberPhotoSelfService: s.memberPhotoSelfService,
+    addMemberLayout: readLayout(s.addMemberLayout, s),
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -77,6 +81,37 @@ function quoteOrThrow(listPrice: Prisma.Decimal, discount: { percent?: string; a
     if (error instanceof RangeError) throw new BadRequestException(error.message);
     throw error;
   }
+}
+
+// MEM-ADD-005: the owner's add-member layout. Fields made required come back as rules that the usual override
+// (member.identity.override with a reason) can pass, like the other required details. A hidden money button
+// (discount, installment, split payment) refuses the save outright, so it cannot be used around the screen.
+function layoutIssues(layout: AddMemberLayout, dto: CreateEnrollmentDto): EligibilityIssue[] {
+  const m = dto.member;
+  const sub = dto.subscription;
+  const issues: EligibilityIssue[] = [];
+  const need = (field: keyof AddMemberLayout['fields'], filled: boolean, code: EligibilityIssue['code'], message: string) => {
+    if (layout.fields[field] === 'REQUIRED' && !filled) issues.push({ code, overridable: true, message });
+  };
+  need('email', Boolean(m.email?.trim()), 'EMAIL_REQUIRED', 'Enter the email');
+  need('notes', Boolean(m.notes?.trim()), 'NOTES_REQUIRED', 'Write the notes');
+  if (sub) {
+    need('seller', Boolean(sub.sellerId), 'SELLER_REQUIRED', 'Choose the seller');
+    need('trainer', Boolean(sub.trainerId), 'TRAINER_REQUIRED', 'Choose the trainer');
+    need('source', Boolean(sub.source?.trim()), 'SOURCE_REQUIRED', 'Choose the source');
+  }
+  if (layout.rules.threeWordName && !hasThreeWords(m.fullName)) {
+    issues.push({ code: 'THREE_WORD_NAME', overridable: true, message: 'Write the full name in three words' });
+  }
+  if (sub) {
+    const discounted = Boolean((sub.discountPercent && Number(sub.discountPercent) > 0) || (sub.discountAmount && Number(sub.discountAmount) > 0));
+    if (discounted && layout.buttons.discount === 'HIDDEN') throw new BadRequestException('Discounts are turned off on the add-member screen');
+    // Staff who may not take payments save with nothing paid; that is not an installment plan.
+    if (sub.paymentMode === 'PARTIAL' && sub.payments.length > 0 && layout.buttons.installment === 'HIDDEN') throw new BadRequestException('Installments are turned off on the add-member screen');
+    if (sub.payments.length > 1 && layout.buttons.splitPayment === 'HIDDEN') throw new BadRequestException('Split payments are turned off on the add-member screen');
+  }
+  if (m.email && !EMAIL_PATTERN.test(m.email.trim())) throw new BadRequestException('email is not a valid address');
+  return issues;
 }
 
 // MEM-ADD-001: the two-step add-member flow. It reuses the existing writers: MembersService.create for the
@@ -99,6 +134,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     private readonly finance: FinanceService,
     private readonly ledger: LedgerService,
     private readonly care: MemberCareService,
+    private readonly outbox: OutboxService,
     @Inject(APP_ENV) private readonly env: AppEnv,
   ) {}
 
@@ -139,6 +175,16 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
     assertOrganizationLevel(staff, 'subscription.settings.manage');
     const sources = dto.sources === undefined ? undefined : [...new Set(dto.sources.map((s) => s.trim()).filter(Boolean))];
     const ptPlanTypeIds = dto.ptPlanTypeIds === undefined ? undefined : [...new Set(dto.ptPlanTypeIds)];
+    // MEM-ADD-005: a saved layout also sets the five "required" switches it covers.
+    let layout: ReturnType<typeof writeLayout> | undefined;
+    if (dto.addMemberLayout !== undefined) {
+      try {
+        layout = writeLayout(dto.addMemberLayout);
+      } catch (error) {
+        if (error instanceof RangeError) throw new BadRequestException(error.message);
+        throw error;
+      }
+    }
     return this.prisma.$transaction(async (tx) => {
       if (ptPlanTypeIds && ptPlanTypeIds.length > 0) {
         const found = await tx.planType.count({ where: { id: { in: ptPlanTypeIds } } });
@@ -170,6 +216,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           inviteValidDays: dto.inviteValidDays,
           referralRewardDays: dto.referralRewardDays,
           memberPhotoSelfService: dto.memberPhotoSelfService,
+          ...(layout ? { addMemberLayout: layout.json, ...layout.required } : {}),
           updatedById: staff.userId,
         },
       });
@@ -370,6 +417,12 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         hasEmergencyContact: Boolean(m.emergencyContactName?.trim() && m.emergencyContactPhone?.trim()),
       };
       const issues = checkEligibility(settings, eligibilityMember, planInfo?.plan ?? null, startDate, { registration: true });
+      const layout = readLayout(settings.addMemberLayout, settings);
+      issues.push(...layoutIssues(layout, dto));
+      const phone = m.phone?.trim() || undefined;
+      if (!phone && layout.fields.phone === 'REQUIRED') throw new BadRequestException('Enter the phone number');
+      // The invite code is checked before anything is written, so a wrong code stops the save.
+      const invitedLead = m.inviteCode ? await findInvitedLeadByCode(tx, m.inviteCode) : null;
       if (dto.healthProfile && settings.healthProfileMode === 'OFF') throw new BadRequestException('The sport and health profile is turned off in the subscription settings');
       if (settings.healthProfileMode === 'REQUIRED' && !healthCompletion(dto.healthProfile ?? {}).healthQuestionsAnswered) {
         issues.push({ code: 'HEALTH_PROFILE_REQUIRED', overridable: false, message: 'Answer the five health questions (injuries, conditions, medicines, allergies, doctor\'s clearance)' });
@@ -389,7 +442,8 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
 
       const member = await this.members.create(staff, {
         fullName: m.fullName,
-        phone: m.phone,
+        phone,
+        email: m.email,
         homeBranchId: dto.branchId,
         gender: m.gender,
         birthDate: m.birthDate,
@@ -402,7 +456,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         guardianPhone: m.guardianPhone,
         guardianRelation: m.guardianRelation,
         photo: m.photo,
-      }, tx, { rulesChecked: true });
+      }, tx, { rulesChecked: true, skipInvitedLeadLink: invitedLead !== null });
+      // REF-001 / MEM-ADD-005: linked before the sale below, so the inviter's reward follows the first paid subscription.
+      if (invitedLead) await linkInvitedLeadByCode(tx, invitedLead, member.id, this.audit, this.outbox);
 
       let subscription: EnrollmentResponse['subscription'] = null;
       const payments: EnrollmentResponse['payments'] = [];

@@ -5,7 +5,8 @@ export interface MemberListItem {
   id: string;
   memberNo: number;
   fullName: string;
-  phone: string;
+  // MEM-ADD-005: null when the member was added without a phone.
+  phone: string | null;
   status: MemberStatus;
   homeBranchId: string;
   homeBranch: { code: string; name: string };
@@ -40,7 +41,9 @@ export interface MemberDetailResponse {
   id: string;
   memberNo: number;
   fullName: string;
-  phone: string;
+  phone: string | null;
+  // MEM-ADD-005: null for staff without member.contact.read.
+  email: string | null;
   gender: Gender | null;
   birthDate: string | null;
   emergencyContactName: string | null;

@@ -11,6 +11,7 @@ import {
   amountFromPercent, withFirstAmount, emptyFollowUp, emptyHealth, healthAnswered, normalizeForm, hadPrivateDetails, withoutPrivateDetails, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
   stepOneProblems, toCents, draftData, guardianNeeded, missingRequiredFields, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
+import { buttonShown, layoutIssues, layoutOf, required, shown, type AddMemberLayout } from './addMemberLayout';
 import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
 import { MemberCodeCard } from './MemberCarePanels';
 import MemberPhotoPicker from './MemberPhotoPicker';
@@ -26,6 +27,8 @@ type Options = {
     subscriptionOptional: boolean; requireIdentity: boolean; requireGuardianForMinors: boolean; ptRequiresGymMembership: boolean; ptMinAge: number; sources: string[];
     healthProfileMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'; defaultFollowUpDays: number | null; helpVideoUrl: string | null; trainerCapacity: number;
     requirePhoto: boolean; requireGender: boolean; requireBirthDate: boolean; requireEmergencyContact: boolean;
+    // MEM-ADD-005: which fields and buttons show and which fields are required.
+    addMemberLayout?: Partial<AddMemberLayout> | null;
   };
   capabilities: {
     canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean;
@@ -174,12 +177,14 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const finalShown = quote?.finalPrice ?? localFinal;
   const endShown = quote?.endDate ?? (plan ? endDateOf(sub.startDate, plan.durationDays) : '');
   const money = (value: string) => formatCurrency(value, plan?.currency ?? options.currency, locale);
-  const problems = stepOneProblems(member, settings, options.today);
+  const layout = layoutOf(settings);
+  const problems = stepOneProblems(member, settings, options.today, { phoneRequired: required(layout, 'phone') });
   const issues = quote?.issues ?? [];
   const identityMissing = settings.requireIdentity && !(member.identityType && member.identityNumber.trim());
   const ruleIssues: Issue[] = [
     ...(identityMissing && !subscribing ? [{ code: 'IDENTITY_REQUIRED', overridable: true, message: t.identityRequired }] : []),
     ...missingRequiredFields(member, settings).map((code) => ({ code, overridable: true, message: t.issue[code] ?? code })),
+    ...layoutIssues(layout, member, subscribing ? sub : null).map((code) => ({ code, overridable: true, message: t.issue[code] ?? code })),
     ...issues,
   ];
   const guardian = guardianNeeded(member, settings, subscribing ? plan : null, options.today);
@@ -314,7 +319,9 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const toggle = (panel: string) => setOpenPanels((current) => ({ ...current, [panel]: !current[panel] }));
   const problemText: Record<StepOneProblem, string> = {
     name: t.needName, phone: t.needPhone, identityPair: t.identityPair, identityRequired: t.identityRequired, guardian: t.needGuardian,
+    email: t.needEmail, inviteCode: t.needInviteCode,
   };
+  const req = (on: boolean) => (on ? ' *' : '');
 
   if (saved) {
     return (
@@ -388,7 +395,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
         </ol>
       </nav>
 
-      {settings.helpVideoUrl && (
+      {settings.helpVideoUrl && buttonShown(layout, 'helpVideo') && (
         <a className="flex items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 px-4 py-3 text-sm text-sky-900 hover:bg-sky-100" href={settings.helpVideoUrl} rel="noopener noreferrer" target="_blank">
           <span><PlayCircle className="me-2 inline h-5 w-5" /><strong>{t.videoTitle}</strong> · {t.videoHint}</span>
           <span className="font-bold">{t.watch}</span>
@@ -412,7 +419,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
           ))}
         </ol>
         <div className="relative">
-          <button className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" onClick={() => setDraftsOpen((v) => !v)} type="button" aria-expanded={draftsOpen}><FileText className="me-1 inline h-4 w-4" />{t.drafts} ({drafts.length})</button>
+          {buttonShown(layout, 'saveDraft') && <button className="rounded-xl bg-white/15 px-3 py-2 text-sm font-bold hover:bg-white/25" onClick={() => setDraftsOpen((v) => !v)} type="button" aria-expanded={draftsOpen}><FileText className="me-1 inline h-4 w-4" />{t.drafts} ({drafts.length})</button>}
           {draftsOpen && (
             <div className="absolute end-0 z-20 mt-2 w-72 rounded-2xl border border-slate-200 bg-white p-2 text-slate-800 shadow-lg">
               {drafts.length === 0 ? <p className="p-3 text-sm text-slate-500">{t.noDrafts}</p> : drafts.map((d) => (
@@ -448,34 +455,59 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
         <div className="min-w-0 space-y-5">
           {form.step === 1 ? (
             <>
-            <section className={card} aria-labelledby="member-photo">
-              <div className={cardHead}><h2 className="font-extrabold" id="member-photo"><Camera className="me-2 inline h-5 w-5 text-teal-700" />{t.photo}</h2></div>
-              <div className="p-5">
-                <MemberPhotoPicker hint={t.photoDraftHint} isArabic={isArabic} onChange={(photo) => setMember({ photo })} required={settings.requirePhoto} value={member.photo} />
-              </div>
-            </section>
+            {(shown(layout, 'photo') || settings.requirePhoto) && (
+              <section className={card} aria-labelledby="member-photo">
+                <div className={cardHead}><h2 className="font-extrabold" id="member-photo"><Camera className="me-2 inline h-5 w-5 text-teal-700" />{t.photo}</h2></div>
+                <div className="p-5">
+                  <MemberPhotoPicker camera={buttonShown(layout, 'camera')} hint={t.photoDraftHint} isArabic={isArabic} onChange={(photo) => setMember({ photo })} required={settings.requirePhoto} value={member.photo} />
+                </div>
+              </section>
+            )}
             <section className={card} aria-labelledby="member-details">
               <div className={cardHead}><h2 className="font-extrabold" id="member-details"><Users className="me-2 inline h-5 w-5 text-teal-700" />{t.memberDetails}</h2></div>
               <div className="grid gap-4 p-5 sm:grid-cols-2">
-                <label className={field}><span className={label}>{t.fullName} *</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ fullName: e.target.value })} value={member.fullName} /></label>
-                <label className={field}><span className={label}>{t.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ phone: e.target.value })} placeholder="+2499…" value={member.phone} /></label>
-                <label className={field}><span className={label}>{t.gender}{settings.requireGender ? ' *' : ''}</span>
-                  <select className="form-control" onChange={(e) => setMember({ gender: e.target.value as EnrollmentForm['member']['gender'] })} value={member.gender}>
-                    <option value="">—</option><option value="MALE">{t.male}</option><option value="FEMALE">{t.female}</option>
-                  </select>
-                </label>
-                <label className={field}><span className={label}>{t.birthDate}{settings.requireBirthDate ? ' *' : ''}</span><input className="form-control" max={options.today} onChange={(e) => setMember({ birthDate: e.target.value })} type="date" value={member.birthDate} /></label>
-                <label className={field}><span className={label}>{t.identityType}{settings.requireIdentity ? ' *' : ''}</span>
-                  <select className="form-control" onChange={(e) => setMember({ identityType: e.target.value as '' | IdentityType })} value={member.identityType}>
-                    <option value="">—</option>
-                    <option value="NATIONAL_ID">{t.nationalId}</option><option value="PASSPORT">{t.passport}</option><option value="RESIDENCE_PERMIT">{t.residence}</option><option value="OTHER">{t.otherId}</option>
-                  </select>
-                </label>
-                <label className={field}><span className={label}>{t.identityNumber}{settings.requireIdentity ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
+                <label className={field}><span className={label}>{t.fullName} *{layout.rules.threeWordName ? ` (${t.threeWordsHint})` : ''}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ fullName: e.target.value })} value={member.fullName} /></label>
+                <label className={field}><span className={label}>{t.phone}{req(required(layout, 'phone'))}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ phone: e.target.value })} placeholder="+2499…" value={member.phone} /></label>
+                {shown(layout, 'email') && (
+                  <label className={field}><span className={label}>{t.email}{req(required(layout, 'email'))}</span><input autoComplete="off" className="form-control" dir="ltr" inputMode="email" maxLength={254} onChange={(e) => setMember({ email: e.target.value })} type="email" value={member.email} /></label>
+                )}
+                {(shown(layout, 'gender') || settings.requireGender) && (
+                  <label className={field}><span className={label}>{t.gender}{req(settings.requireGender)}</span>
+                    <select className="form-control" onChange={(e) => setMember({ gender: e.target.value as EnrollmentForm['member']['gender'] })} value={member.gender}>
+                      <option value="">—</option><option value="MALE">{t.male}</option><option value="FEMALE">{t.female}</option>
+                    </select>
+                  </label>
+                )}
+                {(shown(layout, 'birthDate') || settings.requireBirthDate) && (
+                  <label className={field}><span className={label}>{t.birthDate}{req(settings.requireBirthDate)}</span><input className="form-control" max={options.today} onChange={(e) => setMember({ birthDate: e.target.value })} type="date" value={member.birthDate} /></label>
+                )}
+                {(shown(layout, 'identity') || settings.requireIdentity) && (
+                  <>
+                    <label className={field}><span className={label}>{t.identityType}{req(settings.requireIdentity)}</span>
+                      <select className="form-control" onChange={(e) => setMember({ identityType: e.target.value as '' | IdentityType })} value={member.identityType}>
+                        <option value="">—</option>
+                        <option value="NATIONAL_ID">{t.nationalId}</option><option value="PASSPORT">{t.passport}</option><option value="RESIDENCE_PERMIT">{t.residence}</option><option value="OTHER">{t.otherId}</option>
+                      </select>
+                    </label>
+                    <label className={field}><span className={label}>{t.identityNumber}{req(settings.requireIdentity)}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
+                  </>
+                )}
+                {shown(layout, 'inviteCode') && (
+                  <label className={`${field} sm:col-span-2`}><span className={label}>{t.inviteCode}</span>
+                    <input autoComplete="off" className="form-control uppercase" dir="ltr" maxLength={12} onChange={(e) => setMember({ inviteCode: e.target.value.toUpperCase() })} placeholder="INV-XXXXXXXX" value={member.inviteCode} />
+                    <span className="block text-xs text-slate-500">{t.inviteCodeHint}</span>
+                  </label>
+                )}
                 <div className="sm:col-span-2">{guardianCard}</div>
-                <label className={field}><span className={label}>{t.emergencyName}{settings.requireEmergencyContact ? ' *' : ''}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
-                <label className={field}><span className={label}>{t.emergencyPhone}{settings.requireEmergencyContact ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
-                <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
+                {(shown(layout, 'emergencyContact') || settings.requireEmergencyContact) && (
+                  <>
+                    <label className={field}><span className={label}>{t.emergencyName}{req(settings.requireEmergencyContact)}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
+                    <label className={field}><span className={label}>{t.emergencyPhone}{req(settings.requireEmergencyContact)}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                  </>
+                )}
+                {shown(layout, 'notes') && (
+                  <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}{req(required(layout, 'notes'))}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
+                )}
                 {showProblems && problems.length > 0 && (
                   <ul className="space-y-1 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2" role="alert">{problems.map((p) => <li key={p}>• {problemText[p]}</li>)}</ul>
                 )}
@@ -519,26 +551,32 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       </select>
                     </label>
                     <div className="grid gap-4 md:grid-cols-3">
-                      <label className={field}><span className={label}>{t.seller}</span>
-                        <select className="form-control" onChange={(e) => setSub({ sellerId: e.target.value })} value={sub.sellerId}>
-                          <option value="">—</option>
-                          {options.sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                        </select>
-                      </label>
-                      <label className={field}><span className={label}>{t.trainer}</span>
-                        <select className="form-control" onChange={(e) => setSub({ trainerId: e.target.value })} value={sub.trainerId}>
-                          <option value="">{t.noTrainer}</option>
-                          {options.trainers.map((tr) => <option key={tr.id} value={tr.id}>{tr.name} ({tr.activeMembers}/{tr.capacity}){tr.activeMembers >= tr.capacity ? ` · ${t.trainerFull}` : ''}</option>)}
-                        </select>
-                      </label>
-                      <label className={field}><span className={label}><MapPin className="me-1 inline h-4 w-4" />{t.source}</span>
-                        <select className="form-control" onChange={(e) => setSub({ source: e.target.value })} value={sub.source}>
-                          <option value="">{t.chooseSource}</option>
-                          {settings.sources.map((s) => <option key={s} value={s}>{s}</option>)}
-                        </select>
-                      </label>
+                      {shown(layout, 'seller') && (
+                        <label className={field}><span className={label}>{t.seller}{req(required(layout, 'seller'))}</span>
+                          <select className="form-control" onChange={(e) => setSub({ sellerId: e.target.value })} value={sub.sellerId}>
+                            <option value="">—</option>
+                            {options.sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {shown(layout, 'trainer') && (
+                        <label className={field}><span className={label}>{t.trainer}{req(required(layout, 'trainer'))}</span>
+                          <select className="form-control" onChange={(e) => setSub({ trainerId: e.target.value })} value={sub.trainerId}>
+                            <option value="">{t.noTrainer}</option>
+                            {options.trainers.map((tr) => <option key={tr.id} value={tr.id}>{tr.name} ({tr.activeMembers}/{tr.capacity}){tr.activeMembers >= tr.capacity ? ` · ${t.trainerFull}` : ''}</option>)}
+                          </select>
+                        </label>
+                      )}
+                      {shown(layout, 'source') && (
+                        <label className={field}><span className={label}><MapPin className="me-1 inline h-4 w-4" />{t.source}{req(required(layout, 'source'))}</span>
+                          <select className="form-control" onChange={(e) => setSub({ source: e.target.value })} value={sub.source}>
+                            <option value="">{t.chooseSource}</option>
+                            {settings.sources.map((s) => <option key={s} value={s}>{s}</option>)}
+                          </select>
+                        </label>
+                      )}
                     </div>
-                    {suggestedTrainer && (
+                    {suggestedTrainer && shown(layout, 'trainer') && buttonShown(layout, 'suggestedTrainer') && (
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-100 bg-sky-50 p-4">
                         <div>
                           <p className="font-bold text-sky-900">{t.trainerSuggestion}</p>
@@ -573,16 +611,16 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                     <div className="grid gap-4 md:grid-cols-4">
                       <fieldset className={field}>
                         <legend className={label}>{t.paymentType}</legend>
-                        <div className="mt-1.5 grid grid-cols-2 overflow-hidden rounded-xl border border-slate-200">
-                          {(['FULL', 'PARTIAL'] as const).map((mode) => (
+                        <div className={`mt-1.5 grid overflow-hidden rounded-xl border border-slate-200 ${buttonShown(layout, 'installment') ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                          {(buttonShown(layout, 'installment') ? (['FULL', 'PARTIAL'] as const) : (['FULL'] as const)).map((mode) => (
                             <button aria-pressed={sub.paymentMode === mode} className={`px-3 py-2 text-sm font-bold ${sub.paymentMode === mode ? 'bg-teal-700 text-white' : 'bg-white text-slate-600'}`} disabled={!caps.canCollect} key={mode} onClick={() => setSub({ paymentMode: mode, ...(mode === 'FULL' && sub.payments.length === 1 ? { payments: withFirstAmount(sub.payments, finalShown) } : {}) })} type="button">
                               {mode === 'FULL' ? t.full : t.installment}
                             </button>
                           ))}
                         </div>
                       </fieldset>
-                      <label className={field}><span className={label}><BadgePercent className="me-1 inline h-4 w-4" />{t.discountPercent}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountPercent(e.target.value)} value={sub.discountPercent} placeholder="0" /></label>
-                      <label className={field}><span className={label}>{t.discountAmount}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountAmount(e.target.value)} value={sub.discountAmount} placeholder="0" /></label>
+                      {buttonShown(layout, 'discount') && <label className={field}><span className={label}><BadgePercent className="me-1 inline h-4 w-4" />{t.discountPercent}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountPercent(e.target.value)} value={sub.discountPercent} placeholder="0" /></label>}
+                      {buttonShown(layout, 'discount') && <label className={field}><span className={label}>{t.discountAmount}</span><input className="form-control tabular-nums" disabled={!caps.canDiscount} inputMode="decimal" onChange={(e) => setDiscountAmount(e.target.value)} value={sub.discountAmount} placeholder="0" /></label>}
                       <div className={field}><span className={label}>{t.finalPrice}</span><p className="form-control bg-slate-50 font-black tabular-nums">{money(finalShown)}</p></div>
                     </div>
                     {plan?.maxDiscountPercent && <p className="text-xs text-slate-500">{t.capNote(plan.maxDiscountPercent)}{caps.unlimitedDiscount ? ` ${t.unlimitedNote}` : ''}</p>}
@@ -590,9 +628,9 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
 
                     {caps.canCollect ? (
                       <div className="space-y-3">
-                        <button aria-expanded={Boolean(openPanels.split) || sub.payments.length > 1} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('split')} type="button">
+                        {buttonShown(layout, 'splitPayment') && <button aria-expanded={Boolean(openPanels.split) || sub.payments.length > 1} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('split')} type="button">
                           <span><Wallet className="me-2 inline h-4 w-4" />{t.splitPayment} · {t.paid}: {money(total)}</span><ChevronDown className="h-4 w-4" />
-                        </button>
+                        </button>}
                         {(openPanels.split || sub.payments.length > 1 || sub.paymentMode === 'PARTIAL') && (
                           <div className="space-y-2">
                             {sub.payments.map((p, i) => (
@@ -605,7 +643,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                                 <button aria-label={t.removePayment} className="icon-button" disabled={sub.payments.length === 1 && sub.paymentMode === 'FULL'} onClick={() => setSub({ payments: sub.payments.filter((_, j) => j !== i) })} type="button"><X className="h-4 w-4" /></button>
                               </div>
                             ))}
-                            {sub.payments.length < 5 && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setSub({ payments: [...sub.payments, { method: 'CASH', amount: '', reference: '' }] })} type="button"><Plus className="h-4 w-4" />{t.addPayment}</button>}
+                            {sub.payments.length < (buttonShown(layout, 'splitPayment') ? 5 : 1) && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => setSub({ payments: [...sub.payments, { method: 'CASH', amount: '', reference: '' }] })} type="button"><Plus className="h-4 w-4" />{t.addPayment}</button>}
                           </div>
                         )}
                         {sub.paymentMode === 'PARTIAL' && <p className="text-xs text-slate-500">{t.partialNote(money(fromCentsSafe(finalCents - paidCents)))}</p>}
@@ -615,10 +653,10 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{t.noCollectRight}</p>
                     )}
 
-                    <button aria-expanded={Boolean(openPanels.notes)} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('notes')} type="button">
+                    {buttonShown(layout, 'paymentNotes') && <button aria-expanded={Boolean(openPanels.notes)} className="flex w-full items-center justify-between rounded-2xl border border-dashed border-slate-300 px-4 py-3 text-sm font-bold" onClick={() => toggle('notes')} type="button">
                       <span><FileText className="me-2 inline h-4 w-4" />{t.paymentNotes}</span><ChevronDown className="h-4 w-4" />
-                    </button>
-                    {openPanels.notes && <textarea aria-label={t.paymentNotes} className="form-control min-h-20" maxLength={500} onChange={(e) => setSub({ note: e.target.value })} value={sub.note} />}
+                    </button>}
+                    {openPanels.notes && buttonShown(layout, 'paymentNotes') && <textarea aria-label={t.paymentNotes} className="form-control min-h-20" maxLength={500} onChange={(e) => setSub({ note: e.target.value })} value={sub.note} />}
                     {quoteError && <p className="text-sm text-rose-700" role="alert">{quoteError}</p>}
                   </div>
                 </section>
@@ -670,7 +708,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
       <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 rounded-3xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur">
         <div className="flex flex-wrap gap-2">
           <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={onCancel} type="button"><X className="h-4 w-4" />{t.cancel}</button>
-          <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => void saveDraft()} type="button"><Save className="h-4 w-4" />{t.saveDraft}</button>
+          {buttonShown(layout, 'saveDraft') && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => void saveDraft()} type="button"><Save className="h-4 w-4" />{t.saveDraft}</button>}
         </div>
         <div className="flex flex-wrap gap-2">
           {form.step === 2 && <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => update((f) => ({ ...f, step: 1 }))} type="button">{isArabic ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}{t.previous}</button>}
@@ -827,7 +865,19 @@ function text(ar: boolean) {
       PT_MIN_AGE: pick('التدريب الشخصي من سن محددة', 'Personal training has a minimum age'),
       PT_GYM_MEMBERSHIP_REQUIRED: pick('التدريب الشخصي يتطلب عضوية جيم سارية', 'Personal training needs a current gym subscription'),
       HEALTH_PROFILE_REQUIRED: pick('الملف الصحي مطلوب: أجب عن الأسئلة الصحية الخمسة', 'The health profile is required: answer the five health questions'),
+      EMAIL_REQUIRED: pick('البريد الإلكتروني مطلوب', 'The email is required'),
+      NOTES_REQUIRED: pick('الملاحظات مطلوبة', 'The notes are required'),
+      SELLER_REQUIRED: pick('اختيار البائع مطلوب', 'Choose the seller'),
+      TRAINER_REQUIRED: pick('اختيار المدرب مطلوب', 'Choose the trainer'),
+      SOURCE_REQUIRED: pick('مصدر الاشتراك مطلوب', 'Choose the source'),
+      THREE_WORD_NAME: pick('اكتب الاسم ثلاثياً', 'Write the full name in three words'),
     } as Record<string, string>,
+    email: pick('البريد الإلكتروني', 'Email'),
+    inviteCode: pick('كود الدعوة', 'Invite code'),
+    inviteCodeHint: pick('إن جاء العضو بدعوة صديق، اكتب الكود (INV-…) ليرتبط بمن دعاه.', 'If the member came with a friend\'s invite, type the code (INV-…) to link them to the inviter.'),
+    needEmail: pick('البريد الإلكتروني غير صحيح.', 'The email is not valid.'),
+    needInviteCode: pick('كود الدعوة يبدأ بـ INV- ثم ثمانية أحرف أو أرقام.', 'The invite code is INV- and eight letters or digits.'),
+    threeWordsHint: pick('الاسم الثلاثي مطلوب', 'three-word name'),
     summary: pick('ملخص الاشتراك', 'Subscription summary'),
     member: pick('العضو', 'Member'),
     notChosen: pick('غير محددة', 'Not chosen'),

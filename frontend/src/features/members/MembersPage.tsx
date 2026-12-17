@@ -41,6 +41,13 @@ type MemberDetail = {
   emergencyContactPhone: string | null;
   // Without member.contact.read the server sends no contacts; the screen hides them and never sends them back.
   contactsHidden?: boolean;
+  // The number is null without member.identity.read; identityOnFile still says whether one is stored.
+  identityType?: MemberForm['identityType'] | null;
+  identityNumber?: string | null;
+  identityOnFile?: boolean;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  guardianRelation?: string | null;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   notes: string | null;
   homeBranchId: string;
@@ -81,6 +88,12 @@ type MemberForm = {
   emergencyContactPhone: string;
   notes: string;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
+  identityType: '' | 'NATIONAL_ID' | 'PASSPORT' | 'RESIDENCE_PERMIT' | 'OTHER';
+  identityNumber: string;
+  guardianName: string;
+  guardianPhone: string;
+  guardianRelation: string;
+  overrideReason: string;
 };
 
 const emptyForm: MemberForm = {
@@ -92,6 +105,12 @@ const emptyForm: MemberForm = {
   emergencyContactPhone: '',
   notes: '',
   status: 'ACTIVE',
+  identityType: '',
+  identityNumber: '',
+  guardianName: '',
+  guardianPhone: '',
+  guardianRelation: '',
+  overrideReason: '',
 };
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -124,6 +143,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const canWrite = auth.hasPermission('member.write');
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
+  const canReadIdentity = auth.hasPermission('member.identity.read');
+  const canOverrideRules = auth.hasPermission('member.identity.override');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -180,6 +201,15 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     birthDate: isArabic ? 'تاريخ الميلاد' : 'Birth date',
     emergencyName: isArabic ? 'جهة اتصال الطوارئ' : 'Emergency contact',
     emergencyPhone: isArabic ? 'هاتف الطوارئ' : 'Emergency phone',
+    identityType: isArabic ? 'نوع الوثيقة' : 'Document type',
+    identityNumber: isArabic ? 'رقم الوثيقة' : 'Document number',
+    idTypes: { NATIONAL_ID: isArabic ? 'بطاقة وطنية' : 'National ID', PASSPORT: isArabic ? 'جواز سفر' : 'Passport', RESIDENCE_PERMIT: isArabic ? 'إقامة' : 'Residence permit', OTHER: isArabic ? 'أخرى' : 'Other' } as Record<string, string>,
+    guardian: isArabic ? 'ولي الأمر' : 'Guardian',
+    guardianName: isArabic ? 'اسم ولي الأمر' : 'Guardian name',
+    guardianPhone: isArabic ? 'هاتف ولي الأمر' : 'Guardian phone',
+    guardianRelation: isArabic ? 'صلة القرابة' : 'Relation',
+    overrideReason: isArabic ? 'سبب تجاوز الشرط (عند الحاجة)' : 'Reason to pass a rule (if needed)',
+    rulesHint: isArabic ? 'قد تطلب إعدادات الاشتراكات الهوية، وتاريخ الميلاد أو ولي الأمر لمن هم دون 18.' : 'The subscription settings may require an ID, and a birth date or a guardian for under 18.',
     notes: isArabic ? 'ملاحظات' : 'Notes',
     active: isArabic ? 'نشط' : 'Active',
     inactive: isArabic ? 'غير نشط' : 'Inactive',
@@ -298,6 +328,12 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
       emergencyContactName: detail.emergencyContactName ?? '',
       emergencyContactPhone: detail.emergencyContactPhone ?? '',
       notes: detail.notes ?? '',
+      identityType: detail.identityType ?? '',
+      identityNumber: detail.identityNumber ?? '',
+      guardianName: detail.guardianName ?? '',
+      guardianPhone: detail.guardianPhone ?? '',
+      guardianRelation: detail.guardianRelation ?? '',
+      overrideReason: '',
       status: detail.status,
     });
     setFormMode('edit');
@@ -324,6 +360,11 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             ...(form.emergencyContactName.trim() ? { emergencyContactName: form.emergencyContactName.trim() } : {}),
             ...(form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
             ...(form.notes.trim() ? { notes: form.notes.trim() } : {}),
+            ...(form.identityType && form.identityNumber.trim() ? { identityType: form.identityType, identityNumber: form.identityNumber.trim() } : {}),
+            ...(form.guardianName.trim() ? { guardianName: form.guardianName.trim() } : {}),
+            ...(form.guardianPhone.trim() ? { guardianPhone: form.guardianPhone.trim() } : {}),
+            ...(form.guardianRelation.trim() ? { guardianRelation: form.guardianRelation.trim() } : {}),
+            ...(canOverrideRules && form.overrideReason.trim() ? { overrideReason: form.overrideReason.trim() } : {}),
           },
         });
         setFormMode(null);
@@ -340,6 +381,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             ...(form.birthDate ? { birthDate: form.birthDate } : {}),
             ...(detail.contactsHidden ? {} : { emergencyContactName: form.emergencyContactName.trim() }),
             ...(!detail.contactsHidden && form.emergencyContactPhone.trim() ? { emergencyContactPhone: form.emergencyContactPhone.trim() } : {}),
+            ...(canReadIdentity && form.identityType && form.identityNumber.trim() ? { identityType: form.identityType, identityNumber: form.identityNumber.trim() } : {}),
+            ...(detail.contactsHidden ? {} : { guardianName: form.guardianName.trim(), guardianRelation: form.guardianRelation.trim() }),
+            ...(!detail.contactsHidden && form.guardianPhone.trim() ? { guardianPhone: form.guardianPhone.trim() } : {}),
             notes: form.notes,
             status: form.status,
           },
@@ -482,6 +526,22 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
               </div>
               {!(formMode === 'edit' && detail?.contactsHidden) && <><label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, emergencyContactName: event.target.value })} value={form.emergencyContactName} /></label>
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, emergencyContactPhone: event.target.value })} value={form.emergencyContactPhone} /></label></>}
+              {(formMode === 'create' || canReadIdentity) && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.identityType}</span><select className="form-control" onChange={(event) => setForm({ ...form, identityType: event.target.value as MemberForm['identityType'] })} value={form.identityType}><option value="">—</option>{Object.entries(text.idTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+                  <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.identityNumber}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(event) => setForm({ ...form, identityNumber: event.target.value })} value={form.identityNumber} /></label>
+                </div>
+              )}
+              {!(formMode === 'edit' && detail?.contactsHidden) && (
+                <fieldset className="grid gap-3 rounded-2xl border border-slate-200 p-3 sm:grid-cols-3">
+                  <legend className="px-1 text-sm font-semibold">{text.guardian}</legend>
+                  <label className="block space-y-1.5"><span className="text-xs font-semibold">{text.guardianName}</span><input className="form-control" maxLength={120} onChange={(event) => setForm({ ...form, guardianName: event.target.value })} value={form.guardianName} /></label>
+                  <label className="block space-y-1.5"><span className="text-xs font-semibold">{text.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, guardianPhone: event.target.value })} value={form.guardianPhone} /></label>
+                  <label className="block space-y-1.5"><span className="text-xs font-semibold">{text.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(event) => setForm({ ...form, guardianRelation: event.target.value })} value={form.guardianRelation} /></label>
+                </fieldset>
+              )}
+              {formMode === 'create' && <p className="text-xs text-slate-500">{text.rulesHint}</p>}
+              {formMode === 'create' && canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.overrideReason}</span><input className="form-control" maxLength={500} onChange={(event) => setForm({ ...form, overrideReason: event.target.value })} value={form.overrideReason} /></label>}
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.notes}</span><textarea className="form-control min-h-24" maxLength={2000} onChange={(event) => setForm({ ...form, notes: event.target.value })} value={form.notes} /></label>
               {formMode === 'edit' && <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.status}</span><select className="form-control" onChange={(event) => setForm({ ...form, status: event.target.value as MemberForm['status'] })} value={form.status}><option value="ACTIVE">{text.active}</option><option value="INACTIVE">{text.inactive}</option><option value="BLOCKED">{text.blocked}</option></select></label>}
               {actionError && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{actionError}</p>}
@@ -519,6 +579,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 canEdit={auth.hasPermission('subscription.edit') && auth.hasPermission('member.write')}
                 canChangeSeller={auth.hasPermission('subscription.seller.update') && auth.hasPermission('member.write')}
                 canActivate={auth.hasPermission('subscription.activation')}
+                canOverrideRules={canOverrideRules}
                 canBackdateFreeze={auth.hasPermission('subscription.freeze.backdate')}
                 canReadFinancials={canReadFinancials}
                 isArabic={isArabic}

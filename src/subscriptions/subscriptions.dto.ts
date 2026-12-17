@@ -75,6 +75,9 @@ export class SellSubscriptionDto {
   // MEM-ADD-002: preferences for the trainer.
   @IsOptional() @IsIn(['MORNING', 'AFTERNOON', 'EVENING']) preferredTime?: 'MORNING' | 'AFTERNOON' | 'EVENING';
   @IsOptional() @IsString() @MaxLength(500) trainerNote?: string;
+  // The registration rules (identity, guardian, plan age and gender, personal training) apply here too;
+  // an overridable one is passed with member.identity.override and this reason.
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class FreezeDto {

@@ -84,3 +84,15 @@ Upgrade and downgrade, transfer between members with two approvals, refunds and 
 - Both buttons show only to staff who also hold `member.write`, because the trainer, source and seller lists come from `/enrollments/options`. Price and currency in the profile stay limited to `member.finance.read`; the API schema now marks them optional.
 - e2e: a trainer (member.read only) sees the edited trainer, source, time and note in the profile and no price.
 - Known gap: the subscription register counters (from another feature) count a suspended subscription only in the total, not in any state bucket.
+
+## 9. The same registration rules on every path (Dec 17, owner's decision)
+
+The rules in the subscription settings (ID required, guardian for minors and the birth-date check, the plan's age and gender, personal training) now apply on every way a member is added or a subscription is sold, not only in the add-member form:
+
+- **Quick registration** (`POST /members`) and **lead conversion** check identity and guardian. The quick form now has the ID and guardian fields; staff with `member.identity.override` see a reason field.
+- **Selling from the member's profile** (`POST /subscriptions`) checks the member as stored, plus the plan's rules. A member with no birth date cannot be sold a plan while the guardian rule is on; staff add the birth date in the member's edit form first.
+- Overridable rules pass with `member.identity.override` and `overrideReason`; the audit row records `overridden` and the reason. Rules with no override refuse as in the add-member form.
+- The add-member form checks once in its own transaction and tells `MembersService.create` and `SubscriptionsService.sell` not to check again.
+- The member edit form now shows the ID fields to holders of `member.identity.read` and the guardian fields to holders of `member.contact.read`.
+- e2e (`enrollments.e2e-spec.ts`): quick registration refused without ID, refused without birth date and guardian, passed by owner override with audit; a sale to a member with no ID on file refused for reception, passed by owner override with audit.
+- Not covered: lead conversion sends only name and phone, so with the ID or guardian rule on it is refused, and the staff member registers the person through the add-member form instead.

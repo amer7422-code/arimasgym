@@ -19,6 +19,8 @@ export class CreateMemberDto {
   @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
   @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
   @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
+  // A required registration rule passed with member.identity.override needs a reason (as in the add-member form).
+  @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
 }
 
 export class UpdateMemberDto {

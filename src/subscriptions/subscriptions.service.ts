@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
+import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
@@ -455,7 +456,7 @@ export class SubscriptionsService {
     staff: StaffContext,
     dto: SellSubscriptionDto,
     db?: Prisma.TransactionClient,
-    extra: { overrideReason?: string } = {},
+    extra: { overrideReason?: string; rulesChecked?: boolean } = {},
   ): Promise<SubscriptionSaleResponse> {
     assertBranch(staff, dto.branchId);
     const run = async (tx: Prisma.TransactionClient): Promise<SubscriptionSaleResponse> => {
@@ -519,6 +520,37 @@ export class SubscriptionsService {
         select: { id: true },
       });
       if (overlap) throw new ConflictException('Subscription dates overlap an existing non-cancelled subscription');
+
+      // A sale from the member's profile follows the same registration rules as the add-member form:
+      // identity, guardian for minors, the plan's age and gender, and personal training.
+      let overrideReason = extra.overrideReason;
+      let overridden: string[] = [];
+      if (!extra.rulesChecked) {
+        const settings = await loadRuleSettings(tx);
+        const personalTraining = plan.typeId !== null && settings.ptPlanTypeIds.includes(plan.typeId);
+        const gymMembership = settings.ptRequiresGymMembership && personalTraining
+          ? await tx.subscription.findFirst({
+              where: {
+                memberId: member.id,
+                status: { not: 'CANCELLED' },
+                startDate: { lte: toDbDate(startDate) },
+                endDate: { gte: toDbDate(startDate) },
+                plan: { OR: [{ typeId: null }, { typeId: { notIn: settings.ptPlanTypeIds } }] },
+              },
+              select: { id: true },
+            })
+          : null;
+        const issues = checkEligibility(settings, {
+          gender: member.gender,
+          birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
+          hasIdentity: Boolean(member.identityType && member.identityNumber),
+          hasGuardian: Boolean(member.guardianName && member.guardianPhone),
+          hasGymMembership: gymMembership !== null,
+        }, plan, startDate);
+        const reason = dto.overrideReason?.trim() || undefined;
+        overridden = enforceEligibility(issues, hasPermission(staff, 'member.identity.override', dto.branchId), reason).map((i) => i.code);
+        if (overridden.length) overrideReason = reason;
+      }
       const allowedBranchIds =
         plan.access === 'HOME_BRANCH' ? [member.homeBranchId] : plan.access === 'SELECTED_BRANCHES' ? plan.allowedBranches.map((b) => b.branchId) : [];
 
@@ -584,7 +616,8 @@ export class SubscriptionsService {
             memberId: member.id, planId: plan.id, price: fmt(price), listPrice: fmt(listPrice), startDate, endDate,
             sellerId, trainerId: dto.trainerId ?? null, source: dto.source?.trim() || null,
             ...(discountAboveCap ? { discountAboveCap: true } : {}),
-            ...(extra.overrideReason ? { overrideReason: extra.overrideReason } : {}),
+            ...(overrideReason ? { overrideReason } : {}),
+            ...(overridden.length ? { overridden } : {}),
           },
         },
         tx,

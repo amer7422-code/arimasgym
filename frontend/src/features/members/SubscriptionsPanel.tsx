@@ -44,6 +44,8 @@ type Props = {
   canReadFinancials: boolean;
   // MEM-ADD-003.
   canEdit?: boolean;
+  // member.identity.override: may pass an overridable registration rule with a reason.
+  canOverrideRules?: boolean;
   canChangeSeller?: boolean;
   canActivate?: boolean;
   canBackdateFreeze?: boolean;
@@ -51,7 +53,7 @@ type Props = {
   onChanged: () => Promise<void>;
 };
 
-type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string };
+type SaleBody = { memberId: string; planId: string; branchId: string; startDate?: string; price?: string; overrideReason?: string };
 
 function messageOf(error: unknown, fallback: string): string {
   if (error instanceof ApiError) return error.message;
@@ -89,6 +91,7 @@ export default function SubscriptionsPanel(props: Props) {
   const [planId, setPlanId] = useState(() => pendingSale?.body?.planId ?? '');
   const [startDate, setStartDate] = useState(() => pendingSale?.body?.startDate ?? '');
   const [salePrice, setSalePrice] = useState(() => pendingSale?.body?.price ?? '');
+  const [overrideReason, setOverrideReason] = useState(() => pendingSale?.body?.overrideReason ?? '');
   const [saleNeedsRefresh, setSaleNeedsRefresh] = useState(false);
   const [actionNeedsRefresh, setActionNeedsRefresh] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -106,6 +109,7 @@ export default function SubscriptionsPanel(props: Props) {
     choosePlan: isArabic ? 'اختر خطة متاحة' : 'Choose an available plan',
     startDate: isArabic ? 'تاريخ البداية (اختياري)' : 'Start date (optional)',
     salePrice: isArabic ? 'سعر البيع بعد الخصم (اختياري)' : 'Discounted sale price (optional)',
+    overrideReason: isArabic ? 'سبب تجاوز شرط التسجيل (عند الحاجة)' : 'Reason to pass a registration rule (if needed)',
     automaticDate: isArabic ? 'اتركه فارغًا ليحدد النظام بداية التجديد تلقائيًا بعد آخر اشتراك.' : 'Leave blank to schedule renewal after the latest subscription.',
     sellButton: isArabic ? 'تأكيد البيع' : 'Confirm sale',
     loadingPlans: isArabic ? 'جارٍ تحميل الخطط…' : 'Loading plans…',
@@ -161,7 +165,10 @@ export default function SubscriptionsPanel(props: Props) {
 
   function currentSaleBody(): SaleBody | null {
     if (!branchId || !planId) return null;
-    return { memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}) };
+    return {
+      memberId, planId, branchId, ...(startDate ? { startDate } : {}), ...(canDiscount && salePrice.trim() ? { price: salePrice.trim() } : {}),
+      ...(props.canOverrideRules && overrideReason.trim() ? { overrideReason: overrideReason.trim() } : {}),
+    };
   }
   const pendingDiffers = pendingSale !== null && !isSameRequest(pendingSale, currentSaleBody());
 
@@ -194,6 +201,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
     } catch (saleError) {
       if (!saleCommitted) {
         // Only a clear refusal proves nothing was sold; otherwise the key stays for the retry.
@@ -214,6 +222,7 @@ export default function SubscriptionsPanel(props: Props) {
       setSaleNeedsRefresh(false);
       setStartDate('');
       setSalePrice('');
+      setOverrideReason('');
       setNotice(words.saleDone);
     } catch {
       setError(words.refreshFailed);
@@ -346,6 +355,7 @@ export default function SubscriptionsPanel(props: Props) {
                 <input className="form-control" disabled={busy || saleNeedsRefresh} onChange={(event) => setStartDate(event.target.value)} type="date" value={startDate} />
               </label>
               {canDiscount && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.salePrice}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} inputMode="decimal" maxLength={15} onChange={(event) => setSalePrice(event.target.value)} pattern="[0-9]+([.][0-9]{1,2})?" placeholder={plans.find((plan) => plan.id === planId)?.priceAtBranch?.price ?? ''} value={salePrice} /></label>}
+              {props.canOverrideRules && <label className="block space-y-1.5"><span className="text-sm font-semibold">{words.overrideReason}</span><input className="form-control" disabled={busy || saleNeedsRefresh || actionNeedsRefresh} maxLength={500} onChange={(event) => setOverrideReason(event.target.value)} value={overrideReason} /></label>}
               <p className="text-xs leading-6 text-slate-500">{words.automaticDate}</p>
               {pendingSale && (
                 <div className="space-y-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="status">

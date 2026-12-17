@@ -21,6 +21,11 @@ export interface SubscriptionSettingsResponse {
   // MEM-ADD-003.
   freezeBackdateMaxDays: number;
   expiringWindowDays: number;
+  // MEM-ADD-004.
+  requirePhoto: boolean;
+  requireGender: boolean;
+  requireBirthDate: boolean;
+  requireEmergencyContact: boolean;
   updatedAt: string;
 }
 
@@ -56,6 +61,7 @@ export interface EnrollmentOptionsResponse {
     eligibleGender: Gender | null;
     minAge: number | null;
     maxAge: number | null;
+    guardianRequired: boolean;
   }[];
   sellers: { id: string; name: string }[];
   // Trainers at the branch, fewest active members first. The suggestion is the first one below capacity.

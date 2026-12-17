@@ -12,7 +12,7 @@ import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
-import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
+import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 
 export const MEMBER_LIST_SELECT = {
   id: true,
@@ -84,7 +84,9 @@ export class MembersService {
           hasIdentity: Boolean(dto.identityType && dto.identityNumber?.trim()),
           hasGuardian: Boolean(dto.guardianName?.trim() && dto.guardianPhone?.trim()),
           hasGymMembership: false,
-        }, null, todayIn(branch.timezone));
+          hasPhoto: Boolean(dto.photo),
+          hasEmergencyContact: Boolean(dto.emergencyContactName?.trim() && dto.emergencyContactPhone?.trim()),
+        }, null, todayIn(branch.timezone), { registration: true });
         overridden = enforceEligibility(issues, hasPermission(staff, 'member.identity.override', dto.homeBranchId), overrideReason).map((i) => i.code);
       }
       const member = await tx.member.create({
@@ -104,6 +106,7 @@ export class MembersService {
         },
         select: MEMBER_LIST_SELECT,
       });
+      if (dto.photo) await tx.memberPhoto.create({ data: { memberId: member.id, image: dto.photo, updatedById: staff.userId } });
       await this.audit.record({
         action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId,
         ...(overridden.length ? { data: { overridden, overrideReason: overrideReason ?? null } } : {}),
@@ -120,6 +123,46 @@ export class MembersService {
       if (uniqueViolation(error)) throw new ConflictException(duplicateMessage(error));
       throw error;
     }
+  }
+
+  // ---------- MEM-ADD-004: photo ----------
+
+  private async memberInScope(staff: StaffContext, id: string, db: Prisma.TransactionClient | PrismaService = this.prisma) {
+    const member = await db.member.findUnique({ where: { id }, select: { id: true, homeBranchId: true } });
+    if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException('Member not found');
+    return member;
+  }
+
+  async getPhoto(staff: StaffContext, id: string): Promise<MemberPhotoResponse> {
+    await this.memberInScope(staff, id);
+    const photo = await this.prisma.memberPhoto.findUnique({ where: { memberId: id } });
+    if (!photo) throw new NotFoundException('The member has no photo');
+    return { image: photo.image, updatedAt: photo.updatedAt.toISOString() };
+  }
+
+  async setPhoto(staff: StaffContext, id: string, image: string): Promise<MemberPhotoResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const member = await this.memberInScope(staff, id, tx);
+      const saved = await tx.memberPhoto.upsert({
+        where: { memberId: id },
+        create: { memberId: id, image, updatedById: staff.userId },
+        update: { image, updatedById: staff.userId },
+      });
+      // The audit row says the photo changed; the picture itself is not copied there.
+      await this.audit.record({ action: 'MEMBER_PHOTO_UPDATED', entity: 'member', entityId: id, branchId: member.homeBranchId }, tx);
+      return { image: saved.image, updatedAt: saved.updatedAt.toISOString() };
+    });
+  }
+
+  async removePhoto(staff: StaffContext, id: string): Promise<{ removed: boolean }> {
+    return this.prisma.$transaction(async (tx) => {
+      const member = await this.memberInScope(staff, id, tx);
+      const removed = await tx.memberPhoto.deleteMany({ where: { memberId: id } });
+      if (removed.count > 0) {
+        await this.audit.record({ action: 'MEMBER_PHOTO_REMOVED', entity: 'member', entityId: id, branchId: member.homeBranchId }, tx);
+      }
+      return { removed: removed.count > 0 };
+    });
   }
 
   async search(staff: StaffContext, dto: SearchMembersDto): Promise<MemberPageResponse> {
@@ -156,6 +199,7 @@ export class MembersService {
       include: {
         homeBranch: { select: { code: true, name: true, timezone: true, currency: true } },
         subscriptions: { include: { plan: { select: { name: true } } }, orderBy: { startDate: 'desc' } },
+        photo: { select: { updatedAt: true } },
       },
     });
     if (!member || !canAccessBranch(staff, member.homeBranchId)) throw new NotFoundException();
@@ -180,6 +224,7 @@ export class MembersService {
       guardianPhone: canReadContacts ? member.guardianPhone : null,
       guardianRelation: canReadContacts ? member.guardianRelation : null,
       contactsHidden: !canReadContacts,
+      hasPhoto: member.photo !== null,
       status: member.status,
       notes: member.notes,
       homeBranchId: member.homeBranchId,

@@ -52,6 +52,8 @@ export interface MemberDetailResponse {
   identityOnFile: boolean;
   // Guardian and emergency contact are null for staff without member.contact.read.
   contactsHidden: boolean;
+  // MEM-ADD-004: a photo is stored; GET /members/:id/photo returns it.
+  hasPhoto: boolean;
   guardianName: string | null;
   guardianPhone: string | null;
   guardianRelation: string | null;
@@ -75,4 +77,10 @@ export interface MemberStatementLine {
   credit: string;
   balance: string;
   currency: string;
+}
+
+// MEM-ADD-004.
+export interface MemberPhotoResponse {
+  image: string;
+  updatedAt: string;
 }

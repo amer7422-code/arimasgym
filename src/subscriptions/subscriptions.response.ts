@@ -18,6 +18,8 @@ export interface PlanResponse {
   maxFreezeDays: number;
   // MEM-ADD-001: largest discount in percent, e.g. "20.00"; null = no cap.
   maxDiscountPercent: string | null;
+  // MEM-ADD-004.
+  guardianRequired: boolean;
   isActive: boolean;
   // F-53: list prices at branches that override the plan price (organization-wide plans only).
   branchPrices: { branchId: string; price: string; currency: string }[];

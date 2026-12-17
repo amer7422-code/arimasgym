@@ -22,6 +22,7 @@ import { MONEY_PATTERN } from '../common/money';
 import { IDENTITY_TYPES } from '../members/members.dto';
 import { CreateFollowUpDto, HealthProfileDto, TIMES_OF_DAY, type TimeOfDay } from '../member-care/member-care.dto';
 import { PERCENT_PATTERN } from '../subscriptions/subscriptions.dto';
+import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from './eligibility';
 
 // MEM-ADD-001: the two-step add-member flow. Step 1 is the member, step 2 the optional subscription and payment.
 
@@ -41,6 +42,8 @@ export class EnrollmentMemberDto {
   @IsOptional() @IsString() @Length(2, 120) guardianName?: string;
   @IsOptional() @IsString() @MaxLength(30) guardianPhone?: string;
   @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
+  // MEM-ADD-004: PNG, JPEG or WebP data URL; the screen shrinks the picture first.
+  @IsOptional() @IsString() @MaxLength(PHOTO_MAX_LENGTH) @Matches(PHOTO_PATTERN, { message: 'photo must be a PNG, JPEG or WebP image' }) photo?: string;
 }
 
 export class EnrollmentPaymentDto {
@@ -130,4 +133,9 @@ export class UpdateSubscriptionSettingsDto {
   // MEM-ADD-003: how far back a freeze may start, and the default window of the expiring list.
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(60) freezeBackdateMaxDays?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) expiringWindowDays?: number;
+  // MEM-ADD-004: details required when a member is added.
+  @IsOptional() @IsBoolean() requirePhoto?: boolean;
+  @IsOptional() @IsBoolean() requireGender?: boolean;
+  @IsOptional() @IsBoolean() requireBirthDate?: boolean;
+  @IsOptional() @IsBoolean() requireEmergencyContact?: boolean;
 }

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { LeadsService } from './leads.service';
@@ -9,12 +9,13 @@ import {
   FollowUpDto,
   ListLeadsDto,
   SearchMembersDto,
+  SetMemberPhotoDto,
   TransferMemberDto,
   UpdateLeadDto,
   UpdateMemberDto,
 } from './members.dto';
 import { MembersService } from './members.service';
-import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberStatementLine } from './members.response';
+import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 import type { LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Controller('members')
@@ -55,6 +56,25 @@ export class MembersController {
   @RequirePermission('member.finance.read', { scope: 'branch' })
   statement(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MemberStatementLine[]> {
     return this.members.statement(staff, id);
+  }
+
+  // MEM-ADD-004: staff who may see the member may see the photo, to recognise them at the desk.
+  @Get(':id/photo')
+  @RequirePermission('member.read', { scope: 'branch' })
+  photo(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<MemberPhotoResponse> {
+    return this.members.getPhoto(staff, id);
+  }
+
+  @Put(':id/photo')
+  @RequirePermission('member.write', { scope: 'branch' })
+  setPhoto(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: SetMemberPhotoDto): Promise<MemberPhotoResponse> {
+    return this.members.setPhoto(staff, id, dto.image);
+  }
+
+  @Delete(':id/photo')
+  @RequirePermission('member.write', { scope: 'branch' })
+  removePhoto(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<{ removed: boolean }> {
+    return this.members.removePhoto(staff, id);
   }
 }
 

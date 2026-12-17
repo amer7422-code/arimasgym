@@ -20,6 +20,11 @@ type Settings = {
   trainerCapacity: number;
   freezeBackdateMaxDays: number;
   expiringWindowDays: number;
+  // MEM-ADD-004: fields required when a member is added.
+  requirePhoto: boolean;
+  requireGender: boolean;
+  requireBirthDate: boolean;
+  requireEmergencyContact: boolean;
   updatedAt: string;
 };
 
@@ -72,6 +77,15 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     videoUrl: isArabic ? 'رابط فيديو الشرح للموظفين (https)' : 'Staff walkthrough video link (https)',
     savedOk: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
     loading: isArabic ? 'جارٍ التحميل…' : 'Loading…',
+    fields: isArabic ? 'بيانات العضو عند الإضافة' : 'Member details when adding',
+    fieldsHint: isArabic ? 'الاسم والهاتف إلزاميان دائماً. يمكن لمن لديه صلاحية التجاوز إكمال التسجيل بسبب مكتوب.' : 'Name and phone are always required. Staff allowed to override can still save with a written reason.',
+    required: isArabic ? 'إلزامي' : 'Required',
+    optional: isArabic ? 'اختياري' : 'Optional',
+    fieldPhoto: isArabic ? 'صورة العميل' : 'Member photo',
+    fieldGender: isArabic ? 'الجنس' : 'Gender',
+    fieldBirthDate: isArabic ? 'تاريخ الميلاد' : 'Birth date',
+    fieldEmergency: isArabic ? 'جهة اتصال الطوارئ (الاسم والهاتف)' : 'Emergency contact (name and phone)',
+    fieldIdentity: isArabic ? 'إثبات الهوية' : 'Identity document',
   };
 
   useEffect(() => {
@@ -115,6 +129,8 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
         healthProfileMode: settings.healthProfileMode, defaultFollowUpDays: settings.defaultFollowUpDays,
         helpVideoUrl: settings.helpVideoUrl ?? '', trainerCapacity: settings.trainerCapacity,
         freezeBackdateMaxDays: settings.freezeBackdateMaxDays, expiringWindowDays: settings.expiringWindowDays,
+        requirePhoto: settings.requirePhoto, requireGender: settings.requireGender,
+        requireBirthDate: settings.requireBirthDate, requireEmergencyContact: settings.requireEmergencyContact,
       };
       const next = await apiRequest<Settings>('/subscription-settings', { method: 'PUT', body });
       setSettings(next);
@@ -162,7 +178,6 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
               <div className="space-y-3">
                 {([
                   ['subscriptionOptional', t.subscriptionOptional],
-                  ['requireIdentity', t.requireIdentity],
                   ['requireGuardianForMinors', t.requireGuardian],
                   ['ptRequiresGymMembership', t.ptGym],
                 ] as const).map(([key, label]) => (
@@ -172,6 +187,27 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                   </label>
                 ))}
               </div>
+
+              <fieldset className="space-y-2">
+                <legend className="text-sm font-bold">{t.fields}</legend>
+                <p className="text-xs text-slate-500">{t.fieldsHint}</p>
+                {([
+                  ['requirePhoto', t.fieldPhoto],
+                  ['requireIdentity', t.fieldIdentity],
+                  ['requireGender', t.fieldGender],
+                  ['requireBirthDate', t.fieldBirthDate],
+                  ['requireEmergencyContact', t.fieldEmergency],
+                ] as const).map(([key, label]) => (
+                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 px-4 py-3" key={key}>
+                    <span className="text-sm font-bold text-slate-800">{label}</span>
+                    <div className="flex rounded-xl border border-slate-200 p-0.5 text-xs font-bold" role="radiogroup" aria-label={label}>
+                      {([[true, t.required], [false, t.optional]] as const).map(([value, name]) => (
+                        <button aria-checked={settings[key] === value} className={`rounded-lg px-3 py-1.5 ${settings[key] === value ? 'bg-slate-900 text-white' : 'text-slate-600'}`} key={name} onClick={() => patch({ [key]: value } as Partial<Settings>)} role="radio" type="button">{name}</button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block space-y-1.5">

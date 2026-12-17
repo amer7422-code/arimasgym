@@ -24528,6 +24528,360 @@
         ],
         "x-branch-scope": "The permission in the member's home branch."
       }
+    },
+    "/members/{id}/photo": {
+      "get": {
+        "operationId": "get_members_id_photo",
+        "summary": "Get the member photo (404 when none is stored)",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPhotoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_members_id_photo",
+        "summary": "Set or replace the member photo; audited without the picture",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPhotoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMemberPhotoDto"
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "operationId": "delete_members_id_photo",
+        "summary": "Remove the member photo",
+        "tags": [
+          "Members"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "member.write"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member photo",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberPhotoRemovedResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -25016,6 +25370,9 @@
               }
             ],
             "description": "Largest discount in percent; null = no cap"
+          },
+          "guardianRequired": {
+            "type": "boolean"
           }
         }
       },
@@ -25063,6 +25420,9 @@
               }
             ],
             "description": "Largest discount in percent; null = no cap"
+          },
+          "guardianRequired": {
+            "type": "boolean"
           }
         }
       },
@@ -25239,6 +25599,12 @@
             "minLength": 3,
             "maxLength": 500,
             "description": "Reason for passing an overridable registration rule; needs member.identity.override"
+          },
+          "photo": {
+            "type": "string",
+            "maxLength": 120000,
+            "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+            "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
           }
         }
       },
@@ -26205,7 +26571,8 @@
           "contactsHidden",
           "guardianName",
           "guardianPhone",
-          "guardianRelation"
+          "guardianRelation",
+          "hasPhoto"
         ],
         "properties": {
           "id": {
@@ -26344,6 +26711,9 @@
           "contactsHidden": {
             "type": "boolean",
             "description": "Guardian and emergency contact are null because the caller lacks member.contact.read"
+          },
+          "hasPhoto": {
+            "type": "boolean"
           }
         }
       },
@@ -27530,7 +27900,8 @@
           "isActive",
           "branchPrices",
           "priceAtBranch",
-          "maxDiscountPercent"
+          "maxDiscountPercent",
+          "guardianRequired"
         ],
         "properties": {
           "id": {
@@ -27690,6 +28061,9 @@
               "string",
               "null"
             ]
+          },
+          "guardianRequired": {
+            "type": "boolean"
           }
         }
       },
@@ -34811,7 +35185,11 @@
           "trainerCapacity",
           "freezeBackdateMaxDays",
           "expiringWindowDays",
-          "updatedAt"
+          "updatedAt",
+          "requirePhoto",
+          "requireGender",
+          "requireBirthDate",
+          "requireEmergencyContact"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -34888,6 +35266,18 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 90
+          },
+          "requirePhoto": {
+            "type": "boolean"
+          },
+          "requireGender": {
+            "type": "boolean"
+          },
+          "requireBirthDate": {
+            "type": "boolean"
+          },
+          "requireEmergencyContact": {
+            "type": "boolean"
           }
         }
       },
@@ -34989,6 +35379,18 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 90
+          },
+          "requirePhoto": {
+            "type": "boolean"
+          },
+          "requireGender": {
+            "type": "boolean"
+          },
+          "requireBirthDate": {
+            "type": "boolean"
+          },
+          "requireEmergencyContact": {
+            "type": "boolean"
           }
         }
       },
@@ -35059,6 +35461,12 @@
           "guardianRelation": {
             "type": "string",
             "maxLength": 40
+          },
+          "photo": {
+            "type": "string",
+            "maxLength": 120000,
+            "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+            "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
           }
         }
       },
@@ -35639,7 +36047,8 @@
                 "maxDiscountPercent",
                 "eligibleGender",
                 "minAge",
-                "maxAge"
+                "maxAge",
+                "guardianRequired"
               ],
               "properties": {
                 "id": {
@@ -35700,6 +36109,9 @@
                     "integer",
                     "null"
                   ]
+                },
+                "guardianRequired": {
+                  "type": "boolean"
                 }
               }
             }
@@ -37510,6 +37922,50 @@
             "format": "uuid"
           },
           "renewed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MemberPhotoResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "image",
+          "updatedAt"
+        ],
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "SetMemberPhotoDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 120000,
+            "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+            "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
+          }
+        }
+      },
+      "MemberPhotoRemovedResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "removed"
+        ],
+        "properties": {
+          "removed": {
             "type": "boolean"
           }
         }

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { clearPending, isDefiniteRefusal, loadPending, pendingKeyFor, staffScope, type PendingRequest } from '../../shared/pendingRequest';
 import {
-  AlertCircle, BadgePercent, Box, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
+  AlertCircle, BadgePercent, Box, Camera, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, CreditCard, FileText,
   Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
 } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -9,10 +9,11 @@ import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
   amountFromPercent, withFirstAmount, emptyFollowUp, emptyHealth, healthAnswered, normalizeForm, hadPrivateDetails, withoutPrivateDetails, emptyMember, emptySubscription, endDateOf, enrollmentBody, finalPrice, paidTotal, percentFromAmount,
-  stepOneProblems, toCents, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
+  stepOneProblems, toCents, draftData, guardianNeeded, missingRequiredFields, type EnrollmentForm, type IdentityType, type PaymentMethod, type StepOneProblem,
 } from './enrollmentForm';
 import { extrasText, FollowUpSection, HealthSection, PreferencesPanel } from './EnrollmentExtras';
 import { MemberCodeCard } from './MemberCarePanels';
+import MemberPhotoPicker from './MemberPhotoPicker';
 
 // MEM-ADD-001: add a member in two steps (details, then subscription and payment), with a live summary.
 // Prices, discounts, rules and permissions are checked again on the server; this screen only previews them.
@@ -24,6 +25,7 @@ type Options = {
   settings: {
     subscriptionOptional: boolean; requireIdentity: boolean; requireGuardianForMinors: boolean; ptRequiresGymMembership: boolean; ptMinAge: number; sources: string[];
     healthProfileMode: 'OFF' | 'OPTIONAL' | 'REQUIRED'; defaultFollowUpDays: number | null; helpVideoUrl: string | null; trainerCapacity: number;
+    requirePhoto: boolean; requireGender: boolean; requireBirthDate: boolean; requireEmergencyContact: boolean;
   };
   capabilities: {
     canSell: boolean; canDiscount: boolean; unlimitedDiscount: boolean; canOverride: boolean; canCollect: boolean; canManageSettings: boolean;
@@ -31,7 +33,7 @@ type Options = {
   };
   cashSessionOpen: boolean;
   packageTypes: { id: string | null; name: string; planCount: number; isPersonalTraining: boolean }[];
-  plans: { id: string; name: string; typeId: string | null; durationDays: number; sessions: number | null; price: string; currency: string; maxDiscountPercent: string | null }[];
+  plans: { id: string; name: string; typeId: string | null; durationDays: number; sessions: number | null; price: string; currency: string; maxDiscountPercent: string | null; guardianRequired: boolean }[];
   sellers: { id: string; name: string }[];
   trainers: { id: string; name: string; activeMembers: number; capacity: number }[];
   suggestedTrainerId: string | null;
@@ -177,8 +179,11 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const identityMissing = settings.requireIdentity && !(member.identityType && member.identityNumber.trim());
   const ruleIssues: Issue[] = [
     ...(identityMissing && !subscribing ? [{ code: 'IDENTITY_REQUIRED', overridable: true, message: t.identityRequired }] : []),
+    ...missingRequiredFields(member, settings).map((code) => ({ code, overridable: true, message: t.issue[code] ?? code })),
     ...issues,
   ];
+  const guardian = guardianNeeded(member, settings, subscribing ? plan : null, options.today);
+  const guardianOpen = guardian.shown || Boolean(openPanels.guardian);
   const healthMissing = settings.healthProfileMode === 'REQUIRED' && !healthAnswered(form.health).questionsAnswered;
   if (healthMissing) ruleIssues.push({ code: 'HEALTH_PROFILE_REQUIRED', overridable: false, message: x.healthRequired });
   const needsOverride = ruleIssues.some((i) => i.overridable);
@@ -219,9 +224,10 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
     if (!form) return;
     const title = form.member.fullName.trim() || form.member.phone.trim() || t.untitled;
     try {
-      if (draftId) await apiRequest(`/enrollments/drafts/${draftId}`, { method: 'PUT', body: { title, data: form } });
-      else setDraftId((await apiRequest<{ id: string }>('/enrollments/drafts', { method: 'POST', body: { branchId, title, data: form } })).id);
-      setMessage({ kind: 'ok', text: t.draftSaved });
+      const data = draftData(form);
+      if (draftId) await apiRequest(`/enrollments/drafts/${draftId}`, { method: 'PUT', body: { title, data } });
+      else setDraftId((await apiRequest<{ id: string }>('/enrollments/drafts', { method: 'POST', body: { branchId, title, data } })).id);
+      setMessage({ kind: 'ok', text: form.member.photo ? `${t.draftSaved} ${t.draftNoPhoto}` : t.draftSaved });
       void loadDrafts();
     } catch (error) {
       setMessage({ kind: 'error', text: errorText(error, t.draftFailed) });
@@ -351,6 +357,26 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
   const label = 'text-sm font-semibold text-slate-700';
   const card = 'rounded-3xl border border-slate-200 bg-white shadow-sm';
   const cardHead = 'flex items-center justify-between gap-3 rounded-t-3xl border-b border-slate-100 bg-slate-50 px-5 py-3';
+  const mark = guardian.required ? ' *' : '';
+  // MEM-ADD-004: folded unless the package or the minors rule asks for a guardian.
+  const guardianCard = (
+    <div className="rounded-2xl border border-slate-200">
+      <button aria-expanded={guardianOpen} className="flex w-full items-center justify-between gap-3 p-4 text-start" disabled={guardian.required} onClick={() => toggle('guardian')} type="button">
+        <span>
+          <span className="block font-bold text-slate-800"><Users className="me-2 inline h-4 w-4 text-teal-700" />{t.guardianCard}{mark}</span>
+          <span className="block text-xs text-slate-500">{guardian.reason === 'plan' ? t.guardianByPlan : guardian.reason === 'minor' ? t.guardianByAge : t.guardianCardHint}</span>
+        </span>
+        {!guardian.required && <ChevronDown className={`h-4 w-4 shrink-0 transition ${guardianOpen ? 'rotate-180' : ''}`} />}
+      </button>
+      {guardianOpen && (
+        <div className="grid gap-3 border-t border-slate-100 p-4 sm:grid-cols-3">
+          <label className={field}><span className={label}>{t.guardianName}{mark}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
+          <label className={field}><span className={label}>{t.guardianPhone}{mark}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
+          <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <div className="space-y-5" dir={isArabic ? 'rtl' : 'ltr'}>
@@ -421,17 +447,24 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
         <div className="min-w-0 space-y-5">
           {form.step === 1 ? (
+            <>
+            <section className={card} aria-labelledby="member-photo">
+              <div className={cardHead}><h2 className="font-extrabold" id="member-photo"><Camera className="me-2 inline h-5 w-5 text-teal-700" />{t.photo}</h2></div>
+              <div className="p-5">
+                <MemberPhotoPicker hint={t.photoDraftHint} isArabic={isArabic} onChange={(photo) => setMember({ photo })} required={settings.requirePhoto} value={member.photo} />
+              </div>
+            </section>
             <section className={card} aria-labelledby="member-details">
               <div className={cardHead}><h2 className="font-extrabold" id="member-details"><Users className="me-2 inline h-5 w-5 text-teal-700" />{t.memberDetails}</h2></div>
               <div className="grid gap-4 p-5 sm:grid-cols-2">
                 <label className={field}><span className={label}>{t.fullName} *</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ fullName: e.target.value })} value={member.fullName} /></label>
                 <label className={field}><span className={label}>{t.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ phone: e.target.value })} placeholder="+2499…" value={member.phone} /></label>
-                <label className={field}><span className={label}>{t.gender}</span>
+                <label className={field}><span className={label}>{t.gender}{settings.requireGender ? ' *' : ''}</span>
                   <select className="form-control" onChange={(e) => setMember({ gender: e.target.value as EnrollmentForm['member']['gender'] })} value={member.gender}>
                     <option value="">—</option><option value="MALE">{t.male}</option><option value="FEMALE">{t.female}</option>
                   </select>
                 </label>
-                <label className={field}><span className={label}>{t.birthDate}</span><input className="form-control" max={options.today} onChange={(e) => setMember({ birthDate: e.target.value })} type="date" value={member.birthDate} /></label>
+                <label className={field}><span className={label}>{t.birthDate}{settings.requireBirthDate ? ' *' : ''}</span><input className="form-control" max={options.today} onChange={(e) => setMember({ birthDate: e.target.value })} type="date" value={member.birthDate} /></label>
                 <label className={field}><span className={label}>{t.identityType}{settings.requireIdentity ? ' *' : ''}</span>
                   <select className="form-control" onChange={(e) => setMember({ identityType: e.target.value as '' | IdentityType })} value={member.identityType}>
                     <option value="">—</option>
@@ -439,22 +472,16 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                   </select>
                 </label>
                 <label className={field}><span className={label}>{t.identityNumber}{settings.requireIdentity ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={40} onChange={(e) => setMember({ identityNumber: e.target.value })} value={member.identityNumber} /></label>
-                <fieldset className="space-y-3 rounded-2xl border border-slate-200 p-4 sm:col-span-2">
-                  <legend className="px-1 text-sm font-bold text-slate-700">{t.guardian}{settings.requireGuardianForMinors ? ` (${t.guardianHint})` : ''}</legend>
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <label className={field}><span className={label}>{t.guardianName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ guardianName: e.target.value })} value={member.guardianName} /></label>
-                    <label className={field}><span className={label}>{t.guardianPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ guardianPhone: e.target.value })} value={member.guardianPhone} /></label>
-                    <label className={field}><span className={label}>{t.guardianRelation}</span><input className="form-control" maxLength={40} onChange={(e) => setMember({ guardianRelation: e.target.value })} value={member.guardianRelation} /></label>
-                  </div>
-                </fieldset>
-                <label className={field}><span className={label}>{t.emergencyName}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
-                <label className={field}><span className={label}>{t.emergencyPhone}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
+                <div className="sm:col-span-2">{guardianCard}</div>
+                <label className={field}><span className={label}>{t.emergencyName}{settings.requireEmergencyContact ? ' *' : ''}</span><input className="form-control" maxLength={120} onChange={(e) => setMember({ emergencyContactName: e.target.value })} value={member.emergencyContactName} /></label>
+                <label className={field}><span className={label}>{t.emergencyPhone}{settings.requireEmergencyContact ? ' *' : ''}</span><input className="form-control" dir="ltr" maxLength={30} onChange={(e) => setMember({ emergencyContactPhone: e.target.value })} value={member.emergencyContactPhone} /></label>
                 <label className={`${field} sm:col-span-2`}><span className={label}>{t.notes}</span><textarea className="form-control min-h-20" maxLength={2000} onChange={(e) => setMember({ notes: e.target.value })} value={member.notes} /></label>
                 {showProblems && problems.length > 0 && (
                   <ul className="space-y-1 rounded-2xl bg-rose-50 p-3 text-sm text-rose-700 sm:col-span-2" role="alert">{problems.map((p) => <li key={p}>• {problemText[p]}</li>)}</ul>
                 )}
               </div>
             </section>
+            </>
           ) : (
             <>
               <section className={card} aria-labelledby="choose-plan">
@@ -520,6 +547,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                         <button className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50" disabled={sub.trainerId === options.suggestedTrainerId} onClick={() => setSub({ trainerId: options.suggestedTrainerId ?? '' })} type="button"><UserCheck className="h-4 w-4" />{t.useSuggested}</button>
                       </div>
                     )}
+                    {guardian.reason === 'plan' && guardianCard}
                     {chosenTrainer && chosenTrainer.activeMembers >= chosenTrainer.capacity && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">{t.trainerFullNote}</p>}
                     <PreferencesPanel onChange={setSub} onToggle={() => toggle('preferences')} open={Boolean(openPanels.preferences) || Boolean(sub.preferredTime || sub.trainerNote)} sub={sub} t={x} />
                   </div>
@@ -702,6 +730,13 @@ function text(ar: boolean) {
     residence: pick('إقامة', 'Residence permit'),
     otherId: pick('أخرى', 'Other'),
     guardian: pick('ولي الأمر', 'Guardian'),
+    guardianCard: pick('بيانات ولي الأمر / الوصي', 'Guardian details'),
+    guardianCardHint: pick('أضف بيانات تواصل ولي الأمر. يمكنه استقبال إشعارات الحضور عبر واتساب.', "Add the guardian's contact details. They can get attendance notices on WhatsApp."),
+    guardianByPlan: pick('الباقة المختارة تتطلب بيانات ولي الأمر.', 'The chosen package needs a guardian.'),
+    guardianByAge: pick('العضو دون 18 سنة: بيانات ولي الأمر مطلوبة.', 'The member is under 18: a guardian is required.'),
+    photo: pick('صورة العميل', 'Member photo'),
+    photoDraftHint: pick('الصورة لا تُحفظ في المسودة؛ اخترها مرة أخرى عند فتحها.', 'The photo is not kept in drafts; choose it again when you open one.'),
+    draftNoPhoto: pick('الصورة لم تُحفظ في المسودة.', 'The photo was not kept in the draft.'),
     guardianHint: pick('مطلوب لمن هم دون 18 سنة', 'required under 18'),
     guardianName: pick('اسم ولي الأمر', 'Guardian name'),
     guardianPhone: pick('هاتف ولي الأمر', 'Guardian phone'),
@@ -777,6 +812,11 @@ function text(ar: boolean) {
     noOverrideRight: pick('لا تملك صلاحية تجاوز هذه الشروط.', 'You cannot override these rules.'),
     issue: {
       IDENTITY_REQUIRED: pick('وثيقة الهوية مطلوبة', 'An identity document is required'),
+      PHOTO_REQUIRED: pick('صورة العميل مطلوبة', 'The member photo is required'),
+      GENDER_REQUIRED: pick('الجنس مطلوب', 'The gender is required'),
+      BIRTH_DATE_REQUIRED: pick('تاريخ الميلاد مطلوب', 'The birth date is required'),
+      EMERGENCY_CONTACT_REQUIRED: pick('اسم ورقم جهة الطوارئ مطلوبان', 'An emergency contact name and phone are required'),
+      PLAN_GUARDIAN_REQUIRED: pick('الباقة تتطلب اسم ولي الأمر وهاتفه', "The package needs the guardian's name and phone"),
       GUARDIAN_REQUIRED: pick('العضو دون 18 سنة ويحتاج ولي أمر', 'A member under 18 needs a guardian'),
       GUARDIAN_BIRTH_DATE_REQUIRED: pick('أدخل تاريخ الميلاد أو بيانات ولي الأمر', "Enter the birth date or the guardian's details"),
       PLAN_GENDER_REQUIRED: pick('الباقة لجنس محدد؛ اختر الجنس', 'The plan is for one gender; choose the gender'),

@@ -277,4 +277,80 @@ describe('add member and subscription (e2e)', () => {
     expect(asOwner.body).toMatchObject({ identityNumber: 'A1234567', identityOnFile: true });
     await as(tok.rec).patch(`/members/${id}`, { identityNumber: 'B7654321' }).expect(400);
   });
+  // MEM-ADD-004: member photo, required details from the settings, packages that need a guardian.
+  const PHOTO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAAABJRU5ErkJggg==';
+
+  it('asks for the details the settings require when a member is added, with an override and a reason', async () => {
+    const set = await as(tok.owner).put('/subscription-settings', {
+      requireIdentity: false, requireGuardianForMinors: false, ptRequiresGymMembership: false, requirePhoto: true, requireEmergencyContact: true,
+    }).expect(200);
+    expect(set.body).toMatchObject({ requirePhoto: true, requireGender: false, requireBirthDate: false, requireEmergencyContact: true });
+    const options = await as(tok.rec).get(`/enrollments/options?branchId=${ids.b1}`).expect(200);
+    expect(options.body.settings).toMatchObject({ requirePhoto: true, requireEmergencyContact: true });
+
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member(), overrideReason: 'بدون صورة' }, idem()).expect(403);
+    await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(400);
+    const overridden = await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: member(), overrideReason: 'الكاميرا معطلة' }, idem()).expect(201);
+    expect(overridden.body.overridden).toEqual(['PHOTO_REQUIRED', 'EMERGENCY_CONTACT_REQUIRED']);
+
+    const complete = member({ photo: PHOTO, emergencyContactName: 'الأخ', emergencyContactPhone: '+249950077777' });
+    const saved = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: complete }, idem()).expect(201);
+    expect(saved.body.overridden).toEqual([]);
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ photo: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' }) }, idem()).expect(400);
+
+    // Quick registration follows the same settings.
+    const quick = { fullName: 'تسجيل بالصورة', phone: nextPhone(), homeBranchId: ids.b1, emergencyContactName: 'الأم', emergencyContactPhone: '+249950066666' };
+    await as(tok.rec).post('/members', quick).expect(403);
+    const quickSaved = await as(tok.rec).post('/members', { ...quick, photo: PHOTO }).expect(201);
+    expect((await as(tok.rec).get(`/members/${quickSaved.body.id}`).expect(200)).body.hasPhoto).toBe(true);
+
+    await as(tok.owner).put('/subscription-settings', { requirePhoto: false, requireEmergencyContact: false }).expect(200);
+  });
+
+  it('shows the member photo to staff who can open the member and lets reception change it', async () => {
+    const saved = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member({ photo: PHOTO }) }, idem()).expect(201);
+    const id = saved.body.member.id;
+    expect((await as(tok.rec).get(`/members/${id}`).expect(200)).body.hasPhoto).toBe(true);
+    expect((await as(tok.trainerUser).get(`/members/${id}/photo`).expect(200)).body).toMatchObject({ image: PHOTO });
+
+    await as(tok.trainerUser).put(`/members/${id}/photo`, { image: PHOTO }).expect(403);
+    await as(tok.rec).put(`/members/${id}/photo`, { image: 'not-a-picture' }).expect(400);
+    await as(tok.rec).put(`/members/${id}/photo`, { image: `data:image/png;base64,${'A'.repeat(120_000)}` }).expect(400);
+    const replaced = await as(tok.rec).put(`/members/${id}/photo`, { image: PHOTO.replace('image/png', 'image/webp') }).expect(200);
+    expect(replaced.body.image.startsWith('data:image/webp;')).toBe(true);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_PHOTO_UPDATED', entityId: id } });
+    expect(JSON.stringify(audit.data ?? {})).not.toContain('base64');
+
+    expect((await as(tok.rec).del(`/members/${id}/photo`).expect(200)).body).toEqual({ removed: true });
+    await as(tok.rec).get(`/members/${id}/photo`).expect(404);
+    expect((await as(tok.rec).get(`/members/${id}`).expect(200)).body.hasPhoto).toBe(false);
+    expect((await as(tok.rec).del(`/members/${id}/photo`).expect(200)).body).toEqual({ removed: false });
+
+    // Staff of another branch do not see the member, nor the photo.
+    const other = await staffWithToken(app, prisma, '+249950000006', [{ role: 'RECEPTIONIST', branchId: ids.b2 }]);
+    await as(other.token).get(`/members/${id}/photo`).expect(404);
+  });
+
+  it('needs a guardian for a package marked so, whatever the age, and nobody can override it', async () => {
+    const created = await as(tok.owner).post('/plans', { name: 'باقة الأطفال', durationDays: 30, price: '8000.00', access: 'HOME_BRANCH', typeId: ids.gymType, guardianRequired: true }).expect(201);
+    expect(created.body.guardianRequired).toBe(true);
+    const kids = created.body.id;
+    const options = await as(tok.rec).get(`/enrollments/options?branchId=${ids.b1}`).expect(200);
+    expect(options.body.plans.find((p: { id: string }) => p.id === kids)).toMatchObject({ guardianRequired: true });
+    const quote = await as(tok.rec).post('/enrollments/quote', { branchId: ids.b1, planId: kids, birthDate: '1990-01-01', hasGuardian: false }).expect(200);
+    expect(quote.body.issues).toEqual([expect.objectContaining({ code: 'PLAN_GUARDIAN_REQUIRED', overridable: false })]);
+
+    const body = (extra: object = {}) => ({ branchId: ids.b1, member: member(extra), subscription: { planId: kids, paymentMode: 'PARTIAL', payments: [] } });
+    await as(tok.owner).post('/enrollments', { ...body(), overrideReason: 'test' }, idem()).expect(400);
+    await as(tok.rec).post('/enrollments', body({ guardianName: 'الأب', guardianPhone: '+249950055555' }), idem()).expect(201);
+
+    // A sale from the profile checks the member as stored.
+    const plain = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(201);
+    await as(tok.owner).post('/subscriptions', { memberId: plain.body.member.id, planId: kids, branchId: ids.b1, overrideReason: 'test' }, idem()).expect(400);
+
+    const off = await as(tok.owner).patch(`/plans/${kids}`, { guardianRequired: false }).expect(200);
+    expect(off.body.guardianRequired).toBe(false);
+    await as(tok.rec).post('/subscriptions', { memberId: plain.body.member.id, planId: kids, branchId: ids.b1 }, idem()).expect(201);
+  });
 });
+

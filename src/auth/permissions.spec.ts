@@ -66,6 +66,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MemberAppController.qr': { kind: 'member' },
   'MemberAppController.visits': { kind: 'member' },
   'MemberAppController.packages': { kind: 'member' },
+  'MemberAppController.photo': { kind: 'member' },
+  'MemberAppController.setPhoto': { kind: 'member' },
   'BranchesController.list': { kind: 'staff' },
   'BranchesController.create': { kind: 'permission', permissions: ['branch.manage'] },
   'BranchesController.update': { kind: 'permission', permissions: ['branch.manage'] },

@@ -18,6 +18,14 @@ export interface MemberAppProfileResponse {
   balance: string;
   balanceCurrency: string;
   subscriptions: MemberAppSubscriptionSummary[];
+  // MEM-APP-PHOTO: whether a photo is on file, and whether the club lets the member change it here.
+  hasPhoto: boolean;
+  canChangePhoto: boolean;
+}
+
+export interface MemberAppPhotoResponse {
+  image: string;
+  updatedAt: string;
 }
 
 export interface MemberQrResponse {

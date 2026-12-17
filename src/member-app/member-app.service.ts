@@ -1,4 +1,4 @@
-import { Inject, Injectable, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
+import { ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException, UnauthorizedException } from '@nestjs/common';
 import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
 import { AttendanceService } from '../attendance/attendance.service';
 import { AuditService } from '../audit/audit.service';
@@ -12,7 +12,7 @@ import { LedgerService } from '../finance/ledger.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { subscriptionState } from '../subscriptions/state';
 import { OTP_SENDER, type OtpSender } from './otp-sender';
-import type { MemberAppPackageCard, MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
+import type { MemberAppPackageCard, MemberAppPhotoResponse, MemberAppProfileResponse, MemberQrResponse, MemberVisitResponse } from './member-app.response';
 
 const OTP_TTL_MS = 5 * 60_000;
 const OTP_MAX_ATTEMPTS = 5;
@@ -108,7 +108,11 @@ export class MemberAppService {
       },
     });
     const today = todayIn(member.homeBranch.timezone);
-    const balance = await this.ledger.memberBalance(memberId, member.homeBranch.currency);
+    const [balance, photo, canChangePhoto] = await Promise.all([
+      this.ledger.memberBalance(memberId, member.homeBranch.currency),
+      this.prisma.memberPhoto.findUnique({ where: { memberId }, select: { memberId: true } }),
+      this.photoSelfService(),
+    ]);
     return {
       memberNo: member.memberNo,
       fullName: member.fullName,
@@ -124,7 +128,43 @@ export class MemberAppService {
         remainingSessions: s.remainingSessions,
         access: s.access,
       })),
+      hasPhoto: photo !== null,
+      canChangePhoto,
     };
+  }
+
+  // ---------- MEM-APP-PHOTO: the member's own photo ----------
+
+  private async photoSelfService(): Promise<boolean> {
+    const row = await this.prisma.subscriptionSettings.findUnique({ where: { id: 1 }, select: { memberPhotoSelfService: true } });
+    return row?.memberPhotoSelfService ?? false;
+  }
+
+  async photo(memberId: string): Promise<MemberAppPhotoResponse> {
+    const photo = await this.prisma.memberPhoto.findUnique({ where: { memberId } });
+    if (!photo) throw new NotFoundException('No photo on file');
+    return { image: photo.image, updatedAt: photo.updatedAt.toISOString() };
+  }
+
+  // The same photo staff see on the member's profile and at the door. Staff are not named as the changer, and the
+  // audit row says the member changed it from the app; the picture itself is not copied into the audit.
+  async setPhoto(memberId: string, image: string): Promise<MemberAppPhotoResponse> {
+    if (!(await this.photoSelfService())) throw new ForbiddenException('The club does not allow changing the photo from the app');
+    return this.prisma.$transaction(async (tx) => {
+      const member = await tx.member.findUniqueOrThrow({ where: { id: memberId }, select: { homeBranchId: true, status: true, userId: true } });
+      if (member.status !== 'ACTIVE') throw new ForbiddenException('The membership is not active');
+      const saved = await tx.memberPhoto.upsert({
+        where: { memberId },
+        create: { memberId, image, updatedById: null },
+        update: { image, updatedById: null },
+      });
+      await this.audit.record({
+        action: 'MEMBER_PHOTO_UPDATED', entity: 'member', entityId: memberId, branchId: member.homeBranchId,
+        actorUserId: member.userId, actorRoles: ['MEMBER'],
+        data: { source: 'member_app' },
+      }, tx);
+      return { image: saved.image, updatedAt: saved.updatedAt.toISOString() };
+    });
   }
 
   async packages(memberId: string): Promise<MemberAppPackageCard[]> {

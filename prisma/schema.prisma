@@ -2033,6 +2033,8 @@ model SubscriptionSettings {
   inviteFriendEnabled      Boolean  @default(false) @map("invite_friend_enabled")
   inviteValidDays          Int      @default(7) @map("invite_valid_days") @db.SmallInt
   referralRewardDays       Int      @default(7) @map("referral_reward_days") @db.SmallInt
+  // MEM-APP-PHOTO: a member may change their own photo from the member app. Off until the owner turns it on.
+  memberPhotoSelfService   Boolean  @default(false) @map("member_photo_self_service")
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 

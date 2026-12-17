@@ -64,6 +64,7 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     inviteFriendEnabled: s.inviteFriendEnabled,
     inviteValidDays: s.inviteValidDays,
     referralRewardDays: s.referralRewardDays,
+    memberPhotoSelfService: s.memberPhotoSelfService,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -168,6 +169,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           inviteFriendEnabled: dto.inviteFriendEnabled,
           inviteValidDays: dto.inviteValidDays,
           referralRewardDays: dto.referralRewardDays,
+          memberPhotoSelfService: dto.memberPhotoSelfService,
           updatedById: staff.userId,
         },
       });

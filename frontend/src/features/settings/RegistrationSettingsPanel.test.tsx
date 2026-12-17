@@ -57,6 +57,7 @@ describe('Settings → Customers and registration → Registration and identity'
     const put = mocks.apiRequest.mock.calls.find(([, init]) => init?.method === 'PUT');
     expect(put?.[1].body).toEqual({
       requirePhoto: true, requireIdentity: false, requireGender: false, requireBirthDate: true, requireEmergencyContact: false, requireGuardianForMinors: true,
+      memberPhotoSelfService: false,
     });
     expect(view.textContent).toContain('تم الحفظ.');
   });

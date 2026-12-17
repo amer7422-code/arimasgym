@@ -143,4 +143,6 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @IsBoolean() inviteFriendEnabled?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(90) inviteValidDays?: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) referralRewardDays?: number;
+  // MEM-APP-PHOTO: members may change their own photo from the member app.
+  @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
 }

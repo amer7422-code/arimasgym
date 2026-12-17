@@ -27,7 +27,7 @@ export default function StaffNotificationExceptions({ userId, isArabic }: Props)
     setError('');
     try {
       const result = await apiRequest<{ items: NotificationPreference[] }>(`/staff/${userId}/notification-preferences`);
-      setItems(result.items);
+      setItems(Array.isArray(result?.items) ? result.items : []);
     } catch (caught) {
       setError(caught instanceof ApiError || caught instanceof Error ? caught.message : (isArabic ? 'تعذر تحميل الإشعارات.' : 'Could not load alerts.'));
     }

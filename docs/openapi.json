@@ -25734,6 +25734,11 @@
           "notes": {
             "type": "string",
             "maxLength": 2000
+          },
+          "referredByMemberId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "REF-001: the member who invited this friend."
           }
         }
       },
@@ -28275,7 +28280,8 @@
           "convertedMemberId",
           "createdById",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "referredByMemberId"
         ],
         "properties": {
           "id": {
@@ -28354,6 +28360,17 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "referredByMemberId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },

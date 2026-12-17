@@ -669,7 +669,8 @@ model Member {
   payments        Payment[]
   accessDecisions AccessDecision[]
   journalLines    JournalLine[]
-  convertedLead   Lead?
+  convertedLead   Lead?          @relation("LeadConvertedMember")
+  referredLeads   Lead[]         @relation("LeadReferredBy")
   invoices        Invoice[]
   posSales        PosSale[]
   followUps       MemberFollowUp[]
@@ -691,16 +692,20 @@ model Lead {
   nextFollowUpAt    DateTime?  @map("next_follow_up_at") @db.Timestamptz(6)
   notes             String?
   convertedMemberId String?    @unique @map("converted_member_id") @db.Uuid
+  // REF-001: the member who invited this friend (invite a friend). Kept if the member is removed as null.
+  referredByMemberId String?   @map("referred_by_member_id") @db.Uuid
   createdById       String?    @map("created_by_id") @db.Uuid
   createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   branch          Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  convertedMember Member?        @relation(fields: [convertedMemberId], references: [id], onDelete: Restrict)
+  convertedMember Member?        @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
+  referredBy      Member?        @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
   followUps       LeadFollowUp[]
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
+  @@index([referredByMemberId])
   @@map("leads")
 }
 

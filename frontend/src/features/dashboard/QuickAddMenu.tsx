@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { Gift, Plus, Receipt, UserPlus } from 'lucide-react';
 
-// DASH-QA-001 (owner request, Dec 17): one "+" button on the dashboard opens the quick actions. Add member works
-// today; add expense and invite a friend show as "soon" until their features exist.
+// DASH-QA-001 (owner request, Dec 17): one "+" button on the dashboard opens the quick actions. Add member and
+// invite a friend (REF-001) work; add expense shows as "soon" until that feature exists.
 
-type Props = { isArabic: boolean; canAddMember: boolean; onAddMember: () => void };
+type Props = { isArabic: boolean; canAddMember: boolean; onAddMember: () => void; canInvite?: boolean; onInvite?: () => void };
 
-export default function QuickAddMenu({ isArabic, canAddMember, onAddMember }: Props) {
+export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canInvite = false, onInvite = () => undefined }: Props) {
   const t = text(isArabic);
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
@@ -27,7 +27,7 @@ export default function QuickAddMenu({ isArabic, canAddMember, onAddMember }: Pr
   const items = [
     { id: 'member', label: t.addMember, hint: t.addMemberHint, icon: UserPlus, ready: canAddMember, onClick: onAddMember },
     { id: 'expense', label: t.addExpense, hint: t.soon, icon: Receipt, ready: false, onClick: () => undefined },
-    { id: 'invite', label: t.invite, hint: t.soon, icon: Gift, ready: false, onClick: () => undefined },
+    { id: 'invite', label: t.invite, hint: canInvite ? t.inviteHint : t.noRight, icon: Gift, ready: canInvite, onClick: onInvite },
   ];
 
   return (
@@ -80,5 +80,7 @@ function text(ar: boolean) {
     addExpense: p('إضافة منصرف', 'Add expense'),
     invite: p('دعوة صديق', 'Invite a friend'),
     soon: p('قريباً', 'Coming soon'),
+    inviteHint: p('تسجيل صديق يدعوه عضو وإرسال دعوة واتساب', 'Save a friend a member invites and send a WhatsApp invitation'),
+    noRight: p('يتطلب صلاحية العملاء المحتملين', 'Needs the leads permission'),
   };
 }

@@ -24,9 +24,14 @@ export class LeadsService {
     const phone = normalizePhone(dto.phone);
     if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
     return this.prisma.$transaction(async (tx) => {
+      if (dto.referredByMemberId) {
+        const inviter = await tx.member.findUnique({ where: { id: dto.referredByMemberId }, select: { homeBranchId: true } });
+        if (!inviter || !canAccessBranch(staff, inviter.homeBranchId)) throw new BadRequestException('The inviting member was not found');
+      }
       const lead = await tx.lead.create({
         data: {
           branchId: dto.branchId,
+          referredByMemberId: dto.referredByMemberId ?? null,
           fullName: dto.fullName.trim(),
           phone,
           source: dto.source,
@@ -35,10 +40,13 @@ export class LeadsService {
           createdById: staff.userId,
         },
       });
-      await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId }, tx);
+      await this.audit.record({
+        action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId,
+        ...(lead.referredByMemberId ? { data: { referredByMemberId: lead.referredByMemberId } } : {}),
+      }, tx);
       await this.outbox.append(tx, {
         eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
-        branchId: lead.branchId, payload: { leadId: lead.id, branchId: lead.branchId, status: lead.status },
+        branchId: lead.branchId, payload: { leadId: lead.id, branchId: lead.branchId, status: lead.status, referredByMemberId: lead.referredByMemberId },
       });
       return lead;
     });

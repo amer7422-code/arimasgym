@@ -352,5 +352,23 @@ describe('add member and subscription (e2e)', () => {
     expect(off.body.guardianRequired).toBe(false);
     await as(tok.rec).post('/subscriptions', { memberId: plain.body.member.id, planId: kids, branchId: ids.b1 }, idem()).expect(201);
   });
-});
+  // REF-001: invite a friend records the inviting member on the lead.
+  it('records the member who invited a friend, only for a member the staff can see', async () => {
+    const inviter = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(201);
+    const inviterId = inviter.body.member.id;
+    const friend = { branchId: ids.b1, fullName: 'صديق مدعو', phone: nextPhone(), source: 'دعوة صديق' };
 
+    const lead = await as(tok.rec).post('/leads', { ...friend, referredByMemberId: inviterId }).expect(201);
+    expect(lead.body).toMatchObject({ referredByMemberId: inviterId, source: 'دعوة صديق', status: 'NEW' });
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'LEAD_CREATED', entityId: lead.body.id } });
+    expect(audit.data).toMatchObject({ referredByMemberId: inviterId });
+
+    const plain = await as(tok.rec).post('/leads', { ...friend, phone: nextPhone() }).expect(201);
+    expect(plain.body.referredByMemberId).toBeNull();
+    await as(tok.rec).post('/leads', { ...friend, phone: nextPhone(), referredByMemberId: '00000000-0000-4000-8000-000000000000' }).expect(400);
+
+    // Staff of another branch cannot name a member they do not see.
+    const other = await staffWithToken(app, prisma, '+249950000007', [{ role: 'RECEPTIONIST', branchId: ids.b2 }]);
+    await as(other.token).post('/leads', { ...friend, branchId: ids.b2, phone: nextPhone(), referredByMemberId: inviterId }).expect(400);
+  });
+});

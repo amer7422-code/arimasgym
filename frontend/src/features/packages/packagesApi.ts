@@ -23,6 +23,8 @@ export type Package = {
   maxDiscountPercent?: string | null;
   // MEM-ADD-004: a guardian's name and phone are needed to sell this package.
   guardianRequired?: boolean;
+  // REF-001: friends a member of this package may invite during one subscription.
+  guestPasses?: number;
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
@@ -42,9 +44,10 @@ export type PackageInput = {
   showInApp?: boolean;
   maxDiscountPercent?: string;
   guardianRequired?: boolean;
+  guestPasses?: number;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; guardianRequired?: boolean };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; guardianRequired?: boolean; guestPasses?: number };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

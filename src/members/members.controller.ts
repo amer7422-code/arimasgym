@@ -5,6 +5,7 @@ import { LeadsService } from './leads.service';
 import {
   ConvertLeadDto,
   CreateLeadDto,
+  InviteAllowanceQueryDto,
   CreateMemberDto,
   FollowUpDto,
   ListLeadsDto,
@@ -16,7 +17,7 @@ import {
 } from './members.dto';
 import { MembersService } from './members.service';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
-import type { LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
+import type { InviteAllowanceResponse, InviteCardResponse, LeadConversionResponse, LeadPageResponse, LeadResponse, LeadWithFollowUpsResponse } from './leads.response';
 
 @Controller('members')
 export class MembersController {
@@ -91,6 +92,19 @@ export class LeadsController {
   @Post()
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateLeadDto): Promise<LeadResponse> {
     return this.leads.create(staff, dto);
+  }
+
+  // REF-001: before inviting, whether the feature is on and how many invitations the member has left.
+  @Get('invite-allowance')
+  @RequirePermission('lead.manage', 'member.read', { scope: 'branch' })
+  inviteAllowance(@CurrentStaff() staff: StaffContext, @Query() query: InviteAllowanceQueryDto): Promise<InviteAllowanceResponse> {
+    return this.leads.inviteAllowance(staff, query);
+  }
+
+  // REF-001: the invited friend's pass picture.
+  @Get(':id/invite-card')
+  inviteCard(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<InviteCardResponse> {
+    return this.leads.inviteCard(staff, id);
   }
 
   @Patch(':id')

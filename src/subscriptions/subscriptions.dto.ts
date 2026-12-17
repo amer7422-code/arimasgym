@@ -38,6 +38,8 @@ export class CreatePlanDto {
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
   // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
+  // REF-001: friends a member of this package may invite during one subscription.
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
 }
 
 // Changing a plan affects future sales only; sold subscriptions keep their copy.
@@ -52,6 +54,8 @@ export class UpdatePlanDto {
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
   // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.
   @IsOptional() @IsBoolean() guardianRequired?: boolean;
+  // REF-001: friends a member of this package may invite during one subscription (new sales only).
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(100) guestPasses?: number;
 }
 
 export class CreatePlanTypeDto {

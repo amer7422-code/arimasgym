@@ -352,5 +352,82 @@ describe('add member and subscription (e2e)', () => {
     expect(off.body.guardianRequired).toBe(false);
     await as(tok.rec).post('/subscriptions', { memberId: plain.body.member.id, planId: kids, branchId: ids.b1 }, idem()).expect(201);
   });
-});
+  // REF-001: invite a friend.
+  it('invites a friend: off until turned on, counted against the package, one visit, reward on the first paid subscription', async () => {
+    const plan = await as(tok.owner).post('/plans', { name: 'جيم مع دعوتين', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, guestPasses: 2 }).expect(201);
+    expect(plan.body.guestPasses).toBe(2);
+    const inviter = await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member(),
+      subscription: { planId: plan.body.id, paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const inviterId = inviter.body.member.id;
+    const inviterSub = await prisma.subscription.findFirstOrThrow({ where: { memberId: inviterId } });
+    expect(inviterSub.guestPassesTotal).toBe(2);
+    const friend = (extra: object = {}) => ({ branchId: ids.b1, fullName: 'صديق مدعو', phone: nextPhone(), source: 'دعوة صديق', ...extra });
 
+    // Off by default.
+    const off = await as(tok.rec).get(`/leads/invite-allowance?branchId=${ids.b1}&memberId=${inviterId}`).expect(200);
+    expect(off.body).toMatchObject({ enabled: false, total: 2, used: 0, remaining: 2, subscriptionId: inviterSub.id });
+    await as(tok.rec).post('/leads', friend({ referredByMemberId: inviterId })).expect(400);
+    const set = await as(tok.owner).put('/subscription-settings', { inviteFriendEnabled: true, inviteValidDays: 3, referralRewardDays: 5 }).expect(200);
+    expect(set.body).toMatchObject({ inviteFriendEnabled: true, inviteValidDays: 3, referralRewardDays: 5 });
+
+    const firstFriend = friend({ referredByMemberId: inviterId });
+    const lead = await as(tok.rec).post('/leads', firstFriend).expect(201);
+    expect(lead.body).toMatchObject({ referredByMemberId: inviterId, source: 'دعوة صديق', status: 'NEW', inviteSubscriptionId: inviterSub.id, inviteUsedAt: null });
+    expect(lead.body.inviteCode).toMatch(/^INV-[A-HJ-NP-Z2-9]{8}$/);
+    expect(new Date(lead.body.inviteExpiresAt).getTime()).toBeGreaterThan(Date.now() + 2 * 86_400_000);
+    const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'LEAD_CREATED', entityId: lead.body.id } });
+    expect(audit.data).toMatchObject({ referredByMemberId: inviterId, inviteSubscriptionId: inviterSub.id });
+    const card = await as(tok.rec).get(`/leads/${lead.body.id}/invite-card`).expect(200);
+    expect(card.body).toMatchObject({ code: lead.body.inviteCode, usedAt: null });
+    expect(card.body.image).toMatch(/^data:image\/png;base64,/);
+
+    // One visit, at the inviting branch only.
+    await as(tok.owner).post('/check-ins', { branchId: ids.b2, inviteCode: lead.body.inviteCode }).expect(201)
+      .then((r) => expect(r.body).toMatchObject({ result: 'DENIED', reason: 'INVITE_NOT_FOUND', guest: null }));
+    const visit = await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: lead.body.inviteCode }).expect(201);
+    expect(visit.body).toMatchObject({ result: 'ALLOWED', reason: 'OK', member: null, guest: { leadId: lead.body.id, fullName: 'صديق مدعو', invitedBy: 'عضو جديد' } });
+    const again = await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: lead.body.inviteCode }).expect(201);
+    expect(again.body).toMatchObject({ result: 'DENIED', reason: 'INVITE_USED' });
+    expect((await prisma.lead.findUniqueOrThrow({ where: { id: lead.body.id } })).status).toBe('TRIAL');
+    const list = await as(tok.rec).get(`/check-ins?branchId=${ids.b1}`).expect(200);
+    expect(list.body.items.find((i: { id: string }) => i.id === visit.body.decisionId)).toMatchObject({ method: 'INVITE', guestName: 'صديق مدعو', member: null });
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: 'INV-AAAAAAAA' }).expect(201)
+      .then((r) => expect(r.body.reason).toBe('INVITE_NOT_FOUND'));
+
+    // The second invitation is the last one; an ended pass is refused at the door.
+    const second = await as(tok.rec).post('/leads', friend({ referredByMemberId: inviterId })).expect(201);
+    await as(tok.rec).post('/leads', friend({ referredByMemberId: inviterId })).expect(400);
+    const left = await as(tok.rec).get(`/leads/invite-allowance?branchId=${ids.b1}&memberId=${inviterId}`).expect(200);
+    expect(left.body).toMatchObject({ enabled: true, validDays: 3, rewardDays: 5, total: 2, used: 2, remaining: 0 });
+    await prisma.lead.update({ where: { id: second.body.id }, data: { inviteExpiresAt: new Date(Date.now() - 1000) } });
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: second.body.inviteCode }).expect(201)
+      .then((r) => expect(r.body.reason).toBe('INVITE_EXPIRED'));
+
+    // A lead without an inviter needs nothing; an unknown, unseen or already-member case is refused.
+    const plain = await as(tok.rec).post('/leads', friend()).expect(201);
+    expect(plain.body).toMatchObject({ referredByMemberId: null, inviteCode: null });
+    await as(tok.rec).post('/leads', friend({ referredByMemberId: '00000000-0000-4000-8000-000000000000' })).expect(400);
+    const other = await staffWithToken(app, prisma, '+249950000007', [{ role: 'RECEPTIONIST', branchId: ids.b2 }]);
+    await as(other.token).post('/leads', friend({ branchId: ids.b2, referredByMemberId: inviterId })).expect(400);
+    await as(other.token).get(`/leads/invite-allowance?branchId=${ids.b2}&memberId=${inviterId}`).expect(404);
+
+    // The friend registers through the add-member form: the lead closes, and their first paid sale gives the reward once.
+    const joined = await as(tok.rec).post('/enrollments', {
+      branchId: ids.b1, member: member({ fullName: 'صديق مدعو', phone: firstFriend.phone }),
+      subscription: { planId: ids.gym, paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '15000.00' }] },
+    }, idem()).expect(201);
+    const closed = await prisma.lead.findUniqueOrThrow({ where: { id: lead.body.id } });
+    expect(closed).toMatchObject({ status: 'CONVERTED', convertedMemberId: joined.body.member.id, rewardDays: 5, rewardSubscriptionId: inviterSub.id });
+    expect(closed.rewardGrantedAt).not.toBeNull();
+    const extended = await prisma.subscription.findUniqueOrThrow({ where: { id: inviterSub.id } });
+    expect(extended.endDate.getTime() - inviterSub.endDate.getTime()).toBe(5 * 86_400_000);
+    expect(await prisma.auditLog.count({ where: { action: 'REFERRAL_REWARD_GRANTED', entityId: inviterSub.id } })).toBe(1);
+    await as(tok.rec).post('/check-ins', { branchId: ids.b1, inviteCode: lead.body.inviteCode }).expect(201)
+      .then((r) => expect(r.body.reason).toBe('INVITE_CLOSED'));
+    await as(tok.owner).post('/subscriptions', { memberId: joined.body.member.id, planId: ids.gym, branchId: ids.b1 }, idem()).expect(201);
+    expect((await prisma.subscription.findUniqueOrThrow({ where: { id: inviterSub.id } })).endDate).toEqual(extended.endDate);
+    await as(tok.rec).post('/leads', friend({ phone: firstFriend.phone, referredByMemberId: inviterId })).expect(409);
+  });
+});

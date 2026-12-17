@@ -60,6 +60,14 @@ export class CreateLeadDto {
   @IsOptional() @IsString() @MaxLength(60) source?: string;
   @IsOptional() @IsDateString() nextFollowUpAt?: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string;
+  // REF-001: invite a friend. The inviting member must be in the caller's branch scope.
+  @IsOptional() @IsUUID() referredByMemberId?: string;
+}
+
+// REF-001: invitations left for a member, counted in the branch's today.
+export class InviteAllowanceQueryDto {
+  @IsUUID() branchId!: string;
+  @IsUUID() memberId!: string;
 }
 
 export class UpdateLeadDto {

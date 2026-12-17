@@ -69,6 +69,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     sessionsHelp: isArabic ? 'اتركه فارغًا لدخول غير محدود طوال المدة.' : 'Leave empty for unlimited visits during the duration.',
     unlimited: isArabic ? 'غير محدود' : 'Unlimited',
     freeze: isArabic ? 'أقصى أيام تجميد' : 'Maximum freeze days',
+    guestPasses: isArabic ? 'عدد الدعوات الممنوحة' : 'Invitations granted',
+    guestPassesHint: isArabic ? 'عدد الأصدقاء الذين يدعوهم العضو خلال الاشتراك الواحد. صفر يعني بلا دعوات. يسري على الاشتراكات الجديدة.' : 'Friends a member may invite during one subscription. Zero means none. Applies to new subscriptions.',
     price: isArabic ? 'السعر الأساسي' : 'Base price',
     discountCap: isArabic ? 'أقصى خصم مسموح (%)' : 'Highest discount allowed (%)',
     discountCapHint: isArabic ? 'اتركه فارغًا لعدم وضع حد. من لديه صلاحية الخصم المفتوح يتجاوزه.' : 'Leave empty for no cap. Staff with the unlimited discount right can go above it.',
@@ -113,6 +115,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [duration, setDuration] = useState(String(from?.durationDays ?? 30));
   const [sessions, setSessions] = useState(from?.sessions ? String(from.sessions) : '');
   const [freeze, setFreeze] = useState(String(editing?.maxFreezeDays ?? from?.maxFreezeDays ?? 30));
+  const [guestPasses, setGuestPasses] = useState(String(editing?.guestPasses ?? from?.guestPasses ?? 0));
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
   const [discountCap, setDiscountCap] = useState(startingDiscountCap);
@@ -152,7 +155,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       if (editing) {
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -166,6 +169,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           ...(typeId ? { typeId } : {}),
           showInApp,
           guardianRequired,
+          guestPasses: Number(guestPasses || 0),
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
           ...(ownerBranchId ? { branchId: ownerBranchId } : {}),
           ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds: allowed } : {}),
@@ -311,6 +315,10 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           )}
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.freeze}
             <input className="form-control" max={365} min={0} name="maxFreezeDays" onChange={(event) => setFreeze(event.target.value)} required type="number" value={freeze} />
+          </label>
+          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.guestPasses}
+            <input className="form-control" inputMode="numeric" max={100} min={0} name="guestPasses" onChange={(event) => setGuestPasses(event.target.value)} type="number" value={guestPasses} />
+            <span className="text-xs font-normal text-slate-500">{t.guestPassesHint}</span>
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.discountCap}
             <input className="form-control" dir="ltr" inputMode="decimal" name="maxDiscountPercent" onChange={(event) => setDiscountCap(event.target.value)} pattern="(100(\.0{1,2})?|\d{1,2}(\.\d{1,2})?)" placeholder="20" value={discountCap} />

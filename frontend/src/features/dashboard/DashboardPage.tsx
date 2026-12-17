@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, ShoppingCart, UserPlus, Users, Wallet } from 'lucide-react';
+import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, ShoppingCart, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
 import WelcomeHero from './WelcomeHero';
+import QuickAddMenu from './QuickAddMenu';
+import InviteFriendDialog from './InviteFriendDialog';
 import { NoPermission } from '../../shared/PermissionNotice';
 
 type SummaryBranch = {
@@ -78,6 +80,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const branchTimeZone = activeBranch?.timezone;
   const canViewReports = auth.hasPermission('report.view');
   const canCheckIn = auth.hasPermission('checkin.record');
+  // REF-001: saving the friend needs lead.manage; finding the inviting member needs member.read.
+  const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -189,8 +194,6 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     reception: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
     attendance: isArabic ? 'حركة الحضور' : 'Attendance activity',
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
-    addMember: isArabic ? 'إضافة عضو' : 'Add member',
-    addMemberHint: isArabic ? 'تسجيل عضو جديد مع الصورة والاشتراك والدفع' : 'Register a new member with photo, subscription and payment',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
     cash: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
     pos: isArabic ? 'نقطة البيع' : 'Point of sale',
@@ -216,7 +219,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     { id: 'audit', label: t.audit, description: isArabic ? 'مراجعة سجل الأحداث والتغييرات' : 'Review recorded events and changes', icon: ClipboardList, allowed: auth.hasPermission('audit.read') },
     { id: 'reports', label: t.reports, description: isArabic ? 'عرض التقارير التشغيلية والمالية' : 'View operational and financial reports', icon: BarChart3, allowed: canViewReports },
     { id: 'import', label: t.import, description: isArabic ? 'استيراد الأعضاء مع المعاينة والتحقق' : 'Import members with validation preview', icon: FileUp, allowed: auth.hasPermission('import.run') },
-    { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: Building2, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') },
+    { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: Building2, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') || auth.hasPermission('staff.read') },
   ];
   const permittedActions = actions.filter((action) => action.allowed);
   const visibleActions = permittedActions.filter((action) => quickActionVisibility[action.id] !== false);
@@ -234,11 +237,18 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         isArabic={isArabic}
       />
 
-      {/* MEM-ADD-004: the most used desk action, one tap from the dashboard. */}
-      {auth.hasPermission('member.write') && (
-        <button className="primary-button min-h-12 self-start px-5 text-base" onClick={() => onNavigate('memberCreate')} title={t.addMemberHint} type="button">
-          <UserPlus aria-hidden="true" className="h-5 w-5" />{t.addMember}
-        </button>
+      {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
+      {(auth.hasPermission('member.write') || canInvite) && (
+        <QuickAddMenu
+          canAddMember={auth.hasPermission('member.write')}
+          canInvite={canInvite}
+          isArabic={isArabic}
+          onAddMember={() => onNavigate('memberCreate')}
+          onInvite={() => setInviteOpen(true)}
+        />
+      )}
+      {inviteOpen && auth.branchId && (
+        <InviteFriendDialog branchId={auth.branchId} clubName={activeBranch?.name ?? ''} isArabic={isArabic} onClose={() => setInviteOpen(false)} />
       )}
 
       {customizeAllowed && customizeOpen && (

@@ -131,6 +131,22 @@ describe('HR-02C employee contracts (PostgreSQL)', () => {
     expect((await prisma.employeeContractVersion.findUniqueOrThrow({ where: { id: first.id } })).status).toBe('SUPERSEDED');
   });
 
+  it('refuses to let an approver approve their own contract (HR-RBAC-01)', async () => {
+    const ownProfile = await prisma.employeeProfile.create({ data: { fullName: 'Approver As Employee', userId: readOnlyHrUserId } });
+    const ownPeriod = await prisma.employmentPeriod.create({
+      data: { employeeProfileId: ownProfile.id, startsOn: new Date('2026-01-01T00:00:00.000Z') },
+    });
+    const input = { ...contractInput(randomUUID().slice(0, 8), false), employeeProfileId: ownProfile.id, employmentPeriodId: ownPeriod.id };
+    const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(input).expect(201);
+    const first = created.body.versions[0];
+    await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/submit`).set(auth(ownerToken)).expect(201);
+    const refused = await api().post(`/hr/contracts/${created.body.id}/versions/${first.id}/approve`).set(auth(readOnlyHrToken)).expect(403);
+    expect(JSON.stringify(refused.body)).toContain('You cannot approve your own contract');
+    const version = await prisma.employeeContractVersion.findUniqueOrThrow({ where: { id: first.id } });
+    expect(version.status).toBe('UNDER_REVIEW');
+    expect(version.approvedById).toBeNull();
+  });
+
   it('rejects contract versions outside the employment period and prevents shortening the period past them', async () => {
     const created = await api().post('/hr/contracts').set(auth(ownerToken)).send(contractInput(randomUUID().slice(0, 8), false)).expect(201);
     await expect(prisma.employmentPeriod.update({

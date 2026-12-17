@@ -268,6 +268,11 @@ export class EmployeeContractsService {
       if (version.submittedById === actor.userId) {
         throw new ForbiddenException('The submitter cannot approve their own contract version');
       }
+      // HR-RBAC-01: nobody approves their own contract, the owner included.
+      const employee = await tx.employeeContract.findUnique({ where: { id: contractId }, select: { employeeProfile: { select: { userId: true } } } });
+      if (employee?.employeeProfile.userId === actor.userId) {
+        throw new ForbiddenException('You cannot approve your own contract');
+      }
       const hasCompensation = version.compensationAmount !== null;
       if (hasCompensation && !actor.permissions.has('hr.compensation.read' as never)) {
         throw new ForbiddenException('Approving a version containing compensation requires hr.compensation.read');

@@ -4,6 +4,7 @@ import { Type } from 'class-transformer';
 import { IsInt, IsOptional, IsString, IsUUID, Matches, MaxLength, Min } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
+import { INVITE_CODE_PATTERN } from '../members/referrals';
 import { AttendanceService } from './attendance.service';
 import type { CheckInPageResponse, CheckInResponse } from './attendance.response';
 import { PaginationDto } from '../common/pagination';
@@ -13,6 +14,8 @@ export class CheckInDto {
   @IsOptional() @IsUUID() memberId?: string;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) memberNo?: number;
   @IsOptional() @IsString() @MaxLength(400) qrToken?: string;
+  // REF-001: an invited friend's one-visit pass.
+  @IsOptional() @Matches(INVITE_CODE_PATTERN, { message: 'inviteCode looks like INV-ABCD2345' }) inviteCode?: string;
 }
 
 export class ListCheckInsDto extends PaginationDto {

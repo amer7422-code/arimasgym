@@ -2152,7 +2152,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "staff.manage"
+          "staff.read"
         ],
         "parameters": [],
         "responses": {
@@ -2265,6 +2265,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.create",
           "staff.manage"
         ],
         "parameters": [],
@@ -2388,6 +2389,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.update",
           "staff.manage"
         ],
         "parameters": [
@@ -2520,6 +2522,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.password.reset",
           "staff.manage"
         ],
         "parameters": [
@@ -2785,6 +2788,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.status",
           "staff.manage"
         ],
         "parameters": [
@@ -2907,6 +2911,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
+          "staff.status",
           "staff.manage"
         ],
         "parameters": [
@@ -24883,6 +24888,250 @@
         }
       }
     },
+    "/leads/invite-allowance": {
+      "get": {
+        "operationId": "get_leads_invite_allowance",
+        "summary": "Invite a friend: whether it is on and the invitations the member has left today (requires lead.manage and member.read)",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage",
+          "member.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": true,
+            "description": "Inviting member UUID",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Typed response contract: InviteAllowanceResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteAllowanceResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/leads/{id}/invite-card": {
+      "get": {
+        "operationId": "get_leads_id_invite_card",
+        "summary": "The invited friend's one-visit pass as a picture",
+        "tags": [
+          "CRM"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "lead.manage"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Typed response contract: InviteCardResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCardResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/notifications": {
       "get": {
         "operationId": "get_notifications",
@@ -25626,6 +25875,12 @@
           },
           "guardianRequired": {
             "type": "boolean"
+          },
+          "guestPasses": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "REF-001: friends a member of this package may invite during one subscription."
           }
         }
       },
@@ -25676,6 +25931,12 @@
           },
           "guardianRequired": {
             "type": "boolean"
+          },
+          "guestPasses": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100,
+            "description": "REF-001: friends a member of this package may invite during one subscription."
           }
         }
       },
@@ -25982,6 +26243,11 @@
           "notes": {
             "type": "string",
             "maxLength": 2000
+          },
+          "referredByMemberId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "REF-001: the inviting member. Needs invite a friend turned on in the settings and an invitation left on the member's current subscription; the lead then gets a one-visit pass (inviteCode)."
           }
         }
       },
@@ -26181,9 +26447,13 @@
           "qrToken": {
             "type": "string",
             "maxLength": 400
+          },
+          "inviteCode": {
+            "type": "string",
+            "pattern": "^INV-[A-HJ-NP-Z2-9]{8}$"
           }
         },
-        "description": "Exactly one of memberId, memberNo or qrToken must be supplied; enforced by the service."
+        "description": "Exactly one of memberId, memberNo, qrToken or inviteCode must be supplied; enforced by the service."
       },
       "ImportMembersDto": {
         "type": "object",
@@ -28154,7 +28424,8 @@
           "branchPrices",
           "priceAtBranch",
           "maxDiscountPercent",
-          "guardianRequired"
+          "guardianRequired",
+          "guestPasses"
         ],
         "properties": {
           "id": {
@@ -28317,6 +28588,11 @@
           },
           "guardianRequired": {
             "type": "boolean"
+          },
+          "guestPasses": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
           }
         }
       },
@@ -28523,7 +28799,15 @@
           "convertedMemberId",
           "createdById",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "referredByMemberId",
+          "inviteCode",
+          "inviteExpiresAt",
+          "inviteUsedAt",
+          "inviteSubscriptionId",
+          "rewardGrantedAt",
+          "rewardDays",
+          "rewardSubscriptionId"
         ],
         "properties": {
           "id": {
@@ -28602,6 +28886,91 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "referredByMemberId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inviteCode": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^INV-[A-HJ-NP-Z2-9]{8}$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inviteExpiresAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inviteUsedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inviteSubscriptionId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rewardGrantedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rewardDays": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 90
+          },
+          "rewardSubscriptionId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -28781,7 +29150,8 @@
           "member",
           "balance",
           "balanceCurrency",
-          "subscription"
+          "subscription",
+          "guest"
         ],
         "properties": {
           "decisionId": {
@@ -28811,7 +29181,11 @@
               "QR_EXPIRED",
               "QR_REUSED",
               "BRANCH_CLOSED",
-              "OUTSIDE_ALLOWED_TIME"
+              "OUTSIDE_ALLOWED_TIME",
+              "INVITE_NOT_FOUND",
+              "INVITE_EXPIRED",
+              "INVITE_USED",
+              "INVITE_CLOSED"
             ]
           },
           "reasonText": {
@@ -28862,6 +29236,16 @@
                 "type": "null"
               }
             ]
+          },
+          "guest": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/CheckInGuestSummary"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         }
       },
@@ -28891,7 +29275,8 @@
           "reason",
           "reasonText",
           "method",
-          "member"
+          "member",
+          "guestName"
         ],
         "properties": {
           "id": {
@@ -28925,7 +29310,11 @@
               "QR_EXPIRED",
               "QR_REUSED",
               "BRANCH_CLOSED",
-              "OUTSIDE_ALLOWED_TIME"
+              "OUTSIDE_ALLOWED_TIME",
+              "INVITE_NOT_FOUND",
+              "INVITE_EXPIRED",
+              "INVITE_USED",
+              "INVITE_CLOSED"
             ]
           },
           "reasonText": {
@@ -28935,7 +29324,8 @@
             "type": "string",
             "enum": [
               "MANUAL",
-              "QR"
+              "QR",
+              "INVITE"
             ]
           },
           "member": {
@@ -28946,6 +29336,12 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "guestName": {
+            "type": [
+              "string",
+              "null"
             ]
           }
         }
@@ -35442,7 +35838,10 @@
           "requirePhoto",
           "requireGender",
           "requireBirthDate",
-          "requireEmergencyContact"
+          "requireEmergencyContact",
+          "inviteFriendEnabled",
+          "inviteValidDays",
+          "referralRewardDays"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -35531,6 +35930,19 @@
           },
           "requireEmergencyContact": {
             "type": "boolean"
+          },
+          "inviteFriendEnabled": {
+            "type": "boolean"
+          },
+          "inviteValidDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "referralRewardDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
           }
         }
       },
@@ -35644,6 +36056,19 @@
           },
           "requireEmergencyContact": {
             "type": "boolean"
+          },
+          "inviteFriendEnabled": {
+            "type": "boolean"
+          },
+          "inviteValidDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "referralRewardDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
           }
         }
       },
@@ -38220,6 +38645,116 @@
         "properties": {
           "removed": {
             "type": "boolean"
+          }
+        }
+      },
+      "InviteAllowanceResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "validDays",
+          "rewardDays",
+          "subscriptionId",
+          "total",
+          "used",
+          "remaining"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "validDays": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 90
+          },
+          "rewardDays": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 90
+          },
+          "subscriptionId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "used": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "remaining": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "InviteCardResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "expiresAt",
+          "usedAt",
+          "image"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "pattern": "^INV-[A-HJ-NP-Z2-9]{8}$"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "usedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "type": "string",
+            "description": "data:image/png;base64 picture: the code as a QR code above a Code 128 barcode."
+          }
+        }
+      },
+      "CheckInGuestSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "leadId",
+          "fullName",
+          "invitedBy"
+        ],
+        "properties": {
+          "leadId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "invitedBy": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       },

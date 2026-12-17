@@ -784,3 +784,9 @@ select:focus-visible {
 .notification-action:hover { background: #f1f7f9; }
 .notification-footer { color: var(--notif); }
 .notification-footer-arrow { background: var(--notif); color: #fff; }
+
+/* Notification centre on a phone: a sheet under the top bar, with smaller chips and buttons that fit. */
+.notification-panel-phone .notification-head { padding: 0.6rem 0.75rem; }
+.notification-panel-phone .notification-chip { min-height: 2.25rem; padding: 0.3rem 0.65rem; font-size: 0.8rem; }
+.notification-panel-phone .notification-action { min-height: 2.5rem; font-size: 0.8rem; }
+.notification-panel-phone .notification-card { padding: 0.7rem; }

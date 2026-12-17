@@ -861,15 +861,15 @@ function DashboardShell() {
       </aside>
 
       <div className={`min-h-screen ${sidebarSide === 'end' ? 'lg:pe-20' : 'lg:ps-20'}`}>
-        <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" aria-hidden="true" /></button>
           {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
             {auth.isOwner && (
               <label className="flex items-center gap-1 text-xs text-slate-500">
-                <Building2 className="h-4 w-4" aria-hidden="true" />
+                <Building2 className="hidden h-4 w-4 sm:block" aria-hidden="true" />
                 <span className="sr-only">{isArabic ? 'تغيير الفرع' : 'Change branch'}</span>
-                <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-32 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 sm:max-w-44 sm:px-3 sm:text-sm" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
+                <select aria-label={isArabic ? 'تغيير الفرع' : 'Change branch'} className="max-w-28 rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs text-slate-800 sm:max-w-44 sm:px-3 sm:text-sm" onChange={(event) => auth.switchBranch(event.target.value)} value={auth.branchId ?? ''}>
                   {auth.branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
               </label>

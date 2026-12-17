@@ -12,7 +12,7 @@ vi.mock('../api/client', () => ({
   apiRequest: mocks.apiRequest,
 }));
 
-import NotificationBell, { NOTIFICATION_PREVIEW_COUNT, notificationActions, notificationCopy, relativeTime, type NotificationItem } from './NotificationBell';
+import NotificationBell, { NOTIFICATION_PREVIEW_COUNT, notificationActions, notificationCopy, panelStyle, PHONE_MAX_WIDTH, relativeTime, type NotificationItem } from './NotificationBell';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -69,7 +69,8 @@ async function mount(onOpen = vi.fn()) {
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root?.render(<NotificationBell isArabic onOpen={onOpen} />));
-  return { view: container, onOpen };
+  // The panel opens on the page body, so tests look in the whole page.
+  return { view: document.body, onOpen };
 }
 
 const bellOf = (view: HTMLElement) => view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement;
@@ -143,5 +144,33 @@ describe('notification centre', () => {
     mocks.apiRequest.mockRejectedValue(new Error('offline'));
     await act(async () => bellOf(view).click());
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل الإشعارات.');
+  });
+});
+
+describe('notification centre on a phone', () => {
+  const width = window.innerWidth;
+  afterEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  });
+
+  it('places the panel as a sheet under the top bar on a phone, and over the whole screen for "show all"', () => {
+    expect(panelStyle({ phone: true, top: 72 }, false)).toEqual({ top: 72, left: 8, right: 8, maxHeight: 'calc(100dvh - 80px)' });
+    expect(panelStyle({ phone: true, top: 72 }, true)).toEqual({ top: 8, bottom: 8, left: 8, right: 8 });
+    expect(panelStyle({ phone: false, top: 72, left: 120 }, false)).toMatchObject({ top: 72, left: 120, width: 'min(416px, calc(100vw - 16px))' });
+    expect(panelStyle({ phone: false, top: 72, right: 20 }, true)).toEqual({ top: 24, bottom: 24, left: 24, right: 24 });
+  });
+
+  it('opens as a phone sheet on the page body when the screen is narrow', async () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: PHONE_MAX_WIDTH - 250 });
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = document.body.querySelector('[role="dialog"]') as HTMLElement;
+    expect(panel.parentElement).toBe(document.body);
+    expect(panel.getAttribute('data-layout')).toBe('phone');
+    expect(panel.style.left).toBe('8px');
+    expect(panel.style.right).toBe('8px');
+    expect(document.body.style.overflow).toBe('hidden');
+    await act(async () => bellOf(view).click());
+    expect(document.body.style.overflow).toBe('');
   });
 });

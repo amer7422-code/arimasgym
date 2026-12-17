@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Bell, BellRing, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
   Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
@@ -150,6 +151,31 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
 
 type BellProps = { isArabic: boolean; onOpen: (route: string) => void };
 
+/** Below this width the panel is a sheet across the screen under the top bar, not a dropdown. */
+export const PHONE_MAX_WIDTH = 640;
+const PANEL_EDGE = 8;
+const DROPDOWN_WIDTH = 416;
+
+type Placement = { phone: boolean; top: number; left?: number; right?: number };
+
+/** Where the panel sits: a dropdown under the bell, a sheet on a phone, or the whole screen for "show all". */
+export function panelStyle(placement: Placement, expanded: boolean): CSSProperties {
+  if (expanded) {
+    const inset = placement.phone ? PANEL_EDGE : 24;
+    return { top: inset, bottom: inset, left: inset, right: inset };
+  }
+  if (placement.phone) {
+    return { top: placement.top, left: PANEL_EDGE, right: PANEL_EDGE, maxHeight: `calc(100dvh - ${placement.top + PANEL_EDGE}px)` };
+  }
+  return {
+    top: placement.top,
+    width: `min(${DROPDOWN_WIDTH}px, calc(100vw - ${2 * PANEL_EDGE}px))`,
+    maxHeight: `calc(100dvh - ${placement.top + PANEL_EDGE * 2}px)`,
+    ...(placement.left !== undefined ? { left: placement.left } : {}),
+    ...(placement.right !== undefined ? { right: placement.right } : {}),
+  };
+}
+
 export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -157,7 +183,9 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const [data, setData] = useState<NotificationsResponse | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
+  const [placement, setPlacement] = useState<Placement>({ phone: false, top: 0 });
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const requestRef = useRef(0);
 
   const load = useCallback(async () => {
@@ -184,10 +212,46 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
     };
   }, [load]);
 
+  // The panel lives on the page body, not inside the top bar: the bar's blurred background makes it the box that
+  // "fixed" children are placed in, which squeezed the full view into the bar and let the dropdown run off a phone.
+  const place = useCallback(() => {
+    const bell = rootRef.current?.getBoundingClientRect();
+    if (!bell) return;
+    const phone = window.innerWidth < PHONE_MAX_WIDTH;
+    const top = Math.round(bell.bottom + 8);
+    if (phone) {
+      setPlacement({ phone: true, top });
+      return;
+    }
+    const rtl = getComputedStyle(rootRef.current as HTMLElement).direction === 'rtl';
+    // The panel's far edge lines up with the bell, but never past the screen.
+    const furthest = Math.max(PANEL_EDGE, window.innerWidth - DROPDOWN_WIDTH - PANEL_EDGE);
+    setPlacement(rtl
+      ? { phone: false, top, left: Math.min(furthest, Math.max(PANEL_EDGE, Math.round(bell.left))) }
+      : { phone: false, top, right: Math.min(furthest, Math.max(PANEL_EDGE, Math.round(window.innerWidth - bell.right))) });
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!open) return;
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+  }, [open, place]);
+
+  // On a phone, and in the full view, the panel covers the page: keep the page behind it from scrolling.
+  const covering = open && (expanded || placement.phone);
+  useEffect(() => {
+    if (!covering) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [covering]);
+
   useEffect(() => {
     if (!open) return;
     function closeOnOutside(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node | null)) close();
+      const target = event.target as Node | null;
+      if (!rootRef.current?.contains(target) && !panelRef.current?.contains(target)) close();
     }
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key === 'Escape') close();
@@ -260,11 +324,15 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
         {unread > 0 && <span aria-hidden="true" className="notification-badge">{badge}</span>}
       </button>
 
-      {open && (
+      {open && createPortal(
         <div
           aria-label={isArabic ? 'مركز الإشعارات' : 'Notification centre'}
-          className={`notification-panel z-50 flex flex-col overflow-hidden rounded-3xl border shadow-2xl ${expanded ? 'notification-panel-full fixed inset-3 sm:inset-6' : 'absolute end-0 top-full mt-2 max-h-[80vh] w-[min(26rem,calc(100vw-1.5rem))]'}`}
+          className={`notification-panel fixed z-50 flex flex-col overflow-hidden rounded-3xl border shadow-2xl ${expanded ? 'notification-panel-full' : ''} ${placement.phone ? 'notification-panel-phone' : ''}`}
+          data-layout={expanded ? 'full' : placement.phone ? 'phone' : 'dropdown'}
+          dir={isArabic ? 'rtl' : 'ltr'}
+          ref={panelRef}
           role="dialog"
+          style={panelStyle(placement, expanded)}
         >
           <div className="notification-head flex items-center gap-3 px-4 py-3">
             <span className="grid h-10 w-10 shrink-0 place-items-center"><Bell className="h-5 w-5" aria-hidden="true" /></span>
@@ -370,7 +438,9 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
               <span className="notification-footer-arrow grid h-9 w-9 place-items-center rounded-xl"><More className="h-5 w-5" aria-hidden="true" /></span>
             </button>
           )}
-        </div>
+        </div>,
+        // The app's root keeps the club colours and direction; the top bar's blur stays out of the way.
+        rootRef.current?.closest<HTMLElement>('[data-accent-mode]') ?? document.body,
       )}
     </div>
   );

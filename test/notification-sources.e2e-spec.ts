@@ -37,7 +37,7 @@ describe('notification centre linked to the app (e2e)', () => {
     const midnight = localMidnightUtc(today, TZ);
     const member = await prisma.member.create({ data: { homeBranchId: ids.a as string, fullName: 'Hana', phone: '+249913000001' } });
     const followUp = (dueAt: Date, status: 'OPEN' | 'DONE' = 'OPEN') => prisma.memberFollowUp.create({
-      data: { memberId: member.id, branchId: ids.a as string, dueAt, channel: 'CALL', status, createdById: ids.owner as string },
+      data: { memberId: member.id, branchId: ids.a as string, dueAt, channel: 'CALL', status, doneAt: status === 'DONE' ? new Date() : null, createdById: ids.owner as string },
     });
     ids.overdueAt = new Date(midnight.getTime() - 3_600_000).toISOString();
     await followUp(new Date(ids.overdueAt));
@@ -111,7 +111,7 @@ describe('notification centre linked to the app (e2e)', () => {
     const keys = ((await list(tok.owner).expect(200)).body.items as Item[]).map((i) => i.key);
     const after = await http().post('/notifications/read').set('Authorization', `Bearer ${tok.owner}`).send({ keys }).expect(200);
     expect(after.body.unreadCount).toBe(0);
-    await prisma.memberFollowUp.updateMany({ where: { branchId: ids.a as string, status: 'OPEN' }, data: { status: 'DONE' } });
+    await prisma.memberFollowUp.updateMany({ where: { branchId: ids.a as string, status: 'OPEN' }, data: { status: 'DONE', doneAt: new Date() } });
     await prisma.productStock.updateMany({ where: { branchId: ids.b as string }, data: { quantity: '100' } });
     expect(kinds((await list(tok.owner).expect(200)).body.items as Item[])).toEqual(['whatsapp.messages_failed']);
   });

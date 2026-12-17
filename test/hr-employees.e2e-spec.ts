@@ -92,6 +92,31 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     await api().get(`/hr/employees/${outside.body.id}`).set(auth(branchManagerToken)).expect(404);
   });
 
+  // HR-ENROLL-07: the staff list's "Add to HR" button links an existing account in one save.
+  it('adds an existing staff account to HR once, only in a branch where it works', async () => {
+    const trainer = await staffWithToken(app, prisma, '+249900009310', [{ role: 'TRAINER', branchId: branchA }]);
+    await api().post('/hr/employees').set(auth(branchManagerToken)).send({
+      userId: trainer.userId, fullName: 'Existing Trainer', branchId: branchB, title: 'Coach', startsOn: '2026-01-01',
+    }).expect(403);
+    await api().post('/hr/employees').set(auth(ownerToken)).send({
+      userId: trainer.userId, fullName: 'Existing Trainer', branchId: branchB, title: 'Coach', startsOn: '2026-01-01',
+    }).expect(400);
+
+    const created = await api().post('/hr/employees').set(auth(branchManagerToken)).send({
+      userId: trainer.userId, fullName: 'Existing Trainer', branchId: branchA, title: 'Coach', startsOn: '2026-01-01',
+    }).expect(201);
+    expect(created.body.userId).toBe(trainer.userId);
+    expect(created.body.employmentPeriods[0].placements[0]).toMatchObject({ branchId: branchA, isPrimary: true, title: 'Coach' });
+
+    const staffList = await api().get('/staff').set(auth(ownerToken)).expect(200);
+    const row = staffList.body.find((s: { id: string }) => s.id === trainer.userId);
+    expect(row.employee).toMatchObject({ id: created.body.id, title: 'Coach' });
+
+    await api().post('/hr/employees').set(auth(ownerToken)).send({
+      userId: trainer.userId, fullName: 'Existing Trainer', branchId: branchA, title: 'Coach', startsOn: '2026-01-01',
+    }).expect(409);
+  });
+
   it('rejects a caller changing the requested branch id to escape their assignment', async () => {
     await api().post('/hr/employees').set(auth(branchManagerToken)).send({
       fullName: 'Cross Branch Attempt', branchId: branchB, title: 'Trainer', startsOn: '2026-01-01',

@@ -52,6 +52,9 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const canStatus = canStaff && auth.hasPermission('staff.status');
   // HR-SCREENS-06: the full employee file (employment, contract, attendance, shifts, leave, payslips, change log).
   const canOpenEmployeeFile = auth.hasPermission('hr.employee.read');
+  // HR-ENROLL-07: put an existing account into HR (profile, first employment period and main workplace in one save).
+  // The button follows the Roles switch for "manage employee profiles", so the owner turns it on or off per role.
+  const canEnroll = auth.hasPermission('hr.employee.manage');
   const canReadTeams = auth.hasPermission('hr.teams.read');
   const canManageTeams = auth.hasPermission('hr.teams.manage');
   const canCustomRoles = auth.hasPermission('role.manage');
@@ -190,6 +193,28 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
     }, pick('تم حفظ الأدوار والفروع.', 'Roles and branches saved.'));
   }
 
+  // The branches where this account works (not as a kiosk) and the reader can act; an all-branches role allows every branch.
+  function enrollBranches(member: Staff) {
+    const working = member.staffAssignments.filter((a) => a.role !== 'KIOSK');
+    if (working.some((a) => a.branchId === null)) return auth.branches;
+    return auth.branches.filter((b) => working.some((a) => a.branchId === b.id));
+  }
+
+  async function enroll(event: FormEvent<HTMLFormElement>, member: Staff) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const body = {
+      userId: member.id,
+      fullName: (member.fullName ?? '').trim() || member.phone,
+      branchId: String(form.get('branchId') ?? ''),
+      title: String(form.get('title') ?? '').trim(),
+      startsOn: String(form.get('startsOn') ?? ''),
+    };
+    await action(async () => {
+      await apiRequest('/hr/employees', { method: 'POST', body });
+    }, pick('أُضيف إلى الموارد البشرية، ويظهر الآن في الحضور والورديات والإجازات والرواتب.', 'Added to HR. They now appear in attendance, shifts, leave and payroll.'));
+  }
+
   async function resetPassword(member: Staff) {
     if (temporaryPassword.length < 12) { setError(pick('كلمة المرور المؤقتة يجب أن تكون 12 حرفاً على الأقل.', 'The temporary password must be at least 12 characters.')); return; }
     if (!window.confirm(pick('ستنتهي جلسات الموظف ويُطلب منه تغيير كلمة المرور بعد الدخول. متابعة؟', 'This ends their sessions and asks for a new password at next sign-in. Continue?'))) return;
@@ -283,6 +308,13 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
                 {openId === member.id && <div className="mt-3 space-y-4 rounded-xl bg-slate-50 p-4">
                   {member.employee && <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">{pick(`في الموارد البشرية برقم ${member.employee.employeeNo}`, `In HR as employee ${member.employee.employeeNo}`)}{canOpenEmployeeFile && <a className="font-semibold text-indigo-700 underline" href={employeeFileHash(member.employee.id)}>{pick('الملف الكامل: التوظيف والحضور والإجازات والرواتب', 'Full file: employment, attendance, leave and pay')}</a>}</p>}
+                  {!member.employee && canEnroll && member.status === 'ACTIVE' && enrollBranches(member).length > 0 && <form aria-label={pick('إضافة إلى الموارد البشرية', 'Add to HR')} className="grid gap-3 rounded-xl border border-indigo-200 bg-indigo-50 p-3 sm:grid-cols-4" onSubmit={(event) => void enroll(event, member)}>
+                    <p className="text-sm font-bold sm:col-span-4">{pick('ليس في الموارد البشرية بعد. أضِفه ليظهر في الحضور والورديات والإجازات والرواتب.', 'Not in HR yet. Add them to show in attendance, shifts, leave and payroll.')}</p>
+                    <label className="space-y-1 text-sm"><span>{pick('المسمى الوظيفي', 'Job title')}</span><input className="form-control" maxLength={120} minLength={2} name="title" placeholder={pick('مثال: مدرب لياقة', 'e.g. Fitness coach')} required /></label>
+                    <label className="space-y-1 text-sm"><span>{pick('تاريخ بدء العمل', 'Start date')}</span><input className="form-control" defaultValue={new Date().toLocaleDateString('en-CA')} name="startsOn" required type="date" /></label>
+                    <label className="space-y-1 text-sm"><span>{pick('الفرع', 'Branch')}</span><select className="form-control" defaultValue={enrollBranches(member)[0]?.id} name="branchId" required>{enrollBranches(member).map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></label>
+                    <button className="primary-button self-end" disabled={busy} type="submit"><UserPlus className="h-4 w-4" />{pick('إضافة إلى الموارد البشرية', 'Add to HR')}</button>
+                  </form>}
                   {(self ? canSelfUpdate : canUpdate) && <form className="grid gap-3 sm:grid-cols-3" onSubmit={(event) => void saveDetails(event, member)}>
                     <label className="space-y-1 text-sm"><span>{pick('الاسم', 'Name')}</span><input className="form-control" defaultValue={member.fullName ?? ''} name="fullName" required /></label>
                     <label className="space-y-1 text-sm"><span>{pick('الهاتف', 'Phone')}</span><input className="form-control" defaultValue={member.phone} dir="ltr" name="phone" required /></label>

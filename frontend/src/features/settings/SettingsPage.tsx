@@ -1,17 +1,18 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ArrowUpRight, Building2, ChevronLeft, ChevronRight, CreditCard, LayoutDashboard, MessageSquareText, Palette,
-  ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, Users,
+  IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
 import BrandIdentityPanel from './BrandIdentityPanel';
+import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
 // items of the chosen group. An item opens here, or, when it already has its own screen, links to it.
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -24,6 +25,8 @@ export type SettingsAccess = {
   plans: boolean;
   whatsappSettings: boolean;
   whatsappTemplates: boolean;
+  // MEM-ADD-004: customers and registration (subscription.settings.manage).
+  registration: boolean;
 };
 
 type Props = {
@@ -55,6 +58,13 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       items: [
         { id: 'staff', view: 'staff', icon: icon(Users), allowed: access.staff, ar: ['الموظفون', 'الحسابات والتعيينات والفروع'], en: ['Staff', 'Accounts, assignments and branches'] },
         { id: 'roles', link: 'roles', icon: icon(ShieldCheck), allowed: access.roles, ar: ['الأدوار والصلاحيات', 'ما يمكن لكل دور فعله'], en: ['Roles and permissions', 'What each role can do'] },
+      ],
+    },
+    {
+      id: 'customers', icon: icon(UserPlus),
+      ar: ['العملاء والتسجيل', 'إدارة تسجيل العملاء وهوياتهم'], en: ['Customers and registration', 'How members are registered and identified'],
+      items: [
+        { id: 'registration', view: 'registration', icon: icon(IdCard), allowed: access.registration, ar: ['التسجيل والهوية', 'الصورة والهوية والبيانات الإلزامية وولي الأمر'], en: ['Registration and identity', 'Photo, identity, required details and guardian'] },
       ],
     },
     {
@@ -158,6 +168,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding }:
           {view === 'branches' && access.branches && <AdministrationPage isArabic={isArabic} view="branches" />}
           {view === 'dashboard' && access.dashboard && <AdministrationPage isArabic={isArabic} view="dashboard" />}
           {view === 'staff' && access.staff && <AdministrationPage isArabic={isArabic} view="staff" />}
+          {view === 'registration' && access.registration && <RegistrationSettingsPanel isArabic={isArabic} />}
         </div>
       </div>
     </div>

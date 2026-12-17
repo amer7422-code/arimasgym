@@ -1,6 +1,7 @@
-import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
+import { IsDateString, IsIn, IsOptional, IsString, IsUUID, Length, Matches, MaxLength } from 'class-validator';
 import type { Gender, IdentityDocumentType, LeadStatus, MemberStatus } from '@prisma/client';
 import { PaginationDto } from '../common/pagination';
+import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from '../enrollment/eligibility';
 
 export const IDENTITY_TYPES: IdentityDocumentType[] = ['NATIONAL_ID', 'PASSPORT', 'RESIDENCE_PERMIT', 'OTHER'];
 
@@ -21,6 +22,8 @@ export class CreateMemberDto {
   @IsOptional() @IsString() @MaxLength(40) guardianRelation?: string;
   // A required registration rule passed with member.identity.override needs a reason (as in the add-member form).
   @IsOptional() @IsString() @Length(3, 500) overrideReason?: string;
+  // MEM-ADD-004: PNG, JPEG or WebP data URL; the screen shrinks the picture first.
+  @IsOptional() @IsString() @MaxLength(PHOTO_MAX_LENGTH) @Matches(PHOTO_PATTERN, { message: 'photo must be a PNG, JPEG or WebP image' }) photo?: string;
 }
 
 export class UpdateMemberDto {
@@ -79,4 +82,9 @@ export class ListLeadsDto extends PaginationDto {
   @IsOptional() @IsIn(LEAD_STATUSES) status?: LeadStatus;
   @IsOptional() @IsUUID() branchId?: string;
   @IsOptional() @IsIn(['true', 'false']) due?: string;
+}
+
+// MEM-ADD-004: replace the member's photo.
+export class SetMemberPhotoDto {
+  @IsString() @MaxLength(PHOTO_MAX_LENGTH) @Matches(PHOTO_PATTERN, { message: 'image must be a PNG, JPEG or WebP image' }) image!: string;
 }

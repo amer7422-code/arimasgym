@@ -36,6 +36,8 @@ export class CreatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
   // MEM-ADD-001: largest discount in percent; omitted or null = no cap.
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
+  // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.
+  @IsOptional() @IsBoolean() guardianRequired?: boolean;
 }
 
 // Changing a plan affects future sales only; sold subscriptions keep their copy.
@@ -48,6 +50,8 @@ export class UpdatePlanDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
   // null removes the cap.
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
+  // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.
+  @IsOptional() @IsBoolean() guardianRequired?: boolean;
 }
 
 export class CreatePlanTypeDto {

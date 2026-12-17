@@ -8,9 +8,13 @@ const settings: EligibilitySettings = {
   ptRequiresGymMembership: false,
   ptMinAge: 16,
   ptPlanTypeIds: ['pt-type'],
+  requirePhoto: false,
+  requireGender: false,
+  requireBirthDate: false,
+  requireEmergencyContact: false,
 };
 const newMember = { hasIdentity: false, hasGuardian: false, hasGymMembership: false };
-const plainPlan = { typeId: null, eligibleGender: null, minAge: null, maxAge: null };
+const plainPlan = { typeId: null, eligibleGender: null, minAge: null, maxAge: null, guardianRequired: false };
 
 describe('MEM-ADD-001 sale rules', () => {
   it('derives the amount from a percent and the percent from an amount', () => {
@@ -69,7 +73,7 @@ describe('MEM-ADD-001 eligibility', () => {
   });
 
   it('keeps the plan age and gender rules even for an override holder', () => {
-    const plan = { typeId: null, eligibleGender: 'FEMALE' as const, minAge: 18, maxAge: null };
+    const plan = { typeId: null, eligibleGender: 'FEMALE' as const, minAge: 18, maxAge: null, guardianRequired: false };
     const issues = checkEligibility(settings, { ...newMember, gender: 'MALE', birthDate: '2015-01-01' }, plan, '2026-12-16');
     expect(issues.map((i) => [i.code, i.overridable])).toEqual([['PLAN_GENDER', false], ['PLAN_AGE', false]]);
     const noBirthDate = checkEligibility(settings, { ...newMember, gender: 'FEMALE' }, plan, '2026-12-16');
@@ -85,5 +89,37 @@ describe('MEM-ADD-001 eligibility', () => {
     const adultWithGym = checkEligibility(on, { ...newMember, birthDate: '1990-05-01', hasGymMembership: true }, pt, '2026-12-16');
     expect(adultWithGym).toEqual([]);
     expect(checkEligibility(on, newMember, { ...plainPlan, typeId: 'gym-type' }, '2026-12-16')).toEqual([]);
+  });
+});
+
+describe('MEM-ADD-004 required details and guardian packages', () => {
+  const allRequired = { ...settings, requirePhoto: true, requireGender: true, requireBirthDate: true, requireEmergencyContact: true };
+
+  it('asks for the required details only when a member is added, and lets each be overridden', () => {
+    const issues = checkEligibility(allRequired, newMember, null, '2026-12-16', { registration: true });
+    expect(issues.map((i) => [i.code, i.overridable])).toEqual([
+      ['PHOTO_REQUIRED', true], ['GENDER_REQUIRED', true], ['BIRTH_DATE_REQUIRED', true], ['EMERGENCY_CONTACT_REQUIRED', true],
+    ]);
+    // A sale to an existing member does not ask for them again.
+    expect(checkEligibility(allRequired, newMember, plainPlan, '2026-12-16')).toEqual([]);
+  });
+
+  it('is satisfied when the details are given', () => {
+    const complete = { ...newMember, hasPhoto: true, gender: 'MALE' as const, birthDate: '1990-01-01', hasEmergencyContact: true };
+    expect(checkEligibility(allRequired, complete, null, '2026-12-16', { registration: true })).toEqual([]);
+  });
+
+  it('needs a guardian for a package marked so, whatever the age, without an override', () => {
+    const plan = { ...plainPlan, guardianRequired: true };
+    const adult = { ...newMember, birthDate: '1990-01-01' };
+    expect(checkEligibility(settings, adult, plan, '2026-12-16')).toEqual([expect.objectContaining({ code: 'PLAN_GUARDIAN_REQUIRED', overridable: false })]);
+    expect(checkEligibility(settings, { ...adult, hasGuardian: true }, plan, '2026-12-16')).toEqual([]);
+  });
+
+  it('asks for the guardian once when the minors rule already asks', () => {
+    const plan = { ...plainPlan, guardianRequired: true };
+    const minor = { ...newMember, birthDate: '2012-01-01' };
+    const issues = checkEligibility({ ...settings, requireGuardianForMinors: true }, minor, plan, '2026-12-16');
+    expect(issues.map((i) => i.code)).toEqual(['GUARDIAN_REQUIRED']);
   });
 });

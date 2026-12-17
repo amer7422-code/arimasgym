@@ -57,6 +57,10 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     trainerCapacity: s.trainerCapacity,
     freezeBackdateMaxDays: s.freezeBackdateMaxDays,
     expiringWindowDays: s.expiringWindowDays,
+    requirePhoto: s.requirePhoto,
+    requireGender: s.requireGender,
+    requireBirthDate: s.requireBirthDate,
+    requireEmergencyContact: s.requireEmergencyContact,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -154,6 +158,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           trainerCapacity: dto.trainerCapacity,
           freezeBackdateMaxDays: dto.freezeBackdateMaxDays,
           expiringWindowDays: dto.expiringWindowDays,
+          requirePhoto: dto.requirePhoto,
+          requireGender: dto.requireGender,
+          requireBirthDate: dto.requireBirthDate,
+          requireEmergencyContact: dto.requireEmergencyContact,
           updatedById: staff.userId,
         },
       });
@@ -253,6 +261,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         eligibleGender: plan.eligibleGender,
         minAge: plan.minAge,
         maxAge: plan.maxAge,
+        guardianRequired: plan.guardianRequired,
       })),
       sellers: [...people.values()].map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
       trainers,
@@ -340,8 +349,10 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         hasIdentity: Boolean(m.identityType && m.identityNumber?.trim()),
         hasGuardian: Boolean(m.guardianName?.trim() && m.guardianPhone?.trim()),
         hasGymMembership: false,
+        hasPhoto: Boolean(m.photo),
+        hasEmergencyContact: Boolean(m.emergencyContactName?.trim() && m.emergencyContactPhone?.trim()),
       };
-      const issues = checkEligibility(settings, eligibilityMember, planInfo?.plan ?? null, startDate);
+      const issues = checkEligibility(settings, eligibilityMember, planInfo?.plan ?? null, startDate, { registration: true });
       if (dto.healthProfile && settings.healthProfileMode === 'OFF') throw new BadRequestException('The sport and health profile is turned off in the subscription settings');
       if (settings.healthProfileMode === 'REQUIRED' && !healthCompletion(dto.healthProfile ?? {}).healthQuestionsAnswered) {
         issues.push({ code: 'HEALTH_PROFILE_REQUIRED', overridable: false, message: 'Answer the five health questions (injuries, conditions, medicines, allergies, doctor\'s clearance)' });
@@ -373,6 +384,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         guardianName: m.guardianName,
         guardianPhone: m.guardianPhone,
         guardianRelation: m.guardianRelation,
+        photo: m.photo,
       }, tx, { rulesChecked: true });
 
       let subscription: EnrollmentResponse['subscription'] = null;

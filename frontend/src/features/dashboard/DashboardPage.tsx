@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, ShoppingCart, Users, Wallet } from 'lucide-react';
+import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, RefreshCw, ScanLine, ShoppingCart, UserPlus, Users, Wallet } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
@@ -24,8 +24,8 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
-type QuickActionId = Destination;
+type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
+type QuickActionId = Exclude<Destination, 'memberCreate'>;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
 const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
@@ -189,6 +189,8 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     reception: isArabic ? 'الاستقبال وتسجيل الحضور' : 'Reception & check-in',
     attendance: isArabic ? 'حركة الحضور' : 'Attendance activity',
     membersAction: isArabic ? 'إدارة الأعضاء' : 'Manage members',
+    addMember: isArabic ? 'إضافة عضو' : 'Add member',
+    addMemberHint: isArabic ? 'تسجيل عضو جديد مع الصورة والاشتراك والدفع' : 'Register a new member with photo, subscription and payment',
     leads: isArabic ? 'العملاء المحتملون' : 'Leads & follow-ups',
     cash: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments',
     pos: isArabic ? 'نقطة البيع' : 'Point of sale',
@@ -231,6 +233,13 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         greeting={`${t.greeting}، ${auth.user?.fullName || auth.user?.phone || ''}`}
         isArabic={isArabic}
       />
+
+      {/* MEM-ADD-004: the most used desk action, one tap from the dashboard. */}
+      {auth.hasPermission('member.write') && (
+        <button className="primary-button min-h-12 self-start px-5 text-base" onClick={() => onNavigate('memberCreate')} title={t.addMemberHint} type="button">
+          <UserPlus aria-hidden="true" className="h-5 w-5" />{t.addMember}
+        </button>
+      )}
 
       {customizeAllowed && customizeOpen && (
         <section aria-label={t.customize} className="rounded-2xl border border-slate-200 bg-white p-5">

@@ -17,6 +17,8 @@ export type MemberStep = {
   emergencyContactName: string;
   emergencyContactPhone: string;
   notes: string;
+  // MEM-ADD-004: a small PNG, JPEG or WebP data URL, or ''.
+  photo: string;
 };
 
 export type PaymentLine = { method: PaymentMethod; amount: string; reference: string };
@@ -114,7 +116,7 @@ export function normalizeForm(data: Partial<EnrollmentForm> & Pick<EnrollmentFor
 
 export const emptyMember: MemberStep = {
   fullName: '', phone: '', gender: '', birthDate: '', identityType: '', identityNumber: '',
-  guardianName: '', guardianPhone: '', guardianRelation: '', emergencyContactName: '', emergencyContactPhone: '', notes: '',
+  guardianName: '', guardianPhone: '', guardianRelation: '', emergencyContactName: '', emergencyContactPhone: '', notes: '', photo: '',
 };
 
 export function emptySubscription(today: string, sellerId = ''): SubscriptionStep {
@@ -193,9 +195,44 @@ export function stepOneProblems(member: MemberStep, rules: { requireGuardianForM
   return problems;
 }
 
+// MEM-ADD-004: the fields the subscription settings make required. A missing one is a rule the server can let
+// through with an override reason, like a missing identity document.
+export type RequiredFieldRules = { requirePhoto?: boolean; requireGender?: boolean; requireBirthDate?: boolean; requireEmergencyContact?: boolean };
+export type RequiredFieldCode = 'PHOTO_REQUIRED' | 'GENDER_REQUIRED' | 'BIRTH_DATE_REQUIRED' | 'EMERGENCY_CONTACT_REQUIRED';
+
+export function missingRequiredFields(member: MemberStep, rules: RequiredFieldRules): RequiredFieldCode[] {
+  const missing: RequiredFieldCode[] = [];
+  if (rules.requirePhoto && !member.photo) missing.push('PHOTO_REQUIRED');
+  if (rules.requireGender && !member.gender) missing.push('GENDER_REQUIRED');
+  if (rules.requireBirthDate && !member.birthDate) missing.push('BIRTH_DATE_REQUIRED');
+  if (rules.requireEmergencyContact && !(member.emergencyContactName.trim() && member.emergencyContactPhone.trim())) missing.push('EMERGENCY_CONTACT_REQUIRED');
+  return missing;
+}
+
+// MEM-ADD-004: the guardian fields are folded away unless something asks for them: the chosen package needs a
+// guardian, the member is under 18 while the minors rule is on, or guardian details were already typed.
+export function guardianNeeded(
+  member: MemberStep,
+  rules: { requireGuardianForMinors: boolean },
+  plan: { guardianRequired?: boolean } | null,
+  today: string,
+): { shown: boolean; required: boolean; reason: 'plan' | 'minor' | null } {
+  if (plan?.guardianRequired) return { shown: true, required: true, reason: 'plan' };
+  const age = ageOn(member.birthDate, today);
+  if (rules.requireGuardianForMinors && age !== null && age < 18) return { shown: true, required: true, reason: 'minor' };
+  const typed = Boolean(member.guardianName.trim() || member.guardianPhone.trim() || member.guardianRelation.trim());
+  return { shown: typed, required: false, reason: null };
+}
+
+// The form kept in a draft: the photo is left out, so a draft stays small. It is chosen again when the draft is opened.
+export function draftData(form: EnrollmentForm): EnrollmentForm {
+  return { ...form, member: { ...form.member, photo: '' } };
+}
+
 // The body sent to POST /enrollments. Empty fields are left out so the server's optional rules apply.
 // What is kept in the browser for a save that got no answer: the form without identity, guardian, emergency
-// contact, notes or health answers, which staff type again. The save itself is matched by a hash of the full body.
+// contact, notes or health answers, which staff type again. The photo is kept (MEM-ADD-004): a new camera shot
+// would never match the first one, and the same save has to be sent again unchanged. The save itself is matched by a hash of the full body.
 export const PRIVATE_MEMBER_FIELDS = [
   'identityNumber', 'guardianName', 'guardianPhone', 'guardianRelation', 'emergencyContactName', 'emergencyContactPhone', 'notes',
 ] as const;
@@ -218,6 +255,7 @@ export function enrollmentBody(form: EnrollmentForm, branchId: string, draftId: 
     ['gender', m.gender], ['birthDate', m.birthDate], ['identityType', m.identityType], ['identityNumber', m.identityNumber.trim()],
     ['guardianName', m.guardianName.trim()], ['guardianPhone', m.guardianPhone.trim()], ['guardianRelation', m.guardianRelation.trim()],
     ['emergencyContactName', m.emergencyContactName.trim()], ['emergencyContactPhone', m.emergencyContactPhone.trim()], ['notes', m.notes.trim()],
+    ['photo', m.photo],
   ];
   for (const [key, value] of optional) if (value) member[key] = value;
   const body: Record<string, unknown> = { branchId, member };

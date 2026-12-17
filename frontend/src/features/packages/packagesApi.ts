@@ -21,6 +21,8 @@ export type Package = {
   maxFreezeDays: number;
   // Highest discount, as a percent, a seller without the unlimited-discount right may give. Null: no cap.
   maxDiscountPercent?: string | null;
+  // MEM-ADD-004: a guardian's name and phone are needed to sell this package.
+  guardianRequired?: boolean;
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
@@ -39,9 +41,10 @@ export type PackageInput = {
   typeId?: string;
   showInApp?: boolean;
   maxDiscountPercent?: string;
+  guardianRequired?: boolean;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; guardianRequired?: boolean };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

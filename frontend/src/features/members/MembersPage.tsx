@@ -7,6 +7,8 @@ import SubscriptionsPanel from './SubscriptionsPanel';
 import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
 import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
+import MemberPhotoPicker from './MemberPhotoPicker';
+import MemberProfilePhoto from './MemberProfilePhoto';
 
 type MemberListItem = {
   id: string;
@@ -48,6 +50,8 @@ type MemberDetail = {
   guardianName?: string | null;
   guardianPhone?: string | null;
   guardianRelation?: string | null;
+  // MEM-ADD-004: a photo is stored; it is fetched on its own.
+  hasPhoto?: boolean;
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
   notes: string | null;
   homeBranchId: string;
@@ -94,6 +98,7 @@ type MemberForm = {
   guardianPhone: string;
   guardianRelation: string;
   overrideReason: string;
+  photo: string;
 };
 
 const emptyForm: MemberForm = {
@@ -111,6 +116,7 @@ const emptyForm: MemberForm = {
   guardianPhone: '',
   guardianRelation: '',
   overrideReason: '',
+  photo: '',
 };
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -334,6 +340,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
       guardianPhone: detail.guardianPhone ?? '',
       guardianRelation: detail.guardianRelation ?? '',
       overrideReason: '',
+      photo: '',
       status: detail.status,
     });
     setFormMode('edit');
@@ -365,6 +372,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
             ...(form.guardianPhone.trim() ? { guardianPhone: form.guardianPhone.trim() } : {}),
             ...(form.guardianRelation.trim() ? { guardianRelation: form.guardianRelation.trim() } : {}),
             ...(canOverrideRules && form.overrideReason.trim() ? { overrideReason: form.overrideReason.trim() } : {}),
+            ...(form.photo ? { photo: form.photo } : {}),
           },
         });
         setFormMode(null);
@@ -518,6 +526,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
           {formMode ? (
             <form className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" onSubmit={submitMember}>
               <div className="flex items-center justify-between gap-3"><h2 className="font-extrabold text-slate-900">{formMode === 'create' ? text.create : text.edit}</h2><button aria-label={text.cancel} className="icon-button" onClick={() => setFormMode(null)} type="button"><X className="h-4 w-4" /></button></div>
+              {formMode === 'create' && <MemberPhotoPicker isArabic={isArabic} onChange={(photo) => setForm({ ...form, photo })} value={form.photo} />}
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.name} *</span><input className="form-control" minLength={2} maxLength={120} onChange={(event) => setForm({ ...form, fullName: event.target.value })} required value={form.fullName} /></label>
               <label className="block space-y-1.5"><span className="text-sm font-semibold">{text.phone} *</span><input className="form-control" dir="ltr" maxLength={30} onChange={(event) => setForm({ ...form, phone: event.target.value })} required value={form.phone} /></label>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -554,6 +563,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
           ) : detail ? (
             <div className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex flex-wrap items-start justify-between gap-3">
+                <MemberProfilePhoto canWrite={canWrite} hasPhoto={Boolean(detail.hasPhoto)} isArabic={isArabic} key={detail.id} memberId={detail.id} />
                 <div><p className="text-xs font-bold text-slate-400">{text.profile}</p><h2 className="mt-1 text-xl font-black text-slate-950">{detail.fullName}</h2><p className="mt-1 text-sm text-slate-500">#{formatNumber(detail.memberNo, locale)} · {detail.homeBranch.name}</p></div>
                 <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold">{statusLabel(detail.status, isArabic)}</span>
               </div>

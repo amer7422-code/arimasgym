@@ -674,6 +674,7 @@ model Member {
   posSales        PosSale[]
   followUps       MemberFollowUp[]
   healthProfile   MemberHealthProfile?
+  photo           MemberPhoto?
 
   @@index([homeBranchId])
   @@index([fullName])
@@ -741,6 +742,8 @@ model Plan {
   eligibleGender        Gender?                @map("eligible_gender")
   minAge                Int?                   @map("min_age") @db.SmallInt
   maxAge                Int?                   @map("max_age") @db.SmallInt
+  // MEM-ADD-004: this package needs a guardian's name and phone, whatever the member's age.
+  guardianRequired      Boolean                @default(false) @map("guardian_required")
   firstSubscriptionOnly Boolean                @default(false) @map("first_subscription_only")
   accessWindows         Json?                  @map("access_windows") @db.JsonB
   minFreezeDays         Int?                   @map("min_freeze_days") @db.SmallInt
@@ -1913,6 +1916,11 @@ model SubscriptionSettings {
   freezeBackdateMaxDays    Int      @default(7) @map("freeze_backdate_max_days") @db.SmallInt
   // Days ahead the expiring-subscriptions list looks by default.
   expiringWindowDays       Int      @default(7) @map("expiring_window_days") @db.SmallInt
+  // MEM-ADD-004. Member details the owner makes required when a member is added (otherwise optional).
+  requirePhoto             Boolean  @default(false) @map("require_photo")
+  requireGender            Boolean  @default(false) @map("require_gender")
+  requireBirthDate         Boolean  @default(false) @map("require_birth_date")
+  requireEmergencyContact  Boolean  @default(false) @map("require_emergency_contact")
   updatedById              String?  @map("updated_by_id") @db.Uuid
   updatedAt                DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -2003,4 +2011,17 @@ model MemberHealthProfile {
   updatedBy User?  @relation(fields: [updatedById], references: [id], onDelete: SetNull)
 
   @@map("member_health_profiles")
+}
+
+// MEM-ADD-004: the member's photo, for staff to recognise the member at the desk. A small PNG, JPEG or WebP
+// data URL (the screen shrinks it before sending), kept apart so member lists never load it.
+model MemberPhoto {
+  memberId    String   @id @map("member_id") @db.Uuid
+  image       String
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@map("member_photos")
 }

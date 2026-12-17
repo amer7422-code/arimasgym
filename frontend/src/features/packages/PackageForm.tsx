@@ -56,6 +56,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     packageType: isArabic ? 'نوع الباقة' : 'Package type',
     noType: isArabic ? 'بدون نوع' : 'No type',
     showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
+    guardianRequired: isArabic ? 'تتطلب بيانات ولي الأمر' : 'Needs a guardian',
+    guardianRequiredHint: isArabic ? 'تظهر بيانات ولي الأمر عند اختيار الباقة ويلزم إدخال اسمه وهاتفه، مثل باقات الأطفال.' : "The guardian details open when this package is chosen, and a name and phone are needed, as for children's packages.",
     ownership: isArabic ? 'ملكية الباقة' : 'Ownership',
     orgWide: isArabic ? 'باقة عامة للمؤسسة' : 'Organization-wide package',
     access: isArabic ? 'نطاق الوصول' : 'Access scope',
@@ -117,6 +119,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [types, setTypes] = useState<PackageType[]>([]);
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
   const [showInApp, setShowInApp] = useState(editing?.showInApp ?? from?.showInApp ?? false);
+  const [guardianRequired, setGuardianRequired] = useState(editing?.guardianRequired ?? from?.guardianRequired ?? false);
   const [ownerBranchId, setOwnerBranchId] = useState(auth.isOwner ? (from?.branchId ?? '') : (branchId ?? ''));
   const [access, setAccess] = useState<PackageAccess>(auth.isOwner ? (from?.access ?? 'HOME_BRANCH') : 'HOME_BRANCH');
   const [allowed, setAllowed] = useState<string[]>(from?.access === 'SELECTED_BRANCHES' ? from.allowedBranchIds : []);
@@ -149,7 +152,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       if (editing) {
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -162,6 +165,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           maxFreezeDays: Number(freeze || 30),
           ...(typeId ? { typeId } : {}),
           showInApp,
+          guardianRequired,
           ...(discountCap.trim() ? { maxDiscountPercent: discountCap.trim() } : {}),
           ...(ownerBranchId ? { branchId: ownerBranchId } : {}),
           ...(access === 'SELECTED_BRANCHES' ? { allowedBranchIds: allowed } : {}),
@@ -248,6 +252,10 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           <label className="flex items-center gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
             <input checked={showInApp} onChange={(event) => setShowInApp(event.target.checked)} type="checkbox" />
             {t.showInApp}
+          </label>
+          <label className="flex items-start gap-3 rounded-xl border border-slate-200 p-3 text-sm font-bold text-slate-700">
+            <input checked={guardianRequired} className="mt-1" onChange={(event) => setGuardianRequired(event.target.checked)} type="checkbox" />
+            <span>{t.guardianRequired}<span className="block text-xs font-normal text-slate-500">{t.guardianRequiredHint}</span></span>
           </label>
           {editing ? (
             <dl className="grid gap-2 text-sm">

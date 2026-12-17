@@ -20,6 +20,11 @@ type Settings = {
   trainerCapacity: number;
   freezeBackdateMaxDays: number;
   expiringWindowDays: number;
+  // MEM-ADD-004: fields required when a member is added.
+  requirePhoto: boolean;
+  requireGender: boolean;
+  requireBirthDate: boolean;
+  requireEmergencyContact: boolean;
   updatedAt: string;
 };
 
@@ -72,6 +77,16 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     videoUrl: isArabic ? 'رابط فيديو الشرح للموظفين (https)' : 'Staff walkthrough video link (https)',
     savedOk: isArabic ? 'تم حفظ الإعدادات.' : 'Settings saved.',
     loading: isArabic ? 'جارٍ التحميل…' : 'Loading…',
+    registrationMoved: isArabic ? 'إثبات الهوية وولي الأمر والصورة والبيانات الإلزامية عند إضافة عضو: الإعدادات ← العملاء والتسجيل ← التسجيل والهوية.' : 'Identity, guardian, photo and required details for a new member: Settings → Customers and registration → Registration and identity.',
+    fields: isArabic ? 'بيانات العضو عند الإضافة' : 'Member details when adding',
+    fieldsHint: isArabic ? 'الاسم والهاتف إلزاميان دائماً. يمكن لمن لديه صلاحية التجاوز إكمال التسجيل بسبب مكتوب.' : 'Name and phone are always required. Staff allowed to override can still save with a written reason.',
+    required: isArabic ? 'إلزامي' : 'Required',
+    optional: isArabic ? 'اختياري' : 'Optional',
+    fieldPhoto: isArabic ? 'صورة العميل' : 'Member photo',
+    fieldGender: isArabic ? 'الجنس' : 'Gender',
+    fieldBirthDate: isArabic ? 'تاريخ الميلاد' : 'Birth date',
+    fieldEmergency: isArabic ? 'جهة اتصال الطوارئ (الاسم والهاتف)' : 'Emergency contact (name and phone)',
+    fieldIdentity: isArabic ? 'إثبات الهوية' : 'Identity document',
   };
 
   useEffect(() => {
@@ -109,9 +124,10 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
     setSaving(true);
     setError(null);
     try {
-      const { subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources } = settings;
+      // Registration rules (identity, guardian, photo, required details) are saved from Settings → Customers and registration.
+      const { subscriptionOptional, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources } = settings;
       const body = {
-        subscriptionOptional, requireIdentity, requireGuardianForMinors, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources,
+        subscriptionOptional, ptRequiresGymMembership, ptMinAge, ptPlanTypeIds, sources,
         healthProfileMode: settings.healthProfileMode, defaultFollowUpDays: settings.defaultFollowUpDays,
         helpVideoUrl: settings.helpVideoUrl ?? '', trainerCapacity: settings.trainerCapacity,
         freezeBackdateMaxDays: settings.freezeBackdateMaxDays, expiringWindowDays: settings.expiringWindowDays,
@@ -162,8 +178,6 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
               <div className="space-y-3">
                 {([
                   ['subscriptionOptional', t.subscriptionOptional],
-                  ['requireIdentity', t.requireIdentity],
-                  ['requireGuardianForMinors', t.requireGuardian],
                   ['ptRequiresGymMembership', t.ptGym],
                 ] as const).map(([key, label]) => (
                   <label className="flex items-center justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3" key={key}>
@@ -172,6 +186,8 @@ export default function SubscriptionSettingsPage({ isArabic }: Props) {
                   </label>
                 ))}
               </div>
+
+              <p className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-600">{t.registrationMoved}</p>
 
               <div className="grid gap-4 md:grid-cols-2">
                 <label className="block space-y-1.5">

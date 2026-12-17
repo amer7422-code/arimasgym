@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, MessageSquareText, Palette,
+  ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, LayoutPanelTop, MessageSquareText, Palette,
   IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
@@ -8,6 +8,7 @@ import AddMemberLayoutPanel from './AddMemberLayoutPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
+import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
@@ -15,7 +16,7 @@ import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -32,6 +33,8 @@ export type SettingsAccess = {
   registration: boolean;
   // HR-PAYROLL-05: payroll settings (hr.payroll.manage).
   payroll: boolean;
+  // HR-SCREENS-06: which tabs, reports and the trainer workspace show (hr.screens.manage).
+  staffScreens: boolean;
 };
 
 type Props = {
@@ -64,6 +67,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
         { id: 'staff', view: 'staff', icon: icon(Users), allowed: access.staff, ar: ['الموظفون', 'الحسابات والتعيينات والفروع'], en: ['Staff', 'Accounts, assignments and branches'] },
         { id: 'roles', link: 'roles', icon: icon(ShieldCheck), allowed: access.roles, ar: ['الأدوار والصلاحيات', 'ما يمكن لكل دور فعله'], en: ['Roles and permissions', 'What each role can do'] },
         { id: 'payroll', view: 'payroll', icon: icon(Banknote), allowed: access.payroll, ar: ['الرواتب', 'قيمة يوم الخصم والرواتب النقدية والخصومات التلقائية'], en: ['Payroll', 'Day rate, cash salaries and automatic deductions'] },
+        { id: 'staffScreens', view: 'staffScreens', icon: icon(LayoutPanelTop), allowed: access.staffScreens, ar: ['شاشات الموظفين', 'إظهار تبويبات ملف الموظف والتقارير ومساحة المدرب'], en: ['Staff screens', 'Show the employee file tabs, staff reports and trainer workspace'] },
       ],
     },
     {
@@ -182,6 +186,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding }:
           {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
+          {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
         </div>
       </div>
     </div>

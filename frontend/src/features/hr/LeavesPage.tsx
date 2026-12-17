@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Archive, ArchiveRestore, Ban, CalendarPlus, Check, LoaderCircle, Pencil, Plus, RefreshCw, RotateCcw, Save, X } from 'lucide-react';
+import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { LeaveRequestForm } from './LeaveRequestForm';
@@ -120,7 +121,7 @@ export default function LeavesPage({ isArabic }: Props) {
                 return (
                   <Fragment key={r.id}>
                     <tr className="border-t border-slate-100">
-                      <td className="p-3 font-semibold">{r.employeeName}</td>
+                      <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employeeProfileId} name={r.employeeName} /></td>
                       <td className="p-3"><span className="inline-block h-2.5 w-2.5 rounded-full" style={{ backgroundColor: r.color }} /> {r.typeName}{!r.paid && <span className="block text-xs text-slate-500">{pick('بدون أجر', 'Unpaid')}</span>}</td>
                       <td className="p-3" dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</td>
                       <td className="p-3 font-bold">{r.days}</td>

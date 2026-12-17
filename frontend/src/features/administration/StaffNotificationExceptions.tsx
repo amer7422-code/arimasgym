@@ -5,17 +5,27 @@ import { ApiError, apiRequest } from '../../api/client';
 // NOTIF-RBAC-01: one employee's exceptions to the Roles group "الإشعارات والتنبيهات". Each alert kind follows the
 // role, or is switched on or off for this employee only. Switching on never shows an alert from a screen the
 // employee cannot open; the server enforces that, this panel only says so.
-export type ReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance';
+export type KnownReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance' | 'followups' | 'stock';
+// NOTIF-HUB-01: a kind added on the server after this screen shows under the name the server sends.
+export type ReceiveKind = KnownReceiveKind | (string & {});
 export type PreferenceMode = 'ROLE' | 'ON' | 'OFF';
-export type NotificationPreference = { kind: ReceiveKind; mode: PreferenceMode; hasScreen: boolean; fromRole: boolean; receives: boolean };
+export type NotificationPreference = { kind: ReceiveKind; label?: string; mode: PreferenceMode; hasScreen: boolean; fromRole: boolean; receives: boolean };
 
-export const KIND_LABELS: Record<ReceiveKind, { ar: string; en: string }> = {
+export const KIND_LABELS: Record<KnownReceiveKind, { ar: string; en: string }> = {
   subscriptions: { ar: 'الاشتراكات والتجديد', en: 'Subscriptions and renewals' },
   leads: { ar: 'العملاء المحتملون ومتابعة المبيعات', en: 'Leads and sales follow-up' },
   cash: { ar: 'الخزينة', en: 'Cash drawer' },
   whatsapp: { ar: 'أعطال واتساب', en: 'WhatsApp problems' },
   attendance: { ar: 'حضور الموظفين', en: 'Staff attendance' },
+  followups: { ar: 'متابعات الأعضاء', en: 'Member follow-ups' },
+  stock: { ar: 'المخزون المنخفض', en: 'Low stock' },
 };
+
+export function kindName(item: NotificationPreference, isArabic: boolean): string {
+  const known = KIND_LABELS[item.kind as KnownReceiveKind];
+  if (known) return isArabic ? known.ar : known.en;
+  return item.label ?? item.kind;
+}
 
 type Props = { userId: string; isArabic: boolean };
 
@@ -61,7 +71,7 @@ export default function StaffNotificationExceptions({ userId, isArabic }: Props)
       {error && <p className="text-sm text-rose-700" role="alert">{error}</p>}
       {!items && !error && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</p>}
       {items?.map((item) => {
-        const name = isArabic ? KIND_LABELS[item.kind].ar : KIND_LABELS[item.kind].en;
+        const name = kindName(item, isArabic);
         return (
           <div className="grid gap-1 rounded-lg bg-white p-3 sm:grid-cols-[1fr_auto] sm:items-center" key={item.kind}>
             <div>

@@ -1,0 +1,25 @@
+import { staffAttendanceSource } from './attendance';
+import { cashLeftOpenSource } from './cash';
+import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
+import { lowStockSource } from './stock';
+import { subscriptionsSource } from './subscriptions';
+import type { NotificationSource } from './types';
+import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
+
+// NOTIF-HUB-01. Every feature that raises alerts in the bell, in the order its cards appear. To add one:
+//   1. a receive kind in RECEIVE_KINDS (types.ts) with its notify.* permission in common/permissions.ts, its
+//      Arabic label in the NOTIFICATIONS group of common/permission-info.ts and a catalog row in a migration;
+//   2. a source file here, with the screen permission of the page its cards open;
+//   3. its words and buttons in frontend/src/shared/notificationKinds.ts (until then the bell shows a plain card).
+// notification-sources.spec.ts refuses a kind without a switch, a switch without a source, and a key pattern
+// that clashes with another source's.
+export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
+  cashLeftOpenSource,
+  whatsappDisconnectedSource,
+  whatsappFailedSource,
+  leadFollowUpsSource,
+  memberFollowUpsSource,
+  subscriptionsSource,
+  staffAttendanceSource,
+  lowStockSource,
+];

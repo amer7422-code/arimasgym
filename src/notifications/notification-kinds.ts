@@ -1,81 +1,87 @@
 import { scopeForPermissions, type BranchScope, type StaffContext } from '../auth/staff-scope';
+import { PERMISSION_INFO } from '../common/permission-info';
 import type { Permission } from '../common/permissions';
+import { NOTIFICATION_SOURCES } from './sources';
+import { RECEIVE_KINDS, type NotificationSource, type ReceiveKind } from './sources/types';
 
-// NOTIF-RBAC-01. Each alert kind needs two permissions in a branch: the screen permission (the alert opens that
-// screen and shows what it shows) and the receive permission from the Roles group "الإشعارات والتنبيهات". An
-// employee's own exception, set from the staff edit page, replaces the receive permission for that employee in every
-// branch, on or off. It never replaces the screen permission, so an exception cannot show what the screen hides.
-export const NOTIFICATION_KINDS = [
-  { kind: 'subscriptions', screen: 'subscription.expiring.manage', receive: 'notify.subscriptions' },
-  { kind: 'leads', screen: 'lead.manage', receive: 'notify.leads' },
-  { kind: 'cash', screen: 'cash.session', receive: 'notify.cash' },
-  { kind: 'whatsapp', screen: 'whatsapp.account.manage', receive: 'notify.whatsapp' },
-  { kind: 'attendance', screen: 'hr.attendance.read', receive: 'notify.attendance' },
-] as const satisfies readonly { kind: string; screen: Permission; receive: Permission }[];
-
-export type ReceiveKind = (typeof NOTIFICATION_KINDS)[number]['kind'];
-export const RECEIVE_KIND_KEYS: readonly ReceiveKind[] = NOTIFICATION_KINDS.map((k) => k.kind);
+// NOTIF-RBAC-01 and NOTIF-HUB-01. Each alert source needs two permissions in a branch: the screen permission (its
+// cards open that screen and show what it shows) and the receive permission of its kind, from the Roles group
+// "الإشعارات والتنبيهات". An employee's own exception, set from the staff edit page, replaces the receive permission
+// for that employee in every branch, on or off. It never replaces the screen permission, so an exception cannot show
+// what the screen hides.
+export { RECEIVE_KINDS, type ReceiveKind };
+export const NOTIFICATION_KINDS = RECEIVE_KINDS;
+export const RECEIVE_KIND_KEYS: readonly ReceiveKind[] = RECEIVE_KINDS.map((k) => k.kind);
 
 export function isReceiveKind(value: string): value is ReceiveKind {
   return (RECEIVE_KIND_KEYS as readonly string[]).includes(value);
 }
 
-// The screen permissions. A staff member holding none of them can never receive an alert and has no bell.
-export const NOTIFICATION_SCREEN_PERMISSIONS: readonly Permission[] = NOTIFICATION_KINDS.map((k) => k.screen);
+// The screen permissions. A staff member holding none of them can never receive an alert.
+export const NOTIFICATION_SCREEN_PERMISSIONS: readonly Permission[] = [...new Set(NOTIFICATION_SOURCES.map((s) => s.screen))];
 
 export type NotificationOverrides = ReadonlyMap<ReceiveKind, boolean>;
 
 const NONE: BranchScope = { kind: 'some', branchIds: [] };
 
-function isEmpty(scope: BranchScope): boolean {
+export function isEmptyScope(scope: BranchScope): boolean {
   return scope.kind === 'some' && scope.branchIds.length === 0;
 }
 
-// Where the staff member receives each kind of alert. The WhatsApp alert is organization-wide, so it needs both
-// permissions at organization level (scope 'all'); anything narrower receives nothing.
-export function receivingScopes(staff: StaffContext, overrides: NotificationOverrides): Map<ReceiveKind, BranchScope> {
-  const scopes = new Map<ReceiveKind, BranchScope>();
-  for (const { kind, screen, receive } of NOTIFICATION_KINDS) {
-    const override = overrides.get(kind);
-    let scope: BranchScope;
-    if (override === false) scope = NONE;
-    else if (override === true) scope = scopeForPermissions(staff, [screen]);
-    else scope = scopeForPermissions(staff, [screen, receive]);
-    if (kind === 'whatsapp' && scope.kind !== 'all') scope = NONE;
-    scopes.set(kind, scope);
-  }
-  return scopes;
+function receiveOf(kind: ReceiveKind): Permission {
+  return RECEIVE_KINDS.find((k) => k.kind === kind)!.receive;
 }
 
-export function receivingKinds(scopes: ReadonlyMap<ReceiveKind, BranchScope>): ReceiveKind[] {
-  return RECEIVE_KIND_KEYS.filter((kind) => {
-    const scope = scopes.get(kind);
-    return scope !== undefined && !isEmpty(scope);
-  });
+// Where the staff member receives one source's alerts. An organization-wide source needs both permissions at
+// organization level (scope 'all'); anything narrower receives nothing.
+export function sourceScope(staff: StaffContext, source: NotificationSource, overrides: NotificationOverrides): BranchScope {
+  const override = overrides.get(source.receiveKind);
+  let scope: BranchScope;
+  if (override === false) scope = NONE;
+  else if (override === true) scope = scopeForPermissions(staff, [source.screen]);
+  else scope = scopeForPermissions(staff, [source.screen, receiveOf(source.receiveKind)]);
+  if (source.organizationWide && scope.kind !== 'all') scope = NONE;
+  return scope;
 }
 
-// One row of the staff edit page: what the role gives, whether the screen is open to them at all, and the result.
+export function receivingScopes(staff: StaffContext, overrides: NotificationOverrides, sources: readonly NotificationSource[] = NOTIFICATION_SOURCES): Map<string, BranchScope> {
+  return new Map(sources.map((source) => [source.id, sourceScope(staff, source, overrides)]));
+}
+
+// The kinds the reader receives somewhere. Empty means the bell has nothing to show.
+export function receivingKinds(scopes: ReadonlyMap<string, BranchScope>, sources: readonly NotificationSource[] = NOTIFICATION_SOURCES): ReceiveKind[] {
+  return RECEIVE_KIND_KEYS.filter((kind) => sources.some((s) => s.receiveKind === kind && !isEmptyScope(scopes.get(s.id) ?? NONE)));
+}
+
+// One row of the staff edit page: what the role gives, whether any screen of that kind is open to them, and the result.
 export interface NotificationPreferenceState {
   kind: ReceiveKind;
+  // The switch's Arabic name in Roles, so the staff page names a kind it was not built with.
+  label: string;
   mode: 'ROLE' | 'ON' | 'OFF';
   hasScreen: boolean;
   fromRole: boolean;
   receives: boolean;
 }
 
-export function preferenceStates(staff: StaffContext, overrides: NotificationOverrides): NotificationPreferenceState[] {
-  const fromRole = receivingScopes(staff, new Map());
-  const effective = receivingScopes(staff, overrides);
-  return NOTIFICATION_KINDS.map(({ kind, screen }) => {
+export function preferenceStates(staff: StaffContext, overrides: NotificationOverrides, sources: readonly NotificationSource[] = NOTIFICATION_SOURCES): NotificationPreferenceState[] {
+  const fromRole = receivingKinds(receivingScopes(staff, new Map(), sources), sources);
+  const effective = receivingKinds(receivingScopes(staff, overrides, sources), sources);
+  return RECEIVE_KINDS.map(({ kind, receive }) => {
     const override = overrides.get(kind);
-    const screenScope = scopeForPermissions(staff, [screen]);
-    const hasScreen = kind === 'whatsapp' ? screenScope.kind === 'all' : !isEmpty(screenScope);
+    const hasScreen = sources.some((s) => s.receiveKind === kind && !isEmptyScope(sourceScope(staff, s, new Map([[kind, true]]))));
     return {
       kind,
+      label: PERMISSION_INFO[receive].label,
       mode: override === undefined ? 'ROLE' : override ? 'ON' : 'OFF',
       hasScreen,
-      fromRole: !isEmpty(fromRole.get(kind) ?? NONE),
-      receives: !isEmpty(effective.get(kind) ?? NONE),
+      fromRole: fromRole.includes(kind),
+      receives: effective.includes(kind),
     };
   });
+}
+
+// The read endpoint accepts only keys some source can make.
+export function notificationKeyPattern(sources: readonly NotificationSource[] = NOTIFICATION_SOURCES): RegExp {
+  return new RegExp(`^(?:${sources.map((s) => s.keyPattern).join('|')})$`);
 }

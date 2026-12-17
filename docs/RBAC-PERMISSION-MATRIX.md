@@ -85,6 +85,8 @@
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
+| `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
@@ -245,3 +247,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - `notify.attendance` joins the Roles group "الإشعارات والتنبيهات" (BRANCH; default OWNER and BRANCH_MANAGER). It shows the day's late clock-ins and pending corrections, only together with `hr.attendance.read`. Per-employee exceptions accept the new kind `attendance`.
 - Clock-ins come from a staff member's own code, signed by the server and valid for 60 seconds, scanned at the club (reception or kiosk), or from a manager at the moment it happens. There is no clock-in from a phone away from the club. Anything in the past is a correction.
 - Nobody records or decides about their own attendance. A correction of one's own record, or one asked by a holder of `hr.attendance.record` only, waits for a decision by a holder of `hr.attendance.correct`.
+
+## NOTIF-HUB-01 — Notification centre linked to the app (owner request 2026-12-17)
+
+- Every feature's alerts come from one source file under `src/notifications/sources/`, listed in `sources/index.ts`. A source names its receive kind and the screen permission of the page its cards open; an organization-wide source needs both at organization level.
+- New kinds: `notify.followups` (member follow-ups due) and `notify.stock` (low or out of stock), BRANCH level, defaults following `member.followup.manage` and `stock.read`; migration `20261217210000_notif_hub_01_feature_alerts` copies their setting rows. Failed WhatsApp messages join `notify.whatsapp` with `whatsapp.message.manage`.
+- `notification-sources.spec.ts` fails the build when a kind has no switch in the alerts group, a switch has no source, a source opens no real screen, or a system role's default switch differs from whether it can open a screen of that kind. So every future feature with alerts appears in Roles by itself.
+

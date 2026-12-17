@@ -33,12 +33,13 @@ export default function StaffReportsPage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   const canView = auth.hasPermission('report.view');
-  const available: { id: ReportId; label: string; allowed: boolean }[] = settings ? [
+  const reportRows: { id: ReportId; label: string; allowed: boolean }[] = settings ? [
     { id: 'headcount', label: pick('عدد الموظفين', 'Headcount'), allowed: settings.reportHeadcount && canView && auth.hasPermission('hr.employee.read') },
     { id: 'attendance', label: pick('الحضور الشهري', 'Monthly attendance'), allowed: settings.reportAttendance && canView && auth.hasPermission('hr.attendance.read') },
     { id: 'leaves', label: pick('استخدام الإجازات', 'Leave usage'), allowed: settings.reportLeaves && canView && auth.hasPermission('hr.leaves.read') },
     { id: 'payrollCost', label: pick('تكلفة الرواتب', 'Payroll cost'), allowed: settings.reportPayrollCost && canView && auth.hasPermission('hr.payroll.read') },
-  ].filter((r) => r.allowed) : [];
+  ] : [];
+  const available = reportRows.filter((r) => r.allowed);
 
   useEffect(() => {
     apiRequest<StaffScreenSettings>('/hr/screen-settings').then(setSettings).catch(() => setSettings(null));

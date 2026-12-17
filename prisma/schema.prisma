@@ -262,6 +262,7 @@ model Branch {
   attendanceEvents                    EmployeeAttendanceEvent[]
   attendanceCorrections               EmployeeAttendanceCorrection[]
   attendanceSettings                  AttendanceSettings?
+  leaveRequests                       LeaveRequest[]
 
   @@map("branches")
 }
@@ -382,6 +383,8 @@ model EmployeeProfile {
   shifts               EmployeeShift[]
   attendanceEvents     EmployeeAttendanceEvent[]
   attendanceCorrections EmployeeAttendanceCorrection[]
+  leaveRequests        LeaveRequest[]
+  leaveAllowances      LeaveAllowance[]
 
   @@map("employee_profiles")
 }
@@ -614,6 +617,81 @@ model AttendanceSettings {
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Cascade)
 
   @@map("attendance_settings")
+}
+
+enum LeaveRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+}
+
+// HR-LEAVES-04: a kind of leave for the whole organization. yearlyDays is the default number of days one employee
+// may take in a calendar year; null means no yearly limit (every day is still recorded). paid is only a mark for the
+// payroll phase, which decides any effect on pay.
+model LeaveType {
+  id         String    @id @default(uuid()) @db.Uuid
+  name       String    @unique(map: "leave_types_name_key") @db.VarChar(60)
+  color      String    @db.VarChar(7)
+  paid       Boolean   @default(true)
+  yearlyDays Int?      @map("yearly_days") @db.SmallInt
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  requests   LeaveRequest[]
+  allowances LeaveAllowance[]
+
+  @@map("leave_types")
+}
+
+// HR-LEAVES-04: one employee's own number of days of one leave type in one calendar year, in place of the type's
+// default.
+model LeaveAllowance {
+  employeeProfileId String   @map("employee_profile_id") @db.Uuid
+  leaveTypeId       String   @map("leave_type_id") @db.Uuid
+  year              Int      @db.SmallInt
+  days              Int      @db.SmallInt
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  leaveType       LeaveType       @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@id([employeeProfileId, leaveTypeId, year])
+  @@index([leaveTypeId])
+  @@map("leave_allowances")
+}
+
+// HR-LEAVES-04: a request for whole days off, from startsOn to endsOn inclusive, decided by someone other than the
+// employee. Rows are never deleted; a cancelled or rejected request stays as history.
+model LeaveRequest {
+  id                String             @id @default(uuid()) @db.Uuid
+  employeeProfileId String             @map("employee_profile_id") @db.Uuid
+  branchId          String             @map("branch_id") @db.Uuid
+  leaveTypeId       String             @map("leave_type_id") @db.Uuid
+  startsOn          DateTime           @map("starts_on") @db.Date
+  endsOn            DateTime           @map("ends_on") @db.Date
+  days              Int                @db.SmallInt
+  paid              Boolean
+  reason            String             @db.VarChar(300)
+  status            LeaveRequestStatus @default(PENDING)
+  requestedById     String             @map("requested_by_id") @db.Uuid
+  decidedById       String?            @map("decided_by_id") @db.Uuid
+  decidedAt         DateTime?          @map("decided_at") @db.Timestamptz(6)
+  decisionNote      String?            @map("decision_note") @db.VarChar(300)
+  cancelledById     String?            @map("cancelled_by_id") @db.Uuid
+  cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz(6)
+  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  employeeProfile EmployeeProfile @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  leaveType       LeaveType       @relation(fields: [leaveTypeId], references: [id], onDelete: Restrict)
+
+  @@index([employeeProfileId, startsOn])
+  @@index([branchId, status])
+  @@index([leaveTypeId])
+  @@map("leave_requests")
 }
 
 // HR-02C: contract identity is tied to one employee and one employment period.

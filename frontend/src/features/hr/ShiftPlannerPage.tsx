@@ -62,6 +62,8 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
     }
     return map;
   }, [plan]);
+  // HR-LEAVES-04: approved leave stays on the plan; a shift put on a leave day is confirmed first.
+  const leaveByCell = useMemo(() => new Map((plan?.leaves ?? []).map((l) => [cellKey(l.employeeProfileId, l.date), l])), [plan]);
 
   function toggle(keys: string[]) {
     setSelected((current) => {
@@ -141,7 +143,11 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
           </select>
         </label>
         <label className="flex items-center gap-2 text-sm"><input checked={replace} onChange={(e) => setReplace(e.target.checked)} type="checkbox" />{pick('استبدل الوردية الموجودة', 'Replace an existing shift')}</label>
-        <button className="primary-button" disabled={busy || !templateId || selected.size === 0} onClick={() => void write('/hr/shifts/assign')} type="button"><Wand2 className="h-4 w-4" />{pick(`تطبيق على ${selected.size} خلية`, `Apply to ${selected.size} cells`)}</button>
+        <button className="primary-button" disabled={busy || !templateId || selected.size === 0} onClick={() => {
+          const onLeave = [...selected].filter((k) => leaveByCell.has(k)).length;
+          if (onLeave > 0 && !window.confirm(pick(`${onLeave} من الخلايا المختارة يوم إجازة معتمدة. هل تضع الوردية عليها رغم ذلك؟`, `${onLeave} of the chosen cells are approved leave days. Put the shift on them anyway?`))) return;
+          void write('/hr/shifts/assign');
+        }} type="button"><Wand2 className="h-4 w-4" />{pick(`تطبيق على ${selected.size} خلية`, `Apply to ${selected.size} cells`)}</button>
         <button className="secondary-button" disabled={busy || selected.size === 0} onClick={() => { if (window.confirm(pick('إزالة الورديات من الخلايا المختارة؟', 'Remove the shifts from the chosen cells?'))) void write('/hr/shifts/clear'); }} type="button"><Eraser className="h-4 w-4" />{pick('مسح', 'Clear')}</button>
       </section>}
 
@@ -179,10 +185,12 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
                   const key = cellKey(employee.employeeProfileId, day);
                   const cellShifts = shiftsByCell.get(key) ?? [];
                   const isSelected = selected.has(key);
+                  const leave = leaveByCell.get(key);
                   return (
                     <td className="p-1 align-top" key={day}>
                       <button aria-pressed={isSelected} className={`min-h-14 w-full rounded-xl border p-1 text-start text-xs ${isSelected ? 'border-indigo-500 bg-indigo-50' : 'border-transparent hover:border-slate-200'}`} disabled={!canManage} onClick={() => toggle([key])} type="button">
-                        {cellShifts.length === 0 && <span className="text-slate-300">—</span>}
+                        {leave && <span className="mb-1 block rounded-lg border px-2 py-0.5 font-bold" style={{ borderColor: leave.color, color: leave.color }}>{pick(`إجازة: ${leave.typeName}`, `Leave: ${leave.typeName}`)}</span>}
+                        {cellShifts.length === 0 && !leave && <span className="text-slate-300">—</span>}
                         {cellShifts.map((s) => (
                           <span className="mb-1 block rounded-lg px-2 py-1 text-white" key={s.id} style={{ backgroundColor: s.color }}>
                             <span className="block truncate font-bold">{s.name}</span>
@@ -199,7 +207,7 @@ export default function ShiftPlannerPage({ isArabic, initialTemplateId = null }:
             <tr className="border-t border-slate-200 bg-slate-50 text-xs">
               <th className="sticky start-0 bg-slate-50 p-3 text-start">{pick('التغطية', 'Coverage')}</th>
               {days.map((day) => {
-                const count = employees.filter((e) => (shiftsByCell.get(cellKey(e.employeeProfileId, day)) ?? []).length > 0).length;
+                const count = employees.filter((e) => (shiftsByCell.get(cellKey(e.employeeProfileId, day)) ?? []).length > 0 && !leaveByCell.has(cellKey(e.employeeProfileId, day))).length;
                 return <td className={`p-2 text-center font-bold ${count === 0 ? 'text-rose-600' : 'text-slate-700'}`} key={day}>{pick(`${count} موظف`, `${count} staff`)}</td>;
               })}
               <td />

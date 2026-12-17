@@ -15,6 +15,7 @@ import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scope
 import { HealthController } from '../health/health.controller';
 import { ShiftPlanController, ShiftTemplatesController } from '../hr/shifts.controller';
 import { StaffAttendanceController } from '../hr/staff-attendance.controller';
+import { LeaveTypesController, LeavesController } from '../hr/leaves.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -50,7 +51,7 @@ const CONTROLLERS = [
   WhatsappAutomationsController,
   EnrollmentsController, SubscriptionSettingsController,
   MemberCareController, MemberFollowUpsController,
-  ShiftTemplatesController, ShiftPlanController, StaffAttendanceController,
+  ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -74,6 +75,17 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'StaffAttendanceController.corrections': { kind: 'permission', permissions: ['hr.attendance.read'] },
   'StaffAttendanceController.approve': { kind: 'permission', permissions: ['hr.attendance.correct'] },
   'StaffAttendanceController.reject': { kind: 'permission', permissions: ['hr.attendance.correct'] },
+  'LeaveTypesController.list': { kind: 'staff' },
+  'LeaveTypesController.create': { kind: 'permission', permissions: ['hr.leaves.manage'] },
+  'LeaveTypesController.update': { kind: 'permission', permissions: ['hr.leaves.manage'] },
+  'LeavesController.list': { kind: 'permission', permissions: ['hr.leaves.read'] },
+  'LeavesController.balances': { kind: 'permission', permissions: ['hr.leaves.read'] },
+  'LeavesController.mine': { kind: 'staff' },
+  'LeavesController.create': { kind: 'staff' },
+  'LeavesController.approve': { kind: 'permission', permissions: ['hr.leaves.approve'] },
+  'LeavesController.reject': { kind: 'permission', permissions: ['hr.leaves.approve'] },
+  'LeavesController.cancel': { kind: 'staff' },
+  'LeavesController.setAllowance': { kind: 'permission', permissions: ['hr.leaves.manage'] },
   'HealthController.live': { kind: 'public' },
   'HealthController.ready': { kind: 'public' },
   'AuthController.login': { kind: 'public' },
@@ -287,6 +299,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status',
     'hr.teams.read', 'hr.teams.manage',
     'hr.shifts.read', 'hr.shifts.manage', 'hr.attendance.read', 'hr.attendance.record', 'hr.attendance.correct', 'hr.attendance.scan',
+    'hr.leaves.read', 'hr.leaves.approve',
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'subscription.edit', 'subscription.seller.update', 'subscription.activation', 'subscription.expiring.manage',
@@ -294,7 +307,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
-    'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance',
+    'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.leaves',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',

@@ -39,20 +39,24 @@ export type PlannedShift = {
   overtimeAllowed: boolean;
 };
 
-export type ShiftPlan = { branchId: string; timeZone: string; weekStartsOn: number; from: string; to: string; employees: PlanEmployee[]; shifts: PlannedShift[]; templates: ShiftTemplate[] };
+// HR-LEAVES-04: one day of approved leave, at any branch of the person.
+export type LeaveDay = { requestId: string; employeeProfileId: string; branchId: string; date: string; typeName: string; color: string; paid: boolean };
+export type ShiftPlan = { branchId: string; timeZone: string; weekStartsOn: number; from: string; to: string; employees: PlanEmployee[]; shifts: PlannedShift[]; templates: ShiftTemplate[]; leaves: LeaveDay[] };
 export type ShiftWriteResult = { created: number; removed: number };
 export type AttendanceSettings = { branchId: string; lateGraceMinutes: number; earlyLeaveGraceMinutes: number; weekStartsOn: number };
 
 export type AttendanceEventType = 'IN' | 'OUT';
 export type AttendanceSource = 'MANUAL' | 'QR' | 'CORRECTION' | 'IMPORT';
 export type AttendanceEvent = { id: string; type: AttendanceEventType; occurredAt: string; source: AttendanceSource };
-export type DayStatus = 'SCHEDULED' | 'NOT_IN_YET' | 'ABSENT' | 'OPEN' | 'NO_CHECKOUT' | 'NO_CHECKIN' | 'PRESENT';
+export type DayStatus = 'SCHEDULED' | 'NOT_IN_YET' | 'ABSENT' | 'OPEN' | 'NO_CHECKOUT' | 'NO_CHECKIN' | 'PRESENT' | 'ON_LEAVE';
+export type AttendanceLeave = { requestId: string; typeName: string; color: string; paid: boolean };
 
 export type AttendanceDay = {
   employee: PlanEmployee;
   workDate: string;
   shift: PlannedShift | null;
   status: DayStatus;
+  leave: AttendanceLeave | null;
   firstIn: string | null;
   lastOut: string | null;
   lateMinutes: number;
@@ -62,7 +66,7 @@ export type AttendanceDay = {
   events: AttendanceEvent[];
 };
 
-export type AttendanceStats = { rows: number; present: number; absent: number; late: number; earlyLeave: number; overtime: number; open: number; pendingCorrections: number };
+export type AttendanceStats = { rows: number; present: number; absent: number; late: number; earlyLeave: number; overtime: number; open: number; onLeave: number; pendingCorrections: number };
 export type AttendanceDaily = { branchId: string; timeZone: string; from: string; to: string; lateGraceMinutes: number; earlyLeaveGraceMinutes: number; employees: PlanEmployee[]; rows: AttendanceDay[]; stats: AttendanceStats };
 export type MyAttendance = { employeeProfileId: string; fullName: string; rows: (Omit<AttendanceDay, 'employee'> & { branchId: string })[] };
 export type StaffCode = { code: string; expiresAt: string; fullName: string; qrSvg: string };
@@ -184,7 +188,55 @@ export const STATUS_LABELS: Record<DayStatus, { ar: string; en: string; tone: st
   NO_CHECKOUT: { ar: 'بلا انصراف', en: 'No clock-out', tone: 'bg-orange-100 text-orange-800' },
   NO_CHECKIN: { ar: 'بلا حضور', en: 'No clock-in', tone: 'bg-orange-100 text-orange-800' },
   PRESENT: { ar: 'حاضر', en: 'Present', tone: 'bg-emerald-100 text-emerald-800' },
+  ON_LEAVE: { ar: 'في إجازة', en: 'On leave', tone: 'bg-violet-100 text-violet-800' },
 };
+
+// HR-LEAVES-04: leave types, requests and yearly balances. Shapes follow docs/openapi.json.
+export type LeaveType = { id: string; name: string; color: string; paid: boolean; yearlyDays: number | null; archived: boolean };
+export type LeaveStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+export type LeaveRequest = {
+  id: string;
+  branchId: string;
+  branchName: string;
+  employeeProfileId: string;
+  employeeName: string;
+  employeeUserId: string | null;
+  leaveTypeId: string;
+  typeName: string;
+  color: string;
+  startsOn: string;
+  endsOn: string;
+  days: number;
+  paid: boolean;
+  reason: string;
+  status: LeaveStatus;
+  requestedById: string;
+  requestedByName: string | null;
+  decidedById: string | null;
+  decidedByName: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  cancelledById: string | null;
+  cancelledByName: string | null;
+  cancelledAt: string | null;
+  createdAt: string;
+};
+export type LeaveBalance = { leaveTypeId: string; allowance: number | null; custom: boolean; used: number; pending: number; remaining: number | null };
+export type LeaveBalances = { branchId: string; year: number; types: LeaveType[]; rows: { employee: PlanEmployee; balances: LeaveBalance[] }[] };
+export type MyLeaves = { employeeProfileId: string; fullName: string; year: number; types: LeaveType[]; balances: LeaveBalance[]; requests: LeaveRequest[]; branches: { id: string; name: string }[] };
+
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, { ar: string; en: string; tone: string }> = {
+  PENDING: { ar: 'بانتظار القرار', en: 'Waiting', tone: 'bg-amber-100 text-amber-800' },
+  APPROVED: { ar: 'معتمدة', en: 'Approved', tone: 'bg-emerald-100 text-emerald-800' },
+  REJECTED: { ar: 'مرفوضة', en: 'Refused', tone: 'bg-rose-100 text-rose-800' },
+  CANCELLED: { ar: 'ملغاة', en: 'Cancelled', tone: 'bg-slate-100 text-slate-600' },
+};
+
+/** Whole calendar days from start to end, both included; 0 when the range is wrong. */
+export function leaveDayCount(startsOn: string, endsOn: string): number {
+  if (!startsOn || !endsOn || endsOn < startsOn) return 0;
+  return Math.round((Date.parse(`${endsOn}T00:00:00Z`) - Date.parse(`${startsOn}T00:00:00Z`)) / 86_400_000) + 1;
+}
 
 export const SOURCE_LABELS: Record<AttendanceSource, { ar: string; en: string }> = {
   MANUAL: { ar: 'يدوي', en: 'Manual' },

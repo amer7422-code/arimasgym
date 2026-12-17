@@ -31,7 +31,9 @@ export type NotificationItem = {
   read: boolean;
 };
 
-type NotificationsResponse = { items: NotificationItem[]; unreadCount: number; truncated: boolean };
+// receiving (NOTIF-RBAC-01): the alert kinds this reader receives; empty means the role and the reader's own
+// exceptions switch every alert off, so the bell is hidden.
+type NotificationsResponse = { items: NotificationItem[]; unreadCount: number; truncated: boolean; receiving?: string[] };
 
 /** The permissions behind the alerts. Staff who hold none of them see no bell. */
 export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session', 'whatsapp.account.manage'] as const;
@@ -303,6 +305,8 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
     : (unread > 0 ? `Notifications: ${unread} unread` : 'Notifications');
   const BellIcon = unread > 0 ? BellRing : Bell;
   const More = isArabic ? ChevronLeft : ChevronRight;
+
+  if (!open && data?.receiving !== undefined && data.receiving.length === 0) return null;
 
   return (
     <div className="relative" ref={rootRef}>

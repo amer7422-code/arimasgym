@@ -3,6 +3,7 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { BranchScheduleService } from './branch-schedule.service';
 import { CreateBranchClosureDto, CreateBranchDto, CreateStaffDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import { SetNotificationPreferencesDto, type NotificationPreferencesResponse } from '../notifications/notifications.dto';
 import { OrgService } from './org.service';
 import type { BranchClosureResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
 
@@ -91,6 +92,19 @@ export class StaffController {
   @HttpCode(HttpStatus.OK)
   resetPassword(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: ResetStaffPasswordDto): Promise<ResetStaffPasswordResponse> {
     return this.org.resetPassword(staff, userId, dto.password);
+  }
+
+  // NOTIF-RBAC-01: per-employee alert exceptions, managed like the rest of the employee's account.
+  @Get(':userId/notification-preferences')
+  @RequirePermission('staff.update', 'staff.manage', { scope: 'branch' })
+  notificationPreferences(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string): Promise<NotificationPreferencesResponse> {
+    return this.org.notificationPreferences(staff, userId);
+  }
+
+  @Put(':userId/notification-preferences')
+  @RequirePermission('staff.update', 'staff.manage', { scope: 'branch' })
+  setNotificationPreferences(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: SetNotificationPreferencesDto): Promise<NotificationPreferencesResponse> {
+    return this.org.setNotificationPreferences(staff, userId, dto.preferences);
   }
 
   @Put(':userId/assignments')

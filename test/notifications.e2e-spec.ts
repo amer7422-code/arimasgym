@@ -17,6 +17,11 @@ describe('notification centre (e2e)', () => {
   const list = (token: string) => http().get('/notifications').set('Authorization', `Bearer ${token}`);
   const read = (token: string, keys: string[]) => http().post('/notifications/read').set('Authorization', `Bearer ${token}`).send({ keys });
   const readAll = (token: string) => http().post('/notifications/read-all').set('Authorization', `Bearer ${token}`);
+  const prefs = (token: string, userId: string) => http().get(`/staff/${userId}/notification-preferences`).set('Authorization', `Bearer ${token}`);
+  const setPrefs = (token: string, userId: string, preferences: { kind: string; mode: string }[]) =>
+    http().put(`/staff/${userId}/notification-preferences`).set('Authorization', `Bearer ${token}`).send({ preferences });
+  type Pref = { kind: string; mode: string; hasScreen: boolean; fromRole: boolean; receives: boolean };
+  const pref = (items: Pref[], kind: string) => items.find((i) => i.kind === kind);
   type Item = {
     key: string; kind: string; category: string; branchId: string | null; branchName: string | null; at: string; count?: number;
     memberId?: string; memberName?: string; planName?: string; staffName?: string; accountLabel?: string; read: boolean;
@@ -44,9 +49,17 @@ describe('notification centre (e2e)', () => {
     ids.owner = owner.userId;
     ids.a = (await http().post('/branches').set('Authorization', `Bearer ${tok.owner}`).send({ code: 'NTA', name: 'Alpha' }).expect(201)).body.id;
     ids.b = (await http().post('/branches').set('Authorization', `Bearer ${tok.owner}`).send({ code: 'NTB', name: 'Beta' }).expect(201)).body.id;
-    tok.receptionistA = (await staffWithToken(app, prisma, '+249900000802', [{ role: 'RECEPTIONIST', branchId: ids.a }])).token;
+    const receptionist = await staffWithToken(app, prisma, '+249900000802', [{ role: 'RECEPTIONIST', branchId: ids.a }]);
+    tok.receptionistA = receptionist.token;
+    ids.receptionistA = receptionist.userId;
     tok.accountantB = (await staffWithToken(app, prisma, '+249900000803', [{ role: 'ACCOUNTANT', branchId: ids.b }])).token;
-    tok.trainerA = (await staffWithToken(app, prisma, '+249900000804', [{ role: 'TRAINER', branchId: ids.a }])).token;
+    const trainer = await staffWithToken(app, prisma, '+249900000804', [{ role: 'TRAINER', branchId: ids.a }]);
+    tok.trainerA = trainer.token;
+    ids.trainerA = trainer.userId;
+    const managerA = await staffWithToken(app, prisma, '+249900000805', [{ role: 'BRANCH_MANAGER', branchId: ids.a }]);
+    tok.managerA = managerA.token;
+    ids.managerA = managerA.userId;
+    tok.managerB = (await staffWithToken(app, prisma, '+249900000806', [{ role: 'BRANCH_MANAGER', branchId: ids.b }])).token;
     ids.plan = (await prisma.plan.create({ data: { name: 'Monthly', durationDays: 30, price: '1000.00' } })).id;
 
     // Alpha: Amal ends in 3 days; Badr ends in 5 days but has renewed; Camal ended yesterday; Dina ended a month
@@ -110,7 +123,8 @@ describe('notification centre (e2e)', () => {
     expect(reception.every((i) => i.branchId === ids.a)).toBe(true);
     // WhatsApp numbers are managed club-wide, so a branch accountant sees only the drawer of their branch.
     expect(kinds((await list(tok.accountantB).expect(200)).body.items as Item[])).toEqual(['cash.session_left_open']);
-    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false });
+    expect((await list(tok.receptionistA).expect(200)).body.receiving).toEqual(['subscriptions', 'leads', 'cash']);
+    expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: [] });
     await http().get('/notifications').expect(401);
   });
 
@@ -137,6 +151,57 @@ describe('notification centre (e2e)', () => {
     await prisma.staffNotificationRead.deleteMany({ where: { userId: ids.owner } });
     await prisma.staffNotificationRead.create({ data: { userId: ids.owner as string, itemKey: `leads.follow_up_due:${ids.a}:${addDays(today, -1)}` } });
     expect((await list(tok.owner).expect(200)).body.unreadCount).toBe(5);
+  });
+
+  // NOTIF-RBAC-01: the Roles group "الإشعارات والتنبيهات" and per-employee exceptions from the staff edit page.
+  it('lets the role switch decide which alerts reach the bell, and an exception override it for one employee', async () => {
+    await prisma.rolePermissionSetting.create({ data: { role: 'RECEPTIONIST', permission: 'notify.subscriptions', granted: false, updatedById: ids.owner as string } });
+    let body = (await list(tok.receptionistA).expect(200)).body;
+    expect(kinds(body.items as Item[])).toEqual(['leads.follow_up_due']);
+    expect(body.receiving).toEqual(['leads', 'cash']);
+
+    const before = (await prefs(tok.managerA, ids.receptionistA as string).expect(200)).body.items as Pref[];
+    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp']);
+    expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', mode: 'ROLE', hasScreen: true, fromRole: false, receives: false });
+    expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false });
+
+    // ON brings subscriptions back for this employee only; OFF takes the leads card away. ON for WhatsApp shows nothing,
+    // because the employee cannot open the WhatsApp numbers screen.
+    const after = (await setPrefs(tok.managerA, ids.receptionistA as string, [
+      { kind: 'subscriptions', mode: 'ON' }, { kind: 'leads', mode: 'OFF' }, { kind: 'whatsapp', mode: 'ON' },
+    ]).expect(200)).body.items as Pref[];
+    expect(pref(after, 'subscriptions')).toMatchObject({ mode: 'ON', fromRole: false, receives: true });
+    expect(pref(after, 'leads')).toMatchObject({ mode: 'OFF', fromRole: true, receives: false });
+    expect(pref(after, 'whatsapp')).toMatchObject({ mode: 'ON', hasScreen: false, receives: false });
+    body = (await list(tok.receptionistA).expect(200)).body;
+    expect(kinds(body.items as Item[])).toEqual(['subscriptions.ended', 'subscriptions.expiring']);
+    expect(body.receiving).toEqual(['subscriptions', 'cash']);
+    const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_NOTIFICATIONS_UPDATED', entityId: ids.receptionistA as string } });
+    expect(audit?.actorUserId).toBe(ids.managerA);
+
+    // An exception never opens a screen: a trainer switched on for subscriptions still has an empty bell.
+    await setPrefs(tok.owner, ids.trainerA as string, [{ kind: 'subscriptions', mode: 'ON' }]).expect(200);
+    expect((await list(tok.trainerA).expect(200)).body).toMatchObject({ items: [], receiving: [] });
+
+    // ROLE removes the exceptions; with the role switch back to its default the bell is as it was.
+    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'subscriptions', mode: 'ROLE' }, { kind: 'leads', mode: 'ROLE' }, { kind: 'whatsapp', mode: 'ROLE' }]).expect(200);
+    await setPrefs(tok.owner, ids.trainerA as string, [{ kind: 'subscriptions', mode: 'ROLE' }]).expect(200);
+    expect(await prisma.staffNotificationPreference.count()).toBe(0);
+    await prisma.rolePermissionSetting.deleteMany({ where: { permission: 'notify.subscriptions' } });
+    expect(kinds((await list(tok.receptionistA).expect(200)).body.items as Item[])).toEqual(['leads.follow_up_due', 'subscriptions.ended', 'subscriptions.expiring']);
+  });
+
+  it('keeps exceptions to those who may edit the employee, and checks what is sent', async () => {
+    await prefs(tok.receptionistA, ids.trainerA as string).expect(403);
+    await prefs(tok.managerB, ids.receptionistA as string).expect(404);
+    await setPrefs(tok.managerB, ids.receptionistA as string, [{ kind: 'cash', mode: 'OFF' }]).expect(404);
+    await prefs(tok.managerA, ids.managerA as string).expect(403);
+    await prefs(tok.managerA, ids.owner as string).expect(404);
+    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'cash', mode: 'OFF' }, { kind: 'cash', mode: 'ON' }]).expect(400);
+    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'payroll', mode: 'ON' }]).expect(400);
+    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'cash', mode: 'MAYBE' }]).expect(400);
+    await setPrefs(tok.managerA, ids.receptionistA as string, []).expect(400);
+    expect(await prisma.staffNotificationPreference.count()).toBe(0);
   });
 
   it('drops a card once its cause is dealt with', async () => {

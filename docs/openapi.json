@@ -25210,7 +25210,7 @@
           }
         ],
         "x-branch-scope": "Each alert is computed for the branches where the reader holds the permission that alert needs.",
-        "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number."
+        "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number. NOTIF-RBAC-01: each kind also needs its receive permission (notify.subscriptions, notify.leads, notify.cash, notify.whatsapp) or the reader's own exception."
       }
     },
     "/notifications/read": {
@@ -25383,6 +25383,222 @@
         ],
         "x-branch-scope": "Each alert is computed for the branches where the reader holds the permission that alert needs.",
         "description": "Marks every alert the reader can see right now."
+      }
+    },
+    "/staff/{userId}/notification-preferences": {
+      "get": {
+        "operationId": "get_staff_userId_notification_preferences",
+        "summary": "Read an employee's alert exceptions",
+        "tags": [
+          "Organization"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "staff.update",
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The employee's alert kinds with their role default, exception and result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "description": "For each alert kind: whether the employee can open its screen, whether their role sends it, the exception set for them (ROLE, ON or OFF) and whether they receive it now. Same reach as editing the employee's profile; never one's own account.",
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments"
+      },
+      "put": {
+        "operationId": "put_staff_userId_notification_preferences",
+        "summary": "Set an employee's alert exceptions",
+        "tags": [
+          "Organization"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "staff.update",
+          "staff.manage"
+        ],
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The employee's alert kinds with their role default, exception and result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferencesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "description": "ROLE removes the exception; ON or OFF overrides the role's receive permission for this employee in every branch. ON never shows an alert without the permission of the screen it opens. Recorded in the audit log.",
+        "x-branch-scope": "Staff administration; service validates caller branch scope and grantable roles for assignments",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetNotificationPreferencesDto"
+              }
+            }
+          }
+        }
       }
     }
   },
@@ -38861,7 +39077,8 @@
         "required": [
           "items",
           "unreadCount",
-          "truncated"
+          "truncated",
+          "receiving"
         ],
         "properties": {
           "items": {
@@ -38877,6 +39094,120 @@
           "truncated": {
             "type": "boolean",
             "description": "A list was cut at its limit."
+          },
+          "receiving": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "subscriptions",
+                "leads",
+                "cash",
+                "whatsapp"
+              ]
+            },
+            "description": "Alert kinds the reader receives somewhere; empty means no bell."
+          }
+        }
+      },
+      "NotificationPreferenceDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "mode"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subscriptions",
+              "leads",
+              "cash",
+              "whatsapp"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ROLE",
+              "ON",
+              "OFF"
+            ]
+          }
+        }
+      },
+      "SetNotificationPreferencesDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "preferences"
+        ],
+        "properties": {
+          "preferences": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceDto"
+            }
+          }
+        }
+      },
+      "NotificationPreferenceItem": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "mode",
+          "hasScreen",
+          "fromRole",
+          "receives"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "subscriptions",
+              "leads",
+              "cash",
+              "whatsapp"
+            ]
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "ROLE",
+              "ON",
+              "OFF"
+            ]
+          },
+          "hasScreen": {
+            "type": "boolean",
+            "description": "The employee can open the screen this alert leads to."
+          },
+          "fromRole": {
+            "type": "boolean",
+            "description": "The role sends this alert without an exception."
+          },
+          "receives": {
+            "type": "boolean",
+            "description": "The employee receives this alert now."
+          }
+        }
+      },
+      "NotificationPreferencesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "items"
+        ],
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/NotificationPreferenceItem"
+            }
           }
         }
       }

@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'NOTIFICATIONS';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -17,6 +17,7 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'MARKETING', name: 'التسويق وواتساب', description: 'قوالب رسائل واتساب وإعدادات الربط مع المزوّد الرسمي.' },
   { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
   { key: 'HR', name: 'الموارد البشرية', description: 'ملفات الموظفين وفترات التوظيف والعقود وبيانات التعويضات التعاقدية.' },
+  { key: 'NOTIFICATIONS', name: 'الإشعارات والتنبيهات', description: 'صلاحيات الاستقبال تتحكم في أنواع الإشعارات في لوحة التحكم وتطبيق الموظفين ولا تمنح صلاحية استخدام الميزة أو الموافقة على الطلبات. يمكنك إدارة استثناءات كل مستخدم من صفحة تعديل حساب الموظف.' },
 ];
 
 export interface PermissionInfo {
@@ -100,5 +101,9 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'hr.contracts.approve': { group: 'HR', label: 'اعتماد العقود', description: 'اعتماد إصدار تعاقدي قيد المراجعة وتفعيل العقد وفق شروطه.' },
   'hr.contracts.terminate': { group: 'HR', label: 'إنهاء العقود', description: 'إنهاء العقد مع حفظ السبب والسجل التاريخي.' },
   'hr.compensation.read': { group: 'HR', label: 'عرض بيانات التعويضات', description: 'رؤية مبالغ الأجر والعملة ودورية الدفع المسجلة في الإصدار التعاقدي.' },
+  'notify.subscriptions': { group: 'NOTIFICATIONS', label: 'الاشتراكات والتجديد', description: 'استقبال تنبيهات الاشتراكات القريبة من الانتهاء والمنتهية دون تجديد. يظهر التنبيه فقط لمن يملك أيضا إدارة الاشتراكات المنتهية في الفرع.' },
+  'notify.leads': { group: 'NOTIFICATIONS', label: 'العملاء المحتملون ومتابعة المبيعات', description: 'استقبال تنبيه متابعات العملاء المحتملين المستحقة اليوم أو المتأخرة. يظهر فقط لمن يملك أيضا صلاحية العملاء المحتملين في الفرع.' },
+  'notify.cash': { group: 'NOTIFICATIONS', label: 'الخزينة', description: 'استقبال تنبيه وردية خزينة فُتحت في يوم سابق ولم تُغلق. يظهر فقط لمن يملك أيضا صلاحية الخزينة في الفرع.' },
+  'notify.whatsapp': { group: 'NOTIFICATIONS', label: 'أعطال واتساب', description: 'استقبال تنبيه انقطاع رقم واتساب مربوط. يظهر فقط لمن يملك أيضا صلاحية حسابات واتساب.' },
   'hr.compensation.manage': { group: 'HR', label: 'إدارة بيانات التعويضات', description: 'إضافة أو تعديل بيانات التعويضات في مسودات العقود فقط، دون احتساب الرواتب أو صرفها.' },
 };

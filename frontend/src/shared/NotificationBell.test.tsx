@@ -34,7 +34,7 @@ const cash: NotificationItem = {
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
-let state: { items: NotificationItem[]; unreadCount: number; truncated: boolean };
+let state: { items: NotificationItem[]; unreadCount: number; truncated: boolean; receiving?: string[] };
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -144,6 +144,18 @@ describe('notification centre', () => {
     mocks.apiRequest.mockRejectedValue(new Error('offline'));
     await act(async () => bellOf(view).click());
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل الإشعارات.');
+  });
+
+  it('hides the bell when the role and the reader\'s exceptions switch every alert off', async () => {
+    state = { items: [], unreadCount: 0, truncated: false, receiving: [] };
+    const { view } = await mount();
+    expect(bellOf(view)).toBeNull();
+  });
+
+  it('keeps the bell for a reader who receives some kind of alert, even with none right now', async () => {
+    state = { items: [], unreadCount: 0, truncated: false, receiving: ['cash'] };
+    const { view } = await mount();
+    expect(bellOf(view)).not.toBeNull();
   });
 });
 

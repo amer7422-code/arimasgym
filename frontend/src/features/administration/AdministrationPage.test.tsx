@@ -62,6 +62,7 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
       if (path === '/dashboard-customization/settings') return { roles: [], staffOverrides: [] };
       if (path === '/roles') return [{ key: 'TRAINER', kind: 'SYSTEM', name: 'TRAINER', baseRole: 'TRAINER' }, { key: CUSTOM, kind: 'CUSTOM', name: 'Head coach', baseRole: 'TRAINER' }];
       if (path === `/staff/${trainer.id}/assignments`) return trainer;
+      if (path === `/staff/${trainer.id}/notification-preferences`) return { items: [{ kind: 'subscriptions', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false }] };
       throw new Error(`Unexpected API request: ${path}`);
     });
     vi.spyOn(window, 'confirm').mockReturnValue(true);
@@ -84,6 +85,10 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     const roleSelect = document.querySelector('select[aria-label="Staff role"]') as HTMLSelectElement;
     expect(roleSelect.value).toBe(`custom:${CUSTOM}`);
     expect(Array.from(roleSelect.options).map((o) => o.textContent)).toContain('Head coach (custom, based on Trainer)');
+    await flush();
+    // NOTIF-RBAC-01: the alert exceptions sit on the same edit panel.
+    expect(document.body.textContent).toContain('Alerts for this employee');
+    expect(document.querySelector('select[aria-label="Receive Subscriptions and renewals"]')).not.toBeNull();
 
     const add = Array.from(document.querySelectorAll('button')).find((b) => b.textContent?.includes('Add assignment'))!;
     const save = add.nextElementSibling as HTMLButtonElement;
@@ -108,6 +113,8 @@ describe('AdministrationPage custom roles (SEC-RBAC-01)', () => {
     await flush();
     expect(mocks.apiRequest).toHaveBeenCalledWith('/staff/me', expect.objectContaining({ method: 'PATCH' }));
     expect(mocks.apiRequest).not.toHaveBeenCalledWith(`/staff/${trainer.id}`, expect.objectContaining({ method: 'PATCH' }));
+    // Nobody sets alert exceptions on their own account.
+    expect(document.body.textContent).not.toContain('Alerts for this employee');
   });
 
   it('does not ask for custom roles without role.manage', async () => {

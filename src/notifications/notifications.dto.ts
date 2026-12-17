@@ -1,4 +1,6 @@
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsString, MaxLength } from 'class-validator';
+import { Type } from 'class-transformer';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsIn, IsString, MaxLength, ValidateNested } from 'class-validator';
+import { RECEIVE_KIND_KEYS, type ReceiveKind } from './notification-kinds';
 
 export type NotificationKind =
   | 'subscriptions.expiring'
@@ -36,6 +38,8 @@ export interface NotificationsResponse {
   unreadCount: number;
   // True when a list was cut at its limit, so the bell can say there are more.
   truncated: boolean;
+  // NOTIF-RBAC-01: the alert kinds this reader receives somewhere. Empty means the bell has nothing to show.
+  receiving: ReceiveKind[];
 }
 
 export class MarkNotificationsReadDto {
@@ -45,4 +49,40 @@ export class MarkNotificationsReadDto {
   @IsString({ each: true })
   @MaxLength(200, { each: true })
   keys!: string[];
+}
+
+// NOTIF-RBAC-01: the staff edit page's exceptions. ROLE follows the role; ON and OFF override it for this employee.
+export const NOTIFICATION_PREFERENCE_MODES = ['ROLE', 'ON', 'OFF'] as const;
+export type NotificationPreferenceMode = (typeof NOTIFICATION_PREFERENCE_MODES)[number];
+
+export class NotificationPreferenceDto {
+  @IsIn(RECEIVE_KIND_KEYS as unknown as string[])
+  kind!: ReceiveKind;
+
+  @IsIn(NOTIFICATION_PREFERENCE_MODES as unknown as string[])
+  mode!: NotificationPreferenceMode;
+}
+
+export class SetNotificationPreferencesDto {
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(RECEIVE_KIND_KEYS.length)
+  @ValidateNested({ each: true })
+  @Type(() => NotificationPreferenceDto)
+  preferences!: NotificationPreferenceDto[];
+}
+
+export interface NotificationPreferenceItem {
+  kind: ReceiveKind;
+  mode: NotificationPreferenceMode;
+  // The employee can open the screen this alert leads to, in at least one branch.
+  hasScreen: boolean;
+  // The employee's role would send them this alert without an exception.
+  fromRole: boolean;
+  // The employee receives this alert now.
+  receives: boolean;
+}
+
+export interface NotificationPreferencesResponse {
+  items: NotificationPreferenceItem[];
 }

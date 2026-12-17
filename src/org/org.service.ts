@@ -10,6 +10,8 @@ import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
 import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
+import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';
+import { preferenceStates, RECEIVE_KIND_KEYS, type ReceiveKind } from '../notifications/notification-kinds';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import type { BranchResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
 import { lockRbac, RBAC_TRANSACTION_TIMEOUT_MS } from './rbac-lock';
@@ -200,6 +202,46 @@ export class OrgService {
       });
       return updated;
     });
+  }
+
+  // NOTIF-RBAC-01: which alerts an employee receives and the exceptions set for them. Same reach as editing the
+  // employee's profile: staff.update with staff.manage in every branch of the employee, never one's own account.
+  async notificationPreferences(actor: StaffContext, userId: string): Promise<NotificationPreferencesResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      await this.loadManageable(tx, actor, userId, 'staff.update');
+      return this.notificationPreferenceState(tx, userId);
+    });
+  }
+
+  async setNotificationPreferences(actor: StaffContext, userId: string, preferences: NotificationPreferenceDto[]): Promise<NotificationPreferencesResponse> {
+    if (new Set(preferences.map((p) => p.kind)).size !== preferences.length) throw new BadRequestException('Each alert kind may appear once');
+    return this.withRbacLock(async (tx) => {
+      const { target } = await this.loadManageable(tx, actor, userId, 'staff.update');
+      const before = await this.notificationOverrides(tx, userId);
+      for (const { kind, mode } of preferences) {
+        if (mode === 'ROLE') await tx.staffNotificationPreference.deleteMany({ where: { userId, kind } });
+        else await tx.staffNotificationPreference.upsert({
+          where: { userId_kind: { userId, kind } },
+          create: { userId, kind, enabled: mode === 'ON', updatedById: actor.userId },
+          update: { enabled: mode === 'ON', updatedById: actor.userId },
+        });
+      }
+      const after = await this.notificationOverrides(tx, userId);
+      await this.audit.record({ action: 'STAFF_NOTIFICATIONS_UPDATED', entity: 'user', entityId: target.id, branchId: auditBranchId(target.staffAssignments), data: { before: Object.fromEntries(before), after: Object.fromEntries(after) } }, tx);
+      return this.notificationPreferenceState(tx, userId);
+    });
+  }
+
+  private async notificationOverrides(tx: Prisma.TransactionClient, userId: string): Promise<Map<ReceiveKind, boolean>> {
+    const rows = await tx.staffNotificationPreference.findMany({ where: { userId }, select: { kind: true, enabled: true } });
+    const map = new Map<ReceiveKind, boolean>();
+    for (const row of rows) if ((RECEIVE_KIND_KEYS as readonly string[]).includes(row.kind)) map.set(row.kind as ReceiveKind, row.enabled);
+    return map;
+  }
+
+  private async notificationPreferenceState(tx: Prisma.TransactionClient, userId: string): Promise<NotificationPreferencesResponse> {
+    const context = await loadStaffContext(tx, userId);
+    return { items: preferenceStates(context, await this.notificationOverrides(tx, userId)) };
   }
 
   // Administrative updates apply to another manageable account only. Own-profile changes use /staff/me.

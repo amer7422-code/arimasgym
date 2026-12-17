@@ -83,6 +83,9 @@ const AttendancePage = lazy(() => import('./features/hr/AttendancePage'));
 const MyAttendancePage = lazy(() => import('./features/hr/MyAttendancePage'));
 const LeavesPage = lazy(() => import('./features/hr/LeavesPage'));
 const PayrollPage = lazy(() => import('./features/hr/PayrollPage'));
+const EmployeeFilePage = lazy(() => import('./features/hr/EmployeeFilePage'));
+const StaffReportsPage = lazy(() => import('./features/hr/StaffReportsPage'));
+const TrainerWorkspacePage = lazy(() => import('./features/hr/TrainerWorkspacePage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
@@ -100,7 +103,7 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -143,6 +146,10 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   myAttendance: '#/hr/attendance/me',
   staffLeaves: '#/hr/leaves',
   payroll: '#/hr/payroll',
+  // HR-SCREENS-06. The employee file opens only with an employee id after this prefix (employeeIdFromHash).
+  employeeFile: '#/hr/employees/',
+  staffReports: '#/hr/reports',
+  trainerWorkspace: '#/hr/trainer',
 };
 
 const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -160,8 +167,23 @@ function memberIdFromHash(hash: string): string | null {
   }
 }
 
+// HR-SCREENS-06: #/hr/employees/<employee profile id> opens that employee's file.
+function employeeIdFromHash(hash: string): string | null {
+  const prefix = '#/hr/employees/';
+  if (!hash.startsWith(prefix)) return null;
+  const encodedId = hash.slice(prefix.length);
+  if (!encodedId || encodedId.includes('/')) return null;
+  try {
+    const id = decodeURIComponent(encodedId);
+    return MEMBER_ID_UUID_PATTERN.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
 function dashboardSectionFromHash(hash: string): DashboardSection {
   if (memberIdFromHash(hash)) return 'members';
+  if (employeeIdFromHash(hash)) return 'employeeFile';
   const match = (Object.entries(DASHBOARD_SECTION_HASHES) as [DashboardSection, string][])
     .find(([, route]) => route === (hash || '#/'));
   return match?.[0] === 'reception' ? 'home' : match?.[0] ?? 'home';
@@ -457,6 +479,10 @@ function DashboardShell() {
   const canOpenStaffLeaves = auth.hasPermission('hr.leaves.read');
   // HR-PAYROLL-05: monthly payroll; every step inside checks its own permission.
   const canOpenPayroll = auth.hasPermission('hr.payroll.read');
+  // HR-SCREENS-06: the employee file, staff reports and the trainer workspace; the server also checks the switches.
+  const canOpenEmployeeFile = auth.hasPermission('hr.employee.read');
+  const canOpenStaffReports = auth.hasPermission('report.view') && ['hr.employee.read', 'hr.attendance.read', 'hr.leaves.read', 'hr.payroll.read'].some((p) => auth.hasPermission(p));
+  const canOpenTrainerWorkspace = (auth.user?.roles ?? []).includes('TRAINER');
   const signedInUserId = auth.user?.id;
   const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
   useEffect(() => {
@@ -516,6 +542,9 @@ function DashboardShell() {
   const showingMyAttendance = activeSection === 'myAttendance' && canOpenMyAttendance;
   const showingStaffLeaves = activeSection === 'staffLeaves' && canOpenStaffLeaves;
   const showingPayroll = activeSection === 'payroll' && canOpenPayroll;
+  const showingEmployeeFile = activeSection === 'employeeFile' && canOpenEmployeeFile;
+  const showingStaffReports = activeSection === 'staffReports' && canOpenStaffReports;
+  const showingTrainerWorkspace = activeSection === 'trainerWorkspace' && canOpenTrainerWorkspace;
   const showingMemberCreate = activeSection === 'memberCreate' && canOpenMemberCreate;
   const showingFollowUps = activeSection === 'followUps' && canOpenFollowUps;
   const showingExpiring = activeSection === 'expiring' && canOpenExpiring;
@@ -596,6 +625,8 @@ function DashboardShell() {
         { id: 'shiftRotation', label: isArabic ? 'تناوب الورديات' : 'Shift rotation', icon: Repeat, allowed: canOpenShifts },
         { id: 'staffLeaves', label: isArabic ? 'الإجازات' : 'Leave', icon: CalendarPlus, allowed: canOpenStaffLeaves },
         { id: 'payroll', label: isArabic ? 'الرواتب' : 'Payroll', icon: Banknote, allowed: canOpenPayroll },
+        { id: 'staffReports', label: isArabic ? 'تقارير الموظفين' : 'Staff reports', icon: Activity, allowed: canOpenStaffReports },
+        { id: 'trainerWorkspace', label: isArabic ? 'مساحة المدرب' : 'Trainer workspace', icon: Users, allowed: canOpenTrainerWorkspace },
         { id: 'myAttendance', label: isArabic ? 'حضوري' : 'My attendance', icon: QrCode, allowed: canOpenMyAttendance },
       ],
     },
@@ -708,8 +739,12 @@ function DashboardShell() {
         myAttendance: canOpenMyAttendance,
         staffLeaves: canOpenStaffLeaves,
         payroll: canOpenPayroll,
+        employeeFile: canOpenEmployeeFile,
+        staffReports: canOpenStaffReports,
+        trainerWorkspace: canOpenTrainerWorkspace,
       };
-      const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
+      const isKnownHash = (Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash) && requestedHash !== DASHBOARD_SECTION_HASHES.employeeFile)
+        || (requestedSection === 'employeeFile' && employeeIdFromHash(requestedHash) !== null)
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
       const allowed = isKnownHash && canAccessDashboardSection(requestedSection, sectionAccess);
       // A screen this role may not open (an old link, a bookmark): go home and show the permission note.
@@ -729,7 +764,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -840,6 +875,9 @@ function DashboardShell() {
       myAttendance: 'hr',
       staffLeaves: 'hr',
       payroll: 'hr',
+      employeeFile: 'hr',
+      staffReports: 'hr',
+      trainerWorkspace: 'hr',
     };
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
@@ -1042,6 +1080,12 @@ function DashboardShell() {
             <Suspense fallback={null}><LeavesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingPayroll ? (
             <Suspense fallback={null}><PayrollPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+          ) : showingEmployeeFile && employeeIdFromHash(currentHash) ? (
+            <Suspense fallback={null}><EmployeeFilePage key={employeeIdFromHash(currentHash) ?? ''} employeeId={employeeIdFromHash(currentHash) ?? ''} isArabic={isArabic} /></Suspense>
+          ) : showingStaffReports ? (
+            <Suspense fallback={null}><StaffReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+          ) : showingTrainerWorkspace ? (
+            <Suspense fallback={null}><TrainerWorkspacePage isArabic={isArabic} /></Suspense>
           ) : showingPolicies ? (
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (
@@ -1064,6 +1108,7 @@ function DashboardShell() {
                 whatsappTemplates: canOpenWhatsappTemplates,
                 registration: canOpenSubscriptionSettings,
                 payroll: auth.hasPermission('hr.payroll.manage'),
+                staffScreens: auth.hasPermission('hr.screens.manage'),
               }}
               branding={{
                 accentMode: effectiveAccentMode,

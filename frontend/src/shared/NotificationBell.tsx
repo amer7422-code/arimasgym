@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProp
 import { createPortal } from 'react-dom';
 import {
   Banknote, Bell, BellRing, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
-  ClipboardList, MessageSquareWarning, Package, PhoneCall, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
+  ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
 
@@ -22,7 +22,8 @@ export type KnownNotificationKind =
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
-  | 'payroll.payment_pending';
+  | 'payroll.payment_pending'
+  | 'contracts.approval_pending';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -41,6 +42,8 @@ export type NotificationItem = {
   memberName?: string;
   planName?: string;
   staffName?: string;
+  // contracts.approval_pending: the employee whose file the card opens.
+  employeeProfileId?: string;
   accountLabel?: string;
   read: boolean;
 };
@@ -80,6 +83,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'payroll.review_pending': Banknote,
   'payroll.approval_pending': Banknote,
   'payroll.payment_pending': Banknote,
+  'contracts.approval_pending': ScrollText,
   'whatsapp.messages_failed': MessageSquareWarning,
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
@@ -115,6 +119,10 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'payroll.approval_pending':
     case 'payroll.payment_pending':
       return [{ id: 'payroll', label: isArabic ? 'فتح الرواتب' : 'Open payroll', route: '#/hr/payroll', icon: Banknote }];
+    case 'contracts.approval_pending':
+      return item.employeeProfileId
+        ? [{ id: 'employee-file', label: isArabic ? 'فتح ملف الموظف' : 'Open the employee file', route: `#/hr/employees/${encodeURIComponent(item.employeeProfileId)}`, icon: ScrollText }]
+        : [];
     case 'whatsapp.messages_failed':
       return [{ id: 'messages', label: isArabic ? 'فتح رسائل واتساب' : 'Open WhatsApp messages', route: '#/marketing/whatsapp/messages', icon: MessageSquareText }];
     case 'members.follow_up_due':
@@ -232,6 +240,13 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'رواتب معتمدة لم تُصرف', body: `${n} ${n === 1 ? 'قسيمة معتمدة' : 'قسائم معتمدة'} في فرع ${branch} لم تُصرف بعد.`, time: when }
         : { title: 'Approved payroll not paid', body: `${n} approved ${n === 1 ? 'payslip is' : 'payslips are'} not paid yet at ${branch}.`, time: when };
+    }
+    case 'contracts.approval_pending': {
+      const when = relativeTime(item.at, now, isArabic);
+      const who = item.staffName ?? (isArabic ? 'موظف' : 'an employee');
+      return isArabic
+        ? { title: 'عقد ينتظر الاعتماد', body: `أُرسل إصدار من عقد ${who} للاعتماد. لا يعتمد أحد عقده بنفسه.`, time: when }
+        : { title: 'Contract waiting for approval', body: `A version of ${who}'s contract was sent for approval. Nobody approves their own contract.`, time: when };
     }
     case 'whatsapp.messages_failed': {
       const n = item.count ?? 0;

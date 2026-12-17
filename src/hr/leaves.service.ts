@@ -214,6 +214,21 @@ export class LeavesService {
     };
   }
 
+  // HR-SCREENS-06: the leave tab of an employee file. Requests only from the branches the reader may see.
+  async fileFor(profileId: string, year: number, branchIds: readonly string[] | 'all'): Promise<{ year: number; types: LeaveTypeResponse[]; balances: LeaveBalance[]; requests: LeaveRequestResponse[] }> {
+    const types = await this.prisma.leaveType.findMany({ where: { archivedAt: null }, select: TYPE_SELECT, orderBy: { createdAt: 'asc' } });
+    const range = yearRange(year);
+    const [computed, rows] = await Promise.all([
+      this.computeBalances(this.prisma, [profileId], types, year),
+      this.prisma.leaveRequest.findMany({
+        where: { employeeProfileId: profileId, ...(branchIds === 'all' ? {} : { branchId: { in: [...branchIds] } }), startsOn: { lte: range.to }, endsOn: { gte: range.from } },
+        select: REQUEST_SELECT,
+        orderBy: [{ startsOn: 'desc' }, { createdAt: 'desc' }],
+      }),
+    ]);
+    return { year, types: types.map(toType), balances: computed.get(profileId) ?? [], requests: await this.responses(this.prisma, rows) };
+  }
+
   // The caller's own request waits for a decision. For someone else's, the caller needs hr.leaves.approve at the
   // branch, and the request is approved at once by the caller.
   async create(actor: StaffContext, dto: CreateLeaveRequestDto, now = new Date()): Promise<LeaveRequestResponse> {

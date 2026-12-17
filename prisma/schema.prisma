@@ -739,6 +739,28 @@ model PayrollSettings {
   @@map("payroll_settings")
 }
 
+// HR-SCREENS-06: which parts of the staff screens the club shows. One row (id 1). Each switch hides a tab of the
+// employee file, a staff report or the trainer workspace for everyone; permissions still decide who sees the rest.
+model StaffScreenSettings {
+  id                    Int      @id @default(1) @db.SmallInt
+  tabEmployment         Boolean  @default(true) @map("tab_employment")
+  tabContracts          Boolean  @default(true) @map("tab_contracts")
+  tabAttendance         Boolean  @default(true) @map("tab_attendance")
+  tabShifts             Boolean  @default(true) @map("tab_shifts")
+  tabLeaves             Boolean  @default(true) @map("tab_leaves")
+  tabPayslips           Boolean  @default(true) @map("tab_payslips")
+  tabChangeLog          Boolean  @default(true) @map("tab_change_log")
+  reportHeadcount       Boolean  @default(true) @map("report_headcount")
+  reportAttendance      Boolean  @default(true) @map("report_attendance")
+  reportLeaves          Boolean  @default(true) @map("report_leaves")
+  reportPayrollCost     Boolean  @default(true) @map("report_payroll_cost")
+  trainerWorkspace      Boolean  @default(true) @map("trainer_workspace")
+  updatedById           String?  @map("updated_by_id") @db.Uuid
+  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@map("staff_screen_settings")
+}
+
 // One month of one paying branch, in that branch's currency.
 model PayrollPeriod {
   id               String              @id @default(uuid()) @db.Uuid

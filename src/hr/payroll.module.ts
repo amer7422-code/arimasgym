@@ -10,5 +10,6 @@ import { StaffShiftsModule } from './shifts.module';
   imports: [FinanceModule, StaffShiftsModule],
   controllers: [PayrollController],
   providers: [PayrollService],
+  exports: [PayrollService],
 })
 export class PayrollModule {}

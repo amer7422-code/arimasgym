@@ -535,6 +535,25 @@ export class PayrollService {
     };
   }
 
+  // HR-SCREENS-06: the payslip tab of an employee file: the last twelve approved or closed months, from the
+  // branches whose payroll the reader may see. Never a month still being calculated or reviewed.
+  async slipsFor(profileId: string, branchIds: readonly string[] | 'all'): Promise<MyPayrollResponse['slips']> {
+    const rows = await this.prisma.payrollSlip.findMany({
+      where: {
+        employeeProfileId: profileId,
+        period: { status: { in: ['APPROVED', 'CLOSED'] }, ...(branchIds === 'all' ? {} : { branchId: { in: [...branchIds] } }) },
+      },
+      select: { ...SLIP_SELECT, period: { select: { id: true, year: true, month: true, currency: true, status: true, branch: { select: { name: true } } } } },
+      orderBy: [{ period: { year: 'desc' } }, { period: { month: 'desc' } }],
+      take: 12,
+    });
+    const names = await this.names(this.prisma, rows.map((r) => r.paidById));
+    return rows.map((r) => ({
+      ...this.slip(r, names), periodId: r.period.id, branchName: r.period.branch.name, year: r.period.year, month: r.period.month,
+      currency: r.period.currency, status: r.period.status,
+    }));
+  }
+
   // Who this branch pays this month: the primary placement of the month's last placement day decides the paying
   // branch. Each needs an approved monthly contract salary in the branch currency.
   private async candidates(tx: Tx, branch: { id: string; currency: string; timezone: string }, from: string, to: string): Promise<{ candidates: Candidate[]; excluded: PayrollExcluded[] }> {

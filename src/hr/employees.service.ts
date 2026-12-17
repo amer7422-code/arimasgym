@@ -4,7 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import type { StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, UpdateEmployeeDto } from './employees.dto';
+import type { CreateEmployeeDto, CreateEmploymentPeriodDto, CreatePlacementDto, TransferPlacementDto, UpdateEmployeeDto } from './employees.dto';
 
 type Db = PrismaTypes.TransactionClient;
 const EMPLOYEE_SELECT = {
@@ -250,6 +250,51 @@ export class EmployeesService {
       await this.outbox.append(tx, { eventType: 'hr.employment.placement.closed', aggregateType: 'employment_placement', aggregateId: placementId, branchId: placement.branchId, payload: { placementId, employmentPeriodId: placement.employmentPeriodId, branchId: placement.branchId } });
       return updated;
     });
+  }
+
+  // HR-SCREENS-06: move an employee's main workplace to another branch in one step. The current primary placement
+  // ends the day before the new one starts, and the new primary placement opens in the same employment period; both
+  // or neither are saved, so nobody is left without a main branch. The history stays: nothing is deleted, and
+  // attendance and payroll already recorded keep their branch. The caller needs hr.employment.manage in both branches.
+  async transfer(actor: StaffContext, dto: TransferPlacementDto) {
+    requirePermission(actor, 'hr.employment.manage');
+    assertBranch(actor, dto.branchId);
+    const startsOn = dateOnly(dto.startsOn);
+    const dayBefore = new Date(startsOn.getTime() - 86_400_000);
+    try {
+      return await this.prisma.$transaction(async tx => {
+        await tx.$queryRaw`SELECT id FROM employee_profiles WHERE id = ${dto.employeeProfileId}::uuid FOR UPDATE`;
+        await this.findVisible(tx, actor, dto.employeeProfileId);
+        const current = await tx.employmentPlacement.findFirst({
+          where: { employeeProfileId: dto.employeeProfileId, isPrimary: true, startsOn: { lte: startsOn }, OR: [{ endsOn: null }, { endsOn: { gte: startsOn } }] },
+          include: { employmentPeriod: true },
+        });
+        if (!current) throw new BadRequestException('There is no main workplace on that date to move from');
+        assertBranch(actor, current.branchId);
+        if (current.branchId === dto.branchId) throw new BadRequestException('The employee already works mainly at that branch');
+        if (current.startsOn >= startsOn) throw new BadRequestException('The move must start after the current main workplace started');
+        await tx.$queryRaw`SELECT id FROM employment_periods WHERE id = ${current.employmentPeriodId}::uuid FOR UPDATE`;
+        const period = current.employmentPeriod;
+        if (period.endsOn && period.endsOn < startsOn) throw new BadRequestException('The employment period ends before the move');
+        const later = await tx.employmentPlacement.findFirst({
+          where: { employeeProfileId: dto.employeeProfileId, isPrimary: true, id: { not: current.id }, startsOn: { gt: startsOn } },
+          select: { id: true },
+        });
+        if (later) throw new ConflictException('A later main workplace is already planned');
+        const closed = await tx.employmentPlacement.update({ where: { id: current.id }, data: { endsOn: dayBefore } });
+        const created = await tx.employmentPlacement.create({ data: {
+          employmentPeriodId: period.id, employeeProfileId: dto.employeeProfileId, branchId: dto.branchId,
+          title: dto.title ?? current.title, startsOn, endsOn: current.endsOn && current.endsOn > startsOn ? current.endsOn : period.endsOn, isPrimary: true,
+        } });
+        const data = { employeeProfileId: dto.employeeProfileId, employmentPeriodId: period.id, fromPlacementId: closed.id, toPlacementId: created.id, fromBranchId: current.branchId, toBranchId: dto.branchId, startsOn: dto.startsOn };
+        await this.audit.record({ action: 'HR_EMPLOYMENT_TRANSFERRED', entity: 'employee_profile', entityId: dto.employeeProfileId, branchId: dto.branchId, data }, tx);
+        await this.outbox.append(tx, { eventType: 'hr.employment.transferred', aggregateType: 'employee_profile', aggregateId: dto.employeeProfileId, branchId: dto.branchId, payload: data });
+        return { closed, created };
+      });
+    } catch (error) {
+      if (isEmploymentOverlapConstraint(error)) throw new ConflictException('Primary placement dates overlap an existing primary placement');
+      throw error;
+    }
   }
 
   private async findVisible(db: PrismaService | Db, actor: StaffContext, id: string) {

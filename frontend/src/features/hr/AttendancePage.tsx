@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, LoaderCircle, LogIn, LogOut, Pencil, RefreshCw } from 'lucide-react';
+import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatTime } from '../../shared/formatters';
@@ -182,7 +183,7 @@ export default function AttendancePage({ isArabic }: Props) {
               return (
                 <Fragment key={key}>
                   <tr className="border-t border-slate-100">
-                    <td className="p-3 font-semibold">{r.employee.fullName}<span className="block text-xs font-normal text-slate-500">#{r.employee.employeeNo}</span></td>
+                    <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={r.employee.employeeProfileId} name={r.employee.fullName} /><span className="block text-xs font-normal text-slate-500">#{r.employee.employeeNo}</span></td>
                     <td className="p-3"><span dir="ltr">{r.workDate}</span><span className="block text-xs text-slate-500">{weekdayName(weekdayOfIso(r.workDate), isArabic)}</span></td>
                     <td className="p-3">{r.shift ? <><span className="font-semibold">{r.shift.name}</span><span className="block text-xs text-slate-500" dir="ltr">{time(r.shift.startsAt)}–{time(r.shift.endsAt)}</span></> : <span className="text-xs text-slate-400">{pick('بلا وردية', 'No shift')}</span>}</td>
                     <td className="p-3"><span dir="ltr">{time(r.firstIn)}</span>{r.firstIn && r.shift?.kind === 'STRICT' && <span className={`ms-1 rounded-full px-2 py-0.5 text-xs ${r.lateMinutes > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>{r.lateMinutes > 0 ? pick('متأخر', 'Late') : pick('في الموعد', 'On time')}</span>}</td>

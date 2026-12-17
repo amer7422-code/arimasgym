@@ -9,6 +9,7 @@ import StaffNotificationExceptions from '../administration/StaffNotificationExce
 import StaffAvatar from './StaffAvatar';
 import StaffTeamsPanel, { type TeamRow } from './StaffTeamsPanel';
 import { CLASSIFICATIONS, GENDER_TEXT, HOME_PAGES, classificationName, type Classification } from './staffMeta';
+import { employeeFileHash } from '../hr/staffScreensShared';
 
 // HR-STAFF-02: the staff list. Counts at the top, filters (team, role, staff type, status, branch), one row per staff
 // member and the employee file, which edits the account, its classifications, photo, roles, password and status.
@@ -49,6 +50,8 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const canSelfUpdate = auth.hasPermission('staff.self.update');
   const canReset = canStaff && auth.hasPermission('staff.password.reset');
   const canStatus = canStaff && auth.hasPermission('staff.status');
+  // HR-SCREENS-06: the full employee file (employment, contract, attendance, shifts, leave, payslips, change log).
+  const canOpenEmployeeFile = auth.hasPermission('hr.employee.read');
   const canReadTeams = auth.hasPermission('hr.teams.read');
   const canManageTeams = auth.hasPermission('hr.teams.manage');
   const canCustomRoles = auth.hasPermission('role.manage');
@@ -279,7 +282,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                 </article>
 
                 {openId === member.id && <div className="mt-3 space-y-4 rounded-xl bg-slate-50 p-4">
-                  {member.employee && <p className="text-xs text-slate-500">{pick(`في الموارد البشرية برقم ${member.employee.employeeNo}`, `In HR as employee ${member.employee.employeeNo}`)}</p>}
+                  {member.employee && <p className="flex flex-wrap items-center gap-2 text-xs text-slate-500">{pick(`في الموارد البشرية برقم ${member.employee.employeeNo}`, `In HR as employee ${member.employee.employeeNo}`)}{canOpenEmployeeFile && <a className="font-semibold text-indigo-700 underline" href={employeeFileHash(member.employee.id)}>{pick('الملف الكامل: التوظيف والحضور والإجازات والرواتب', 'Full file: employment, attendance, leave and pay')}</a>}</p>}
                   {(self ? canSelfUpdate : canUpdate) && <form className="grid gap-3 sm:grid-cols-3" onSubmit={(event) => void saveDetails(event, member)}>
                     <label className="space-y-1 text-sm"><span>{pick('الاسم', 'Name')}</span><input className="form-control" defaultValue={member.fullName ?? ''} name="fullName" required /></label>
                     <label className="space-y-1 text-sm"><span>{pick('الهاتف', 'Phone')}</span><input className="form-control" defaultValue={member.phone} dir="ltr" name="phone" required /></label>

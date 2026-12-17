@@ -16,7 +16,8 @@ export type NotificationKind =
   | 'leaves.request_pending'
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
-  | 'payroll.payment_pending';
+  | 'payroll.payment_pending'
+  | 'contracts.approval_pending';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.
@@ -41,6 +42,8 @@ export interface NotificationItem {
   memberName?: string;
   planName?: string;
   staffName?: string;
+  // contracts.approval_pending: the employee whose file the card opens.
+  employeeProfileId?: string;
   accountLabel?: string;
   read: boolean;
 }

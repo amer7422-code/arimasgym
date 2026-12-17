@@ -1,5 +1,6 @@
 import { staffAttendanceSource } from './attendance';
 import { cashLeftOpenSource } from './cash';
+import { contractsSource } from './contracts';
 import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { payrollSource } from './payroll';
@@ -25,5 +26,6 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   staffAttendanceSource,
   leaveRequestsSource,
   payrollSource,
+  contractsSource,
   lowStockSource,
 ];

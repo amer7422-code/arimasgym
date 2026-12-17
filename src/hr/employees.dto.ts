@@ -34,6 +34,14 @@ export class CreatePlacementDto {
   @IsOptional() @IsBoolean() isPrimary?: boolean;
 }
 
+// HR-SCREENS-06: move the main workplace to another branch from a date; the title stays unless a new one is given.
+export class TransferPlacementDto {
+  @IsUUID() employeeProfileId!: string;
+  @IsUUID() branchId!: string;
+  @Matches(DATE_ONLY) startsOn!: string;
+  @IsOptional() @Transform(clean) @Length(2, 120) title?: string;
+}
+
 export class ClosePlacementDto {
   @Matches(DATE_ONLY) endsOn!: string;
 }

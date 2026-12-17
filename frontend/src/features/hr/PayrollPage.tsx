@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { Banknote, Calculator, Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RefreshCw, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { errorText, isoDay, query } from './hrShared';
@@ -228,7 +229,7 @@ export default function PayrollPage({ isArabic }: Props) {
                 return (
                   <Fragment key={slip.id}>
                     <tr className="border-t border-slate-100">
-                      <td className="p-3 font-semibold">{slip.fullName}{self && <span className="block text-xs text-slate-500">{pick('قسيمتك', 'Your payslip')}</span>}</td>
+                      <td className="p-3 font-semibold"><EmployeeFileLink employeeProfileId={slip.employeeProfileId} name={slip.fullName} />{self && <span className="block text-xs text-slate-500">{pick('قسيمتك', 'Your payslip')}</span>}</td>
                       <td className="p-3" dir="ltr">{moneyText(slip.monthlySalary, period.currency)}</td>
                       <td className="p-3">{slip.contractDays} / {period.monthDays}</td>
                       <td className="p-3" dir="ltr">{moneyText(slip.basePay, period.currency)}</td>

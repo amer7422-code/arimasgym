@@ -1,12 +1,13 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, MessageSquareText, Palette,
+  ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, MessageSquareText, Palette,
   IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
 import AddMemberLayoutPanel from './AddMemberLayoutPanel';
 import BrandIdentityPanel from './BrandIdentityPanel';
 import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
+import PayrollSettingsPanel from './PayrollSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
@@ -14,7 +15,7 @@ import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -29,6 +30,8 @@ export type SettingsAccess = {
   whatsappTemplates: boolean;
   // MEM-ADD-004: customers and registration (subscription.settings.manage).
   registration: boolean;
+  // HR-PAYROLL-05: payroll settings (hr.payroll.manage).
+  payroll: boolean;
 };
 
 type Props = {
@@ -60,6 +63,7 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       items: [
         { id: 'staff', view: 'staff', icon: icon(Users), allowed: access.staff, ar: ['الموظفون', 'الحسابات والتعيينات والفروع'], en: ['Staff', 'Accounts, assignments and branches'] },
         { id: 'roles', link: 'roles', icon: icon(ShieldCheck), allowed: access.roles, ar: ['الأدوار والصلاحيات', 'ما يمكن لكل دور فعله'], en: ['Roles and permissions', 'What each role can do'] },
+        { id: 'payroll', view: 'payroll', icon: icon(Banknote), allowed: access.payroll, ar: ['الرواتب', 'قيمة يوم الخصم والرواتب النقدية والخصومات التلقائية'], en: ['Payroll', 'Day rate, cash salaries and automatic deductions'] },
       ],
     },
     {
@@ -177,6 +181,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding }:
           {view === 'registration' && access.registration && <RegistrationSettingsPanel isArabic={isArabic} />}
           {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
+          {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
         </div>
       </div>
     </div>

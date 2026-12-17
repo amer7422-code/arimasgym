@@ -16,6 +16,7 @@ import { HealthController } from '../health/health.controller';
 import { ShiftPlanController, ShiftTemplatesController } from '../hr/shifts.controller';
 import { StaffAttendanceController } from '../hr/staff-attendance.controller';
 import { LeaveTypesController, LeavesController } from '../hr/leaves.controller';
+import { PayrollController } from '../hr/payroll.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -51,7 +52,7 @@ const CONTROLLERS = [
   WhatsappAutomationsController,
   EnrollmentsController, SubscriptionSettingsController,
   MemberCareController, MemberFollowUpsController,
-  ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController,
+  ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -86,6 +87,19 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeavesController.reject': { kind: 'permission', permissions: ['hr.leaves.approve'] },
   'LeavesController.cancel': { kind: 'staff' },
   'LeavesController.setAllowance': { kind: 'permission', permissions: ['hr.leaves.manage'] },
+  'PayrollController.settings': { kind: 'staff' },
+  'PayrollController.updateSettings': { kind: 'permission', permissions: ['hr.payroll.manage'] },
+  'PayrollController.mine': { kind: 'staff' },
+  'PayrollController.list': { kind: 'permission', permissions: ['hr.payroll.read'] },
+  'PayrollController.calculate': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.calculate'] },
+  'PayrollController.get': { kind: 'permission', permissions: ['hr.payroll.read'] },
+  'PayrollController.addLine': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.calculate'] },
+  'PayrollController.removeLine': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.calculate'] },
+  'PayrollController.review': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.review'] },
+  'PayrollController.returnToCalculation': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.review'] },
+  'PayrollController.approve': { kind: 'permission', permissions: ['hr.payroll.approve'] },
+  'PayrollController.pay': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.disburse'] },
+  'PayrollController.payAll': { kind: 'permission', permissions: ['hr.payroll.read', 'hr.payroll.disburse'] },
   'HealthController.live': { kind: 'public' },
   'HealthController.ready': { kind: 'public' },
   'AuthController.login': { kind: 'public' },

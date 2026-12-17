@@ -27,6 +27,12 @@
 | `hr.leaves.read` (leave requests filed at a branch and the yearly balances of its staff; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 | `hr.leaves.approve` (approve, refuse or cancel someone else's leave; add leave for an employee, approved at once; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 | `hr.leaves.manage` (leave types and each employee's own days a year; organization-level; HR-LEAVES-04) | ✓ | — | — | — | — | — |
+| `hr.payroll.read` (monthly payroll of a branch and its payslips with amounts; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.payroll.calculate` (calculate a month, add or remove lines, waive an automatic deduction with a reason; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.payroll.review` (review a calculated month or return a reviewed one; never one's own calculation or a month with one's own payslip; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.payroll.approve` (approve a reviewed month after it ends; freezes it and posts it to the ledger; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.payroll.disburse` (pay approved payslips by cash, bank transfer or wallet, once each; never one's own; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.payroll.manage` (payroll settings; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -92,6 +98,7 @@
 | `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 | `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
+| `notify.payroll` (receive payroll months waiting for review, approval or payment; also needs `hr.payroll.read`; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -138,6 +145,14 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /hr/leaves/me` (HR-LEAVES-04) | Staff authentication, own staff file only; refused for kiosk-only accounts |
 | `POST /hr/leaves` (HR-LEAVES-04) | Own leave: staff authentication, waits for a decision. Someone else's: `hr.leaves.approve` at the branch, approved at once. The person must work at the branch on the first day |
 | `POST /hr/leaves/:id/approve`, `/reject` (HR-LEAVES-04) | `hr.leaves.approve`, branch in scope; never one's own leave; a refusal needs a reason |
+| `GET /hr/payroll/settings` (HR-PAYROLL-05) | Staff authentication (no amounts) |
+| `PUT /hr/payroll/settings` (HR-PAYROLL-05) | `hr.payroll.manage` at organization level |
+| `GET /hr/payroll/me` (HR-PAYROLL-05) | Staff authentication, own payslips of approved months only, and only while the settings let staff see them; refused for kiosk-only accounts |
+| `GET /hr/payroll/periods`, `GET /hr/payroll/periods/:id` (HR-PAYROLL-05) | `hr.payroll.read`, branch in scope |
+| `POST /hr/payroll/periods/calculate`, `/:id/lines`, `/:id/lines/:lineId/remove` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.calculate`, branch in scope; never one's own payslip; only before review |
+| `POST /hr/payroll/periods/:id/review`, `/return` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.review`, branch in scope; review never by the calculator or by someone with a payslip in the month |
+| `POST /hr/payroll/periods/:id/approve` (HR-PAYROLL-05) | `hr.payroll.approve` at organization level; never by the calculator, by the reviewer unless the settings allow it, or by someone with a payslip in the month; only after the month ends |
+| `POST /hr/payroll/periods/:id/slips/:slipId/pay`, `/pay-all` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.disburse`, branch in scope; never one's own payslip; each payslip once |
 | `POST /hr/leaves/:id/cancel` (HR-LEAVES-04) | Own waiting request: staff authentication. Someone else's request or any approved leave: `hr.leaves.approve`, never one's own |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |

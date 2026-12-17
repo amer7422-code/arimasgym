@@ -161,7 +161,7 @@ describe('notification centre (e2e)', () => {
     expect(body.receiving).toEqual(['leads', 'cash', 'followups', 'stock']);
 
     const before = (await prefs(tok.managerA, ids.receptionistA as string).expect(200)).body.items as Pref[];
-    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock']);
+    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll']);
     expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', label: 'الاشتراكات والتجديد', mode: 'ROLE', hasScreen: true, fromRole: false, receives: false });
     expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', label: 'أعطال واتساب', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false });
 
@@ -198,7 +198,7 @@ describe('notification centre (e2e)', () => {
     await prefs(tok.managerA, ids.managerA as string).expect(403);
     await prefs(tok.managerA, ids.owner as string).expect(404);
     await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'cash', mode: 'OFF' }, { kind: 'cash', mode: 'ON' }]).expect(400);
-    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'payroll', mode: 'ON' }]).expect(400);
+    await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'salaries', mode: 'ON' }]).expect(400);
     await setPrefs(tok.managerA, ids.receptionistA as string, [{ kind: 'cash', mode: 'MAYBE' }]).expect(400);
     await setPrefs(tok.managerA, ids.receptionistA as string, []).expect(400);
     expect(await prisma.staffNotificationPreference.count()).toBe(0);

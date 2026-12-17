@@ -32,7 +32,7 @@ describe('picked picture files', () => {
     }
     expect(createObjectURL).not.toHaveBeenCalled();
     expect(sources).toHaveLength(1);
-    expect(sources[0].startsWith('data:image/png;base64,')).toBe(true);
+    expect(sources[0]?.startsWith('data:image/png;base64,')).toBe(true);
   });
 
   it('reports a picture the browser cannot open as unreadable', async () => {

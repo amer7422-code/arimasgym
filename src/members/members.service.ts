@@ -13,6 +13,9 @@ import { subscriptionState } from '../subscriptions/state';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { linkInvitedLead } from './referrals';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
+
+// What MembersService.create takes: the quick-registration body, or the add-member form's member without a phone.
+export type NewMemberInput = Omit<CreateMemberDto, 'phone'> & { phone?: string };
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 
 export const MEMBER_LIST_SELECT = {
@@ -70,14 +73,17 @@ export class MembersService {
 
   // extra.rulesChecked: the add-member form has already applied the registration rules in its own transaction.
   // extra.skipInvitedLeadLink: "convert lead" closes its own lead, so no other invited lead is matched by phone.
+  // MEM-ADD-005: the phone may be left out only by the add-member form, when the owner made it optional there.
   async create(
     staff: StaffContext,
-    dto: CreateMemberDto,
+    dto: NewMemberInput,
     db?: Prisma.TransactionClient,
     extra: { rulesChecked?: boolean; skipInvitedLeadLink?: boolean } = {},
   ): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
-    const phone = phoneOrThrow(dto.phone);
+    const phone = dto.phone?.trim() ? phoneOrThrow(dto.phone) : null;
+    if (!phone && !extra.rulesChecked) throw new BadRequestException('phone is required');
+    const email = dto.email?.trim().toLowerCase() || undefined;
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
       const branch = await tx.branch.findUnique({ where: { id: dto.homeBranchId }, select: { isActive: true, timezone: true } });
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
@@ -100,6 +106,7 @@ export class MembersService {
         data: {
           fullName: dto.fullName.trim(),
           phone,
+          email,
           homeBranchId: dto.homeBranchId,
           gender: dto.gender,
           birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
@@ -222,6 +229,7 @@ export class MembersService {
       memberNo: member.memberNo,
       fullName: member.fullName,
       phone: member.phone,
+      email: canReadContacts ? member.email : null,
       gender: member.gender,
       birthDate: member.birthDate ? fromDbDate(member.birthDate) : null,
       emergencyContactName: canReadContacts ? member.emergencyContactName : null,
@@ -268,6 +276,8 @@ export class MembersService {
           data: {
             fullName: dto.fullName?.trim(),
             phone: dto.phone ? phoneOrThrow(dto.phone) : undefined,
+            // An empty string clears the email.
+            email: dto.email === undefined ? undefined : dto.email.trim().toLowerCase() || null,
             gender: dto.gender,
             birthDate: dto.birthDate ? toDbDate(dto.birthDate.slice(0, 10)) : undefined,
             emergencyContactName: dto.emergencyContactName,

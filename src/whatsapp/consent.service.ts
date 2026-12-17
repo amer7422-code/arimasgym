@@ -125,6 +125,8 @@ export class WhatsappConsentService {
     if (memberId) {
       const member = await db.member.findUnique({ where: { id: memberId }, select: { id: true, phone: true, fullName: true } });
       if (!member) throw new NotFoundException('Member not found');
+      // MEM-ADD-005: a member may be saved without a phone.
+      if (!member.phone) throw new BadRequestException('This member has no phone number');
       return { phone: member.phone, memberId: member.id, memberName: member.fullName };
     }
     if (!rawPhone) throw new BadRequestException({ message: ['phone or memberId is required'], error: 'Bad Request' });

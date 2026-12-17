@@ -23,7 +23,14 @@ export type EligibilityCode =
   | 'PHOTO_REQUIRED'
   | 'GENDER_REQUIRED'
   | 'BIRTH_DATE_REQUIRED'
-  | 'EMERGENCY_CONTACT_REQUIRED';
+  | 'EMERGENCY_CONTACT_REQUIRED'
+  // MEM-ADD-005: fields the owner made required on the add-member screen, and the three-word name rule.
+  | 'EMAIL_REQUIRED'
+  | 'NOTES_REQUIRED'
+  | 'SELLER_REQUIRED'
+  | 'TRAINER_REQUIRED'
+  | 'SOURCE_REQUIRED'
+  | 'THREE_WORD_NAME';
 
 export interface EligibilityIssue {
   code: EligibilityCode;

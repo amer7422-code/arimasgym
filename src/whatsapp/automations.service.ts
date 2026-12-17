@@ -513,6 +513,8 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
   ): Promise<{ toPhone: string; body: string; memberCode: string; branchId: string } | null> {
     const member = await this.prisma.member.findUnique({ where: { id: target.memberId }, select: memberSelect });
     if (!member) return null;
+    // MEM-ADD-005: a member added without a phone gets no WhatsApp message.
+    if (!member.phone) return null;
     const toPhone = toE164(member.phone, timing.defaultCountryCode);
     if (!toPhone) {
       this.logger.warn(`automation skipped member ${member.id}: the phone is not a valid number`);

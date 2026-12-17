@@ -430,4 +430,70 @@ describe('add member and subscription (e2e)', () => {
     expect((await prisma.subscription.findUniqueOrThrow({ where: { id: inviterSub.id } })).endDate).toEqual(extended.endDate);
     await as(tok.rec).post('/leads', friend({ phone: firstFriend.phone, referredByMemberId: inviterId })).expect(409);
   });
+
+  // MEM-ADD-005: the owner's add-member layout, member email, optional phone and the invite code on the form.
+  it('lets the owner customise the add-member screen: fields, buttons and rules, kept on the server too', async () => {
+    const start = await as(tok.owner).get('/subscription-settings').expect(200);
+    expect(start.body.addMemberLayout.fields).toMatchObject({ phone: 'REQUIRED', email: 'HIDDEN', inviteCode: 'HIDDEN', notes: 'OPTIONAL', gender: 'OPTIONAL' });
+    expect(start.body.addMemberLayout.buttons).toMatchObject({ discount: 'SHOWN', installment: 'SHOWN', splitPayment: 'SHOWN', camera: 'SHOWN' });
+    expect(start.body.addMemberLayout.rules).toEqual({ threeWordName: false });
+
+    // Unknown keys, values a field does not allow, and staff without the settings permission are refused.
+    await as(tok.owner).put('/subscription-settings', { addMemberLayout: { fields: { favouriteColour: 'REQUIRED' } } }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { addMemberLayout: { fields: { inviteCode: 'REQUIRED' } } }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { addMemberLayout: { fields: { phone: 'HIDDEN' } } }).expect(400);
+    await as(tok.owner).put('/subscription-settings', { addMemberLayout: { buttons: { discount: 'MAYBE' } } }).expect(400);
+    await as(tok.rec).put('/subscription-settings', { addMemberLayout: {} }).expect(403);
+
+    await as(tok.owner).put('/subscription-settings', { inviteFriendEnabled: true, referralRewardDays: 5 }).expect(200);
+    const set = await as(tok.owner).put('/subscription-settings', {
+      addMemberLayout: {
+        fields: { phone: 'OPTIONAL', email: 'REQUIRED', inviteCode: 'OPTIONAL', gender: 'REQUIRED', notes: 'HIDDEN' },
+        buttons: { discount: 'HIDDEN', splitPayment: 'HIDDEN' },
+        rules: { threeWordName: true },
+      },
+    }).expect(200);
+    // Gender "required" is the same switch as on the registration page.
+    expect(set.body.requireGender).toBe(true);
+    expect(set.body.addMemberLayout.fields).toMatchObject({ phone: 'OPTIONAL', email: 'REQUIRED', inviteCode: 'OPTIONAL', gender: 'REQUIRED', notes: 'HIDDEN', birthDate: 'OPTIONAL' });
+    const opts = await as(tok.rec).get(`/enrollments/options?branchId=${ids.b1}`).expect(200);
+    expect(opts.body.settings.addMemberLayout.buttons).toMatchObject({ discount: 'HIDDEN', splitPayment: 'HIDDEN', installment: 'SHOWN' });
+
+    // A two-word name without the required email: rules a receptionist cannot pass; the owner passes them with a reason.
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: member() }, idem()).expect(403);
+    const passed = await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: member(), overrideReason: 'يكمل البريد لاحقاً' }, idem()).expect(201);
+    expect(passed.body.overridden).toEqual(expect.arrayContaining(['EMAIL_REQUIRED', 'THREE_WORD_NAME']));
+
+    // Saved without a phone, with an email kept in lower case.
+    const noPhone = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: { fullName: 'أحمد محمد علي', gender: 'MALE', email: 'Ahmed@Example.com' } }, idem()).expect(201);
+    expect(noPhone.body.member.phone).toBeNull();
+    const detail = await as(tok.owner).get(`/members/${noPhone.body.member.id}`).expect(200);
+    expect(detail.body).toMatchObject({ phone: null, email: 'ahmed@example.com' });
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: { fullName: 'أحمد محمد علي', gender: 'MALE', email: 'not-an-email' } }, idem()).expect(400);
+
+    // Hidden money buttons are refused on the server too.
+    const named = (extra: object = {}) => ({ fullName: 'سارة أحمد علي', gender: 'FEMALE', email: 'sara@example.com', phone: nextPhone(), ...extra });
+    const sale = (extra: object = {}) => ({ planId: ids.gym, paymentMode: 'FULL', payments: [{ method: 'CASH', amount: '15000.00' }], ...extra });
+    await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: named(), subscription: sale({ discountAmount: '1000.00', payments: [{ method: 'CASH', amount: '14000.00' }] }) }, idem()).expect(400);
+    await as(tok.owner).post('/enrollments', { branchId: ids.b1, member: named(), subscription: sale({ payments: [{ method: 'CASH', amount: '10000.00' }, { method: 'CARD', amount: '5000.00' }] }) }, idem()).expect(400);
+
+    // The invite code on the form links the friend to the inviter, even with another phone than the lead's.
+    const invitePlan = await as(tok.owner).post('/plans', { name: 'جيم بدعوة', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH', typeId: ids.gymType, guestPasses: 1 }).expect(201);
+    const inviter = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: named(), subscription: sale({ planId: invitePlan.body.id }) }, idem()).expect(201);
+    const inviterSub = await prisma.subscription.findFirstOrThrow({ where: { memberId: inviter.body.member.id } });
+    const lead = await as(tok.rec).post('/leads', { branchId: ids.b1, fullName: 'صديق بالكود', phone: nextPhone(), source: 'دعوة صديق', referredByMemberId: inviter.body.member.id }).expect(201);
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: named({ inviteCode: 'INV-AAAAAAAA' }) }, idem()).expect(400);
+    const friend = await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: named({ inviteCode: lead.body.inviteCode }), subscription: sale() }, idem()).expect(201);
+    const closed = await prisma.lead.findUniqueOrThrow({ where: { id: lead.body.id } });
+    expect(closed).toMatchObject({ status: 'CONVERTED', convertedMemberId: friend.body.member.id, rewardDays: 5, rewardSubscriptionId: inviterSub.id });
+    const converted = await prisma.auditLog.findFirstOrThrow({ where: { action: 'LEAD_CONVERTED', entityId: lead.body.id } });
+    expect(converted.data).toMatchObject({ memberId: friend.body.member.id, matchedByInviteCode: true });
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: named({ inviteCode: lead.body.inviteCode }) }, idem()).expect(400);
+
+    // Back to the default: the phone is needed again, and gender is optional again.
+    const reset = await as(tok.owner).put('/subscription-settings', { addMemberLayout: {} }).expect(200);
+    expect(reset.body.addMemberLayout.fields).toMatchObject({ phone: 'REQUIRED', email: 'HIDDEN', gender: 'OPTIONAL', notes: 'OPTIONAL' });
+    expect(reset.body.requireGender).toBe(false);
+    await as(tok.rec).post('/enrollments', { branchId: ids.b1, member: { fullName: 'بلا هاتف' } }, idem()).expect(400);
+  });
 });

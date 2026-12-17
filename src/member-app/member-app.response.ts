@@ -13,7 +13,7 @@ export interface MemberAppSubscriptionSummary {
 export interface MemberAppProfileResponse {
   memberNo: number;
   fullName: string;
-  phone: string;
+  phone: string | null;
   homeBranch: string;
   balance: string;
   balanceCurrency: string;

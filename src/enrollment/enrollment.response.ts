@@ -1,6 +1,7 @@
 import type { Gender, PaymentMethod } from '@prisma/client';
 import type { MemberListItem } from '../members/members.response';
 import type { SubscriptionSaleResponse } from '../subscriptions/subscriptions.response';
+import type { AddMemberLayout } from './add-member-layout';
 import type { EligibilityIssue } from './eligibility';
 
 // MEM-ADD-001 responses.
@@ -32,6 +33,8 @@ export interface SubscriptionSettingsResponse {
   referralRewardDays: number;
   // MEM-APP-PHOTO.
   memberPhotoSelfService: boolean;
+  // MEM-ADD-005: every field and button of the add-member screen with its mode, and the extra rules.
+  addMemberLayout: AddMemberLayout;
   updatedAt: string;
 }
 

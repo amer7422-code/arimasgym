@@ -58,7 +58,7 @@ export class ImportsService {
     const planByName = new Map(plans.map((p) => [p.name.trim().toLowerCase(), p]));
     const phones = parsed.rows.map((r) => normalizePhone(r.phone ?? '')).filter((p): p is string => p !== null);
     const existing = new Set(
-      (await this.prisma.member.findMany({ where: { phone: { in: phones } }, select: { phone: true } })).map((m) => m.phone),
+      (await this.prisma.member.findMany({ where: { phone: { in: phones } }, select: { phone: true } })).map((m) => m.phone).filter((p): p is string => p !== null),
     );
 
     const errors: ImportRowErrorResponse[] = [];

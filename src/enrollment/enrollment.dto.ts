@@ -22,6 +22,8 @@ import { MONEY_PATTERN } from '../common/money';
 import { IDENTITY_TYPES } from '../members/members.dto';
 import { CreateFollowUpDto, HealthProfileDto, TIMES_OF_DAY, type TimeOfDay } from '../member-care/member-care.dto';
 import { PERCENT_PATTERN } from '../subscriptions/subscriptions.dto';
+import { INVITE_CODE_PATTERN } from '../members/referrals';
+import { EMAIL_PATTERN } from './add-member-layout';
 import { PHOTO_MAX_LENGTH, PHOTO_PATTERN } from './eligibility';
 
 // MEM-ADD-001: the two-step add-member flow. Step 1 is the member, step 2 the optional subscription and payment.
@@ -31,7 +33,11 @@ const METHODS: PaymentMethod[] = ['CASH', 'CARD', 'BANK_TRANSFER', 'MOBILE_WALLE
 
 export class EnrollmentMemberDto {
   @IsString() @Length(2, 120) fullName!: string;
-  @IsString() @MaxLength(30) phone!: string;
+  // MEM-ADD-005: may be left out only when the owner made the phone optional on the add-member screen.
+  @IsOptional() @IsString() @MaxLength(30) phone?: string;
+  @IsOptional() @IsString() @MaxLength(254) @Matches(EMAIL_PATTERN, { message: 'email is not a valid address' }) email?: string;
+  // MEM-ADD-005: the invite a friend code (INV-...) the new member brings; links them to the member who invited them.
+  @IsOptional() @IsString() @Matches(INVITE_CODE_PATTERN, { message: 'inviteCode looks like INV- and eight letters or digits' }) inviteCode?: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE']) gender?: Gender;
   @IsOptional() @IsDateString({ strict: true }) birthDate?: string;
   @IsOptional() @IsString() @MaxLength(120) emergencyContactName?: string;
@@ -145,4 +151,7 @@ export class UpdateSubscriptionSettingsDto {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) referralRewardDays?: number;
   // MEM-APP-PHOTO: members may change their own photo from the member app.
   @IsOptional() @IsBoolean() memberPhotoSelfService?: boolean;
+  // MEM-ADD-005: { fields: { key: HIDDEN|OPTIONAL|REQUIRED }, buttons: { key: SHOWN|HIDDEN }, rules: { key: boolean } }.
+  // Keys left out keep their default; the server refuses a key or value it does not know.
+  @IsOptional() @IsObject() addMemberLayout?: Record<string, unknown>;
 }

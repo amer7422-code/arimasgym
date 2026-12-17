@@ -3205,3 +3205,41 @@ test('top bar shows the staff member, and the staff menu holds the staff file, s
   await expect(page.getByRole('heading', { name: 'تسجيل الدخول' })).toBeVisible();
 });
 
+
+
+test('users sidebar menu separates the user list from creating a new user', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-users-menu',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['staff.manage'],
+    branchPermissions: [{ branchId: null, permissions: ['staff.manage'] }],
+  });
+  await page.route('**/staff', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify([]),
+  }));
+
+  await login(page);
+  if (await page.getByRole('heading', { name: 'اختر فرع العمل' }).isVisible().catch(() => false)) {
+    await page.getByLabel('الفرع').selectOption('branch-1');
+    await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  }
+
+  const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
+  const usersGroup = navigation.getByRole('button', { name: 'المستخدمون', exact: true });
+  await expect(usersGroup).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'قائمة المستخدمين' })).toBeVisible();
+  await expect(navigation.getByRole('button', { name: 'مستخدم جديد' })).toBeVisible();
+
+  await navigation.getByRole('button', { name: 'قائمة المستخدمين' }).click();
+  await expect(page.getByRole('heading', { name: 'قائمة المستخدمين', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'إضافة مستخدم' })).toHaveCount(0);
+
+  await navigation.getByRole('button', { name: 'مستخدم جديد' }).click();
+  await expect(page.getByRole('heading', { name: 'مستخدم جديد', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('الاسم')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
+});

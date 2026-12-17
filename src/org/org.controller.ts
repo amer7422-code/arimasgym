@@ -2,9 +2,9 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPi
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { BranchScheduleService } from './branch-schedule.service';
-import { CreateBranchClosureDto, CreateBranchDto, CreateStaffDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import { CreateBranchClosureDto, CreateBranchDto, CreateStaffDto, RoleAccessQueryDto, SetBranchHoursDto, ResetStaffPasswordDto, SetAssignmentsDto, SetStaffPhotoDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import { OrgService } from './org.service';
-import type { BranchClosureResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
+import type { BranchClosureResponse, BranchResponse, BranchScheduleResponse, ResetStaffPasswordResponse, RoleAccessResponse, StaffPhotoResponse, StaffResponse } from './org.response';
 
 @Controller('branches')
 export class BranchesController {
@@ -78,6 +78,37 @@ export class StaffController {
   @RequirePermission('staff.self.update', { scope: 'branch' })
   updateOwnProfile(@CurrentStaff() staff: StaffContext, @Body() dto: UpdateStaffDto): Promise<StaffResponse> {
     return this.org.updateOwnStaffProfile(staff, dto);
+  }
+
+  // HR-STAFF-02: the pages and actions a role would open, shown on the add-staff screen before saving.
+  @Get('role-access')
+  @RequirePermission('staff.create', 'staff.manage', { scope: 'branch' })
+  roleAccess(@CurrentStaff() staff: StaffContext, @Query() query: RoleAccessQueryDto): Promise<RoleAccessResponse> {
+    return this.org.roleAccess(staff, query);
+  }
+
+  @Put('me/photo')
+  @RequirePermission('staff.self.update', { scope: 'branch' })
+  setOwnPhoto(@CurrentStaff() staff: StaffContext, @Body() dto: SetStaffPhotoDto): Promise<StaffPhotoResponse> {
+    return this.org.setOwnPhoto(staff, dto.image);
+  }
+
+  @Get(':userId/photo')
+  @RequirePermission('staff.read', { scope: 'branch' })
+  photo(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string): Promise<StaffPhotoResponse> {
+    return this.org.getPhoto(staff, userId);
+  }
+
+  @Put(':userId/photo')
+  @RequirePermission('staff.update', 'staff.manage', { scope: 'branch' })
+  setPhoto(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string, @Body() dto: SetStaffPhotoDto): Promise<StaffPhotoResponse> {
+    return this.org.setPhoto(staff, userId, dto.image);
+  }
+
+  @Delete(':userId/photo')
+  @RequirePermission('staff.update', 'staff.manage', { scope: 'branch' })
+  removePhoto(@CurrentStaff() staff: StaffContext, @Param('userId', ParseUUIDPipe) userId: string): Promise<{ removed: boolean }> {
+    return this.org.removePhoto(staff, userId);
   }
 
   @Patch(':userId')

@@ -73,3 +73,21 @@ export async function staffAtBranch(
   });
   return found !== null;
 }
+
+// HR-STAFF-02: a trainer is an active staff member who works at the branch with the trainer role (or a custom role
+// built on it) or who is classified as a trainer on the add-staff screen. The kiosk never counts.
+export async function trainerAtBranch(tx: Prisma.TransactionClient, userId: string, branchId: string): Promise<boolean> {
+  const found = await tx.staffAssignment.findFirst({
+    where: {
+      userId,
+      role: { not: 'KIOSK' },
+      user: { status: 'ACTIVE' },
+      AND: [
+        { OR: [{ branchId: null }, { branchId }] },
+        { OR: [{ role: 'TRAINER' }, { user: { staffClassifications: { has: 'TRAINER' } } }] },
+      ],
+    },
+    select: { id: true },
+  });
+  return found !== null;
+}

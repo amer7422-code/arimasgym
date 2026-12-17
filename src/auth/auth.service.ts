@@ -22,6 +22,8 @@ export interface MeResponse {
   email: string | null;
   fullName: string | null;
   mustChangePassword: boolean;
+  // HR-STAFF-02: the screen the app opens after sign-in, when the person may open it; null opens the dashboard.
+  defaultHomePage: string | null;
   roles: StaffContext['roles'];
   permissions: string[];
   branchScope: StaffContext['branchScope'];
@@ -108,6 +110,7 @@ export class AuthService {
         email: true,
         fullName: true,
         mustChangePassword: true,
+        defaultHomePage: true,
         staffAssignments: {
           select: { role: true, branch: { select: { id: true, code: true, name: true } } },
           orderBy: { createdAt: 'asc' },
@@ -120,6 +123,7 @@ export class AuthService {
       email: user.email,
       fullName: user.fullName,
       mustChangePassword: user.mustChangePassword,
+      defaultHomePage: user.defaultHomePage,
       roles: staff.roles,
       permissions: [...staff.permissions],
       branchScope: staff.branchScope,

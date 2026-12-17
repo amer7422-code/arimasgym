@@ -28,6 +28,7 @@ import { BrandingModule } from './branding/branding.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { EmployeeContractsModule } from './hr/contracts.module';
 import { EmployeesModule } from './hr/employees.module';
+import { StaffTeamsModule } from './hr/teams.module';
 
 @Module({
   imports: [
@@ -57,6 +58,7 @@ import { EmployeesModule } from './hr/employees.module';
     WhatsappModule,
     EmployeeContractsModule,
     EmployeesModule,
+    StaffTeamsModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

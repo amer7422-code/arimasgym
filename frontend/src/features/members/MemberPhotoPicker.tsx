@@ -13,9 +13,11 @@ type Props = {
   busy?: boolean;
   // Shown under the buttons, for example "the photo is not kept in drafts".
   hint?: string;
+  // Replaces the default note under the picture (HR-STAFF-02 uses the picker for staff photos).
+  note?: string;
 };
 
-export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint }: Props) {
+export default function MemberPhotoPicker({ isArabic, value, onChange, required = false, busy = false, hint, note }: Props) {
   const t = photoText(isArabic);
   const fileInput = useRef<HTMLInputElement>(null);
   const cameraFallback = useRef<HTMLInputElement>(null);
@@ -82,7 +84,7 @@ export default function MemberPhotoPicker({ isArabic, value, onChange, required 
         </div>
         <div className="min-w-0 space-y-1">
           <p className="font-bold text-slate-800">{t.title}{required ? ' *' : ''}</p>
-          <p className="text-xs text-slate-500">{required ? t.requiredNote : t.optionalNote}</p>
+          <p className="text-xs text-slate-500">{note ?? (required ? t.requiredNote : t.optionalNote)}</p>
         </div>
       </div>
 

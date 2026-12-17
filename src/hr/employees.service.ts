@@ -86,16 +86,29 @@ export class EmployeesService {
         });
         if (!linkedStaff) throw new BadRequestException('The linked login account must have a non-kiosk staff assignment in the selected branch');
       }
-      const profile = await tx.employeeProfile.create({ data: { fullName: dto.fullName, userId: dto.userId ?? null } });
-      const period = await tx.employmentPeriod.create({ data: { employeeProfileId: profile.id, startsOn } });
-      const placement = await tx.employmentPlacement.create({ data: {
-        employeeProfileId: profile.id, employmentPeriodId: period.id, branchId: dto.branchId,
-        title: dto.title, startsOn, isPrimary: true,
-      } });
-      await this.audit.record({ action: 'HR_EMPLOYEE_CREATED', entity: 'employee_profile', entityId: profile.id, branchId: dto.branchId, data: { employeeNo: profile.employeeNo, employmentPeriodId: period.id, placementId: placement.id } }, tx);
-      await this.outbox.append(tx, { eventType: 'hr.employee.created', aggregateType: 'employee_profile', aggregateId: profile.id, branchId: dto.branchId, payload: { employeeProfileId: profile.id, employmentPeriodId: period.id, placementId: placement.id, branchId: dto.branchId } });
-      return { ...profile, employmentPeriods: [{ ...period, placements: [placement] }] };
+      return this.insertEmployee(tx, { fullName: dto.fullName, userId: dto.userId ?? null, branchId: dto.branchId, title: dto.title, startsOn });
     });
+  }
+
+  // HR-STAFF-02: the add-staff screen's single save creates the login account and its employee profile together.
+  // OrgService calls this inside its own transaction, after it has checked hr.employee.manage in the branch and
+  // created the (non-kiosk, active) account, so the profile, first period and primary placement are written here,
+  // by the HR module, and nothing is saved if any part fails.
+  async createForNewStaffInTransaction(tx: Db, input: { fullName: string; userId: string; branchId: string; title: string; startsOn: string }) {
+    return this.insertEmployee(tx, { ...input, startsOn: dateOnly(input.startsOn) });
+  }
+
+  private async insertEmployee(tx: Db, input: { fullName: string; userId: string | null; branchId: string; title: string; startsOn: Date }) {
+    const { startsOn } = input;
+    const profile = await tx.employeeProfile.create({ data: { fullName: input.fullName, userId: input.userId } });
+    const period = await tx.employmentPeriod.create({ data: { employeeProfileId: profile.id, startsOn } });
+    const placement = await tx.employmentPlacement.create({ data: {
+      employeeProfileId: profile.id, employmentPeriodId: period.id, branchId: input.branchId,
+      title: input.title, startsOn, isPrimary: true,
+    } });
+    await this.audit.record({ action: 'HR_EMPLOYEE_CREATED', entity: 'employee_profile', entityId: profile.id, branchId: input.branchId, data: { employeeNo: profile.employeeNo, employmentPeriodId: period.id, placementId: placement.id } }, tx);
+    await this.outbox.append(tx, { eventType: 'hr.employee.created', aggregateType: 'employee_profile', aggregateId: profile.id, branchId: input.branchId, payload: { employeeProfileId: profile.id, employmentPeriodId: period.id, placementId: placement.id, branchId: input.branchId } });
+    return { ...profile, employmentPeriods: [{ ...period, placements: [placement] }] };
   }
 
   async update(actor: StaffContext, id: string, dto: UpdateEmployeeDto) {

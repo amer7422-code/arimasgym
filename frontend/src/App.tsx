@@ -950,6 +950,7 @@ function DashboardShell() {
                 plans: canOpenPlans,
                 whatsappSettings: canOpenWhatsappSettings,
                 whatsappTemplates: canOpenWhatsappTemplates,
+                registration: canOpenSubscriptionSettings,
               }}
               branding={{
                 accentMode: effectiveAccentMode,

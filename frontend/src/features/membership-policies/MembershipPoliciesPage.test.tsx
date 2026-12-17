@@ -106,7 +106,7 @@ describe('MembershipPoliciesPage', () => {
       await new Promise((resolve) => setTimeout(resolve, 0));
     });
 
-    expect(document.body.textContent).toContain('لا تملك صلاحية إدارة سياسات العضوية.');
+    expect(document.body.textContent).toContain('ليس لديك الصلاحية، راجع مدير فرعك.');
     expect(mocks.apiRequest).not.toHaveBeenCalled();
   });
 });

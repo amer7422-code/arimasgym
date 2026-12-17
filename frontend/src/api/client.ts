@@ -1,3 +1,5 @@
+import { notifyPermissionDenied } from '../shared/permissionEvents';
+
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
     super(message);
@@ -105,6 +107,9 @@ async function send<T>(path: string, options: RequestOptions, retry: boolean): P
       data = raw;
     }
   }
+
+  // A refused change (not a background read, which screens handle themselves) shows the one permission note.
+  if (response.status === 403 && authenticated && (options.method ?? 'GET') !== 'GET') notifyPermissionDenied();
 
   if (!response.ok) {
     const payload = typeof data === 'object' && data !== null && 'message' in data

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
+import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth } from '../../auth/AuthProvider';
 
 type Page<T> = { items: T[]; total: number; page: number; pageSize: number };
@@ -266,7 +267,7 @@ export default function CashPage({ isArabic }: Props) {
         <h3 className="font-bold">{isArabic ? 'سجل الاستردادات' : 'Refund history'}</h3>
         {detail.refunds.length ? <ul className="list-inside list-disc text-sm">{detail.refunds.map((item) => <li key={item.receiptNo}>{item.receiptNo} — {money(item.amount, item.currency)}</li>)}</ul> : <p className="text-sm text-slate-500">{t.empty}</p>}
       </section>}
-      {!canSession && !canCollect && <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{isArabic ? 'لا تملك صلاحية الوصول إلى الصندوق أو المدفوعات.' : 'You do not have permission to access cash or payments.'}</p>}
+      {!canSession && !canCollect && <NoPermission isArabic={isArabic} />}
     </div>
   );
 }

@@ -3563,3 +3563,74 @@ test('staff without any alert permission have no bell', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'تغيير اللغة' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^الإشعارات/ })).toHaveCount(0);
 });
+
+test('on a phone the notification centre fits the screen, and "show all" covers it', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  const branch = '00000000-0000-4000-8000-000000000001';
+  const many = Array.from({ length: 12 }, (_, i) => ({
+    key: 'subscriptions.expiring:00000000-0000-4000-8000-' + String(i).padStart(12, '0') + ':2099-01-01',
+    kind: 'subscriptions.expiring', category: 'subscriptions', branchId: branch, branchName: 'الخرطوم', at: '2098-12-31T22:00:00.000Z',
+    memberId: 'member-' + i, memberName: 'عميل رقم ' + (i + 1) + ' باسم طويل لاختبار الالتفاف', planName: 'شهري',
+  }));
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'],
+    permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'],
+    branchPermissions: [{ branchId: null, permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'] }],
+  }, { notifications: notificationStore(many) });
+  await login(page);
+
+  // The top bar fits: nothing pushes the page sideways.
+  const bell = page.getByRole('button', { name: 'الإشعارات: 12 غير مقروء' });
+  await expect(bell).toBeVisible();
+  expect(await page.evaluate(() => globalThis.document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'مركز الإشعارات' });
+  await expect(panel).toHaveAttribute('data-layout', 'phone');
+  const sheet = await panel.boundingBox();
+  expect(sheet.x).toBeGreaterThanOrEqual(0);
+  expect(sheet.x + sheet.width).toBeLessThanOrEqual(360);
+  expect(sheet.y + sheet.height).toBeLessThanOrEqual(740);
+  expect(sheet.width).toBeGreaterThan(330);
+  // Each card and its buttons stay inside the sheet.
+  const card = panel.locator('.notification-card').first();
+  const cardBox = await card.boundingBox();
+  expect(cardBox.x).toBeGreaterThanOrEqual(sheet.x);
+  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(sheet.x + sheet.width);
+  for (const button of await card.getByRole('button').all()) {
+    const box = await button.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(cardBox.x);
+    expect(box.x + box.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+  }
+
+  await panel.getByRole('button', { name: /عرض جميع الإشعارات/ }).click();
+  await expect(panel).toHaveAttribute('data-layout', 'full');
+  const full = await panel.boundingBox();
+  expect(full.height).toBeGreaterThan(700);
+  expect(full.width).toBeGreaterThan(340);
+  await expect(panel.locator('.notification-card')).toHaveCount(12);
+  // Tapping outside or Escape closes it.
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+});
+
+test('on a wide screen the notification centre is a dropdown under the bell that stays on screen', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await mockApi(page, {
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'],
+    permissions: ['lead.manage'], branchPermissions: [{ branchId: null, permissions: ['lead.manage'] }],
+  }, { notifications: notificationStore([{ key: 'leads.follow_up_due:00000000-0000-4000-8000-000000000001:2026-12-17', kind: 'leads.follow_up_due', category: 'messages', branchId: '00000000-0000-4000-8000-000000000001', branchName: 'الخرطوم', at: new Date(Date.now() - 3_600_000).toISOString(), count: 2 }]) });
+  await login(page);
+  const bell = page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' });
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'مركز الإشعارات' });
+  await expect(panel).toHaveAttribute('data-layout', 'dropdown');
+  const box = await panel.boundingBox();
+  const bellBox = await bell.boundingBox();
+  expect(box.y).toBeGreaterThan(bellBox.y + bellBox.height - 1);
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(1280);
+  expect(box.width).toBeLessThanOrEqual(417);
+  await page.mouse.click(640, 600);
+  await expect(panel).toHaveCount(0);
+});

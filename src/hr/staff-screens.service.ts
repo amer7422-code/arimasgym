@@ -188,7 +188,7 @@ export class StaffScreensService {
     const current = profile.employmentPeriods.flatMap((p) => p.placements)
       .filter((pl) => fromDbDate(pl.startsOn) <= today && (!pl.endsOn || fromDbDate(pl.endsOn) >= today) && readerBranch(pl.branchId))
       .map((pl) => ({ branchId: pl.branchId, branchName: pl.branch.name, title: pl.title, isPrimary: pl.isPrimary, startsOn: fromDbDate(pl.startsOn) }));
-    const firstPeriod = profile.employmentPeriods.at(-1);
+    const firstPeriod = profile.employmentPeriods[profile.employmentPeriods.length - 1];
 
     const inScope = (perm: Permission): boolean => this.sectionBranches(actor, employeeBranchIds, perm) !== null;
     const ownFile = profile.userId !== null && profile.userId === actor.userId;
@@ -229,7 +229,14 @@ export class StaffScreensService {
           ...c,
           versions: c.versions.map((v) => {
             if (can.readCompensation) return v;
-            const { compensationType: _t, compensationAmount: _a, compensationCurrency: _c, compensationFrequency: _f, benefitsSnapshot: _b, termsSnapshot: _s, ...safe } = v;
+            // Without the compensation read grant, no amount and no snapshot (snapshots may hold pay in any field).
+            const safe: Partial<typeof v> = { ...v };
+            delete safe.compensationType;
+            delete safe.compensationAmount;
+            delete safe.compensationCurrency;
+            delete safe.compensationFrequency;
+            delete safe.benefitsSnapshot;
+            delete safe.termsSnapshot;
             return safe;
           }),
         })),

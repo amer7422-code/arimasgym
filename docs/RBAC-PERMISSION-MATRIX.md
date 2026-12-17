@@ -33,6 +33,7 @@
 | `hr.payroll.approve` (approve a reviewed month after it ends; freezes it and posts it to the ledger; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.payroll.disburse` (pay approved payslips by cash, bank transfer or wallet, once each; never one's own; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
 | `hr.payroll.manage` (payroll settings; organization-level; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `hr.screens.manage` (show or hide employee-file tabs, staff reports and the trainer workspace for everyone; organization-level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -99,6 +100,7 @@
 | `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 | `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 | `notify.payroll` (receive payroll months waiting for review, approval or payment; also needs `hr.payroll.read`; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
+| `notify.contracts` (receive contract versions waiting for approval; organization-level; also needs `hr.contracts.approve` at organization level; HR-SCREENS-06) | ✓ | — | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -153,6 +155,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/payroll/periods/:id/review`, `/return` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.review`, branch in scope; review never by the calculator or by someone with a payslip in the month |
 | `POST /hr/payroll/periods/:id/approve` (HR-PAYROLL-05) | `hr.payroll.approve` at organization level; never by the calculator, by the reviewer unless the settings allow it, or by someone with a payslip in the month; only after the month ends |
 | `POST /hr/payroll/periods/:id/slips/:slipId/pay`, `/pay-all` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.disburse`, branch in scope; never one's own payslip; each payslip once |
+| `GET /hr/screen-settings` (HR-SCREENS-06) | Staff authentication (switches only) |
+| `PUT /hr/screen-settings` (HR-SCREENS-06) | `hr.screens.manage` at organization level |
+| `GET /hr/employees/:id/file` (HR-SCREENS-06) | `hr.employee.read` in a branch of the employee (else 404). Each tab also needs its switch on and its own permission together with `hr.employee.read` in a branch of the employee: employment (only the reader's branches), contract (`hr.contracts.read` at organization level; amounts only with `hr.compensation.read`), attendance (`hr.attendance.read`), shifts (`hr.shifts.read`), leave (`hr.leaves.read`), payslips (`hr.payroll.read`, approved months only), change log (`audit.read`; contract entries only with `hr.contracts.read`) |
+| `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
+| `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
+| `GET /hr/trainer/me` (HR-SCREENS-06) | Staff authentication with the TRAINER role or the trainer classification; own members only (no phone numbers or payments); refused while the switch is off |
 | `POST /hr/leaves/:id/cancel` (HR-LEAVES-04) | Own waiting request: staff authentication. Someone else's request or any approved leave: `hr.leaves.approve`, never one's own |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |

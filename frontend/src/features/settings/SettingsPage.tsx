@@ -1,10 +1,11 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Building2, ChevronLeft, ChevronRight, CreditCard, LayoutDashboard, MessageSquareText, Palette,
+  ArrowUpRight, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, MessageSquareText, Palette,
   IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
 import BrandIdentityPanel from './BrandIdentityPanel';
+import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
@@ -12,7 +13,7 @@ import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -65,6 +66,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ar: ['العملاء والتسجيل', 'إدارة تسجيل العملاء وهوياتهم'], en: ['Customers and registration', 'How members are registered and identified'],
       items: [
         { id: 'registration', view: 'registration', icon: icon(IdCard), allowed: access.registration, ar: ['التسجيل والهوية', 'الصورة والهوية والبيانات الإلزامية وولي الأمر'], en: ['Registration and identity', 'Photo, identity, required details and guardian'] },
+        // REF-001: same permission as the registration rules (subscription.settings.manage).
+        { id: 'inviteFriend', view: 'inviteFriend', icon: icon(Gift), allowed: access.registration, ar: ['دعوة صديق', 'التفعيل وصلاحية رمز الصديق ومكافأة الداعي'], en: ['Invite a friend', "On or off, the friend's pass and the inviter's reward"] },
       ],
     },
     {
@@ -169,6 +172,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding }:
           {view === 'dashboard' && access.dashboard && <AdministrationPage isArabic={isArabic} view="dashboard" />}
           {view === 'staff' && access.staff && <AdministrationPage isArabic={isArabic} view="staff" />}
           {view === 'registration' && access.registration && <RegistrationSettingsPanel isArabic={isArabic} />}
+          {view === 'inviteFriend' && access.registration && <InviteFriendSettingsPanel isArabic={isArabic} />}
         </div>
       </div>
     </div>

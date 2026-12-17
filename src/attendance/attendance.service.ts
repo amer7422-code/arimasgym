@@ -12,7 +12,7 @@ import { BranchScheduleService } from '../org/branch-schedule.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
-import type { CheckInPageResponse, CheckInResponse } from './attendance.response';
+import type { CheckInGuestSummary, CheckInPageResponse, CheckInResponse } from './attendance.response';
 
 export const DUPLICATE_WINDOW_MS = 2 * 60_000;
 
@@ -21,6 +21,7 @@ export interface CheckInRequest {
   memberId?: string;
   memberNo?: number;
   qrToken?: string;
+  inviteCode?: string;
 }
 
 const REASON_TEXT: Record<AccessReason, string> = {
@@ -38,6 +39,10 @@ const REASON_TEXT: Record<AccessReason, string> = {
   QR_REUSED: 'الرمز مستخدم من قبل',
   BRANCH_CLOSED: 'الفرع مغلق الآن',
   OUTSIDE_ALLOWED_TIME: 'خارج أيام أو أوقات الدخول المسموحة لهذه الباقة',
+  INVITE_NOT_FOUND: 'الدعوة غير موجودة في هذا الفرع',
+  INVITE_EXPIRED: 'انتهت صلاحية الدعوة',
+  INVITE_USED: 'الدعوة استُخدمت من قبل',
+  INVITE_CLOSED: 'صاحب الدعوة أصبح عضواً، يدخل برقم عضويته',
 };
 
 @Injectable()
@@ -61,24 +66,52 @@ export class AttendanceService {
   // Every attempt is recorded, allowed or denied, with its reason (R-5).
   async checkIn(staff: StaffContext, req: CheckInRequest): Promise<CheckInResponse> {
     assertBranch(staff, req.branchId);
-    const given = [req.memberId, req.memberNo, req.qrToken].filter((v) => v !== undefined).length;
-    if (given !== 1) throw new BadRequestException('Give exactly one of memberId, memberNo or qrToken');
+    const given = [req.memberId, req.memberNo, req.qrToken, req.inviteCode].filter((v) => v !== undefined).length;
+    if (given !== 1) throw new BadRequestException('Give exactly one of memberId, memberNo, qrToken or inviteCode');
     const branch = await this.prisma.branch.findUnique({ where: { id: req.branchId } });
     if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
-    const method: CheckInMethod = req.qrToken ? 'QR' : 'MANUAL';
+    const method: CheckInMethod = req.inviteCode ? 'INVITE' : req.qrToken ? 'QR' : 'MANUAL';
 
     return this.prisma.$transaction(async (tx) => {
-      const record = async (memberId: string | null, result: 'ALLOWED' | 'DENIED', reason: AccessReason, subscriptionId?: string | null) => {
+      const record = async (memberId: string | null, result: 'ALLOWED' | 'DENIED', reason: AccessReason, subscriptionId?: string | null, leadId?: string) => {
         const decision = await tx.accessDecision.create({
-          data: { branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, method, result, reason, recordedById: staff.userId },
+          data: { branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, leadId: leadId ?? null, method, result, reason, recordedById: staff.userId },
         });
         await this.outbox.append(tx, {
           eventType: 'operations.access_decision.recorded', aggregateType: 'access_decision', aggregateId: decision.id,
           branchId: branch.id,
-          payload: { decisionId: decision.id, branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, result, reason, method },
+          payload: { decisionId: decision.id, branchId: branch.id, memberId, subscriptionId: subscriptionId ?? null, ...(leadId ? { leadId } : {}), result, reason, method },
         });
         return decision;
       };
+
+      // REF-001: an invited friend enters once, at the branch that invited them, before the pass ends.
+      if (req.inviteCode) {
+        const lead = await tx.lead.findUnique({
+          where: { inviteCode: req.inviteCode },
+          select: { id: true, branchId: true, fullName: true, status: true, inviteExpiresAt: true, inviteUsedAt: true, referredBy: { select: { fullName: true } } },
+        });
+        if (!lead || lead.branchId !== branch.id) {
+          const d = await record(null, 'DENIED', 'INVITE_NOT_FOUND');
+          return this.view(d, null);
+        }
+        // Serialise two scans of the same pass.
+        await tx.$queryRaw`SELECT 1 FROM "leads" WHERE "id" = ${lead.id}::uuid FOR UPDATE`;
+        const guest = { leadId: lead.id, fullName: lead.fullName, invitedBy: lead.referredBy?.fullName ?? null };
+        const deny = async (reason: AccessReason) => this.view(await record(null, 'DENIED', reason, null, lead.id), null, guest);
+        if (lead.status === 'CONVERTED') return deny('INVITE_CLOSED');
+        const fresh = await tx.lead.findUniqueOrThrow({ where: { id: lead.id }, select: { inviteUsedAt: true, inviteExpiresAt: true } });
+        if (fresh.inviteUsedAt) return deny('INVITE_USED');
+        if (!fresh.inviteExpiresAt || fresh.inviteExpiresAt <= new Date()) return deny('INVITE_EXPIRED');
+        const open = await this.schedule.openState(branch, new Date(), tx);
+        if (!open.open) return deny('BRANCH_CLOSED');
+        await tx.lead.update({
+          where: { id: lead.id },
+          // The visit moves the lead on to TRIAL, so the leads list shows who already came.
+          data: { inviteUsedAt: new Date(), ...(lead.status === 'NEW' || lead.status === 'CONTACTED' ? { status: 'TRIAL' as const } : {}) },
+        });
+        return this.view(await record(null, 'ALLOWED', 'OK', null, lead.id), null, guest);
+      }
 
       let memberId: string | null = null;
       if (req.qrToken) {
@@ -174,7 +207,7 @@ export class AttendanceService {
       this.prisma.accessDecision.count({ where }),
       this.prisma.accessDecision.findMany({
         where,
-        include: { member: { select: { fullName: true, memberNo: true, homeBranchId: true } } },
+        include: { member: { select: { fullName: true, memberNo: true, homeBranchId: true } }, lead: { select: { fullName: true, branchId: true } } },
         orderBy: { decidedAt: 'desc' },
         skip,
         take,
@@ -190,6 +223,7 @@ export class AttendanceService {
       member: d.member && (d.member.homeBranchId === d.branchId || d.result === 'ALLOWED')
         ? { fullName: d.member.fullName, memberNo: d.member.memberNo }
         : null,
+      guestName: d.lead && d.lead.branchId === d.branchId ? d.lead.fullName : null,
     }));
     return pageResult(items, total, page, pageSize);
   }
@@ -202,6 +236,7 @@ export class AttendanceService {
       balanceCurrency: string;
       subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
     } | null,
+    guest: CheckInGuestSummary | null = null,
   ): CheckInResponse {
     return {
       decisionId: d.id,
@@ -213,6 +248,7 @@ export class AttendanceService {
       balance: extra?.balance ?? null,
       balanceCurrency: extra?.balanceCurrency ?? null,
       subscription: extra?.subscription ?? null,
+      guest,
     };
   }
 }

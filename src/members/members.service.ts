@@ -11,6 +11,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { pageWindow } from '../common/pagination';
 import { subscriptionState } from '../subscriptions/state';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
+import { linkInvitedLead } from './referrals';
 import type { CreateMemberDto, SearchMembersDto, UpdateMemberDto } from './members.dto';
 import type { MemberDetailResponse, MemberListItem, MemberPageResponse, MemberPhotoResponse, MemberStatementLine } from './members.response';
 
@@ -68,7 +69,13 @@ export class MembersService {
   ) {}
 
   // extra.rulesChecked: the add-member form has already applied the registration rules in its own transaction.
-  async create(staff: StaffContext, dto: CreateMemberDto, db?: Prisma.TransactionClient, extra: { rulesChecked?: boolean } = {}): Promise<MemberListItem> {
+  // extra.skipInvitedLeadLink: "convert lead" closes its own lead, so no other invited lead is matched by phone.
+  async create(
+    staff: StaffContext,
+    dto: CreateMemberDto,
+    db?: Prisma.TransactionClient,
+    extra: { rulesChecked?: boolean; skipInvitedLeadLink?: boolean } = {},
+  ): Promise<MemberListItem> {
     assertBranch(staff, dto.homeBranchId);
     const phone = phoneOrThrow(dto.phone);
     const createWithAudit = async (tx: Prisma.TransactionClient) => {
@@ -107,6 +114,8 @@ export class MembersService {
         select: MEMBER_LIST_SELECT,
       });
       if (dto.photo) await tx.memberPhoto.create({ data: { memberId: member.id, image: dto.photo, updatedById: staff.userId } });
+      // REF-001: an invited friend who registers directly still counts as the inviter's friend.
+      if (!extra.skipInvitedLeadLink) await linkInvitedLead(tx, { id: member.id, phone }, this.audit, this.outbox);
       await this.audit.record({
         action: 'MEMBER_CREATED', entity: 'member', entityId: member.id, branchId: dto.homeBranchId,
         ...(overridden.length ? { data: { overridden, overrideReason: overrideReason ?? null } } : {}),

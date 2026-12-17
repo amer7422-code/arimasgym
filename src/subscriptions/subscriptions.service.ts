@@ -12,6 +12,7 @@ import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
+import { grantReferralReward } from '../members/referrals';
 import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
 import type { CreatePlanDto, EditSubscriptionDto, ExpiringSubscriptionsQueryDto, FreezeDto, SellSubscriptionDto, SubscriptionRegisterQueryDto, UpdatePlanDto, UpdateSellerDto } from './subscriptions.dto';
 
@@ -47,6 +48,7 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     maxFreezeDays: p.maxFreezeDays,
     maxDiscountPercent: p.maxDiscountPercent === null ? null : fmtPercent(p.maxDiscountPercent),
     guardianRequired: p.guardianRequired,
+    guestPasses: p.guestPasses,
     isActive: p.isActive,
     branchPrices: p.branchPrices.map((b) => ({ branchId: b.branchId, price: fmt(b.price), currency: b.currency })).sort((a, b) => a.branchId.localeCompare(b.branchId)),
     priceAtBranch: branch && at ? { branchId: branch.id, price: fmt(at.price), currency: at.currency } : null,
@@ -127,6 +129,7 @@ export class SubscriptionsService {
             maxFreezeDays: dto.maxFreezeDays ?? 30,
             maxDiscountPercent: dto.maxDiscountPercent === undefined || dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
             guardianRequired: dto.guardianRequired ?? false,
+            guestPasses: dto.guestPasses ?? 0,
             allowedBranches: { create: allowed.map((branchId) => ({ branchId })) },
           },
           include: PLAN_INCLUDE,
@@ -163,6 +166,7 @@ export class SubscriptionsService {
           name: dto.name, price: dto.price ? toMoney(dto.price) : undefined, isActive: dto.isActive, typeId: dto.typeId, showInApp: dto.showInApp, maxFreezeDays: dto.maxFreezeDays,
           maxDiscountPercent: dto.maxDiscountPercent === undefined ? undefined : dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
           guardianRequired: dto.guardianRequired,
+          guestPasses: dto.guestPasses,
         },
         include: PLAN_INCLUDE,
       });
@@ -175,7 +179,7 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'guardianRequired'] as const)
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'guardianRequired', 'guestPasses'] as const)
         .filter((field) => beforeView[field] !== afterView[field]);
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
@@ -571,6 +575,7 @@ export class SubscriptionsService {
           allowedBranchIds,
           remainingSessions: plan.sessions,
           maxFreezeDays: plan.maxFreezeDays,
+          guestPassesTotal: plan.guestPasses,
           createdById: staff.userId,
           sellerId,
           trainerId: dto.trainerId ?? null,
@@ -630,6 +635,8 @@ export class SubscriptionsService {
         branchId: branch.id, currency,
         payload: { subscriptionId: sub.id, memberId: member.id, branchId: branch.id, invoiceId, amount: fmt(price), currency },
       });
+      // REF-001: the friend's first paid subscription gives the inviter their free days.
+      await grantReferralReward(tx, { memberId: member.id, subscriptionId: sub.id, price }, this.audit, this.outbox);
       return { ...this.view(sub, today), balance: fmt(await this.ledger.memberBalance(member.id, currency, tx)), balanceCurrency: currency };
     };
     return db ? run(db) : this.prisma.$transaction(run);

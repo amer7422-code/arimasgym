@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
 import WelcomeHero from './WelcomeHero';
 import QuickAddMenu from './QuickAddMenu';
+import InviteFriendDialog from './InviteFriendDialog';
 import { NoPermission } from '../../shared/PermissionNotice';
 
 type SummaryBranch = {
@@ -79,6 +80,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const branchTimeZone = activeBranch?.timezone;
   const canViewReports = auth.hasPermission('report.view');
   const canCheckIn = auth.hasPermission('checkin.record');
+  // REF-001: saving the friend needs lead.manage; finding the inviting member needs member.read.
+  const canInvite = auth.hasPermission('lead.manage') && auth.hasPermission('member.read') && Boolean(auth.branchId);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const requestVersion = useRef(0);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -234,8 +238,17 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
       />
 
       {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
-      {auth.hasPermission('member.write') && (
-        <QuickAddMenu canAddMember isArabic={isArabic} onAddMember={() => onNavigate('memberCreate')} />
+      {(auth.hasPermission('member.write') || canInvite) && (
+        <QuickAddMenu
+          canAddMember={auth.hasPermission('member.write')}
+          canInvite={canInvite}
+          isArabic={isArabic}
+          onAddMember={() => onNavigate('memberCreate')}
+          onInvite={() => setInviteOpen(true)}
+        />
+      )}
+      {inviteOpen && auth.branchId && (
+        <InviteFriendDialog branchId={auth.branchId} clubName={activeBranch?.name ?? ''} isArabic={isArabic} onClose={() => setInviteOpen(false)} />
       )}
 
       {customizeAllowed && customizeOpen && (

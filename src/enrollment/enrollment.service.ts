@@ -61,6 +61,9 @@ function settingsView(s: SubscriptionSettings): SubscriptionSettingsResponse {
     requireGender: s.requireGender,
     requireBirthDate: s.requireBirthDate,
     requireEmergencyContact: s.requireEmergencyContact,
+    inviteFriendEnabled: s.inviteFriendEnabled,
+    inviteValidDays: s.inviteValidDays,
+    referralRewardDays: s.referralRewardDays,
     updatedAt: s.updatedAt.toISOString(),
   };
 }
@@ -162,6 +165,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
           requireGender: dto.requireGender,
           requireBirthDate: dto.requireBirthDate,
           requireEmergencyContact: dto.requireEmergencyContact,
+          inviteFriendEnabled: dto.inviteFriendEnabled,
+          inviteValidDays: dto.inviteValidDays,
+          referralRewardDays: dto.referralRewardDays,
           updatedById: staff.userId,
         },
       });

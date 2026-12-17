@@ -24,6 +24,10 @@ import { AuditLogsController, ReportsController } from './reports/reports.contro
 import { ReportsService } from './reports/reports.service';
 import { PlanTypesController, PlansController, SubscriptionsController } from './subscriptions/subscriptions.controller';
 import { SubscriptionsService } from './subscriptions/subscriptions.service';
+import { EnrollmentsController, SubscriptionSettingsController } from './enrollment/enrollment.controller';
+import { EnrollmentService } from './enrollment/enrollment.service';
+import { MemberCareController, MemberFollowUpsController } from './member-care/member-care.controller';
+import { MemberCareService } from './member-care/member-care.service';
 import { MembershipPoliciesController } from './membership-policies/membership-policies.controller';
 import { MembershipPoliciesService } from './membership-policies/membership-policies.service';
 import { MembershipPolicyCapabilitiesController } from './membership-policies/membership-policy-capabilities.controller';
@@ -51,6 +55,7 @@ export class OrgModule {}
   imports: [FinanceModule],
   controllers: [MembersController, LeadsController],
   providers: [MembersService, LeadsService],
+  exports: [MembersService],
 })
 export class MembersModule {}
 
@@ -58,8 +63,26 @@ export class MembersModule {}
   imports: [FinanceModule],
   controllers: [PlansController, PlanTypesController, SubscriptionsController],
   providers: [SubscriptionsService],
+  exports: [SubscriptionsService],
 })
 export class SubscriptionsModule {}
+
+// MEM-ADD-002: member follow-ups and the sport and health profile.
+@Module({
+  controllers: [MemberCareController, MemberFollowUpsController],
+  providers: [MemberCareService],
+  exports: [MemberCareService],
+})
+export class MemberCareModule {}
+
+// MEM-ADD-001: the add-member flow writes only through MembersService, SubscriptionsService and FinanceService,
+// and owns the subscription settings and the add-member drafts.
+@Module({
+  imports: [FinanceModule, MembersModule, SubscriptionsModule, MemberCareModule],
+  controllers: [EnrollmentsController, SubscriptionSettingsController],
+  providers: [EnrollmentService],
+})
+export class EnrollmentModule {}
 
 @Module({
   controllers: [MembershipPolicyCapabilitiesController, MembershipPoliciesController],

@@ -19,6 +19,8 @@ export type Package = {
   access: PackageAccess;
   allowedBranchIds: string[];
   maxFreezeDays: number;
+  // Highest discount, as a percent, a seller without the unlimited-discount right may give. Null: no cap.
+  maxDiscountPercent?: string | null;
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
@@ -36,9 +38,10 @@ export type PackageInput = {
   allowedBranchIds?: string[];
   typeId?: string;
   showInApp?: boolean;
+  maxDiscountPercent?: string;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;
@@ -52,7 +55,12 @@ export const packagesApi = {
   types: () => apiRequest<PackageType[]>('/plan-types'),
   createType: (body: { name: string; sortOrder?: number }) => apiRequest<PackageType>('/plan-types', { method: 'POST', body }),
   updateType: (id: string, body: { name?: string; sortOrder?: number; isActive?: boolean }) => apiRequest<PackageType>(`/plan-types/${q(id)}`, { method: 'PATCH', body }),
-  stats: (branchId: string) => apiRequest<{ branchId: string; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null }[] }>(`/plans/stats?branchId=${q(branchId)}`),
+  stats: (branchId: string, options: { period?: string; dataScope?: string; periodFrom?: string; periodTo?: string } = {}) => {
+    const params = new URLSearchParams({ branchId, period: options.period ?? 'all', dataScope: options.dataScope ?? 'currentBranch' });
+    if (options.periodFrom) params.set('periodFrom', options.periodFrom);
+    if (options.periodTo) params.set('periodTo', options.periodTo);
+    return apiRequest<{ branchId: string; branchIds: string[]; period: string; dataScope: string; totalPlans: number; activePlanCount: number; inactivePlanCount: number; archivedCount: number; inAppCount: number; items: { planId: string; name: string; typeName: string | null; sold: number; active: number; activeMembers: number; remainingSessions: number | null; seatsLeft: number | null; seatsLeftAvailable: boolean }[] }>(`/plans/stats?${params.toString()}`);
+  },
   setBranchPrice: (id: string, branchId: string, price: string) =>
     apiRequest<Package>(`/plans/${q(id)}/branch-prices/${q(branchId)}`, { method: 'PUT', body: { price } }),
   // 204 No Content: the caller updates its own list.

@@ -18,6 +18,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
 - **Responses:** all JSON success responses across the 84-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs, imports and worker operations are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
+- Staff self-service is isolated at `PATCH /staff/me`; it accepts only `UpdateStaffDto` and requires `staff.self.update`. The administrative `PATCH /staff/{userId}` route requires `staff.manage` and refuses the caller's own account.
 
 ## 1.1 Response contract coverage
 
@@ -67,7 +68,8 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `DELETE` | `/branches/{id}/closures/{closureId}` | staff | branch.manage | — | 204 |
 | `GET` | `/staff` | staff | staff.manage | — | 200 |
 | `POST` | `/staff` | staff | staff.manage | CreateStaffDto | 201 |
-| `PATCH` | `/staff/{userId}` | staff | staff.manage | UpdateStaffDto | 200 |
+| `PATCH` | `/staff/me` | staff | staff.self.update | UpdateStaffDto | 200 |
+| `PATCH` | `/staff/{userId}` | staff | staff.manage (another account only; self is rejected) | UpdateStaffDto | 200 |
 | `POST` | `/staff/{userId}/password` | staff | staff.manage | ResetStaffPasswordDto | 200 |
 | `PUT` | `/staff/{userId}/assignments` | staff | staff.manage | SetAssignmentsDto | 200 |
 | `POST` | `/staff/{userId}/disable` | staff | staff.manage | — | 200 |
@@ -75,7 +77,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/plans` | staff | — | — | 200 |
 | `POST` | `/plans` | staff | plan.manage | CreatePlanDto | 201 |
 | `PATCH` | `/plans/{id}` | staff | plan.manage | UpdatePlanDto | 200 |
-| `GET` | `/plans/stats` | staff | plan.manage (OWNER-only) | — | 200 |
+| `GET` | `/plans/stats` | staff | plan.manage (branch-scoped; organization-wide capacity requires all-branch scope) | — | 200 |
 | `POST` | `/plans/{id}/archive` | staff | plan.manage (OWNER-only) | — | 201 |
 | `POST` | `/plans/{id}/unarchive` | staff | plan.manage (OWNER-only) | — | 201 |
 | `GET` | `/plan-types` | staff | plan.manage | — | 200 |
@@ -211,6 +213,7 @@ The runtime uses the shared NestJS `ValidationPipe`:
 The following operations have `@Idempotent()` and require the `Idempotency-Key` header:
 
 - `POST /subscriptions`
+- `POST /enrollments` (MEM-ADD-001: member, subscription and payments in one transaction)
 - `POST /payments`
 - `POST /payments/{id}/allocations`
 - `POST /payments/{id}/refund`
@@ -322,3 +325,19 @@ High-volume list endpoints now share the response shape:
 - Add browser and E2E coverage for pagination boundaries and ensure every UI consumer uses the page envelope.
 - Introduce runtime Swagger only after DTO response schemas and custom decorators are complete; do not publish inaccurate Swagger output.
 - Resolve FIN-INV-003 and member-statement cross-branch policy before generating mobile clients.
+
+## HR-02C — Employee contracts
+
+| Method | Path | Authentication | Required permission(s) | Request DTO | Success |
+|---|---|---|---|---|---|
+| `GET` | `/hr/contracts` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `POST` | `/hr/contracts` | staff | `hr.contracts.create` (ORG) | CreateEmployeeContractDto | 201 |
+| `GET` | `/hr/contracts/{id}` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `GET` | `/hr/contracts/{id}/history` | staff | `hr.contracts.read` (ORG) | — | 200 |
+| `POST` | `/hr/contracts/{id}/versions` | staff | `hr.contracts.update` (ORG) | ContractVersionInputDto | 201 |
+| `PATCH` | `/hr/contracts/{id}/versions/{versionId}` | staff | `hr.contracts.update` (ORG) | UpdateEmployeeContractVersionDto | 200 |
+| `POST` | `/hr/contracts/{id}/versions/{versionId}/submit` | staff | `hr.contracts.submit` (ORG) | — | 201 |
+| `POST` | `/hr/contracts/{id}/versions/{versionId}/approve` | staff | `hr.contracts.approve` (ORG) | — | 201 |
+| `POST` | `/hr/contracts/{id}/terminate` | staff | `hr.contracts.terminate` (ORG) | TerminateEmployeeContractDto | 201 |
+
+Compensation fields are omitted unless `hr.compensation.read` is held; compensation changes require `hr.compensation.manage`. Dates are ISO calendar dates (`YYYY-MM-DD`). Version history is immutable after approval. These endpoints do not calculate or pay payroll and do not write to Finance or LedgerService.

@@ -258,7 +258,8 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     await action(async () => {
-      await apiRequest(`/staff/${staffMember.id}`, { method: 'PATCH', body: {
+      const profilePath = staffMember.id === auth.user?.id ? '/staff/me' : `/staff/${staffMember.id}`;
+      await apiRequest(profilePath, { method: 'PATCH', body: {
         fullName: String(form.get('fullName') ?? '').trim(),
         phone: String(form.get('phone') ?? '').trim(),
         email: String(form.get('email') ?? '').trim() || null,

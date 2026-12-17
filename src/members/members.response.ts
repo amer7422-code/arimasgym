@@ -1,4 +1,4 @@
-import type { BranchAccess, Gender, MemberStatus } from '@prisma/client';
+import type { BranchAccess, Gender, IdentityDocumentType, MemberStatus } from '@prisma/client';
 import type { SubscriptionState } from '../subscriptions/state';
 
 export interface MemberListItem {
@@ -39,6 +39,16 @@ export interface MemberDetailResponse {
   birthDate: string | null;
   emergencyContactName: string | null;
   emergencyContactPhone: string | null;
+  // MEM-ADD-001.
+  identityType: IdentityDocumentType | null;
+  // Null for staff without member.identity.read; identityOnFile still says whether one is stored.
+  identityNumber: string | null;
+  identityOnFile: boolean;
+  // Guardian and emergency contact are null for staff without member.contact.read.
+  contactsHidden: boolean;
+  guardianName: string | null;
+  guardianPhone: string | null;
+  guardianRelation: string | null;
   status: MemberStatus;
   notes: string | null;
   homeBranchId: string;

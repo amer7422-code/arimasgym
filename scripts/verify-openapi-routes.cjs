@@ -200,7 +200,7 @@ for(const [method,routePath,status,expected] of typedAuthMemberHealthResponses){
 const typedOrganizationResponses = [
  ['get','/branches','200','array','BranchResponse'],['post','/branches','201','ref','BranchResponse'],
  ['patch','/branches/{id}','200','ref','BranchResponse'],['get','/staff','200','array','StaffResponse'],
- ['post','/staff','201','ref','StaffResponse'],['patch','/staff/{userId}','200','ref','StaffResponse'],
+ ['post','/staff','201','ref','StaffResponse'],['patch','/staff/me','200','ref','StaffResponse'],['patch','/staff/{userId}','200','ref','StaffResponse'],
  ['post','/staff/{userId}/password','200','ref','ResetStaffPasswordResponse'],
  ['put','/staff/{userId}/assignments','200','ref','StaffResponse'],
  ['post','/staff/{userId}/disable','200','ref','StaffResponse'],['post','/staff/{userId}/enable','200','ref','StaffResponse'],

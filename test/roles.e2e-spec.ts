@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { todayIn } from '../src/common/dates';
+import { loadStaffContext } from '../src/auth/staff-loader';
+import { OrgService } from '../src/org/org.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 
@@ -149,16 +151,63 @@ describe('roles and permissions (e2e)', () => {
     await auth(tok.owner).post('/roles', { name: 'Owner', baseRole: 'TRAINER' }).expect(422);
   });
 
-  it('lets a non-owner edit their own profile only with staff.self.update', async () => {
-    await auth(tok.manager).patch(`/staff/${ids.manager}`, { fullName: 'Manager Renamed' }).expect(403);
+  it('routes a manager self-profile change through /staff/me only', async () => {
+    // Call the service directly to prove the database-reloaded permission check is authoritative
+    // even when the HTTP guard is bypassed by an internal caller.
+    const org = app.get(OrgService);
+    const managerContext = await loadStaffContext(prisma, ids.manager);
+    await expect(org.updateOwnStaffProfile(managerContext, { fullName: 'Service must reject this' }))
+      .rejects.toThrow('Editing your own profile needs staff.self.update');
+
+    await auth(tok.manager).patch('/staff/me', { fullName: 'Manager Renamed' }).expect(403);
     await auth(tok.owner).put('/roles/BRANCH_MANAGER/permissions', {
       changes: [{ permission: 'staff.self.update', granted: true }],
       reason: 'Managers keep their own contact details',
     }).expect(200);
-    await auth(tok.manager).patch(`/staff/${ids.manager}`, { fullName: 'Manager Renamed' }).expect(200);
-    // Still never their own roles, status or password through the staff routes.
+    const own = await auth(tok.manager).patch('/staff/me', { fullName: 'Manager Renamed' }).expect(200);
+    expect(own.body.fullName).toBe('Manager Renamed');
+    await auth(tok.manager).patch(`/staff/${ids.manager}`, { fullName: 'Admin route must reject self' }).expect(403);
     await auth(tok.manager).post(`/staff/${ids.manager}/disable`).expect(403);
+    await auth(tok.manager).post(`/staff/${ids.manager}/password`, { password: 'temporary-pass-123' }).expect(403);
+    await auth(tok.manager).put(`/staff/${ids.manager}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId: ids.b1 }],
+    }).expect(403);
     await auth(tok.owner).post('/roles/BRANCH_MANAGER/permissions/reset', { reason: 'Back to the defaults' }).expect(200);
+  });
+
+  it('allows a self-only custom role to update /staff/me and denies every staff-management route', async () => {
+    const custom = await auth(tok.owner).post('/roles', { name: 'Self profile only', baseRole: 'TRAINER' }).expect(201);
+    await auth(tok.owner).put(`/staff/${ids.trainer}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId: ids.b1, customRoleId: custom.body.key }],
+    }).expect(200);
+    tok.trainer = await login('+249900000204');
+    await auth(tok.owner).put(`/roles/${custom.body.key}/permissions`, {
+      changes: [{ permission: 'staff.self.update', granted: true }],
+      reason: 'Allow personal contact details only',
+    }).expect(200);
+
+    const self = await auth(tok.trainer).patch('/staff/me', {
+      fullName: 'Trainer Self', phone: '+249900000214', email: 'trainer.self@example.com',
+    }).expect(200);
+    expect(self.body).toMatchObject({ fullName: 'Trainer Self', phone: '+249900000214', email: 'trainer.self@example.com' });
+
+    await auth(tok.trainer).get('/staff').expect(403);
+    await auth(tok.trainer).post('/staff', {}).expect(403);
+    await auth(tok.trainer).patch(`/staff/${ids.manager}`, { fullName: 'No access' }).expect(403);
+    await auth(tok.trainer).post(`/staff/${ids.trainer}/password`, { password: 'temporary-pass-123' }).expect(403);
+    await auth(tok.trainer).put(`/staff/${ids.trainer}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId: ids.b1 }],
+    }).expect(403);
+    await auth(tok.trainer).post(`/staff/${ids.trainer}/disable`).expect(403);
+    await auth(tok.trainer).post(`/staff/${ids.trainer}/enable`).expect(403);
+    await auth(tok.trainer).patch('/staff/me', { status: 'DISABLED' }).expect(400);
+    const unchanged = await prisma.user.findUniqueOrThrow({ where: { id: ids.trainer }, select: { status: true } });
+    expect(unchanged.status).toBe('ACTIVE');
+
+    await auth(tok.owner).put(`/staff/${ids.trainer}/assignments`, {
+      assignments: [{ role: 'TRAINER', branchId: ids.b1 }],
+    }).expect(200);
+    await auth(tok.owner).del(`/roles/${custom.body.key}`).expect(200);
   });
 
   it('protects the owner from staff managers (P1) and keeps the last owner', async () => {

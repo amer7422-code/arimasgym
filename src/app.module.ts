@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module';
 import { EnvModule } from './config/env.module';
 import {
   AttendanceModule,
+  EnrollmentModule,
   FinanceModule,
   ImportsModule,
   MemberAppModule,
@@ -24,6 +25,8 @@ import { PosModule } from './pos/pos.module';
 import { RolesModule } from './roles/roles.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { BrandingModule } from './branding/branding.module';
+import { EmployeeContractsModule } from './hr/contracts.module';
+import { EmployeesModule } from './hr/employees.module';
 
 @Module({
   imports: [
@@ -37,6 +40,7 @@ import { BrandingModule } from './branding/branding.module';
     FinanceModule,
     MembersModule,
     SubscriptionsModule,
+    EnrollmentModule,
     MembershipPoliciesModule,
     AttendanceModule,
     MemberAppModule,
@@ -49,6 +53,8 @@ import { BrandingModule } from './branding/branding.module';
     PosModule,
     RolesModule,
     WhatsappModule,
+    EmployeeContractsModule,
+    EmployeesModule,
   ],
   controllers: [HealthController],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],

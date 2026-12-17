@@ -325,12 +325,15 @@ select:focus-visible {
   --acc-home: #4776c7;
   /* Club: teal */
   --acc-members: #23948b;
+  --acc-memberCreate: #1f8a7a;
+  --acc-followUps: #2f7f95;
   --acc-subscriptions: #2a87a6;
   --acc-leads: #3a9f86;
   --acc-import: #5e8c88;
   /* Packages: violet */
   --acc-plans: #8870bd;
   --acc-packageCreate: #9a6cc4;
+  --acc-subscriptionSettings: #7a63b0;
   /* Store: orange */
   --acc-products: #c98243;
   --acc-categories: #c0684c;
@@ -358,11 +361,14 @@ select:focus-visible {
 /* Section colour for a sidebar link or dashboard shortcut (by data-section). */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="home"] { --item-accent: var(--acc-home); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="members"] { --item-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="memberCreate"] { --item-accent: var(--acc-memberCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="followUps"] { --item-accent: var(--acc-followUps); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptions"] { --item-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="leads"] { --item-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="import"] { --item-accent: var(--acc-import); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="plans"] { --item-accent: var(--acc-plans); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="packageCreate"] { --item-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="subscriptionSettings"] { --item-accent: var(--acc-subscriptionSettings); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="products"] { --item-accent: var(--acc-products); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="categories"] { --item-accent: var(--acc-categories); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="pos"] { --item-accent: var(--acc-pos); }
@@ -382,11 +388,14 @@ select:focus-visible {
 
 /* Colour of the page that is open (page title dot, welcome hero). Adding a page keeps the blue overview colour. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="members"] { --section-accent: var(--acc-members); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="memberCreate"] { --section-accent: var(--acc-memberCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="followUps"] { --section-accent: var(--acc-followUps); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptions"] { --section-accent: var(--acc-subscriptions); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="leads"] { --section-accent: var(--acc-leads); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="import"] { --section-accent: var(--acc-import); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="plans"] { --section-accent: var(--acc-plans); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="packageCreate"] { --section-accent: var(--acc-packageCreate); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="subscriptionSettings"] { --section-accent: var(--acc-subscriptionSettings); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="products"] { --section-accent: var(--acc-products); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="categories"] { --section-accent: var(--acc-categories); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"])[data-accent-section="pos"] { --section-accent: var(--acc-pos); }
@@ -512,63 +521,50 @@ select:focus-visible {
    on its filled background. Placed last so it wins over the functional accent rules above. */
 .app-sidebar .nav-item-active .nav-section-icon { color: var(--sb-active-text); }
 
-/* Liquid glass (Apple-style), an optional user-local colour style. It keeps every functional section colour
-   above and adds: a soft colour field behind the page, see-through frosted surfaces with a bright edge, and
-   iOS-style icon tiles (rounded squares filled with a gradient of the section colour, white glyph, gloss).
-   It works by class, not by page, so screens added later pick it up when they use the same building blocks:
-   white cards and panels (bg-white), primary buttons (bg-slate-900), icon tiles (nav-icon-tile,
-   dashboard-action-icon, or a rounded grid tile holding only an icon). Placed last so it wins. */
+/* Liquid Glass is an optional colour mode. Keep glass on navigation/control chrome only;
+   content cards, tables and forms stay solid for readability and performance. */
 [data-accent-mode="liquid"] {
-  --lg-surface: rgba(255, 255, 255, 0.58);
-  --lg-surface-strong: rgba(255, 255, 255, 0.72);
-  --lg-edge: rgba(255, 255, 255, 0.75);
-  --lg-blur: blur(24px) saturate(180%);
-  --lg-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 30px -14px rgba(15, 23, 42, 0.22);
+  --glass-strength: 0.5;
+  --glass-blur: calc(40px - 24px * var(--glass-strength));
+  --glass-alpha: calc(0.78 - 0.5 * var(--glass-strength));
+  --glass-bg: rgb(255 255 255 / var(--glass-alpha));
+  --glass-border: rgb(255 255 255 / 0.5);
+  --glass-shadow: 0 8px 32px rgb(15 23 42 / 0.12);
+  --lg-surface: var(--glass-bg);
+  --lg-edge: var(--glass-border);
+  --lg-blur: blur(var(--glass-blur)) saturate(180%);
   background-color: #eef2f8;
   background-image:
-    radial-gradient(55rem 38rem at 8% -8%, rgba(71, 118, 199, 0.24), transparent 62%),
-    radial-gradient(48rem 36rem at 102% 4%, rgba(35, 148, 139, 0.2), transparent 60%),
-    radial-gradient(46rem 34rem at 60% 112%, rgba(136, 112, 189, 0.2), transparent 60%),
-    radial-gradient(36rem 28rem at 0% 100%, rgba(201, 130, 67, 0.14), transparent 60%);
+    radial-gradient(55rem 38rem at 8% -8%, rgba(71, 118, 199, 0.2), transparent 62%),
+    radial-gradient(48rem 36rem at 102% 4%, rgba(35, 148, 139, 0.16), transparent 60%),
+    radial-gradient(46rem 34rem at 60% 112%, rgba(136, 112, 189, 0.16), transparent 60%),
+    radial-gradient(36rem 28rem at 0% 100%, rgba(201, 130, 67, 0.1), transparent 60%);
   background-attachment: fixed;
 }
 
-/* Top bar: frosted glass over the page. */
+/* The sticky toolbar is a control surface; keep page content below it opaque. */
 [data-accent-mode="liquid"] header.sticky {
   background: var(--lg-surface);
   -webkit-backdrop-filter: var(--lg-blur);
   backdrop-filter: var(--lg-blur);
-  border-color: rgba(255, 255, 255, 0.6);
-  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.7), 0 8px 24px -18px rgba(15, 23, 42, 0.35);
-}
-
-/* White surfaces become see-through; rounded ones (cards, panels, menus, dialogs) also blur what is behind them. */
-[data-accent-mode="liquid"] :is(.bg-white, .bg-white\/95):not(input, select, textarea, option, .app-sidebar, .app-sidebar *) {
-  background-color: var(--lg-surface);
-}
-[data-accent-mode="liquid"] :is(.bg-white, .bg-white\/95):is(.rounded-xl, .rounded-2xl, .rounded-3xl):not(input, select, textarea, .app-sidebar, .app-sidebar *) {
   border-color: var(--lg-edge);
-  box-shadow: var(--lg-shadow);
-  -webkit-backdrop-filter: var(--lg-blur);
-  backdrop-filter: var(--lg-blur);
+  box-shadow: var(--glass-shadow), inset 0 -1px 0 rgb(255 255 255 / 0.55);
 }
-[data-accent-mode="liquid"] :is(input, select, textarea).bg-white { background-color: var(--lg-surface-strong); }
 
-/* Primary buttons: ARIMAS navy with a soft top light, like a glass pill. */
+/* Primary actions retain ARIMAS navy and receive a restrained specular highlight. */
 [data-accent-mode="liquid"] :is(main, header) :is(button, a).bg-slate-900 {
   background-image: linear-gradient(180deg, #2a3954 0%, #0f172a 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 6px 16px -8px rgba(15, 23, 42, 0.6);
 }
 
-/* iOS-style icon tiles: rounded square, gradient of the section colour (lighter top-left, deeper bottom-right),
-   white glyph, a gloss on the upper half and a coloured soft shadow. */
-[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child),
+/* Dashboard quick-action icons and section navigation use a glossy, section-coloured tile.
+   Other page icons and content surfaces keep their existing component styling. */
 [data-accent-mode="liquid"] button[data-section] .dashboard-action-icon,
 [data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile {
   --lg-tile: var(--item-accent, var(--section-accent, #4776c7));
   position: relative;
   overflow: hidden;
-  border-radius: 0.62rem;
+  border-radius: 0.75rem;
   background: linear-gradient(155deg,
     color-mix(in oklab, var(--lg-tile) 62%, #fff) 0%,
     var(--lg-tile) 52%,
@@ -579,8 +575,6 @@ select:focus-visible {
     inset 0 -1px 0 rgba(0, 0, 0, 0.12),
     0 4px 10px -4px color-mix(in srgb, var(--lg-tile) 60%, transparent);
 }
-[data-accent-mode="liquid"] button[data-section] .dashboard-action-icon { border-radius: 0.8rem; }
-[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child)::after,
 [data-accent-mode="liquid"] button[data-section] .dashboard-action-icon::after,
 [data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile::after {
   position: absolute;
@@ -590,7 +584,6 @@ select:focus-visible {
   content: "";
   pointer-events: none;
 }
-[data-accent-mode="liquid"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child) > svg,
 [data-accent-mode="liquid"] button[data-section] .dashboard-action-icon > svg,
 [data-accent-mode="liquid"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile .nav-section-icon {
   position: relative;
@@ -599,12 +592,20 @@ select:focus-visible {
   filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
 }
 
-/* Without blur support, or when the device asks for less transparency, glass becomes solid white. */
+/* Accessible fallbacks: no blur, reduced transparency, or increased contrast. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  [data-accent-mode="liquid"] { --lg-surface: rgba(255, 255, 255, 0.95); --lg-surface-strong: #fff; }
+  [data-accent-mode="liquid"] { --lg-surface: #fff; }
 }
 @media (prefers-reduced-transparency: reduce) {
-  [data-accent-mode="liquid"] { --lg-surface: #fff; --lg-surface-strong: #fff; --lg-blur: none; }
+  [data-accent-mode="liquid"] { --lg-surface: #fff; --lg-blur: none; }
+}
+@media (prefers-contrast: more) {
+  [data-accent-mode="liquid"] header.sticky {
+    background: #fff;
+    border-color: #334155;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
 }
 
 /* Staff menu in the top bar (StaffMenu.tsx): ARIMAS navy for the avatar and the menu head. */

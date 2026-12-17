@@ -1,9 +1,10 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Pencil, QrCode, RefreshCw } from 'lucide-react';
+import { CalendarPlus, LoaderCircle, Pencil, QrCode, RefreshCw, RotateCcw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { formatTime } from '../../shared/formatters';
 import { AttendanceCorrectionForm } from './AttendanceCorrections';
-import { addDaysIso, durationText, errorText, isoDay, query, STATUS_LABELS, weekdayName, weekdayOfIso, type MyAttendance, type StaffCode } from './hrShared';
+import { LeaveRequestForm } from './LeaveRequestForm';
+import { addDaysIso, durationText, errorText, isoDay, LEAVE_STATUS_LABELS, query, STATUS_LABELS, weekdayName, weekdayOfIso, type LeaveRequest, type MyAttendance, type MyLeaves, type StaffCode } from './hrShared';
 
 // HR-SHIFTS-03: the signed-in staff member's own attendance. The code changes every minute and is scanned at the
 // club's reception (or the kiosk), so it only works for someone standing there. There is no clock-in from the phone.
@@ -22,6 +23,8 @@ export default function MyAttendancePage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null);
+  const [leaves, setLeaves] = useState<MyLeaves | null>(null);
+  const [asking, setAsking] = useState(false);
   const timer = useRef<number | null>(null);
 
   const loadCode = useCallback(async () => {
@@ -48,7 +51,28 @@ export default function MyAttendancePage({ isArabic }: Props) {
     }
   }, [isArabic]);
 
-  useEffect(() => { void loadCode(); void loadMine(); }, [loadCode, loadMine]);
+  // HR-LEAVES-04: the reader's own leave for this year.
+  const loadLeaves = useCallback(async () => {
+    try {
+      setLeaves(await apiRequest<MyLeaves>(`/hr/leaves/me${query({ year: isoDay(new Date()).slice(0, 4) })}`));
+    } catch {
+      setLeaves(null);
+    }
+  }, []);
+
+  useEffect(() => { void loadCode(); void loadMine(); void loadLeaves(); }, [loadCode, loadMine, loadLeaves]);
+
+  async function withdraw(request: LeaveRequest) {
+    if (!window.confirm(pick(`سحب طلب ${request.typeName} (${request.days} يوم)؟`, `Withdraw the ${request.typeName} request (${request.days} days)?`))) return;
+    setError(null);
+    try {
+      await apiRequest(`/hr/leaves/${request.id}/cancel`, { method: 'POST' });
+      setNotice(pick('سُحب الطلب.', 'The request was withdrawn.'));
+      await loadLeaves();
+    } catch (e) {
+      setError(errorText(e, pick('تعذر سحب الطلب.', 'Could not withdraw the request.')));
+    }
+  }
 
   // Counts down to the code's expiry and fetches a new one a few seconds before it runs out.
   useEffect(() => {
@@ -95,6 +119,41 @@ export default function MyAttendancePage({ isArabic }: Props) {
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <p className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{pick('جارٍ التحميل…', 'Loading…')}</p>}
+
+      {leaves && <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-extrabold">{pick(`إجازاتي ${leaves.year}`, `My leave ${leaves.year}`)}</h2>
+          {leaves.branches.length > 0 && leaves.types.length > 0 && <button className="primary-button" onClick={() => setAsking((v) => !v)} type="button"><CalendarPlus className="h-4 w-4" />{pick('طلب إجازة', 'Ask for leave')}</button>}
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+          {leaves.types.map((t) => {
+            const b = leaves.balances.find((x) => x.leaveTypeId === t.id);
+            return (
+              <div className="rounded-xl border p-3" key={t.id} style={{ borderColor: t.color }}>
+                <p className="text-xs text-slate-500">{t.name}{t.paid ? '' : pick(' · بدون أجر', ' · unpaid')}</p>
+                <p className="mt-1 text-lg font-black">{b && b.remaining !== null ? pick(`متبقي ${b.remaining} من ${b.allowance}`, `${b.remaining} of ${b.allowance} left`) : pick(`${b?.used ?? 0} يوم`, `${b?.used ?? 0} days`)}</p>
+                {b && b.pending > 0 && <p className="text-xs text-amber-700">{pick(`${b.pending} يوم بانتظار القرار`, `${b.pending} days waiting`)}</p>}
+              </div>
+            );
+          })}
+        </div>
+        {asking && <LeaveRequestForm balances={leaves.balances} branches={leaves.branches} isArabic={isArabic} onCancel={() => setAsking(false)} onDone={(m) => { setAsking(false); setNotice(m); void loadLeaves(); }} types={leaves.types} />}
+        {leaves.requests.length > 0 && <ul className="divide-y divide-slate-100 text-sm">
+          {leaves.requests.map((r) => {
+            const label = LEAVE_STATUS_LABELS[r.status];
+            return (
+              <li className="flex flex-wrap items-center justify-between gap-2 py-2" key={r.id}>
+                <span><span className="font-semibold">{r.typeName}</span> <span dir="ltr">{r.startsOn === r.endsOn ? r.startsOn : `${r.startsOn} → ${r.endsOn}`}</span> · {pick(`${r.days} يوم`, `${r.days} days`)}
+                  {r.decisionNote && <span className="block text-xs text-slate-500">{r.decisionNote}</span>}</span>
+                <span className="flex items-center gap-2">
+                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>
+                  {r.status === 'PENDING' && <button aria-label={pick('سحب الطلب', 'Withdraw the request')} className="secondary-button" onClick={() => void withdraw(r)} type="button"><RotateCcw className="h-4 w-4" /></button>}
+                </span>
+              </li>
+            );
+          })}
+        </ul>}
+      </section>}
 
       {mine && <section className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm">
         <h2 className="border-b border-slate-100 p-4 font-extrabold">{pick('آخر أسبوعين', 'The last two weeks')}</h2>

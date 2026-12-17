@@ -99,6 +99,12 @@ export const PERMISSIONS = [
   'hr.attendance.record',
   'hr.attendance.correct',
   'hr.attendance.scan',
+  // HR-LEAVES-04. Staff leave. hr.leaves.read and hr.leaves.approve are branch level (OWNER, BRANCH_MANAGER);
+  // hr.leaves.manage sets the organization's leave types and each employee's yearly days, so it is the owner's.
+  // Every staff member asks for their own leave without a permission; nobody decides their own.
+  'hr.leaves.read',
+  'hr.leaves.approve',
+  'hr.leaves.manage',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -120,6 +126,8 @@ export const PERMISSIONS = [
   // NOTIF-HUB-01 (owner request 2026-12-17): every feature with alerts gets its receive switch.
   'notify.followups',
   'notify.stock',
+  // HR-LEAVES-04: leave requests waiting for a decision; defaults follow hr.leaves.approve.
+  'notify.leaves',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -206,6 +214,9 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.attendance.record': 'BRANCH',
   'hr.attendance.correct': 'BRANCH',
   'hr.attendance.scan': 'BRANCH',
+  'hr.leaves.read': 'BRANCH',
+  'hr.leaves.approve': 'BRANCH',
+  'hr.leaves.manage': 'ORG',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',
@@ -221,6 +232,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.attendance': 'BRANCH',
   'notify.followups': 'BRANCH',
   'notify.stock': 'BRANCH',
+  'notify.leaves': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -252,6 +264,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'hr.attendance.record',
     'hr.attendance.correct',
     'hr.attendance.scan',
+    'hr.leaves.read',
+    'hr.leaves.approve',
     'member.read',
     'member.contact.read',
     'member.finance.read',
@@ -295,6 +309,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.attendance',
     'notify.followups',
     'notify.stock',
+    'notify.leaves',
   ],
   RECEPTIONIST: [
     'member.read',

@@ -1,5 +1,6 @@
 import { staffAttendanceSource } from './attendance';
 import { cashLeftOpenSource } from './cash';
+import { leaveRequestsSource } from './leaves';
 import { leadFollowUpsSource, memberFollowUpsSource } from './leads';
 import { lowStockSource } from './stock';
 import { subscriptionsSource } from './subscriptions';
@@ -10,7 +11,7 @@ import { whatsappDisconnectedSource, whatsappFailedSource } from './whatsapp';
 //   1. a receive kind in RECEIVE_KINDS (types.ts) with its notify.* permission in common/permissions.ts, its
 //      Arabic label in the NOTIFICATIONS group of common/permission-info.ts and a catalog row in a migration;
 //   2. a source file here, with the screen permission of the page its cards open;
-//   3. its words and buttons in frontend/src/shared/notificationKinds.ts (until then the bell shows a plain card).
+//   3. its words and buttons in frontend/src/shared/NotificationBell.tsx (until then the bell shows a plain card).
 // notification-sources.spec.ts refuses a kind without a switch, a switch without a source, and a key pattern
 // that clashes with another source's.
 export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
@@ -21,5 +22,6 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   memberFollowUpsSource,
   subscriptionsSource,
   staffAttendanceSource,
+  leaveRequestsSource,
   lowStockSource,
 ];

@@ -9,6 +9,7 @@ import type { AppEnv } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
 import { buildDayRows, MATCH_AFTER_MS, MATCH_BEFORE_MS, type DayStatus, type EventLike, type ShiftLike } from './shift-math';
 import { assertRange, employeesAt, inBranchScope, ShiftsService, toShiftResponse, type PlanEmployee, type PlannedShiftResponse } from './shifts.service';
+import { approvedLeaveDays, type LeaveDay } from './leave-days';
 import { deriveStaffCodeKey, issueStaffCode, verifyStaffCode } from './staff-code';
 import type { AttendanceDailyQueryDto, CreateAttendanceCorrectionDto, RecordAttendanceDto, ScanStaffCodeDto } from './shifts.dto';
 
@@ -28,11 +29,22 @@ export interface AttendanceEventResponse {
   source: AttendanceSource;
 }
 
+// HR-LEAVES-04: a day of approved leave. A planned shift stays as it was; the day shows as leave, not absence.
+export interface AttendanceLeave {
+  requestId: string;
+  typeName: string;
+  color: string;
+  paid: boolean;
+}
+
+export type AttendanceDayStatus = DayStatus | 'ON_LEAVE';
+
 export interface AttendanceDayResponse {
   employee: PlanEmployee;
   workDate: string;
   shift: PlannedShiftResponse | null;
-  status: DayStatus;
+  status: AttendanceDayStatus;
+  leave: AttendanceLeave | null;
   firstIn: string | null;
   lastOut: string | null;
   lateMinutes: number;
@@ -50,7 +62,23 @@ export interface AttendanceStats {
   earlyLeave: number;
   overtime: number;
   open: number;
+  onLeave: number;
   pendingCorrections: number;
+}
+
+function emptyDay(): Pick<AttendanceDayResponse, 'firstIn' | 'lastOut' | 'lateMinutes' | 'earlyLeaveMinutes' | 'overtimeMinutes' | 'workedMinutes' | 'events'> {
+  return { firstIn: null, lastOut: null, lateMinutes: 0, earlyLeaveMinutes: 0, overtimeMinutes: 0, workedMinutes: 0, events: [] };
+}
+
+// A day without a clock-in on approved leave shows as leave; a day the person came in anyway keeps what happened.
+const LEAVE_REPLACES: readonly DayStatus[] = ['SCHEDULED', 'NOT_IN_YET', 'ABSENT'];
+
+function withLeave(status: DayStatus, leave: LeaveDay | undefined): { status: AttendanceDayStatus; leave: AttendanceLeave | null } {
+  if (!leave) return { status, leave: null };
+  return {
+    status: LEAVE_REPLACES.includes(status) ? 'ON_LEAVE' : status,
+    leave: { requestId: leave.requestId, typeName: leave.typeName, color: leave.color, paid: leave.paid },
+  };
 }
 
 export interface AttendanceDailyResponse {
@@ -207,20 +235,29 @@ export class StaffAttendanceService {
       for (const p of extra) known.set(p.id, { employeeProfileId: p.id, employeeNo: p.employeeNo, fullName: p.fullName, userId: p.userId, hasPhoto: Boolean(p.user?.staffPhoto), title: null });
     }
     const people = q.employeeProfileId ? [...known.values()].filter((e) => e.employeeProfileId === q.employeeProfileId) : [...known.values()];
+    const leaveDays = await approvedLeaveDays(this.prisma, people.map((p) => p.employeeProfileId), q.from, q.to);
     const rows: AttendanceDayResponse[] = [];
     for (const employee of people) {
       const own = shiftRows.filter((s) => s.employeeProfileId === employee.employeeProfileId);
       const shiftLikes: (ShiftLike & { row: (typeof own)[number] })[] = own.map((s) => ({ ...s, workDate: fromDbDate(s.workDate), row: s }));
       const events: (EventLike & { source: AttendanceSource })[] = eventRows.filter((e) => e.employeeProfileId === employee.employeeProfileId);
+      const leaves = new Map(leaveDays.filter((l) => l.employeeProfileId === employee.employeeProfileId).map((l) => [l.date, l]));
+      const seen = new Set<string>();
       for (const day of buildDayRows(shiftLikes, events, { lateMinutes: settings.lateGraceMinutes, earlyLeaveMinutes: settings.earlyLeaveGraceMinutes }, now, (t) => todayIn(branch.timezone, t))) {
         if (day.workDate < q.from || day.workDate > q.to) continue;
+        seen.add(day.workDate);
         const shift = day.shift ? shiftLikes.find((s) => s.id === day.shift?.id)?.row ?? null : null;
         rows.push({
-          employee, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, status: day.status,
+          employee, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, ...withLeave(day.status, leaves.get(day.workDate)),
           firstIn: day.firstIn?.toISOString() ?? null, lastOut: day.lastOut?.toISOString() ?? null,
           lateMinutes: day.lateMinutes, earlyLeaveMinutes: day.earlyLeaveMinutes, overtimeMinutes: day.overtimeMinutes, workedMinutes: day.workedMinutes,
           events: day.events.map((e) => toEvent(e as EventLike & { source: AttendanceSource })),
         });
+      }
+      // Leave days with no shift and no clock-in still show, at the branch where the leave was asked for.
+      for (const leave of leaves.values()) {
+        if (seen.has(leave.date) || leave.branchId !== q.branchId) continue;
+        rows.push({ employee, workDate: leave.date, shift: null, ...withLeave('SCHEDULED', leave), ...emptyDay() });
       }
     }
     rows.sort((a, b) => b.workDate.localeCompare(a.workDate) || (a.shift?.startsAt ?? a.firstIn ?? '').localeCompare(b.shift?.startsAt ?? b.firstIn ?? '') || a.employee.fullName.localeCompare(b.employee.fullName, 'ar'));
@@ -232,6 +269,7 @@ export class StaffAttendanceService {
       earlyLeave: rows.filter((r) => r.earlyLeaveMinutes > 0).length,
       overtime: rows.filter((r) => r.overtimeMinutes > 0).length,
       open: rows.filter((r) => r.status === 'OPEN' || r.status === 'NO_CHECKOUT').length,
+      onLeave: rows.filter((r) => r.status === 'ON_LEAVE').length,
       pendingCorrections,
     };
     return {
@@ -257,6 +295,8 @@ export class StaffAttendanceService {
         orderBy: { occurredAt: 'asc' },
       }),
     ]);
+    const leaveDays = await approvedLeaveDays(this.prisma, [profile.id], from, to);
+    const leaves = new Map(leaveDays.map((l) => [l.date, l]));
     const branchIds = [...new Set([...shiftRows, ...eventRows].map((r) => r.branchId))];
     const rows: MyAttendanceResponse['rows'] = [];
     for (const branchId of branchIds) {
@@ -269,12 +309,16 @@ export class StaffAttendanceService {
         if (day.workDate < from || day.workDate > to) continue;
         const shift = day.shift ? shiftLikes.find((s) => s.id === day.shift?.id)?.row ?? null : null;
         rows.push({
-          branchId, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, status: day.status,
+          branchId, workDate: day.workDate, shift: shift ? toShiftResponse(shift) : null, ...withLeave(day.status, leaves.get(day.workDate)),
           firstIn: day.firstIn?.toISOString() ?? null, lastOut: day.lastOut?.toISOString() ?? null,
           lateMinutes: day.lateMinutes, earlyLeaveMinutes: day.earlyLeaveMinutes, overtimeMinutes: day.overtimeMinutes, workedMinutes: day.workedMinutes,
           events: day.events.map((e) => toEvent(e as EventLike & { source: AttendanceSource })),
         });
       }
+    }
+    const seen = new Set(rows.map((r) => r.workDate));
+    for (const leave of leaves.values()) {
+      if (!seen.has(leave.date)) rows.push({ branchId: leave.branchId, workDate: leave.date, shift: null, ...withLeave('SCHEDULED', leave), ...emptyDay() });
     }
     rows.sort((a, b) => b.workDate.localeCompare(a.workDate));
     return { employeeProfileId: profile.id, fullName: profile.fullName, rows };

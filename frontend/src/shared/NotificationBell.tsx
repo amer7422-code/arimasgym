@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Bell, BellRing, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
+  Bell, BellRing, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
   ClipboardList, MessageSquareWarning, Package, PhoneCall, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
@@ -18,7 +18,8 @@ export type KnownNotificationKind =
   | 'attendance.correction_pending'
   | 'whatsapp.messages_failed'
   | 'members.follow_up_due'
-  | 'stock.low';
+  | 'stock.low'
+  | 'leaves.request_pending';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -72,6 +73,7 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'whatsapp.account_disconnected': WifiOff,
   'attendance.late_today': Clock3,
   'attendance.correction_pending': ClipboardList,
+  'leaves.request_pending': CalendarDays,
   'whatsapp.messages_failed': MessageSquareWarning,
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
@@ -101,6 +103,8 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
     case 'attendance.late_today':
     case 'attendance.correction_pending':
       return [{ id: 'attendance', label: isArabic ? 'فتح سجلات الحضور' : 'Open attendance', route: '#/hr/attendance', icon: Users }];
+    case 'leaves.request_pending':
+      return [{ id: 'leaves', label: isArabic ? 'فتح الإجازات' : 'Open leave', route: '#/hr/leaves', icon: CalendarDays }];
     case 'whatsapp.messages_failed':
       return [{ id: 'messages', label: isArabic ? 'فتح رسائل واتساب' : 'Open WhatsApp messages', route: '#/marketing/whatsapp/messages', icon: MessageSquareText }];
     case 'members.follow_up_due':
@@ -192,6 +196,13 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'تصحيحات حضور تنتظر القرار', body: `يوجد ${n} ${n === 1 ? 'طلب تصحيح حضور' : 'طلبات تصحيح حضور'} في فرع ${branch} تنتظر الاعتماد أو الرفض.`, time: `أحدثها ${newest}` }
         : { title: 'Attendance corrections waiting', body: `${n} attendance ${n === 1 ? 'correction is' : 'corrections are'} waiting for a decision at ${branch}.`, time: `Newest ${newest}` };
+    }
+    case 'leaves.request_pending': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'طلبات إجازة تنتظر القرار', body: `يوجد ${n} ${n === 1 ? 'طلب إجازة' : 'طلبات إجازة'} في فرع ${branch} تنتظر الاعتماد أو الرفض.`, time: `أحدثها ${newest}` }
+        : { title: 'Leave requests waiting', body: `${n} leave ${n === 1 ? 'request is' : 'requests are'} waiting for a decision at ${branch}.`, time: `Newest ${newest}` };
     }
     case 'whatsapp.messages_failed': {
       const n = item.count ?? 0;

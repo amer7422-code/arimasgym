@@ -11,6 +11,7 @@ export const RECEIVE_KINDS = [
   { kind: 'cash', receive: 'notify.cash' },
   { kind: 'whatsapp', receive: 'notify.whatsapp' },
   { kind: 'attendance', receive: 'notify.attendance' },
+  { kind: 'leaves', receive: 'notify.leaves' },
   { kind: 'followups', receive: 'notify.followups' },
   { kind: 'stock', receive: 'notify.stock' },
 ] as const satisfies readonly { kind: string; receive: Permission }[];

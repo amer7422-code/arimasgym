@@ -34,7 +34,7 @@ function notificationStore(items = []) {
 
 // NOTIF-HUB-01: like the server, a reader receives a kind of alert when they can open one of its screens (the role
 // defaults follow the screens). The bell shows only for a reader who receives at least one kind.
-const ALERT_SCREENS = { subscriptions: 'subscription.expiring.manage', leads: 'lead.manage', cash: 'cash.session', whatsapp: 'whatsapp.account.manage', attendance: 'hr.attendance.read', followups: 'member.followup.manage', stock: 'stock.read' };
+const ALERT_SCREENS = { subscriptions: 'subscription.expiring.manage', leads: 'lead.manage', cash: 'cash.session', whatsapp: 'whatsapp.account.manage', attendance: 'hr.attendance.read', leaves: 'hr.leaves.read', followups: 'member.followup.manage', stock: 'stock.read' };
 
 async function mockApi(page, givenUser, { branding = brandingStore(), notifications = notificationStore() } = {}) {
   const user = withSettingsDefaults(givenUser);

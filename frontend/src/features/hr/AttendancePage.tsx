@@ -101,6 +101,7 @@ export default function AttendancePage({ isArabic }: Props) {
     { label: pick('خروج مبكر', 'Early leave'), value: stats.earlyLeave, tone: 'text-orange-700' },
     { label: pick('عمل إضافي', 'Overtime'), value: stats.overtime, tone: 'text-indigo-700' },
     { label: pick('في الدوام الآن', 'On shift now'), value: stats.open, tone: 'text-sky-700' },
+    { label: pick('أيام إجازة', 'Leave days'), value: stats.onLeave, tone: 'text-violet-700' },
     { label: pick('تصحيحات معلقة', 'Pending corrections'), value: stats.pendingCorrections, tone: 'text-slate-700' },
   ] : [];
 
@@ -118,7 +119,7 @@ export default function AttendancePage({ isArabic }: Props) {
         </div>
       </header>
 
-      {stats && <section className="grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
+      {stats && <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-9">
         {cards.map((c) => <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm" key={c.label}><p className="text-xs text-slate-500">{c.label}</p><p className={`mt-1 text-xl font-black ${c.tone}`}>{c.value}</p></div>)}
       </section>}
 
@@ -187,7 +188,7 @@ export default function AttendancePage({ isArabic }: Props) {
                     <td className="p-3"><span dir="ltr">{time(r.firstIn)}</span>{r.firstIn && r.shift?.kind === 'STRICT' && <span className={`ms-1 rounded-full px-2 py-0.5 text-xs ${r.lateMinutes > 0 ? 'bg-amber-100 text-amber-800' : 'bg-emerald-100 text-emerald-700'}`}>{r.lateMinutes > 0 ? pick('متأخر', 'Late') : pick('في الموعد', 'On time')}</span>}</td>
                     <td className="p-3" dir="ltr">{time(r.lastOut)}</td>
                     <td className="p-3 text-xs">{r.shift && r.shift.breakMinutes > 0 ? durationText(r.shift.breakMinutes, isArabic) : '—'}</td>
-                    <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>{sources.length > 0 && <span className="block text-xs text-slate-400">{sources.map((s) => (isArabic ? SOURCE_LABELS[s].ar : SOURCE_LABELS[s].en)).join('، ')}</span>}</td>
+                    <td className="p-3"><span className={`rounded-full px-2 py-0.5 text-xs font-bold ${label.tone}`}>{isArabic ? label.ar : label.en}</span>{r.leave && <span className="block text-xs text-violet-700">{r.leave.typeName}{r.leave.paid ? '' : pick(' · بدون أجر', ' · unpaid')}</span>}{sources.length > 0 && <span className="block text-xs text-slate-400">{sources.map((s) => (isArabic ? SOURCE_LABELS[s].ar : SOURCE_LABELS[s].en)).join('، ')}</span>}</td>
                     <td className="p-3 text-xs">{r.lateMinutes ? durationText(r.lateMinutes, isArabic) : '—'}</td>
                     <td className="p-3 text-xs">{r.earlyLeaveMinutes ? durationText(r.earlyLeaveMinutes, isArabic) : '—'}</td>
                     <td className="p-3 text-xs">{r.overtimeMinutes ? durationText(r.overtimeMinutes, isArabic) : '—'}</td>

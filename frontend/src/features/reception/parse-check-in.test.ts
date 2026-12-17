@@ -23,6 +23,12 @@ describe('parseCheckInInput', () => {
     expect(parseCheckInInput('INV-ABCD234O')).toBeNull();
   });
 
+  it('reads a staff attendance code as scanned, keeping its case', () => {
+    expect(parseCheckInInput(' STF-eyJwIjoiYSJ9.Ab_c-9 ')).toEqual({ staffCode: 'STF-eyJwIjoiYSJ9.Ab_c-9' });
+    expect(parseCheckInInput(`STF-${'a'.repeat(400)}.sig`)).toBeNull();
+    expect(parseCheckInInput('STF-no-signature')).toBeNull();
+  });
+
   it('rejects empty and malformed scanner input', () => {
     expect(parseCheckInInput('')).toBeNull();
     expect(parseCheckInInput('   ')).toBeNull();

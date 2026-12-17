@@ -5,7 +5,7 @@ import { ApiError, apiRequest } from '../../api/client';
 // NOTIF-RBAC-01: one employee's exceptions to the Roles group "الإشعارات والتنبيهات". Each alert kind follows the
 // role, or is switched on or off for this employee only. Switching on never shows an alert from a screen the
 // employee cannot open; the server enforces that, this panel only says so.
-export type ReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp';
+export type ReceiveKind = 'subscriptions' | 'leads' | 'cash' | 'whatsapp' | 'attendance';
 export type PreferenceMode = 'ROLE' | 'ON' | 'OFF';
 export type NotificationPreference = { kind: ReceiveKind; mode: PreferenceMode; hasScreen: boolean; fromRole: boolean; receives: boolean };
 
@@ -14,6 +14,7 @@ export const KIND_LABELS: Record<ReceiveKind, { ar: string; en: string }> = {
   leads: { ar: 'العملاء المحتملون ومتابعة المبيعات', en: 'Leads and sales follow-up' },
   cash: { ar: 'الخزينة', en: 'Cash drawer' },
   whatsapp: { ar: 'أعطال واتساب', en: 'WhatsApp problems' },
+  attendance: { ar: 'حضور الموظفين', en: 'Staff attendance' },
 };
 
 type Props = { userId: string; isArabic: boolean };

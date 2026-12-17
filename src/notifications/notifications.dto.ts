@@ -7,7 +7,9 @@ export type NotificationKind =
   | 'subscriptions.ended'
   | 'leads.follow_up_due'
   | 'cash.session_left_open'
-  | 'whatsapp.account_disconnected';
+  | 'whatsapp.account_disconnected'
+  | 'attendance.late_today'
+  | 'attendance.correction_pending';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 export type NotificationCategory = 'subscriptions' | 'team' | 'messages';

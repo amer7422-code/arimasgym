@@ -10,6 +10,7 @@ export const NOTIFICATION_KINDS = [
   { kind: 'leads', screen: 'lead.manage', receive: 'notify.leads' },
   { kind: 'cash', screen: 'cash.session', receive: 'notify.cash' },
   { kind: 'whatsapp', screen: 'whatsapp.account.manage', receive: 'notify.whatsapp' },
+  { kind: 'attendance', screen: 'hr.attendance.read', receive: 'notify.attendance' },
 ] as const satisfies readonly { kind: string; screen: Permission; receive: Permission }[];
 
 export type ReceiveKind = (typeof NOTIFICATION_KINDS)[number]['kind'];

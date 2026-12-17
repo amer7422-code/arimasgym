@@ -13,6 +13,8 @@ import { IS_MEMBER_ROUTE, IS_PUBLIC, REQUIRED_PERMISSIONS, ROUTE_SCOPE } from '.
 import { RolesController } from '../roles/roles.controller';
 import { assertBranch, branchFilter, canAccessBranch, resolveStaffContext, scopedBranchIds } from './staff-scope';
 import { HealthController } from '../health/health.controller';
+import { ShiftPlanController, ShiftTemplatesController } from '../hr/shifts.controller';
+import { StaffAttendanceController } from '../hr/staff-attendance.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -48,9 +50,30 @@ const CONTROLLERS = [
   WhatsappAutomationsController,
   EnrollmentsController, SubscriptionSettingsController,
   MemberCareController, MemberFollowUpsController,
+  ShiftTemplatesController, ShiftPlanController, StaffAttendanceController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
+  // HR-SHIFTS-03.
+  'ShiftTemplatesController.list': { kind: 'permission', permissions: ['hr.shifts.read'] },
+  'ShiftTemplatesController.create': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftTemplatesController.update': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftTemplatesController.remove': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftPlanController.plan': { kind: 'permission', permissions: ['hr.shifts.read'] },
+  'ShiftPlanController.assign': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftPlanController.clear': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftPlanController.rotation': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'ShiftPlanController.settings': { kind: 'permission', permissions: ['hr.shifts.read'] },
+  'ShiftPlanController.updateSettings': { kind: 'permission', permissions: ['hr.shifts.manage'] },
+  'StaffAttendanceController.daily': { kind: 'permission', permissions: ['hr.attendance.read'] },
+  'StaffAttendanceController.myCode': { kind: 'staff' },
+  'StaffAttendanceController.mine': { kind: 'staff' },
+  'StaffAttendanceController.scan': { kind: 'permission', permissions: ['hr.attendance.scan'] },
+  'StaffAttendanceController.record': { kind: 'permission', permissions: ['hr.attendance.record'] },
+  'StaffAttendanceController.createCorrection': { kind: 'staff' },
+  'StaffAttendanceController.corrections': { kind: 'permission', permissions: ['hr.attendance.read'] },
+  'StaffAttendanceController.approve': { kind: 'permission', permissions: ['hr.attendance.correct'] },
+  'StaffAttendanceController.reject': { kind: 'permission', permissions: ['hr.attendance.correct'] },
   'HealthController.live': { kind: 'public' },
   'HealthController.ready': { kind: 'public' },
   'AuthController.login': { kind: 'public' },
@@ -263,6 +286,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
   BRANCH_MANAGER: [
     'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status',
     'hr.teams.read', 'hr.teams.manage',
+    'hr.shifts.read', 'hr.shifts.manage', 'hr.attendance.read', 'hr.attendance.record', 'hr.attendance.correct', 'hr.attendance.scan',
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'subscription.edit', 'subscription.seller.update', 'subscription.activation', 'subscription.expiring.manage',
@@ -270,11 +294,11 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
-    'notify.subscriptions', 'notify.leads', 'notify.cash',
+    'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
-    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read', 'pos.sell', 'order.read',
+    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'hr.attendance.scan', 'product.read', 'stock.read', 'pos.sell', 'order.read',
     'notify.subscriptions', 'notify.leads', 'notify.cash',
   ],
   ACCOUNTANT: [
@@ -282,7 +306,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash',
   ],
   TRAINER: ['member.read'],
-  KIOSK: ['checkin.record'],
+  KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 
 describe('RBAC policy metadata', () => {
@@ -297,7 +321,7 @@ describe('RBAC policy metadata', () => {
       expect([...permissionsFor([role as keyof typeof ROLE_PERMISSIONS])]).toEqual(expect.arrayContaining(permissions));
     }
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
-    expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record']);
+    expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
     expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {

@@ -43,7 +43,7 @@ async function mockApi(page, givenUser, { branding = brandingStore(), notificati
     if (request.method() === 'POST' && path === '/notifications/read-all') notifications.reads.push(...notifications.items.map((item) => item.key));
     if (request.method() === 'GET') notifications.gets += 1;
     const items = notifications.items.map((item) => ({ ...item, read: notifications.reads.includes(item.key) }));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length, truncated: false }) });
   });
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();
@@ -3505,31 +3505,46 @@ test('users sidebar menu separates the user list from creating a new user', asyn
   await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
 });
 
-test('the bell in the top bar counts unread alerts, opens the screen of an alert and marks it read', async ({ page }) => {
-  const alert = (kind, count, extra = {}) => ({ key: kind + ':branch-1:2026-12-17', kind, branchId: 'branch-1', branchName: 'الخرطوم', count, day: '2026-12-17', ...extra });
+test('the notification centre lists alert cards by category, opens their screens and marks them read', async ({ page }) => {
+  const branch = '00000000-0000-4000-8000-000000000001';
   const notifications = notificationStore([
-    alert('subscriptions.expiring', 4, { withinDays: 7 }),
-    alert('leads.follow_up_due', 2),
+    { key: 'cash.session_left_open:00000000-0000-4000-8000-0000000000c1', kind: 'cash.session_left_open', category: 'team', branchId: branch, branchName: 'الخرطوم', at: new Date(Date.now() - 20 * 3_600_000).toISOString(), staffName: 'أحمد' },
+    { key: 'leads.follow_up_due:' + branch + ':2026-12-17', kind: 'leads.follow_up_due', category: 'messages', branchId: branch, branchName: 'الخرطوم', at: new Date(Date.now() - 2 * 3_600_000).toISOString(), count: 3 },
+    { key: 'subscriptions.expiring:00000000-0000-4000-8000-0000000000a1:2099-01-01', kind: 'subscriptions.expiring', category: 'subscriptions', branchId: branch, branchName: 'الخرطوم', at: '2098-12-31T22:00:00.000Z', memberId: 'member-1', memberName: 'أمنية كمال', planName: 'شهري' },
   ]);
   await mockApi(page, {
-    id: 'reception-1', fullName: 'موظف استقبال', phone: '+249900000002', roles: ['RECEPTIONIST'],
-    permissions: ['subscription.expiring.manage', 'lead.manage'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['subscription.expiring.manage', 'lead.manage'] }],
+    id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'],
+    permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'],
+    branchPermissions: [{ branchId: null, permissions: ['subscription.expiring.manage', 'lead.manage', 'cash.session'] }],
   }, { notifications });
   await page.route('**/subscriptions/expiring**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20, withinDays: 7, expiredDays: 0, truncated: false }) }));
   await login(page);
 
-  const bell = page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' });
+  const bell = page.getByRole('button', { name: 'الإشعارات: 3 غير مقروء' });
   await expect(bell).toBeVisible();
   await bell.click();
   const panel = page.getByRole('dialog', { name: 'مركز الإشعارات' });
-  await expect(panel.getByText('4 اشتراكات تنتهي خلال 7 أيام ولم تُجدَّد')).toBeVisible();
-  await expect(panel.getByText('2 متابعات لعملاء محتملين موعدها اليوم أو فات')).toBeVisible();
+  await expect(panel.locator('.notification-card')).toHaveCount(3);
+  await expect(panel.getByText('أمنية كمال: الاشتراك على وشك الانتهاء')).toBeVisible();
+  await expect(panel.getByText('متابعات متأخرة')).toBeVisible();
+  await expect(panel.getByText('منذ ساعتين')).toBeVisible();
 
-  await panel.getByRole('button', { name: /4 اشتراكات تنتهي/ }).click();
+  // Categories filter the cards and show their counts.
+  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await expect(panel.locator('.notification-card')).toHaveCount(1);
+  await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
+  await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
+  await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
+
+  // A card's button opens its screen and marks it read.
+  await panel.getByRole('button', { name: /^الكل/ }).click();
+  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
   await expect(page).toHaveURL(/#\/club\/expiring$/);
-  await expect(page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' })).toBeVisible();
-  expect(notifications.reads).toEqual(['subscriptions.expiring:branch-1:2026-12-17']);
+  await expect(panel).toHaveCount(0);
+  expect(notifications.reads).toEqual([
+    'cash.session_left_open:00000000-0000-4000-8000-0000000000c1',
+    'subscriptions.expiring:00000000-0000-4000-8000-0000000000a1:2099-01-01',
+  ]);
 
   await page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' }).click();
   await page.getByRole('button', { name: 'تعليم الكل كمقروء' }).click();
@@ -3539,9 +3554,12 @@ test('the bell in the top bar counts unread alerts, opens the screen of an alert
 test('staff without any alert permission have no bell', async ({ page }) => {
   await mockApi(page, {
     id: 'trainer-1', fullName: 'مدرب', phone: '+249900000003', roles: ['TRAINER'],
-    permissions: ['member.read'], branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+    permissions: ['member.read'], branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
   });
   await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('button', { name: 'تغيير اللغة' })).toBeVisible();
   await expect(page.getByRole('button', { name: /^الإشعارات/ })).toHaveCount(0);
 });

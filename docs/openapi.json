@@ -24961,7 +24961,7 @@
           }
         ],
         "x-branch-scope": "Each alert is computed for the branches where the reader holds the permission that alert needs.",
-        "description": "Alerts are computed from live data: subscriptions ending soon (subscription.expiring.manage), subscriptions ended in the last 3 days and not renewed (subscription.expiring.manage), lead follow-ups due today or overdue (lead.manage), and cash drawers left open from an earlier day (cash.session). Each alert carries a count, never a name or phone number."
+        "description": "Alerts are computed from live data, one card each: cash drawers left open from an earlier day (cash.session), WhatsApp numbers that were connected and dropped (whatsapp.account.manage, organization-wide), lead follow-ups due today or overdue as one card per branch (lead.manage), and each member whose subscription ended in the last 3 days or ends within the expiring window without a renewal (subscription.expiring.manage). A card shows only what the screen it opens already shows the same reader; never a phone number."
       }
     },
     "/notifications/read": {
@@ -38247,16 +38247,16 @@
         "required": [
           "key",
           "kind",
+          "category",
           "branchId",
           "branchName",
-          "count",
-          "day",
+          "at",
           "read"
         ],
         "properties": {
           "key": {
             "type": "string",
-            "description": "kind:branchId:day"
+            "maxLength": 200
           },
           "kind": {
             "type": "string",
@@ -38264,29 +38264,56 @@
               "subscriptions.expiring",
               "subscriptions.ended",
               "leads.follow_up_due",
-              "cash.session_left_open"
+              "cash.session_left_open",
+              "whatsapp.account_disconnected"
+            ]
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "subscriptions",
+              "team",
+              "messages"
             ]
           },
           "branchId": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "format": "uuid"
           },
           "branchName": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The moment the alert is about."
           },
           "count": {
             "type": "integer",
-            "minimum": 1
-          },
-          "day": {
-            "type": "string",
-            "format": "date",
-            "description": "The branch's local day the alert is for."
-          },
-          "withinDays": {
-            "type": "integer",
             "minimum": 1,
-            "description": "For subscription alerts, the window the count covers."
+            "description": "For grouped alerts (lead follow-ups)."
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "planName": {
+            "type": "string"
+          },
+          "staffName": {
+            "type": "string"
+          },
+          "accountLabel": {
+            "type": "string"
           },
           "read": {
             "type": "boolean"
@@ -38298,7 +38325,8 @@
         "additionalProperties": false,
         "required": [
           "items",
-          "unreadCount"
+          "unreadCount",
+          "truncated"
         ],
         "properties": {
           "items": {
@@ -38310,6 +38338,10 @@
           "unreadCount": {
             "type": "integer",
             "minimum": 0
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "A list was cut at its limit."
           }
         }
       }

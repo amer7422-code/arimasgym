@@ -1,71 +1,150 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bell, BellRing, CheckCheck, Hourglass, RefreshCw, UserRoundCheck, Wallet, type LucideIcon } from 'lucide-react';
+import {
+  Bell, BellRing, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
+  Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
+} from 'lucide-react';
 import { apiRequest } from '../api/client';
 
-export type NotificationKind = 'subscriptions.expiring' | 'subscriptions.ended' | 'leads.follow_up_due' | 'cash.session_left_open';
+export type NotificationKind =
+  | 'subscriptions.expiring'
+  | 'subscriptions.ended'
+  | 'leads.follow_up_due'
+  | 'cash.session_left_open'
+  | 'whatsapp.account_disconnected';
+
+export type NotificationCategory = 'subscriptions' | 'team' | 'messages';
 
 export type NotificationItem = {
   key: string;
   kind: NotificationKind;
-  branchId: string;
-  branchName: string;
-  count: number;
-  day: string;
-  withinDays?: number;
+  category: NotificationCategory;
+  branchId: string | null;
+  branchName: string | null;
+  at: string;
+  count?: number;
+  memberId?: string;
+  memberName?: string;
+  planName?: string;
+  staffName?: string;
+  accountLabel?: string;
   read: boolean;
 };
 
-type NotificationsResponse = { items: NotificationItem[]; unreadCount: number };
+type NotificationsResponse = { items: NotificationItem[]; unreadCount: number; truncated: boolean };
 
 /** The permissions behind the alerts. Staff who hold none of them see no bell. */
-export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session'] as const;
+export const NOTIFICATION_PERMISSIONS = ['subscription.expiring.manage', 'lead.manage', 'cash.session', 'whatsapp.account.manage'] as const;
 
 /** How often the bell looks again while the page is open. */
 export const NOTIFICATION_REFRESH_MS = 5 * 60_000;
 
-const ROUTES: Record<NotificationKind, string> = {
-  'subscriptions.expiring': '#/club/expiring',
-  'subscriptions.ended': '#/club/expiring',
-  'leads.follow_up_due': '#/leads',
-  'cash.session_left_open': '#/finance/cash',
-};
+/** Cards shown in the dropdown before "show all". */
+export const NOTIFICATION_PREVIEW_COUNT = 8;
+
+type Filter = 'all' | NotificationCategory;
+
+const FILTERS: { id: Filter; ar: string; en: string; icon: LucideIcon }[] = [
+  { id: 'all', ar: 'الكل', en: 'All', icon: LayoutGrid },
+  { id: 'subscriptions', ar: 'الاشتراكات والتجديد', en: 'Subscriptions and renewals', icon: Crown },
+  { id: 'team', ar: 'الفريق والصندوق', en: 'Team and cash', icon: Users },
+  { id: 'messages', ar: 'الرسائل والتنبيهات', en: 'Messages and reminders', icon: MessageSquareText },
+];
 
 const ICONS: Record<NotificationKind, LucideIcon> = {
-  'subscriptions.expiring': Hourglass,
-  'subscriptions.ended': Hourglass,
-  'leads.follow_up_due': UserRoundCheck,
+  'subscriptions.expiring': Timer,
+  'subscriptions.ended': TimerOff,
+  'leads.follow_up_due': Bell,
   'cash.session_left_open': Wallet,
+  'whatsapp.account_disconnected': WifiOff,
 };
 
-export function notificationRoute(item: Pick<NotificationItem, 'kind'>): string {
-  return ROUTES[item.kind];
-}
+export type NotificationAction = { id: string; label: string; route: string; icon: LucideIcon };
 
-/** The alert's sentence. The server sends counts only, so the words live here in both languages. */
-export function notificationText(item: NotificationItem, isArabic: boolean): string {
-  const n = item.count;
-  const days = item.withinDays ?? 0;
-  if (isArabic) {
-    switch (item.kind) {
-      case 'subscriptions.expiring':
-        return n === 1 ? `اشتراك واحد ينتهي خلال ${days} أيام ولم يُجدَّد` : `${n} اشتراكات تنتهي خلال ${days} أيام ولم تُجدَّد`;
-      case 'subscriptions.ended':
-        return n === 1 ? `اشتراك واحد انتهى في آخر ${days} أيام ولم يُجدَّد` : `${n} اشتراكات انتهت في آخر ${days} أيام ولم تُجدَّد`;
-      case 'leads.follow_up_due':
-        return n === 1 ? 'متابعة عميل محتمل واحد موعدها اليوم أو فات' : `${n} متابعات لعملاء محتملين موعدها اليوم أو فات`;
-      case 'cash.session_left_open':
-        return n === 1 ? 'صندوق مفتوح منذ يوم سابق ولم يُغلق' : `${n} صناديق مفتوحة منذ يوم سابق ولم تُغلق`;
-    }
-  }
+/** The buttons under a card. Each opens the screen where the work is done; none changes anything by itself. */
+export function notificationActions(item: NotificationItem, isArabic: boolean): NotificationAction[] {
   switch (item.kind) {
     case 'subscriptions.expiring':
-      return `${n} ${n === 1 ? 'subscription ends' : 'subscriptions end'} within ${days} days and ${n === 1 ? 'is' : 'are'} not renewed`;
     case 'subscriptions.ended':
-      return `${n} ${n === 1 ? 'subscription' : 'subscriptions'} ended in the last ${days} days and ${n === 1 ? 'is' : 'are'} not renewed`;
+      return [
+        ...(item.memberId ? [{ id: 'member', label: isArabic ? 'عرض ملف العميل' : 'Open member', route: `#/members/${encodeURIComponent(item.memberId)}`, icon: UserRound }] : []),
+        { id: 'renewals', label: isArabic ? 'قائمة التجديد' : 'Renewals list', route: '#/club/expiring', icon: Crown },
+      ];
     case 'leads.follow_up_due':
-      return `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue`;
+      return [{ id: 'leads', label: isArabic ? 'فتح العملاء المحتملين' : 'Open leads', route: '#/leads', icon: UserRoundCheck }];
     case 'cash.session_left_open':
-      return `${n} cash ${n === 1 ? 'drawer was' : 'drawers were'} left open from an earlier day`;
+      return [{ id: 'cash', label: isArabic ? 'فتح الصندوق' : 'Open cash', route: '#/finance/cash', icon: Wallet }];
+    case 'whatsapp.account_disconnected':
+      return [{ id: 'whatsapp', label: isArabic ? 'فتح حسابات واتساب' : 'Open WhatsApp numbers', route: '#/marketing/whatsapp/accounts', icon: MessageSquareText }];
+  }
+}
+
+function localDay(date: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
+}
+
+function dayDiff(fromDay: string, toDay: string): number {
+  return Math.round((Date.parse(`${toDay}T00:00:00Z`) - Date.parse(`${fromDay}T00:00:00Z`)) / 86_400_000);
+}
+
+/** One relative time in the app's language with Latin digits; Arabic past times read "منذ …" as in the owner's examples. */
+function formatRelative(value: number, unit: Intl.RelativeTimeFormatUnit, isArabic: boolean): string {
+  const text = new Intl.RelativeTimeFormat(isArabic ? 'ar-u-nu-latn' : 'en', { numeric: 'auto' }).format(value, unit);
+  return isArabic ? text.replace(/^قبل /, 'منذ ') : text;
+}
+
+/** "2 hours ago", "in 3 days", "yesterday". */
+export function relativeTime(at: string, now: Date, isArabic: boolean): string {
+  const minutes = Math.round((Date.parse(at) - now.getTime()) / 60_000);
+  if (Math.abs(minutes) < 60) return formatRelative(minutes, 'minute', isArabic);
+  const hours = Math.round(minutes / 60);
+  if (Math.abs(hours) < 24) return formatRelative(hours, 'hour', isArabic);
+  const days = Math.round(hours / 24);
+  if (Math.abs(days) < 7) return formatRelative(days, 'day', isArabic);
+  return formatRelative(Math.round(days / 7), 'week', isArabic);
+}
+
+export type NotificationCopy = { title: string; body: string; time: string };
+
+/** The words of a card. The server sends facts only, so the sentences live here in both languages. */
+export function notificationCopy(item: NotificationItem, isArabic: boolean, now: Date = new Date()): NotificationCopy {
+  const branch = item.branchName ?? '';
+  switch (item.kind) {
+    case 'subscriptions.expiring':
+    case 'subscriptions.ended': {
+      const endDay = item.key.slice(-10);
+      const when = formatRelative(dayDiff(localDay(now), endDay), 'day', isArabic);
+      const name = item.memberName ?? (isArabic ? 'عميل' : 'A member');
+      const plan = item.planName ?? '';
+      if (item.kind === 'subscriptions.expiring') {
+        return isArabic
+          ? { title: `${name}: الاشتراك على وشك الانتهاء`, body: `ينتهي اشتراك «${plan}» في ${endDay} ولم يُجدَّد بعد. يرجى التواصل لتجديد الاشتراك.`, time: `ينتهي ${when}` }
+          : { title: `${name}: subscription about to end`, body: `The «${plan}» subscription ends on ${endDay} and is not renewed yet. Please get in touch to renew it.`, time: `Ends ${when}` };
+      }
+      return isArabic
+        ? { title: `${name}: انتهى الاشتراك ولم يُجدَّد`, body: `انتهى اشتراك «${plan}» في ${endDay}. يرجى التواصل لتجديد الاشتراك.`, time: `انتهى ${when}` }
+        : { title: `${name}: subscription ended, not renewed`, body: `The «${plan}» subscription ended on ${endDay}. Please get in touch to renew it.`, time: `Ended ${when}` };
+    }
+    case 'leads.follow_up_due': {
+      const n = item.count ?? 0;
+      const oldest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'متابعات متأخرة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعميل محتمل' : 'متابعات لعملاء محتملين'} موعدها اليوم أو فات في فرع ${branch}.`, time: `أقدمها ${oldest}` }
+        : { title: 'Overdue follow-ups', body: `${n} lead ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}.`, time: `Oldest ${oldest}` };
+    }
+    case 'cash.session_left_open': {
+      const opened = relativeTime(item.at, now, isArabic);
+      const who = item.staffName;
+      return isArabic
+        ? { title: 'صندوق لم يُغلق', body: `صندوق فرع ${branch}${who ? ` فتحه ${who}` : ''} في يوم سابق ولم يُغلق بعد.`, time: `فُتح ${opened}` }
+        : { title: 'Cash drawer left open', body: `The ${branch} drawer${who ? ` opened by ${who}` : ''} on an earlier day is still open.`, time: `Opened ${opened}` };
+    }
+    case 'whatsapp.account_disconnected': {
+      const label = item.accountLabel ?? '';
+      return isArabic
+        ? { title: 'تغيرت حالة حساب واتساب', body: `انقطع اتصال رقم «${label}»${branch ? ` الخاص بفرع ${branch}` : ''}. افتح حسابات واتساب لمراجعته.`, time: relativeTime(item.at, now, isArabic) }
+        : { title: 'A WhatsApp number changed state', body: `The «${label}» number${branch ? ` of ${branch}` : ''} is disconnected. Open WhatsApp numbers to review it.`, time: relativeTime(item.at, now, isArabic) };
+    }
   }
 }
 
@@ -73,6 +152,8 @@ type BellProps = { isArabic: boolean; onOpen: (route: string) => void };
 
 export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   const [open, setOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
   const [data, setData] = useState<NotificationsResponse | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [busy, setBusy] = useState(false);
@@ -106,10 +187,10 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
   useEffect(() => {
     if (!open) return;
     function closeOnOutside(event: PointerEvent) {
-      if (!rootRef.current?.contains(event.target as Node | null)) setOpen(false);
+      if (!rootRef.current?.contains(event.target as Node | null)) close();
     }
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setOpen(false);
+      if (event.key === 'Escape') close();
     }
     window.addEventListener('pointerdown', closeOnOutside);
     window.addEventListener('keydown', closeOnEscape);
@@ -118,6 +199,11 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
       window.removeEventListener('keydown', closeOnEscape);
     };
   }, [open]);
+
+  function close() {
+    setOpen(false);
+    setExpanded(false);
+  }
 
   async function mark(path: string, body?: unknown) {
     setBusy(true);
@@ -129,25 +215,30 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
         setStatus('ready');
       }
     } catch {
-      // The alert stays unread; the next look shows the server's state.
+      // The card stays unread; the next look shows the server's state.
     } finally {
       setBusy(false);
     }
   }
 
-  function choose(item: NotificationItem) {
-    setOpen(false);
+  function act(item: NotificationItem, route: string) {
+    close();
     if (!item.read) void mark('/notifications/read', { keys: [item.key] });
-    onOpen(notificationRoute(item));
+    onOpen(route);
   }
 
+  const now = new Date();
   const unread = data?.unreadCount ?? 0;
   const items = data?.items ?? [];
+  const shown = filter === 'all' ? items : items.filter((item) => item.category === filter);
+  const visible = expanded ? shown : shown.slice(0, NOTIFICATION_PREVIEW_COUNT);
+  const countOf = (id: Filter) => (id === 'all' ? items.length : items.filter((item) => item.category === id).length);
   const badge = unread > 99 ? '99+' : String(unread);
   const label = isArabic
     ? (unread > 0 ? `الإشعارات: ${unread} غير مقروء` : 'الإشعارات')
     : (unread > 0 ? `Notifications: ${unread} unread` : 'Notifications');
-  const Icon = unread > 0 ? BellRing : Bell;
+  const BellIcon = unread > 0 ? BellRing : Bell;
+  const More = isArabic ? ChevronLeft : ChevronRight;
 
   return (
     <div className="relative" ref={rootRef}>
@@ -157,61 +248,128 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
         aria-label={label}
         className="icon-button relative"
         onClick={() => {
-          setOpen((value) => !value);
-          if (!open) void load();
+          if (open) close();
+          else {
+            setOpen(true);
+            void load();
+          }
         }}
         type="button"
       >
-        <Icon className="h-5 w-5" aria-hidden="true" />
+        <BellIcon className="h-5 w-5" aria-hidden="true" />
         {unread > 0 && <span aria-hidden="true" className="notification-badge">{badge}</span>}
       </button>
 
       {open && (
-        <div aria-label={isArabic ? 'مركز الإشعارات' : 'Notification centre'} className="notification-panel absolute end-0 top-full z-50 mt-2 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl" role="dialog">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-3">
-            <p className="font-extrabold text-slate-900">{isArabic ? 'الإشعارات' : 'Notifications'}</p>
-            {unread > 0 && (
-              <button className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-50" disabled={busy} onClick={() => void mark('/notifications/read-all')} type="button">
-                <CheckCheck className="h-4 w-4" aria-hidden="true" />
-                {isArabic ? 'تعليم الكل كمقروء' : 'Mark all read'}
-              </button>
-            )}
+        <div
+          aria-label={isArabic ? 'مركز الإشعارات' : 'Notification centre'}
+          className={`notification-panel z-50 flex flex-col overflow-hidden rounded-3xl border shadow-2xl ${expanded ? 'notification-panel-full fixed inset-3 sm:inset-6' : 'absolute end-0 top-full mt-2 max-h-[80vh] w-[min(26rem,calc(100vw-1.5rem))]'}`}
+          role="dialog"
+        >
+          <div className="notification-head flex items-center gap-3 px-4 py-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center"><Bell className="h-5 w-5" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-extrabold">{isArabic ? 'الإشعارات' : 'Notifications'}</p>
+              <p className="text-sm text-slate-500"><span className="notification-unread-count font-extrabold">{unread}</span> {isArabic ? 'غير مقروء' : 'unread'}</p>
+            </div>
+            <button
+              aria-label={isArabic ? 'تعليم الكل كمقروء' : 'Mark all read'}
+              className="notification-square-button"
+              disabled={busy || unread === 0}
+              onClick={() => void mark('/notifications/read-all')}
+              title={isArabic ? 'تعليم الكل كمقروء' : 'Mark all read'}
+              type="button"
+            >
+              <CheckCheck className="h-5 w-5" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="max-h-[60vh] overflow-y-auto p-2">
+          <div aria-label={isArabic ? 'تصنيف الإشعارات' : 'Notification categories'} className="flex flex-wrap gap-2 border-y border-slate-100 bg-white px-4 py-3" role="group">
+            {FILTERS.map((option) => {
+              const Icon = option.icon;
+              const active = filter === option.id;
+              return (
+                <button aria-pressed={active} className="notification-chip" data-active={active ? 'true' : 'false'} key={option.id} onClick={() => setFilter(option.id)} type="button">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <span>{isArabic ? option.ar : option.en}</span>
+                  <span className="notification-chip-count">{countOf(option.id)}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="notification-list min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+            <p className="px-2 py-3 text-sm font-bold text-slate-600">{isArabic ? 'يحتاج انتباهك' : 'Needs your attention'}</p>
             {status === 'loading' && !data && <p className="px-3 py-6 text-center text-sm text-slate-500" role="status">{isArabic ? 'جارٍ تحميل الإشعارات…' : 'Loading notifications…'}</p>}
             {status === 'failed' && (
               <div className="px-3 py-6 text-center text-sm text-slate-600" role="alert">
                 <p>{isArabic ? 'تعذر تحميل الإشعارات.' : 'Notifications could not be loaded.'}</p>
-                <button className="mt-3 inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 font-bold hover:bg-slate-50" onClick={() => { setStatus('loading'); void load(); }} type="button">
+                <button className="mt-3 inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 font-bold hover:bg-slate-50" onClick={() => { setStatus('loading'); void load(); }} type="button">
                   <RefreshCw className="h-4 w-4" aria-hidden="true" />
                   {isArabic ? 'إعادة المحاولة' : 'Try again'}
                 </button>
               </div>
             )}
-            {status === 'ready' && items.length === 0 && (
-              <p className="px-3 py-6 text-center text-sm text-slate-500">{isArabic ? 'لا توجد إشعارات الآن.' : 'No notifications right now.'}</p>
+            {status === 'ready' && shown.length === 0 && (
+              <p className="px-3 py-6 text-center text-sm text-slate-500">{isArabic ? 'لا توجد إشعارات هنا الآن.' : 'Nothing here right now.'}</p>
             )}
-            {status !== 'failed' && items.length > 0 && (
-              <ul className="space-y-1">
-                {items.map((item) => {
-                  const ItemIcon = ICONS[item.kind];
+            {status !== 'failed' && visible.length > 0 && (
+              <ul className="space-y-2">
+                {visible.map((item) => {
+                  const Icon = ICONS[item.kind];
+                  const copy = notificationCopy(item, isArabic, now);
+                  const actions = notificationActions(item, isArabic);
                   return (
-                    <li key={item.key}>
-                      <button className={`notification-item flex w-full items-start gap-3 rounded-xl px-3 py-2.5 text-start hover:bg-slate-50 ${item.read ? 'opacity-70' : ''}`} data-kind={item.kind} data-read={item.read ? 'true' : 'false'} onClick={() => choose(item)} type="button">
-                        <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-slate-100 text-slate-600"><ItemIcon className="h-4 w-4" aria-hidden="true" /></span>
-                        <span className="min-w-0 flex-1">
-                          <span className={`block text-sm ${item.read ? 'font-semibold text-slate-600' : 'font-extrabold text-slate-900'}`}>{notificationText(item, isArabic)}</span>
-                          <span className="mt-0.5 block truncate text-xs text-slate-500" dir="auto">{item.branchName}</span>
-                        </span>
-                        {!item.read && <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-sky-500"><span className="sr-only">{isArabic ? 'غير مقروء' : 'Unread'}</span></span>}
-                      </button>
+                    <li className="notification-card rounded-2xl border p-3" data-category={item.category} data-kind={item.kind} data-read={item.read ? 'true' : 'false'} key={item.key}>
+                      <div className="flex items-start gap-3">
+                        <span className="notification-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl"><Icon className="h-5 w-5" aria-hidden="true" /></span>
+                        <div className="min-w-0 flex-1">
+                          <p className={`text-[15px] leading-6 ${item.read ? 'font-bold text-slate-600' : 'font-extrabold text-slate-900'}`} dir="auto">{copy.title}</p>
+                          <p className="mt-1 text-sm leading-6 text-slate-700" dir="auto">{copy.body}</p>
+                          <p className="mt-1.5 flex items-center gap-1 text-xs text-slate-500"><Clock3 className="h-3.5 w-3.5" aria-hidden="true" />{copy.time}</p>
+                        </div>
+                        <div className="flex shrink-0 flex-col items-center gap-2">
+                          {!item.read && <span className="notification-dot"><span className="sr-only">{isArabic ? 'غير مقروء' : 'Unread'}</span></span>}
+                          <button
+                            aria-label={isArabic ? `تعليم كمقروء: ${copy.title}` : `Mark read: ${copy.title}`}
+                            className="notification-square-button"
+                            disabled={busy || item.read}
+                            onClick={() => void mark('/notifications/read', { keys: [item.key] })}
+                            type="button"
+                          >
+                            <Check className="h-4 w-4" aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                      {actions.length > 0 && (
+                        <div className="mt-3 grid gap-2" style={{ gridTemplateColumns: `repeat(${actions.length}, minmax(0, 1fr))` }}>
+                          {actions.map((action) => {
+                            const ActionIcon = action.icon;
+                            return (
+                              <button className="notification-action" key={action.id} onClick={() => act(item, action.route)} type="button">
+                                <ActionIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                                <span>{action.label}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
               </ul>
             )}
+            {data?.truncated && expanded && (
+              <p className="px-2 pt-3 text-xs text-slate-500">{isArabic ? 'القائمة طويلة؛ قائمة التجديد تعرض باقي الاشتراكات.' : 'The list is long; the renewals list shows the rest.'}</p>
+            )}
           </div>
+
+          {(expanded || shown.length > NOTIFICATION_PREVIEW_COUNT) && (
+            <button className="notification-footer flex items-center justify-between gap-3 border-t border-slate-100 bg-white px-4 py-3 text-start font-bold" onClick={() => setExpanded((value) => !value)} type="button">
+              <span>{expanded ? (isArabic ? 'عرض أقل' : 'Show less') : (isArabic ? `عرض جميع الإشعارات (${shown.length})` : `Show all notifications (${shown.length})`)}</span>
+              <span className="notification-footer-arrow grid h-9 w-9 place-items-center rounded-xl"><More className="h-5 w-5" aria-hidden="true" /></span>
+            </button>
+          )}
         </div>
       )}
     </div>

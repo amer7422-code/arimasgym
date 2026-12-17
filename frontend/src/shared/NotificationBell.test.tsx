@@ -12,33 +12,44 @@ vi.mock('../api/client', () => ({
   apiRequest: mocks.apiRequest,
 }));
 
-import NotificationBell, { notificationRoute, notificationText, type NotificationItem } from './NotificationBell';
+import NotificationBell, { NOTIFICATION_PREVIEW_COUNT, notificationActions, notificationCopy, relativeTime, type NotificationItem } from './NotificationBell';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const item = (kind: NotificationItem['kind'], count: number, read = false, withinDays?: number): NotificationItem => ({
-  key: `${kind}:00000000-0000-4000-8000-000000000001:2026-12-17`, kind, branchId: '00000000-0000-4000-8000-000000000001',
-  branchName: 'الخرطوم', count, day: '2026-12-17', read, ...(withinDays ? { withinDays } : {}),
+const NOW = new Date(2026, 11, 17, 15, 0, 0);
+const BRANCH = '00000000-0000-4000-8000-000000000001';
+const SUB = '00000000-0000-4000-8000-00000000000a';
+const expiring = (over: Partial<NotificationItem> = {}): NotificationItem => ({
+  key: `subscriptions.expiring:${SUB}:2026-12-20`, kind: 'subscriptions.expiring', category: 'subscriptions', branchId: BRANCH,
+  branchName: 'الخرطوم', at: '2026-12-19T22:00:00.000Z', memberId: 'member-1', memberName: 'أمنية كمال', planName: 'شهري', read: false, ...over,
 });
+const leads: NotificationItem = {
+  key: `leads.follow_up_due:${BRANCH}:2026-12-17`, kind: 'leads.follow_up_due', category: 'messages', branchId: BRANCH, branchName: 'الخرطوم',
+  at: new Date(NOW.getTime() - 2 * 3_600_000).toISOString(), count: 3, read: true,
+};
+const cash: NotificationItem = {
+  key: `cash.session_left_open:${SUB}`, kind: 'cash.session_left_open', category: 'team', branchId: BRANCH, branchName: 'الخرطوم',
+  at: new Date(NOW.getTime() - 20 * 3_600_000).toISOString(), staffName: 'أحمد', read: false,
+};
 
 let root: Root | undefined;
 let container: HTMLDivElement | undefined;
-let state: { items: NotificationItem[]; unreadCount: number };
+let state: { items: NotificationItem[]; unreadCount: number; truncated: boolean };
 
 beforeEach(() => {
-  state = {
-    items: [item('subscriptions.expiring', 4, false, 7), item('leads.follow_up_due', 1, true)],
-    unreadCount: 1,
-  };
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  state = { items: [cash, leads, expiring()], unreadCount: 2, truncated: false };
   mocks.apiRequest.mockReset();
   mocks.apiRequest.mockImplementation(async (path: string, init?: { method?: string; body?: { keys?: string[] } }) => {
     if (path === '/notifications' && !init) return state;
     if (path === '/notifications/read' && init?.method === 'POST') {
-      state = { items: state.items.map((i) => (init.body?.keys?.includes(i.key) ? { ...i, read: true } : i)), unreadCount: 0 };
+      const items = state.items.map((i) => (init.body?.keys?.includes(i.key) ? { ...i, read: true } : i));
+      state = { ...state, items, unreadCount: items.filter((i) => !i.read).length };
       return state;
     }
     if (path === '/notifications/read-all' && init?.method === 'POST') {
-      state = { items: state.items.map((i) => ({ ...i, read: true })), unreadCount: 0 };
+      state = { ...state, items: state.items.map((i) => ({ ...i, read: true })), unreadCount: 0 };
       return state;
     }
     throw new Error(`unexpected ${path}`);
@@ -50,6 +61,7 @@ afterEach(() => {
   container?.remove();
   root = undefined;
   container = undefined;
+  vi.useRealTimers();
 });
 
 async function mount(onOpen = vi.fn()) {
@@ -60,53 +72,76 @@ async function mount(onOpen = vi.fn()) {
   return { view: container, onOpen };
 }
 
+const bellOf = (view: HTMLElement) => view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement;
+const buttonWith = (view: HTMLElement, text: string) => Array.from(view.querySelectorAll('button')).find((b) => b.textContent?.includes(text)) as HTMLButtonElement;
+
 describe('notification centre', () => {
-  it('words each alert in Arabic and English and sends it to its screen', () => {
-    expect(notificationText(item('subscriptions.expiring', 4, false, 7), true)).toBe('4 اشتراكات تنتهي خلال 7 أيام ولم تُجدَّد');
-    expect(notificationText(item('subscriptions.ended', 1, false, 3), true)).toBe('اشتراك واحد انتهى في آخر 3 أيام ولم يُجدَّد');
-    expect(notificationText(item('cash.session_left_open', 2), false)).toBe('2 cash drawers were left open from an earlier day');
-    expect(notificationText(item('leads.follow_up_due', 1), false)).toBe('1 lead follow-up is due today or overdue');
-    expect(notificationRoute({ kind: 'subscriptions.ended' })).toBe('#/club/expiring');
-    expect(notificationRoute({ kind: 'leads.follow_up_due' })).toBe('#/leads');
-    expect(notificationRoute({ kind: 'cash.session_left_open' })).toBe('#/finance/cash');
+  it('words each card in Arabic and English, with its time', () => {
+    expect(notificationCopy(expiring(), true, NOW)).toEqual({
+      title: 'أمنية كمال: الاشتراك على وشك الانتهاء',
+      body: 'ينتهي اشتراك «شهري» في 2026-12-20 ولم يُجدَّد بعد. يرجى التواصل لتجديد الاشتراك.',
+      time: 'ينتهي خلال 3 أيام',
+    });
+    expect(notificationCopy(cash, true, NOW).time).toBe('فُتح منذ 20 ساعة');
+    expect(notificationCopy(expiring({ kind: 'subscriptions.ended', key: `subscriptions.ended:${SUB}:2026-12-16` }), false, NOW).time).toBe('Ended yesterday');
+    expect(notificationCopy(leads, true, NOW)).toMatchObject({ title: 'متابعات متأخرة', body: 'يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.' });
+    expect(notificationCopy(cash, false, NOW)).toEqual({ title: 'Cash drawer left open', body: 'The الخرطوم drawer opened by أحمد on an earlier day is still open.', time: 'Opened 20 hours ago' });
+    expect(relativeTime(new Date(NOW.getTime() - 15 * 60_000).toISOString(), NOW, false)).toBe('15 minutes ago');
   });
 
-  it('shows the unread count on the bell, and opening an alert marks it read and goes to its screen', async () => {
-    const { view, onOpen } = await mount();
-    const bell = view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement;
-    expect(bell.getAttribute('aria-label')).toBe('الإشعارات: 1 غير مقروء');
-    expect(view.querySelector('.notification-badge')?.textContent).toBe('1');
-
-    await act(async () => bell.click());
-    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
-    expect(panel.textContent).toContain('4 اشتراكات تنتهي خلال 7 أيام ولم تُجدَّد');
-    expect(panel.querySelector('[data-kind="leads.follow_up_due"]')?.getAttribute('data-read')).toBe('true');
-
-    await act(async () => (panel.querySelector('[data-kind="subscriptions.expiring"]') as HTMLButtonElement).click());
-    expect(onOpen).toHaveBeenCalledWith('#/club/expiring');
-    const read = mocks.apiRequest.mock.calls.find(([path]) => path === '/notifications/read');
-    expect(read?.[1]).toEqual({ method: 'POST', body: { keys: [state.items[0]?.key] } });
-    expect(view.querySelector('.notification-badge')).toBeNull();
+  it('gives each card buttons that open the screen where the work is done', () => {
+    expect(notificationActions(expiring(), true).map((a) => [a.label, a.route])).toEqual([['عرض ملف العميل', '#/members/member-1'], ['قائمة التجديد', '#/club/expiring']]);
+    expect(notificationActions(leads, true).map((a) => a.route)).toEqual(['#/leads']);
+    expect(notificationActions(cash, true).map((a) => a.route)).toEqual(['#/finance/cash']);
   });
 
-  it('marks everything read at once', async () => {
+  it('shows the unread count, filters by category with counts, and marks one card read', async () => {
     const { view } = await mount();
-    await act(async () => (view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement).click());
-    const all = Array.from(view.querySelectorAll('button')).find((b) => b.textContent?.includes('تعليم الكل كمقروء')) as HTMLButtonElement;
-    await act(async () => all.click());
+    expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات: 2 غير مقروء');
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(3);
+    expect(buttonWith(panel, 'الكل').textContent).toContain('3');
+    await act(async () => buttonWith(panel, 'الاشتراكات والتجديد').click());
+    expect(Array.from(panel.querySelectorAll('.notification-card')).map((c) => c.getAttribute('data-kind'))).toEqual(['subscriptions.expiring']);
+
+    await act(async () => (panel.querySelector('button[aria-label^="تعليم كمقروء"]') as HTMLButtonElement).click());
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', { method: 'POST', body: { keys: [expiring().key] } });
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-read')).toBe('true');
+    expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات: 1 غير مقروء');
+  });
+
+  it('opens a screen from a card, marking it read and closing the panel', async () => {
+    const { view, onOpen } = await mount();
+    await act(async () => bellOf(view).click());
+    await act(async () => buttonWith(view, 'عرض ملف العميل').click());
+    expect(onOpen).toHaveBeenCalledWith('#/members/member-1');
+    expect(view.querySelector('[role="dialog"]')).toBeNull();
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', { method: 'POST', body: { keys: [expiring().key] } });
+  });
+
+  it('marks everything read, and shows all cards when asked', async () => {
+    const many = Array.from({ length: NOTIFICATION_PREVIEW_COUNT + 3 }, (_, i) =>
+      expiring({ key: `subscriptions.expiring:00000000-0000-4000-8000-${String(i).padStart(12, '0')}:2026-12-20` }));
+    state = { items: many, unreadCount: many.length, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    expect(view.querySelectorAll('.notification-card')).toHaveLength(NOTIFICATION_PREVIEW_COUNT);
+    await act(async () => buttonWith(view, 'عرض جميع الإشعارات').click());
+    expect(view.querySelectorAll('.notification-card')).toHaveLength(NOTIFICATION_PREVIEW_COUNT + 3);
+    await act(async () => (view.querySelector('button[aria-label="تعليم الكل كمقروء"]') as HTMLButtonElement).click());
     expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read-all', { method: 'POST', body: undefined });
     expect(view.querySelector('.notification-badge')).toBeNull();
   });
 
   it('says when there is nothing, and offers a retry when loading fails', async () => {
-    state = { items: [], unreadCount: 0 };
+    state = { items: [], unreadCount: 0, truncated: false };
     const { view } = await mount();
-    await act(async () => (view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement).click());
-    expect(view.textContent).toContain('لا توجد إشعارات الآن.');
-    await act(async () => (view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement).click());
-
+    await act(async () => bellOf(view).click());
+    expect(view.textContent).toContain('لا توجد إشعارات هنا الآن.');
+    await act(async () => bellOf(view).click());
     mocks.apiRequest.mockRejectedValue(new Error('offline'));
-    await act(async () => (view.querySelector('button[aria-haspopup="dialog"]') as HTMLButtonElement).click());
+    await act(async () => bellOf(view).click());
     expect(view.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل الإشعارات.');
   });
 });

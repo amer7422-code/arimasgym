@@ -4,26 +4,38 @@ export type NotificationKind =
   | 'subscriptions.expiring'
   | 'subscriptions.ended'
   | 'leads.follow_up_due'
-  | 'cash.session_left_open';
+  | 'cash.session_left_open'
+  | 'whatsapp.account_disconnected';
+
+// The filter chips of the bell (owner's example screens, 2026-12-17).
+export type NotificationCategory = 'subscriptions' | 'team' | 'messages';
 
 export interface NotificationItem {
-  // kind:branchId:day. The same alert keeps its key for the whole local day of its branch.
+  // Stable for as long as the alert means the same thing, so a read stays read; a new situation gets a new key.
   key: string;
   kind: NotificationKind;
-  branchId: string;
-  branchName: string;
-  // How many records the alert is about. Never a name or a phone number.
-  count: number;
-  // The branch's local day the alert is for (YYYY-MM-DD).
-  day: string;
-  // For subscription alerts: the window in days the count covers.
-  withinDays?: number;
+  category: NotificationCategory;
+  branchId: string | null;
+  branchName: string | null;
+  // The moment the alert is about: a subscription's end, the oldest overdue follow-up, when a drawer was
+  // opened, when a WhatsApp number changed state. ISO date-time.
+  at: string;
+  // For grouped alerts (lead follow-ups): how many records.
+  count?: number;
+  // Who or what the alert is about. Only what the screen it opens already shows to the same reader.
+  memberId?: string;
+  memberName?: string;
+  planName?: string;
+  staffName?: string;
+  accountLabel?: string;
   read: boolean;
 }
 
 export interface NotificationsResponse {
   items: NotificationItem[];
   unreadCount: number;
+  // True when a list was cut at its limit, so the bell can say there are more.
+  truncated: boolean;
 }
 
 export class MarkNotificationsReadDto {

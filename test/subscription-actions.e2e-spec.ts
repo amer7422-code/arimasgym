@@ -74,12 +74,6 @@ describe('subscription actions (e2e)', () => {
       trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة', sellerId: expect.any(String),
     });
     expect(profile.body.subscriptions[0].price).toBeUndefined();
-    // The edit screen reads these from the member profile, which needs only member.read, not member.finance.read.
-    const profile = await as(tok.trainer).get(`/members/${member}`).expect(200);
-    expect(profile.body.subscriptions.find((s: { id: string }) => s.id === sub.id)).toMatchObject({
-      trainerId: ids.trainer, source: 'واتساب', preferredTime: 'EVENING', trainerNote: 'يفضّل التمارين الخفيفة', sellerId: expect.any(String),
-    });
-    expect(profile.body.subscriptions[0].price).toBeUndefined();
     await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: ids.otherTrainer }).expect(400);
     const cleared = await as(tok.manager).patch(`/subscriptions/${sub.id}`, { trainerId: null, preferredTime: null }).expect(200);
     expect(cleared.body).toMatchObject({ trainerId: null, preferredTime: null });

@@ -207,6 +207,6 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 
 - New Roles group "الإشعارات والتنبيهات" with `notify.subscriptions`, `notify.leads`, `notify.cash` (BRANCH) and `notify.whatsapp` (ORG). They only decide which alerts reach the bell; none grants using a feature or approving a request.
 - An alert shows in a branch only when the reader holds both its receive permission and the permission of the screen it opens there. The WhatsApp alert needs both at organization level.
-- Code defaults follow the screen permission, and migration `20261217170000_notif_rbac_01_receive_permissions` copies every existing setting row of each screen permission to its receive code, so nobody's bell changes on release.
+- Code defaults follow the screen permission, and migration `20261217180000_notif_rbac_01_receive_permissions` copies every existing setting row of each screen permission to its receive code, so nobody's bell changes on release.
 - Per-employee exceptions (`staff_notification_preferences`), set from the staff edit page, replace the receive permission for that employee in every branch (ON or OFF). An exception never replaces the screen permission. Changing one needs `staff.update` + `staff.manage` in every branch of the employee, is refused for one's own account, and is written to the audit log.
 

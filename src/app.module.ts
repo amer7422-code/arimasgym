@@ -25,6 +25,7 @@ import { PosModule } from './pos/pos.module';
 import { RolesModule } from './roles/roles.module';
 import { WhatsappModule } from './whatsapp/whatsapp.module';
 import { BrandingModule } from './branding/branding.module';
+import { NotificationsModule } from './notifications/notifications.module';
 import { EmployeeContractsModule } from './hr/contracts.module';
 import { EmployeesModule } from './hr/employees.module';
 
@@ -49,6 +50,7 @@ import { EmployeesModule } from './hr/employees.module';
     OutboxModule,
     DashboardCustomizationModule,
     BrandingModule,
+    NotificationsModule,
     CatalogModule,
     PosModule,
     RolesModule,

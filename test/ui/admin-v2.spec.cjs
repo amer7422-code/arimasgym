@@ -27,10 +27,24 @@ function brandingStore(initial = {}) {
   return { identity: null, accentMode: null, updatedAt: null, puts: [], saves: 0, delayGetMs: 0, ...initial };
 }
 
-async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
+// The notification centre's server state: the current alerts and what was marked read.
+function notificationStore(items = []) {
+  return { items, reads: [], gets: 0 };
+}
+
+async function mockApi(page, givenUser, { branding = brandingStore(), notifications = notificationStore() } = {}) {
   const user = withSettingsDefaults(givenUser);
   const permitted = (permission) => (user.permissions ?? []).includes(permission)
     || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
+  await page.route(/^https?:\/\/[^/]+\/notifications(\/[a-z-]+)?$/, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (request.method() === 'POST' && path === '/notifications/read') notifications.reads.push(...request.postDataJSON().keys);
+    if (request.method() === 'POST' && path === '/notifications/read-all') notifications.reads.push(...notifications.items.map((item) => item.key));
+    if (request.method() === 'GET') notifications.gets += 1;
+    const items = notifications.items.map((item) => ({ ...item, read: notifications.reads.includes(item.key) }));
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items, unreadCount: items.filter((item) => !item.read).length }) });
+  });
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();
     if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => globalThis.setTimeout(resolve, branding.delayGetMs));
@@ -3489,4 +3503,45 @@ test('users sidebar menu separates the user list from creating a new user', asyn
   await expect(page.getByRole('heading', { name: 'مستخدم جديد', level: 1 })).toBeVisible();
   await expect(page.getByLabel('الاسم')).toBeVisible();
   await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
+});
+
+test('the bell in the top bar counts unread alerts, opens the screen of an alert and marks it read', async ({ page }) => {
+  const alert = (kind, count, extra = {}) => ({ key: kind + ':branch-1:2026-12-17', kind, branchId: 'branch-1', branchName: 'الخرطوم', count, day: '2026-12-17', ...extra });
+  const notifications = notificationStore([
+    alert('subscriptions.expiring', 4, { withinDays: 7 }),
+    alert('leads.follow_up_due', 2),
+  ]);
+  await mockApi(page, {
+    id: 'reception-1', fullName: 'موظف استقبال', phone: '+249900000002', roles: ['RECEPTIONIST'],
+    permissions: ['subscription.expiring.manage', 'lead.manage'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['subscription.expiring.manage', 'lead.manage'] }],
+  }, { notifications });
+  await page.route('**/subscriptions/expiring**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 20, withinDays: 7, expiredDays: 0, truncated: false }) }));
+  await login(page);
+
+  const bell = page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' });
+  await expect(bell).toBeVisible();
+  await bell.click();
+  const panel = page.getByRole('dialog', { name: 'مركز الإشعارات' });
+  await expect(panel.getByText('4 اشتراكات تنتهي خلال 7 أيام ولم تُجدَّد')).toBeVisible();
+  await expect(panel.getByText('2 متابعات لعملاء محتملين موعدها اليوم أو فات')).toBeVisible();
+
+  await panel.getByRole('button', { name: /4 اشتراكات تنتهي/ }).click();
+  await expect(page).toHaveURL(/#\/club\/expiring$/);
+  await expect(page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' })).toBeVisible();
+  expect(notifications.reads).toEqual(['subscriptions.expiring:branch-1:2026-12-17']);
+
+  await page.getByRole('button', { name: 'الإشعارات: 1 غير مقروء' }).click();
+  await page.getByRole('button', { name: 'تعليم الكل كمقروء' }).click();
+  await expect(page.getByRole('button', { name: 'الإشعارات', exact: true })).toBeVisible();
+});
+
+test('staff without any alert permission have no bell', async ({ page }) => {
+  await mockApi(page, {
+    id: 'trainer-1', fullName: 'مدرب', phone: '+249900000003', roles: ['TRAINER'],
+    permissions: ['member.read'], branchPermissions: [{ branchId: 'branch-1', permissions: ['member.read'] }],
+  });
+  await login(page);
+  await expect(page.getByRole('button', { name: 'تغيير اللغة' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^الإشعارات/ })).toHaveCount(0);
 });

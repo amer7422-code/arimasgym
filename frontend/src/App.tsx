@@ -74,6 +74,7 @@ import { readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
+import NotificationBell, { NOTIFICATION_PERMISSIONS } from './shared/NotificationBell';
 import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
   persistSidebarSide,
@@ -872,6 +873,9 @@ function DashboardShell() {
               </label>
             )}
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
+            {auth.user && NOTIFICATION_PERMISSIONS.some((permission) => auth.hasPermission(permission)) && (
+              <NotificationBell isArabic={isArabic} key={auth.user.id} onOpen={(route) => { window.location.hash = route; }} />
+            )}
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
           </div>
         </header>

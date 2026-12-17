@@ -730,3 +730,21 @@ select:focus-visible {
   .permission-notice { animation: permission-notice-in 180ms ease-out; }
 }
 @keyframes permission-notice-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
+
+/* Notification centre: the unread count on the bell. */
+.notification-badge {
+  position: absolute;
+  inset-block-start: -0.25rem;
+  inset-inline-end: -0.25rem;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding-inline: 0.3rem;
+  border-radius: 999px;
+  border: 2px solid #fff;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 0.85rem;
+  text-align: center;
+}

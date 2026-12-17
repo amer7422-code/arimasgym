@@ -332,6 +332,7 @@ model User {
   createdEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionCreatedBy")
   submittedEmployeeContractVersions           EmployeeContractVersion[] @relation("EmployeeContractVersionSubmittedBy")
   approvedEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionApprovedBy")
+  notificationReads                           StaffNotificationRead[]
 
   @@map("users")
 }
@@ -1661,6 +1662,20 @@ model ClubBranding {
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("club_branding")
+}
+
+// Notification centre (owner choice 2026-12-17): alerts are computed from live data when the bell is
+// opened; this table only remembers which alert keys each staff member has read.
+model StaffNotificationRead {
+  userId  String   @map("user_id") @db.Uuid
+  itemKey String   @map("item_key") @db.VarChar(200)
+  readAt  DateTime @default(now()) @map("read_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "staff_notification_reads_user_fkey")
+
+  @@id([userId, itemKey], map: "staff_notification_reads_pkey")
+  @@index([userId, readAt], map: "staff_notification_reads_user_read_idx")
+  @@map("staff_notification_reads")
 }
 
 model WhatsappSettings {

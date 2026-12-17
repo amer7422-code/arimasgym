@@ -1,5 +1,5 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
-import { Prisma, type StaffRole } from '@prisma/client';
+import { Prisma, type Gender, type StaffClassification, type StaffRole } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { OutboxService } from '../events/outbox.service';
 import { normalizePhone } from '../auth/identity';
@@ -12,8 +12,10 @@ import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';
 import { preferenceStates, RECEIVE_KIND_KEYS, type ReceiveKind } from '../notifications/notification-kinds';
-import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
-import type { BranchResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
+import { EmployeesService } from '../hr/employees.service';
+import { StaffTeamsService } from '../hr/teams.service';
+import type { AssignmentDto, CreateBranchDto, CreateStaffDto, RoleAccessQueryDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
+import type { BranchResponse, ResetStaffPasswordResponse, RoleAccessResponse, StaffPhotoResponse, StaffResponse } from './org.response';
 import { lockRbac, RBAC_TRANSACTION_TIMEOUT_MS } from './rbac-lock';
 import { grantRefusal, isOwner, kioskRefusal, manageRefusal, type RequestedAssignment } from './staff-rules';
 
@@ -30,6 +32,20 @@ const ASSIGNMENT_RESPONSE_SELECT = {
   customRole: { select: { name: true } },
 } as const;
 
+// HR-STAFF-02: the team memberships and HR profile shown with each staff member. Reads only; the HR tables are
+// written by the HR services.
+const TEAM_MEMBERSHIP_SELECT = { isLead: true, team: { select: { id: true, name: true, branchId: true } } } as const;
+const EMPLOYEE_SUMMARY_SELECT = {
+  id: true,
+  employeeNo: true,
+  employmentPeriods: {
+    where: { endsOn: null },
+    orderBy: { startsOn: 'desc' as const },
+    take: 1,
+    select: { placements: { where: { isPrimary: true, endsOn: null }, orderBy: { startsOn: 'desc' as const }, take: 1, select: { title: true } } },
+  },
+} as const;
+
 const STAFF_SELECT = {
   id: true,
   fullName: true,
@@ -37,11 +53,47 @@ const STAFF_SELECT = {
   email: true,
   status: true,
   lastLoginAt: true,
+  createdAt: true,
+  gender: true,
+  staffClassifications: true,
+  defaultHomePage: true,
+  staffPhoto: { select: { userId: true } },
+  employeeProfile: { select: EMPLOYEE_SUMMARY_SELECT },
+  staffTeamMemberships: { where: { team: { archivedAt: null } }, select: TEAM_MEMBERSHIP_SELECT },
   staffAssignments: { select: ASSIGNMENT_RESPONSE_SELECT },
 } as const;
 
-type StaffProfileData = { fullName?: string; phone?: string; email?: string | null };
+type StaffProfileData = {
+  fullName?: string;
+  phone?: string;
+  email?: string | null;
+  gender?: Gender | null;
+  staffClassifications?: StaffClassification[];
+  defaultHomePage?: string | null;
+};
 type StaffProfileRecord = Prisma.UserGetPayload<{ select: typeof STAFF_SELECT }>;
+
+function toStaffResponse(row: StaffProfileRecord): StaffResponse {
+  const placementTitle = row.employeeProfile?.employmentPeriods[0]?.placements[0]?.title ?? null;
+  return {
+    id: row.id,
+    fullName: row.fullName,
+    phone: row.phone,
+    email: row.email,
+    status: row.status,
+    lastLoginAt: row.lastLoginAt,
+    staffAssignments: row.staffAssignments,
+    createdAt: row.createdAt,
+    gender: row.gender,
+    classifications: row.staffClassifications,
+    defaultHomePage: row.defaultHomePage,
+    hasPhoto: row.staffPhoto !== null,
+    teams: row.staffTeamMemberships.map((m) => ({ id: m.team.id, name: m.team.name, branchId: m.team.branchId, isLead: m.isLead })),
+    employee: row.employeeProfile ? { id: row.employeeProfile.id, employeeNo: row.employeeProfile.employeeNo, title: placementTitle } : null,
+  };
+}
+
+const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 @Injectable()
 export class OrgService {
@@ -50,6 +102,8 @@ export class OrgService {
     private readonly audit: AuditService,
     private readonly tokens: TokensService,
     private readonly outbox: OutboxService,
+    private readonly employees: EmployeesService,
+    private readonly teams: StaffTeamsService,
   ) {}
 
   // ---------- Branches ----------
@@ -116,20 +170,88 @@ export class OrgService {
       if (!current.permissions.has('staff.read')) throw new ForbiddenException();
       const scoped = narrowScopeToPermissions(current, ['staff.read']);
       const assignmentScope = scoped.branchScope.kind === 'all' ? {} : { branchId: { in: scoped.branchScope.branchIds } };
-      return tx.user.findMany({
+      const rows = await tx.user.findMany({
         where: { staffAssignments: { some: assignmentScope } },
         select: {
-          id: true,
-          fullName: true,
-          phone: true,
-          email: true,
-          status: true,
-          lastLoginAt: true,
+          ...STAFF_SELECT,
+          staffTeamMemberships: { where: { team: { archivedAt: null, ...assignmentScope } }, select: TEAM_MEMBERSHIP_SELECT },
           staffAssignments: { where: assignmentScope, select: ASSIGNMENT_RESPONSE_SELECT },
         },
         orderBy: { createdAt: 'asc' },
       });
+      return rows.map(toStaffResponse);
     });
+  }
+
+  // HR-STAFF-02: the access a role would give in a branch, for the add-staff screen's preview and its list of home
+  // pages. The same rules as giving the role: a non-owner asks only about a branch where they can add staff.
+  async roleAccess(actor: StaffContext, query: RoleAccessQueryDto): Promise<RoleAccessResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const current = await loadStaffContext(tx, actor.userId);
+      const branchId = query.branchId ?? null;
+      if (!isOwner(current) && (!branchId || !hasPermission(current, 'staff.create', branchId) || !hasPermission(current, 'staff.manage', branchId))) {
+        throw new ForbiddenException('branch is outside your scope');
+      }
+      const customRoleId = query.customRoleId ?? null;
+      if (customRoleId !== null) {
+        const custom = await tx.customRole.findFirst({ where: { id: customRoleId, deletedAt: null }, select: { baseRole: true } });
+        if (!custom) throw new NotFoundException('Custom role not found');
+        if (custom.baseRole !== query.role) throw new BadRequestException('role must be the custom role\'s base role');
+      }
+      const assignment = { role: query.role, branchId: query.role === 'OWNER' && customRoleId === null ? null : branchId, customRoleId };
+      const settings = await settingsFor(tx, [assignment]);
+      const permissions = resolveStaffContext('requested', [assignment], { settings }).permissions;
+      return { permissions: [...permissions].sort() };
+    });
+  }
+
+  // HR-STAFF-02: the staff member's photo, for anyone who can see them in the staff list.
+  async getPhoto(actor: StaffContext, userId: string): Promise<StaffPhotoResponse> {
+    const assignmentScope = actor.branchScope.kind === 'all' ? {} : { branchId: { in: actor.branchScope.branchIds } };
+    const visible = await this.prisma.user.findFirst({ where: { id: userId, staffAssignments: { some: assignmentScope } }, select: { id: true } });
+    if (!visible) throw new NotFoundException();
+    const photo = await this.prisma.staffPhoto.findUnique({ where: { userId } });
+    if (!photo) throw new NotFoundException('The staff member has no photo');
+    return { image: photo.image, updatedAt: photo.updatedAt.toISOString() };
+  }
+
+  async setPhoto(actor: StaffContext, userId: string, image: string): Promise<StaffPhotoResponse> {
+    return this.withRbacLock(async (tx) => {
+      const { target } = await this.loadManageable(tx, actor, userId, 'staff.update');
+      return this.savePhoto(tx, actor.userId, target.id, auditBranchId(target.staffAssignments), image);
+    });
+  }
+
+  async setOwnPhoto(actor: StaffContext, image: string): Promise<StaffPhotoResponse> {
+    return this.withRbacLock(async (tx) => {
+      const current = await loadStaffContext(tx, actor.userId);
+      if (!current.permissions.has('staff.self.update')) throw new ForbiddenException('Changing your own photo needs staff.self.update');
+      const self = await tx.user.findUnique({ where: { id: actor.userId }, select: { staffAssignments: { select: { branchId: true } } } });
+      if (!self || self.staffAssignments.length === 0) throw new NotFoundException();
+      return this.savePhoto(tx, actor.userId, actor.userId, auditBranchId(self.staffAssignments), image);
+    });
+  }
+
+  async removePhoto(actor: StaffContext, userId: string): Promise<{ removed: boolean }> {
+    return this.withRbacLock(async (tx) => {
+      const { target } = await this.loadManageable(tx, actor, userId, 'staff.update');
+      const removed = await tx.staffPhoto.deleteMany({ where: { userId } });
+      if (removed.count > 0) {
+        await this.audit.record({ action: 'STAFF_PHOTO_REMOVED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments) }, tx);
+      }
+      return { removed: removed.count > 0 };
+    });
+  }
+
+  private async savePhoto(tx: Prisma.TransactionClient, actorId: string, userId: string, branchId: string | null, image: string): Promise<StaffPhotoResponse> {
+    const saved = await tx.staffPhoto.upsert({
+      where: { userId },
+      create: { userId, image, updatedById: actorId },
+      update: { image, updatedById: actorId },
+    });
+    // The audit row says the photo changed; the picture itself is not copied there.
+    await this.audit.record({ action: 'STAFF_PHOTO_UPDATED', entity: 'user', entityId: userId, branchId }, tx);
+    return { image: saved.image, updatedAt: saved.updatedAt.toISOString() };
   }
 
   async createStaff(actor: StaffContext, dto: CreateStaffDto): Promise<StaffResponse> {
@@ -145,17 +267,50 @@ export class OrgService {
           throw new ForbiddenException('branch is outside your scope');
         }
         const assignments = await this.checkGrantable(tx, current, dto.assignments);
+        const classifications = [...new Set(dto.classifications ?? [])];
+        // HR-STAFF-02: the HR switch on the add-staff screen. Checked before anything is written.
+        let employeeBranchId: string | null = null;
+        if (dto.employee) {
+          if (assignments.some((a) => a.role === 'KIOSK')) throw new BadRequestException('A kiosk account cannot be added to HR');
+          employeeBranchId = dto.employee.branchId ?? assignments.find((a) => a.branchId !== null)?.branchId ?? null;
+          if (!employeeBranchId) throw new BadRequestException('Choose the employee\'s main branch');
+          const branchOfAccount = employeeBranchId;
+          if (!assignments.some((a) => a.branchId === null || a.branchId === branchOfAccount)) {
+            throw new BadRequestException('The main branch must be one of the account\'s branches');
+          }
+          if (!hasPermission(current, 'hr.employee.manage', branchOfAccount)) {
+            throw new ForbiddenException('Adding the employee to HR needs the permission to manage employee profiles in that branch');
+          }
+        }
         const user = await tx.user.create({
-          data: { fullName: dto.fullName, phone, email, passwordHash, mustChangePassword: true, staffAssignments: { create: assignments } },
-          select: STAFF_SELECT,
+          data: {
+            fullName: dto.fullName, phone, email, passwordHash, mustChangePassword: true,
+            gender: dto.gender ?? null,
+            staffClassifications: classifications,
+            defaultHomePage: dto.defaultHomePage ?? null,
+            staffAssignments: { create: assignments },
+            ...(dto.photo ? { staffPhoto: { create: { image: dto.photo, updatedById: actor.userId } } } : {}),
+          },
+          select: { id: true },
         });
-        await this.audit.record({ action: 'STAFF_CREATED', entity: 'user', entityId: user.id, branchId: auditBranchId(assignments), data: { assignments } }, tx);
+        if (dto.employee && employeeBranchId) {
+          await this.employees.createForNewStaffInTransaction(tx, {
+            fullName: dto.fullName, userId: user.id, branchId: employeeBranchId, title: dto.employee.title, startsOn: dto.employee.startsOn,
+          });
+        }
+        if (dto.teamId) {
+          await this.teams.addMemberInTransaction(tx, current, { teamId: dto.teamId, userId: user.id, isLead: classifications.includes('TEAM_LEAD') });
+        }
+        await this.audit.record({
+          action: 'STAFF_CREATED', entity: 'user', entityId: user.id, branchId: auditBranchId(assignments),
+          data: { assignments, classifications, withPhoto: Boolean(dto.photo), withEmployeeProfile: Boolean(dto.employee), teamId: dto.teamId ?? null },
+        }, tx);
         await this.outbox.append(tx, {
           eventType: 'identity.staff.created', aggregateType: 'user', aggregateId: user.id,
           branchId: auditBranchId(assignments),
           payload: { userId: user.id, assignments, branchIds: [...new Set(assignments.map((a) => a.branchId).filter((id): id is string => id !== null))] },
         });
-        return user;
+        return toStaffResponse(await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: STAFF_SELECT }));
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
@@ -200,7 +355,7 @@ export class OrgService {
           removedAssignments: beforeAssignments.filter((a) => !afterKeys.has(key(a))),
         },
       });
-      return updated;
+      return toStaffResponse(updated);
     });
   }
 
@@ -263,6 +418,9 @@ export class OrgService {
 
   // Identity is derived only from the authenticated staff context, never from a path/body user id.
   async updateOwnStaffProfile(actor: StaffContext, dto: UpdateStaffDto): Promise<StaffResponse> {
+    // HR-STAFF-02: classifications decide which lists a person appears in (the trainer picker, team leads), so only
+    // someone who manages the account changes them.
+    if (dto.classifications !== undefined) throw new ForbiddenException('Your own classifications are changed by whoever manages your account');
     const data = this.staffProfileData(dto);
     try {
       return await this.withRbacLock(async (tx) => {
@@ -291,13 +449,20 @@ export class OrgService {
       data.phone = phone;
     }
     if (dto.email !== undefined) data.email = dto.email === null ? null : dto.email.toLowerCase();
+    if (dto.gender !== undefined) data.gender = dto.gender;
+    if (dto.classifications !== undefined) data.staffClassifications = [...new Set(dto.classifications)];
+    if (dto.defaultHomePage !== undefined) data.defaultHomePage = dto.defaultHomePage;
     return data;
   }
 
   private async persistStaffProfile(tx: Prisma.TransactionClient, target: StaffProfileRecord, data: StaffProfileData): Promise<StaffResponse> {
-    const changed = Object.keys(data).filter((key) => data[key as keyof StaffProfileData] !== target[key as keyof StaffProfileRecord]);
-    if (changed.length === 0) return target;
+    const changed = Object.keys(data).filter((key) => !sameValue(data[key as keyof StaffProfileData], target[key as keyof StaffProfileRecord]));
+    if (changed.length === 0) return toStaffResponse(target);
     const updated = await tx.user.update({ where: { id: target.id }, data, select: STAFF_SELECT });
+    // A staff member who is no longer classified as team lead stops leading their teams.
+    if (data.staffClassifications && target.staffClassifications.includes('TEAM_LEAD') && !data.staffClassifications.includes('TEAM_LEAD')) {
+      await this.teams.clearLeadInTransaction(tx, target.id);
+    }
     const pick = (user: StaffProfileRecord) => Object.fromEntries(changed.map((key) => [key, user[key as keyof StaffProfileRecord]]));
     const branchId = auditBranchId(target.staffAssignments);
     await this.audit.record({ action: 'STAFF_UPDATED', entity: 'user', entityId: target.id, branchId, data: { before: pick(target), after: pick(updated) } }, tx);
@@ -305,7 +470,7 @@ export class OrgService {
       eventType: 'identity.staff.profile_updated', aggregateType: 'user', aggregateId: target.id,
       branchId, payload: { userId: target.id, changedFieldNames: changed },
     });
-    return updated;
+    return toStaffResponse(updated);
   }
 
   // Sets a temporary password for another staff member and ends all their sessions.
@@ -330,7 +495,7 @@ export class OrgService {
       const updated = await tx.user.update({ where: { id: userId }, data: { status, sessionVersion: { increment: 1 } }, select: STAFF_SELECT });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
       await this.audit.record({ action: status === 'DISABLED' ? 'STAFF_DISABLED' : 'STAFF_ENABLED', entity: 'user', entityId: userId, branchId: auditBranchId(target.staffAssignments), data: { before: target.status, after: updated.status } }, tx);
-      return updated;
+      return toStaffResponse(updated);
     });
   }
 

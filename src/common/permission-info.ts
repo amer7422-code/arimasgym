@@ -94,6 +94,8 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'hr.employee.read': { group: 'HR', label: 'عرض ملفات الموظفين', description: 'عرض ملفات الموظفين وسجلهم الوظيفي داخل الفروع المسموح بها فقط.' },
   'hr.employee.manage': { group: 'HR', label: 'إدارة ملفات الموظفين', description: 'إنشاء ملفات الموظفين وتعديل بياناتها الأساسية وربطها بحساب دخول موظف ضمن نطاق الفرع.' },
   'hr.employment.manage': { group: 'HR', label: 'إدارة فترات العمل والتكليفات', description: 'إنشاء فترات العمل والتكليفات الفرعية وإغلاقها مع حفظ التاريخ ومنع تجاوز نطاق الفروع.' },
+  'hr.teams.read': { group: 'HR', label: 'عرض فرق الموظفين', description: 'رؤية فرق الموظفين في الفرع وأعضائها وقادتها، والتصفية حسب الفريق في قائمة الموظفين.' },
+  'hr.teams.manage': { group: 'HR', label: 'إدارة فرق الموظفين', description: 'إنشاء فرق الموظفين في الفرع وتسميتها وأرشفتها، وتحديد أعضائها وقادتها من المصنّفين قادة فرق.' },
   'hr.contracts.read': { group: 'HR', label: 'عرض عقود الموظفين', description: 'عرض بيانات العقود وإصداراتها وسجلها التاريخي دون بيانات التعويضات إلا بصلاحية منفصلة.' },
   'hr.contracts.create': { group: 'HR', label: 'إنشاء عقود الموظفين', description: 'إنشاء عقد موظف ومسودته التعاقدية الأولى.' },
   'hr.contracts.update': { group: 'HR', label: 'تعديل مسودات العقود', description: 'إنشاء إصدار تعاقدي جديد وتعديل المسودات غير المعتمدة فقط.' },

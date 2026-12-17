@@ -13,6 +13,8 @@ type RegistrationRules = {
   requireBirthDate: boolean;
   requireEmergencyContact: boolean;
   requireGuardianForMinors: boolean;
+  // MEM-APP-PHOTO: members may change their own photo from the member app.
+  memberPhotoSelfService: boolean;
 };
 
 const FIELDS: (keyof RegistrationRules)[] = ['requirePhoto', 'requireIdentity', 'requireGender', 'requireBirthDate', 'requireEmergencyContact'];
@@ -92,6 +94,14 @@ export default function RegistrationSettingsPanel({ isArabic }: { isArabic: bool
             <input checked={rules.requireGuardianForMinors} className="mt-1 h-5 w-5" onChange={(e) => change('requireGuardianForMinors', e.target.checked)} type="checkbox" />
           </label>
 
+          <label className="flex items-start justify-between gap-4 rounded-2xl border border-slate-200 px-4 py-3">
+            <span>
+              <span className="block text-sm font-bold text-slate-800">{t.labels.memberPhotoSelfService}</span>
+              <span className="block text-xs text-slate-500">{t.photoSelfServiceHint}</span>
+            </span>
+            <input checked={rules.memberPhotoSelfService} className="mt-1 h-5 w-5" name="memberPhotoSelfService" onChange={(e) => change('memberPhotoSelfService', e.target.checked)} type="checkbox" />
+          </label>
+
           {error && <p className="flex items-center gap-2 text-sm text-rose-700" role="alert"><AlertCircle className="h-4 w-4" aria-hidden="true" />{error}</p>}
           {saved && <p className="flex items-center gap-2 text-sm text-emerald-700" role="status"><CheckCircle2 className="h-4 w-4" aria-hidden="true" />{t.saved}</p>}
           <button className="primary-button" disabled={saving} onClick={() => void save()} type="button">
@@ -107,6 +117,7 @@ function pick(s: RegistrationRules): RegistrationRules {
   return {
     requirePhoto: s.requirePhoto, requireIdentity: s.requireIdentity, requireGender: s.requireGender,
     requireBirthDate: s.requireBirthDate, requireEmergencyContact: s.requireEmergencyContact, requireGuardianForMinors: s.requireGuardianForMinors,
+    memberPhotoSelfService: s.memberPhotoSelfService ?? false,
   };
 }
 
@@ -126,7 +137,9 @@ function text(ar: boolean) {
       requireBirthDate: p('تاريخ الميلاد', 'Birth date'),
       requireEmergencyContact: p('جهة اتصال الطوارئ (الاسم والهاتف)', 'Emergency contact (name and phone)'),
       requireGuardianForMinors: p('ولي الأمر إلزامي لمن هم دون 18 سنة', 'A guardian is required under 18'),
+      memberPhotoSelfService: p('السماح للعضو بتغيير صورته من تطبيق العملاء', 'Members may change their photo in the member app'),
     } as Record<keyof RegistrationRules, string>,
+    photoSelfServiceHint: p('الصورة الجديدة تظهر للموظفين في ملف العضو وعند الدخول، وكل تغيير يُسجَّل.', 'The new photo shows to staff on the member profile and at the door, and every change is recorded.'),
     guardianHint: p('لا يمكن تجاوزه. الباقات التي تتطلب ولي أمر تُحدَّد من نموذج الباقة.', 'Cannot be overridden. Packages that need a guardian are set on the package form.'),
     save: p('حفظ', 'Save'),
     saved: p('تم الحفظ.', 'Saved.'),

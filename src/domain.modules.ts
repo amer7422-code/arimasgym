@@ -2,6 +2,8 @@ import { Module } from '@nestjs/common';
 import { AttendanceController } from './attendance/attendance.controller';
 import { AttendanceService } from './attendance/attendance.service';
 import { AuthModule } from './auth/auth.module';
+import { EmployeesModule } from './hr/employees.module';
+import { StaffTeamsModule } from './hr/teams.module';
 import { APP_ENV } from './config/env.module';
 import type { AppEnv } from './config/env';
 import { CashSessionsController, PaymentsController } from './finance/finance.controller';
@@ -43,8 +45,10 @@ import { MembershipPolicyCapabilitiesService } from './membership-policies/membe
 })
 export class FinanceModule {}
 
+// HR-STAFF-02: the add-staff screen saves the account, its HR profile and its team in one transaction. The HR
+// tables are still written only by the HR services, which OrgService calls with its transaction.
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, EmployeesModule, StaffTeamsModule],
   controllers: [BranchesController, StaffController],
   providers: [OrgService, BranchScheduleService],
   exports: [BranchScheduleService],

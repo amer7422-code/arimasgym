@@ -3502,13 +3502,13 @@ test('users sidebar menu separates the user list from creating a new user', asyn
   await expect(navigation.getByRole('button', { name: 'مستخدم جديد' })).toBeVisible();
 
   await navigation.getByRole('button', { name: 'قائمة المستخدمين' }).click();
-  await expect(page.getByRole('heading', { name: 'قائمة المستخدمين', level: 1 })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'إضافة مستخدم' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'الموظفون', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'إضافة موظف', level: 1 })).toHaveCount(0);
 
   await navigation.getByRole('button', { name: 'مستخدم جديد' }).click();
-  await expect(page.getByRole('heading', { name: 'مستخدم جديد', level: 1 })).toBeVisible();
-  await expect(page.getByLabel('الاسم')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'إنشاء حساب المستخدم' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'إضافة موظف', level: 1 })).toBeVisible();
+  await expect(page.getByLabel('الاسم *', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'حفظ الموظف' })).toBeVisible();
 });
 
 test('the notification centre lists alert cards by category, opens their screens and marks them read', async ({ page }) => {

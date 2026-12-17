@@ -10,7 +10,7 @@ import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
-import { discountFloor, fmtPercent, staffAtBranch } from './sale-rules';
+import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sale-rules';
 import { checkEligibility, enforceEligibility, loadRuleSettings } from '../enrollment/eligibility';
 import { grantReferralReward } from '../members/referrals';
 import type { ExpiringSubscriptionsResponse, PlanResponse, SubscriptionCancelResponse, SubscriptionRegisterResponse, SubscriptionResponse, SubscriptionSaleResponse } from './subscriptions.response';
@@ -494,7 +494,7 @@ export class SubscriptionsService {
       }
       const sellerId = dto.sellerId ?? staff.userId;
       if (dto.sellerId && !(await staffAtBranch(tx, dto.sellerId, branch.id))) throw new BadRequestException('The seller is not active staff at this branch');
-      if (dto.trainerId && !(await staffAtBranch(tx, dto.trainerId, branch.id, 'TRAINER'))) throw new BadRequestException('The trainer is not an active trainer at this branch');
+      if (dto.trainerId && !(await trainerAtBranch(tx, dto.trainerId, branch.id))) throw new BadRequestException('The trainer is not an active trainer at this branch');
 
       const today = todayIn(branch.timezone);
       let startDate = dto.startDate ?? today;
@@ -964,7 +964,7 @@ export class SubscriptionsService {
       const changes: Record<string, string | null> = {};
 
       if (dto.trainerId !== undefined) {
-        if (dto.trainerId !== null && !(await staffAtBranch(tx, dto.trainerId, current.soldAtBranchId, 'TRAINER'))) {
+        if (dto.trainerId !== null && !(await trainerAtBranch(tx, dto.trainerId, current.soldAtBranchId))) {
           throw new BadRequestException('The trainer is not an active trainer at this branch');
         }
         data.trainerId = dto.trainerId;

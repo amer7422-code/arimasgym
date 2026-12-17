@@ -88,6 +88,9 @@ export const PERMISSIONS = [
   'hr.employee.read',
   'hr.employee.manage',
   'hr.employment.manage',
+  // HR-STAFF-02. Teams inside one branch; defaults follow staff.manage (OWNER, BRANCH_MANAGER).
+  'hr.teams.read',
+  'hr.teams.manage',
   // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
   'hr.contracts.read',
   'hr.contracts.create',
@@ -182,6 +185,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.employee.read': 'BRANCH',
   'hr.employee.manage': 'BRANCH',
   'hr.employment.manage': 'BRANCH',
+  'hr.teams.read': 'BRANCH',
+  'hr.teams.manage': 'BRANCH',
   'hr.contracts.read': 'ORG',
   'hr.contracts.create': 'ORG',
   'hr.contracts.update': 'ORG',
@@ -216,6 +221,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'staff.update',
     'staff.password.reset',
     'staff.status',
+    'hr.teams.read',
+    'hr.teams.manage',
     'member.read',
     'member.contact.read',
     'member.finance.read',

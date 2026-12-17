@@ -30,6 +30,8 @@ export interface SubscriptionSettingsResponse {
   inviteFriendEnabled: boolean;
   inviteValidDays: number;
   referralRewardDays: number;
+  // MEM-APP-PHOTO.
+  memberPhotoSelfService: boolean;
   updatedAt: string;
 }
 
@@ -67,7 +69,8 @@ export interface EnrollmentOptionsResponse {
     maxAge: number | null;
     guardianRequired: boolean;
   }[];
-  sellers: { id: string; name: string }[];
+  // HR-STAFF-02: sales is true for staff classified as sales; they come first.
+  sellers: { id: string; name: string; sales: boolean }[];
   // Trainers at the branch, fewest active members first. The suggestion is the first one below capacity.
   trainers: { id: string; name: string; activeMembers: number; capacity: number }[];
   suggestedTrainerId: string | null;

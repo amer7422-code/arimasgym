@@ -16,6 +16,8 @@
 | `staff.update` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
 | `staff.password.reset` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
 | `staff.status` (disable/enable, with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
+| `hr.teams.read` (staff teams of a branch; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
+| `hr.teams.manage` (create, rename, archive teams, set members and leads; HR-STAFF-02) | ✓ | ✓ | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -102,7 +104,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /staff/:userId/disable`, `enable` | `staff.status` + `staff.manage`, both held in every branch of the target |
 | `GET`, `PUT /staff/:userId/notification-preferences` (another account only) | `staff.update` + `staff.manage`, both held in every branch of the target |
 | `PUT /staff/:userId/assignments` | `staff.manage` |
-| `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone and email only |
+| `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone, email, gender and home page only (classifications are refused) |
+| `GET /staff/role-access` (HR-STAFF-02) | `staff.create` + `staff.manage`; a non-owner asks only about a branch where they hold both |
+| `GET /staff/:userId/photo` (HR-STAFF-02) | `staff.read`, target visible in the caller's staff list |
+| `PUT`, `DELETE /staff/:userId/photo` (HR-STAFF-02) | `staff.update` + `staff.manage`, both held in every branch of the target |
+| `PUT /staff/me/photo` (HR-STAFF-02) | `staff.self.update` |
+| `GET /hr/teams` (HR-STAFF-02) | `hr.teams.read`, teams in the caller's branch scope |
+| `POST /hr/teams`, `PATCH /hr/teams/:id`, `PUT /hr/teams/:id/members` (HR-STAFF-02) | `hr.teams.manage`, team branch in scope |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
@@ -203,10 +211,15 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - The service checks the action permission in every branch of the target account (refused as 404, like other staff refusals); owner protection, the all-branch rule and the subset rule are unchanged.
 - HR contracts: nobody approves a contract version of their own employee profile, the owner included (in addition to the existing submitter rule).
 
+## HR-STAFF-02 — Add-staff screen and teams (owner approval 2026-12-17)
+
+- `POST /staff` can also save gender, classifications, the default home page, a photo, the HR profile (title, start date) and a team, in one transaction. The HR part needs `hr.employee.manage` in the employee's main branch, and the team part needs `hr.teams.manage` in the team's branch; if either is refused, nothing is saved. A kiosk account cannot be added to HR.
+- Classifications (trainer, sales, admin, team lead, other) grant no permission. They decide the lists a person appears in: a trainer classification makes the person a trainer at their branches (enrollment trainer list and the subscription trainer check), sales staff come first in the seller list, and only staff classified as team lead can lead a team. Removing the team-lead classification removes the lead from their teams. Only whoever manages the account changes classifications.
+- `hr.teams.read` and `hr.teams.manage` are BRANCH level, never the kiosk, and default to OWNER and BRANCH_MANAGER. Members of a team must work at the team's branch.
+
 ## NOTIF-RBAC-01 — Alert receive permissions (owner request 2026-12-17)
 
 - New Roles group "الإشعارات والتنبيهات" with `notify.subscriptions`, `notify.leads`, `notify.cash` (BRANCH) and `notify.whatsapp` (ORG). They only decide which alerts reach the bell; none grants using a feature or approving a request.
 - An alert shows in a branch only when the reader holds both its receive permission and the permission of the screen it opens there. The WhatsApp alert needs both at organization level.
 - Code defaults follow the screen permission, and migration `20261217180000_notif_rbac_01_receive_permissions` copies every existing setting row of each screen permission to its receive code, so nobody's bell changes on release.
 - Per-employee exceptions (`staff_notification_preferences`), set from the staff edit page, replace the receive permission for that employee in every branch (ON or OFF). An exception never replaces the screen permission. Changing one needs `staff.update` + `staff.manage` in every branch of the employee, is refused for one's own account, and is written to the audit log.
-

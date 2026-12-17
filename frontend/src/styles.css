@@ -621,3 +621,112 @@ select:focus-visible {
 @media (min-width: 1024px) {
   .icon-button.phone-only { display: none; }
 }
+
+/* Settings (SettingsPage.tsx, BrandIdentityPanel.tsx): soft icon tiles for groups, items and cards. */
+.settings-card-icon { background: #eef2ff; color: #4f46e5; }
+.settings-nav-item-active .settings-card-icon { background: #4f46e5; color: #ffffff; }
+
+/* Club identity, the fourth colour style. App.tsx sets the --club-* colours on the root element from
+   the club's two colours (clubIdentity.ts); these rules carry them across the whole interface. */
+[data-accent-mode="club"] { background-color: var(--club-bg); }
+[data-accent-mode="club"] .club-brand-mark { background: linear-gradient(155deg, var(--club-primary), var(--club-secondary)); }
+
+/* Main buttons: the club colour with a slightly deeper base, text kept readable. */
+[data-accent-mode="club"] :is(.primary-button, :is(main, header) :is(button, a).bg-slate-900) {
+  border-color: var(--club-primary-deep);
+  background: linear-gradient(180deg, var(--club-primary) 0%, var(--club-primary-deep) 100%);
+  color: var(--club-on-primary);
+}
+[data-accent-mode="club"] .primary-button:hover:not(:disabled) { border-color: var(--club-primary-deep); background: var(--club-primary-deep); }
+
+/* Sidebar: the current page in the club colour on every sidebar colour; icons in the club colour. */
+[data-accent-mode="club"] .app-sidebar { --sb-active-bg: var(--club-primary); --sb-active-text: var(--club-on-primary); --sb-active-tile: rgba(255, 255, 255, 0.18); }
+[data-accent-mode="club"] .app-sidebar .nav-item .nav-section-icon { color: var(--club-primary); }
+[data-accent-mode="club"] .app-sidebar .nav-item .nav-icon-tile { background: color-mix(in srgb, var(--club-primary) 14%, var(--sb-tile, #f1f5f9)); }
+[data-accent-mode="club"] .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item .nav-section-icon { color: color-mix(in srgb, var(--club-primary) 55%, #fff); }
+[data-accent-mode="club"] .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item .nav-icon-tile { background: color-mix(in srgb, var(--club-primary) 28%, transparent); }
+[data-accent-mode="club"] .app-sidebar .nav-item-active .nav-section-icon,
+[data-accent-mode="club"] .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item-active .nav-section-icon { color: var(--sb-active-text); }
+[data-accent-mode="club"] .app-sidebar .nav-item-active .nav-icon-tile,
+[data-accent-mode="club"] .app-sidebar:is([data-sidebar-theme="dark"], [data-sidebar-theme="navy"]) .nav-item-active .nav-icon-tile { background: var(--sb-active-tile); }
+
+/* Dashboard shortcuts and small icon tiles on pages: a gradient of the two club colours, white glyph. */
+[data-accent-mode="club"] button[data-section] .dashboard-action-icon,
+[data-accent-mode="club"] main .grid.place-items-center:is(.rounded-xl, .rounded-2xl):has(> svg:only-child) {
+  background: linear-gradient(155deg, var(--club-primary) 0%, var(--club-secondary) 100%);
+  color: #fff;
+}
+
+/* Settings, staff menu and welcome hero follow the club colours too. */
+[data-accent-mode="club"] .settings-card-icon { background: var(--club-primary-soft); color: var(--club-primary); }
+[data-accent-mode="club"] .settings-nav-item-active .settings-card-icon { background: var(--club-primary); color: var(--club-on-primary); }
+[data-accent-mode="club"] .staff-avatar { background: linear-gradient(155deg, var(--club-primary), var(--club-secondary)); }
+[data-accent-mode="club"] .staff-menu-head { background: linear-gradient(155deg, var(--club-primary), var(--club-primary-deep)); }
+[data-accent-mode="club"] .welcome-hero-accent { color: var(--club-secondary); }
+[data-accent-mode="club"] .welcome-hero-progress { fill: var(--club-secondary); }
+
+/* One permission note for the whole system: a small card near the bottom, and the same look inside a page. */
+.permission-notice-layer {
+  position: fixed;
+  inset-inline: 0;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  z-index: 80;
+  display: flex;
+  justify-content: center;
+  padding-inline: 1rem;
+  pointer-events: none;
+}
+.permission-notice {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  max-width: 26rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgb(226 232 240 / 0.9);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 12px 32px -12px rgb(15 23 42 / 0.35);
+  backdrop-filter: blur(14px) saturate(160%);
+  -webkit-backdrop-filter: blur(14px) saturate(160%);
+  color: #0f172a;
+}
+.permission-notice-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.75rem;
+  background: #fff7ed;
+  color: #c2410c;
+}
+.permission-notice-text { margin: 0; font-size: 0.875rem; font-weight: 600; line-height: 1.4; }
+.permission-notice-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 0.5rem;
+  color: #64748b;
+}
+.permission-notice-close:hover { background: #f1f5f9; color: #0f172a; }
+.permission-notice-close:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
+.permission-inline {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 1rem;
+  background: #fff;
+  color: #334155;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.permission-inline p { margin: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .permission-notice { animation: permission-notice-in 180ms ease-out; }
+}
+@keyframes permission-notice-in { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }

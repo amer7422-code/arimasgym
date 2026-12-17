@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { BrandingController } from '../branding/branding.controller';
 import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
@@ -37,7 +38,7 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController, BrandingController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
@@ -168,6 +169,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'OutboxDeadLettersController.replay': { kind: 'permission', permissions: ['branch.manage'] },
   'OutboxWorkersController.list': { kind: 'permission', permissions: ['branch.manage'] },
   'DashboardCustomizationController.getAccess': { kind: 'staff' },
+  'BrandingController.get': { kind: 'staff' },
+  'BrandingController.update': { kind: 'permission', permissions: ['branding.manage'] },
   'DashboardCustomizationController.getSettings': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.setSetting': { kind: 'permission', permissions: ['staff.manage'] },
   'DashboardCustomizationController.deleteSetting': { kind: 'permission', permissions: ['staff.manage'] },
@@ -246,7 +249,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
-    'pos.sell', 'pos.discount', 'pos.cancel', 'order.read',
+    'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',

@@ -168,7 +168,7 @@ test('dashboard does not request financial or operational KPIs without report.vi
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
   await expect(page.getByRole('button', { name: 'تخصيص الداشبورد' })).toHaveCount(0);
-  await expect(page.getByText('مؤشرات الأداء غير متاحة لدورك')).toBeVisible();
+  await expect(page.getByText('ليس لديك الصلاحية، راجع مدير فرعك.')).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
   await expect(page.getByRole('main').getByRole('button', { name: /التقارير والتحليلات/ })).toHaveCount(0);

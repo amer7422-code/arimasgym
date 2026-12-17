@@ -42,7 +42,7 @@ Two more fields in the subscription settings (section 1 of the settings page): `
 
 ## 5. Database
 
-Migration `20261216020000_mem_add_003_subscription_actions`: enum value `SUSPENDED` on `SubscriptionStatus`, two columns with CHECK limits on `subscription_settings`, five rows in `permission_catalog`. Rollback steps are in the migration header.
+Migration `20261217130000_mem_add_003_subscription_actions`: enum value `SUSPENDED` on `SubscriptionStatus`, two columns with CHECK limits on `subscription_settings`, five rows in `permission_catalog`. Rollback steps are in the migration header.
 
 ## 6. The specification's permission list, row by row
 

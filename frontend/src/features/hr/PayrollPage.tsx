@@ -365,7 +365,11 @@ function ExcludedRow({ isArabic, item, currency, monthStart, canSetSalary, busy,
         : await apiRequest<Saved>('/hr/contracts', {
           method: 'POST',
           body: { contractNumber: `EMP-${item.employeeNo}-${startsOn.replace(/-/g, '')}`, contractType: 'EMPLOYMENT', employeeProfileId: item.employeeProfileId, employmentPeriodId: item.employmentPeriodId, initialVersion: version },
-        }).then((c) => ({ contractId: c.id, versionId: c.versions[0].id }));
+        }).then((c) => {
+          const first = c.versions[0];
+          if (!first) throw new Error(isArabic ? 'لم يُنشأ إصدار للعقد.' : 'The contract has no version.');
+          return { contractId: c.id, versionId: first.id };
+        });
       await apiRequest(`/hr/contracts/${contract.contractId}/versions/${contract.versionId}/submit`, { method: 'POST' });
       setEditing(false); setAmount('');
     });

@@ -27,6 +27,8 @@ export interface PlanResponse {
   branchPrices: { branchId: string; price: string; currency: string }[];
   // F-53: with ?branchId, the list price a sale there uses; null when the plan cannot be sold there.
   priceAtBranch: { branchId: string; price: string; currency: string } | null;
+  // SRV-01: services the package includes for free, copied onto each subscription sold.
+  includedServices: { serviceId: string; name: string; quantity: number }[];
 }
 
 export interface SubscriptionResponse {

@@ -4,7 +4,7 @@ import type { Permission } from './permissions';
 // short label and a plain explanation in Arabic. The Record type makes a new permission without an entry
 // fail to compile, so a future function cannot be added without becoming customizable and explained.
 
-export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'NOTIFICATIONS';
+export type PermissionGroup = 'ORGANIZATION' | 'STAFF_ROLES' | 'MEMBERS' | 'SUBSCRIPTIONS' | 'FINANCE' | 'ATTENDANCE' | 'STORE' | 'MARKETING' | 'REPORTS' | 'HR' | 'SERVICES' | 'NOTIFICATIONS';
 
 export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; description: string }[] = [
   { key: 'ORGANIZATION', name: 'المؤسسة والفروع', description: 'إعدادات الفروع وما يخص المؤسسة كلها.' },
@@ -17,6 +17,7 @@ export const PERMISSION_GROUPS: readonly { key: PermissionGroup; name: string; d
   { key: 'MARKETING', name: 'التسويق وواتساب', description: 'قوالب رسائل واتساب وإعدادات الربط مع المزوّد الرسمي.' },
   { key: 'REPORTS', name: 'التقارير والسجلات', description: 'التقارير وسجل التدقيق واستيراد البيانات.' },
   { key: 'HR', name: 'الموارد البشرية', description: 'ملفات الموظفين وفترات التوظيف والعقود وبيانات التعويضات التعاقدية.' },
+  { key: 'SERVICES', name: 'الخدمات والحجوزات', description: 'خدمات النادي وفئاتها وأسعارها، والجلسات المجانية المشمولة في الباقات واستخدامها.' },
   { key: 'NOTIFICATIONS', name: 'الإشعارات والتنبيهات', description: 'صلاحيات الاستقبال تتحكم في أنواع الإشعارات في لوحة التحكم وتطبيق الموظفين ولا تمنح صلاحية استخدام الميزة أو الموافقة على الطلبات. يمكنك إدارة استثناءات كل مستخدم من صفحة تعديل حساب الموظف.' },
 ];
 
@@ -129,5 +130,10 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'notify.whatsapp': { group: 'NOTIFICATIONS', label: 'أعطال واتساب', description: 'استقبال تنبيه انقطاع رقم واتساب مربوط (لمن يملك صلاحية حسابات واتساب)، وتنبيه رسائل واتساب التي فشل إرسالها خلال آخر يوم (لمن يملك صلاحية رسائل واتساب).' },
   'notify.followups': { group: 'NOTIFICATIONS', label: 'متابعات الأعضاء', description: 'استقبال تنبيه متابعات الأعضاء المفتوحة المستحقة اليوم أو المتأخرة. يظهر فقط لمن يملك أيضا صلاحية متابعات الأعضاء في الفرع.' },
   'notify.stock': { group: 'NOTIFICATIONS', label: 'المخزون المنخفض', description: 'استقبال تنبيه المنتجات التي نفدت أو وصلت إلى حد إعادة الطلب. يظهر فقط لمن يملك أيضا صلاحية عرض المخزون في الفرع.' },
+  'service.read': { group: 'SERVICES', label: 'عرض الخدمات', description: 'رؤية خدمات الفرع وفئاتها وأسعارها، ورصيد الجلسات المجانية في ملف العضو.' },
+  'service.manage': { group: 'SERVICES', label: 'إدارة الخدمات', description: 'إنشاء خدمات الفرع وتعديلها وتعطيلها، وتحديد الجلسات المجانية في باقات الفرع. الخدمات العامة لكل الفروع وفئاتها للمالك فقط.' },
+  'service.redeem': { group: 'SERVICES', label: 'تسجيل استخدام خدمة مشمولة', description: 'خصم جلسة من رصيد الخدمات المجانية في اشتراك العضو عند استخدامها.' },
+  'service.reverse': { group: 'SERVICES', label: 'التراجع عن استخدام خدمة', description: 'إرجاع جلسة سُجلت خطأً إلى رصيد العضو، مرة واحدة ومع ذكر السبب.' },
+  'service.settings.manage': { group: 'SERVICES', label: 'إعدادات الخدمات', description: 'تشغيل الخدمات وإيقافها لكل الفروع، وتحديد حقول وأزرار شاشة الخدمة الظاهرة والإلزامية. على مستوى المؤسسة.' },
   'hr.compensation.manage': { group: 'HR', label: 'إدارة بيانات التعويضات', description: 'إضافة أو تعديل بيانات التعويضات في مسودات العقود فقط، دون احتساب الرواتب أو صرفها.' },
 };

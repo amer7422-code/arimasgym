@@ -18,6 +18,9 @@ import { StaffAttendanceController } from '../hr/staff-attendance.controller';
 import { LeaveTypesController, LeavesController } from '../hr/leaves.controller';
 import { PayrollController } from '../hr/payroll.controller';
 import { StaffScreensController } from '../hr/staff-screens.controller';
+import {
+  PlanServicesController, ServiceCategoriesController, ServiceSettingsController, ServiceUsesController, ServicesController,
+} from '../services/services.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -55,6 +58,7 @@ const CONTROLLERS = [
   MemberCareController, MemberFollowUpsController,
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
   StaffScreensController,
+  ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -305,6 +309,24 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'MemberCareController.saveHealth': { kind: 'permission', permissions: ['member.health.write'] },
   'MemberFollowUpsController.list': { kind: 'permission', permissions: ['member.followup.manage'] },
   'MemberFollowUpsController.update': { kind: 'permission', permissions: ['member.followup.manage'] },
+  // SRV-01.
+  'ServiceSettingsController.get': { kind: 'staff' },
+  'ServiceSettingsController.update': { kind: 'permission', permissions: ['service.settings.manage'] },
+  'ServiceCategoriesController.list': { kind: 'permission', permissions: ['service.read'] },
+  'ServiceCategoriesController.create': { kind: 'permission', permissions: ['service.manage'] },
+  'ServiceCategoriesController.update': { kind: 'permission', permissions: ['service.manage'] },
+  'ServicesController.list': { kind: 'permission', permissions: ['service.read'] },
+  'ServicesController.summary': { kind: 'permission', permissions: ['service.read'] },
+  'ServicesController.get': { kind: 'permission', permissions: ['service.read'] },
+  'ServicesController.create': { kind: 'permission', permissions: ['service.manage'] },
+  'ServicesController.update': { kind: 'permission', permissions: ['service.manage'] },
+  'ServicesController.setBranchPrice': { kind: 'permission', permissions: ['service.manage'] },
+  'ServicesController.removeBranchPrice': { kind: 'permission', permissions: ['service.manage'] },
+  'PlanServicesController.list': { kind: 'staff' },
+  'PlanServicesController.set': { kind: 'permission', permissions: ['plan.manage'] },
+  'ServiceUsesController.balances': { kind: 'permission', permissions: ['service.read'] },
+  'ServiceUsesController.record': { kind: 'permission', permissions: ['service.redeem'] },
+  'ServiceUsesController.reverse': { kind: 'permission', permissions: ['service.reverse'] },
 };
 
 type ControllerClass = { name: string; prototype: object };
@@ -333,11 +355,13 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
+    'service.read', 'service.manage', 'service.redeem', 'service.reverse',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'hr.attendance.scan', 'product.read', 'stock.read', 'pos.sell', 'order.read',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock',
+    'service.read', 'service.redeem',
   ],
   ACCOUNTANT: [
     'member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue',

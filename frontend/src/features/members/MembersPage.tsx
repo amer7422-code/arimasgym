@@ -9,6 +9,7 @@ import MemberActivityTimeline from './MemberActivityTimeline';
 import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
+import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 
 type MemberListItem = {
   id: string;
@@ -607,6 +608,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
                 isArabic={isArabic}
                 onChanged={() => loadMember(detail.id, true, true)}
               />
+              {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
+              {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               <PaymentsPanel
                 key={`payments-${detail.id}`}
                 memberId={detail.id}

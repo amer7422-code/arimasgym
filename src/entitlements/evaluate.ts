@@ -65,3 +65,16 @@ function enterBranch(subscriptions: SubscriptionTerms[], { today, branchId }: En
   const chosen = usable[0];
   return { granted: true, subscriptionId: chosen.id, consumesSession: chosen.remainingSessions !== null };
 }
+
+// SRV-01 (PKG-02 D8 and D13): may this subscription's included service be used here today? The subscription is
+// fixed (the balance lives on it), so this judges one subscription, in the same order as entering: valid today ->
+// not frozen -> covers the branch -> entry sessions left. Entry windows, the member's outstanding balance and branch
+// hours do not block (D13). A use never consumes an entry session.
+export function evaluateServiceUse(sub: SubscriptionTerms, { today, branchId }: EntitlementContext): { granted: true } | { granted: false; reason: EntitlementDenial } {
+  const state = subscriptionState(sub, today);
+  if (state === 'FROZEN') return { granted: false, reason: 'SUBSCRIPTION_FROZEN' };
+  if (state !== 'ACTIVE') return { granted: false, reason: 'NO_VALID_SUBSCRIPTION' };
+  if (!allowsBranch(sub, branchId)) return { granted: false, reason: 'BRANCH_NOT_ALLOWED' };
+  if (sub.remainingSessions !== null && sub.remainingSessions <= 0) return { granted: false, reason: 'NO_SESSIONS_LEFT' };
+  return { granted: true };
+}

@@ -25,6 +25,8 @@ export type Package = {
   guardianRequired?: boolean;
   // REF-001: friends a member of this package may invite during one subscription.
   guestPasses?: number;
+  // SRV-01: free services the package includes, copied into each new subscription.
+  includedServices?: { serviceId: string; name: string; quantity: number }[];
   isActive: boolean;
   branchPrices: { branchId: string; price: string; currency: string }[];
   priceAtBranch: { branchId: string; price: string; currency: string } | null;

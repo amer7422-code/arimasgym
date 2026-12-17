@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
-  ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, CreditCard, Gift, LayoutDashboard, LayoutPanelTop, MessageSquareText, Palette,
+  ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, ConciergeBell, CreditCard, Gift, LayoutDashboard, LayoutPanelTop, MessageSquareText, Palette,
   IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
@@ -10,13 +10,15 @@ import InviteFriendSettingsPanel from './InviteFriendSettingsPanel';
 import PayrollSettingsPanel from './PayrollSettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
+import ServicesSettingsPanel from './ServicesSettingsPanel';
+import type { ServiceSettings } from '../services/servicesShared';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
 // items of the chosen group. An item opens here, or, when it already has its own screen, links to it.
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens' | 'services';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -35,6 +37,8 @@ export type SettingsAccess = {
   payroll: boolean;
   // HR-SCREENS-06: which tabs, reports and the trainer workspace show (hr.screens.manage).
   staffScreens: boolean;
+  // SRV-01: the services switch and the service form layout (service.settings.manage).
+  services: boolean;
 };
 
 type Props = {
@@ -42,6 +46,7 @@ type Props = {
   access: SettingsAccess;
   onNavigate: (section: SettingsLink) => void;
   branding: Omit<ComponentProps<typeof BrandIdentityPanel>, 'isArabic'>;
+  onServicesSaved?: (settings: ServiceSettings) => void;
 };
 
 const GROUP_KEY = 'arimas.settings-group';
@@ -90,6 +95,13 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       ],
     },
     {
+      id: 'services', icon: icon(ConciergeBell),
+      ar: ['الخدمات والحجوزات', 'الخدمات والباقات المشمولة'], en: ['Services and bookings', 'Services and what packages include'],
+      items: [
+        { id: 'services', view: 'services', icon: icon(ConciergeBell), allowed: access.services, ar: ['تشغيل الخدمات وتخصيصها', 'التشغيل والحقول والأزرار والقواعد'], en: ['Services on and layout', 'On or off, fields, buttons and rules'] },
+      ],
+    },
+    {
       id: 'communications', icon: icon(MessageSquareText),
       ar: ['التواصل والإشعارات', 'واتساب والرسائل الآلية'], en: ['Messages and notices', 'WhatsApp and automatic messages'],
       items: [
@@ -121,7 +133,7 @@ function NavButton({ selected, label, hint, iconNode, onClick, external, isArabi
   );
 }
 
-export default function SettingsPage({ isArabic, access, onNavigate, branding }: Props) {
+export default function SettingsPage({ isArabic, access, onNavigate, branding, onServicesSaved }: Props) {
   const groups = settingsGroups(access);
   // The open group and item are kept for this browser tab, so a reload returns to the same place.
   const [groupId, setGroupId] = useState(() => sessionStorage.getItem(GROUP_KEY) ?? groups[0]?.id ?? 'general');
@@ -187,6 +199,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding }:
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
+          {view === 'services' && access.services && <ServicesSettingsPanel isArabic={isArabic} onSaved={onServicesSaved} />}
         </div>
       </div>
     </div>

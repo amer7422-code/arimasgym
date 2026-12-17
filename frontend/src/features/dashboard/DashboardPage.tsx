@@ -7,6 +7,7 @@ import WelcomeHero from './WelcomeHero';
 import QuickAddMenu from './QuickAddMenu';
 import InviteFriendDialog from './InviteFriendDialog';
 import { NoPermission } from '../../shared/PermissionNotice';
+import ServicesDashboardCard from '../services/ServicesDashboardCard';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -26,8 +27,8 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration';
-type QuickActionId = Exclude<Destination, 'memberCreate'>;
+type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services';
+type QuickActionId = Exclude<Destination, 'memberCreate' | 'services'>;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
 const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
@@ -346,6 +347,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
           </div> : <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{isArabic ? 'لا توجد إجراءات متاحة لحسابك.' : 'No actions are available for your account.'}</p>}
         </section>
       )}
+
+      {/* SRV-01: services card; hidden while services are off or the owner hid it in Settings. */}
+      <ServicesDashboardCard isArabic={isArabic} onOpen={() => onNavigate('services')} />
 
       <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5" style={{ order: 10 }}>
         <Activity className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />

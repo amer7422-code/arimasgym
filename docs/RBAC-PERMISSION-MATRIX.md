@@ -91,6 +91,11 @@
 | `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
 | `settings.view` (open the settings screen from the sidebar; each item inside keeps its own permission; owner decision 2026-12-16) | ✓ | ✓ | — | — | — | — |
 | `branding.manage` (change the club name, logo, colours and the colour style every staff member sees; organization-level; owner decision 2026-12-16) | ✓ | — | — | — | — | — |
+| `service.read` (services, categories, prices and a member's included-service balances; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
+| `service.manage` (a branch's own services; services for every branch and the categories are the owner's; SRV-01) | ✓ | ✓ | — | — | — | — |
+| `service.redeem` (record one use of a service included in a subscription; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
+| `service.reverse` (give a wrong use back once, with a reason; SRV-01) | ✓ | ✓ | — | — | — | — |
+| `service.settings.manage` (turn services on or off and set the service form layout; organization-level; SRV-01) | ✓ | — | — | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -157,6 +162,17 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /hr/payroll/periods/:id/slips/:slipId/pay`, `/pay-all` (HR-PAYROLL-05) | `hr.payroll.read` and `hr.payroll.disburse`, branch in scope; never one's own payslip; each payslip once |
 | `GET /hr/screen-settings` (HR-SCREENS-06) | Staff authentication (switches only) |
 | `PUT /hr/screen-settings` (HR-SCREENS-06) | `hr.screens.manage` at organization level |
+| `GET /service-settings` (SRV-01) | Any staff account |
+| `PUT /service-settings` (SRV-01) | `service.settings.manage` at organization level |
+| `GET /service-categories`, `GET /services`, `GET /services/summary`, `GET /services/:id` (SRV-01) | `service.read`, branch in scope; a branch's list holds its own services and those for every branch |
+| `POST /service-categories`, `PATCH /service-categories/:id` (SRV-01) | `service.manage` at organization level |
+| `POST /services`, `PATCH /services/:id` (SRV-01) | `service.manage`; a service for every branch needs the OWNER, a branch service needs the permission at its branch. Refused while services are off |
+| `PUT`, `DELETE /services/:id/branch-prices/:branchId` (SRV-01) | `service.manage`, OWNER only, services for every branch only |
+| `GET /plans/:id/services` (SRV-01) | Any staff account, package visible in scope |
+| `PUT /plans/:id/services` (SRV-01) | `plan.manage` with the package rules (OWNER for packages of every branch); a package for every branch includes only services for every branch |
+| `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
+| `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
+| `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |
 | `GET /hr/employees/:id/file` (HR-SCREENS-06) | `hr.employee.read` in a branch of the employee (else 404). Each tab also needs its switch on and its own permission together with `hr.employee.read` in a branch of the employee: employment (only the reader's branches), contract (`hr.contracts.read` at organization level; amounts only with `hr.compensation.read`), attendance (`hr.attendance.read`), shifts (`hr.shifts.read`), leave (`hr.leaves.read`), payslips (`hr.payroll.read`, approved months only), change log (`audit.read`; contract entries only with `hr.contracts.read`) |
 | `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
 | `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
@@ -293,4 +309,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - Every feature's alerts come from one source file under `src/notifications/sources/`, listed in `sources/index.ts`. A source names its receive kind and the screen permission of the page its cards open; an organization-wide source needs both at organization level.
 - New kinds: `notify.followups` (member follow-ups due) and `notify.stock` (low or out of stock), BRANCH level, defaults following `member.followup.manage` and `stock.read`; migration `20261217210000_notif_hub_01_feature_alerts` copies their setting rows. Failed WhatsApp messages join `notify.whatsapp` with `whatsapp.message.manage`.
 - `notification-sources.spec.ts` fails the build when a kind has no switch in the alerts group, a switch has no source, a source opens no real screen, or a system role's default switch differs from whether it can open a screen of that kind. So every future feature with alerts appears in Roles by itself.
+
+## SRV-01 — Services and services included in packages (owner approval 2026-12-17)
+
+- New Roles group "الخدمات والحجوزات". `service.read`, `service.redeem` and `service.reverse` are BRANCH level; `service.manage` is MIXED like `plan.manage`; `service.settings.manage` is ORG level.
+- Defaults (owner's "اعتمد التوصيات", PKG-02 D7 and D9): the OWNER everything; BRANCH_MANAGER reads, manages their own branch's services, records and reverses uses; RECEPTIONIST reads and records uses. No setting rows are added.
+- Services are off until the owner turns them on in Settings. While off, setting services up and recording uses are refused; reading, and reversing a wrong use, still work, and no balance is lost.
 

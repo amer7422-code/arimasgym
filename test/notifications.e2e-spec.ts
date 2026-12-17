@@ -136,7 +136,9 @@ describe('notification centre (e2e)', () => {
   });
 
   it('stops an alert once the cause is dealt with', async () => {
-    await prisma.cashSession.updateMany({ where: { branchId: ids.b as string }, data: { closedAt: new Date(), openMarker: null } });
+    // Close Beta's drawer the way the cash screen does.
+    const drawer = await prisma.cashSession.findFirstOrThrow({ where: { branchId: ids.b as string, closedAt: null } });
+    await http().post(`/cash-sessions/${drawer.id}/close`).set('Authorization', `Bearer ${tok.owner}`).send({ countedCash: '0.00' }).expect(200);
     const items = (await list(tok.owner).expect(200)).body.items as Item[];
     expect(byKind(items, 'cash.session_left_open', ids.b as string)).toBeUndefined();
   });

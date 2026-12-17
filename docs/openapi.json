@@ -25384,6 +25384,222 @@
         "x-branch-scope": "Each alert is computed for the branches where the reader holds the permission that alert needs.",
         "description": "Marks every alert the reader can see right now."
       }
+    },
+    "/member/me/photo": {
+      "get": {
+        "operationId": "get_member_me_photo",
+        "summary": "The member's own photo (404 when none is on file)",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Typed response contract: MemberAppPhotoResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAppPhotoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "put_member_me_photo",
+        "summary": "Change the member's own photo, when the club allows it in the settings (403 otherwise)",
+        "tags": [
+          "Member App"
+        ],
+        "x-auth-mode": "member",
+        "x-required-permissions": [],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Typed response contract: MemberAppPhotoResponse",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MemberAppPhotoResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or DTO validation failure",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing, invalid, expired or revoked token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found or not visible in caller scope",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "State conflict or idempotency request still in progress",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency key reused with a different request",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Unexpected server error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberAppPhotoDto"
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -29869,7 +30085,9 @@
           "homeBranch",
           "balance",
           "balanceCurrency",
-          "subscriptions"
+          "subscriptions",
+          "hasPhoto",
+          "canChangePhoto"
         ],
         "properties": {
           "memberNo": {
@@ -29897,6 +30115,13 @@
             "items": {
               "$ref": "#/components/schemas/MemberAppSubscriptionSummary"
             }
+          },
+          "hasPhoto": {
+            "type": "boolean"
+          },
+          "canChangePhoto": {
+            "type": "boolean",
+            "description": "MEM-APP-PHOTO: the club lets the member change the photo from the app."
           }
         }
       },
@@ -35841,7 +36066,8 @@
           "requireEmergencyContact",
           "inviteFriendEnabled",
           "inviteValidDays",
-          "referralRewardDays"
+          "referralRewardDays",
+          "memberPhotoSelfService"
         ],
         "properties": {
           "subscriptionOptional": {
@@ -35943,6 +36169,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 90
+          },
+          "memberPhotoSelfService": {
+            "type": "boolean",
+            "description": "MEM-APP-PHOTO: members may change their own photo from the member app."
           }
         }
       },
@@ -36069,6 +36299,10 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 90
+          },
+          "memberPhotoSelfService": {
+            "type": "boolean",
+            "description": "MEM-APP-PHOTO: members may change their own photo from the member app."
           }
         }
       },
@@ -38877,6 +39111,38 @@
           "truncated": {
             "type": "boolean",
             "description": "A list was cut at its limit."
+          }
+        }
+      },
+      "MemberAppPhotoDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "image"
+        ],
+        "properties": {
+          "image": {
+            "type": "string",
+            "maxLength": 120000,
+            "pattern": "^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$",
+            "description": "PNG, JPEG or WebP picture as a data URL (MEM-ADD-004)."
+          }
+        }
+      },
+      "MemberAppPhotoResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "image",
+          "updatedAt"
+        ],
+        "properties": {
+          "image": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
           }
         }
       }

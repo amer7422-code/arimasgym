@@ -30,6 +30,8 @@ export interface SubscriptionSettingsResponse {
   inviteFriendEnabled: boolean;
   inviteValidDays: number;
   referralRewardDays: number;
+  // MEM-APP-PHOTO.
+  memberPhotoSelfService: boolean;
   updatedAt: string;
 }
 

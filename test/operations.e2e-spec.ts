@@ -756,6 +756,31 @@ describe('gym operations (e2e)', () => {
       memberToken = rotated.body.accessToken;
     });
 
+    // MEM-APP-PHOTO: the member changes their own photo only when the club allows it.
+    it('lets a member change their photo from the app once the owner turns it on', async () => {
+      const bearer = { Authorization: `Bearer ${memberToken}` };
+      const image = 'data:image/png;base64,iVBORw0KGgo=';
+      const before = await http().get('/member/me').set(bearer).expect(200);
+      expect(before.body).toMatchObject({ hasPhoto: false, canChangePhoto: false });
+      await http().get('/member/me/photo').set(bearer).expect(404);
+      await http().put('/member/me/photo').set(bearer).send({ image }).expect(403);
+      await as(tok.owner).put('/subscription-settings', { memberPhotoSelfService: true }).expect(200)
+        .then((r) => expect(r.body.memberPhotoSelfService).toBe(true));
+      await http().put('/member/me/photo').set(bearer).send({ image: 'not a picture' }).expect(400);
+      const saved = await http().put('/member/me/photo').set(bearer).send({ image }).expect(200);
+      expect(saved.body.image).toBe(image);
+      expect((await http().get('/member/me').set(bearer).expect(200)).body).toMatchObject({ hasPhoto: true, canChangePhoto: true });
+      // Staff see the same photo on the member's profile; the audit says the member changed it from the app.
+      expect((await as(tok.rec1).get(`/members/${ids.m2}/photo`).expect(200)).body.image).toBe(image);
+      const audit = await prisma.auditLog.findFirstOrThrow({ where: { action: 'MEMBER_PHOTO_UPDATED', entityId: ids.m2 }, orderBy: { createdAt: 'desc' } });
+      expect(audit.data).toMatchObject({ source: 'member_app' });
+      expect(audit.actorRoles).toEqual(['MEMBER']);
+      await as(tok.owner).put('/subscription-settings', { memberPhotoSelfService: false }).expect(200);
+      await http().put('/member/me/photo').set(bearer).send({ image }).expect(403);
+      // Staff tokens cannot use the member route.
+      await http().put('/member/me/photo').set('Authorization', `Bearer ${tok.rec1}`).send({ image }).expect(401);
+    });
+
     it('records expired QR attempts with QR_EXPIRED before accepting fresh QR scans', async () => {
       const env = app.get<AppEnv>(APP_ENV);
       const expired = issueQr(

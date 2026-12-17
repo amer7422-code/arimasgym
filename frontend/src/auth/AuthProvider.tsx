@@ -38,6 +38,8 @@ export type AuthenticatedUser = {
   permissions: string[];
   branchPermissions?: BranchPermission[];
   mustChangePassword?: boolean;
+  // HR-STAFF-02: the screen to open after sign-in (a DashboardSection key), when the role may open it.
+  defaultHomePage?: string | null;
 };
 
 type AuthStatus = 'checking' | 'anonymous' | 'password-change' | 'select-branch' | 'authenticated';

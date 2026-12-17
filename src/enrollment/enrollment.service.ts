@@ -203,7 +203,7 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       this.prisma.planType.findMany({ where: { isActive: true }, orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }] }),
       this.prisma.staffAssignment.findMany({
         where: { OR: [{ branchId: null }, { branchId }], role: { not: 'KIOSK' }, user: { status: 'ACTIVE' } },
-        select: { role: true, user: { select: { id: true, fullName: true, phone: true } } },
+        select: { role: true, user: { select: { id: true, fullName: true, phone: true, staffClassifications: true } } },
       }),
       this.prisma.cashSession.findFirst({ where: { branchId, closedAt: null }, select: { id: true } }),
     ]);
@@ -213,9 +213,16 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
       .filter((row): row is { plan: (typeof plans)[number]; price: NonNullable<ReturnType<typeof listPriceAt>> } => row.price !== null)
       .filter(({ plan }) => (!plan.saleStartsOn || plan.saleStartsOn.toISOString().slice(0, 10) <= today) && (!plan.saleEndsOn || plan.saleEndsOn.toISOString().slice(0, 10) >= today));
 
-    const people = new Map<string, { id: string; name: string; trainer: boolean }>();
+    // HR-STAFF-02: the add-staff screen's classifications feed these lists. A trainer has the trainer role or is
+    // classified as a trainer; staff classified as sales come first in the seller list, and everyone else stays in it.
+    const people = new Map<string, { id: string; name: string; trainer: boolean; sales: boolean }>();
     for (const row of staffRows) {
-      const current = people.get(row.user.id) ?? { id: row.user.id, name: row.user.fullName ?? row.user.phone, trainer: false };
+      const current = people.get(row.user.id) ?? {
+        id: row.user.id,
+        name: row.user.fullName ?? row.user.phone,
+        trainer: row.user.staffClassifications.includes('TRAINER'),
+        sales: row.user.staffClassifications.includes('SALES'),
+      };
       if (row.role === 'TRAINER') current.trainer = true;
       people.set(row.user.id, current);
     }
@@ -271,7 +278,9 @@ export class EnrollmentService implements OnApplicationBootstrap, OnModuleDestro
         maxAge: plan.maxAge,
         guardianRequired: plan.guardianRequired,
       })),
-      sellers: [...people.values()].map((p) => ({ id: p.id, name: p.name })).sort((a, b) => a.name.localeCompare(b.name)),
+      sellers: [...people.values()]
+        .sort((a, b) => Number(b.sales) - Number(a.sales) || a.name.localeCompare(b.name))
+        .map((p) => ({ id: p.id, name: p.name, sales: p.sales })),
       trainers,
       suggestedTrainerId: suggested?.id ?? null,
       currentUserId: staff.userId,

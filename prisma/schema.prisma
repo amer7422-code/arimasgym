@@ -50,6 +50,15 @@ enum Gender {
   FEMALE
 }
 
+// HR-STAFF-02: which staff lists a person appears in. A person can have several.
+enum StaffClassification {
+  TRAINER
+  SALES
+  ADMIN
+  TEAM_LEAD
+  OTHER
+}
+
 // MEM-ADD-001: the kind of identity document recorded at registration.
 enum IdentityDocumentType {
   NATIONAL_ID
@@ -247,6 +256,7 @@ model Branch {
   memberFollowUps                    MemberFollowUp[]
   whatsappAccounts                   WhatsappAccount[]
   employmentPlacements                EmploymentPlacement[]
+  staffTeams                          StaffTeam[]
 
   @@map("branches")
 }
@@ -307,9 +317,17 @@ model User {
   sessionVersion     Int        @default(0) @map("session_version")
   status             UserStatus @default(ACTIVE)
   lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  // HR-STAFF-02: optional staff details from the add-staff screen. Classifications decide which staff lists the
+  // person appears in (trainer picker, sales picker, team leads); they grant no permission. The default home page
+  // is a screen key the app opens after sign-in, when the person may open it.
+  gender               Gender?               @map("gender")
+  staffClassifications StaffClassification[] @default([]) @map("staff_classifications")
+  defaultHomePage      String?               @map("default_home_page") @db.VarChar(40)
   createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  staffPhoto                                  StaffPhoto?
+  staffTeamMemberships                        StaffTeamMember[]
   staffAssignments                            StaffAssignment[]
   member                                      Member?
   employeeProfile                            EmployeeProfile?
@@ -394,6 +412,51 @@ model EmploymentPlacement {
   @@index([employmentPeriodId, startsOn])
   @@index([branchId, startsOn])
   @@map("employment_placements")
+}
+
+// HR-STAFF-02: a staff member's photo, for the staff list and the employee file. A small PNG, JPEG or WebP data URL
+// (the screen shrinks it before sending), kept apart so staff lists never load it.
+model StaffPhoto {
+  userId      String   @id @map("user_id") @db.Uuid
+  image       String
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("staff_photos")
+}
+
+// HR-STAFF-02: a team of staff inside one branch (for example the trainers of the morning shift). Archived teams
+// keep their members for the record and leave every list and filter.
+model StaffTeam {
+  id         String    @id @default(uuid()) @db.Uuid
+  branchId   String    @map("branch_id") @db.Uuid
+  name       String    @db.VarChar(80)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt  DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch  Branch            @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  members StaffTeamMember[]
+
+  @@index([branchId])
+  @@map("staff_teams")
+}
+
+// A team lead is a member with isLead; only staff classified as team lead can lead a team.
+model StaffTeamMember {
+  teamId    String   @map("team_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  isLead    Boolean  @default(false) @map("is_lead")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  team StaffTeam @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("staff_team_members")
 }
 
 // HR-02C: contract identity is tied to one employee and one employment period.

@@ -1,4 +1,4 @@
-import type { StaffRole, UserStatus } from '@prisma/client';
+import type { Gender, StaffClassification, StaffRole, UserStatus } from '@prisma/client';
 
 export interface BranchResponse {
   id: string;
@@ -28,6 +28,25 @@ export interface StaffResponse {
   status: UserStatus;
   lastLoginAt: Date | null;
   staffAssignments: StaffAssignmentResponse[];
+  // HR-STAFF-02.
+  createdAt: Date;
+  gender: Gender | null;
+  classifications: StaffClassification[];
+  defaultHomePage: string | null;
+  hasPhoto: boolean;
+  // Teams in the caller's scope that are not archived.
+  teams: { id: string; name: string; branchId: string; isLead: boolean }[];
+  // The linked HR profile, with the title of the current primary placement; null when the account has none.
+  employee: { id: string; employeeNo: number; title: string | null } | null;
+}
+
+export interface StaffPhotoResponse {
+  image: string;
+  updatedAt: string;
+}
+
+export interface RoleAccessResponse {
+  permissions: string[];
 }
 
 export interface ResetStaffPasswordResponse {

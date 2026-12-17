@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, BarChart3, Dumbbell, LoaderCircle, Plus, RefreshCw, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { AlertCircle, BarChart3, Dumbbell, LoaderCircle, Pencil, Plus, RefreshCw, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { NoPermission } from '../../shared/PermissionNotice';
@@ -303,7 +303,11 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                   </div>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${member.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</span>
                   <span className="text-xs text-slate-500">{dateText(member.createdAt)}</span>
-                  <button className="secondary-button" onClick={() => openFile(member)} type="button">{openId === member.id ? pick('إغلاق', 'Close') : pick('ملف الموظف', 'Employee file')}</button>
+                  {/* HR-EDIT-08: one clear Edit button per user. It opens the panel that edits the account, photo, roles and
+                      branches, password and status; readers without an edit permission get a Details button instead. */}
+                  <button aria-label={`${(self ? canSelfUpdate : canUpdate) ? pick('تعديل', 'Edit') : pick('التفاصيل', 'Details')}: ${name}`} className="secondary-button" onClick={() => openFile(member)} type="button">
+                    {openId === member.id ? pick('إغلاق', 'Close') : (self ? canSelfUpdate : canUpdate) ? <><Pencil className="h-4 w-4" />{pick('تعديل', 'Edit')}</> : pick('التفاصيل', 'Details')}
+                  </button>
                 </article>
 
                 {openId === member.id && <div className="mt-3 space-y-4 rounded-xl bg-slate-50 p-4">

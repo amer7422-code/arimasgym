@@ -98,6 +98,17 @@ export class EmployeesService {
     return this.insertEmployee(tx, { ...input, startsOn: dateOnly(input.startsOn) });
   }
 
+  // HR-EDIT-08: when a staff account's name is edited, its employee profile takes the same name in the same
+  // transaction, so attendance, shifts, leave, payroll and reports show the new name. OrgService calls this after it
+  // has checked the edit permission; the HR module writes its own table and records the change.
+  async renameForStaffInTransaction(tx: Db, userId: string, fullName: string) {
+    const profile = await tx.employeeProfile.findUnique({ where: { userId }, select: { id: true, fullName: true } });
+    if (!profile || profile.fullName === fullName) return;
+    await tx.employeeProfile.update({ where: { id: profile.id }, data: { fullName } });
+    await this.audit.record({ action: 'HR_EMPLOYEE_UPDATED', entity: 'employee_profile', entityId: profile.id, data: { fullNameChanged: true, source: 'staff_account' } }, tx);
+    await this.outbox.append(tx, { eventType: 'hr.employee.updated', aggregateType: 'employee_profile', aggregateId: profile.id, payload: { employeeProfileId: profile.id, nameChanged: true } });
+  }
+
   private async insertEmployee(tx: Db, input: { fullName: string; userId: string | null; branchId: string; title: string; startsOn: Date }) {
     const { startsOn } = input;
     const profile = await tx.employeeProfile.create({ data: { fullName: input.fullName, userId: input.userId } });

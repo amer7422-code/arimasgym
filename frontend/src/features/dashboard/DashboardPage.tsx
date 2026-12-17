@@ -4,6 +4,7 @@ import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import ReceptionPage from '../reception/ReceptionPage';
 import WelcomeHero from './WelcomeHero';
+import { NoPermission } from '../../shared/PermissionNotice';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -294,7 +295,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
               {canViewReports && <button className="secondary-button" disabled={loading || !branchId} onClick={() => void loadSummary()} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
             </div>
           </div>
-          {!canViewReports ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">{t.noPermission}</p> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => void loadSummary()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
+          {!canViewReports ? <NoPermission isArabic={isArabic} /> : loading ? <p className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500" role="status"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ تحميل مؤشرات اليوم…' : "Loading today's indicators…"}</p> : error ? <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800" role="alert"><span className="flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</span><button className="font-bold underline" onClick={() => void loadSummary()} type="button">{t.retry}</button></div> : !hasMetrics ? <p className="rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{t.noData}</p> : <>
             {totals && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {[[t.allowed, totals.checkInsAllowed], [t.denied, totals.checkInsDenied], [t.members, totals.newMembers], [t.subscriptions, totals.newSubscriptions]].map(([label, value]) => <article className="rounded-2xl border border-slate-200 bg-white p-5" key={label}><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-3xl font-black tabular-nums text-slate-950">{value}</p></article>)}
             </div>}

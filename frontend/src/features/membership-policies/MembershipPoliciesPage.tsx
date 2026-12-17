@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { FilePlus, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
+import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth } from '../../auth/AuthProvider';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 
@@ -269,7 +270,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   }
 
   if (!auth.hasPermission('membership.policy.manage')) {
-    return <InlineAlert message={t.noPermission} />;
+    return <NoPermission isArabic={isArabic} />;
   }
 
   return (

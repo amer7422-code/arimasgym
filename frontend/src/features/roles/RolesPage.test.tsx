@@ -155,7 +155,7 @@ describe('RolesPage', () => {
   it('shows nothing to someone without role.manage', async () => {
     mocks.auth.hasPermission.mockReturnValue(false);
     await act(async () => root.render(<RolesPage isArabic />));
-    expect(document.body.textContent).toContain('لا تملك صلاحية تخصيص الأدوار.');
+    expect(document.body.textContent).toContain('ليس لديك الصلاحية، راجع مدير فرعك.');
     expect(mocks.apiRequest).not.toHaveBeenCalled();
   });
 });

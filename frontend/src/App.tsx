@@ -66,6 +66,8 @@ const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSett
 const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
 const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
+import { notifyPermissionDenied } from './shared/permissionEvents';
+import { PermissionNoticeHost } from './shared/PermissionNotice';
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
 import { ApiError } from './api/client';
@@ -641,7 +643,10 @@ function DashboardShell() {
       };
       const isKnownHash = Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash)
         || (requestedSection === 'members' && memberIdFromHash(requestedHash) !== null);
-      if (!isKnownHash || !canAccessDashboardSection(requestedSection, sectionAccess)) {
+      const allowed = isKnownHash && canAccessDashboardSection(requestedSection, sectionAccess);
+      // A screen this role may not open (an old link, a bookmark): go home and show the permission note.
+      if (isKnownHash && !allowed) notifyPermissionDenied();
+      if (!allowed) {
         const homeHash = DASHBOARD_SECTION_HASHES.home;
         setCurrentHash(homeHash);
         if (window.location.hash !== homeHash) {
@@ -745,6 +750,7 @@ function DashboardShell() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+      <PermissionNoticeHost isArabic={isArabic} />
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
         className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}

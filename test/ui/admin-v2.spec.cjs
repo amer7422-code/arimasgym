@@ -2707,6 +2707,11 @@ test('direct workspace URLs fall back to overview when the user lacks permission
   await expect(page).toHaveURL(/\/admin\/#\/$/);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'نظرة عامة' })).toHaveAttribute('aria-current', 'page');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toHaveCount(0);
+  // The one permission note, small and closable.
+  const notice = page.getByRole('alert').filter({ hasText: 'ليس لديك الصلاحية، راجع مدير فرعك.' });
+  await expect(notice).toBeVisible();
+  await notice.getByRole('button', { name: 'إغلاق' }).click();
+  await expect(notice).toHaveCount(0);
 
   await page.goto('/admin/#/unknown-workspace');
   await expect(page).toHaveURL(/\/admin\/#\/$/);

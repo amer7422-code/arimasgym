@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, Building2, CalendarClock, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
+import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth, type Branch } from '../../auth/AuthProvider';
 import { fromRoleChoice, roleChoice, systemRoleName, type CustomRoleOption } from '../roles/roleNames';
 
@@ -301,7 +302,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     });
   }
 
-  if (!canAdmin) return <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-800">{t.noPermission}</p>;
+  if (!canAdmin) return <NoPermission isArabic={isArabic} />;
 
   return (
     <div className="space-y-6">

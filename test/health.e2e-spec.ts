@@ -58,7 +58,8 @@ describe('health (e2e)', () => {
       expect(csp).not.toContain('unsafe-inline');
       expect(csp).not.toContain('unsafe-eval');
       expect(csp).toContain("frame-ancestors 'none'");
-      expect(res.headers['permissions-policy']).toContain('camera=()');
+      expect(res.headers['permissions-policy']).toContain('camera=(self)');
+      expect(res.headers['permissions-policy']).toContain('microphone=()');
       expect(res.headers['cross-origin-opener-policy']).toBe('same-origin');
     }
   });

@@ -34,7 +34,7 @@ export function configureApp(app: INestApplication, env: AppEnv): void {
     // The staff console loads only its own files (no inline script or style), so the policy can stay strict:
     // an injected script cannot run, and a stolen token cannot be sent to another origin.
     res.setHeader('Content-Security-Policy', CONTENT_SECURITY_POLICY);
-    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=(), usb=()');
+    res.setHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(), payment=(), usb=()');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     // Browsers ignore HSTS over plain HTTP; send it only where production serves HTTPS.
     if (env.nodeEnv === 'production') res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');

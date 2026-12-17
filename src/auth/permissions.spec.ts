@@ -149,6 +149,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'LeadsController.update': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.followUp': { kind: 'permission', permissions: ['lead.manage'] },
   'LeadsController.convert': { kind: 'permission', permissions: ['lead.manage', 'member.write'] },
+  'LeadsController.inviteAllowance': { kind: 'permission', permissions: ['lead.manage', 'member.read'] },
+  'LeadsController.inviteCard': { kind: 'permission', permissions: ['lead.manage'] },
   'CashSessionsController.list': { kind: 'permission', permissions: ['cash.session'] },
   'CashSessionsController.open': { kind: 'permission', permissions: ['cash.session'] },
   'CashSessionsController.close': { kind: 'permission', permissions: ['cash.session'] },

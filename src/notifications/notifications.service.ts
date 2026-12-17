@@ -1,23 +1,17 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-import { scopeForPermissions, type BranchScope, type StaffContext } from '../auth/staff-scope';
-import type { Permission } from '../common/permissions';
+import type { StaffContext } from '../auth/staff-scope';
 import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationItem, NotificationsResponse } from './notifications.dto';
+import { NOTIFICATION_SCREEN_PERMISSIONS, isReceiveKind, receivingKinds, receivingScopes, type ReceiveKind, type NotificationOverrides } from './notification-kinds';
 
 // Notification centre (owner choice and example screens, 2026-12-17). Every alert is computed from live data
 // each time the bell loads, for the branches where the reader holds the permission of the screen the alert
-// opens. Nothing is stored except which alerts the reader has read. An alert shows only what that screen
+// opens and receives that kind of alert (NOTIF-RBAC-01: the role's receive permission, or the reader's own
+// exception). Nothing is stored except which alerts the reader has read and those exceptions. An alert shows only what that screen
 // already shows the same reader (a member's name and plan; never a phone number).
-const PERMISSIONS = {
-  subscriptions: 'subscription.expiring.manage',
-  leads: 'lead.manage',
-  cash: 'cash.session',
-  whatsapp: 'whatsapp.account.manage',
-} as const satisfies Record<string, Permission>;
-
 // The permissions that can produce an alert. Staff holding none of them have no bell.
-export const NOTIFICATION_PERMISSIONS: readonly Permission[] = Object.values(PERMISSIONS);
+export const NOTIFICATION_PERMISSIONS = NOTIFICATION_SCREEN_PERMISSIONS;
 
 // Subscriptions that ended this many days ago or fewer, and were not renewed, are listed.
 export const ENDED_LOOKBACK_DAYS = 3;
@@ -41,14 +35,14 @@ export class NotificationsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(staff: StaffContext, now: Date = new Date()): Promise<NotificationsResponse> {
-    const { items, truncated } = await this.compute(staff, now);
+    const { items, truncated, receiving } = await this.compute(staff, now);
     const read = items.length === 0 ? [] : await this.prisma.staffNotificationRead.findMany({
       where: { userId: staff.userId, itemKey: { in: items.map((i) => i.key) } },
       select: { itemKey: true },
     });
     const readKeys = new Set(read.map((r) => r.itemKey));
     const withRead = items.map((i) => ({ ...i, read: readKeys.has(i.key) }));
-    return { items: withRead, unreadCount: withRead.filter((i) => !i.read).length, truncated };
+    return { items: withRead, unreadCount: withRead.filter((i) => !i.read).length, truncated, receiving };
   }
 
   // Marks alerts read. Only keys of alerts the reader can see right now are kept, so a key cannot be used
@@ -69,30 +63,39 @@ export class NotificationsService {
     return this.list(staff, now);
   }
 
-  private async compute(staff: StaffContext, now: Date): Promise<{ items: Item[]; truncated: boolean }> {
-    const scopes = new Map<Permission, BranchScope>(NOTIFICATION_PERMISSIONS.map((p) => [p, scopeForPermissions(staff, [p])]));
+  // The reader's own exceptions, from the staff edit page.
+  async overridesFor(userId: string): Promise<NotificationOverrides> {
+    const rows = await this.prisma.staffNotificationPreference.findMany({ where: { userId }, select: { kind: true, enabled: true } });
+    const map = new Map<ReceiveKind, boolean>();
+    for (const row of rows) if (isReceiveKind(row.kind)) map.set(row.kind, row.enabled);
+    return map;
+  }
+
+  private async compute(staff: StaffContext, now: Date): Promise<{ items: Item[]; truncated: boolean; receiving: ReceiveKind[] }> {
+    const scopes = receivingScopes(staff, await this.overridesFor(staff.userId));
+    const receiving = receivingKinds(scopes);
     const anyAll = [...scopes.values()].some((s) => s.kind === 'all');
     const ids = new Set([...scopes.values()].flatMap((s) => (s.kind === 'some' ? s.branchIds : [])));
-    if (!anyAll && ids.size === 0) return { items: [], truncated: false };
+    if (!anyAll && ids.size === 0) return { items: [], truncated: false, receiving };
     const branches: BranchRow[] = await this.prisma.branch.findMany({
       where: { isActive: true, ...(anyAll ? {} : { id: { in: [...ids] } }) },
       select: { id: true, name: true, timezone: true },
       orderBy: { name: 'asc' },
     });
-    const inScope = (permission: Permission) => {
-      const scope = scopes.get(permission);
+    const inScope = (kind: ReceiveKind) => {
+      const scope = scopes.get(kind);
       if (!scope) return [];
       return scope.kind === 'all' ? branches : branches.filter((b) => scope.branchIds.includes(b.id));
     };
 
     const truncation = { value: false };
     const items: Item[] = [
-      ...(await this.cashLeftOpen(inScope(PERMISSIONS.cash), now)),
-      ...(scopes.get(PERMISSIONS.whatsapp)?.kind === 'all' ? await this.whatsappDisconnected() : []),
-      ...(await this.leadFollowUps(inScope(PERMISSIONS.leads), now)),
-      ...(await this.subscriptions(inScope(PERMISSIONS.subscriptions), now, truncation)),
+      ...(await this.cashLeftOpen(inScope('cash'), now)),
+      ...(scopes.get('whatsapp')?.kind === 'all' ? await this.whatsappDisconnected() : []),
+      ...(await this.leadFollowUps(inScope('leads'), now)),
+      ...(await this.subscriptions(inScope('subscriptions'), now, truncation)),
     ];
-    return { items, truncated: truncation.value };
+    return { items, truncated: truncation.value, receiving };
   }
 
   private async cashLeftOpen(branches: BranchRow[], now: Date): Promise<Item[]> {

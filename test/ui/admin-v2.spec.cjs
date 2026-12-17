@@ -1865,6 +1865,9 @@ test('subscription plans workspace manages plan prices while administration mana
   await page.route(/^https?:\/\/[^/]+\/staff(\/|\?|$)/, async (route) => {
     const request = route.request(); const url = new URL(request.url()); const body = request.postDataJSON();
     calls.push({ method: request.method(), path: url.pathname, body });
+    if (request.method() === 'GET' && url.pathname === '/staff/staff-1/notification-preferences') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [{ kind: 'subscriptions', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false }] }) });
+    }
     if (request.method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([staff]) });
     if (request.method() === 'PATCH' && url.pathname === '/staff/staff-1') {
       staff = { ...staff, ...body };
@@ -1936,6 +1939,9 @@ test('subscription plans workspace manages plan prices while administration mana
   await profileForm.locator('input[name="fullName"]').fill('موظف محدث');
   await profileForm.getByRole('button', { name: 'حفظ' }).click();
   await expect.poll(() => calls.some((item) => item.method === 'PATCH' && item.path === '/staff/staff-1' && item.body.fullName === 'موظف محدث')).toBe(true);
+  // NOTIF-RBAC-01: the employee's alert exceptions sit on the same edit panel.
+  await expect(page.getByRole('heading', { name: 'الإشعارات والتنبيهات لهذا الموظف' })).toBeVisible();
+  await expect(page.getByLabel('استقبال الاشتراكات والتجديد')).toHaveValue('ROLE');
   const staffCard = page.locator('article').filter({ hasText: 'موظف محدث' });
   page.on('dialog', (dialog) => dialog.accept());
   await staffCard.getByLabel('دور الموظف').first().selectOption('RECEPTIONIST');

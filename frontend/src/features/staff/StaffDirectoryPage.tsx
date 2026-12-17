@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import { NoPermission } from '../../shared/PermissionNotice';
 import MemberPhotoPicker from '../members/MemberPhotoPicker';
 import { fromRoleChoice, roleChoice, systemRoleName, type CustomRoleOption } from '../roles/roleNames';
+import StaffNotificationExceptions from '../administration/StaffNotificationExceptions';
 import StaffAvatar from './StaffAvatar';
 import StaffTeamsPanel, { type TeamRow } from './StaffTeamsPanel';
 import { CLASSIFICATIONS, GENDER_TEXT, HOME_PAGES, classificationName, type Classification } from './staffMeta';
@@ -294,6 +295,9 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                     <h4 className="font-bold">{pick('صورة الملف الشخصي', 'Profile photo')}</h4>
                     <MemberPhotoPicker busy={busy} isArabic={isArabic} note={pick('تظهر في قائمة الموظفين.', 'It shows in the staff list.')} onChange={(image) => void savePhoto(member, image)} value="" />
                   </div>}
+
+                  {/* NOTIF-RBAC-01: which alerts reach this employee's bell, beside the rest of their file. */}
+                  {canUpdate && !self && !isOwnerRow && (auth.isOwner || member.staffAssignments.every((a) => a.branchId !== null)) && <StaffNotificationExceptions isArabic={isArabic} userId={member.id} />}
 
                   {canStaff && !self && !isOwnerRow && <div className="space-y-2 border-t border-slate-200 pt-3">
                     <h4 className="font-bold">{pick('الأدوار والفروع', 'Roles and branches')}</h4>

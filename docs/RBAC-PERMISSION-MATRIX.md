@@ -75,6 +75,10 @@
 | `whatsapp.message.manage` (WA-003: queue a message to a consenting number, read the message log, release held messages or cancel them; organization-level) | ✓ | — | — | — | — | — |
 | `settings.view` (open the settings screen from the sidebar; each item inside keeps its own permission; owner decision 2026-12-16) | ✓ | ✓ | — | — | — | — |
 | `branding.manage` (change the club name, logo, colours and the colour style every staff member sees; organization-level; owner decision 2026-12-16) | ✓ | — | — | — | — | — |
+| `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
+| `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
 
 `OWNER` receives every permission in every branch. **Permissions are held per branch** (owner decision 2026-12-07): a role assigned in one branch grants its permissions in that branch only. A branch-null assignment grants its role's permissions in every branch. A user who is `BRANCH_MANAGER` in KRT1 and `RECEPTIONIST` in OMD1 can refund, apply discounts, view reports and manage staff in KRT1 only, and has receptionist permissions in OMD1.
 
@@ -98,6 +102,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `PATCH /staff/:userId` (another account only) | `staff.update` + `staff.manage`, both held in every branch of the target |
 | `POST /staff/:userId/password` | `staff.password.reset` + `staff.manage`, both held in every branch of the target |
 | `POST /staff/:userId/disable`, `enable` | `staff.status` + `staff.manage`, both held in every branch of the target |
+| `GET`, `PUT /staff/:userId/notification-preferences` (another account only) | `staff.update` + `staff.manage`, both held in every branch of the target |
 | `PUT /staff/:userId/assignments` | `staff.manage` |
 | `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone, email, gender and home page only (classifications are refused) |
 | `GET /staff/role-access` (HR-STAFF-02) | `staff.create` + `staff.manage`; a non-owner asks only about a branch where they hold both |
@@ -211,3 +216,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - `POST /staff` can also save gender, classifications, the default home page, a photo, the HR profile (title, start date) and a team, in one transaction. The HR part needs `hr.employee.manage` in the employee's main branch, and the team part needs `hr.teams.manage` in the team's branch; if either is refused, nothing is saved. A kiosk account cannot be added to HR.
 - Classifications (trainer, sales, admin, team lead, other) grant no permission. They decide the lists a person appears in: a trainer classification makes the person a trainer at their branches (enrollment trainer list and the subscription trainer check), sales staff come first in the seller list, and only staff classified as team lead can lead a team. Removing the team-lead classification removes the lead from their teams. Only whoever manages the account changes classifications.
 - `hr.teams.read` and `hr.teams.manage` are BRANCH level, never the kiosk, and default to OWNER and BRANCH_MANAGER. Members of a team must work at the team's branch.
+
+## NOTIF-RBAC-01 — Alert receive permissions (owner request 2026-12-17)
+
+- New Roles group "الإشعارات والتنبيهات" with `notify.subscriptions`, `notify.leads`, `notify.cash` (BRANCH) and `notify.whatsapp` (ORG). They only decide which alerts reach the bell; none grants using a feature or approving a request.
+- An alert shows in a branch only when the reader holds both its receive permission and the permission of the screen it opens there. The WhatsApp alert needs both at organization level.
+- Code defaults follow the screen permission, and migration `20261217180000_notif_rbac_01_receive_permissions` copies every existing setting row of each screen permission to its receive code, so nobody's bell changes on release.
+- Per-employee exceptions (`staff_notification_preferences`), set from the staff edit page, replace the receive permission for that employee in every branch (ON or OFF). An exception never replaces the screen permission. Changing one needs `staff.update` + `staff.manage` in every branch of the employee, is refused for one's own account, and is written to the audit log.

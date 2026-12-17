@@ -100,6 +100,13 @@ export const PERMISSIONS = [
   'hr.contracts.terminate',
   'hr.compensation.read',
   'hr.compensation.manage',
+  // NOTIF-RBAC-01 (owner request 2026-12-17): which alerts reach the bell. Receiving only; each alert also needs the
+  // permission of the screen it opens, and none grants using a feature or approving a request. Defaults follow
+  // that screen permission so nobody's bell changes until the owner turns a switch.
+  'notify.subscriptions',
+  'notify.leads',
+  'notify.cash',
+  'notify.whatsapp',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -188,6 +195,10 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'hr.contracts.terminate': 'ORG',
   'hr.compensation.read': 'ORG',
   'hr.compensation.manage': 'ORG',
+  'notify.subscriptions': 'BRANCH',
+  'notify.leads': 'BRANCH',
+  'notify.cash': 'BRANCH',
+  'notify.whatsapp': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -249,6 +260,9 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'pos.cancel',
     'order.read',
     'settings.view',
+    'notify.subscriptions',
+    'notify.leads',
+    'notify.cash',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -268,8 +282,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'stock.read',
     'pos.sell',
     'order.read',
+    'notify.subscriptions',
+    'notify.leads',
+    'notify.cash',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash'],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record'],
 };

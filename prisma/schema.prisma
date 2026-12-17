@@ -356,6 +356,8 @@ model User {
   submittedEmployeeContractVersions           EmployeeContractVersion[] @relation("EmployeeContractVersionSubmittedBy")
   approvedEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionApprovedBy")
   notificationReads                           StaffNotificationRead[]
+  notificationPreferences                     StaffNotificationPreference[] @relation("StaffNotificationPreferenceUser")
+  notificationPreferencesSet                  StaffNotificationPreference[] @relation("StaffNotificationPreferenceUpdatedBy")
 
   @@map("users")
 }
@@ -2138,4 +2140,20 @@ model MemberPhoto {
   member Member @relation(fields: [memberId], references: [id], onDelete: Cascade)
 
   @@map("member_photos")
+}
+
+// NOTIF-RBAC-01: an employee's own exception to their role for one alert kind (subscriptions, leads, cash, whatsapp;
+// CHECK constraint). No row means the role decides. An alert still needs the permission of the screen it opens.
+model StaffNotificationPreference {
+  userId      String   @map("user_id") @db.Uuid
+  kind        String   @db.VarChar(40)
+  enabled     Boolean
+  updatedById String?  @map("updated_by_id") @db.Uuid
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  user      User  @relation("StaffNotificationPreferenceUser", fields: [userId], references: [id], onDelete: Cascade, map: "staff_notification_preferences_user_fkey")
+  updatedBy User? @relation("StaffNotificationPreferenceUpdatedBy", fields: [updatedById], references: [id], onDelete: SetNull, map: "staff_notification_preferences_updated_by_fkey")
+
+  @@id([userId, kind], map: "staff_notification_preferences_pkey")
+  @@map("staff_notification_preferences")
 }

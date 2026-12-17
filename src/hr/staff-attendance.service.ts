@@ -306,9 +306,9 @@ export class StaffAttendanceService {
     ]);
     const leaveDays = await approvedLeaveDays(this.prisma, [profile.id], from, to);
     const leaves = new Map(leaveDays.map((l) => [l.date, l]));
-    const branchIds = [...new Set([...shiftRows, ...eventRows].map((r) => r.branchId))];
+    const seenBranchIds = [...new Set([...shiftRows, ...eventRows].map((r) => r.branchId))];
     const rows: MyAttendanceResponse['rows'] = [];
-    for (const branchId of branchIds) {
+    for (const branchId of seenBranchIds) {
       const settings = await this.shifts.settingsOf(this.prisma, branchId);
       const own = shiftRows.filter((s) => s.branchId === branchId);
       const events = eventRows.filter((e) => e.branchId === branchId);

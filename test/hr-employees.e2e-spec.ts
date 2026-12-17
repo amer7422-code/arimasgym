@@ -117,6 +117,21 @@ describe('HR-02D employee APIs and branch isolation (PostgreSQL)', () => {
     }).expect(409);
   });
 
+  // HR-EDIT-08: editing a staff account's name renames its employee profile in the same save.
+  it('renames the linked employee profile when the staff account name is edited', async () => {
+    const coach = await staffWithToken(app, prisma, '+249900009311', [{ role: 'TRAINER', branchId: branchA }]);
+    const created = await api().post('/hr/employees').set(auth(ownerToken)).send({
+      userId: coach.userId, fullName: 'Old Coach Name', branchId: branchA, title: 'Coach', startsOn: '2026-01-01',
+    }).expect(201);
+
+    await api().patch(`/staff/${coach.userId}`).set(auth(ownerToken)).send({ fullName: 'New Coach Name' }).expect(200);
+    const profile = await api().get(`/hr/employees/${created.body.id}`).set(auth(ownerToken)).expect(200);
+    expect(profile.body.fullName).toBe('New Coach Name');
+    const audits = await prisma.auditLog.findMany({ where: { action: 'HR_EMPLOYEE_UPDATED', entityId: created.body.id } });
+    expect(audits).toHaveLength(1);
+    expect(JSON.stringify(audits)).not.toContain('Coach Name');
+  });
+
   it('rejects a caller changing the requested branch id to escape their assignment', async () => {
     await api().post('/hr/employees').set(auth(branchManagerToken)).send({
       fullName: 'Cross Branch Attempt', branchId: branchB, title: 'Trainer', startsOn: '2026-01-01',

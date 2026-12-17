@@ -459,6 +459,10 @@ export class OrgService {
     const changed = Object.keys(data).filter((key) => !sameValue(data[key as keyof StaffProfileData], target[key as keyof StaffProfileRecord]));
     if (changed.length === 0) return toStaffResponse(target);
     const updated = await tx.user.update({ where: { id: target.id }, data, select: STAFF_SELECT });
+    // HR-EDIT-08: the employee profile keeps the account's name, so HR screens never show an old name.
+    if (data.fullName !== undefined && changed.includes('fullName')) {
+      await this.employees.renameForStaffInTransaction(tx, target.id, data.fullName);
+    }
     // A staff member who is no longer classified as team lead stops leading their teams.
     if (data.staffClassifications && target.staffClassifications.includes('TEAM_LEAD') && !data.staffClassifications.includes('TEAM_LEAD')) {
       await this.teams.clearLeadInTransaction(tx, target.id);

@@ -2,6 +2,7 @@ import 'reflect-metadata';
 import { PATH_METADATA } from '@nestjs/common/constants';
 import { AttendanceController } from '../attendance/attendance.controller';
 import { DashboardCustomizationController } from '../dashboard-customization/dashboard-customization.controller';
+import { CounterCustomizationController } from '../dashboard-customization/counter-customization.controller';
 import { AuthController } from './auth.controller';
 import { CatalogCategoriesController, CatalogProductsController, CatalogUnitsController } from '../catalog/catalog.controller';
 import { InventoryController } from '../catalog/inventory.controller';
@@ -21,6 +22,8 @@ import { LeadsController, MembersController } from '../members/members.controlle
 import { BranchesController, StaffController } from '../org/org.controller';
 import { AuditLogsController, ReportsController } from '../reports/reports.controller';
 import { PlanTypesController, PlansController, SubscriptionsController } from '../subscriptions/subscriptions.controller';
+import { EnrollmentsController, SubscriptionSettingsController } from '../enrollment/enrollment.controller';
+import { MemberCareController, MemberFollowUpsController } from '../member-care/member-care.controller';
 import {
   WhatsappAccountsController,
   WhatsappAutomationsController,
@@ -34,13 +37,15 @@ const CONTROLLERS = [
   HealthController, AuthController, MemberAppController, BranchesController, StaffController,
   PlansController, PlanTypesController, SubscriptionsController, MembersController, LeadsController,
   CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController,
-  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController,
+  AttendanceController, ReportsController, AuditLogsController, ImportsController, OutboxDeadLettersController, OutboxWorkersController, DashboardCustomizationController, CounterCustomizationController,
   CatalogUnitsController, CatalogCategoriesController, CatalogProductsController, InventoryController, PosSalesController,
   RolesController, WhatsappTemplatesController, WhatsappSettingsController,
   WhatsappAccountsController,
   WhatsappConsentsController,
   WhatsappMessagesController,
   WhatsappAutomationsController,
+  EnrollmentsController, SubscriptionSettingsController,
+  MemberCareController, MemberFollowUpsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -68,6 +73,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'BranchesController.removeClosure': { kind: 'permission', permissions: ['branch.manage'] },
   'StaffController.list': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.create': { kind: 'permission', permissions: ['staff.manage'] },
+  'StaffController.updateOwnProfile': { kind: 'permission', permissions: ['staff.self.update'] },
   'StaffController.update': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.resetPassword': { kind: 'permission', permissions: ['staff.manage'] },
   'StaffController.setAssignments': { kind: 'permission', permissions: ['staff.manage'] },
@@ -107,6 +113,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.create': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.update': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.stats': { kind: 'permission', permissions: ['plan.manage'] },
+  'CounterCustomizationController.get': { kind: 'staff' },
+  'CounterCustomizationController.save': { kind: 'staff' },
   'PlansController.archive': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.unarchive': { kind: 'permission', permissions: ['plan.manage'] },
   'PlanTypesController.list': { kind: 'permission', permissions: ['plan.manage'] },
@@ -115,6 +123,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'PlansController.setBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'PlansController.removeBranchPrice': { kind: 'permission', permissions: ['plan.manage'] },
   'SubscriptionsController.list': { kind: 'permission', permissions: ['member.read'] },
+  'SubscriptionsController.stats': { kind: 'permission', permissions: ['member.read'] },
   'SubscriptionsController.sell': { kind: 'permission', permissions: ['subscription.sell'] },
   'SubscriptionsController.get': { kind: 'permission', permissions: ['member.finance.read'] },
   'SubscriptionsController.freeze': { kind: 'permission', permissions: ['subscription.freeze'] },
@@ -193,6 +202,23 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'WhatsappMessagesController.cancel': { kind: 'permission', permissions: ['whatsapp.message.manage'] },
   'WhatsappAutomationsController.list': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
   'WhatsappAutomationsController.update': { kind: 'permission', permissions: ['whatsapp.settings.manage'] },
+  'EnrollmentsController.options': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.quote': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.create': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.listDrafts': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.createDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.getDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.updateDraft': { kind: 'permission', permissions: ['member.write'] },
+  'EnrollmentsController.deleteDraft': { kind: 'permission', permissions: ['member.write'] },
+  'SubscriptionSettingsController.get': { kind: 'permission', permissions: ['subscription.settings.manage'] },
+  'SubscriptionSettingsController.update': { kind: 'permission', permissions: ['subscription.settings.manage'] },
+  'MemberCareController.followUps': { kind: 'permission', permissions: ['member.followup.manage'] },
+  'MemberCareController.createFollowUp': { kind: 'permission', permissions: ['member.followup.manage'] },
+  'MemberCareController.memberCode': { kind: 'permission', permissions: ['member.read'] },
+  'MemberCareController.health': { kind: 'permission', permissions: ['member.health.read'] },
+  'MemberCareController.saveHealth': { kind: 'permission', permissions: ['member.health.write'] },
+  'MemberFollowUpsController.list': { kind: 'permission', permissions: ['member.followup.manage'] },
+  'MemberFollowUpsController.update': { kind: 'permission', permissions: ['member.followup.manage'] },
 };
 
 type ControllerClass = { name: string; prototype: object };
@@ -209,7 +235,7 @@ function routesFor(controller: ControllerClass) {
 const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly string[]> = {
   OWNER: [...PERMISSIONS],
   BRANCH_MANAGER: [
-    'staff.manage', 'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell',
+    'staff.manage', 'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell',
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
     'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
@@ -217,7 +243,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read',
   ],
   RECEPTIONIST: [
-    'member.read', 'member.finance.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze',
+    'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'product.read', 'stock.read', 'pos.sell', 'order.read',
   ],
   ACCOUNTANT: [

@@ -151,11 +151,12 @@ export class FinanceService {
   // ---------- Payments and refunds ----------
 
   // Dr cash/card/bank/wallet, Cr member receivables. Cash needs an open drawer.
-  async collect(staff: StaffContext, dto: CollectPaymentDto): Promise<PaymentCollectionResponse> {
+  // MEM-ADD-001: `db` lets the add-member flow take the payment inside its own transaction.
+  async collect(staff: StaffContext, dto: CollectPaymentDto, db?: Prisma.TransactionClient): Promise<PaymentCollectionResponse> {
     assertBranch(staff, dto.branchId);
     const amount = toMoney(dto.amount);
     if (amount.isZero()) throw new BadRequestException('amount must be greater than zero');
-    return this.prisma.$transaction(async (tx) => {
+    const run = async (tx: Prisma.TransactionClient): Promise<PaymentCollectionResponse> => {
       let targetInvoiceId = dto.invoiceId;
       const [branch, member] = await Promise.all([
         tx.branch.findUnique({ where: { id: dto.branchId } }),
@@ -253,7 +254,8 @@ export class FinanceService {
         payload: { paymentId: payment.id, memberId: member.id, branchId: branch.id, amount: fmt(amount), currency: branch.currency, method: dto.method },
       });
       return { ...paymentView(payment), ...allocation, memberBalance: fmt(await this.ledger.memberBalance(member.id, branch.currency, tx)), memberBalanceCurrency: branch.currency };
-    });
+    };
+    return db ? run(db) : this.prisma.$transaction(run);
   }
 
   // Dr member receivables, Cr the original method. Never more than what is left to refund.

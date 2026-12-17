@@ -17,6 +17,17 @@ export const PERMISSIONS = [
   'subscription.freeze',
   'subscription.cancel',
   'discount.apply',
+  // MEM-ADD-001. OWNER only by default.
+  'discount.unlimited',
+  'member.identity.override',
+  'member.identity.read',
+  'member.contact.read',
+  'subscription.settings.manage',
+  // MEM-ADD-002. Follow-ups go to managers and reception by default; health data stays with the owner
+  // until the owner grants it to a role.
+  'member.followup.manage',
+  'member.health.read',
+  'member.health.write',
   'payment.collect',
   'payment.refund',
   'invoice.read',
@@ -47,7 +58,7 @@ export const PERMISSIONS = [
   'role.manage',
   'staff.assign.manager',
   'staff.assign.accountant',
-  // Editing one's own name, phone (the login) and email on the staff screen. OWNER only by default.
+  // Editing only the authenticated account's name, phone (the login) and email through PATCH /staff/me. OWNER only by default.
   'staff.self.update',
   // WhatsApp (WA-001). Organization-level; OWNER only by default. Phase 1 sends no message.
   'whatsapp.template.manage',
@@ -55,6 +66,19 @@ export const PERMISSIONS = [
   'whatsapp.account.manage',
   'whatsapp.consent.manage',
   'whatsapp.message.manage',
+  // HR-02D. Employee and placement access is constrained to the assigned branch scope.
+  'hr.employee.read',
+  'hr.employee.manage',
+  'hr.employment.manage',
+  // HR-02C. Organization-wide sensitive contract records; no non-owner defaults.
+  'hr.contracts.read',
+  'hr.contracts.create',
+  'hr.contracts.update',
+  'hr.contracts.submit',
+  'hr.contracts.approve',
+  'hr.contracts.terminate',
+  'hr.compensation.read',
+  'hr.compensation.manage',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -78,6 +102,14 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'subscription.freeze': 'BRANCH',
   'subscription.cancel': 'BRANCH',
   'discount.apply': 'BRANCH',
+  'discount.unlimited': 'BRANCH',
+  'member.identity.override': 'BRANCH',
+  'member.identity.read': 'BRANCH',
+  'member.contact.read': 'BRANCH',
+  'subscription.settings.manage': 'ORG',
+  'member.followup.manage': 'BRANCH',
+  'member.health.read': 'BRANCH',
+  'member.health.write': 'BRANCH',
   'payment.collect': 'BRANCH',
   'payment.refund': 'BRANCH',
   'invoice.read': 'BRANCH',
@@ -110,6 +142,17 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'whatsapp.account.manage': 'ORG',
   'whatsapp.consent.manage': 'ORG',
   'whatsapp.message.manage': 'ORG',
+  'hr.employee.read': 'BRANCH',
+  'hr.employee.manage': 'BRANCH',
+  'hr.employment.manage': 'BRANCH',
+  'hr.contracts.read': 'ORG',
+  'hr.contracts.create': 'ORG',
+  'hr.contracts.update': 'ORG',
+  'hr.contracts.submit': 'ORG',
+  'hr.contracts.approve': 'ORG',
+  'hr.contracts.terminate': 'ORG',
+  'hr.compensation.read': 'ORG',
+  'hr.compensation.manage': 'ORG',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -128,9 +171,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   BRANCH_MANAGER: [
     'staff.manage',
     'member.read',
+    'member.contact.read',
     'member.finance.read',
     'member.write',
     'lead.manage',
+    'member.followup.manage',
     'subscription.sell',
     'subscription.freeze',
     'subscription.cancel',
@@ -160,8 +205,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   ],
   RECEPTIONIST: [
     'member.read',
+    'member.contact.read',
     'member.write',
     'lead.manage',
+    'member.followup.manage',
     'subscription.sell',
     'subscription.freeze',
     'payment.collect',

@@ -32,7 +32,15 @@
 | `subscription.sell` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.freeze` | ✓ | ✓ | ✓ | — | — | — |
 | `subscription.cancel` | ✓ | ✓ | — | — | — | — |
-| `discount.apply` | ✓ | ✓ | — | — | — | — |
+| `discount.apply` (MEM-ADD-001: within the plan's `max_discount_percent` when one is set) | ✓ | ✓ | — | — | — | — |
+| `discount.unlimited` (MEM-ADD-001: a discount past the plan's cap; recorded in the sale's audit row) | ✓ | — | — | — | — | — |
+| `member.identity.override` (MEM-ADD-001: save past an identity, birth-date or personal-training rule with a written reason; the plan's own age and gender rules and the guardian rule are never overridden) | ✓ | — | — | — | — | — |
+| `member.contact.read` (MEM-ADD-001: guardian and emergency contact on the member profile; hidden and not editable without it) | ✓ | ✓ | ✓ | — | — | — |
+| `member.identity.read` (MEM-ADD-001: see the identity document number on the member profile; others see only that one is on file) | ✓ | — | — | — | — | — |
+| `subscription.settings.manage` (MEM-ADD-001: organization-wide subscription settings; organization-level) | ✓ | — | — | — | — | — |
+| `member.followup.manage` (MEM-ADD-002: plan, complete and list member follow-ups in the branch) | ✓ | ✓ | ✓ | — | — | — |
+| `member.health.read` (MEM-ADD-002: view the sport and health profile; sensitive health data) | ✓ | — | — | — | — | — |
+| `member.health.write` (MEM-ADD-002: enter or change the sport and health profile; audit names changed fields, never values) | ✓ | — | — | — | — | — |
 | `payment.collect` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `payment.refund` | ✓ | ✓ | — | ✓ | — | — |
 | `invoice.read` | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -47,7 +55,7 @@
 | `role.manage` | ✓ | — | — | — | — | — |
 | `staff.assign.manager` | ✓ | — | — | — | — | — |
 | `staff.assign.accountant` | ✓ | — | — | — | — | — |
-| `staff.self.update` (edit your own name, phone and email; needs `staff.manage` to reach the route) | ✓ | — | — | — | — | — |
+| `staff.self.update` (edit only your own name, phone and email through `PATCH /staff/me`; does not grant staff management) | ✓ | — | — | — | — | — |
 | `whatsapp.template.manage` (WA-001: WhatsApp template library; organization-level; sends nothing) | ✓ | — | — | — | — | — |
 | `whatsapp.settings.manage` (WA-001: WhatsApp Cloud API identifiers and default country code; WA-004: turn automatic messages on or off, pick their template and delay; organization-level) | ✓ | — | — | — | — | — |
 | `whatsapp.account.manage` (WA-002: add, link by QR or pairing code, unlink and archive WhatsApp numbers; manual test message to a consenting number; organization-level) | ✓ | — | — | — | — | — |
@@ -71,7 +79,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /branches`, `PATCH /branches/:id` | `branch.manage` |
 | `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
 | `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
-| All `/staff/*` operations | `staff.manage` |
+| `GET /staff`, `POST /staff`, `PATCH /staff/:userId` (another account only), `POST /staff/:userId/password`, `PUT /staff/:userId/assignments`, `POST /staff/:userId/disable`, `enable` | `staff.manage` |
+| `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone and email only |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
 | `GET /plans` | Staff authentication; global + visible-branch plans only |
@@ -146,3 +155,20 @@ The executable route-metadata test verifies that every registered controller han
 7. **Groups and explanations.** `src/common/permission-info.ts` puts every permission in one of eight groups with an Arabic label and explanation; `GET /roles/permissions` returns them in screen order. Its `Record<Permission, …>` type means a new permission cannot be added without a group and an explanation, and the route-policy test means a new route cannot be added without a documented permission, so every future function is customizable and explained by construction.
 
 | `PUT/DELETE /plans/:id/branch-prices/:branchId` (F-53) | `plan.manage` + branch in scope + OWNER (branch prices belong to organization-wide plans; SEC-PLAN-01) |
+
+## HR-02C — Employee contracts and compensation
+
+All eight permissions below are ORG-level and OWNER-only by default. They may be explicitly granted through the existing organization-level RBAC settings; branch-level assignments cannot satisfy them. Compensation access is separate from general contract access.
+
+| Permission | OWNER default | Other system roles |
+|---|:---:|:---:|
+| `hr.contracts.read` | ✓ | — |
+| `hr.contracts.create` | ✓ | — |
+| `hr.contracts.update` | ✓ | — |
+| `hr.contracts.submit` | ✓ | — |
+| `hr.contracts.approve` | ✓ | — |
+| `hr.contracts.terminate` | ✓ | — |
+| `hr.compensation.read` | ✓ | — |
+| `hr.compensation.manage` | ✓ | — |
+
+The API omits compensation fields unless `hr.compensation.read` is held. Supplying or changing compensation requires `hr.compensation.manage`. Approving a version that contains compensation also requires compensation-read access.

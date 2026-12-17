@@ -18,6 +18,9 @@ import {
   Building2,
   ClipboardList,
   Tags,
+  UserPlus,
+  CalendarClock,
+  SlidersHorizontal,
   Library,
   PlugZap,
   Smartphone,
@@ -25,7 +28,7 @@ import {
   Globe2,
   LayoutDashboard,
   LoaderCircle,
-  LayoutGrid,
+  Menu,
   LockKeyhole,
   ShieldCheck,
   Settings,
@@ -38,6 +41,9 @@ import {
   useAuth,
 } from './auth/AuthProvider';
 import MembersPage from './features/members/MembersPage';
+import AddMemberPage from './features/members/AddMemberPage';
+import FollowUpsPage from './features/members/FollowUpsPage';
+import SubscriptionSettingsPage from './features/packages/SubscriptionSettingsPage';
 import SubscriptionsRegisterPage from './features/subscriptions/SubscriptionsRegisterPage';
 import PackagesPage from './features/packages/PackagesPage';
 import LeadsPage from './features/leads/LeadsPage';
@@ -73,7 +79,7 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
@@ -82,6 +88,9 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   home: '#/',
   reception: '#/reception',
   members: '#/members',
+  memberCreate: '#/members/new',
+  followUps: '#/club/follow-ups',
+  subscriptionSettings: '#/plans/subscription-settings',
   subscriptions: '#/subscriptions',
   plans: '#/plans',
   packageCreate: '#/plans/new',
@@ -378,6 +387,10 @@ function DashboardShell() {
   const canOpenMembers = auth.hasPermission('member.read');
   const canOpenSubscriptions = auth.hasPermission('member.read');
   const canOpenPlans = auth.hasPermission('plan.manage');
+  // The wizard sells a subscription too, but a member can be added alone when the policy allows it.
+  const canOpenMemberCreate = auth.hasPermission('member.write');
+  const canOpenSubscriptionSettings = auth.hasPermission('subscription.settings.manage');
+  const canOpenFollowUps = auth.hasPermission('member.followup.manage');
   const canOpenLeads = auth.hasPermission('lead.manage');
   const canOpenCash = auth.hasPermission('cash.session') || auth.hasPermission('payment.collect');
   const canOpenInvoices = auth.hasPermission('invoice.read');
@@ -415,12 +428,17 @@ function DashboardShell() {
   const showingWhatsappAccounts = activeSection === 'whatsappAccounts' && canOpenWhatsappAccounts;
   const showingWhatsappMessages = activeSection === 'whatsappMessages' && canOpenWhatsappMessages;
   const showingWhatsappAutomations = activeSection === 'whatsappAutomations' && canOpenWhatsappSettings;
+  const showingMemberCreate = activeSection === 'memberCreate' && canOpenMemberCreate;
+  const showingFollowUps = activeSection === 'followUps' && canOpenFollowUps;
+  const showingSubscriptionSettings = activeSection === 'subscriptionSettings' && canOpenSubscriptionSettings;
   const navigationGroups: DashboardNavigationGroup[] = [
     {
       id: 'club',
       label: isArabic ? 'إدارة النادي' : 'Club management',
       items: [
         { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
+        { id: 'memberCreate', label: isArabic ? 'إضافة عضو' : 'Add member', icon: UserPlus, allowed: canOpenMemberCreate },
+        { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: CalendarClock, allowed: canOpenFollowUps },
         { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: ClipboardList, allowed: canOpenSubscriptions },
         { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
         { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
@@ -432,6 +450,7 @@ function DashboardShell() {
       items: [
         { id: 'plans', label: isArabic ? 'قائمة الباقات' : 'Package list', icon: Tags, allowed: canOpenPlans },
         { id: 'packageCreate', label: isArabic ? 'إضافة باقة' : 'Add package', icon: PlusCircle, allowed: canOpenPlans },
+        { id: 'subscriptionSettings', label: isArabic ? 'إعدادات الاشتراكات' : 'Subscription settings', icon: SlidersHorizontal, allowed: canOpenSubscriptionSettings },
       ],
     },
     {
@@ -544,6 +563,9 @@ function DashboardShell() {
         home: true,
         reception: canOpenReception,
         members: canOpenMembers,
+        memberCreate: canOpenMemberCreate,
+        followUps: canOpenFollowUps,
+        subscriptionSettings: canOpenSubscriptionSettings,
         subscriptions: canOpenSubscriptions,
         plans: canOpenPlans,
         packageCreate: canOpenPlans,
@@ -583,7 +605,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps]);
 
 
   function toggleSidebarPin() {
@@ -616,6 +638,9 @@ function DashboardShell() {
   function navigate(section: DashboardSection) {
     const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
       members: 'club',
+      memberCreate: 'club',
+      followUps: 'club',
+      subscriptionSettings: 'packages',
       subscriptions: 'club',
       plans: 'packages',
       packageCreate: 'packages',
@@ -749,6 +774,7 @@ function DashboardShell() {
 
       <div className={`min-h-screen ${sidebarSide === 'end' ? 'lg:pe-20' : 'lg:ps-20'}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+          <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" aria-hidden="true" /></button>
           {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
             {auth.isOwner && (
@@ -771,13 +797,22 @@ function DashboardShell() {
               </div>}
             </div>
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
-            {/* Phones have no sidebar on screen; this opens it. Sign out is in the staff menu. */}
-            <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><LayoutGrid className="h-5 w-5" aria-hidden="true" /></button>
           </div>
         </header>
 
         <main className="mx-auto max-w-7xl p-4 sm:p-7">
-          {showingMembers ? (
+          {showingMemberCreate ? (
+            <AddMemberPage
+              key={auth.branchId ?? 'no-branch'}
+              isArabic={isArabic}
+              onCancel={() => navigate('members')}
+              onOpenMember={(memberId) => { window.location.hash = `#/members/${encodeURIComponent(memberId)}`; }}
+            />
+          ) : showingFollowUps ? (
+            <FollowUpsPage isArabic={isArabic} key={auth.branchId ?? 'no-branch'} />
+          ) : showingSubscriptionSettings ? (
+            <SubscriptionSettingsPage isArabic={isArabic} />
+          ) : showingMembers ? (
             <MembersPage
               key={auth.branchId ?? 'no-branch'}
               isArabic={isArabic}

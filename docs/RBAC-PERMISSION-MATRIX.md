@@ -88,6 +88,8 @@
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
+| `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
+| `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 | `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 
@@ -262,3 +264,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - Two BRANCH-level codes, `hr.leaves.read` and `hr.leaves.approve` (default OWNER and BRANCH_MANAGER), and one ORG-level code, `hr.leaves.manage` (OWNER only), for leave types and each employee's own days a year.
 - `notify.leaves` joins the Roles group "الإشعارات والتنبيهات" (BRANCH; default OWNER and BRANCH_MANAGER). It shows the leave requests waiting at a branch, only together with `hr.leaves.read`. Per-employee exceptions accept the new kind `leaves`.
 - Nobody decides or cancels their own approved leave. An employee may withdraw their own request while it waits.
+
+## NOTIF-HUB-01 — Notification centre linked to the app (owner request 2026-12-17)
+
+- Every feature's alerts come from one source file under `src/notifications/sources/`, listed in `sources/index.ts`. A source names its receive kind and the screen permission of the page its cards open; an organization-wide source needs both at organization level.
+- New kinds: `notify.followups` (member follow-ups due) and `notify.stock` (low or out of stock), BRANCH level, defaults following `member.followup.manage` and `stock.read`; migration `20261217210000_notif_hub_01_feature_alerts` copies their setting rows. Failed WhatsApp messages join `notify.whatsapp` with `whatsapp.message.manage`.
+- `notification-sources.spec.ts` fails the build when a kind has no switch in the alerts group, a switch has no source, a source opens no real screen, or a system role's default switch differs from whether it can open a screen of that kind. So every future feature with alerts appears in Roles by itself.
+

@@ -123,6 +123,9 @@ export const PERMISSIONS = [
   'notify.whatsapp',
   // HR-SHIFTS-03: late or absent staff today, and attendance corrections waiting; defaults follow hr.attendance.read.
   'notify.attendance',
+  // NOTIF-HUB-01 (owner request 2026-12-17): every feature with alerts gets its receive switch.
+  'notify.followups',
+  'notify.stock',
   // HR-LEAVES-04: leave requests waiting for a decision; defaults follow hr.leaves.approve.
   'notify.leaves',
 ] as const;
@@ -227,6 +230,8 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.cash': 'BRANCH',
   'notify.whatsapp': 'ORG',
   'notify.attendance': 'BRANCH',
+  'notify.followups': 'BRANCH',
+  'notify.stock': 'BRANCH',
   'notify.leaves': 'BRANCH',
 };
 
@@ -302,6 +307,8 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.leads',
     'notify.cash',
     'notify.attendance',
+    'notify.followups',
+    'notify.stock',
     'notify.leaves',
   ],
   RECEPTIONIST: [
@@ -326,8 +333,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.subscriptions',
     'notify.leads',
     'notify.cash',
+    'notify.followups',
+    'notify.stock',
   ],
-  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash'],
+  ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock'],
   TRAINER: ['member.read'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };

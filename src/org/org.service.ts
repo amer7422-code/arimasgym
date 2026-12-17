@@ -8,6 +8,7 @@ import { loadStaffContext, settingsFor } from '../auth/staff-loader';
 import { hasPermission, narrowScopeToPermissions, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
 import { isValidTimeZone } from '../common/dates';
+import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AssignmentDto, CreateBranchDto, CreateStaffDto, UpdateBranchDto, UpdateStaffDto } from './org.dto';
 import type { BranchResponse, ResetStaffPasswordResponse, StaffResponse } from './org.response';
@@ -110,8 +111,8 @@ export class OrgService {
   async listStaff(actor: StaffContext): Promise<StaffResponse[]> {
     return this.withRbacLock(async (tx) => {
       const current = await loadStaffContext(tx, actor.userId);
-      if (!current.permissions.has('staff.manage')) throw new ForbiddenException();
-      const scoped = narrowScopeToPermissions(current, ['staff.manage']);
+      if (!current.permissions.has('staff.read')) throw new ForbiddenException();
+      const scoped = narrowScopeToPermissions(current, ['staff.read']);
       const assignmentScope = scoped.branchScope.kind === 'all' ? {} : { branchId: { in: scoped.branchScope.branchIds } };
       return tx.user.findMany({
         where: { staffAssignments: { some: assignmentScope } },
@@ -137,6 +138,10 @@ export class OrgService {
     try {
       return await this.withRbacLock(async (tx) => {
         const current = await loadStaffContext(tx, actor.userId);
+        // HR-RBAC-01: staff.create is needed in every branch the new account is given, on top of the assign rules.
+        if (!isOwner(current) && dto.assignments.some((a) => !a.branchId || !hasPermission(current, 'staff.create', a.branchId))) {
+          throw new ForbiddenException('branch is outside your scope');
+        }
         const assignments = await this.checkGrantable(tx, current, dto.assignments);
         const user = await tx.user.create({
           data: { fullName: dto.fullName, phone, email, passwordHash, mustChangePassword: true, staffAssignments: { create: assignments } },
@@ -202,7 +207,7 @@ export class OrgService {
     const data = this.staffProfileData(dto);
     try {
       return await this.withRbacLock(async (tx) => {
-        const { target } = await this.loadManageable(tx, actor, userId);
+        const { target } = await this.loadManageable(tx, actor, userId, 'staff.update');
         if (target.id === actor.userId) throw new ForbiddenException('Use PATCH /staff/me to update your own profile');
         return this.persistStaffProfile(tx, target, data);
       });
@@ -266,7 +271,7 @@ export class OrgService {
   async resetPassword(actor: StaffContext, userId: string, password: string): Promise<ResetStaffPasswordResponse> {
     const passwordHash = await hashPassword(password);
     await this.withRbacLock(async (tx) => {
-      const { target } = await this.loadManageable(tx, actor, userId);
+      const { target } = await this.loadManageable(tx, actor, userId, 'staff.password.reset');
       if (target.id === actor.userId) throw new ForbiddenException('Use POST /auth/password to change your own password');
       await tx.user.update({ where: { id: userId }, data: { passwordHash, mustChangePassword: true, sessionVersion: { increment: 1 } } });
       await this.tokens.revokeAllForUser(userId, undefined, tx);
@@ -277,7 +282,7 @@ export class OrgService {
 
   async setStatus(actor: StaffContext, userId: string, status: 'ACTIVE' | 'DISABLED'): Promise<StaffResponse> {
     return this.withRbacLock(async (tx) => {
-      const { target } = await this.loadManageable(tx, actor, userId);
+      const { target } = await this.loadManageable(tx, actor, userId, 'staff.status');
       if (target.id === actor.userId) throw new ForbiddenException('You cannot disable yourself');
       if (status === 'DISABLED') await this.ensureOwnerRemains(tx, userId, false);
       const updated = await tx.user.update({ where: { id: userId }, data: { status, sessionVersion: { increment: 1 } }, select: STAFF_SELECT });
@@ -296,7 +301,7 @@ export class OrgService {
   }
 
   // Management is strictly for another account. Self-service is handled by updateOwnStaffProfile.
-  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string) {
+  private async loadManageable(tx: Prisma.TransactionClient, actor: StaffContext, userId: string, action?: Permission) {
     const target = await tx.user.findUnique({ where: { id: userId }, select: STAFF_SELECT });
     if (!target || target.staffAssignments.length === 0) throw new NotFoundException();
     if (target.id === actor.userId) throw new ForbiddenException('Use the dedicated self-service route');
@@ -304,6 +309,12 @@ export class OrgService {
     const targetContext = await loadStaffContext(tx, userId);
     const targetAssignments = target.staffAssignments.map((a) => ({ role: a.role, branchId: a.branchId, customRoleId: a.customRoleId }));
     if (manageRefusal(current, targetContext, targetAssignments) !== null) throw new NotFoundException();
+    // HR-RBAC-01: the action's own permission must be held in every branch of the target, as staff.manage is.
+    // manageRefusal already leaves all-branch targets to the owner, so every branchId here is set.
+    if (action !== undefined && !isOwner(current)) {
+      const needed: Permission = action;
+      if (targetAssignments.some((a) => a.branchId === null || !hasPermission(current, needed, a.branchId))) throw new NotFoundException();
+    }
     return { current, target };
   }
 

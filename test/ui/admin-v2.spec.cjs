@@ -1819,8 +1819,8 @@ test('React administration manages branch details, weekly hours and closure date
 test('subscription plans workspace manages plan prices while administration manages staff', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1', fullName: 'مالك تجريبي', phone: '+249900000000',
-    roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage'],
-    branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage'] }],
+    roles: ['OWNER'], permissions: ['plan.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'],
+    branchPermissions: [{ branchId: null, permissions: ['plan.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'] }],
   });
   let plan = { id: 'plan-1', branchId: null, typeId: null, typeName: null, archivedAt: null, showInApp: false,  name: 'شهري', durationDays: 30, sessions: null, price: '1000.00', currency: 'SDG', access: 'ALL_BRANCHES', allowedBranchIds: [], maxFreezeDays: 30, isActive: true, branchPrices: [], priceAtBranch: { branchId: 'branch-1', price: '1000.00', currency: 'SDG' } };
   let staff = { id: 'staff-1', fullName: 'موظف تجريبي', phone: '+249922222222', email: null, status: 'ACTIVE', lastLoginAt: null, staffAssignments: [{ role: 'TRAINER', branchId: 'branch-1', branch: { code: 'KRT1', name: 'الخرطوم' } }] };
@@ -2067,12 +2067,12 @@ test('late reports response from the previous branch cannot overwrite active bra
 const roleNavigationScenarios = [
   {
     role: 'OWNER',
-    permissions: ['branch.manage', 'staff.manage', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    permissions: ['branch.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'plan.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
     visible: ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'قائمة الباقات', 'إضافة باقة', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
     role: 'BRANCH_MANAGER',
-    permissions: ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
+    permissions: ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'],
     visible: ['الأعضاء', 'إضافة عضو', 'سجل الاشتراكات', 'العملاء المحتملون', 'الصندوق والمدفوعات', 'الفواتير', 'سجل التدقيق', 'التقارير', 'استيراد الأعضاء', 'الإدارة والإعدادات'],
   },
   {
@@ -2132,7 +2132,7 @@ for (const scenario of roleNavigationScenarios) {
 
 
 test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
-  const permissions = ['staff.manage', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
+  const permissions = ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
   const requests = [];
   await mockApi(page, {
     id: 'manager-1', fullName: 'مدير فرع تجريبي', phone: '+249900000000',
@@ -2211,8 +2211,8 @@ test('domain navigation groups collapse and reveal only permitted workspace link
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'],
-    branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage'] }],
+    permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'],
+    branchPermissions: [{ branchId: null, permissions: ['report.view', 'checkin.record', 'member.read', 'lead.manage', 'cash.session', 'payment.collect', 'invoice.read', 'audit.read', 'import.run', 'branch.manage', 'plan.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'] }],
   });
 
   await page.route('**/reports/summary**', (route) => route.fulfill({
@@ -2440,7 +2440,7 @@ test('administration workspace keeps a stable sidebar and supports a persistent 
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['branch.manage', 'plan.manage', 'staff.manage'],
+    permissions: ['branch.manage', 'plan.manage', 'staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'],
   });
   await page.route('**/branches?includeInactive=true', (route) => route.fulfill({
     status: 200, contentType: 'application/json', body: JSON.stringify(branches),
@@ -3460,8 +3460,8 @@ test('users sidebar menu separates the user list from creating a new user', asyn
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['staff.manage'],
-    branchPermissions: [{ branchId: null, permissions: ['staff.manage'] }],
+    permissions: ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'],
+    branchPermissions: [{ branchId: null, permissions: ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status'] }],
   });
   await page.route('**/staff', (route) => route.fulfill({
     status: 200,

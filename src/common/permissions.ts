@@ -66,6 +66,14 @@ export const PERMISSIONS = [
   'staff.assign.accountant',
   // Editing only the authenticated account's name, phone (the login) and email through PATCH /staff/me. OWNER only by default.
   'staff.self.update',
+  // HR-RBAC-01 (owner approval 2026-12-17): staff.manage split by action. staff.read lists staff on its own; the
+  // other four are switches on top of staff.manage, which keeps assignments and the right to give a base role.
+  // Defaults follow staff.manage (OWNER, BRANCH_MANAGER), so nobody gains or loses access until the owner changes a switch.
+  'staff.read',
+  'staff.create',
+  'staff.update',
+  'staff.password.reset',
+  'staff.status',
   // WhatsApp (WA-001). Organization-level; OWNER only by default. Phase 1 sends no message.
   'whatsapp.template.manage',
   'whatsapp.settings.manage',
@@ -152,6 +160,11 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'staff.assign.manager': 'ORG',
   'staff.assign.accountant': 'ORG',
   'staff.self.update': 'BRANCH',
+  'staff.read': 'BRANCH',
+  'staff.create': 'BRANCH',
+  'staff.update': 'BRANCH',
+  'staff.password.reset': 'BRANCH',
+  'staff.status': 'BRANCH',
   'whatsapp.template.manage': 'ORG',
   'whatsapp.settings.manage': 'ORG',
   'whatsapp.account.manage': 'ORG',
@@ -187,6 +200,11 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
   OWNER: PERMISSIONS,
   BRANCH_MANAGER: [
     'staff.manage',
+    'staff.read',
+    'staff.create',
+    'staff.update',
+    'staff.password.reset',
+    'staff.status',
     'member.read',
     'member.contact.read',
     'member.finance.read',

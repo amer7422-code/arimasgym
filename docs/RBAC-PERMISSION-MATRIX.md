@@ -10,7 +10,12 @@
 | Permission | OWNER | BRANCH_MANAGER | RECEPTIONIST | ACCOUNTANT | TRAINER | KIOSK |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | `branch.manage` | ✓ | — | — | — | — | — |
-| `staff.manage` | ✓ | ✓ | — | — | — | — |
+| `staff.manage` (assignments; base for the four staff actions below) | ✓ | ✓ | — | — | — | — |
+| `staff.read` (list staff; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
+| `staff.create` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
+| `staff.update` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
+| `staff.password.reset` (with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
+| `staff.status` (disable/enable, with `staff.manage`; HR-RBAC-01) | ✓ | ✓ | — | — | — | — |
 | `member.read` | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | `member.finance.read` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `member.write` | ✓ | ✓ | ✓ | — | — | — |
@@ -86,7 +91,12 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /branches`, `PATCH /branches/:id` | `branch.manage` |
 | `PUT /branches/:id/hours`, `POST /branches/:id/closures`, `DELETE /branches/:id/closures/:closureId` (F-52) | `branch.manage` + branch in scope |
 | `GET /branches/:id/schedule` (F-52) | any staff with the branch in scope |
-| `GET /staff`, `POST /staff`, `PATCH /staff/:userId` (another account only), `POST /staff/:userId/password`, `PUT /staff/:userId/assignments`, `POST /staff/:userId/disable`, `enable` | `staff.manage` |
+| `GET /staff` | `staff.read` (HR-RBAC-01) |
+| `POST /staff` | `staff.create` + `staff.manage`; `staff.create` is checked in every branch the new account is given |
+| `PATCH /staff/:userId` (another account only) | `staff.update` + `staff.manage`, both held in every branch of the target |
+| `POST /staff/:userId/password` | `staff.password.reset` + `staff.manage`, both held in every branch of the target |
+| `POST /staff/:userId/disable`, `enable` | `staff.status` + `staff.manage`, both held in every branch of the target |
+| `PUT /staff/:userId/assignments` | `staff.manage` |
 | `PATCH /staff/me` | `staff.self.update` only; identity comes from the authenticated token; name, phone and email only |
 | `GET /dashboard-customization/access` | Staff authentication; effective access resolved from role settings and optional employee override |
 | `GET/PUT/DELETE /dashboard-customization/settings` | `staff.manage` plus OWNER-only service check; every change is audited |
@@ -179,3 +189,11 @@ All eight permissions below are ORG-level and OWNER-only by default. They may be
 | `hr.compensation.manage` | ✓ | — |
 
 The API omits compensation fields unless `hr.compensation.read` is held. Supplying or changing compensation requires `hr.compensation.manage`. Approving a version that contains compensation also requires compensation-read access.
+
+## HR-RBAC-01 — Staff permission split (owner approval 2026-12-17)
+
+- `staff.manage` is split by action. `staff.read` lists staff on its own; `staff.create`, `staff.update`, `staff.password.reset` and `staff.status` are switches on top of `staff.manage`, which keeps assignments and the right to give the RECEPTIONIST, TRAINER and KIOSK base roles.
+- All five are BRANCH level and never held by the kiosk. Code defaults give them to OWNER and BRANCH_MANAGER, the same roles as `staff.manage`.
+- Migration `20261217150000_hr_rbac_01_staff_permission_split` copies every existing `staff.manage` setting row (system or custom role, organization or branch) to the five codes with the same value, so no role gains or loses access on release.
+- The service checks the action permission in every branch of the target account (refused as 404, like other staff refusals); owner protection, the all-branch rule and the subset rule are unchanged.
+- HR contracts: nobody approves a contract version of their own employee profile, the owner included (in addition to the existing submitter rule).

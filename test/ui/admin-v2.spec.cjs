@@ -33,7 +33,7 @@ async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
     || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();
-    if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => setTimeout(resolve, branding.delayGetMs));
+    if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => globalThis.setTimeout(resolve, branding.delayGetMs));
     if (request.method() === 'PUT') {
       if (!permitted('branding.manage')) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
       const body = request.postDataJSON();

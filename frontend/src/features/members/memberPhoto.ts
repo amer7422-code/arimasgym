@@ -1,3 +1,5 @@
+import { loadImageFile } from '../../shared/imageFile';
+
 // MEM-ADD-004: the member photo is kept as a small data URL. The screen shrinks the picture before it is sent, so
 // the server only ever stores a few dozen kilobytes per member.
 
@@ -45,22 +47,11 @@ export function shrinkToDataUrl(source: CanvasImageSource, width: number, height
   return null;
 }
 
-export function fileToPhoto(file: File): Promise<string> {
+export async function fileToPhoto(file: File): Promise<string> {
   const problem = sourceProblem(file);
-  if (problem) return Promise.reject(new Error(problem));
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const img = new Image();
-    img.onload = () => {
-      const result = shrinkToDataUrl(img, img.naturalWidth, img.naturalHeight);
-      URL.revokeObjectURL(url);
-      if (result) resolve(result);
-      else reject(new Error('unreadable'));
-    };
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error('unreadable'));
-    };
-    img.src = url;
-  });
+  if (problem) throw new Error(problem);
+  const img = await loadImageFile(file);
+  const result = shrinkToDataUrl(img, img.naturalWidth, img.naturalHeight);
+  if (!result) throw new Error('unreadable');
+  return result;
 }

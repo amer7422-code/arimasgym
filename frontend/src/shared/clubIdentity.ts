@@ -2,6 +2,8 @@
 // palette on this device by colour rules (no outside service). The palette is applied as CSS variables
 // on the app's root element, so every screen picks it up.
 
+import { loadImageFile } from './imageFile';
+
 export type ClubIdentity = {
   name: string;
   /** Small PNG data URL (at most LOGO_SIZE px), or null for no logo. */
@@ -163,31 +165,23 @@ export function persistClubIdentity(identity: ClubIdentity | null, storage: Iden
 
 /** Reads a chosen image file, shrinks it to LOGO_SIZE and returns a PNG data URL plus its main colours. */
 export async function prepareLogo(file: File): Promise<{ logo: string; colours: string[] }> {
-  const url = URL.createObjectURL(file);
-  try {
-    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
-      const element = new Image();
-      element.onload = () => resolve(element);
-      element.onerror = () => reject(new Error('image'));
-      element.src = url;
-    });
-    let colours: string[] | null = null;
-    // The server keeps logos up to LOGO_MAX_CHARS; a busy picture is tried smaller, then as WebP.
-    for (const size of [LOGO_SIZE, 112, 80]) {
-      const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight, 1));
-      const canvas = document.createElement('canvas');
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-      const context = canvas.getContext('2d');
-      if (!context) throw new Error('canvas');
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
-      colours ??= dominantColours(context.getImageData(0, 0, canvas.width, canvas.height).data);
-      for (const encoded of [canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', 0.85)]) {
-        if (encoded.length <= LOGO_MAX_CHARS && /^data:image\/(png|webp);base64,/.test(encoded)) return { logo: encoded, colours };
-      }
+  const image = await loadImageFile(file).catch(() => {
+    throw new Error('image');
+  });
+  let colours: string[] | null = null;
+  // The server keeps logos up to LOGO_MAX_CHARS; a busy picture is tried smaller, then as WebP.
+  for (const size of [LOGO_SIZE, 112, 80]) {
+    const scale = Math.min(1, size / Math.max(image.naturalWidth, image.naturalHeight, 1));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext('2d');
+    if (!context) throw new Error('canvas');
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    colours ??= dominantColours(context.getImageData(0, 0, canvas.width, canvas.height).data);
+    for (const encoded of [canvas.toDataURL('image/png'), canvas.toDataURL('image/webp', 0.85)]) {
+      if (encoded.length <= LOGO_MAX_CHARS && /^data:image\/(png|webp);base64,/.test(encoded)) return { logo: encoded, colours };
     }
-    throw new Error('too large');
-  } finally {
-    URL.revokeObjectURL(url);
   }
+  throw new Error('too large');
 }

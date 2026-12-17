@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fileToDataUrl, loadImageFile } from './imageFile';
 
-const PNG_BYTES = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+// The PNG signature: enough for the reader; the picture itself is never decoded in these tests.
+const PNG_BYTES = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
 describe('picked picture files', () => {
   afterEach(() => vi.unstubAllGlobals());

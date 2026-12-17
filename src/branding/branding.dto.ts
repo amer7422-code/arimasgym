@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsIn, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
+import { IsISO8601, IsIn, IsOptional, IsString, Matches, MaxLength, ValidateIf } from 'class-validator';
 
 export const ACCENT_MODES = ['current', 'functional', 'liquid', 'club'] as const;
 export type ClubAccentMode = (typeof ACCENT_MODES)[number];
@@ -49,6 +49,13 @@ export class UpdateBrandingDto {
   @ValidateIf((_, value) => value !== null)
   @IsIn(ACCENT_MODES)
   accentMode?: ClubAccentMode | null;
+
+  // The updatedAt the editor last read (null when nothing was saved yet). When it no longer matches, another
+  // device saved in between, and the save is refused rather than writing over the newer branding.
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsISO8601({ strict: true })
+  expectedUpdatedAt?: string | null;
 }
 
 export interface BrandingResponse {

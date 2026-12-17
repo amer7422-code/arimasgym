@@ -20478,6 +20478,16 @@
               }
             }
           },
+          "409": {
+            "description": "The branding changed elsewhere since the editor read it",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limit exceeded",
             "content": {
@@ -30444,6 +30454,14 @@
               "club",
               null
             ]
+          },
+          "expectedUpdatedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The updatedAt the editor last read (null when nothing was saved yet). A mismatch means another device saved in between: 409, nothing written."
           }
         }
       },

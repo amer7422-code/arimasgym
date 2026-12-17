@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import type { ClubBranding } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import type { StaffContext } from '../auth/staff-scope';
@@ -35,7 +35,14 @@ export class BrandingService {
       updatedById: staff.userId,
     };
     return this.prisma.$transaction(async (tx) => {
+      // Lock the row (when it exists) so two saves cannot both pass the check below.
+      await tx.$queryRaw`SELECT id FROM club_branding WHERE id = ${BRANDING_ID} FOR UPDATE`;
       const before = await tx.clubBranding.findUnique({ where: { id: BRANDING_ID } });
+      if (dto.expectedUpdatedAt !== undefined) {
+        const current = before?.updatedAt.toISOString() ?? null;
+        const expected = dto.expectedUpdatedAt === null ? null : new Date(dto.expectedUpdatedAt).toISOString();
+        if (current !== expected) throw new ConflictException('the club branding was changed elsewhere; reload it before saving');
+      }
       const row = await tx.clubBranding.upsert({ where: { id: BRANDING_ID }, create: { id: BRANDING_ID, ...data }, update: data });
       // The audit row names what changed; it does not copy the logo image.
       const changed = (['clubName', 'logo', 'primaryColor', 'secondaryColor', 'accentMode'] as const).filter((field) => (before?.[field] ?? null) !== row[field]);

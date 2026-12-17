@@ -61,6 +61,7 @@ const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMess
 const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
 import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, type ClubBranding } from './shared/clubBranding';
+import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
 import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
@@ -356,6 +357,8 @@ function DashboardShell() {
   // The club identity and colour style come from the server, so every device shows the same. Until a
   // club-wide colour style is chosen, each person keeps the style they picked before (kept on their device).
   const [branding, setBranding] = useState<ClubBranding>(() => readBrandingCache(localStorage));
+  // The cached copy only paints early; nothing is saved until the server copy has loaded.
+  const [brandingStatus, setBrandingStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
@@ -399,6 +402,7 @@ function DashboardShell() {
   const canOpenAdministration = auth.hasPermission('settings.view');
   const canManageBranding = auth.hasPermission('branding.manage');
   const signedInUserId = auth.user?.id;
+  const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
   useEffect(() => {
     if (!signedInUserId) return;
     let cancelled = false;
@@ -407,10 +411,16 @@ function DashboardShell() {
         if (cancelled) return;
         setBranding(loaded);
         writeBrandingCache(loaded, localStorage);
+        setBrandingStatus('ready');
       })
-      .catch(() => undefined);
+      .catch(() => { if (!cancelled) setBrandingStatus('failed'); });
     return () => { cancelled = true; };
-  }, [signedInUserId]);
+  }, [signedInUserId, brandingLoadRequest]);
+
+  function reloadBranding() {
+    setBrandingStatus('loading');
+    setBrandingLoadRequest((count) => count + 1);
+  }
   const canOpenPolicies = auth.hasPermission('membership.policy.manage');
   const canOpenRoles = auth.hasPermission('role.manage');
   const canOpenStore = auth.hasPermission('product.read');
@@ -619,11 +629,23 @@ function DashboardShell() {
   }
 
   // Saves the club identity and colour style for every staff member. Needs branding.manage; the server checks it too.
-  async function changeBranding(next: ClubBranding): Promise<void> {
+  async function changeBranding(next: Omit<ClubBranding, 'updatedAt'>): Promise<void> {
     if (!canManageBranding) throw new Error(isArabic ? 'تعديل الهوية يحتاج صلاحية العلامة التجارية والهوية.' : 'Changing the identity needs the brand and identity permission.');
-    const saved = await saveBranding(next);
-    setBranding(saved);
-    writeBrandingCache(saved, localStorage);
+    if (brandingStatus !== 'ready') throw new Error(isArabic ? 'انتظر حتى تُحمَّل الهوية المحفوظة.' : 'Wait until the saved identity has loaded.');
+    try {
+      const saved = await saveBranding({ ...next, updatedAt: branding.updatedAt });
+      setBranding(saved);
+      writeBrandingCache(saved, localStorage);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) {
+        // Another device saved since this one read it: load the newer copy and save nothing.
+        reloadBranding();
+        throw new Error(isArabic
+          ? 'غُيّرت الهوية من جهاز آخر قبل قليل، فلم يُحفظ شيء. حمّلتُ الهوية الأحدث؛ راجع الحقول ثم طبّق مجدداً.'
+          : 'The identity was just changed on another device, so nothing was saved. The newer one is loaded; check the fields, then apply again.');
+      }
+      throw error;
+    }
   }
 
   function openSettingsLink(link: SettingsLink) {
@@ -866,6 +888,8 @@ function DashboardShell() {
                 onSidebarSideChange: changeSidebarSide,
                 clubIdentity,
                 canEditIdentity: canManageBranding,
+                brandingStatus,
+                onBrandingReload: reloadBranding,
                 onBrandingChange: changeBranding,
               }}
               isArabic={isArabic}

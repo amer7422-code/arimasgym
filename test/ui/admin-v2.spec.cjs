@@ -24,7 +24,7 @@ function withSettingsDefaults(user) {
 }
 
 function brandingStore(initial = {}) {
-  return { identity: null, accentMode: null, updatedAt: null, puts: [], ...initial };
+  return { identity: null, accentMode: null, updatedAt: null, puts: [], saves: 0, delayGetMs: 0, ...initial };
 }
 
 async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
@@ -33,15 +33,21 @@ async function mockApi(page, givenUser, { branding = brandingStore() } = {}) {
     || (user.branchPermissions ?? []).some((grant) => grant.permissions.includes(permission));
   await page.route('**/settings/branding', async (route) => {
     const request = route.request();
+    if (request.method() === 'GET' && branding.delayGetMs > 0) await new Promise((resolve) => setTimeout(resolve, branding.delayGetMs));
     if (request.method() === 'PUT') {
       if (!permitted('branding.manage')) return route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ message: 'Forbidden' }) });
       const body = request.postDataJSON();
       branding.puts.push(body);
+      // Like the server: a save based on an older read is refused and writes nothing.
+      if (body.expectedUpdatedAt !== undefined && body.expectedUpdatedAt !== branding.updatedAt) {
+        return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ message: 'changed elsewhere' }) });
+      }
       branding.identity = body.primaryColor
         ? { name: body.clubName ?? '', logo: body.logo ?? null, primary: body.primaryColor, secondary: body.secondaryColor }
         : null;
       branding.accentMode = body.accentMode ?? null;
-      branding.updatedAt = '2026-12-16T00:00:00.000Z';
+      branding.saves += 1;
+      branding.updatedAt = new Date(Date.UTC(2026, 11, 16, 0, 0, branding.saves)).toISOString();
     }
     const { identity, accentMode, updatedAt } = branding;
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ identity, accentMode, updatedAt }) });
@@ -3337,4 +3343,68 @@ test('a club identity the owner saves on one device shows on another staff membe
     await ownerContext.close();
     await staffContext.close();
   }
+});
+
+test('the identity form waits for the saved identity, follows it when it arrives and keeps edits made meanwhile', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore({
+    identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' },
+    accentMode: 'club',
+    updatedAt: '2026-12-15T10:00:00.000Z',
+    delayGetMs: 2500,
+  });
+  await mockApi(page, { id: 'owner-slow-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+  await login(page);
+  await openAppearanceSettings(page);
+
+  // Opened before the saved identity arrived: nothing can be saved yet.
+  await expect(page.getByText('جارٍ تحميل الهوية المحفوظة… يُفعَّل الحفظ بعد وصولها.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'استعادة المظهر الافتراضي' })).toBeDisabled();
+  await expect(page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' })).toBeDisabled();
+
+  // When it arrives, the untouched fields show it and saving opens.
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym');
+  await expect(page.getByLabel('اللون الأساسي', { exact: true })).toHaveValue('#2c888b');
+  await expect(page.getByText('جارٍ تحميل الهوية المحفوظة… يُفعَّل الحفظ بعد وصولها.')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'تطبيق على الواجهة' })).toBeEnabled();
+  await page.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+  await expect(page.getByText('حُفظت هوية النادي وطُبّقت على الواجهة في كل الأجهزة.')).toBeVisible();
+  expect(branding.puts.at(-1)).toMatchObject({ clubName: 'Optimum Gym', primaryColor: '#2c888b', expectedUpdatedAt: '2026-12-15T10:00:00.000Z' });
+
+  // Another device renames the club. After a reload, an edit typed before that newer copy arrives stays as typed.
+  branding.identity = { ...branding.identity, name: 'Optimum Gym Club' };
+  await page.reload();
+  await openAppearanceSettings(page);
+  await page.getByLabel('اسم النادي').fill('Optimum Gym Khartoum');
+  await expect(page.getByText('وصلت هوية محفوظة أحدث. تعديلاتك باقية؛ راجعها قبل التطبيق.')).toBeVisible();
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym Khartoum');
+});
+
+test('a save based on an identity another device has since changed is refused, and the newer one loads', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore({
+    identity: { name: 'Optimum Gym', logo: null, primary: '#2c888b', secondary: '#f53433' },
+    accentMode: 'club',
+    updatedAt: '2026-12-15T10:00:00.000Z',
+  });
+  await mockApi(page, { id: 'owner-stale-identity', fullName: 'مالك تجريبي', phone: '+249900000000', roles: ['OWNER'], permissions: ['member.read'] }, { branding });
+  await login(page);
+  await openAppearanceSettings(page);
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym');
+
+  // Meanwhile another device saves a newer identity.
+  branding.identity = { name: 'Optimum Gym Omdurman', logo: null, primary: '#1d4ed8', secondary: '#f59e0b' };
+  branding.updatedAt = '2026-12-15T11:00:00.000Z';
+
+  await page.getByLabel('اسم النادي').fill('Optimum Gym Bahri');
+  await page.getByRole('button', { name: 'توليد الهوية' }).click();
+  await page.getByRole('button', { name: 'تطبيق على الواجهة' }).click();
+  await expect(page.getByText('غُيّرت الهوية من جهاز آخر قبل قليل، فلم يُحفظ شيء. حمّلتُ الهوية الأحدث؛ راجع الحقول ثم طبّق مجدداً.')).toBeVisible();
+  expect(branding.identity.name).toBe('Optimum Gym Omdurman');
+  // The newer identity now styles the app; the owner's own edit is still in the field to decide on.
+  await expect(page.locator('aside')).toContainText('Optimum Gym Omdurman');
+  await expect(page.getByLabel('اسم النادي')).toHaveValue('Optimum Gym Bahri');
 });

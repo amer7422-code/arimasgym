@@ -67,6 +67,17 @@ describe('club branding (e2e)', () => {
     await put(tok.owner, { ...identity, accentMode: 'neon' }).expect(400);
   });
 
+  it('refuses a save based on an older read, so a newer identity is never written over', async () => {
+    const current = (await get(tok.owner).expect(200)).body as { updatedAt: string };
+    await put(tok.owner, { ...identity, clubName: 'Stale', expectedUpdatedAt: '2026-01-01T00:00:00.000Z' }).expect(409);
+    await put(tok.owner, { ...identity, clubName: 'Stale', expectedUpdatedAt: null }).expect(409);
+    expect((await get(tok.owner).expect(200)).body.identity.name).toBe('Optimum Gym');
+    const fresh = await put(tok.owner, { ...identity, clubName: 'Optimum Gym', expectedUpdatedAt: current.updatedAt }).expect(200);
+    // The same read cannot be used twice: the first save moved updatedAt on.
+    await put(tok.owner, { ...identity, clubName: 'Second', expectedUpdatedAt: current.updatedAt }).expect(409);
+    expect(fresh.body.updatedAt).not.toBe(current.updatedAt);
+  });
+
   it('restores the default look when the owner clears it', async () => {
     const cleared = await put(tok.owner, { primaryColor: null, secondaryColor: null, accentMode: null }).expect(200);
     expect(cleared.body).toMatchObject({ identity: null, accentMode: null });

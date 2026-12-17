@@ -20,8 +20,11 @@ type Props = {
   clubIdentity: ClubIdentity | null;
   /** Holders of branding.manage change the club name, logo, colours and colour style; everyone else sees them read-only. */
   canEditIdentity: boolean;
+  /** Whether the server copy has loaded. Until it has, nothing can be saved, so an old copy never overwrites it. */
+  brandingStatus: 'loading' | 'ready' | 'failed';
+  onBrandingReload: () => void;
   /** Saves the branding for every staff member on every device; rejects when the server refuses. */
-  onBrandingChange: (next: ClubBranding) => Promise<void>;
+  onBrandingChange: (next: Omit<ClubBranding, 'updatedAt'>) => Promise<void>;
 };
 
 const DEFAULT_PRIMARY = '#2c888b';
@@ -82,6 +85,24 @@ export default function BrandIdentityPanel(props: Props) {
   const [generated, setGenerated] = useState(Boolean(clubIdentity));
   const [message, setMessage] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // Edits not saved yet. When a newer saved identity arrives, untouched fields follow it; edits are kept.
+  const [dirty, setDirty] = useState(false);
+  const ready = props.brandingStatus === 'ready';
+  const identityKey = JSON.stringify(clubIdentity);
+  const [seenIdentityKey, setSeenIdentityKey] = useState(identityKey);
+  if (identityKey !== seenIdentityKey) {
+    setSeenIdentityKey(identityKey);
+    if (dirty) {
+      if (message === null) setMessage(isArabic ? 'وصلت هوية محفوظة أحدث. تعديلاتك باقية؛ راجعها قبل التطبيق.' : 'A newer saved identity arrived. Your edits are kept; check them before applying.');
+    } else {
+      setName(clubIdentity?.name ?? '');
+      setLogo(clubIdentity?.logo ?? null);
+      setLogoColours([]);
+      setPrimary(clubIdentity?.primary ?? DEFAULT_PRIMARY);
+      setSecondary(clubIdentity?.secondary ?? DEFAULT_SECONDARY);
+      setGenerated(Boolean(clubIdentity));
+    }
+  }
   const palette = useMemo(() => generateClubPalette(primary, secondary), [primary, secondary]);
   const shownName = name.trim() || (isArabic ? 'اسم النادي' : 'Club name');
 
@@ -98,6 +119,7 @@ export default function BrandIdentityPanel(props: Props) {
       setLogo(prepared.logo);
       setLogoColours(prepared.colours);
       setGenerated(false);
+      setDirty(true);
       setMessage(prepared.colours.length > 0
         ? (isArabic ? 'وجدت ألوان الشعار، ويمكنك استعمالها للهوية.' : 'Found the logo colours; you can use them for the identity.')
         : null);
@@ -110,6 +132,7 @@ export default function BrandIdentityPanel(props: Props) {
     if (logoColours[0]) setPrimary(logoColours[0]);
     if (logoColours[1]) setSecondary(logoColours[1]);
     setGenerated(false);
+    setDirty(true);
   }
 
   function generate() {
@@ -117,8 +140,8 @@ export default function BrandIdentityPanel(props: Props) {
     setMessage(isArabic ? 'تولّدت هوية النادي. راجع المعاينة ثم طبّقها على الواجهة لكل الموظفين.' : 'The club identity is ready. Check the preview, then apply it.');
   }
 
-  async function save(next: ClubBranding, done: string): Promise<boolean> {
-    if (!canEditIdentity || saving) return false;
+  async function save(next: Omit<ClubBranding, 'updatedAt'>, done: string): Promise<boolean> {
+    if (!canEditIdentity || saving || !ready) return false;
     setSaving(true);
     try {
       await props.onBrandingChange(next);
@@ -132,11 +155,12 @@ export default function BrandIdentityPanel(props: Props) {
     }
   }
 
-  function apply() {
-    void save(
+  async function apply() {
+    const saved = await save(
       { identity: { name: name.trim().slice(0, 60), logo, primary, secondary }, accentMode: 'club' },
       isArabic ? 'حُفظت هوية النادي وطُبّقت على الواجهة في كل الأجهزة.' : 'The club identity is saved and styles the interface on every device.',
     );
+    if (saved) setDirty(false);
   }
 
   function chooseStyle(mode: AccentMode) {
@@ -152,6 +176,7 @@ export default function BrandIdentityPanel(props: Props) {
       isArabic ? 'عاد المظهر الافتراضي في كل الأجهزة.' : 'The default look is back on every device.',
     );
     if (!cleared) return;
+    setDirty(false);
     setName('');
     setLogo(null);
     setLogoColours([]);
@@ -169,6 +194,15 @@ export default function BrandIdentityPanel(props: Props) {
 
   return (
     <div className="space-y-4">
+      {canEditIdentity && props.brandingStatus === 'loading' && (
+        <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" role="status">{isArabic ? 'جارٍ تحميل الهوية المحفوظة… يُفعَّل الحفظ بعد وصولها.' : 'Loading the saved identity… saving opens once it arrives.'}</p>
+      )}
+      {canEditIdentity && props.brandingStatus === 'failed' && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800" role="alert">
+          <span>{isArabic ? 'تعذّر تحميل الهوية المحفوظة، فالحفظ متوقف حتى تُحمَّل.' : 'The saved identity could not be loaded, so saving is paused until it loads.'}</span>
+          <button className="secondary-button" onClick={props.onBrandingReload} type="button">{isArabic ? 'إعادة التحميل' : 'Reload'}</button>
+        </div>
+      )}
       <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'الهوية البصرية' : 'Visual identity'} hint={isArabic ? 'اسم النادي وشعاره ولوناه، تتحوّل إلى مظهر كامل للنظام.' : 'The club name, logo and two colours, turned into a full look.'}>
         <div aria-label={isArabic ? 'معاينة الهوية' : 'Identity preview'} className="overflow-hidden rounded-2xl border border-slate-200" role="img">
           <div className="h-1.5" style={{ background: `linear-gradient(90deg, ${palette.primary}, ${palette.secondary})` }} />
@@ -195,7 +229,7 @@ export default function BrandIdentityPanel(props: Props) {
         {canEditIdentity && (<>
         <div className="space-y-1.5">
           <label className="flex items-center gap-2 text-sm font-bold" htmlFor="club-name"><Type className="h-4 w-4 text-slate-400" aria-hidden="true" />{isArabic ? 'اسم النادي' : 'Club name'}</label>
-          <input className="form-control" id="club-name" maxLength={60} onChange={(event) => { setName(event.target.value); setGenerated(false); }} placeholder="Optimum Gym" value={name} />
+          <input className="form-control" id="club-name" maxLength={60} onChange={(event) => { setName(event.target.value); setGenerated(false); setDirty(true); }} placeholder="Optimum Gym" value={name} />
           <p className="text-xs text-slate-500">{isArabic ? 'يظهر أعلى القائمة الجانبية مكان اسم النظام.' : 'Shown at the top of the sidebar.'}</p>
         </div>
 
@@ -211,8 +245,8 @@ export default function BrandIdentityPanel(props: Props) {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          <ColourField hint={isArabic ? 'لون الأزرار والصفحة الحالية والأيقونات.' : 'Buttons, current page and icons.'} id="club-primary" label={isArabic ? 'اللون الأساسي' : 'Primary colour'} onChange={(value) => { setPrimary(value); setGenerated(false); }} value={primary} />
-          <ColourField hint={isArabic ? 'لون التدرّج واللمسات المميزة.' : 'Gradients and highlights.'} id="club-secondary" label={isArabic ? 'اللون الثانوي' : 'Secondary colour'} onChange={(value) => { setSecondary(value); setGenerated(false); }} value={secondary} />
+          <ColourField hint={isArabic ? 'لون الأزرار والصفحة الحالية والأيقونات.' : 'Buttons, current page and icons.'} id="club-primary" label={isArabic ? 'اللون الأساسي' : 'Primary colour'} onChange={(value) => { setPrimary(value); setGenerated(false); setDirty(true); }} value={primary} />
+          <ColourField hint={isArabic ? 'لون التدرّج واللمسات المميزة.' : 'Gradients and highlights.'} id="club-secondary" label={isArabic ? 'اللون الثانوي' : 'Secondary colour'} onChange={(value) => { setSecondary(value); setGenerated(false); setDirty(true); }} value={secondary} />
         </div>
         </>)}
       </Card>
@@ -239,14 +273,14 @@ export default function BrandIdentityPanel(props: Props) {
         {message && <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700" role="status">{message}</p>}
         <div className="flex flex-wrap gap-2">
           <button className="primary-button" onClick={generate} type="button"><Sparkles className="h-4 w-4" aria-hidden="true" />{isArabic ? 'توليد الهوية' : 'Generate identity'}</button>
-          <button className="primary-button" disabled={!generated || saving} onClick={apply} type="button">{isArabic ? 'تطبيق على الواجهة' : 'Apply to the interface'}</button>
-          <button className="secondary-button" disabled={saving} onClick={() => void restoreDefault()} type="button"><RotateCcw className="h-4 w-4" aria-hidden="true" />{isArabic ? 'استعادة المظهر الافتراضي' : 'Restore the default look'}</button>
+          <button className="primary-button" disabled={!generated || saving || !ready} onClick={() => void apply()} type="button">{isArabic ? 'تطبيق على الواجهة' : 'Apply to the interface'}</button>
+          <button className="secondary-button" disabled={saving || !ready} onClick={() => void restoreDefault()} type="button"><RotateCcw className="h-4 w-4" aria-hidden="true" />{isArabic ? 'استعادة المظهر الافتراضي' : 'Restore the default look'}</button>
         </div>
       </Card>
       )}
 
       <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={canEditIdentity ? (isArabic ? 'يسري اختيارك على كل الموظفين في كل الأجهزة.' : 'Your choice applies to all staff on every device.') : (isArabic ? 'يختار نمط الألوان من يملك صلاحية العلامة التجارية والهوية، ويسري على الجميع.' : 'Whoever holds the brand and identity permission chooses the colour style for everyone.')}>
-        <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} readOnly={!canEditIdentity || saving} mode={props.accentMode} onChange={chooseStyle} />
+        <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} readOnly={!canEditIdentity || saving || !ready} mode={props.accentMode} onChange={chooseStyle} />
       </Card>
 
       <Card icon={<PanelsTopLeft className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'القائمة الجانبية' : 'Sidebar'} hint={isArabic ? 'لون القائمة وموضعها.' : 'Its colour and side.'}>

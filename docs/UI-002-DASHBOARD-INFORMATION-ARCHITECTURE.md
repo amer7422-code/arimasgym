@@ -53,7 +53,7 @@ The current TABS registry in admin/app.js defines nine top-level tabs:
 
 | Current tab | Current permission gate | Current screen/function | Current state |
 |---|---|---|---|
-| Reception | checkin.record | renderReception | Implemented |
+| Reception | checkin.record for recording; checkin.history.read for history | renderReception | Implemented |
 | Members | member.read | renderMembers | Implemented for current API surface |
 | Leads | lead.manage | renderLeads | Implemented |
 | Cash & payments | payment.collect | renderCash | Implemented |

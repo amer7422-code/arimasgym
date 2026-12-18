@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { AppIcon } from '../../shared/ui/AppIcon';
 import { AlertCircle, ArrowRight, Briefcase, Camera, IdCard, LoaderCircle, ShieldCheck, UserPlus, Users, Wand2 } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -163,7 +164,7 @@ export default function StaffCreatePage({ isArabic }: Props) {
     <form className="space-y-6" onSubmit={(event) => void submit(event)}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600"><UserPlus className="h-6 w-6" /></span>
+          <AppIcon className="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600" iconClassName="h-6 w-6" name="staffCreate" variant="badge" />
           <div>
             <h1 className="text-2xl font-black">{pick('إضافة موظف', 'Add staff member')}</h1>
             <p className="mt-1 text-sm text-slate-500">{pick('معلومات الحساب · الدور والمهام · الموارد البشرية', 'Account details · Role and tasks · Human resources')}</p>

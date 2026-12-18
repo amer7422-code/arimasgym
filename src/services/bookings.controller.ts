@@ -3,7 +3,7 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  AvailabilityQueryDto, BookingsQueryDto, BookingsReportQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, MemberBookingsQueryDto, PayBookingDto,
+  AvailabilityQueryDto, BookingsQueryDto, BookingsReportQueryDto, CancelBookingDto, ConfirmBookingDto, CompleteBookingDto, CreateBookingDto, MemberBookingsQueryDto, PayBookingDto,
   SetSpecialistsDto, SpecialistsQueryDto,
 } from './bookings.dto';
 import { BookingsService, type AvailabilityResponse, type BookingResponse, type BookingsReportResponse } from './bookings.service';
@@ -48,8 +48,8 @@ export class ServiceBookingsController {
   }
 
   @Post(':id/confirm') @HttpCode(HttpStatus.OK) @RequirePermission('service.booking.manage', { scope: 'branch' })
-  confirm(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string): Promise<BookingResponse> {
-    return this.bookings.confirm(actor, id);
+  confirm(@CurrentStaff() actor: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: ConfirmBookingDto): Promise<BookingResponse> {
+    return this.bookings.confirm(actor, id, dto);
   }
 
   @Post(':id/payments') @Idempotent() @RequirePermission('service.booking.manage', { scope: 'branch' })

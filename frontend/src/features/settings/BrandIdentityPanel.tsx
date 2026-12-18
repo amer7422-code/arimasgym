@@ -3,6 +3,7 @@ import { ImagePlus, Lock, Palette, PanelsTopLeft, RotateCcw, Sparkles, Type, Wan
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
 import VisualEffectsSettings from '../../shared/VisualEffectsSettings';
+import ColorIconsSetting from '../../shared/ColorIconsSetting';
 import { useAuth } from '../../auth/AuthProvider';
 import type { AccentMode } from '../../shared/accentPreference';
 import type { SidebarSide, SidebarTheme } from '../../shared/sidebarPreference';
@@ -284,6 +285,11 @@ export default function BrandIdentityPanel(props: Props) {
 
       <Card icon={<Palette className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'نمط ألوان الواجهة' : 'Interface color style'} hint={canEditIdentity ? (isArabic ? 'يسري اختيارك على كل الموظفين في كل الأجهزة.' : 'Your choice applies to all staff on every device.') : (isArabic ? 'يختار نمط الألوان من يملك صلاحية العلامة التجارية والهوية، ويسري على الجميع.' : 'Whoever holds the brand and identity permission chooses the colour style for everyone.')}>
         <AccentModeSelector clubAvailable={Boolean(clubIdentity)} isArabic={isArabic} readOnly={!canEditIdentity || saving || !ready} mode={props.accentMode} onChange={chooseStyle} />
+      </Card>
+
+      {/* UI-ICONS-01: the coloured section icons of the liquid glass style, for this person on this device. */}
+      <Card icon={<Sparkles className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'أيقونات الأقسام' : 'Section icons'} hint={isArabic ? 'تخصك أنت على هذا الجهاز.' : 'Yours, on this device.'}>
+        <ColorIconsSetting isArabic={isArabic} liquidActive={props.accentMode === 'liquid'} userId={auth.user?.id} />
       </Card>
 
       <Card icon={<PanelsTopLeft className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'القائمة الجانبية' : 'Sidebar'} hint={isArabic ? 'لون القائمة وموضعها.' : 'Its colour and side.'}>

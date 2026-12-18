@@ -5,7 +5,7 @@ describe('servicesShared', () => {
   it('fills a partial layout with the defaults', () => {
     expect(layoutOf(null)).toEqual(DEFAULT_LAYOUT);
     expect(layoutOf({ fields: { ...DEFAULT_LAYOUT.fields, description: 'REQUIRED' } }).fields.description).toBe('REQUIRED');
-    expect(layoutOf({ rules: { useNoteRequired: true, paymentAtBooking: false } }).buttons.timesPreview).toBe('SHOWN');
+    expect(layoutOf({ rules: { ...DEFAULT_LAYOUT.rules, useNoteRequired: true } }).buttons.timesPreview).toBe('SHOWN');
   });
 
   it('previews appointment times like the server', () => {

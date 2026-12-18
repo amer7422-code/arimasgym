@@ -145,45 +145,23 @@ async function openSettingsItem(page, group, item) {
 }
 
 
-test('reception uses the existing branch-scoped API and displays the server decision', async ({ page }) => {
-  const user = {
+test('dashboard unified search records member-number and QR check-ins through the branch-scoped API', async ({ page }) => {
+  await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
-  };
-  await mockApi(page, user);
-  const listBranches = [];
+    permissions: ['member.read', 'checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'checkin.record', 'checkin.history.read'] }],
+  });
   const checkInBodies = [];
+  const historyReads = [];
   await page.route('**/check-ins**', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === 'GET') {
-      const branchId = url.searchParams.get('branchId');
-      listBranches.push(branchId);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: [{
-            id: `decision-${branchId}`,
-            decidedAt: '2026-12-07T10:30:00.000Z',
-            result: 'DENIED',
-            reason: 'NO_VALID_SUBSCRIPTION',
-            reasonText: 'لا يوجد اشتراك ساري',
-            method: 'MANUAL',
-            member: { memberNo: 120, fullName: branchId === 'branch-1' ? 'عضو الخرطوم' : 'عضو أم درمان' },
-          }],
-          total: 1,
-          page: Number(url.searchParams.get('page') || 1),
-          pageSize: Number(url.searchParams.get('pageSize') || 50),
-        }),
-      });
+    if (route.request().method() === 'GET') {
+      historyReads.push(new URL(route.request().url()).searchParams.get('branchId'));
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
     }
-    const body = request.postDataJSON();
-    checkInBodies.push(body);
+    checkInBodies.push(route.request().postDataJSON());
     return route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -200,28 +178,73 @@ test('reception uses the existing branch-scoped API and displays the server deci
       }),
     });
   });
+  await page.route('**/members**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 6 }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
-  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
-  await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
+  const search = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
+  await expect(search).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
 
-  await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
-  await expect(page.getByText('الدخول مرفوض')).toBeVisible();
-  await expect(page.getByText('لا يوجد اشتراك ساري').first()).toBeVisible();
+  await search.fill('120');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(1);
   expect(checkInBodies[0]).toEqual({ branchId: 'branch-1', memberNo: 120 });
+  await expect(page.getByText('تم رفض الدخول')).toBeVisible();
+  await expect.poll(() => historyReads.length).toBeGreaterThanOrEqual(2);
 
   const qrToken = 'header.payload.signature';
-  await page.getByLabel('رقم العضوية أو رمز QR').fill(qrToken);
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+  await search.fill(qrToken);
+  await search.press('Enter');
   await expect.poll(() => checkInBodies.length).toBe(2);
   expect(checkInBodies[1]).toEqual({ branchId: 'branch-1', qrToken });
+  await expect(page.getByText('لا يوجد اشتراك ساري').last()).toBeVisible();
 
-  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
-  await expect.poll(() => listBranches).toContain('branch-2');
-  await expect(page.getByText('عضو أم درمان')).toBeVisible();
+  await search.fill('INV-ABCDEFGH');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(3);
+  expect(checkInBodies[2]).toEqual({ branchId: 'branch-1', inviteCode: 'INV-ABCDEFGH' });
 });
 
+
+test('dashboard unified scanner records staff attendance for scanner-only kiosk permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'kiosk-staff-scan',
+    fullName: 'جهاز الحضور',
+    phone: '+249900000099',
+    roles: ['KIOSK'],
+    permissions: ['hr.attendance.scan'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['hr.attendance.scan'] }],
+  });
+  const scans = [];
+  await page.route('**/hr/attendance/scan', async (route) => {
+    scans.push({ body: route.request().postDataJSON(), idempotencyKey: route.request().headers()['idempotency-key'] });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ employeeProfileId: 'employee-1', fullName: 'موظف تجريبي', type: 'IN', occurredAt: '2026-12-18T10:00:00.000Z', duplicate: false }),
+    });
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  const scanner = page.getByRole('textbox', { name: 'امسح رمز دخول الموظف أو العضو…' });
+  await expect(scanner).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await scanner.fill('STF-a.b');
+  await scanner.press('Enter');
+  await expect.poll(() => scans.length).toBe(1);
+  expect(scans[0].body).toEqual({ branchId: 'branch-1', code: 'STF-a.b' });
+  expect(scans[0].idempotencyKey).toBeTruthy();
+  await expect(page.getByText('تم تسجيل حضور الموظف')).toBeVisible();
+  await expect(page.getByText('موظف تجريبي')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
+});
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
@@ -229,8 +252,8 @@ test('late reception history from a previous owner branch cannot replace the new
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
+    permissions: ['checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.record', 'checkin.history.read'] }],
   });
   const branchRequests = [];
   await page.route('**/check-ins**', async (route) => {
@@ -258,7 +281,8 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
@@ -284,8 +308,9 @@ test('reception navigation respects permissions for the selected branch', async 
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 
@@ -1896,8 +1921,10 @@ test('subscription plans workspace manages plan prices while administration mana
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'قائمة الباقات' }).click();
-  // The sidebar stays hover-expanded over the start of the content until the pointer leaves it, as a user's would.
-  await page.mouse.move(640, 400);
+  // The unpinned sidebar overlays the page while the pointer is over it. Move into the
+  // workspace so it retracts before interacting with controls near the sidebar edge.
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
 
@@ -1942,6 +1969,8 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
@@ -2153,16 +2182,18 @@ for (const scenario of roleNavigationScenarios) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
     await expect(navigation.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-    if (scenario.permissions.includes('checkin.record')) {
-      await expect(page.locator('#dashboard-reception')).toBeVisible();
+    if (scenario.permissions.includes('member.read') || scenario.permissions.includes('checkin.record') || scenario.permissions.includes('hr.attendance.scan')) {
+      await expect(page.locator('#dashboard-global-search')).toBeVisible();
     } else {
-      await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+      await expect(page.locator('#dashboard-global-search')).toHaveCount(0);
     }
+    await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   });
 }
 
 
 test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const permissions = ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
   const requests = [];
   await mockApi(page, {
@@ -2179,7 +2210,16 @@ test('branch manager sees only the administration sections granted to the role',
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
-  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
+  // The unpinned rail overlays the settings workspace when hovered. Keyboard activation
+  // verifies that the underlying settings controls remain reachable without changing page width.
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const staffGroup = settingsGroups.getByRole('button', { name: 'الموظفون والصلاحيات', exact: true });
+  await staffGroup.focus();
+  await staffGroup.press('Enter');
+  const settingsItems = page.getByRole('navigation', { name: 'عناصر الإعدادات' });
+  const staffItem = settingsItems.getByRole('button', { name: 'الموظفون', exact: true });
+  await staffItem.focus();
+  await staffItem.press('Enter');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.locator('select[name="role"] option')).toHaveCount(3);
   // Role names are shown in the interface language; the values sent to the API stay the role codes.
@@ -2348,7 +2388,8 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
 
   await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-global-search')).toBeVisible();
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);
@@ -2582,7 +2623,7 @@ test('subscription register is permission-gated and reads the member-owned branc
 
   await page.getByRole('button', { name: 'التالي' }).click();
   await expect.poll(() => requests.at(-1)?.page).toBe('2');
-  await expect(page.getByText('قادم')).toBeVisible();
+  await expect(page.getByTestId('subscription-register-row-subscription-2').getByText('قادم', { exact: true })).toBeVisible();
 
   await page.goto('/admin/#/subscriptions');
   await expect(page).toHaveURL(/\/admin\/#\/subscriptions$/);
@@ -3200,6 +3241,10 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await login(page);
 
   const sidebar = page.locator('aside');
+  // Pin before measuring icon tiles: the appearance-settings navigation must not collapse the rail mid-test.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
   const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
   const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
 
@@ -3223,6 +3268,62 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
 
   // The choice is kept for this user on this device.
   expect(branding.accentMode).toBe('liquid');
+});
+
+
+test('liquid glass section icons come from one registry and can be turned to one colour', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore();
+  await mockApi(page, {
+    id: 'owner-liquid-icons',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view', 'invoice.read'],
+  }, { branding });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  // Keep the sidebar expanded while comparing icon tile dimensions across the colour toggle.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
+  const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
+  const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
+  const box = (locator) => locator.evaluate((element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; });
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const generalTile = settingsGroups.getByRole('button', { name: 'عام', exact: true }).locator('.settings-card-icon');
+
+  await openAppearanceSettings(page);
+  const tileSizeBefore = await box(membersTile);
+  const settingsTileSizeBefore = await box(generalTile);
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="on"]')).toHaveCount(1);
+
+  // Settings rows now carry section tiles too, and no tile changes size.
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toContain('linear-gradient');
+  // UI-ICONS-02: the tiles are flat, with no glossy shine on top, and standalone card icons sit on a white tile.
+  expect(await membersTile.evaluate((element) => globalThis.getComputedStyle(element, '::after').content)).toBe('none');
+  await expect.poll(() => style(page.locator('.settings-card-icon:not(.app-icon-badge)').first(), 'backgroundColor')).toBe('rgb(255, 255, 255)');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+  expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
+  // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
+  await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+
+  // The person's switch turns every section icon back to one colour, while the glass stays.
+  const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });
+  await expect(colourSwitch).toBeChecked();
+  await colourSwitch.uncheck();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="off"]')).toHaveCount(1);
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+
+  // The switch is kept on this device and comes back on.
+  await colourSwitch.check();
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toContain('linear-gradient');
 });
 
 

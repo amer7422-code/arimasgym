@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, Banknote, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import type { PayrollSettings } from '../hr/payrollShared';
 
@@ -55,7 +56,7 @@ export default function PayrollSettingsPanel({ isArabic }: { isArabic: boolean }
   return (
     <section aria-labelledby="payroll-settings" className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
       <header className="flex items-center gap-3 border-b border-slate-100 pb-4">
-        <span className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl"><Banknote className="h-5 w-5" aria-hidden="true" /></span>
+        <AppIcon className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl" iconClassName="h-5 w-5" name="payroll" variant="badge" />
         <div>
           <h2 className="text-lg font-black" id="payroll-settings">{pick('الرواتب', 'Payroll')}</h2>
           <p className="text-sm text-slate-500">{pick('تُطبق التغييرات على الحساب التالي؛ الشهر المعتمد يبقى كما اعتُمد.', 'Changes apply to the next calculation; an approved month stays as approved.')}</p>

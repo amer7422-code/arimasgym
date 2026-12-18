@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, ConciergeBell, LoaderCircle, Save } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import {
   BUTTON_LABELS, errorText, FIELD_LABELS, FIELD_MODES, fetchServiceSettings, layoutOf, MODE_LABELS, RULE_LABELS,
@@ -53,7 +54,7 @@ export default function ServicesSettingsPanel({ isArabic, onSaved }: { isArabic:
   return (
     <section aria-labelledby="services-settings" className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
       <header className="flex items-center gap-3 border-b border-slate-100 pb-4">
-        <span className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl"><ConciergeBell className="h-5 w-5" aria-hidden="true" /></span>
+        <AppIcon className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl" iconClassName="h-5 w-5" name="services" variant="badge" />
         <div>
           <h2 className="text-lg font-black" id="services-settings">{pick('الخدمات والحجوزات', 'Services and bookings')}</h2>
           <p className="text-sm text-slate-500">{pick('تشغيل قسم الخدمات، وما يظهر في نموذج الخدمة وملف العضو.', 'Turn the services section on, and choose what shows on the service form and the member file.')}</p>

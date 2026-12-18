@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Search, Snowflake, Tags, Ticket } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Search, Snowflake, Ticket } from 'lucide-react';
 import { ApiError } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
@@ -351,7 +352,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     <div className="grid gap-5" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="grid gap-4 rounded-2xl border border-slate-800 bg-linear-to-br from-slate-950 via-slate-900 to-slate-800 p-5 text-white sm:p-7 md:grid-cols-[1fr_auto] md:items-center">
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-sm font-semibold text-slate-400"><Tags aria-hidden="true" className="h-4 w-4" />{t.eyebrow}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-slate-400"><AppIcon iconClassName="h-4 w-4" name="plans" variant="duotone" />{t.eyebrow}</p>
           <h1 className="mt-1 text-3xl font-black">{t.title}</h1>
           <p className="mt-2 max-w-[60ch] text-sm leading-7 text-slate-400">{t.subtitle}</p>
         </div>

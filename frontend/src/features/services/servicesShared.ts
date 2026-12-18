@@ -11,7 +11,7 @@ export type ServiceField = 'category' | 'description' | 'image' | 'sessionMinute
   | 'bookingSpecialist' | 'bookingNote';
 export type ServiceButton = 'timesPreview' | 'quickActionsSwitch' | 'memberAppSwitch' | 'branchPrices' | 'redeemOnProfile' | 'dashboardCard'
   | 'bookingsDashboardCard' | 'bookingDiscount' | 'bookingSplitPayment' | 'bookingWalkIn' | 'bookingFreeUnit' | 'freezeSale' | 'bookingsReport';
-export type ServiceRule = 'useNoteRequired' | 'paymentAtBooking';
+export type ServiceRule = 'useNoteRequired' | 'paymentAtBooking' | 'memberAppBooking' | 'memberAppCancel';
 
 export type ServiceLayout = {
   fields: Record<ServiceField, FieldMode>;
@@ -37,7 +37,7 @@ export const DEFAULT_LAYOUT: ServiceLayout = {
   fields: { category: 'OPTIONAL', description: 'OPTIONAL', image: 'OPTIONAL', sessionMinutes: 'OPTIONAL', bufferMinutes: 'OPTIONAL', capacity: 'OPTIONAL', eligibleGender: 'OPTIONAL', bookingSpecialist: 'OPTIONAL', bookingNote: 'OPTIONAL' },
   buttons: { timesPreview: 'SHOWN', quickActionsSwitch: 'SHOWN', memberAppSwitch: 'SHOWN', branchPrices: 'SHOWN', redeemOnProfile: 'SHOWN', dashboardCard: 'SHOWN',
     bookingsDashboardCard: 'SHOWN', bookingDiscount: 'SHOWN', bookingSplitPayment: 'SHOWN', bookingWalkIn: 'SHOWN', bookingFreeUnit: 'SHOWN', freezeSale: 'SHOWN', bookingsReport: 'SHOWN' },
-  rules: { useNoteRequired: false, paymentAtBooking: false },
+  rules: { useNoteRequired: false, paymentAtBooking: false, memberAppBooking: false, memberAppCancel: true },
 };
 
 export const FIELD_LABELS: Record<ServiceField, { ar: string; en: string }> = {
@@ -71,6 +71,8 @@ export const BUTTON_LABELS: Record<ServiceButton, { ar: string; en: string }> = 
 export const RULE_LABELS: Record<ServiceRule, { ar: string; en: string }> = {
   useNoteRequired: { ar: 'ملاحظة إلزامية عند تسجيل استخدام خدمة', en: 'A note is required when recording a use' },
   paymentAtBooking: { ar: 'الدفع عند الحجز (عند الإيقاف: الدفع عند الحضور)', en: 'Pay when booking (off: pay at arrival)' },
+  memberAppBooking: { ar: 'الحجز من تطبيق العضو (ينتظر تأكيد الاستقبال)', en: 'Booking in the member app (waits for reception)' },
+  memberAppCancel: { ar: 'إلغاء العضو لحجزه من التطبيق قبل الفوترة', en: 'Members cancel their own booking in the app before it is invoiced' },
 };
 
 export const MODE_LABELS: Record<FieldMode, { ar: string; en: string }> = {

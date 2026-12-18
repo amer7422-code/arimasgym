@@ -56,6 +56,10 @@ export const SERVICE_RULES = {
   useNoteRequired: { default: false },
   // SRV-02 (decision 1): payment is taken when the booking is made. Off: at arrival, and a booking may wait unpaid.
   paymentAtBooking: { default: false },
+  // SRV-04: members book in the member app (decision 5: the booking waits for reception). Off until the owner turns it on.
+  memberAppBooking: { default: false },
+  // SRV-04: a member may cancel their own upcoming unpaid booking in the app.
+  memberAppCancel: { default: true },
 } as const satisfies Record<string, { default: boolean }>;
 
 export type ServiceField = keyof typeof SERVICE_FIELDS;

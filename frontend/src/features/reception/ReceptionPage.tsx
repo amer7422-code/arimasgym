@@ -42,7 +42,9 @@ type CheckInResponse = {
 type Props = { isArabic: boolean; mode?: 'both' | 'registration' | 'activity'; refreshKey?: number; onCheckInRecorded?: () => void };
 
 export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0, onCheckInRecorded }: Props) {
-  const { branchId, branches } = useAuth();
+  const auth = useAuth();
+  const { branchId, branches } = auth;
+  const canReadHistory = auth.hasPermission('checkin.history.read');
   const branch = branches.find((item) => item.id === branchId);
   const [input, setInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -100,6 +102,13 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   }, [branchId]);
 
   const loadToday = useCallback(async (nextPage = 1) => {
+    if (!canReadHistory) {
+      setRows([]);
+      setTotal(0);
+      setLoading(false);
+      setListError(null);
+      return;
+    }
     if (!branchId) {
       setRows([]);
       setTotal(0);
@@ -124,14 +133,14 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     } finally {
       if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
-  }, [branchId, isArabic, text.branchMissing]);
+  }, [branchId, canReadHistory, isArabic, text.branchMissing]);
 
   useEffect(() => {
-    if (mode !== 'registration') void loadToday(1);
+    if (mode !== 'registration' && canReadHistory) void loadToday(1);
     return () => {
       requestVersion.current += 1;
     };
-  }, [loadToday, mode, refreshKey]);
+  }, [canReadHistory, loadToday, mode, refreshKey]);
 
   async function submitCheckIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -284,7 +293,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
       </section>
       )}
 
-      {mode !== 'registration' && (
+      {mode !== 'registration' && canReadHistory && (
       <section className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-7">
           <div>

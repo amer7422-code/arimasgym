@@ -76,6 +76,7 @@
 | `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
 | `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
 | `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |
@@ -224,7 +225,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |
 | All `/invoices/*` reads | `invoice.read` |
-| All `/check-ins/*` operations | `checkin.record` |
+| `POST /check-ins` | `checkin.record` |
+| `GET /check-ins` | `checkin.history.read` |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |
@@ -344,3 +346,8 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - `notify.bookings` (BRANCH, Roles group "الإشعارات والتنبيهات"): app bookings waiting and bookings not marked. Default where the role holds `service.booking.read` (OWNER, BRANCH_MANAGER, RECEPTIONIST).
 - The bookings report uses the existing `report.view` and also needs `service.booking.read`.
 - The migration adds both codes to `permission_catalog`; no role setting rows are added.
+
+## SRV-04 — Booking services in the member app (owner approval 2026-12-17)
+
+- No new staff permission. The six `/member/services` and `/member/service-bookings` routes take the member token only and act on that member; staff tokens are refused (401).
+- Confirming an app booking stays `service.booking.manage`; the payment taken with it is checked like any booking payment.

@@ -46,6 +46,8 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
   const [notice, setNotice] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [paying, setPaying] = useState<Booking | null>(null);
+  // SRV-04: an app booking confirmed with its payment, when payment is taken at booking.
+  const [confirming, setConfirming] = useState<Booking | null>(null);
   const [cancelling, setCancelling] = useState<Booking | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -172,7 +174,7 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
                     <p className="mt-1 text-xs text-slate-400" dir="ltr">{b.bookingNo}{b.invoiceNo ? ` · ${b.invoiceNo}` : ''}</p>
                   </div>
                   <div className="flex flex-wrap gap-2">
-                    {b.status === 'PENDING' && canManage && <button className="secondary-button" disabled={busy === b.id} onClick={() => void act(b, 'confirm', {}, pick('تم تأكيد الحجز.', 'Booking confirmed.'))} type="button"><CalendarCheck className="h-4 w-4" />{pick('تأكيد', 'Confirm')}</button>}
+                    {b.status === 'PENDING' && canManage && <button className="secondary-button" disabled={busy === b.id} onClick={() => (layout.rules.paymentAtBooking && Number(b.total) > 0 && !b.invoiceNo ? setConfirming(b) : void act(b, 'confirm', {}, pick('تم تأكيد الحجز.', 'Booking confirmed.')))} type="button"><CalendarCheck className="h-4 w-4" />{pick('تأكيد', 'Confirm')}</button>}
                     {(b.status === 'PENDING' || b.status === 'CONFIRMED') && Number(b.due) > 0 && canManage && <button className="secondary-button" onClick={() => setPaying(b)} type="button"><CircleDollarSign className="h-4 w-4" />{pick('دفع', 'Pay')}</button>}
                     {mayComplete(b) && Number(b.due) === 0 && <button className="primary-button" disabled={busy === b.id} onClick={() => void act(b, 'complete', {}, pick('سُجّل الحضور.', 'Marked done.'))} type="button"><Check className="h-4 w-4" />{pick('حضر', 'Done')}</button>}
                     {mayComplete(b) && <button className="secondary-button" disabled={busy === b.id} onClick={() => { if (window.confirm(pick('تسجيل عدم الحضور؟ تُستهلك الوحدة المجانية إن وُجدت، ويُلغى المبلغ غير المدفوع.', 'Mark as no-show? A free unit is still used, and an unpaid amount is cancelled.'))) void act(b, 'complete', { noShow: true }, pick('سُجّل عدم الحضور.', 'Marked as no-show.')); }} type="button"><UserX className="h-4 w-4" />{pick('لم يحضر', 'No-show')}</button>}
@@ -199,15 +201,17 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
           services={services}
         />
       )}
+      {confirming && <PayModal booking={confirming} confirm isArabic={isArabic} layout={layout} onClose={() => setConfirming(null)} onPaid={() => { setConfirming(null); setNotice(pick('تم تأكيد الحجز والدفع.', 'Booking confirmed and paid.')); void load(); }} />}
       {paying && <PayModal booking={paying} isArabic={isArabic} layout={layout} onClose={() => setPaying(null)} onPaid={() => { setPaying(null); setNotice(pick('تم الدفع.', 'Paid.')); void load(); }} />}
       {cancelling && <CancelModal booking={cancelling} isArabic={isArabic} onClose={() => setCancelling(null)} onDone={() => { setCancelling(null); setNotice(pick('أُلغي الحجز.', 'Booking cancelled.')); void load(); }} />}
     </div>
   );
 }
 
-function PayModal({ booking, isArabic, layout, onClose, onPaid }: { booking: Booking; isArabic: boolean; layout: ServiceLayout; onClose: () => void; onPaid: () => void }) {
+function PayModal({ booking, isArabic, layout, onClose, onPaid, confirm = false }: { booking: Booking; isArabic: boolean; layout: ServiceLayout; onClose: () => void; onPaid: () => void; confirm?: boolean }) {
   const pick = (ar: string, en: string) => (isArabic ? ar : en);
-  const [rows, setRows] = useState<PaymentRow[]>([{ method: 'CASH', amount: booking.due, reference: '' }]);
+  const due = confirm ? booking.total : booking.due;
+  const [rows, setRows] = useState<PaymentRow[]>([{ method: 'CASH', amount: due, reference: '' }]);
   const [key] = useState(newIdempotencyKey);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -217,9 +221,9 @@ function PayModal({ booking, isArabic, layout, onClose, onPaid }: { booking: Boo
     setBusy(true);
     setError(null);
     try {
-      await apiRequest(`/service-bookings/${booking.id}/payments`, {
+      await apiRequest(`/service-bookings/${booking.id}/${confirm ? 'confirm' : 'payments'}`, {
         method: 'POST',
-        headers: { 'Idempotency-Key': key },
+        headers: confirm ? {} : { 'Idempotency-Key': key },
         body: { payments: rows.map((r) => ({ method: r.method, amount: r.amount, reference: r.reference.trim() || undefined })) },
       });
       onPaid();
@@ -231,10 +235,10 @@ function PayModal({ booking, isArabic, layout, onClose, onPaid }: { booking: Boo
   }
 
   return (
-    <Modal closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={pick(`دفع ${booking.bookingNo}`, `Pay ${booking.bookingNo}`)}>
+    <Modal closeLabel={pick('إغلاق', 'Close')} onClose={onClose} title={confirm ? pick(`تأكيد ${booking.bookingNo} مع الدفع`, `Confirm ${booking.bookingNo} with payment`) : pick(`دفع ${booking.bookingNo}`, `Pay ${booking.bookingNo}`)}>
       <div className="grid gap-4">
-        <p className="text-sm text-slate-600">{pick('المبلغ المتبقي', 'Amount due')} <strong className="tabular-nums" dir="ltr">{booking.due} {booking.currency}</strong></p>
-        <PaymentRows due={booking.due} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />
+        <p className="text-sm text-slate-600">{pick('المبلغ المتبقي', 'Amount due')} <strong className="tabular-nums" dir="ltr">{due} {booking.currency}</strong></p>
+        <PaymentRows due={due} isArabic={isArabic} onChange={setRows} rows={rows} split={layout.buttons.bookingSplitPayment === 'SHOWN'} />
         {error && <InlineAlert message={error} />}
         <div className="flex justify-end gap-2">
           <button className="secondary-button" onClick={onClose} type="button">{pick('رجوع', 'Back')}</button>

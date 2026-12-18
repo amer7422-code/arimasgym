@@ -13,6 +13,8 @@ export const ACCOUNTS = {
   OPENING_EQUITY: '3000',
   MEMBERSHIP_REVENUE: '4000',
   STORE_REVENUE: '4100',
+  // SRV-02 (owner decision 8): paid service bookings.
+  SERVICE_REVENUE: '4200',
   SALARIES_EXPENSE: '5100',
   CASH_OVER_SHORT: '5900',
 } as const;

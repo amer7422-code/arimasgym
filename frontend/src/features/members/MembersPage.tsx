@@ -10,6 +10,7 @@ import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './Membe
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
+import MemberBookingsPanel from '../services/MemberBookingsPanel';
 
 type MemberListItem = {
   id: string;
@@ -610,6 +611,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
               />
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
+              {auth.hasPermission('service.booking.read') && <MemberBookingsPanel key={`bookings-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               <PaymentsPanel
                 key={`payments-${detail.id}`}
                 memberId={detail.id}

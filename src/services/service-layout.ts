@@ -22,6 +22,9 @@ export const SERVICE_FIELDS = {
   bufferMinutes: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
   capacity: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
   eligibleGender: { modes: ['HIDDEN', 'OPTIONAL'], default: 'OPTIONAL' },
+  // SRV-02: fields of the new-booking form.
+  bookingSpecialist: { modes: ['HIDDEN', 'OPTIONAL', 'REQUIRED'], default: 'OPTIONAL' },
+  bookingNote: { modes: ['HIDDEN', 'OPTIONAL', 'REQUIRED'], default: 'OPTIONAL' },
 } as const satisfies Record<string, FieldSpec>;
 
 export const SERVICE_BUTTONS = {
@@ -36,11 +39,20 @@ export const SERVICE_BUTTONS = {
   redeemOnProfile: { default: 'SHOWN' },
   // The services card on the dashboard.
   dashboardCard: { default: 'SHOWN' },
+  // SRV-02: the bookings card on the dashboard (today and upcoming).
+  bookingsDashboardCard: { default: 'SHOWN' },
+  // SRV-02: on the new-booking form.
+  bookingDiscount: { default: 'SHOWN' },
+  bookingSplitPayment: { default: 'SHOWN' },
+  bookingWalkIn: { default: 'SHOWN' },
+  bookingFreeUnit: { default: 'SHOWN' },
 } as const satisfies Record<string, { default: ButtonMode }>;
 
 export const SERVICE_RULES = {
   // A use of an included service needs a note (who took it, why).
   useNoteRequired: { default: false },
+  // SRV-02 (decision 1): payment is taken when the booking is made. Off: at arrival, and a booking may wait unpaid.
+  paymentAtBooking: { default: false },
 } as const satisfies Record<string, { default: boolean }>;
 
 export type ServiceField = keyof typeof SERVICE_FIELDS;

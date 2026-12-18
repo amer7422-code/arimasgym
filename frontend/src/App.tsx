@@ -42,7 +42,6 @@ import {
   ScrollText,
   Users,
   Wallet,
-  ConciergeBell,
 } from 'lucide-react';
 import {
   AuthProvider,
@@ -88,6 +87,7 @@ const EmployeeFilePage = lazy(() => import('./features/hr/EmployeeFilePage'));
 const StaffReportsPage = lazy(() => import('./features/hr/StaffReportsPage'));
 const TrainerWorkspacePage = lazy(() => import('./features/hr/TrainerWorkspacePage'));
 const ServicesPage = lazy(() => import('./features/services/ServicesPage'));
+const BookingsPage = lazy(() => import('./features/services/BookingsPage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
@@ -106,8 +106,8 @@ import {
   type SidebarTheme,
 } from './shared/sidebarPreference';
 
-type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services';
-type DashboardGroupId = 'club' | 'packages' | 'services' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
+type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings';
+type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
 type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
@@ -153,8 +153,10 @@ const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
   employeeFile: '#/hr/employees/',
   staffReports: '#/hr/reports',
   trainerWorkspace: '#/hr/trainer',
-  // SRV-01: the services catalogue.
+  // SRV-01: the services catalogue. SRV-02: the day's bookings. Both open from their dashboard cards only (owner,
+  // Dec 18: not in the sidebar).
   services: '#/services',
+  serviceBookings: '#/services/bookings',
 };
 
 const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -451,7 +453,7 @@ function DashboardShell() {
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
   const previousBranchId = useRef(auth.branchId);
-  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, services: true, operations: true, store: true, marketing: true, finance: true, insights: true, users: true, hr: true, system: true });
+  const [expandedNavigationGroups, setExpandedNavigationGroups] = useState<Record<DashboardGroupId, boolean>>({ club: true, packages: true, operations: true, store: true, marketing: true, finance: true, insights: true, users: true, hr: true, system: true });
   // HR-SHIFTS-03: the template whose "Assign" button opened the planner, so the planner starts with it chosen.
   const [plannerTemplateId, setPlannerTemplateId] = useState<string | null>(null);
   const isArabic = locale === 'ar';
@@ -498,6 +500,7 @@ function DashboardShell() {
     return () => { cancelled = true; };
   }, [auth.user?.id]);
   const canOpenServices = auth.hasPermission('service.read') && serviceSettings?.enabled !== false;
+  const canOpenServiceBookings = (auth.hasPermission('service.booking.read') || auth.hasPermission('service.booking.own')) && serviceSettings?.enabled !== false;
   const signedInUserId = auth.user?.id;
   const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
   useEffect(() => {
@@ -561,6 +564,7 @@ function DashboardShell() {
   const showingStaffReports = activeSection === 'staffReports' && canOpenStaffReports;
   const showingTrainerWorkspace = activeSection === 'trainerWorkspace' && canOpenTrainerWorkspace;
   const showingServices = activeSection === 'services' && canOpenServices;
+  const showingServiceBookings = activeSection === 'serviceBookings' && canOpenServiceBookings;
   const showingMemberCreate = activeSection === 'memberCreate' && canOpenMemberCreate;
   const showingFollowUps = activeSection === 'followUps' && canOpenFollowUps;
   const showingExpiring = activeSection === 'expiring' && canOpenExpiring;
@@ -586,13 +590,6 @@ function DashboardShell() {
         { id: 'plans', label: isArabic ? 'قائمة الباقات' : 'Package list', icon: Tags, allowed: canOpenPlans },
         { id: 'packageCreate', label: isArabic ? 'إضافة باقة' : 'Add package', icon: PlusCircle, allowed: canOpenPlans },
         { id: 'subscriptionSettings', label: isArabic ? 'إعدادات الاشتراكات' : 'Subscription settings', icon: SlidersHorizontal, allowed: canOpenSubscriptionSettings },
-      ],
-    },
-    {
-      id: 'services',
-      label: isArabic ? 'الخدمات والحجوزات' : 'Services & bookings',
-      items: [
-        { id: 'services', label: isArabic ? 'الخدمات' : 'Services', icon: ConciergeBell, allowed: canOpenServices && serviceSettings?.enabled === true },
       ],
     },
     {
@@ -766,6 +763,7 @@ function DashboardShell() {
         staffReports: canOpenStaffReports,
         trainerWorkspace: canOpenTrainerWorkspace,
         services: canOpenServices,
+        serviceBookings: canOpenServiceBookings,
       };
       const isKnownHash = (Object.values(DASHBOARD_SECTION_HASHES).includes(requestedHash) && requestedHash !== DASHBOARD_SECTION_HASHES.employeeFile)
         || (requestedSection === 'employeeFile' && employeeIdFromHash(requestedHash) !== null)
@@ -788,7 +786,7 @@ function DashboardShell() {
     window.addEventListener('hashchange', syncSectionFromLocation);
     syncSectionFromLocation();
     return () => window.removeEventListener('hashchange', syncSectionFromLocation);
-  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices]);
+  }, [canOpenReception, canOpenMembers, canOpenSubscriptions, canOpenPlans, canOpenLeads, canOpenCash, canOpenInvoices, canOpenAudit, canOpenReports, canOpenImport, canOpenAdministration, canOpenUsers, canOpenStaffCreate, canOpenRoles, canOpenPolicies, canOpenStore, canOpenPos, canOpenOrders, canOpenWhatsappTemplates, canOpenWhatsappSettings, canOpenWhatsappAccounts, canOpenWhatsappMessages, canOpenMemberCreate, canOpenSubscriptionSettings, canOpenFollowUps, canOpenExpiring, canOpenShifts, canOpenStaffAttendance, canOpenMyAttendance, canOpenStaffLeaves, canOpenPayroll, canOpenEmployeeFile, canOpenStaffReports, canOpenTrainerWorkspace, canOpenServices, canOpenServiceBookings]);
 
   // HR-STAFF-02: once per sign-in, a staff member who lands on the dashboard is taken to their default home page,
   // when their role may open it. A link to any other screen is left alone.
@@ -902,7 +900,6 @@ function DashboardShell() {
       employeeFile: 'hr',
       staffReports: 'hr',
       trainerWorkspace: 'hr',
-      services: 'services',
     };
     const groupId = groupForSection[section];
     if (groupId) setExpandedNavigationGroups((current) => ({ ...current, [groupId]: true }));
@@ -1111,6 +1108,8 @@ function DashboardShell() {
             <Suspense fallback={null}><StaffReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingTrainerWorkspace ? (
             <Suspense fallback={null}><TrainerWorkspacePage isArabic={isArabic} /></Suspense>
+          ) : showingServiceBookings ? (
+            <Suspense fallback={null}><BookingsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} onOpenServices={() => navigate('services')} /></Suspense>
           ) : showingServices ? (
             <Suspense fallback={null}><ServicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} /></Suspense>
           ) : showingPolicies ? (

@@ -154,6 +154,14 @@ export const PERMISSIONS = [
   'service.redeem',
   'service.reverse',
   'service.settings.manage',
+  // SRV-02 (owner decision 6, 2026-12-17): bookings. Owner and branch manager do everything; reception sees,
+  // makes, confirms and cancels bookings and completes them; a specialist sees and completes only their own
+  // (service.booking.own). Cancelling a paid booking (credit note, refund) is the manager's (decision 3).
+  'service.booking.read',
+  'service.booking.own',
+  'service.booking.manage',
+  'service.booking.complete',
+  'service.booking.refund',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -273,6 +281,11 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'service.redeem': 'BRANCH',
   'service.reverse': 'BRANCH',
   'service.settings.manage': 'ORG',
+  'service.booking.read': 'BRANCH',
+  'service.booking.own': 'BRANCH',
+  'service.booking.manage': 'BRANCH',
+  'service.booking.complete': 'BRANCH',
+  'service.booking.refund': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -354,6 +367,10 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.manage',
     'service.redeem',
     'service.reverse',
+    'service.booking.read',
+    'service.booking.manage',
+    'service.booking.complete',
+    'service.booking.refund',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -381,9 +398,12 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.stock',
     'service.read',
     'service.redeem',
+    'service.booking.read',
+    'service.booking.manage',
+    'service.booking.complete',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock'],
-  TRAINER: ['member.read'],
+  TRAINER: ['member.read', 'service.booking.own'],
   KIOSK: ['checkin.record', 'hr.attendance.scan'],
 };
 

@@ -239,7 +239,7 @@ describe('point of sale (e2e)', () => {
       receiptNo, branchId, saleId,
     );
     await expect(insertPayment('X-1', ids.a, ids.memberSale)).rejects.toThrow(/must carry the member of its point-of-sale sale/);
-    await expect(insertPayment('X-2', ids.a, null)).rejects.toThrow(/payments_member_or_pos_sale_chk/);
+    await expect(insertPayment('X-2', ids.a, null)).rejects.toThrow(/payments_member_or_pos_sale_or_booking_chk/);
     await expect(prisma.$executeRawUnsafe(
       `INSERT INTO stock_movements (id, branch_id, product_id, reason, delta, balance_after, actor_user_id)
        SELECT gen_random_uuid(), branch_id, product_id, 'SALE', -1, 1, (SELECT actor_user_id FROM stock_movements LIMIT 1)

@@ -27,8 +27,8 @@ type SummaryTotal = {
   newSubscriptions: number;
 };
 type DashboardSummary = { from: string; to: string; branches: SummaryBranch[]; total: SummaryTotal | null };
-type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services';
-type QuickActionId = Exclude<Destination, 'memberCreate' | 'services'>;
+type Destination = 'memberCreate' | 'members' | 'leads' | 'pos' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'services' | 'serviceBookings';
+type QuickActionId = Exclude<Destination, 'memberCreate' | 'services' | 'serviceBookings'>;
 type Props = { isArabic: boolean; onNavigate: (destination: Destination) => void };
 type WidgetId = 'reception' | 'attendance' | 'summary' | 'quick';
 const WIDGET_IDS: WidgetId[] = ['reception', 'attendance', 'summary', 'quick'];
@@ -348,8 +348,9 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         </section>
       )}
 
-      {/* SRV-01: services card; hidden while services are off or the owner hid it in Settings. */}
-      <ServicesDashboardCard isArabic={isArabic} onOpen={() => onNavigate('services')} />
+      {/* SRV-01/02: services and bookings cards; each hidden while services are off, the owner hid it in Settings,
+          or the account may not open its page. */}
+      <ServicesDashboardCard isArabic={isArabic} onOpen={onNavigate} />
 
       <section className="flex items-start gap-3 rounded-2xl border border-slate-200 bg-white p-5" style={{ order: 10 }}>
         <Activity className="mt-0.5 h-5 w-5 shrink-0 text-slate-500" aria-hidden="true" />

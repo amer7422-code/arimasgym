@@ -355,6 +355,9 @@ select:focus-visible {
   --acc-administration: #64748b;
   --acc-roles: #546a87;
   --acc-policies: #857a98;
+  /* Services and bookings (SRV-01/02) */
+  --acc-services: #8a6fc2;
+  --acc-serviceBookings: #3f7fc9;
   --section-accent: var(--acc-home);
   --section-accent-soft: color-mix(in srgb, var(--section-accent) 12%, #fff);
 }
@@ -386,6 +389,8 @@ select:focus-visible {
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="administration"] { --item-accent: var(--acc-administration); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="roles"] { --item-accent: var(--acc-roles); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="policies"] { --item-accent: var(--acc-policies); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="services"] { --item-accent: var(--acc-services); }
+:is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section="serviceBookings"] { --item-accent: var(--acc-serviceBookings); }
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) [data-section] { --item-accent-soft: color-mix(in srgb, var(--item-accent, var(--acc-home)) 12%, #fff); }
 
 /* Colour of the page that is open (page title dot, welcome hero). Adding a page keeps the blue overview colour. */
@@ -429,6 +434,9 @@ select:focus-visible {
 
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) button[data-section] .dashboard-action-icon { color: var(--item-accent, var(--acc-home)); background: var(--item-accent-soft, #edf3fc); }
 
+
+/* SRV-01/02: the accent bar along the top of a dashboard card follows the card's section colour. */
+.dashboard-card-accent { background: var(--item-accent, #1e293b); }
 
 /* Keep page-level feature and status icons under their own component styling.
    Only explicitly marked navigation and dashboard shortcut icons receive section accents. */

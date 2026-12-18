@@ -96,6 +96,11 @@
 | `service.redeem` (record one use of a service included in a subscription; SRV-01) | ✓ | ✓ | ✓ | — | — | — |
 | `service.reverse` (give a wrong use back once, with a reason; SRV-01) | ✓ | ✓ | — | — | — | — |
 | `service.settings.manage` (turn services on or off and set the service form layout; organization-level; SRV-01) | ✓ | — | — | — | — | — |
+| `service.booking.read` (see every booking at the branch and a member's bookings; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.own` (see and complete only the bookings where the caller is the specialist; SRV-02) | ✓ | — | — | — | ✓ | — |
+| `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.complete` (mark any booking done or no-show; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
+| `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
@@ -173,6 +178,13 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /members/:id/service-balances` (SRV-01) | `service.read`, branch in scope, member's home branch in scope |
 | `POST /subscriptions/:id/service-uses` (SRV-01) | `service.redeem`, branch in scope, idempotent; valid today, not frozen, covers the branch, entry sessions left (PKG-02 D8, D13) |
 | `POST /service-uses/:id/reverse` (SRV-01) | `service.reverse` at the use's branch; once, with a reason |
+| `GET /service-bookings`, `GET /service-bookings/:id`, `GET /service-bookings/counts` (SRV-02) | Staff authentication; in the service: `service.booking.read` at the branch sees all, `service.booking.own` sees only the caller's own bookings, anyone else 403 |
+| `GET /service-bookings/availability`, `POST /service-bookings`, `POST /service-bookings/:id/confirm`, `POST /service-bookings/:id/payments` (SRV-02) | `service.booking.manage`, branch in scope; create and pay are idempotent; a discount also needs `discount.apply`; refused while services are off |
+| `POST /service-bookings/:id/complete` (SRV-02) | Staff authentication; in the service `service.booking.complete` at the branch, or `service.booking.own` when the caller is the booking's specialist |
+| `POST /service-bookings/:id/cancel` (SRV-02) | Staff authentication; in the service `service.booking.manage` for an unpaid booking, `service.booking.refund` once anything was paid |
+| `GET /services/:id/specialists`, `GET /services/:id/specialist-ids` (SRV-02) | `service.read`, branch in scope |
+| `PUT /services/:id/specialists` (SRV-02) | `service.manage` with the service's own rules (OWNER for services of every branch) |
+| `GET /members/:id/service-bookings` (SRV-02) | `service.booking.read`, branch in scope, member's home branch in scope |
 | `GET /hr/employees/:id/file` (HR-SCREENS-06) | `hr.employee.read` in a branch of the employee (else 404). Each tab also needs its switch on and its own permission together with `hr.employee.read` in a branch of the employee: employment (only the reader's branches), contract (`hr.contracts.read` at organization level; amounts only with `hr.compensation.read`), attendance (`hr.attendance.read`), shifts (`hr.shifts.read`), leave (`hr.leaves.read`), payslips (`hr.payroll.read`, approved months only), change log (`audit.read`; contract entries only with `hr.contracts.read`) |
 | `POST /hr/placements/transfer` (HR-SCREENS-06) | `hr.employment.manage` in both the old and the new branch; closes the current main workplace and opens the new one in one transaction |
 | `GET /hr/reports/headcount`, `/attendance`, `/leaves`, `/payroll-cost` (HR-SCREENS-06) | `report.view` and, respectively, `hr.employee.read`, `hr.attendance.read`, `hr.leaves.read`, `hr.payroll.read`, branch in scope; refused while the report's switch is off |
@@ -316,3 +328,8 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - Defaults (owner's "اعتمد التوصيات", PKG-02 D7 and D9): the OWNER everything; BRANCH_MANAGER reads, manages their own branch's services, records and reverses uses; RECEPTIONIST reads and records uses. No setting rows are added.
 - Services are off until the owner turns them on in Settings. While off, setting services up and recording uses are refused; reading, and reversing a wrong use, still work, and no balance is lost.
 
+## SRV-02 — Service bookings (owner approval 2026-12-17)
+
+- Five BRANCH-level permissions in the Roles group "الخدمات والحجوزات": `service.booking.read`, `.own`, `.manage`, `.complete`, `.refund`.
+- Defaults (owner's "اعتمد التوصيات", recommendation 6): the OWNER and BRANCH_MANAGER everything; RECEPTIONIST reads, books, cancels unpaid bookings and completes; TRAINER sees and completes only their own bookings. Cancelling a paid booking (credit note and refund) is the manager's (recommendation 3).
+- The migration adds the five codes to `permission_catalog`; no role setting rows are added, so the defaults above apply until the owner changes them in Roles.

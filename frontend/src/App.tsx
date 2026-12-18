@@ -945,7 +945,7 @@ function DashboardShell() {
           <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Main navigation'} className="space-y-4">
             <section className="space-y-1">
               {/* Invisible, not removed, on the collapsed rail so the groups below do not move when it opens. */}
-              <p className={`sidebar-group-heading ${sidebarCollapsed ? 'lg:invisible' : ''}`}>
+              <p className="sidebar-group-heading">
                 <span className="min-w-0 truncate">{isArabic ? 'الرئيسية' : 'Main'}</span>
                 <span className="sidebar-group-rule" aria-hidden="true" />
               </p>

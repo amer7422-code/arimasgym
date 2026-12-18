@@ -243,6 +243,46 @@ test('dashboard unified scanner records staff attendance for scanner-only kiosk 
   await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
 });
 
+test('dashboard attendance activity renders a compact timeline with outcome, method and denied reason', async ({ page }) => {
+  await mockApi(page, {
+    id: 'owner-1',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.history.read'] }],
+  });
+  await page.route('**/check-ins**', (route) => route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify({
+      items: [
+        { id: 'decision-allowed-qr', decidedAt: '2026-12-18T08:20:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'QR', member: { memberNo: 120, fullName: 'عضو رمز سريع' } },
+        { id: 'decision-denied-manual', decidedAt: '2026-12-18T09:10:00.000Z', result: 'DENIED', reason: 'SUBSCRIPTION_EXPIRED', reasonText: 'الاشتراك منتهي', method: 'MANUAL', member: { memberNo: 121, fullName: 'عضو اشتراك منتهي' } },
+        { id: 'decision-invite', decidedAt: '2026-12-18T09:30:00.000Z', result: 'ALLOWED', reason: 'OK', reasonText: 'مسموح', method: 'INVITE', member: null, guestName: 'ضيف تجريبي' },
+      ],
+      total: 3,
+      page: 1,
+      pageSize: 50,
+    }),
+  }));
+  await login(page);
+  const timeline = page.getByTestId('attendance-timeline');
+  await expect(timeline).toBeVisible();
+  await expect(timeline.locator('li')).toHaveCount(3);
+  await expect(timeline.getByText('عضو رمز سريع')).toBeVisible();
+  await expect(timeline.getByText('عضو اشتراك منتهي')).toBeVisible();
+  await expect(timeline.getByText('ضيف تجريبي')).toBeVisible();
+  await expect(timeline.getByText('مرفوض')).toBeVisible();
+  await expect(timeline.getByText('مسموح').first()).toBeVisible();
+  await expect(timeline.getByText('رمز QR')).toBeVisible();
+  await expect(timeline.getByText('تسجيل يدوي')).toBeVisible();
+  await expect(timeline.getByText('دعوة')).toBeVisible();
+  await expect(timeline.getByText('الاشتراك منتهي')).toBeVisible();
+  await expect(timeline.locator('table')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveAttribute('dir', 'rtl');
+});
+
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1',

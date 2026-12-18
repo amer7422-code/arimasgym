@@ -237,7 +237,7 @@ export class SubscriptionsService {
       const beforeView = planView(before);
       const afterView = planView(after);
       const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses'] as const)
-        .filter((field) => beforeView[field] !== afterView[field]);
+        .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
           eventType: 'membership.plan.updated', aggregateType: 'plan', aggregateId: id,

@@ -1149,7 +1149,6 @@ model Member {
   invoices        Invoice[]
   posSales        PosSale[]
   serviceBookings ServiceBooking[]
-  trainerSessionConsumptions TrainerSessionConsumption[]
   serviceSales    ServiceSale[]
   followUps       MemberFollowUp[]
   healthProfile   MemberHealthProfile?
@@ -1371,6 +1370,7 @@ model Subscription {
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
+  trainerSessionConsumptions TrainerSessionConsumption[]
   serviceSales    ServiceSale[]
 
   @@index([trainerId])

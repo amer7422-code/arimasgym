@@ -120,11 +120,17 @@ export class SubscriptionsService {
     const days = input.attendanceDays ?? [];
     if (new Set(days).size !== days.length) throw new BadRequestException('Attendance days must be unique');
     if (input.attendanceDaysEnforced && (!input.attendanceDaysEnabled || days.length === 0)) throw new BadRequestException('Choose attendance days before enforcing the schedule');
-    const windows = (Array.isArray(input.accessWindows) ? input.accessWindows : []) as OpeningInterval[];
-    if (input.attendanceTimesEnforced && (!input.attendanceTimesEnabled || windows.length === 0)) throw new BadRequestException('Add time windows before enforcing the schedule');
-    if (input.attendanceTimesEnabled && windows.length > 0) {
-      for (const w of windows) if (!Number.isInteger(w.weekday) || w.weekday < 0 || w.weekday > 6 || !Number.isInteger(w.openMinute) || w.openMinute < 0 || w.openMinute > 1439 || !Number.isInteger(w.closeMinute) || w.closeMinute < 1 || w.closeMinute > 1440) throw new BadRequestException('Invalid attendance time window');
-      const problem = validateWeek(windows);
+    const rawWindows = Array.isArray(input.accessWindows) ? input.accessWindows : [];
+    if (input.attendanceTimesEnforced && (!input.attendanceTimesEnabled || rawWindows.length === 0)) throw new BadRequestException('Add time windows before enforcing the schedule');
+    for (const value of rawWindows) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestException('Invalid attendance time window');
+      const w = value as Record<string, unknown>;
+      if (!Number.isInteger(w.weekday) || Number(w.weekday) < 0 || Number(w.weekday) > 6 || !Number.isInteger(w.openMinute) || Number(w.openMinute) < 0 || Number(w.openMinute) > 1439 || !Number.isInteger(w.closeMinute) || Number(w.closeMinute) < 1 || Number(w.closeMinute) > 1440) {
+        throw new BadRequestException('Invalid attendance time window');
+      }
+    }
+    if (rawWindows.length > 0) {
+      const problem = validateWeek(rawWindows as OpeningInterval[]);
       if (problem) throw new BadRequestException(problem);
     }
   }

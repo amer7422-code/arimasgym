@@ -28,6 +28,11 @@ describe('evaluateEntitlement: ENTER_BRANCH', () => {
     expect(evaluateEntitlement([terms({ remainingSessions: 3 })], 'ENTER_BRANCH', ctx)).toEqual({ granted: true, subscriptionId: 's1', consumesSession: true });
   });
 
+  it('fails closed for malformed saved attendance windows', () => {
+    const malformed = terms({ attendanceTimesEnabled: true, attendanceTimesEnforced: true, accessWindows: [null] });
+    expect(evaluateEntitlement([malformed], 'ENTER_BRANCH', { ...ctx, weekday: 1, minute: 600 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });
+  });
+
   it('enforces configured attendance weekdays and times', () => {
     const byDay = terms({ attendanceDays: [1, 3, 5], attendanceDaysEnabled: true, attendanceDaysEnforced: true });
     expect(evaluateEntitlement([byDay], 'ENTER_BRANCH', { ...ctx, weekday: 2, minute: 600 })).toMatchObject({ granted: false, reason: 'OUTSIDE_ALLOWED_TIME' });

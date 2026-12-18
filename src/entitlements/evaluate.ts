@@ -85,7 +85,7 @@ function allowsAttendanceNow(sub: SubscriptionTerms, context: EntitlementContext
   if (sub.attendanceTimesEnabled && sub.attendanceTimesEnforced) {
     if (context.weekday === undefined || context.minute === undefined || !Array.isArray(sub.accessWindows)) return false;
     const windows = sub.accessWindows as { weekday?: unknown; openMinute?: unknown; closeMinute?: unknown }[];
-    const valid = windows.every((w) => Number.isInteger(w.weekday) && Number.isInteger(w.openMinute) && Number.isInteger(w.closeMinute)
+    const valid = windows.every((w) => w !== null && typeof w === 'object' && Number.isInteger(w.weekday) && Number.isInteger(w.openMinute) && Number.isInteger(w.closeMinute)
       && Number(w.weekday) >= 0 && Number(w.weekday) <= 6 && Number(w.openMinute) >= 0 && Number(w.openMinute) <= 1439
       && Number(w.closeMinute) > Number(w.openMinute) && Number(w.closeMinute) <= 1440);
     if (!valid || !windows.some((w) => w.weekday === context.weekday && Number(w.openMinute) <= context.minute! && context.minute! < Number(w.closeMinute))) return false;

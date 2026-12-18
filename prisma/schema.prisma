@@ -1753,7 +1753,7 @@ model TrainerSessionConsumption {
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   subscription   Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  accessDecision AccessDecision @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
+  accessDecision AccessDecision? @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
   @@index([subscriptionId, createdAt])
   @@index([branchId, createdAt])
   @@map("trainer_session_consumptions")

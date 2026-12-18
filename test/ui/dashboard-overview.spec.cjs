@@ -283,7 +283,7 @@ test('dashboard global search is enabled by default, searches from the first cha
   const searchAgain = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
   await searchAgain.fill('أ');
   await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
-  const settingsButton = page.getByRole('button', { name: 'إعدادات البحث' });
+  const settingsButton = page.getByRole('button', { name: 'إعدادات البحث', exact: true });
   await settingsButton.click();
   const settings = page.getByRole('dialog', { name: 'إعدادات البحث' });
   await expect(settings).toBeVisible();

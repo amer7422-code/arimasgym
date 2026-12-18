@@ -73,6 +73,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [searchMethodsEnabled, setSearchMethodsEnabled] = useState(false);
   const [teamFilter, setTeamFilter] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
@@ -128,7 +129,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return staff.filter((s) => {
-      if (q && ![s.fullName ?? '', s.phone, s.email ?? ''].some((value) => value.toLowerCase().includes(q))) return false;
+      if (searchMethodsEnabled && q && ![s.fullName ?? '', s.phone, s.email ?? ''].some((value) => value.toLowerCase().includes(q))) return false;
       if (teamFilter && !s.teams.some((t) => t.id === teamFilter)) return false;
       if (roleFilter && !s.staffAssignments.some((a) => a.role === roleFilter)) return false;
       if (typeFilter && !(typeFilter === 'TRAINER' ? isTrainer(s) : s.classifications.includes(typeFilter as Classification))) return false;
@@ -136,7 +137,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
       if (branchFilter && !s.staffAssignments.some((a) => a.branchId === null || a.branchId === branchFilter)) return false;
       return true;
     });
-  }, [staff, query, teamFilter, roleFilter, typeFilter, statusFilter, branchFilter]);
+  }, [staff, query, searchMethodsEnabled, teamFilter, roleFilter, typeFilter, statusFilter, branchFilter]);
 
   const filterCount = [query.trim(), teamFilter, roleFilter, typeFilter, statusFilter, branchFilter].filter(Boolean).length;
 
@@ -146,7 +147,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const dateText = (iso: string) => new Date(iso).toLocaleDateString(isArabic ? 'ar' : 'en', { day: '2-digit', month: 'long', year: 'numeric' });
 
   function resetFilters() {
-    setQuery(''); setTeamFilter(''); setRoleFilter(''); setTypeFilter(''); setStatusFilter(''); setBranchFilter('');
+    setQuery(''); setSearchMethodsEnabled(false); setTeamFilter(''); setRoleFilter(''); setTypeFilter(''); setStatusFilter(''); setBranchFilter('');
   }
 
   function openFile(member: Staff) {
@@ -274,9 +275,9 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
         ))}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-        <div className="flex items-center justify-between"><h2 className="text-lg font-extrabold">{pick('البحث عن موظف', 'Find a staff member')}</h2><button className="text-xs text-indigo-700 hover:underline" onClick={resetFilters} type="button">{pick('مسح التصفية', 'Clear filters')}</button></div>
-        <label className="block space-y-1 text-sm"><span>{pick('بحث', 'Search')}</span><input className="form-control" onChange={(e) => setQuery(e.target.value)} placeholder={pick('الاسم أو الهاتف أو البريد', 'Name, phone or email')} value={query} /></label>
+      <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">{pick('طرق البحث', 'Search methods')}</h2><div className="flex items-center gap-3"><button className="text-xs text-indigo-700 hover:underline" onClick={resetFilters} type="button">{pick('مسح التصفية', 'Clear filters')}</button><button aria-pressed={searchMethodsEnabled} className={searchMethodsEnabled ? 'secondary-button' : 'primary-button'} onClick={() => setSearchMethodsEnabled((enabled) => !enabled)} type="button">{searchMethodsEnabled ? pick('إيقاف', 'Disable') : pick('تفعيل', 'Enable')}</button></div></div>
+        {searchMethodsEnabled && <label className="block space-y-1 text-sm"><span>{pick('بحث', 'Search')}</span><input autoFocus className="form-control" onChange={(e) => setQuery(e.target.value)} placeholder={pick('الاسم أو الهاتف أو البريد', 'Name, phone or email')} value={query} /></label>}
         <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {canReadTeams && <label className="space-y-1 text-sm"><span>{pick('الفريق', 'Team')}</span><select className="form-control" onChange={(e) => setTeamFilter(e.target.value)} value={teamFilter}><option value="">{pick('كل الفرق', 'All teams')}</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}
           <label className="space-y-1 text-sm"><span>{pick('الدور', 'Role')}</span><select className="form-control" onChange={(e) => setRoleFilter(e.target.value)} value={roleFilter}><option value="">{pick('جميع الأدوار', 'All roles')}</option>{ROLE_FILTERS.map((r) => <option key={r} value={r}>{systemRoleName(r, isArabic)}</option>)}</select></label>

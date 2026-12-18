@@ -280,7 +280,7 @@ test('dashboard attendance activity renders a compact timeline with outcome, met
   await expect(timeline.getByText('دعوة')).toBeVisible();
   await expect(timeline.getByText('الاشتراك منتهي')).toBeVisible();
   await expect(timeline.locator('table')).toHaveCount(0);
-  await expect(page.locator('#dashboard-attendance')).toHaveAttribute('dir', 'rtl');
+  await expect(page.locator('#dashboard-attendance')).toHaveCSS('direction', 'rtl');
 });
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {

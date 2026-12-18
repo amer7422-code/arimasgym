@@ -121,7 +121,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.locator('section.space-y-1 > button svg.h-5')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'ملخص اليوم' })).toBeVisible();
-  await expect(page.getByText('12', { exact: true })).toBeVisible();
+  await expect(page.getByText('12', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('2', { exact: true })).toBeVisible();
   await expect(page.getByText('3', { exact: true })).toBeVisible();
   await expect(page.getByText('4', { exact: true })).toBeVisible();

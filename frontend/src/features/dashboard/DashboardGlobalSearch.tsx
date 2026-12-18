@@ -23,6 +23,8 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
   const auth = useAuth();
   const canSearchMembers = auth.hasPermission('member.read');
   const canRecordCheckIn = auth.hasPermission('checkin.record');
+  const canScanStaffAttendance = auth.hasPermission('hr.attendance.scan');
+  const canScanCodes = canRecordCheckIn || canScanStaffAttendance;
   const canReadCheckInHistory = auth.hasPermission('checkin.history.read');
   const canEditMember = auth.hasPermission('member.write');
   const canSellSubscription = auth.hasPermission('subscription.sell');
@@ -138,9 +140,9 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
   }
 
   async function submitScannedCode() {
-    if (!branchId || !canRecordCheckIn || scanSubmitting) return;
+    if (!branchId || !canScanCodes || scanSubmitting) return;
     const parsed = parseCheckInInput(query);
-    if (!parsed) return;
+    if (!parsed || ('staffCode' in parsed ? !canScanStaffAttendance : !canRecordCheckIn)) return;
     setScanResult(null);
     setStaffScanResult(null);
     setCheckInError(null);
@@ -250,7 +252,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               const parsed = parseCheckInInput(query);
-              if (parsed && canRecordCheckIn && !scanSubmitting) {
+              if (parsed && (('staffCode' in parsed && canScanStaffAttendance) || (!('staffCode' in parsed) && canRecordCheckIn)) && !scanSubmitting) {
                 event.preventDefault();
                 void submitScannedCode();
               }

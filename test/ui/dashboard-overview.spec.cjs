@@ -236,3 +236,59 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
   expect(saved).toContain('"reception":false');
 });
+
+test('dashboard global search is enabled by default, searches from the first character and opens only branch-scoped member results', async ({ page }) => {
+  await mockAuth(page, {
+    id: 'search-owner-1',
+    fullName: 'مالك البحث',
+    phone: '+249900000001',
+    roles: ['OWNER'],
+    permissions: ['member.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read'] }],
+  });
+  const searches = [];
+  await page.route('**/members**', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') {
+      searches.push({ q: url.searchParams.get('q'), branchId: url.searchParams.get('branchId'), pageSize: url.searchParams.get('pageSize') });
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [{ id: '11111111-1111-4111-8111-111111111111', memberNo: 42, fullName: 'أحمد محمد', phone: '+249911111111', status: 'ACTIVE' }],
+          total: 1,
+          page: 1,
+          pageSize: 6,
+        }),
+      });
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
+  await page.route('**/reports/summary**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ total: null, branches: [] }) }));
+
+  await login(page);
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  const search = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
+  await expect(search).toBeEnabled();
+  await search.fill('أ');
+  await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
+  await expect.poll(() => searches.length).toBe(1);
+  expect(searches[0]).toEqual({ q: 'أ', branchId: 'branch-1', pageSize: '6' });
+
+  await page.getByRole('button', { name: /أحمد محمد/ }).click();
+  await expect.poll(() => page.evaluate(() => globalThis.location.hash)).toBe('#/members/11111111-1111-4111-8111-111111111111');
+
+  await page.goto('/admin-v2/#/');
+  await expect(page.getByRole('heading', { name: /مرحبًا/ })).toBeVisible();
+  const searchAgain = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
+  await searchAgain.fill('أ');
+  await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
+  await page.getByRole('button', { name: 'إيقاف البحث' }).click();
+  await expect(searchAgain).toBeDisabled();
+  await page.getByRole('button', { name: 'تفعيل البحث' }).click();
+  await expect(searchAgain).toBeEnabled();
+  await searchAgain.fill('أ');
+  await expect(page.getByRole('button', { name: /أحمد محمد/ })).toBeVisible();
+  await page.getByRole('button', { name: 'مسح البحث' }).click();
+  await expect(page.getByRole('button', { name: /أحمد محمد/ })).toHaveCount(0);
+});

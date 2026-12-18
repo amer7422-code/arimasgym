@@ -356,7 +356,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                             : <span className="text-slate-500">{text.unavailableMember}</span>}
                       </p>
                       <time className="shrink-0 text-xs font-semibold tabular-nums text-slate-500" dateTime={row.decidedAt}>
-                        {formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch.timezone)}
+                        {formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch?.timezone || branch?.timezone || undefined)}
                       </time>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">

@@ -207,6 +207,42 @@ test('dashboard unified search records member-number and QR check-ins through th
   expect(checkInBodies[2]).toEqual({ branchId: 'branch-1', inviteCode: 'INV-ABCDEFGH' });
 });
 
+
+test('dashboard unified scanner records staff attendance for scanner-only kiosk permission', async ({ page }) => {
+  await mockApi(page, {
+    id: 'kiosk-staff-scan',
+    fullName: 'جهاز الحضور',
+    phone: '+249900000099',
+    roles: ['KIOSK'],
+    permissions: ['hr.attendance.scan'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['hr.attendance.scan'] }],
+  });
+  const scans = [];
+  await page.route('**/hr/attendance/scan', async (route) => {
+    scans.push({ body: route.request().postDataJSON(), idempotencyKey: route.request().headers()['idempotency-key'] });
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ employeeProfileId: 'employee-1', fullName: 'موظف تجريبي', type: 'IN', occurredAt: '2026-12-18T10:00:00.000Z', duplicate: false }),
+    });
+  });
+  await login(page);
+  await expect(page.getByRole('heading', { name: 'اختر فرع العمل' })).toBeVisible();
+  await page.getByLabel('الفرع').selectOption('branch-1');
+  await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
+  const scanner = page.getByRole('textbox', { name: 'امسح رمز دخول الموظف أو العضو…' });
+  await expect(scanner).toBeVisible();
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await scanner.fill('STF-a.b');
+  await scanner.press('Enter');
+  await expect.poll(() => scans.length).toBe(1);
+  expect(scans[0].body).toEqual({ branchId: 'branch-1', code: 'STF-a.b' });
+  expect(scans[0].idempotencyKey).toBeTruthy();
+  await expect(page.getByText('تم تسجيل حضور الموظف')).toBeVisible();
+  await expect(page.getByText('موظف تجريبي')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
+});
+
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
     id: 'owner-1',

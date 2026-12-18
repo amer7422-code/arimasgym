@@ -12,6 +12,7 @@ import { BranchScheduleService } from '../org/branch-schedule.service';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
+import { shouldConsumeTrainerSessionOnCheckIn } from './trainer-session-policy';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
 import type { CheckInGuestSummary, CheckInPageResponse, CheckInResponse } from './attendance.response';
 
@@ -192,14 +193,14 @@ export class AttendanceService {
         const chosen = subscriptions.find((item) => item.id === subscriptionId);
         const mode = chosen?.trainerSessionDeductionMode;
         const hasTrainerBalance = chosen?.remainingTrainerSessions !== null && chosen?.remainingTrainerSessions !== undefined && chosen.remainingTrainerSessions > 0;
-        if (hasTrainerBalance && (mode === 'ON_EACH_CHECK_IN' || mode === 'ONCE_PER_DAY')) {
+        if (hasTrainerBalance && mode) {
           let alreadyUsedToday = false;
           if (mode === 'ONCE_PER_DAY') {
             const dayStart = localMidnightUtc(today, branch.timezone);
             const dayEnd = localMidnightUtc(addDays(today, 1), branch.timezone);
             alreadyUsedToday = (await tx.trainerSessionConsumption.findFirst({ where: { subscriptionId, createdAt: { gte: dayStart, lt: dayEnd } }, select: { id: true } })) !== null;
           }
-          if (!alreadyUsedToday) {
+          if (shouldConsumeTrainerSessionOnCheckIn(mode, alreadyUsedToday)) {
             const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
             if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN' } });
           }

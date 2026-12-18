@@ -28,8 +28,8 @@ export class CreatePlanDto {
   @IsOptional() @IsBoolean() showInApp?: boolean;
   @IsString() @Length(2, 100) name!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(3660) durationDays!: number;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) sessions?: number | null;
-  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) trainerSessions?: number | null;
+  @IsOptional() @Transform(({ value }) => value === null || value === '' ? null : Number(value)) @IsInt() @Min(1) @Max(10000) sessions?: number | null;
+  @IsOptional() @Transform(({ value }) => value === null || value === '' ? null : Number(value)) @IsInt() @Min(1) @Max(10000) trainerSessions?: number | null;
   @IsOptional() @IsIn(['ON_EACH_CHECK_IN', 'ON_TRAINING_COMPLETION', 'ONCE_PER_DAY']) trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
   @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) attendanceDays?: number[];
   @IsOptional() @IsBoolean() attendanceDaysEnabled?: boolean;

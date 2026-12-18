@@ -189,8 +189,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         await packagesApi.create({
           name: name.trim(),
           durationDays: Number(duration),
-          sessions: sessions.trim() ? Number(sessions) : null,
-          trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null,
+          ...(sessions.trim() ? { sessions: Number(sessions) } : {}),
+          ...(trainerSessions.trim() ? { trainerSessions: Number(trainerSessions) } : {}),
           trainerSessionDeductionMode,
           attendanceDays,
           attendanceDaysEnabled,

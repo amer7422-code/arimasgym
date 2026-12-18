@@ -180,14 +180,14 @@ describe('staff shifts and attendance (e2e)', () => {
     let coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     if (!coach2Daily.rows[0]?.events.length) {
       await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN', occurredAt: eventAt }).expect(201);
-      coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+      coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     }
     const coach2Event = coach2Daily.rows[0].events[0];
     const moved = await as(tok.manager).post('/hr/attendance/corrections', {
       branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: correctionAt, reason: 'Arrived earlier',
     }).expect(201);
     expect(moved.body.status).toBe('APPROVED');
-    const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     expect(after.rows[0].events).toEqual(expect.arrayContaining([expect.objectContaining({ source: 'CORRECTION' })]));
     expect(await prisma.employeeAttendanceEvent.count({ where: { id: coach2Event.id, voidedAt: { not: null } } })).toBe(1);
     await as(tok.manager).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.coach2, action: 'ADD', type: 'IN', occurredAt: new Date(Date.now() + 3_600_000).toISOString(), reason: 'Future' }).expect(400);

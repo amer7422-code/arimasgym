@@ -133,7 +133,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [currency, setCurrency] = useState((branchOwnedCopy ? branch?.currency : from?.currency) ?? branch?.currency ?? 'SDG');
   const [duration, setDuration] = useState(String(from?.durationDays ?? 30));
   const [sessions, setSessions] = useState(String(editing?.sessions ?? from?.sessions ?? ''));
-  const [attendanceLimitEnabled, setAttendanceLimitEnabled] = useState((editing?.sessions ?? from?.sessions) != null);
+  const [attendanceLimitEnabled, setAttendanceLimitEnabled] = useState(typeof (editing?.sessions ?? from?.sessions) === 'number');
   const [trainerSessions, setTrainerSessions] = useState(String(editing?.trainerSessions ?? from?.trainerSessions ?? ''));
   const [trainerSessionDeductionMode, setTrainerSessionDeductionMode] = useState<'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'>(editing?.trainerSessionDeductionMode ?? from?.trainerSessionDeductionMode ?? 'ON_TRAINING_COMPLETION');
   const [attendanceDays, setAttendanceDays] = useState<number[]>(editing?.attendanceDays ?? from?.attendanceDays ?? []);

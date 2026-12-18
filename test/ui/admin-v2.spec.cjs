@@ -3194,6 +3194,10 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await login(page);
 
   const sidebar = page.locator('aside');
+  // Pin before measuring icon tiles: the appearance-settings navigation must not collapse the rail mid-test.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
   const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
   const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
 

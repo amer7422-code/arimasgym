@@ -22,7 +22,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
   const requestVersion = useRef(0);
-  const blurTimer = useRef<ReturnType<typeof window.setTimeout> | null>(null);
+  const blurTimer = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => () => {

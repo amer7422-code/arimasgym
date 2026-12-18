@@ -531,7 +531,7 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                     <div>
                       <p className={`${label} mb-2 flex items-center gap-2`}><Layers className="h-4 w-4 text-teal-700" />{t.packageType}</p>
                       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-                        {options.packageTypes.filter((pt) => pt.planCount > 0).map((pt) => {
+                        {options.packageTypes.map((pt) => {
                           const id = pt.id ?? NO_TYPE;
                           const active = sub.typeId === id;
                           return (
@@ -545,8 +545,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
                       </div>
                     </div>
                     <label className={field}><span className={label}>{t.plan} *</span>
-                      <select className="form-control" disabled={!sub.typeId} onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
-                        <option value="">{sub.typeId ? t.choose : t.chooseTypeFirst}</option>
+                      <select className="form-control" disabled={!sub.typeId || plansOfType.length === 0} onChange={(e) => choosePlan(e.target.value)} value={sub.planId}>
+                        <option value="">{sub.typeId ? (plansOfType.length ? t.choose : t.noPlansForType) : t.chooseTypeFirst}</option>
                         {plansOfType.map((p) => <option key={p.id} value={p.id}>{p.name} — {formatCurrency(p.price, p.currency, locale)}</option>)}
                       </select>
                     </label>
@@ -793,6 +793,7 @@ function text(ar: boolean) {
     memberOnly: pick('سيُحفظ العضو دون اشتراك.', 'The member will be saved without a subscription.'),
     packageType: pick('حدد نوع الحزمة', 'Package type'),
     plansCount: pick('باقات', 'plans'),
+    noPlansForType: pick('لا توجد باقات متاحة للبيع من هذا النوع حالياً.', 'No packages of this type are currently available for sale.'),
     plan: pick('الباقة', 'Plan'),
     choose: pick('اختر الباقة', 'Choose a plan'),
     chooseTypeFirst: pick('يرجى اختيار نوع الباقة أولاً', 'Choose a package type first'),

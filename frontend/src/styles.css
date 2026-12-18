@@ -267,6 +267,60 @@ select:focus-visible {
 .app-sidebar .sidebar-footer-title { color: var(--sb-card-title); }
 .app-sidebar .sidebar-footer-text { color: var(--sb-card-text); }
 
+/* UI-ICONS-01: animate the narrow rail as one composition. Labels stay in the DOM so
+   button names and keyboard navigation remain stable; only their visual footprint folds away. */
+.app-sidebar .sidebar-label {
+  display: inline-block;
+  max-width: 15rem;
+  overflow: hidden;
+  opacity: 1;
+  transform: translateX(0);
+  white-space: nowrap;
+  transition: max-width 240ms ease, opacity 160ms ease, transform 240ms ease;
+}
+.app-sidebar .nav-item,
+.app-sidebar .sidebar-group-heading,
+.app-sidebar .sidebar-footer-card {
+  transition: gap 240ms ease, padding 240ms ease, justify-content 240ms ease;
+}
+.app-sidebar .nav-icon-tile {
+  transition: width 240ms ease, height 240ms ease, transform 240ms ease, background-color 180ms ease, box-shadow 180ms ease;
+}
+.app-sidebar .sidebar-group-toggle > svg {
+  transition: width 220ms ease, opacity 160ms ease, transform 220ms ease;
+}
+@media (min-width: 1024px) {
+  .app-sidebar[data-sidebar-collapsed="true"] .sidebar-label {
+    max-width: 0;
+    opacity: 0;
+    transform: translateX(0.35rem);
+    visibility: hidden;
+    transition-delay: 0ms, 0ms, 0ms, 150ms;
+  }
+  .app-sidebar[data-sidebar-collapsed="true"] .nav-item {
+    gap: 0;
+  }
+  .app-sidebar[data-sidebar-collapsed="true"] .nav-icon-tile {
+    width: 1.8rem;
+    height: 1.8rem;
+    transform: scale(0.94);
+  }
+  .app-sidebar[data-sidebar-collapsed="true"] .sidebar-group-toggle > svg {
+    width: 0;
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar .sidebar-label,
+  .app-sidebar .nav-item,
+  .app-sidebar .sidebar-group-heading,
+  .app-sidebar .sidebar-footer-card,
+  .app-sidebar .nav-icon-tile,
+  .app-sidebar .sidebar-group-toggle > svg {
+    transition: none !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

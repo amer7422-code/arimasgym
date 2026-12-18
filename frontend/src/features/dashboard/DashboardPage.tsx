@@ -360,6 +360,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
                     icon={<Icon aria-hidden="true" className="h-6 w-6" />}
                     onClick={() => onNavigate(action.id)}
                     section={action.id}
+                    showArrow={false}
                     title={action.label}
                   />
                 </BlurFade>

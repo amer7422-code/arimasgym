@@ -36,6 +36,7 @@ describe('dashboard action card', () => {
     expect(card.className).toContain('min-h-40');
     expect(card.querySelector('.dashboard-card-accent')).not.toBeNull();
     expect(card.querySelector('.dashboard-action-icon [data-testid="action-icon"]')).not.toBeNull();
+    expect(card.querySelector('svg.lucide-arrow-left')).toBeNull();
     expect(card.textContent).toContain('Members');
     expect(card.textContent).toContain('Find member profiles and manage memberships');
 

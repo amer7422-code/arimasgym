@@ -259,7 +259,7 @@ export class AttendanceService {
       member: { id: string; memberNo: number; fullName: string };
       balance: string;
       balanceCurrency: string;
-      subscription: { id: string; endDate: string; remainingSessions: number | null } | null;
+      subscription: { id: string; endDate: string; remainingSessions: number | null; remainingTrainerSessions: number | null } | null;
     } | null,
     guest: CheckInGuestSummary | null = null,
   ): CheckInResponse {

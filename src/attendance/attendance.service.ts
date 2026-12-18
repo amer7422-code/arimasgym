@@ -3,12 +3,13 @@ import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
-import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
+import { addDays, fromDbDate, localMidnightUtc, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
 import { OutboxService } from '../events/outbox.service';
 import { BranchScheduleService } from '../org/branch-schedule.service';
+import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { decideAccess } from './decide';
 import { deriveQrKey, issueQr, verifyQr } from './qr';
@@ -149,7 +150,8 @@ export class AttendanceService {
         return this.view(d, null);
       }
 
-      const today = todayIn(branch.timezone);
+      const clock = localClock(branch.timezone);
+      const today = clock.date;
       const [recent, balance, subscriptions] = await Promise.all([
         tx.accessDecision.findFirst({
           where: { memberId: member.id, branchId: branch.id, result: 'ALLOWED', decidedAt: { gte: new Date(Date.now() - DUPLICATE_WINDOW_MS) } },
@@ -163,6 +165,8 @@ export class AttendanceService {
       const decision = decideAccess({
         branchId: branch.id,
         today,
+        weekday: clock.weekday,
+        minute: clock.minute,
         member,
         balanceOwed: balance.greaterThan(0),
         allowedRecently: recent !== null,
@@ -183,13 +187,30 @@ export class AttendanceService {
         }
       }
       const d = await record(member.id, result, reason, subscriptionId);
+      if (result === 'ALLOWED' && reason === 'OK' && subscriptionId) {
+        const chosen = subscriptions.find((item) => item.id === subscriptionId);
+        const mode = chosen?.trainerSessionDeductionMode;
+        const hasTrainerBalance = chosen?.remainingTrainerSessions !== null && chosen?.remainingTrainerSessions !== undefined && chosen.remainingTrainerSessions > 0;
+        if (hasTrainerBalance && (mode === 'ON_EACH_CHECK_IN' || mode === 'ONCE_PER_DAY')) {
+          let alreadyUsedToday = false;
+          if (mode === 'ONCE_PER_DAY') {
+            const dayStart = localMidnightUtc(today, branch.timezone);
+            const dayEnd = localMidnightUtc(addDays(today, 1), branch.timezone);
+            alreadyUsedToday = (await tx.trainerSessionConsumption.findFirst({ where: { subscriptionId, createdAt: { gte: dayStart, lt: dayEnd } }, select: { id: true } })) !== null;
+          }
+          if (!alreadyUsedToday) {
+            const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
+            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id } });
+          }
+        }
+      }
       const sub = subscriptionId ? await tx.subscription.findUnique({ where: { id: subscriptionId } }) : null;
       const mayDiscloseMember = member.homeBranchId === branch.id || result === 'ALLOWED';
       return this.view(d, mayDiscloseMember ? {
         member,
         balance: fmt(balance),
         balanceCurrency: branch.currency,
-        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions } : null,
+        subscription: sub ? { id: sub.id, endDate: fromDbDate(sub.endDate), remainingSessions: sub.remainingSessions, remainingTrainerSessions: sub.remainingTrainerSessions } : null,
       } : null);
     });
   }

@@ -29,6 +29,14 @@ export class CreatePlanDto {
   @IsString() @Length(2, 100) name!: string;
   @Type(() => Number) @IsInt() @Min(1) @Max(3660) durationDays!: number;
   @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) sessions?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) trainerSessions?: number | null;
+  @IsOptional() @IsIn(['ON_EACH_CHECK_IN', 'ON_TRAINING_COMPLETION', 'ONCE_PER_DAY']) trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) attendanceDays?: number[];
+  @IsOptional() @IsBoolean() attendanceDaysEnabled?: boolean;
+  @IsOptional() @IsBoolean() attendanceDaysEnforced?: boolean;
+  @IsOptional() @IsBoolean() attendanceTimesEnabled?: boolean;
+  @IsOptional() @IsBoolean() attendanceTimesEnforced?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(42) accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
   @Matches(MONEY_PATTERN, { message: 'price must be a decimal string like "15000.00"' }) price!: string;
   @IsOptional() @Matches(/^[A-Z]{3}$/) currency?: string;
   @IsIn(['HOME_BRANCH', 'SELECTED_BRANCHES', 'ALL_BRANCHES']) access!: BranchAccess;
@@ -50,6 +58,15 @@ export class UpdatePlanDto {
   @IsOptional() @IsUUID() typeId?: string | null;
   @IsOptional() @IsBoolean() showInApp?: boolean;
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(365) maxFreezeDays?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) sessions?: number | null;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(1) @Max(10000) trainerSessions?: number | null;
+  @IsOptional() @IsIn(['ON_EACH_CHECK_IN', 'ON_TRAINING_COMPLETION', 'ONCE_PER_DAY']) trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  @IsOptional() @IsArray() @ArrayMaxSize(7) @IsInt({ each: true }) @Min(0, { each: true }) @Max(6, { each: true }) attendanceDays?: number[];
+  @IsOptional() @IsBoolean() attendanceDaysEnabled?: boolean;
+  @IsOptional() @IsBoolean() attendanceDaysEnforced?: boolean;
+  @IsOptional() @IsBoolean() attendanceTimesEnabled?: boolean;
+  @IsOptional() @IsBoolean() attendanceTimesEnforced?: boolean;
+  @IsOptional() @IsArray() @ArrayMaxSize(42) accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
   // null removes the cap.
   @IsOptional() @Matches(PERCENT_PATTERN, { message: 'maxDiscountPercent must be between 0 and 100 with up to two decimals' }) maxDiscountPercent?: string | null;
   // MEM-ADD-004: the package needs a guardian's name and phone, whatever the member's age.

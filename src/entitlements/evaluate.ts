@@ -15,6 +15,8 @@ export type EntitlementAction = 'ENTER_BRANCH';
 export interface EntitlementContext {
   today: string; // YYYY-MM-DD in the branch time zone
   branchId: string;
+  weekday?: number;
+  minute?: number;
 }
 
 // The purchased snapshot of one subscription.
@@ -25,10 +27,16 @@ export interface SubscriptionTerms {
   endDate: Date;
   access: BranchAccess;
   allowedBranchIds: string[];
-  remainingSessions: number | null; // null = unlimited visits within the dates
+  remainingSessions: number | null; // null = unlimited check-ins within the dates
+  attendanceDays?: number[];
+  attendanceDaysEnabled?: boolean;
+  attendanceDaysEnforced?: boolean;
+  attendanceTimesEnabled?: boolean;
+  attendanceTimesEnforced?: boolean;
+  accessWindows?: unknown;
 }
 
-export type EntitlementDenial = 'NO_VALID_SUBSCRIPTION' | 'SUBSCRIPTION_FROZEN' | 'BRANCH_NOT_ALLOWED' | 'NO_SESSIONS_LEFT';
+export type EntitlementDenial = 'NO_VALID_SUBSCRIPTION' | 'SUBSCRIPTION_FROZEN' | 'BRANCH_NOT_ALLOWED' | 'NO_SESSIONS_LEFT' | 'OUTSIDE_ALLOWED_TIME';
 
 export type EntitlementResult =
   | { granted: true; subscriptionId: string; consumesSession: boolean }
@@ -44,7 +52,8 @@ export function evaluateEntitlement(subscriptions: SubscriptionTerms[], action: 
   }
 }
 
-function enterBranch(subscriptions: SubscriptionTerms[], { today, branchId }: EntitlementContext): EntitlementResult {
+function enterBranch(subscriptions: SubscriptionTerms[], context: EntitlementContext): EntitlementResult {
+  const { today, branchId } = context;
   const inDates = subscriptions.filter((s) => {
     const state = subscriptionState(s, today);
     return state === 'ACTIVE' || state === 'FROZEN';
@@ -57,13 +66,31 @@ function enterBranch(subscriptions: SubscriptionTerms[], { today, branchId }: En
   const here = unfrozen.filter((s) => allowsBranch(s, branchId));
   if (here.length === 0) return { granted: false, reason: 'BRANCH_NOT_ALLOWED', subscriptionId: unfrozen[0].id };
 
-  const usable = here
+  const scheduled = here.filter((s) => allowsAttendanceNow(s, context));
+  if (scheduled.length === 0) return { granted: false, reason: 'OUTSIDE_ALLOWED_TIME', subscriptionId: here[0].id };
+
+  const usable = scheduled
     .filter((s) => s.remainingSessions === null || s.remainingSessions > 0)
     .sort((a, b) => a.endDate.getTime() - b.endDate.getTime());
   if (usable.length === 0) return { granted: false, reason: 'NO_SESSIONS_LEFT', subscriptionId: here[0].id };
 
   const chosen = usable[0];
   return { granted: true, subscriptionId: chosen.id, consumesSession: chosen.remainingSessions !== null };
+}
+
+function allowsAttendanceNow(sub: SubscriptionTerms, context: EntitlementContext): boolean {
+  if (sub.attendanceDaysEnabled && sub.attendanceDaysEnforced) {
+    if (context.weekday === undefined || !(sub.attendanceDays ?? []).includes(context.weekday)) return false;
+  }
+  if (sub.attendanceTimesEnabled && sub.attendanceTimesEnforced) {
+    if (context.weekday === undefined || context.minute === undefined || !Array.isArray(sub.accessWindows)) return false;
+    const windows = sub.accessWindows as { weekday?: unknown; openMinute?: unknown; closeMinute?: unknown }[];
+    const valid = windows.every((w) => Number.isInteger(w.weekday) && Number.isInteger(w.openMinute) && Number.isInteger(w.closeMinute)
+      && Number(w.weekday) >= 0 && Number(w.weekday) <= 6 && Number(w.openMinute) >= 0 && Number(w.openMinute) <= 1439
+      && Number(w.closeMinute) > Number(w.openMinute) && Number(w.closeMinute) <= 1440);
+    if (!valid || !windows.some((w) => w.weekday === context.weekday && Number(w.openMinute) <= context.minute! && context.minute! < Number(w.closeMinute))) return false;
+  }
+  return true;
 }
 
 // SRV-01 (PKG-02 D8 and D13): may this subscription's included service be used here today? The subscription is

@@ -14,6 +14,7 @@ import { BorderBeam } from '../../shared/magic-ui/BorderBeam';
 import { NumberTicker } from '../../shared/magic-ui/NumberTicker';
 import { isEffectActive, useVisualEffects, type VisualEffectId } from '../../shared/visualEffectsPreference';
 import ServicesDashboardCard from '../services/ServicesDashboardCard';
+import DashboardGlobalSearch from './DashboardGlobalSearch';
 
 type SummaryBranch = {
   branch: { id: string; code: string; name: string; currency: string };
@@ -254,6 +255,10 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         greeting={`${t.greeting}، ${auth.user?.fullName || auth.user?.phone || ''}`}
         isArabic={isArabic}
       />
+
+      {auth.hasPermission('member.read') && (
+        <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} />
+      )}
 
       {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
       {(auth.hasPermission('member.write') || canInvite) && (

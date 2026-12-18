@@ -7536,13 +7536,13 @@
       },
       "get": {
         "operationId": "get_check_ins",
-        "summary": "List check-ins for a required branch and optional date",
+        "summary": "List check-ins for a branch, or a member's full branch-scoped history",
         "tags": [
           "Access"
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "checkin.record"
+          "checkin.history.read"
         ],
         "parameters": [
           {
@@ -7586,6 +7586,16 @@
               "minimum": 1,
               "maximum": 100,
               "default": 50
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": false,
+            "description": "Optional member UUID; when supplied without date, returns that member's branch-scoped history across dates",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
             }
           }
         ],
@@ -7686,7 +7696,7 @@
             "StaffBearer": []
           }
         ],
-        "x-branch-scope": "Required branchId is checked against staff branch scope; access decisions are recorded for that branch"
+        "x-branch-scope": "Required branchId is checked against staff branch scope; optional memberId filters the branch's access decisions; omitting date with memberId returns the member's full history"
       }
     },
     "/reports/summary": {

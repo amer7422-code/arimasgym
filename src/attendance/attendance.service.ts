@@ -3,7 +3,7 @@ import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
-import { addDays, fromDbDate, localMidnightUtc, toDbDate } from '../common/dates';
+import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { fmt } from '../common/money';
 import { pageResult, pageWindow } from '../common/pagination';
 import { LedgerService } from '../finance/ledger.service';
@@ -104,7 +104,8 @@ export class AttendanceService {
         const fresh = await tx.lead.findUniqueOrThrow({ where: { id: lead.id }, select: { inviteUsedAt: true, inviteExpiresAt: true } });
         if (fresh.inviteUsedAt) return deny('INVITE_USED');
         if (!fresh.inviteExpiresAt || fresh.inviteExpiresAt <= new Date()) return deny('INVITE_EXPIRED');
-        const open = await this.schedule.openState(branch, new Date(), tx);
+        const now = new Date();
+      const open = await this.schedule.openState(branch, now, tx);
         if (!open.open) return deny('BRANCH_CLOSED');
         await tx.lead.update({
           where: { id: lead.id },
@@ -150,7 +151,7 @@ export class AttendanceService {
         return this.view(d, null);
       }
 
-      const clock = localClock(branch.timezone);
+      const clock = localClock(branch.timezone, now);
       const today = clock.date;
       const [recent, balance, subscriptions] = await Promise.all([
         tx.accessDecision.findFirst({
@@ -200,7 +201,7 @@ export class AttendanceService {
           }
           if (!alreadyUsedToday) {
             const consumed = await tx.subscription.updateMany({ where: { id: subscriptionId, remainingTrainerSessions: { gt: 0 } }, data: { remainingTrainerSessions: { decrement: 1 } } });
-            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id } });
+            if (consumed.count === 1) await tx.trainerSessionConsumption.create({ data: { subscriptionId, branchId: branch.id, accessDecisionId: d.id, idempotencyKey: `check-in:${d.id}`, sourceType: 'CHECK_IN' } });
           }
         }
       }

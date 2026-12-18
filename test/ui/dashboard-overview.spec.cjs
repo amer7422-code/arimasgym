@@ -42,6 +42,7 @@ async function login(page) {
 }
 
 test('dashboard overview uses the selected branch summary and exposes only permitted quick actions', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockAuth(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
@@ -94,12 +95,16 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await welcome.getByRole('button', { name: 'إيقاف التبديل التلقائي' }).click();
   await expect(welcome.getByRole('button', { name: 'تشغيل التبديل التلقائي' })).toBeVisible();
   const sidebar = page.getByRole('complementary');
+  const contentShell = page.locator('.app-sidebar + div');
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(80);
+  const contentWidthBeforeHover = await contentShell.evaluate((element) => Math.round(element.getBoundingClientRect().width));
   const clubGroup = sidebar.getByRole('button', { name: 'إدارة النادي' });
   const groupTopBeforeHover = await clubGroup.evaluate((element) => element.getBoundingClientRect().top);
   const headerHeightBeforeHover = await sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height);
   await sidebar.hover();
   await expect.poll(() => sidebar.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(288);
+  // An unpinned sidebar overlays the page while expanded; the page's layout width must not shrink.
+  await expect.poll(() => contentShell.evaluate((element) => Math.round(element.getBoundingClientRect().width))).toBe(contentWidthBeforeHover);
   await expect(sidebar.getByRole('button', { name: 'الأعضاء' })).toBeVisible();
   await expect.poll(() => clubGroup.evaluate((element) => element.getBoundingClientRect().top)).toBe(groupTopBeforeHover);
   await expect.poll(() => sidebar.locator(':scope > div').first().evaluate((element) => element.getBoundingClientRect().height)).toBe(headerHeightBeforeHover);

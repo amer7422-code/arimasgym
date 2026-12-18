@@ -71,6 +71,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     allowedBranches: isArabic ? 'الفروع المسموحة' : 'Allowed branches',
     sessions: isArabic ? 'عدد مرات الحضور' : 'Attendance count',
     sessionsHelp: isArabic ? 'اتركه فارغًا لحضور غير محدود طوال مدة الاشتراك.' : 'Leave empty for unlimited check-ins during the subscription.',
+    attendanceLimitToggle: isArabic ? 'إيقاف تسجيل الحضور بعد الوصول إلى العدد المحدد' : 'Stop check-ins when this attendance count is reached',
     trainerSessions: isArabic ? 'رصيد جلسات المدرب' : 'Trainer-session balance',
     trainerSessionsHelp: isArabic ? 'رصيد مستقل عن مرات الحضور. اتركه فارغًا إذا لم تتضمن الباقة جلسات مدرب.' : 'Separate from attendance. Leave empty when no trainer sessions are included.',
     trainerDeduction: isArabic ? 'متى تخصم جلسة المدرب؟' : 'When should a trainer session be deducted?',
@@ -132,6 +133,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [currency, setCurrency] = useState((branchOwnedCopy ? branch?.currency : from?.currency) ?? branch?.currency ?? 'SDG');
   const [duration, setDuration] = useState(String(from?.durationDays ?? 30));
   const [sessions, setSessions] = useState(String(editing?.sessions ?? from?.sessions ?? ''));
+  const [attendanceLimitEnabled, setAttendanceLimitEnabled] = useState((editing?.sessions ?? from?.sessions) != null);
   const [trainerSessions, setTrainerSessions] = useState(String(editing?.trainerSessions ?? from?.trainerSessions ?? ''));
   const [trainerSessionDeductionMode, setTrainerSessionDeductionMode] = useState<'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'>(editing?.trainerSessionDeductionMode ?? from?.trainerSessionDeductionMode ?? 'ON_TRAINING_COMPLETION');
   const [attendanceDays, setAttendanceDays] = useState<number[]>(editing?.attendanceDays ?? from?.attendanceDays ?? []);
@@ -344,10 +346,16 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
               <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.sessions}</dt><dd className="font-bold">{editing.sessions ?? t.unlimited}</dd></div>
             </dl>
           ) : (
-            <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
-              <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
-              <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
-            </label>
+            <>
+              <label className="flex items-center gap-3 text-sm font-bold text-slate-700">
+                <input checked={attendanceLimitEnabled} onChange={(event) => { setAttendanceLimitEnabled(event.target.checked); setSessions(event.target.checked ? (sessions || '1') : ''); }} type="checkbox" />
+                {t.attendanceLimitToggle}
+              </label>
+              {attendanceLimitEnabled && <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
+                <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
+                <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
+              </label>}
+            </>
           )}
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerSessions}
             <input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} />

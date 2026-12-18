@@ -3238,6 +3238,10 @@ test('liquid glass section icons come from one registry and can be turned to one
   await login(page);
 
   const sidebar = page.locator('aside');
+  // Keep the sidebar expanded while comparing icon tile dimensions across the colour toggle.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
   const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
   const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
   const box = (locator) => locator.evaluate((element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; });

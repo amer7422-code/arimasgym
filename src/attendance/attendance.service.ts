@@ -202,7 +202,7 @@ export class AttendanceService {
       branches = [branch];
     } else {
       // Organization-wide history is a separate grant; a branch assignment must never widen itself.
-      if (!hasPermission(staff, 'checkin.history.all_branches') || !holdsAtOrganizationLevel(staff, 'checkin.history.all_branches')) {
+      if (!hasPermission(staff, 'checkin.history.all_branches') || !holdsAtOrganizationLevel(staff, 'checkin.history.all_branches') || !holdsAtOrganizationLevel(staff, 'checkin.history.read')) {
         throw new ForbiddenException('Viewing attendance across branches requires checkin.history.all_branches');
       }
       branches = await this.prisma.branch.findMany({ select: { id: true, name: true, code: true, timezone: true }, orderBy: { name: 'asc' } });

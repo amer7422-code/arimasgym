@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { addDays, todayIn, toDbDate } from '../src/common/dates';
+import { addDays, localMidnightUtc, todayIn, toDbDate } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 
@@ -176,7 +176,7 @@ describe('staff shifts and attendance (e2e)', () => {
     const coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     const coach2Event = coach2Daily.rows[0].events[0];
     const moved = await as(tok.manager).post('/hr/attendance/corrections', {
-      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: new Date(Date.now() - 30 * 60_000).toISOString(), reason: 'Arrived earlier',
+      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: localMidnightUtc(today(), 'Africa/Khartoum').toISOString(), reason: 'Arrived earlier',
     }).expect(201);
     expect(moved.body.status).toBe('APPROVED');
     const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;

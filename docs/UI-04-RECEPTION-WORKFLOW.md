@@ -25,11 +25,11 @@ Migrated from the legacy `renderReception()` workflow in `admin/app.js` to `fron
 
 ## 2. Authorization and branch policy
 
-- Required permission: `checkin.record`.
+- Required permissions: `checkin.record` for `POST /check-ins`, and `checkin.history.read` for `GET /check-ins`.
 - Navigation visibility is calculated from `GET /auth/me.branchPermissions` for the active branch. A branch-null grant applies to all branches.
 - If `branchPermissions` is supplied, the React UI does not fall back to the global permission union for a branch-specific decision.
 - The selected branch is always sent explicitly in both list and mutation requests.
-- The backend still enforces `RequirePermission('checkin.record')` and `assertBranch(staff, branchId)` on every operation.
+- The backend enforces the route-specific permission (`checkin.record` for recording; `checkin.history.read` for reading) and `assertBranch(staff, branchId)` on every operation.
 - The UI never decides subscription validity, branch opening hours, balances, duplicate scans, QR validity, QR replay, session consumption, or whether access should be allowed.
 - Owner branch switching remounts the workflow in the new branch context. Pending responses from the previous component instance are ignored.
 - Non-owner branch selection remains fixed for the authenticated session, as established by UI-01.

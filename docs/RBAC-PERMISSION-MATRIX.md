@@ -76,6 +76,7 @@
 | `credit_note.issue` | ✓ | ✓ | — | ✓ | — | — |
 | `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
+| `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
 | `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |
@@ -224,7 +225,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /payments/:id/allocations`, `POST /payment-allocations/:id/reverse` | `payment.allocate` |
 | `POST /payments/:id/refund` | `payment.refund` |
 | All `/invoices/*` reads | `invoice.read` |
-| All `/check-ins/*` operations | `checkin.record` |
+| `POST /check-ins` | `checkin.record` |
+| `GET /check-ins` | `checkin.history.read` |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |

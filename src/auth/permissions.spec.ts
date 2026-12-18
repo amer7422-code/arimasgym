@@ -241,7 +241,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'InvoicesController.get': { kind: 'permission', permissions: ['invoice.read'] },
   'PaymentAllocationsController.reverse': { kind: 'permission', permissions: ['payment.allocate'] },
   'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
-  'AttendanceController.list': { kind: 'permission', permissions: ['checkin.record'] },
+  'AttendanceController.list': { kind: 'permission', permissions: ['checkin.history.read'] },
   'ReportsController.summary': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.expiring': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
@@ -377,7 +377,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect',
     'subscription.edit', 'subscription.seller.update', 'subscription.activation', 'subscription.expiring.manage',
     'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue',
-    'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read',
+    'payment.allocate', 'cash.session', 'checkin.record', 'checkin.history.read', 'report.view', 'import.run', 'audit.read',
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
@@ -387,7 +387,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
-    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'hr.attendance.scan', 'product.read', 'stock.read', 'pos.sell', 'order.read',
+    'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'checkin.history.read', 'hr.attendance.scan', 'product.read', 'stock.read', 'pos.sell', 'order.read',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock', 'notify.bookings',
     'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
@@ -413,6 +413,7 @@ describe('RBAC policy metadata', () => {
     }
     expect([...permissionsFor(['OWNER'])].sort()).toEqual([...PERMISSIONS].sort());
     expect([...permissionsFor(['KIOSK'])]).toEqual(['checkin.record', 'hr.attendance.scan']);
+    expect(permissionsFor(['KIOSK']).has('checkin.history.read')).toBe(false);
     expect([...permissionsFor(['TRAINER'])]).toEqual(['member.read', 'service.booking.own']);
     expect(permissionsFor(['TRAINER']).has('member.finance.read')).toBe(false);
     for (const role of ['OWNER', 'BRANCH_MANAGER', 'RECEPTIONIST', 'ACCOUNTANT'] as const) {

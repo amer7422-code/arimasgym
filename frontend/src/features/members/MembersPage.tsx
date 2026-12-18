@@ -87,7 +87,7 @@ type StatementLine = {
   currency: string;
 };
 
-type Props = { isArabic: boolean; initialMemberId?: string | null };
+type Props = { isArabic: boolean; initialMemberId?: string | null; initialAction?: 'edit' | 'sell' | null };
 
 type MemberForm = {
   fullName: string;
@@ -147,7 +147,7 @@ function statusLabel(status: MemberDetail['status'] | MemberSubscription['state'
   return pair[isArabic ? 0 : 1];
 }
 
-export default function MembersPage({ isArabic, initialMemberId = null }: Props) {
+export default function MembersPage({ isArabic, initialMemberId = null, initialAction = null }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
   const activeBranch = useRef(branchId);
@@ -323,6 +323,33 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     setStatement(null);
     setStatementOpen(false);
   }, [initialMemberId, loadMember]);
+
+  useEffect(() => {
+    if (!initialMemberId || detail?.id !== initialMemberId || !initialAction) return;
+    if (initialAction === 'edit' && formMode !== 'edit' && detail) {
+      setActionError(null);
+      setForm({
+        fullName: detail.fullName,
+        phone: detail.phone ?? '',
+        email: detail.email ?? '',
+        gender: detail.gender ?? '',
+        birthDate: detail.birthDate ?? '',
+        emergencyContactName: detail.emergencyContactName ?? '',
+        emergencyContactPhone: detail.emergencyContactPhone ?? '',
+        notes: detail.notes ?? '',
+        identityType: detail.identityType ?? '',
+        identityNumber: detail.identityNumber ?? '',
+        guardianName: detail.guardianName ?? '',
+        guardianPhone: detail.guardianPhone ?? '',
+        guardianRelation: detail.guardianRelation ?? '',
+        overrideReason: '',
+        photo: '',
+        status: detail.status,
+      });
+      setFormMode('edit');
+    }
+    if (initialAction === 'sell') document.getElementById('member-subscriptions-heading')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [detail?.id, formMode, initialAction, initialMemberId]);
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

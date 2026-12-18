@@ -1,6 +1,6 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable } from '@nestjs/common';
 import type { AccessReason, AccessResult, CheckInMethod } from '@prisma/client';
-import { assertBranch, type StaffContext } from '../auth/staff-scope';
+import { assertBranch, hasPermission, holdsAtOrganizationLevel, type StaffContext } from '../auth/staff-scope';
 import { APP_ENV } from '../config/env.module';
 import type { AppEnv } from '../config/env';
 import { addDays, fromDbDate, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
@@ -194,21 +194,41 @@ export class AttendanceService {
     });
   }
 
-  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}, memberId?: string): Promise<CheckInPageResponse> {
-    assertBranch(staff, branchId);
-    const branch = await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
-    const day = date ?? todayIn(branch.timezone);
+  async list(staff: StaffContext, branchId?: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}, memberId?: string): Promise<CheckInPageResponse> {
+    let branches: { id: string; name: string; code: string; timezone: string }[];
+    if (branchId) {
+      assertBranch(staff, branchId);
+      const branch = await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId }, select: { id: true, name: true, code: true, timezone: true } });
+      branches = [branch];
+    } else {
+      // Organization-wide history is a separate grant; a branch assignment must never widen itself.
+      if (!hasPermission(staff, 'checkin.history.all_branches') || !holdsAtOrganizationLevel(staff, 'checkin.history.all_branches')) {
+        throw new ForbiddenException('Viewing attendance across branches requires checkin.history.all_branches');
+      }
+      branches = await this.prisma.branch.findMany({ select: { id: true, name: true, code: true, timezone: true }, orderBy: { name: 'asc' } });
+    }
+
     const { page, pageSize, skip, take } = pageWindow(pageInput);
+    const dayFilters = memberId && !date ? [] : branches.map((branch) => {
+      const day = date ?? todayIn(branch.timezone);
+      return {
+        branchId: branch.id,
+        decidedAt: { gte: localMidnightUtc(day, branch.timezone), lt: localMidnightUtc(addDays(day, 1), branch.timezone) },
+      };
+    });
     const where = {
-      branchId,
       ...(memberId ? { memberId } : {}),
-      ...(!memberId || date ? { decidedAt: { gte: localMidnightUtc(day, branch.timezone), lt: localMidnightUtc(addDays(day, 1), branch.timezone) } } : {}),
+      ...(dayFilters.length ? { OR: dayFilters } : { branchId: { in: branches.map((branch) => branch.id) } }),
     };
     const [total, decisions] = await Promise.all([
       this.prisma.accessDecision.count({ where }),
       this.prisma.accessDecision.findMany({
         where,
-        include: { member: { select: { fullName: true, memberNo: true, homeBranchId: true } }, lead: { select: { fullName: true, branchId: true } } },
+        include: {
+          branch: { select: { id: true, name: true, code: true, timezone: true } },
+          member: { select: { fullName: true, memberNo: true, homeBranchId: true } },
+          lead: { select: { fullName: true, branchId: true } },
+        },
         orderBy: { decidedAt: 'desc' },
         skip,
         take,
@@ -221,6 +241,7 @@ export class AttendanceService {
       reason: d.reason,
       reasonText: REASON_TEXT[d.reason],
       method: d.method,
+      branch: { id: d.branch.id, name: d.branch.name, code: d.branch.code, timezone: d.branch.timezone },
       member: d.member && (d.member.homeBranchId === d.branchId || d.result === 'ALLOWED')
         ? { fullName: d.member.fullName, memberNo: d.member.memberNo }
         : null,

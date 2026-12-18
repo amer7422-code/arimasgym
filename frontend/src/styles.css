@@ -312,6 +312,10 @@ select:focus-visible {
     min-width: 0;
     opacity: 0;
   }
+  .app-sidebar[data-sidebar-collapsed="true"] .sidebar-group-toggle .sidebar-group-rule {
+    min-width: 0;
+    opacity: 0;
+  }
   .app-sidebar[data-sidebar-collapsed="true"] .sidebar-footer-title {
     gap: 0;
   }

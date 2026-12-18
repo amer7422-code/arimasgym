@@ -159,6 +159,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const [branchPrices, setBranchPrices] = useState(editing?.branchPrices ?? []);
   const [priceDrafts, setPriceDrafts] = useState<Record<string, string>>({});
   const heading = useRef<HTMLHeadingElement>(null);
+  const weekOrder = [6, 0, 1, 2, 3, 4, 5];
 
   useEffect(() => {
     let active = true;
@@ -353,19 +354,20 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           </label>
           <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
             <h3 className="text-sm font-extrabold text-slate-800">{t.attendanceDays}</h3>
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnabled} onChange={(event) => setAttendanceDaysEnabled(event.target.checked)} type="checkbox" />{t.daysEnabled}</label>
-            {attendanceDaysEnabled && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{t.weekdays.map((day, weekday) => <label className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm" key={weekday}><input checked={attendanceDays.includes(weekday)} onChange={(event) => setAttendanceDays((items) => event.target.checked ? [...items, weekday].sort() : items.filter((item) => item !== weekday))} type="checkbox" />{day}</label>)}</div>}
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnabled} onChange={(event) => { setAttendanceDaysEnabled(event.target.checked); if (!event.target.checked) setAttendanceDaysEnforced(false); }} type="checkbox" />{t.daysEnabled}</label>
+            {attendanceDaysEnabled && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{weekOrder.map((weekday) => <label className="flex items-center justify-between gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm" key={weekday}><span>{t.weekdays[weekday]}</span><span className="relative inline-flex h-6 w-11 shrink-0 items-center"><input aria-label={t.weekdays[weekday]} checked={attendanceDays.includes(weekday)} className="peer sr-only" onChange={(event) => setAttendanceDays((items) => event.target.checked ? [...items, weekday].sort() : items.filter((item) => item !== weekday))} type="checkbox" /><span className="absolute inset-0 rounded-full bg-slate-300 transition peer-checked:bg-emerald-500 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-slate-700" /><span className="absolute start-0.5 h-5 w-5 rounded-full bg-white shadow transition peer-checked:translate-x-5 rtl:peer-checked:-translate-x-5" /></span></label>)}</div>}
             <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceDaysEnforced} disabled={!attendanceDaysEnabled} onChange={(event) => setAttendanceDaysEnforced(event.target.checked)} type="checkbox" />{t.daysEnforced}</label>
           </div>
           <div className="grid gap-3 rounded-xl border border-slate-200 p-3">
-            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnabled(event.target.checked)} type="checkbox" />{t.timesEnabled}</label>
-            {attendanceTimesEnabled && <div className="grid gap-2">{t.weekdays.map((day, weekday) => {
+            <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnabled} onChange={(event) => { setAttendanceTimesEnabled(event.target.checked); if (!event.target.checked) setAttendanceTimesEnforced(false); }} type="checkbox" />{t.timesEnabled}</label>
+            {attendanceTimesEnabled && <div className="grid gap-2">{weekOrder.map((weekday) => {
+              const day = t.weekdays[weekday];
               const window = accessWindows.find((item) => item.weekday === weekday);
-              const toTime = (minute: number | undefined) => minute === undefined ? '' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
+              const toTime = (minute: number | undefined) => minute === undefined ? '' : minute >= 1440 ? '23:59' : `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
               const toMinute = (value: string) => { const [hour, minute] = value.split(':').map(Number); return hour * 60 + minute; };
               return <div className="grid items-center gap-2 sm:grid-cols-[1fr_1fr_1fr]" key={weekday}><span className="text-sm font-semibold">{day}</span>
-                <label className="grid gap-1 text-xs text-slate-500">{t.timeStart}<input aria-label={`${day} ${t.timeStart}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: toMinute(event.target.value), closeMinute: current?.closeMinute ?? 1440 }]; })} type="time" value={toTime(window?.openMinute)} /></label>
-                <label className="grid gap-1 text-xs text-slate-500">{t.timeEnd}<input aria-label={`${day} ${t.timeEnd}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: current?.openMinute ?? 0, closeMinute: toMinute(event.target.value) }]; })} type="time" value={toTime(window?.closeMinute)} /></label>
+                <label className="grid gap-1 text-xs text-slate-500">{t.timeStart}<input aria-label={`${day} ${t.timeStart}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); if (!event.target.value) return items.filter((item) => item.weekday !== weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: toMinute(event.target.value), closeMinute: current?.closeMinute ?? 1439 }]; })} type="time" value={toTime(window?.openMinute)} /></label>
+                <label className="grid gap-1 text-xs text-slate-500">{t.timeEnd}<input aria-label={`${day} ${t.timeEnd}`} className="form-control" onChange={(event) => setAccessWindows((items) => { const current = items.find((item) => item.weekday === weekday); if (!event.target.value) return items.filter((item) => item.weekday !== weekday); return [...items.filter((item) => item.weekday !== weekday), { weekday, openMinute: current?.openMinute ?? 0, closeMinute: toMinute(event.target.value) }]; })} type="time" value={toTime(window?.closeMinute)} /></label>
               </div>;
             })}</div>}
             <label className="flex items-center gap-3 text-sm font-bold text-slate-700"><input checked={attendanceTimesEnforced} disabled={!attendanceTimesEnabled} onChange={(event) => setAttendanceTimesEnforced(event.target.checked)} type="checkbox" />{t.timesEnforced}</label>

@@ -152,8 +152,10 @@ test('dashboard unified search records member-number and QR check-ins through th
     branchPermissions: [{ branchId: null, permissions: ['member.read', 'checkin.record', 'checkin.history.read'] }],
   });
   const checkInBodies = [];
+  const historyReads = [];
   await page.route('**/check-ins**', async (route) => {
     if (route.request().method() === 'GET') {
+      historyReads.push(new URL(route.request().url()).searchParams.get('branchId'));
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
     }
     checkInBodies.push(route.request().postDataJSON());
@@ -190,6 +192,7 @@ test('dashboard unified search records member-number and QR check-ins through th
   await expect.poll(() => checkInBodies.length).toBe(1);
   expect(checkInBodies[0]).toEqual({ branchId: 'branch-1', memberNo: 120 });
   await expect(page.getByText('تم رفض الدخول')).toBeVisible();
+  await expect.poll(() => historyReads.length).toBeGreaterThanOrEqual(2);
 
   const qrToken = 'header.payload.signature';
   await search.fill(qrToken);
@@ -197,6 +200,11 @@ test('dashboard unified search records member-number and QR check-ins through th
   await expect.poll(() => checkInBodies.length).toBe(2);
   expect(checkInBodies[1]).toEqual({ branchId: 'branch-1', qrToken });
   await expect(page.getByText('لا يوجد اشتراك ساري').last()).toBeVisible();
+
+  await search.fill('INV-ABCDEFGH');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(3);
+  expect(checkInBodies[2]).toEqual({ branchId: 'branch-1', inviteCode: 'INV-ABCDEFGH' });
 });
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {

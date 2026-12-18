@@ -14,7 +14,7 @@ A future staff app must use STAFF audience tokens and the same backend permissio
 | SAPP-001 | Staff sign-in | `POST /auth/staff/login`, `GET /auth/me` | Public login; authenticated identity | API exists; app absent |
 | SAPP-002 | Password/session | `POST /auth/password`, refresh/logout | Authenticated staff | API exists; app absent |
 | SAPP-003 | Branch context | `GET /branches` | Staff authentication; backend filters visible branches | API exists; app absent |
-| SAPP-004 | Reception / QR scanner | `POST /check-ins`, `GET /check-ins` | `checkin.record` | API exists; app absent |
+| SAPP-004 | Reception / QR scanner | `POST /check-ins`, `GET /check-ins` | `checkin.record` for recording; `checkin.history.read` for history | API exists; app absent |
 | SAPP-005 | Member search/profile | `GET /members`, detail, statement | `member.read` | API exists; app absent |
 | SAPP-006 | Member create/edit/transfer | `POST/PATCH /members`, transfer | `member.write` | API exists; app absent |
 | SAPP-007 | Leads/follow-up | `/leads`, follow-ups, convert | `lead.manage`, plus `member.write` for conversion | API exists; app absent |

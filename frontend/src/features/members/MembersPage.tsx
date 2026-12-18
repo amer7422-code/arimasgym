@@ -307,6 +307,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     setFormMode(null);
     void loadMembers(1, '');
     setQuery('');
+    setSearchMethodsEnabled(false);
   }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
 
   useEffect(() => {

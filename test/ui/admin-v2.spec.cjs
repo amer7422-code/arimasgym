@@ -3306,6 +3306,8 @@ test('liquid glass section icons come from one registry and can be turned to one
   expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
   // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
   await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+  // UI-ICONS-03: outline drawings on a tile are drawn bolder, to sit with the solid reference drawings.
+  await expect.poll(() => style(membersTile.locator('svg'), 'strokeWidth')).toBe('2.4px');
 
   // The person's switch turns every section icon back to one colour, while the glass stays.
   const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });

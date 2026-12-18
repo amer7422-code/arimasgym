@@ -1,0 +1,52 @@
+# UI-ICONS-02: icon rules for every current and future screen
+
+Status: owner-approved direction (owner, 18 Dec 2026, in the icons task): "apply this design to all current and
+future system icons, pick each icon's drawing by its operational job; other icons get a white background", then
+"standalone icons only" for the white tiles.
+
+Driver: Claude. Builds on UI-ICONS-01 (PR #246).
+
+## The rules
+
+These apply in the liquid glass colour style while the person's "colourful section icons" switch is on
+(Settings > Brand and identity > Section icons). Every other colour style, and the switch turned off, keep icons in
+one colour, as before.
+
+| Where the icon is | How it looks | How to write it |
+|---|---|---|
+| Section or page icon (sidebar, phone menu, dashboard quick actions, settings rows, page headers) | Flat squircle in the section colour, one smooth gradient, white drawing, no glossy shine or glow | `<AppIcon name="…" variant="badge" />` |
+| Standalone icon (card or panel header, menu tile, empty state) | White squircle with a hairline, drawing in the colour of its job | `<AppIcon name="…" variant="tile" />`, or add the class `app-icon-tile` to an existing tile |
+| Icon inside a button, row, table, alert or text | No tile and no size change; the drawing takes the colour of its job | Use the lucide icon as usual; `appIcon.css` colours it by its name |
+
+- Pick the drawing for what the item does: a bell for alerts, a triangle for warnings, a bin for deleting, a wallet
+  for cash, a calendar for dates.
+- A new page or setting gets one entry in `frontend/src/shared/ui/AppIcon.tsx` (drawing and section colour); screens
+  ask for it by name and never import the drawing directly.
+- An icon that already sets its own text colour, or sits on a dark or coloured surface (primary buttons, the
+  sidebar, section tiles), keeps its colour.
+- Sizes, spacing, layouts, typography and theme colours never change for icons.
+
+## Colours by job (inline icons)
+
+| Job | Colour | Examples |
+|---|---|---|
+| Danger, errors, delete | `#d83a31` | circle-alert, triangle-alert, trash-2, ban, user-x |
+| Alerts and waiting | `#b97400` | bell, bell-ring, hourglass, pause |
+| Done, approved, growth | `#0f9460` | check, circle-check, badge-check, activity, chart-column |
+| Money and sales | `#0d8a7d` | banknote, wallet, credit-card, receipt, shopping-cart |
+| Information and ideas | `#0f86bd` | info, lightbulb, sparkles, qr-code, snowflake |
+| Rewards and highlights | `#d65d0d` | star, crown, gift, ticket, zap |
+| Records and lists | `#6a4fe0` | clipboard-list, file-text, scroll-text, tags, package |
+| People | `#1f8a7a` | users, user-plus, handshake, id-card |
+| Time and dates | `#3f72c4` | calendar-*, clock, timer, repeat |
+| Messages | `#c0457a` | message-*, phone, send, smartphone |
+| Security | `#546a87` | lock, key-round, shield-check |
+
+A drawing not in this table keeps the text colour around it (chevrons, arrows, plus, pencil, search and the like).
+To give a new drawing a job colour, add its lucide name to the matching rule in `appIcon.css`.
+
+## Accessibility
+
+Decorative icons stay `aria-hidden`; an icon that is the only content of a control gets an `aria-label` on the
+control. Higher-contrast and forced-colours settings on the device turn the tiles flat and solid or hand colours to
+the system.

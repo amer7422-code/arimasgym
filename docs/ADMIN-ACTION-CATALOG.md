@@ -9,7 +9,7 @@
 | AUTH-001 | Staff login | Public login endpoint | `POST /auth/staff/login` | login + password | Session token; errors displayed | Implemented |
 | AUTH-002 | Change own password | Authenticated staff | `POST /auth/password` | current + new password | Success returns to authenticated session | Implemented |
 | AUTH-003 | Logout | Authenticated staff | `POST /auth/logout` | refresh token | Local session clears even if network fails | Implemented |
-| REC-001 | Load today's check-ins | `checkin.record` | `GET /check-ins?branchId=...` | selected branch | Refresh list | Implemented |
+| REC-001 | Load today's check-ins | `checkin.history.read` | `GET /check-ins?branchId=...` | selected branch | Refresh list | Implemented |
 | REC-002 | Check in by member number / QR | `checkin.record` | `POST /check-ins` | branchId + memberNo or QR token | Show ALLOWED/DENIED response | Implemented |
 | MEM-001 | Search members | `member.read` | `GET /members?branchId=&page=&pageSize=&q=` | selected branch, query, page | Server pagination; explicit empty state | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |
 | MEM-002 | Create member | `member.write` | `POST /members` | name, phone, selected home branch | Server-generated member number; duplicate phone shows server conflict without false success | React UI-05A merged; legacy Members tab remains active in main; retirement is proposed in Draft PR #107 |

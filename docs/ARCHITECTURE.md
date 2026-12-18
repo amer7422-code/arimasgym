@@ -148,6 +148,7 @@ erDiagram
 | payment.collect، cash.session | ✓ | ✓ | ✓ | ✓ | | |
 | payment.refund، report.view، audit.read | ✓ | ✓ | | ✓ | | |
 | import.run | ✓ | ✓ | | | | |
+| checkin.history.read | ✓ | ✓ | ✓ | | | |
 | checkin.record | ✓ | ✓ | ✓ | | | ✓ |
 
 **النطاق:**

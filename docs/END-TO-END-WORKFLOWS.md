@@ -114,8 +114,8 @@
 
 ### WF-009 — Manual/QR check-in and entitlement decision
 
-- **Actors:** staff with `checkin.record`; KIOSK is limited to check-in. Member QR is obtained through member audience.
-- **API:** `POST /check-ins`, `GET /check-ins`, `GET /member/me/qr`, `GET /member/me/visits`.
+- **Actors:** staff with `checkin.record` may record; staff with `checkin.history.read` may read branch/member history. KIOSK can record but cannot read history. Member QR is obtained through member audience.
+- **API:** `POST /check-ins` (`checkin.record`), `GET /check-ins` (`checkin.history.read`, optional `memberId`), `GET /member/me/qr`, `GET /member/me/visits`.
 - **Preconditions:** branch in caller scope; member identified exactly once; QR signature, TTL and nonce valid when QR is used.
 - **Decision:** backend evaluates member status, active subscription, dates, freeze state, remaining sessions, branch access, debt policy and recent duplicate entry.
 - **State:** immutable AccessDecision with ALLOWED/DENIED and reason; QR nonce is consumed to prevent replay.

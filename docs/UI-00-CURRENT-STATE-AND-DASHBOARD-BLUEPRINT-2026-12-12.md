@@ -161,7 +161,7 @@ The route names below are taken from the current checked-in OpenAPI contract. Qu
 |---|---|---|
 | Login / identity | POST /auth/staff/login; GET /auth/me; POST /auth/refresh; POST /auth/logout; POST /auth/password; GET /branches | Login/refresh/logout are token lifecycle routes; password and identity routes require staff authentication. /branches returns only visible branches. |
 | Overview | GET /reports/summary?from=&to=&branchId= | report.view; requested branch must be in caller scope; omitted branch means only the caller's visible scope |
-| Reception | GET /check-ins?branchId=&date=&page=&pageSize=; POST /check-ins | checkin.record; required branchId checked server-side; the response is the authoritative ALLOWED or DENIED decision |
+| Reception | GET /check-ins?branchId=&date=&page=&pageSize=&memberId=; POST /check-ins | checkin.history.read for reads; checkin.record for POST; required branchId checked server-side; the response is the authoritative ALLOWED or DENIED decision |
 | Members | GET /members; POST /members; GET /members/{id}; PATCH /members/{id}; POST /members/{id}/transfer; GET /members/{id}/statement | member.read for reads; member.write for create/edit/transfer; record IDs and target branch are checked against branch scope |
 | Subscription register | GET /subscriptions; GET /subscriptions/{id} | member.read; rows are filtered through the related member's home branch and related price visibility rules |
 | Subscription lifecycle | POST /subscriptions; POST /subscriptions/{id}/freeze; POST /subscriptions/{id}/unfreeze; POST /subscriptions/{id}/cancel | subscription.sell, subscription.freeze or subscription.cancel; sale requires Idempotency-Key and server validates plan/member/branch/currency/lifecycle |

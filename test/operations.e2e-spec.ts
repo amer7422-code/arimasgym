@@ -652,6 +652,9 @@ describe('gym operations (e2e)', () => {
       expect(secondPage.body).toMatchObject({ total: firstPage.body.total, page: 2, pageSize: 1 });
       expect(firstPage.body.items[0].id).not.toBe(secondPage.body.items[0].id);
       await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&pageSize=101`).expect(400);
+      const memberHistory = await as(tok.rec1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}&pageSize=100`).expect(200);
+      expect(memberHistory.body.items.length).toBeGreaterThanOrEqual(2);
+      await as(tok.kiosk1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}`).expect(403);
     });
 
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {

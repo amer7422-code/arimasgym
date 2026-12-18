@@ -142,7 +142,7 @@ const MEMBER_ID_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}
 function memberIdFromHash(hash: string): string | null {
   const prefix = '#/members/';
   if (!hash.startsWith(prefix)) return null;
-  const encodedId = hash.slice(prefix.length);
+  const encodedId = hash.slice(prefix.length).split('?')[0];
   if (!encodedId || encodedId.includes('/')) return null;
   try {
     const memberId = decodeURIComponent(encodedId);
@@ -164,6 +164,11 @@ function employeeIdFromHash(hash: string): string | null {
   } catch {
     return null;
   }
+}
+
+function memberActionFromHash(hash: string): 'edit' | 'sell' | null {
+  const action = new URLSearchParams(hash.split('?')[1] ?? '').get('action');
+  return action === 'edit' || action === 'sell' ? action : null;
 }
 
 function dashboardSectionFromHash(hash: string): DashboardSection {
@@ -1043,6 +1048,7 @@ function DashboardShell() {
               key={auth.branchId ?? 'no-branch'}
               isArabic={isArabic}
               initialMemberId={previousBranchId.current === auth.branchId ? memberIdFromHash(currentHash) : null}
+              initialAction={previousBranchId.current === auth.branchId ? memberActionFromHash(currentHash) : null}
             />
           ) : showingSubscriptions ? (
             <SubscriptionsRegisterPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />

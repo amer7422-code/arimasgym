@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { LoaderCircle, Search, SlidersHorizontal, UserRound, X } from 'lucide-react';
+import { CheckCircle2, Clock3, LoaderCircle, Pencil, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { apiRequest } from '../../api/client';
+import { useAuth } from '../../auth/AuthProvider';
 
 type MemberSearchResult = {
   id: string;
@@ -10,10 +11,18 @@ type MemberSearchResult = {
   status: 'ACTIVE' | 'INACTIVE' | 'BLOCKED';
 };
 type MemberSearchResponse = { items: MemberSearchResult[]; total: number };
+type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decidedAt: string; member: { fullName: string; memberNo: number } | null };
+type CheckInHistoryRow = { id: string; decidedAt: string; result: 'ALLOWED' | 'DENIED'; reasonText: string; method: string; member: { fullName: string; memberNo: number } | null };
+type CheckInHistoryResponse = { items: CheckInHistoryRow[]; total: number };
 
 type Props = { isArabic: boolean; branchId: string | null };
 
 export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
+  const auth = useAuth();
+  const canRecordCheckIn = auth.hasPermission('checkin.record');
+  const canReadCheckInHistory = auth.hasPermission('checkin.history.read');
+  const canEditMember = auth.hasPermission('member.write');
+  const canSellSubscription = auth.hasPermission('subscription.sell');
   const [enabled, setEnabled] = useState(true);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -22,6 +31,14 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
+  const [actionMemberId, setActionMemberId] = useState<string | null>(null);
+  const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [checkInErrorMemberId, setCheckInErrorMemberId] = useState<string | null>(null);
+  const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
+  const [historyItems, setHistoryItems] = useState<CheckInHistoryRow[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const requestVersion = useRef(0);
   const blurTimer = useRef<number | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -103,9 +120,44 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     setOpen(false);
   }
 
-  function openMember(memberId: string) {
+  function openMember(memberId: string, action?: 'edit' | 'sell') {
     setOpen(false);
-    window.location.hash = `#/members/${encodeURIComponent(memberId)}`;
+    window.location.hash = `#/members/${encodeURIComponent(memberId)}${action ? `?action=${action}` : ''}`;
+  }
+
+  async function recordCheckIn(memberId: string) {
+    if (!branchId || !canRecordCheckIn) return;
+    setActionMemberId(memberId);
+    setCheckInResult(null);
+    setCheckInError(null);
+    setCheckInErrorMemberId(null);
+    try {
+      const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, memberId } });
+      setCheckInResult(result);
+    } catch (error) {
+      setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
+      setCheckInErrorMemberId(memberId);
+    } finally {
+      setActionMemberId(null);
+    }
+  }
+
+  async function toggleMemberHistory(memberId: string) {
+    if (!branchId || !canReadCheckInHistory) return;
+    if (historyMemberId === memberId) { setHistoryMemberId(null); setHistoryItems([]); return; }
+    setHistoryMemberId(memberId);
+    setHistoryLoading(true);
+    setHistoryError(null);
+    try {
+      const params = new URLSearchParams({ branchId, memberId, page: '1', pageSize: '20' });
+      const response = await apiRequest<CheckInHistoryResponse>(`/check-ins?${params.toString()}`);
+      setHistoryItems(response.items ?? []);
+    } catch (error) {
+      setHistoryItems([]);
+      setHistoryError(error instanceof Error ? error.message : (isArabic ? 'تعذر تحميل سجل الحضور.' : 'Could not load attendance history.'));
+    } finally {
+      setHistoryLoading(false);
+    }
   }
 
   const labels = {
@@ -124,6 +176,13 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     inactive: isArabic ? 'غير نشط' : 'Inactive',
     blocked: isArabic ? 'محظور' : 'Blocked',
     active: isArabic ? 'نشط' : 'Active',
+    edit: isArabic ? 'تعديل الملف' : 'Edit profile',
+    addSubscription: isArabic ? 'إضافة اشتراك' : 'Add subscription',
+    checkIn: isArabic ? 'تسجيل الحضور' : 'Check in',
+    history: isArabic ? 'سجل الحضور' : 'Attendance history',
+    allowed: isArabic ? 'تم السماح بالدخول' : 'Access allowed',
+    denied: isArabic ? 'تم رفض الدخول' : 'Access denied',
+    noHistory: isArabic ? 'لا توجد حركات حضور لهذا العضو.' : 'No attendance history for this member.',
   };
 
   return (
@@ -199,15 +258,30 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
               </div>
               <ul className="divide-y divide-slate-100">
                 {results.map((member) => (
-                  <li key={member.id}>
-                    <button className="flex w-full items-center gap-3 px-4 py-3 text-start transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id)} type="button">
-                      <span className="app-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><UserRound className="h-4 w-4" /></span>
-                      <span className="min-w-0 flex-1">
+                  <li key={member.id} className="px-3 py-3">
+                    <div className="flex items-center gap-3">
+                      <MemberSearchPhoto memberId={member.id} />
+                      <button className="min-w-0 flex-1 text-start focus:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id)} type="button">
                         <span className="block truncate text-sm font-bold text-slate-900">{member.fullName}</span>
                         <span className="mt-0.5 block truncate text-xs text-slate-500">{labels.memberNo} #{member.memberNo}{member.phone ? ` · ${member.phone}` : ''}</span>
-                      </span>
-                      <span className="text-[11px] font-semibold text-slate-400">{member.status === 'ACTIVE' ? labels.active : member.status === 'BLOCKED' ? labels.blocked : labels.inactive}</span>
-                    </button>
+                      </button>
+                      <span className="shrink-0 text-[11px] font-semibold text-slate-400">{member.status === 'ACTIVE' ? labels.active : member.status === 'BLOCKED' ? labels.blocked : labels.inactive}</span>
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {canRecordCheckIn && <button className="inline-flex items-center gap-1 rounded-lg bg-emerald-50 px-2.5 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100 disabled:opacity-50" disabled={actionMemberId === member.id || !branchId} onMouseDown={(event) => event.preventDefault()} onClick={() => void recordCheckIn(member.id)} type="button"><CheckCircle2 className="h-3.5 w-3.5" />{labels.checkIn}</button>}
+                      {canSellSubscription && <button className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id, 'sell')} type="button"><Plus className="h-3.5 w-3.5" />{labels.addSubscription}</button>}
+                      {canEditMember && <button className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id, 'edit')} type="button"><Pencil className="h-3.5 w-3.5" />{labels.edit}</button>}
+                      {canReadCheckInHistory && <button className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200" onMouseDown={(event) => event.preventDefault()} onClick={() => void toggleMemberHistory(member.id)} type="button"><Clock3 className="h-3.5 w-3.5" />{labels.history}</button>}
+                    </div>
+                    {actionMemberId === member.id && <p className="mt-2 flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />{isArabic ? 'جارٍ إرسال طلب الحضور…' : 'Submitting check-in…'}</p>}
+                    {checkInResult?.member?.memberNo === member.memberNo && <p className={`mt-2 flex items-center gap-2 text-xs font-semibold ${checkInResult.result === 'ALLOWED' ? 'text-emerald-700' : 'text-rose-700'}`}>{checkInResult.result === 'ALLOWED' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <ShieldAlert className="h-3.5 w-3.5" />}{checkInResult.result === 'ALLOWED' ? labels.allowed : labels.denied}: {checkInResult.reasonText}</p>}
+                    {checkInErrorMemberId === member.id && checkInError && <p className="mt-2 text-xs text-rose-700" role="alert">{checkInError}</p>}
+                    {historyMemberId === member.id && <div className="mt-3 rounded-xl bg-slate-50 p-3">
+                      {historyLoading ? <p className="flex items-center gap-2 text-xs text-slate-500"><LoaderCircle className="h-3.5 w-3.5 animate-spin" />{labels.loading}</p>
+                        : historyError ? <p className="text-xs text-rose-700" role="alert">{historyError}</p>
+                        : historyItems.length ? <ul className="space-y-2">{historyItems.map((item) => <li key={item.id} className="flex items-start justify-between gap-3 text-xs"><span className="min-w-0"><span className="block font-semibold text-slate-800">{item.reasonText}</span><span className="text-slate-500">{new Date(item.decidedAt).toLocaleString(isArabic ? 'ar-EG' : 'en-GB')}</span></span><span className={item.result === 'ALLOWED' ? 'font-bold text-emerald-700' : 'font-bold text-rose-700'}>{item.result === 'ALLOWED' ? labels.allowed : labels.denied}</span></li>)}</ul>
+                        : <p className="text-xs text-slate-500">{labels.noHistory}</p>}
+                    </div>}
                   </li>
                 ))}
               </ul>
@@ -216,4 +290,20 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
       )}
     </section>
   );
+}
+
+
+function MemberSearchPhoto({ memberId }: { memberId: string }) {
+  const [image, setImage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    apiRequest<{ image: string }>(`/members/${memberId}/photo`)
+      .then((photo) => { if (!cancelled) setImage(photo.image); })
+      .catch(() => { if (!cancelled) setImage(null); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [memberId]);
+  return <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200 bg-slate-50">{image ? <img alt="" className="h-full w-full object-cover" src={image} /> : loading ? <LoaderCircle className="h-4 w-4 animate-spin text-slate-400" /> : <UserRound className="h-5 w-5 text-slate-300" />}</span>;
 }

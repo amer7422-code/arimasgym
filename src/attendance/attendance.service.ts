@@ -194,14 +194,15 @@ export class AttendanceService {
     });
   }
 
-  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}): Promise<CheckInPageResponse> {
+  async list(staff: StaffContext, branchId: string, date?: string, pageInput: { page?: number; pageSize?: number } = {}, memberId?: string): Promise<CheckInPageResponse> {
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUniqueOrThrow({ where: { id: branchId } });
     const day = date ?? todayIn(branch.timezone);
     const { page, pageSize, skip, take } = pageWindow(pageInput);
     const where = {
       branchId,
-      decidedAt: { gte: localMidnightUtc(day, branch.timezone), lt: localMidnightUtc(addDays(day, 1), branch.timezone) },
+      ...(memberId ? { memberId } : {}),
+      ...(!memberId || date ? { decidedAt: { gte: localMidnightUtc(day, branch.timezone), lt: localMidnightUtc(addDays(day, 1), branch.timezone) } } : {}),
     };
     const [total, decisions] = await Promise.all([
       this.prisma.accessDecision.count({ where }),

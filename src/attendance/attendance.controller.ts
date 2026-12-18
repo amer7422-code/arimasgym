@@ -21,6 +21,7 @@ export class CheckInDto {
 export class ListCheckInsDto extends PaginationDto {
   @IsUUID() branchId!: string;
   @IsOptional() @Matches(/^\d{4}-\d{2}-\d{2}$/) date?: string;
+  @IsOptional() @IsUUID() memberId?: string;
 }
 
 @Controller('check-ins')
@@ -36,8 +37,8 @@ export class AttendanceController {
   }
 
   @Get()
-  @RequirePermission('checkin.record', { scope: 'branch' })
+  @RequirePermission('checkin.history.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListCheckInsDto): Promise<CheckInPageResponse> {
-    return this.attendance.list(staff, query.branchId, query.date, query);
+    return this.attendance.list(staff, query.branchId, query.date, query, query.memberId);
   }
 }

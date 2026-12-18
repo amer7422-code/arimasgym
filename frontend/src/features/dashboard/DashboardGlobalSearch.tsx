@@ -17,9 +17,9 @@ type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decid
 type CheckInHistoryRow = { id: string; decidedAt: string; result: 'ALLOWED' | 'DENIED'; reasonText: string; method: string; member: { fullName: string; memberNo: number } | null };
 type CheckInHistoryResponse = { items: CheckInHistoryRow[]; total: number };
 
-type Props = { isArabic: boolean; branchId: string | null };
+type Props = { isArabic: boolean; branchId: string | null; onCheckInRecorded?: () => void };
 
-export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
+export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRecorded }: Props) {
   const auth = useAuth();
   const canRecordCheckIn = auth.hasPermission('checkin.record');
   const canReadCheckInHistory = auth.hasPermission('checkin.history.read');
@@ -156,6 +156,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
       } else {
         const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, ...parsed } });
         setScanResult(result);
+        onCheckInRecorded?.();
       }
       setQuery('');
       setResults([]);
@@ -178,6 +179,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     try {
       const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, memberId } });
       setCheckInResult(result);
+      onCheckInRecorded?.();
     } catch (error) {
       setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
       setCheckInErrorMemberId(memberId);

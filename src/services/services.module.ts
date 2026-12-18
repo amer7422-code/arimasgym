@@ -5,6 +5,7 @@ import { BookingsService } from './bookings.service';
 import {
   PlanServicesController, ServiceCategoriesController, ServiceSettingsController, ServiceUsesController, ServicesController,
 } from './services.controller';
+import { MemberBookingsController } from './member-bookings.controller';
 import { ServiceSalesController } from './service-sales.controller';
 import { ServiceSalesService } from './service-sales.service';
 import { ServiceUsesService } from './service-uses.service';
@@ -18,7 +19,7 @@ import { ServicesService } from './services.service';
   imports: [FinanceModule, MembersModule],
   controllers: [
     ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
-    ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController,
+    ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
   ],
   providers: [ServicesService, ServiceUsesService, BookingsService, ServiceSalesService],
   exports: [ServicesService, ServiceUsesService, BookingsService],

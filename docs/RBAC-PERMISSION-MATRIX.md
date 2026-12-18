@@ -344,3 +344,8 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - `notify.bookings` (BRANCH, Roles group "الإشعارات والتنبيهات"): app bookings waiting and bookings not marked. Default where the role holds `service.booking.read` (OWNER, BRANCH_MANAGER, RECEPTIONIST).
 - The bookings report uses the existing `report.view` and also needs `service.booking.read`.
 - The migration adds both codes to `permission_catalog`; no role setting rows are added.
+
+## SRV-04 — Booking services in the member app (owner approval 2026-12-17)
+
+- No new staff permission. The six `/member/services` and `/member/service-bookings` routes take the member token only and act on that member; staff tokens are refused (401).
+- Confirming an app booking stays `service.booking.manage`; the payment taken with it is checked like any booking payment.

@@ -2798,8 +2798,11 @@ model ServiceBooking {
   completedById  String?              @map("completed_by_id") @db.Uuid
   cancelledAt    DateTime?            @map("cancelled_at") @db.Timestamptz(6)
   cancelledById  String?              @map("cancelled_by_id") @db.Uuid
+  // SRV-04: the member cancelled it in the app.
+  cancelledByMember Boolean           @default(false) @map("cancelled_by_member")
   cancelReason   String?              @map("cancel_reason") @db.VarChar(300)
-  createdById    String               @map("created_by_id") @db.Uuid
+  // SRV-04: empty only for a booking the member made in the app.
+  createdById    String?              @map("created_by_id") @db.Uuid
   createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
 

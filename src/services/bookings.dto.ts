@@ -73,6 +73,31 @@ export class CompleteBookingDto {
   @IsOptional() @IsBoolean() noShow?: boolean;
 }
 
+// SRV-04: confirming an app booking; with the pay-when-booking rule on, the payment comes with the confirmation.
+export class ConfirmBookingDto {
+  @IsOptional() @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => BookingPaymentDto) payments?: BookingPaymentDto[];
+}
+
+// SRV-04: what a member sends from the app.
+export class MemberBookingDto {
+  @IsUUID() serviceId!: string;
+  @Matches(DATE) date!: string;
+  @Matches(TIME) start!: string;
+  @IsOptional() @IsUUID() specialistId?: string;
+  // Use a free unit from this subscription of the member's.
+  @IsOptional() @IsUUID() subscriptionId?: string;
+  @IsOptional() @IsString() @Transform(clean) @Length(1, 300) note?: string;
+}
+
+export class MemberCancelBookingDto {
+  @IsOptional() @IsString() @Transform(clean) @Length(3, 300) reason?: string;
+}
+
+export class MemberAvailabilityQueryDto {
+  @Matches(DATE) date!: string;
+  @IsOptional() @IsUUID() specialistId?: string;
+}
+
 export class CancelBookingDto {
   @IsString() @Transform(clean) @Length(3, 300) reason!: string;
   // A paid member booking: give the money back (true) or keep it on the member's balance (false, the default).

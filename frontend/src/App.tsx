@@ -904,9 +904,10 @@ function DashboardShell() {
       <PermissionNoticeHost isArabic={isArabic} />
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
-        className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-200 lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
+        className={`app-sidebar fixed inset-y-0 z-40 flex w-72 max-w-[85vw] flex-col p-5 transition-[width,transform] duration-300 ease-in-out lg:max-w-none lg:translate-x-0 ${sidebarSide === 'end' ? 'end-0 border-s' : 'start-0 border-e'} ${sidebarCollapsed ? 'lg:w-20 lg:px-1' : 'lg:w-72'} ${mobileNavigationOpen ? 'translate-x-0' : sidebarSide === 'end' ? 'max-lg:ltr:translate-x-full max-lg:rtl:-translate-x-full' : 'max-lg:ltr:-translate-x-full max-lg:rtl:translate-x-full'}`}
         data-sidebar-side={sidebarSide}
         data-sidebar-theme={sidebarTheme}
+        data-sidebar-collapsed={sidebarCollapsed ? "true" : "false"}
         ref={sidebarRef}
         /* Only a real mouse opens the narrow sidebar by hovering; a touch screen's pretend hover does not. */
         onPointerEnter={(event) => { if (event.pointerType === 'mouse') setSidebarHovered(true); }}
@@ -950,7 +951,7 @@ function DashboardShell() {
               </p>
               <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
                 <AppIcon className="nav-icon-tile" iconClassName="nav-section-icon h-[18px] w-[18px]" name="home" variant="badge" />
-                <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
+                <span className="sidebar-label min-w-0 truncate">{isArabic ? 'نظرة عامة' : 'Overview'}</span>
               </button>
             </section>
             {visibleNavigationGroups.map((group) => {
@@ -966,7 +967,7 @@ function DashboardShell() {
                   title={sidebarCollapsed ? group.label : undefined}
                   type="button"
                 >
-                  <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{group.label}</span>
+                  <span className="sidebar-label min-w-0 truncate">{group.label}</span>
                   <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
@@ -983,7 +984,7 @@ function DashboardShell() {
                         type="button"
                       >
                         <AppIcon className="nav-icon-tile" iconClassName="nav-section-icon h-[18px] w-[18px]" name={item.icon} variant="badge" />
-                        <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
+                        <span className="sidebar-label min-w-0 truncate">{item.label}</span>
                       </button>
                     );
                   })}
@@ -994,8 +995,8 @@ function DashboardShell() {
           </nav>
         </div>
         <div className={`sidebar-footer-card mt-4 rounded-2xl p-4 ${sidebarCollapsed ? 'lg:flex lg:justify-center lg:px-2' : ''}`}>
-          <div className="sidebar-footer-title flex items-center gap-2 text-xs font-bold"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className={sidebarCollapsed ? 'lg:sr-only' : ''}>{isArabic ? 'بيئة تشغيل آمنة' : 'Protected workspace'}</span></div>
-          <p className={`sidebar-footer-text mt-2 text-xs leading-6 ${sidebarCollapsed ? 'lg:hidden' : ''}`}>{isArabic ? 'الصلاحيات ونطاق الفروع يظلان خاضعين للتحقق من الخادم.' : 'Permissions and branch scope remain server-enforced.'}</p>
+          <div className="sidebar-footer-title flex items-center gap-2 text-xs font-bold"><ShieldCheck className="h-4 w-4 shrink-0" /> <span className="sidebar-label">{isArabic ? 'بيئة تشغيل آمنة' : 'Protected workspace'}</span></div>
+          <p className="sidebar-footer-text sidebar-label mt-2 text-xs leading-6">{isArabic ? 'الصلاحيات ونطاق الفروع يظلان خاضعين للتحقق من الخادم.' : 'Permissions and branch scope remain server-enforced.'}</p>
         </div>
       </aside>
 

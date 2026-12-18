@@ -3,6 +3,7 @@ import { CheckCircle2, Clock3, LoaderCircle, Pencil, Plus, Search, ShieldAlert, 
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { parseCheckInInput } from '../reception/parse-check-in';
+import { newIdempotencyKey, type StaffScanResult } from '../hr/hrShared';
 
 type MemberSearchResult = {
   id: string;
@@ -37,6 +38,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInErrorMemberId, setCheckInErrorMemberId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<CheckInResponse | null>(null);
+  const [staffScanResult, setStaffScanResult] = useState<StaffScanResult | null>(null);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<CheckInHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -132,13 +134,23 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   async function submitScannedCode() {
     if (!branchId || !canRecordCheckIn) return;
     const parsed = parseCheckInInput(query);
-    if (!parsed || 'staffCode' in parsed) return;
+    if (!parsed) return;
     setScanResult(null);
+    setStaffScanResult(null);
     setCheckInError(null);
     setCheckInErrorMemberId(null);
     try {
-      const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, ...parsed } });
-      setScanResult(result);
+      if ('staffCode' in parsed) {
+        const staff = await apiRequest<StaffScanResult>('/hr/attendance/scan', {
+          method: 'POST',
+          body: { branchId, code: parsed.staffCode },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        });
+        setStaffScanResult(staff);
+      } else {
+        const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, ...parsed } });
+        setScanResult(result);
+      }
       setQuery('');
       setResults([]);
       setTotal(0);
@@ -223,11 +235,11 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
             if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
             blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
           }}
-          onChange={(event) => { setQuery(event.target.value); setScanResult(null); setCheckInError(null); setOpen(true); }}
+          onChange={(event) => { setQuery(event.target.value); setScanResult(null); setStaffScanResult(null); setCheckInError(null); setOpen(true); }}
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               const parsed = parseCheckInInput(query);
-              if (parsed && !('staffCode' in parsed) && canRecordCheckIn) {
+              if (parsed && canRecordCheckIn) {
                 event.preventDefault();
                 void submitScannedCode();
               }
@@ -264,6 +276,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           {scanResult.member && <span className="ms-2">{scanResult.member.fullName} · #{scanResult.member.memberNo}</span>}
         </div>
       )}
+      {staffScanResult && <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status">{staffScanResult.type === 'IN' ? (isArabic ? 'تم تسجيل حضور الموظف' : 'Staff clock-in recorded') : (isArabic ? 'تم تسجيل انصراف الموظف' : 'Staff clock-out recorded')} · {staffScanResult.fullName}</p>}
       {checkInError && !checkInErrorMemberId && <p className="mt-2 text-sm text-rose-700" role="alert">{checkInError}</p>}
 
       {settingsOpen && (

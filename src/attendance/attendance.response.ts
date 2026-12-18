@@ -6,5 +6,5 @@ export interface CheckInResponse { decisionId:string; result:AccessResult; reaso
 // REF-001: an invited friend's visit names the friend and who invited them.
 export interface CheckInGuestSummary { leadId:string; fullName:string; invitedBy:string|null; }
 export interface CheckInListMemberSummary { fullName:string; memberNo:number; }
-export interface CheckInListItem { id:string; decidedAt:Date; result:AccessResult; reason:AccessReason; reasonText:string; method:CheckInMethod; member:CheckInListMemberSummary|null; guestName:string|null; }
+export interface CheckInListItem { id:string; decidedAt:Date; result:AccessResult; reason:AccessReason; reasonText:string; method:CheckInMethod; branch:{id:string;name:string;code:string;timezone:string}; member:CheckInListMemberSummary|null; guestName:string|null; }
 export type CheckInPageResponse = PageResult<CheckInListItem>;

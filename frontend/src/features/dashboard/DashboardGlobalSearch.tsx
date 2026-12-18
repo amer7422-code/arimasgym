@@ -21,6 +21,7 @@ type Props = { isArabic: boolean; branchId: string | null; onCheckInRecorded?: (
 
 export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRecorded }: Props) {
   const auth = useAuth();
+  const canSearchMembers = auth.hasPermission('member.read');
   const canRecordCheckIn = auth.hasPermission('checkin.record');
   const canReadCheckInHistory = auth.hasPermission('checkin.history.read');
   const canEditMember = auth.hasPermission('member.write');
@@ -74,7 +75,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
     const parsedInput = parseCheckInInput(normalized);
     const isScannedCode = Boolean(parsedInput && !('memberNo' in parsedInput));
     const version = ++requestVersion.current;
-    if (!enabled || !branchId || !normalized || isScannedCode) {
+    if (!enabled || !branchId || !normalized || isScannedCode || !canSearchMembers) {
       if (isScannedCode) setOpen(false);
       setResults([]);
       setTotal(0);
@@ -108,7 +109,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
       window.clearTimeout(timeout);
       if (requestVersion.current === version) requestVersion.current += 1;
     };
-  }, [branchId, enabled, query]);
+  }, [branchId, canSearchMembers, enabled, query]);
 
   function clearSearch() {
     setQuery('');
@@ -207,11 +208,11 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
   }
 
   const labels = {
-    placeholder: isArabic ? 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' : 'Search members by name, phone or member number…',
+    placeholder: canSearchMembers ? (isArabic ? 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' : 'Search members by name, phone or member number…') : (isArabic ? 'امسح رمز دخول الموظف أو العضو…' : 'Scan a staff or member access code…'),
     title: isArabic ? 'بحث سريع' : 'Quick search',
     settings: isArabic ? 'إعدادات البحث' : 'Search settings',
     allMethods: isArabic ? 'تفعيل جميع طرق البحث' : 'Enable all search methods',
-    methodsDescription: isArabic ? 'الاسم، رقم الهاتف، ورقم العضوية' : 'Name, phone number and member number',
+    methodsDescription: isArabic ? 'الاسم، الهاتف، رقم العضوية، ورموز QR والدخول' : 'Name, phone, member number, QR and access codes',
     enabled: isArabic ? 'مفعّل' : 'Enabled',
     disabled: isArabic ? 'متوقف' : 'Off',
     loading: isArabic ? 'جارٍ البحث…' : 'Searching…',
@@ -232,7 +233,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRec
   };
 
   return (
-    <section ref={containerRef} aria-label={labels.title} className="relative z-20 mx-auto w-full max-w-3xl">
+    <section ref={containerRef} id="dashboard-global-search" aria-label={labels.title} className="relative z-20 mx-auto w-full max-w-3xl">
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition focus-within:border-indigo-300 focus-within:shadow-md">
         <Search aria-hidden="true" className="ms-2 h-5 w-5 shrink-0 text-slate-400" />
         <input

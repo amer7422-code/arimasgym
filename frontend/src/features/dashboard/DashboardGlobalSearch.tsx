@@ -39,6 +39,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [checkInErrorMemberId, setCheckInErrorMemberId] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<CheckInResponse | null>(null);
   const [staffScanResult, setStaffScanResult] = useState<StaffScanResult | null>(null);
+  const [scanSubmitting, setScanSubmitting] = useState(false);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<CheckInHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -136,13 +137,14 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   }
 
   async function submitScannedCode() {
-    if (!branchId || !canRecordCheckIn) return;
+    if (!branchId || !canRecordCheckIn || scanSubmitting) return;
     const parsed = parseCheckInInput(query);
     if (!parsed) return;
     setScanResult(null);
     setStaffScanResult(null);
     setCheckInError(null);
     setCheckInErrorMemberId(null);
+    setScanSubmitting(true);
     try {
       if ('staffCode' in parsed) {
         const staff = await apiRequest<StaffScanResult>('/hr/attendance/scan', {
@@ -162,6 +164,8 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     } catch (error) {
       setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
       setCheckInErrorMemberId(null);
+    } finally {
+      setScanSubmitting(false);
     }
   }
 
@@ -234,7 +238,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           aria-label={labels.placeholder}
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base font-medium text-slate-900 outline-none placeholder:text-slate-400"
-          disabled={!enabled || !branchId}
+          disabled={!enabled || !branchId || scanSubmitting}
           onBlur={() => {
             if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
             blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
@@ -243,7 +247,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           onKeyDown={(event) => {
             if (event.key === 'Enter') {
               const parsed = parseCheckInInput(query);
-              if (parsed && canRecordCheckIn) {
+              if (parsed && canRecordCheckIn && !scanSubmitting) {
                 event.preventDefault();
                 void submitScannedCode();
               }
@@ -257,7 +261,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           placeholder={labels.placeholder}
           value={query}
         />
-        {loading && <LoaderCircle aria-label={labels.loading} className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />}
+        {(loading || scanSubmitting) && <LoaderCircle aria-label={scanSubmitting ? (isArabic ? 'جارٍ تسجيل الحضور' : 'Recording check-in') : labels.loading} className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />}
         {query && <button aria-label={isArabic ? 'مسح البحث' : 'Clear search'} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" onClick={clearSearch} type="button"><X className="h-4 w-4" /></button>}
         <span className="mx-1 h-7 w-px bg-slate-200" />
         <button

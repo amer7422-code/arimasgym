@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./shared/ui/design-tokens.css";
 
 :root {
   font-family: Inter, "Noto Sans Arabic", "Noto Sans", Tahoma, Arial, sans-serif;

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Building2, CalendarClock, LoaderCircle, Plus, RefreshCw, Users } from 'lucide-react';
+import { AlertCircle, Building2, CalendarClock, LoaderCircle, Plus, Users } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth, type Branch } from '../../auth/AuthProvider';
@@ -27,6 +29,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
   const activeBranch = useRef(branchId);
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
   const scheduleRequestVersion = useRef(0);
   const canBranches = auth.hasPermission('branch.manage');
   const canStaff = auth.hasPermission('staff.manage');
@@ -86,7 +89,6 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     description: view === 'users' ? (isArabic ? 'عرض حسابات المستخدمين وإدارة بياناتها وصلاحياتها.' : 'View user accounts and manage their profiles and access.') : view === 'create' ? (isArabic ? 'إنشاء حساب مستخدم جديد وتحديد دوره وفرعه.' : 'Create a user account and assign its role and branch.') : (isArabic ? 'إدارة الفروع ومواعيد العمل والموظفين وصلاحياتهم.' : 'Manage branches, opening hours, staff and assignments.'),
     branches: isArabic ? 'الفروع' : 'Branches',
     staff: isArabic ? 'الموظفون والصلاحيات' : 'Staff & access',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     noPermission: isArabic ? 'لا تملك صلاحية لأي من أقسام الإدارة.' : 'You do not have access to administration sections.',
     empty: isArabic ? 'لا توجد بيانات.' : 'No records.',
     save: isArabic ? 'حفظ' : 'Save',
@@ -97,10 +99,11 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
     inactive: isArabic ? 'معطّل' : 'Inactive',
   };
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps everything on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (quiet = false) => {
     if (!canAdmin) { setLoading(false); return; }
-    const version = ++requestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const [branchRows, staffRows, accessSettings, roleRows] = await Promise.all([
         canBranches ? apiRequest<BranchRow[]>('/branches?includeInactive=true') : Promise.resolve(auth.branches as BranchRow[]),
@@ -111,11 +114,16 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setBranches(branchRows); setStaff(staffRows); setDashboardAccess(accessSettings);
       setCustomRoles(roleRows.filter((r) => r.kind === 'CUSTOM').map(({ key, name, baseRole }) => ({ key, name, baseRole })));
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
+      if (quiet) throw e;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
-      setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
-    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
+      setError(loadError.current = errorText(e, isArabic ? 'تعذر تحميل بيانات الإدارة.' : 'Could not load administration data.'));
+    } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, canAdmin, canBranches, canStaff, canReadStaff, canCustomRoles, auth.branches, auth.isOwner, isArabic]);
+
+  // Refreshes itself, but not while a branch, its hours or a staff member are open for editing.
+  useAutoRefresh(() => load(true), { enabled: !loading && !busy && expandedBranch === null && branchEditor === null && expandedStaff === null });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -314,7 +322,7 @@ export default function AdministrationPage({ isArabic, view = 'all' }: Props) {
 
   return (
     <div className="space-y-6">
-      {(view === 'all' || view === 'users' || view === 'create') && <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ORGANIZATION</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div><button className="secondary-button" disabled={loading || busy} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button></header>}
+      {(view === 'all' || view === 'users' || view === 'create') && <header className="flex flex-wrap items-end justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-slate-400">ORGANIZATION</p><h1 className="mt-2 text-2xl font-black">{t.title}</h1><p className="mt-1 text-sm text-slate-500">{t.description}</p></div></header>}
       {error && <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert"><AlertCircle className="me-2 inline h-4 w-4" />{error}</p>}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}
       {loading && <div className="flex items-center gap-2 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{isArabic ? 'جارٍ التحميل…' : 'Loading…'}</div>}

@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { FilePlus, LoaderCircle, RefreshCw, Save, ShieldCheck } from 'lucide-react';
+import { FilePlus, LoaderCircle, Save, ShieldCheck } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { NoPermission } from '../../shared/PermissionNotice';
 import { useAuth } from '../../auth/AuthProvider';
@@ -123,7 +125,6 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [selected, setSelected] = useState<PolicyResponse | null>(null);
   const [versions, setVersions] = useState<PolicyVersion[]>([]);
   const [compareVersionId, setCompareVersionId] = useState<string | null>(null);
-  const [detailRefreshKey, setDetailRefreshKey] = useState(0);
   const [filterBranchId, setFilterBranchId] = useState('');
   const [scope, setScope] = useState<'organization' | 'branch'>('organization');
   const [createBranchId, setCreateBranchId] = useState(auth.branchId ?? auth.branches[0]?.id ?? '');
@@ -135,12 +136,12 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const listRequest = useRef(0);
+  const loadError = useRef<string | null>(null);
   const detailRequest = useRef(0);
 
   const t = {
     title: isArabic ? 'سياسات العضوية' : 'Membership policies',
     description: isArabic ? 'إنشاء مسودات السياسات ومراجعة إصداراتها. لا تُطبّق هذه المسودات على البيع أو الحضور.' : 'Create policy drafts and review their versions. Drafts do not affect sales or check-in.',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     list: isArabic ? 'سجل السياسات' : 'Policy registry',
     create: isArabic ? 'إنشاء مسودة سياسة' : 'Create policy draft',
     detail: isArabic ? 'تفاصيل السياسة' : 'Policy details',
@@ -170,21 +171,26 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
     noPermission: isArabic ? 'لا تملك صلاحية إدارة سياسات العضوية.' : 'You do not have permission to manage membership policies.',
   };
 
-  const loadList = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) refreshes the list only: the open policy's draft version is never replaced.
+  const loadList = useCallback(async (quiet = false) => {
     if (!auth.hasPermission('membership.policy.manage')) { setLoading(false); return; }
-    const request = ++listRequest.current;
-    setLoading(true);
-    setError(null);
+    const request = quiet ? listRequest.current : ++listRequest.current;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const query = filterBranchId ? `?branchId=${encodeURIComponent(filterBranchId)}` : '';
       const result = await apiRequest<PolicyPage>(`/membership-policies${query}`);
       if (request !== listRequest.current) return;
       setItems(result.items);
       setSelectedId((current) => current && result.items.some((item) => item.id === current) ? current : result.items[0]?.id ?? null);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      if (request === listRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل السياسات.' : 'Could not load policies.'));
+      if (quiet) throw e;
+      if (request === listRequest.current) setError(loadError.current = errorText(e, isArabic ? 'تعذر تحميل السياسات.' : 'Could not load policies.'));
     } finally {
-      if (request === listRequest.current) setLoading(false);
+      if (!quiet && request === listRequest.current) setLoading(false);
     }
   }, [auth.hasPermission, filterBranchId, isArabic]);
 
@@ -192,6 +198,8 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
     void loadList();
     return () => { listRequest.current += 1; };
   }, [loadList]);
+
+  useAutoRefresh(() => loadList(true), { enabled: !loading && !saving });
 
   useEffect(() => {
     const request = ++detailRequest.current;
@@ -213,7 +221,7 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
       .catch((e: unknown) => { if (request === detailRequest.current) setError(errorText(e, isArabic ? 'تعذر تحميل تفاصيل السياسة.' : 'Could not load policy details.')); })
       .finally(() => { if (request === detailRequest.current) setDetailLoading(false); });
     return () => { detailRequest.current += 1; };
-  }, [selectedId, isArabic, detailRefreshKey]);
+  }, [selectedId, isArabic]);
 
   async function createPolicy(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -279,7 +287,6 @@ export default function MembershipPoliciesPage({ isArabic }: { isArabic: boolean
         eyebrow="MEM-PKG-04"
         title={t.title}
         description={t.description}
-        actions={<button className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" disabled={loading} onClick={() => { void loadList(); setDetailRefreshKey((current) => current + 1); }} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
       />
 
       {error && <InlineAlert message={error} />}

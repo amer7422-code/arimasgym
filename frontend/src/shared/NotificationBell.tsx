@@ -5,6 +5,8 @@ import {
   ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
+import { runOptimistic } from './liveSync/optimistic';
+import { registerRefresher } from './liveSync/syncStore';
 
 // The kinds this screen has words for. NOTIF-HUB-01: the server may send a kind added after this screen was built;
 // the bell then shows a plain card for it instead of breaking, until its words are added here.
@@ -353,9 +355,12 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
     const timer = globalThis.setInterval(() => { void load(); }, NOTIFICATION_REFRESH_MS);
     function onFocus() { void load(); }
     window.addEventListener('focus', onFocus);
+    // LIVE-SYNC-01: also catch up as soon as the connection comes back.
+    const unregister = registerRefresher(load);
     return () => {
       globalThis.clearInterval(timer);
       window.removeEventListener('focus', onFocus);
+      unregister();
     };
   }, [load]);
 
@@ -416,17 +421,26 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
     setExpanded(false);
   }
 
-  async function mark(path: string, body?: unknown) {
+  // LIVE-SYNC-01: a card shows read at once and turns back to unread if the server refuses.
+  async function mark(path: string, keys?: string[]) {
     setBusy(true);
     const request = ++requestRef.current;
+    const flipped = (data?.items ?? []).filter((item) => !item.read && (keys ? keys.includes(item.key) : true)).map((item) => item.key);
+    const setRead = (read: boolean) => (current: NotificationsResponse | null): NotificationsResponse | null => current && {
+      ...current,
+      items: current.items.map((item) => (flipped.includes(item.key) ? { ...item, read } : item)),
+      unreadCount: Math.max(0, current.unreadCount + (read ? -flipped.length : flipped.length)),
+    };
     try {
-      const result = await apiRequest<NotificationsResponse>(path, { method: 'POST', body });
-      if (request === requestRef.current) {
-        setData(result);
-        setStatus('ready');
-      }
+      await runOptimistic(setData, setRead(true), setRead(false), async () => {
+        const result = await apiRequest<NotificationsResponse>(path, { method: 'POST', body: keys ? { keys } : undefined });
+        if (request === requestRef.current) {
+          setData(result);
+          setStatus('ready');
+        }
+      });
     } catch {
-      // The card stays unread; the next look shows the server's state.
+      // The card is back to unread; the next look shows the server's state.
     } finally {
       setBusy(false);
     }
@@ -434,7 +448,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
 
   function act(item: NotificationItem, route: string) {
     close();
-    if (!item.read) void mark('/notifications/read', { keys: [item.key] });
+    if (!item.read) void mark('/notifications/read', [item.key]);
     onOpen(route);
   }
 
@@ -552,7 +566,7 @@ export default function NotificationBell({ isArabic, onOpen }: BellProps) {
                             aria-label={isArabic ? `تعليم كمقروء: ${copy.title}` : `Mark read: ${copy.title}`}
                             className="notification-square-button"
                             disabled={busy || item.read}
-                            onClick={() => void mark('/notifications/read', { keys: [item.key] })}
+                            onClick={() => void mark('/notifications/read', [item.key])}
                             type="button"
                           >
                             <Check className="h-4 w-4" aria-hidden="true" />

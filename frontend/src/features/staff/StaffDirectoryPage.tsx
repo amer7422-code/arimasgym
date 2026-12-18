@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, BarChart3, Dumbbell, LoaderCircle, Pencil, Plus, RefreshCw, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { AlertCircle, BarChart3, Dumbbell, LoaderCircle, Pencil, Plus, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { NoPermission } from '../../shared/PermissionNotice';
@@ -61,6 +63,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const roleOptions = auth.isOwner ? rolesForOwner : rolesForManager;
   const branchId = auth.branchId;
   const requestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
 
   const [staff, setStaff] = useState<Staff[]>([]);
   const [teams, setTeams] = useState<TeamRow[]>([]);
@@ -81,10 +84,11 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
   const [temporaryPassword, setTemporaryPassword] = useState('');
   const [photoVersions, setPhotoVersions] = useState<Record<string, number>>({});
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the list on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (quiet = false) => {
     if (!canRead) { setLoading(false); return; }
-    const version = ++requestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const [staffRows, teamRows, roleRows] = await Promise.all([
         apiRequest<Staff[]>('/staff'),
@@ -94,10 +98,12 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
       if (version !== requestVersion.current) return;
       setStaff(staffRows); setTeams(teamRows);
       setCustomRoles(roleRows.filter((r) => r.kind === 'CUSTOM').map(({ key, name, baseRole }) => ({ key, name, baseRole })));
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      if (version === requestVersion.current) setError(errorText(e, pick('تعذر تحميل قائمة الموظفين.', 'Could not load the staff list.')));
+      if (quiet) throw e;
+      if (version === requestVersion.current) setError(loadError.current = errorText(e, pick('تعذر تحميل قائمة الموظفين.', 'Could not load the staff list.')));
     } finally {
-      if (version === requestVersion.current) setLoading(false);
+      if (!quiet && version === requestVersion.current) setLoading(false);
     }
     // pick only reads isArabic; branchId reloads the list when the branch changes.
   }, [canRead, canReadTeams, canCustomRoles, canStaff, isArabic, branchId]);
@@ -107,6 +113,9 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
     void load();
     return () => { requestVersion.current += 1; };
   }, [load]);
+
+  // Refreshes itself, but not while a staff member's details are open for editing or a change is saving.
+  useAutoRefresh(() => load(true), { enabled: !loading && !busy && openId === null });
 
   const stats = useMemo(() => ({
     total: staff.length,
@@ -249,7 +258,6 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
           <p className="mt-1 text-sm text-slate-500">{pick('أدر حسابات الموظفين وأدوارهم وفروعهم وحالتهم وفرقهم من مكان واحد.', 'Manage staff accounts, roles, branches, status and teams in one place.')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button className="secondary-button" disabled={loading || busy} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{pick('تحديث', 'Refresh')}</button>
           {canCreate && <a className="primary-button" href={CREATE_HASH}><UserPlus className="h-4 w-4" />{pick('إضافة موظف', 'Add staff member')}</a>}
         </div>
       </header>
@@ -377,7 +385,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
         canManage={canManageTeams}
         defaultBranchId={branchId}
         isArabic={isArabic}
-        onChanged={load}
+        onChanged={() => load()}
         staff={staff.map((s) => ({ id: s.id, name: s.fullName || s.phone, branchIds: s.staffAssignments.filter((a) => a.role !== 'KIOSK').map((a) => a.branchId), classifications: s.classifications }))}
         teams={teams}
       />}

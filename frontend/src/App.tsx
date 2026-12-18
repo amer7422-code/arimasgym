@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
+import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   Activity,
   Banknote,
@@ -67,27 +67,27 @@ import DashboardPage from './features/dashboard/DashboardPage';
 import MembershipPoliciesPage from './features/membership-policies/MembershipPoliciesPage';
 import RolesPage from './features/roles/RolesPage';
 // Store pages load on first use so they stay out of the main bundle.
-const ProductsPage = lazy(() => import('./features/store/ProductsPage'));
-const CategoriesPage = lazy(() => import('./features/store/CategoriesPage'));
-const PosPage = lazy(() => import('./features/store/PosPage'));
-const OrdersPage = lazy(() => import('./features/store/OrdersPage'));
-const WhatsappTemplatesPage = lazy(() => import('./features/whatsapp/WhatsappTemplatesPage'));
-const WhatsappSettingsPage = lazy(() => import('./features/whatsapp/WhatsappSettingsPage'));
-const WhatsappAccountsPage = lazy(() => import('./features/whatsapp/WhatsappAccountsPage'));
-const WhatsappMessagesPage = lazy(() => import('./features/whatsapp/WhatsappMessagesPage'));
-const WhatsappAutomationsPage = lazy(() => import('./features/whatsapp/WhatsappAutomationsPage'));
-const ShiftTemplatesPage = lazy(() => import('./features/hr/ShiftTemplatesPage'));
-const ShiftPlannerPage = lazy(() => import('./features/hr/ShiftPlannerPage'));
-const ShiftRotationPage = lazy(() => import('./features/hr/ShiftRotationPage'));
-const AttendancePage = lazy(() => import('./features/hr/AttendancePage'));
-const MyAttendancePage = lazy(() => import('./features/hr/MyAttendancePage'));
-const LeavesPage = lazy(() => import('./features/hr/LeavesPage'));
-const PayrollPage = lazy(() => import('./features/hr/PayrollPage'));
-const EmployeeFilePage = lazy(() => import('./features/hr/EmployeeFilePage'));
-const StaffReportsPage = lazy(() => import('./features/hr/StaffReportsPage'));
-const TrainerWorkspacePage = lazy(() => import('./features/hr/TrainerWorkspacePage'));
-const ServicesPage = lazy(() => import('./features/services/ServicesPage'));
-const BookingsPage = lazy(() => import('./features/services/BookingsPage'));
+const ProductsPage = lazyScreen(() => import('./features/store/ProductsPage'));
+const CategoriesPage = lazyScreen(() => import('./features/store/CategoriesPage'));
+const PosPage = lazyScreen(() => import('./features/store/PosPage'));
+const OrdersPage = lazyScreen(() => import('./features/store/OrdersPage'));
+const WhatsappTemplatesPage = lazyScreen(() => import('./features/whatsapp/WhatsappTemplatesPage'));
+const WhatsappSettingsPage = lazyScreen(() => import('./features/whatsapp/WhatsappSettingsPage'));
+const WhatsappAccountsPage = lazyScreen(() => import('./features/whatsapp/WhatsappAccountsPage'));
+const WhatsappMessagesPage = lazyScreen(() => import('./features/whatsapp/WhatsappMessagesPage'));
+const WhatsappAutomationsPage = lazyScreen(() => import('./features/whatsapp/WhatsappAutomationsPage'));
+const ShiftTemplatesPage = lazyScreen(() => import('./features/hr/ShiftTemplatesPage'));
+const ShiftPlannerPage = lazyScreen(() => import('./features/hr/ShiftPlannerPage'));
+const ShiftRotationPage = lazyScreen(() => import('./features/hr/ShiftRotationPage'));
+const AttendancePage = lazyScreen(() => import('./features/hr/AttendancePage'));
+const MyAttendancePage = lazyScreen(() => import('./features/hr/MyAttendancePage'));
+const LeavesPage = lazyScreen(() => import('./features/hr/LeavesPage'));
+const PayrollPage = lazyScreen(() => import('./features/hr/PayrollPage'));
+const EmployeeFilePage = lazyScreen(() => import('./features/hr/EmployeeFilePage'));
+const StaffReportsPage = lazyScreen(() => import('./features/hr/StaffReportsPage'));
+const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorkspacePage'));
+const ServicesPage = lazyScreen(() => import('./features/services/ServicesPage'));
+const BookingsPage = lazyScreen(() => import('./features/services/BookingsPage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
@@ -96,6 +96,12 @@ import { fetchBranding, readBrandingCache, saveBranding, writeBrandingCache, typ
 import { ApiError } from './api/client';
 import StaffMenu from './shared/StaffMenu';
 import NotificationBell from './shared/NotificationBell';
+import { lazyScreen, prepareScreens } from './shared/liveSync/lazyScreen';
+import { activateLiveSyncFor, useLiveSync } from './shared/liveSync/liveSyncPreference';
+import { OfflineBanner, SyncIndicator } from './shared/liveSync/LiveSyncStatus';
+import { syncOfflineShell } from './shared/liveSync/offlineShell';
+import { PageSkeleton } from './shared/liveSync/Skeleton';
+import { startConnectionWatch } from './shared/liveSync/syncStore';
 import { generateClubPalette, paletteCssVariables, type ClubIdentity } from './shared/clubIdentity';
 import {
   persistSidebarSide,
@@ -502,6 +508,14 @@ function DashboardShell() {
   const canOpenServices = auth.hasPermission('service.read') && serviceSettings?.enabled !== false;
   const canOpenServiceBookings = (auth.hasPermission('service.booking.read') || auth.hasPermission('service.booking.own')) && serviceSettings?.enabled !== false;
   const signedInUserId = auth.user?.id;
+  // LIVE-SYNC-01: this person's auto-refresh choices, the connection watch, and (when chosen) the code of
+  // every screen loaded in the background so screens still open if the connection drops.
+  useEffect(() => activateLiveSyncFor(signedInUserId), [signedInUserId]);
+  const liveSync = useLiveSync();
+  useEffect(() => startConnectionWatch(), []);
+  useEffect(() => (signedInUserId && liveSync.prepareScreens ? prepareScreens() : undefined), [signedInUserId, liveSync.prepareScreens]);
+  // Owner's decision: the app's code only is kept on the device (no personal data), behind the same switch.
+  useEffect(() => { if (signedInUserId) syncOfflineShell(liveSync.prepareScreens); }, [signedInUserId, liveSync.prepareScreens]);
   const [brandingLoadRequest, setBrandingLoadRequest] = useState(0);
   useEffect(() => {
     if (!signedInUserId) return;
@@ -1027,12 +1041,14 @@ function DashboardShell() {
               </label>
             )}
             {!auth.isOwner && activeBranch && <span className="hidden max-w-40 truncate rounded-xl bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-600 sm:inline">{activeBranch.name}</span>}
+            <SyncIndicator isArabic={isArabic} />
             {auth.user && (
               <NotificationBell isArabic={isArabic} key={auth.user.id} onOpen={(route) => { window.location.hash = route; }} />
             )}
             <button aria-label={isArabic ? 'تغيير اللغة' : 'Change language'} className="icon-button" onClick={changeLocale} type="button"><Globe2 className="h-5 w-5" /></button>
           </div>
         </header>
+        <OfflineBanner isArabic={isArabic} />
 
         <main className="mx-auto max-w-7xl p-4 sm:p-7">
           {showingMemberCreate ? (
@@ -1071,47 +1087,47 @@ function DashboardShell() {
           ) : showingImport ? (
             <ImportPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingProducts ? (
-            <Suspense fallback={null}><ProductsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCategories={() => navigate('categories')} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><ProductsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCategories={() => navigate('categories')} /></Suspense>
           ) : showingCategories ? (
-            <Suspense fallback={null}><CategoriesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenProducts={() => navigate('products')} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><CategoriesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenProducts={() => navigate('products')} /></Suspense>
           ) : showingPos ? (
-            <Suspense fallback={null}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCash={canOpenCash ? () => navigate('cash') : undefined} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} onOpenProducts={canOpenStore ? () => navigate('products') : undefined} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><PosPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenCash={canOpenCash ? () => navigate('cash') : undefined} onOpenOrders={canOpenOrders ? () => navigate('orders') : undefined} onOpenProducts={canOpenStore ? () => navigate('products') : undefined} /></Suspense>
           ) : showingOrders ? (
-            <Suspense fallback={null}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><OrdersPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPos={canOpenPos ? () => navigate('pos') : undefined} /></Suspense>
           ) : showingWhatsappTemplates ? (
-            <Suspense fallback={null}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><WhatsappTemplatesPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappSettings ? (
-            <Suspense fallback={null}><WhatsappSettingsPage canManageAccounts={canOpenWhatsappAccounts} canManageMessages={canOpenWhatsappMessages} canManageTemplates={canOpenWhatsappTemplates} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><WhatsappSettingsPage canManageAccounts={canOpenWhatsappAccounts} canManageMessages={canOpenWhatsappMessages} canManageTemplates={canOpenWhatsappTemplates} isArabic={isArabic} /></Suspense>
           ) : showingWhatsappAccounts ? (
-            <Suspense fallback={null}><WhatsappAccountsPage branches={auth.branches} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><WhatsappAccountsPage branches={auth.branches} isArabic={isArabic} /></Suspense>
           ) : showingWhatsappMessages ? (
-            <Suspense fallback={null}><WhatsappMessagesPage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><WhatsappMessagesPage isArabic={isArabic} /></Suspense>
           ) : showingWhatsappAutomations ? (
-            <Suspense fallback={null}><WhatsappAutomationsPage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><WhatsappAutomationsPage isArabic={isArabic} /></Suspense>
           ) : showingShiftTemplates ? (
-            <Suspense fallback={null}><ShiftTemplatesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPlanner={(templateId) => { setPlannerTemplateId(templateId); navigate('shiftPlanner'); }} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><ShiftTemplatesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPlanner={(templateId) => { setPlannerTemplateId(templateId); navigate('shiftPlanner'); }} /></Suspense>
           ) : showingShiftPlanner ? (
-            <Suspense fallback={null}><ShiftPlannerPage key={`${auth.branchId ?? 'no-branch'}:${plannerTemplateId ?? ''}`} initialTemplateId={plannerTemplateId} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><ShiftPlannerPage key={`${auth.branchId ?? 'no-branch'}:${plannerTemplateId ?? ''}`} initialTemplateId={plannerTemplateId} isArabic={isArabic} /></Suspense>
           ) : showingShiftRotation ? (
-            <Suspense fallback={null}><ShiftRotationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPlanner={() => navigate('shiftPlanner')} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><ShiftRotationPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} onOpenPlanner={() => navigate('shiftPlanner')} /></Suspense>
           ) : showingStaffAttendance ? (
-            <Suspense fallback={null}><AttendancePage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><AttendancePage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingMyAttendance ? (
-            <Suspense fallback={null}><MyAttendancePage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><MyAttendancePage isArabic={isArabic} /></Suspense>
           ) : showingStaffLeaves ? (
-            <Suspense fallback={null}><LeavesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><LeavesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingPayroll ? (
-            <Suspense fallback={null}><PayrollPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><PayrollPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingEmployeeFile && employeeIdFromHash(currentHash) ? (
-            <Suspense fallback={null}><EmployeeFilePage key={employeeIdFromHash(currentHash) ?? ''} employeeId={employeeIdFromHash(currentHash) ?? ''} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><EmployeeFilePage key={employeeIdFromHash(currentHash) ?? ''} employeeId={employeeIdFromHash(currentHash) ?? ''} isArabic={isArabic} /></Suspense>
           ) : showingStaffReports ? (
-            <Suspense fallback={null}><StaffReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><StaffReportsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} /></Suspense>
           ) : showingTrainerWorkspace ? (
-            <Suspense fallback={null}><TrainerWorkspacePage isArabic={isArabic} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><TrainerWorkspacePage isArabic={isArabic} /></Suspense>
           ) : showingServiceBookings ? (
-            <Suspense fallback={null}><BookingsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} onOpenServices={() => navigate('services')} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><BookingsPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} onOpenServices={() => navigate('services')} /></Suspense>
           ) : showingServices ? (
-            <Suspense fallback={null}><ServicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} /></Suspense>
+            <Suspense fallback={<PageSkeleton />}><ServicesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} layout={serviceSettings?.layout ?? DEFAULT_LAYOUT} /></Suspense>
           ) : showingPolicies ? (
             <MembershipPoliciesPage key={auth.branchId ?? 'no-branch'} isArabic={isArabic} />
           ) : showingRoles ? (

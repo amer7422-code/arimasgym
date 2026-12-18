@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, RefreshCw, Search, Snowflake, Tags, Ticket } from 'lucide-react';
+import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Search, Snowflake, Tags, Ticket } from 'lucide-react';
 import { ApiError } from '../../api/client';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import PackageForm, { type PackageFormMode } from './PackageForm';
@@ -70,7 +71,6 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     remainingSessions: isArabic ? 'الجلسات المتبقية' : 'Remaining sessions',
     seatsLeft: isArabic ? 'المقاعد المتبقية' : 'Seats left',
     print: isArabic ? 'طباعة قائمة الأسعار' : 'Print price list',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
     loading: isArabic ? 'جارٍ تحميل الباقات…' : 'Loading packages…',
     empty: isArabic ? 'لا توجد باقات متاحة لهذا الفرع.' : 'No packages are available for this branch.',
@@ -117,17 +117,21 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     ALL_BRANCHES: isArabic ? 'كل الفروع' : 'All branches',
   })[value];
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the list and figures on screen and never cancels a reload the
+  // staff member started; its failure leaves them as they are.
+  const load = useCallback(async (quiet = false) => {
     if (activeBranch.current !== branchId) return;
     if (!canManage || !branchId) {
       setPackages([]);
       setLoading(false);
       return;
     }
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setError(null);
-    setServerStats(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+      setServerStats(null);
+    }
     try {
       const [result, statsResult] = await Promise.all([
         packagesApi.list(branchId),
@@ -136,11 +140,13 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPackages(result);
       setServerStats(statsResult);
+      if (quiet) setError(null);
     } catch (cause) {
+      if (quiet) throw cause;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(messageOf(cause, isArabic ? 'تعذر تحميل الباقات.' : 'Could not load packages.'));
     } finally {
-      if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
+      if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
   }, [branchId, canManage, isArabic]);
 
@@ -162,6 +168,9 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
     if (viewKind.current !== 'list') void loadRef.current();
     setView(startInCreate ? { kind: 'create' } : { kind: 'list' });
   }, [startInCreate, navigationRequest]);
+
+  // LIVE-SYNC-01: the list refreshes itself; never while a package form is open.
+  useAutoRefresh(() => load(true), { enabled: !loading && view.kind === 'list' });
 
   const canEdit = (pkg: Package) => auth.isOwner || pkg.branchId === branchId;
 
@@ -353,11 +362,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
           {auth.isOwner && <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800" onClick={() => void openTypes()} type="button">{t.manageTypes}</button>}
           <button className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-4 text-sm font-extrabold text-white hover:bg-slate-800 disabled:opacity-60" disabled={loading || packages.length === 0} onClick={printPriceList} type="button">
             <Printer aria-hidden="true" className="h-[18px] w-[18px]" />{t.print}
-          </button>
-          <button aria-label={t.refresh} className="inline-flex min-h-11 items-center gap-2 rounded-[14px] border border-slate-600 px-3 text-sm font-extrabold text-white hover:bg-slate-800" disabled={loading} onClick={() => void load()} type="button">
-            <RefreshCw aria-hidden="true" className="h-[18px] w-[18px]" />
-          </button>
-        </div>
+          </button>        </div>
       </header>
 
       {error && (

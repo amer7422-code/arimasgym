@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { BarChart3, RefreshCw } from 'lucide-react';
+import { BarChart3 } from 'lucide-react';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -73,10 +74,11 @@ export default function ReportsPage({ isArabic }: Props) {
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
   };
 
-  const load = useCallback(async (startDate: string, endDate: string) => {
+  // A quiet reload (LIVE-SYNC-01) keeps the figures on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (startDate: string, endDate: string, quiet = false) => {
     if (!branchId) return;
-    const version = ++requestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const scope = `branchId=${encodeURIComponent(branchId)}`;
       const [summary, expiring, debtors, trialBalance] = await Promise.all([
@@ -87,11 +89,15 @@ export default function ReportsPage({ isArabic }: Props) {
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData({ summary, expiring, debtors, trialBalance });
+      if (quiet) setError(null);
     } catch (e) {
+      if (quiet) throw e;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل التقارير.' : 'Could not load reports.'));
-    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
+    } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic]);
+
+  useAutoRefresh(() => load(from, to, true), { enabled: !loading });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -104,7 +110,7 @@ export default function ReportsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} actions={<button className="secondary-button" disabled={loading} onClick={() => void load(from,to)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>} />
+      <PageHeader eyebrow="ANALYTICS" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       <Panel className="grid gap-3 sm:grid-cols-2">
         <label className="space-y-1 text-sm"><span>{t.from}</span><input className="form-control" type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} /></label>
         <label className="space-y-1 text-sm"><span>{t.to}</span><input className="form-control" type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} /></label>

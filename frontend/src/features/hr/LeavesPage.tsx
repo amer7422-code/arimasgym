@@ -1,5 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Archive, ArchiveRestore, Ban, CalendarPlus, Check, LoaderCircle, Pencil, Plus, RefreshCw, RotateCcw, Save, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Archive, ArchiveRestore, Ban, CalendarPlus, Check, LoaderCircle, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -34,10 +36,12 @@ export default function LeavesPage({ isArabic }: Props) {
   const [refuseNote, setRefuseNote] = useState('');
   const [editingCell, setEditingCell] = useState<string | null>(null);
   const [cellDays, setCellDays] = useState('');
+  const loadError = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps what is on screen, shows no spinner and leaves a change's message alone.
+  const load = useCallback(async (quiet = false) => {
     if (!branchId) return;
-    setLoading(true); setError(null);
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const [list, bal, allTypes] = await Promise.all([
         apiRequest<LeaveRequest[]>(`/hr/leaves${query({ branchId, status: status === 'all' ? undefined : status })}`),
@@ -47,14 +51,18 @@ export default function LeavesPage({ isArabic }: Props) {
       setRequests(list);
       setBalances(bal);
       setTypes(allTypes);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      setError(errorText(e, pick('تعذر تحميل الإجازات.', 'Could not load leave.')));
+      if (quiet) throw e;
+      setError(loadError.current = errorText(e, pick('تعذر تحميل الإجازات.', 'Could not load leave.')));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [branchId, status, year, canManage]);
 
   useEffect(() => { void load(); }, [load]);
+  // Refreshes itself, but not while a leave is being added, refused or a balance edited.
+  useAutoRefresh(() => load(true), { enabled: !loading && !busy && !adding && refusing === null && editingCell === null });
 
   async function act(run: () => Promise<unknown>, message: string) {
     setBusy(true); setError(null); setNotice(null);
@@ -89,7 +97,6 @@ export default function LeavesPage({ isArabic }: Props) {
         </div>
         <div className="flex gap-2">
           {canApprove && <button className="primary-button" onClick={() => setAdding((v) => !v)} type="button"><CalendarPlus className="h-4 w-4" />{pick('إضافة إجازة لموظف', 'Add leave for an employee')}</button>}
-          <button className="secondary-button" disabled={loading} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{pick('تحديث', 'Refresh')}</button>
         </div>
       </header>
 

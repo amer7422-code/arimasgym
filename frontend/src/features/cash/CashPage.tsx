@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LoaderCircle, RefreshCw, Wallet } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LoaderCircle, Wallet } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { NoPermission } from '../../shared/PermissionNotice';
@@ -39,6 +41,7 @@ export default function CashPage({ isArabic }: Props) {
   activeBranch.current = branchId;
   const requestVersion = useRef(0);
   const detailRequestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
   const branch = auth.branches.find((item) => item.id === branchId);
   const canSession = auth.hasPermission('cash.session');
   const canCollect = auth.hasPermission('payment.collect');
@@ -81,17 +84,18 @@ export default function CashPage({ isArabic }: Props) {
     history: isArabic ? 'سجل جلسات الصندوق' : 'Cash session history',
     payments: isArabic ? 'مدفوعات اليوم' : "Today's payments",
     detail: isArabic ? 'تفاصيل الإيصال' : 'Receipt details',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     previous: isArabic ? 'السابق' : 'Previous',
     next: isArabic ? 'التالي' : 'Next',
     empty: isArabic ? 'لا توجد سجلات.' : 'No records found.',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
   };
 
-  const load = useCallback(async (p = 1, sp = 1) => {
+  // A quiet reload (LIVE-SYNC-01) keeps the drawer and today's payments on screen, never cancels a reload
+  // the staff member started, and touches no typed amount.
+  const load = useCallback(async (p = 1, sp = 1, quiet = false) => {
     if (!branchId) return;
-    const version = ++requestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const jobs: Promise<unknown>[] = [];
       if (canSession) {
@@ -110,11 +114,15 @@ export default function CashPage({ isArabic }: Props) {
       }
       if (canCollect) setPayments(results[index] as Page<Payment>);
       setPaymentPage(p); setSessionPage(sp);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
+      if (quiet) throw e;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
-      setError(errorText(e, isArabic ? 'تعذر تحميل بيانات الصندوق.' : 'Could not load cash data.'));
-    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
+      setError(loadError.current = errorText(e, isArabic ? 'تعذر تحميل بيانات الصندوق.' : 'Could not load cash data.'));
+    } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, canSession, canCollect, isArabic]);
+
+  useAutoRefresh(() => load(paymentPage, sessionPage, true), { enabled: !loading && !busy });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -220,7 +228,6 @@ export default function CashPage({ isArabic }: Props) {
         eyebrow="FINANCE"
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + (branch?.currency ?? '')}
-        actions={<button className="secondary-button" disabled={loading || busy} onClick={() => void load(paymentPage, sessionPage)} type="button"><RefreshCw className="h-4 w-4" />{t.refresh}</button>}
       />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(paymentPage, sessionPage)} type="button">{t.retry}</button>} />}
       {notice && <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-800" role="status">{notice}</p>}

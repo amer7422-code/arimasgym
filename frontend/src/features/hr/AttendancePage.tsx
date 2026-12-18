@@ -1,5 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, LoaderCircle, LogIn, LogOut, Pencil, RefreshCw } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Download, LoaderCircle, LogIn, LogOut, Pencil } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -38,10 +40,12 @@ export default function AttendancePage({ isArabic }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [correcting, setCorrecting] = useState<string | null>(null);
   const [manualEmployee, setManualEmployee] = useState('');
+  const loadError = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the day on screen, shows no spinner and leaves a change's message alone.
+  const load = useCallback(async (quiet = false) => {
     if (!branchId) return;
-    setLoading(true); setError(null);
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const [daily, corrections] = await Promise.all([
         apiRequest<AttendanceDaily>(`/hr/attendance${query({ branchId, from, to })}`),
@@ -49,14 +53,18 @@ export default function AttendancePage({ isArabic }: Props) {
       ]);
       setData(daily);
       setPending(corrections);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      setError(errorText(e, pick('تعذر تحميل الحضور.', 'Could not load attendance.')));
+      if (quiet) throw e;
+      setError(loadError.current = errorText(e, pick('تعذر تحميل الحضور.', 'Could not load attendance.')));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [branchId, from, to]);
 
   useEffect(() => { void load(); }, [load]);
+  // Refreshes itself, but not while a correction is being written or a change is being saved.
+  useAutoRefresh(() => load(true), { enabled: !loading && !busy && correcting === null });
 
   async function changed(message: string) {
     setNotice(message);
@@ -115,7 +123,6 @@ export default function AttendancePage({ isArabic }: Props) {
           {data && <p className="mt-2 text-sm text-slate-500">{pick(`مهلة التأخير ${data.lateGraceMinutes} د، ومهلة الخروج المبكر ${data.earlyLeaveGraceMinutes} د، على الورديات الصارمة فقط.`, `Late grace ${data.lateGraceMinutes} min and early-leave grace ${data.earlyLeaveGraceMinutes} min, on strict shifts only.`)}</p>}
         </div>
         <div className="flex gap-2">
-          <button className="secondary-button" disabled={loading} onClick={() => void load()} type="button"><RefreshCw className="h-4 w-4" />{pick('تحديث', 'Refresh')}</button>
           <button className="secondary-button" disabled={!data || rows.length === 0} onClick={() => data && downloadText(`attendance-${from}-${to}.csv`, attendanceCsv(rows, data.timeZone, isArabic))} type="button"><Download className="h-4 w-4" />CSV</button>
         </div>
       </header>

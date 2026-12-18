@@ -78,3 +78,12 @@ jobs:
         run: for file in admin-v2/assets/*.js; do node --check "$file"; done
       - name: Run dashboard browser tests
         run: npm run test:ui
+      # Mocked test data only: traces and screenshots of failed browser tests, kept for a few days.
+      - name: Keep failed browser test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-test-results
+          path: test-results/
+          retention-days: 5
+          if-no-files-found: ignore

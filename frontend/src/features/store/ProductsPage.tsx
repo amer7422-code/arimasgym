@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, RefreshCw, Search, ShoppingBag, Store } from 'lucide-react';
+import { Archive, ArchiveRestore, Eye, FolderTree, LoaderCircle, Package, Pencil, Plus, Search, ShoppingBag, Store } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { runOptimistic } from '../../shared/liveSync/optimistic';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { catalogApi, categoryTree, unitName, type CatalogStatus, type Category, type ProductDetail, type ProductListItem, type StockFilter, type Unit } from './catalogApi';
-import ProductEditor, { SECONDARY_BUTTON } from './ProductEditor';
+import ProductEditor from './ProductEditor';
 import { ProductImage } from './productImages';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
 
@@ -26,6 +29,7 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     adjustStock: auth.hasPermission('stock.adjust'),
   };
   const requestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
 
   const [items, setItems] = useState<ProductListItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -57,7 +61,6 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     allCategories: isArabic ? 'كل الفئات' : 'All categories',
     active: isArabic ? 'المنتجات الحالية' : 'Current products',
     archived: isArabic ? 'المحذوفة' : 'Deleted',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     loading: isArabic ? 'جارٍ تحميل المنتجات…' : 'Loading products…',
     empty: isArabic ? 'لا توجد منتجات بعد. ابدأ بإضافة منتج.' : 'No products yet. Start by adding one.',
     emptySearch: isArabic ? 'لا توجد منتجات مطابقة.' : 'No matching products.',
@@ -96,14 +99,17 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     attention: (n: number) => (isArabic ? `${n} منتج مخزون منخفض` : `${n} low-stock products`),
   };
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the list on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (quiet = false) => {
     if (!branchId) {
       setLoading(false);
       return;
     }
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const [page, unitList, categoryList, attentionCount] = await Promise.all([
         catalogApi.products(branchId, { search: appliedSearch, categoryId: categoryId || undefined, status, stock: stockFilter || undefined }),
@@ -117,10 +123,12 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
       setUnits(unitList);
       setCategories(categoryList);
       setAttention(attentionCount);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (cause) {
-      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
+      if (quiet) throw cause;
+      if (version === requestVersion.current) setError(loadError.current = messageOf(cause, isArabic ? 'تعذر تحميل المنتجات.' : 'Could not load products.'));
     } finally {
-      if (version === requestVersion.current) setLoading(false);
+      if (!quiet && version === requestVersion.current) setLoading(false);
     }
   }, [appliedSearch, branchId, can.stock, categoryId, isArabic, status, stockFilter]);
 
@@ -128,6 +136,31 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
     void load();
     return () => { requestVersion.current += 1; };
   }, [load]);
+
+  // Refreshes itself, but not while a product form or preview is open or a change is saving.
+  useAutoRefresh(() => load(true), { enabled: !loading && busyId === null && editing === null && previewing === null });
+
+  // Archive and restore show at once (the product leaves this list, which shows one status) and come back
+  // if the server refuses. They touch no money and are undone by the opposite button.
+  async function moveOut(item: ProductListItem, operation: () => Promise<unknown>) {
+    const index = items.findIndex((entry) => entry.id === item.id);
+    setBusyId(item.id);
+    setError(null);
+    try {
+      await runOptimistic(
+        setItems,
+        (list) => list.filter((entry) => entry.id !== item.id),
+        (list) => (list.some((entry) => entry.id === item.id) ? list : [...list.slice(0, Math.max(0, index)), item, ...list.slice(Math.max(0, index))]),
+        operation,
+      );
+      setTotal((count) => Math.max(0, count - 1));
+      await load(true).catch(() => undefined);
+    } catch (cause) {
+      setError(messageOf(cause, t.failed));
+    } finally {
+      setBusyId(null);
+    }
+  }
 
   async function act(id: string, operation: () => Promise<unknown>) {
     setBusyId(id);
@@ -219,7 +252,6 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
             )}
             <div className="flex gap-2">
               <button className="primary-button" type="submit">{t.searchButton}</button>
-              <button aria-label={t.refresh} className={SECONDARY_BUTTON} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" className="h-4 w-4" /></button>
             </div>
           </form>
 
@@ -268,10 +300,10 @@ export default function ProductsPage({ isArabic, onOpenCategories }: Props) {
                         <button aria-label={`${t.edit}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void open(item.id, 'edit')} title={t.edit} type="button"><Pencil aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ACTIVE' && can.remove && (
-                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { if (window.confirm(t.removeConfirm(item.name))) void act(item.id, () => catalogApi.archiveProduct(item.id)); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
+                        <button aria-label={`${t.remove}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => { if (window.confirm(t.removeConfirm(item.name))) void moveOut(item, () => catalogApi.archiveProduct(item.id)); }} title={t.remove} type="button"><Archive aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                       {status === 'ARCHIVED' && can.remove && (
-                        <button aria-label={`${t.restore}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void act(item.id, () => catalogApi.restoreProduct(item.id))} title={t.restore} type="button"><ArchiveRestore aria-hidden="true" className="h-5 w-5" /></button>
+                        <button aria-label={`${t.restore}: ${item.name}`} className="icon-button" disabled={busyId !== null} onClick={() => void moveOut(item, () => catalogApi.restoreProduct(item.id))} title={t.restore} type="button"><ArchiveRestore aria-hidden="true" className="h-5 w-5" /></button>
                       )}
                     </div>
                   </li>

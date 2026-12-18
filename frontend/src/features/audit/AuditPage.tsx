@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { ChevronLeft, ChevronRight, RefreshCw, Search, ShieldCheck } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Search, ShieldCheck } from 'lucide-react';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -50,10 +51,11 @@ export default function AuditPage({ isArabic }: Props) {
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
   };
 
-  const load = useCallback(async (nextPage = 1, filters = query) => {
+  // A quiet reload (LIVE-SYNC-01) keeps the log on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (nextPage = 1, filters = query, quiet = false) => {
     if (!branchId) return;
-    const version = ++requestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '25' });
       if (filters.entity.trim()) params.set('entity', filters.entity.trim());
@@ -61,11 +63,15 @@ export default function AuditPage({ isArabic }: Props) {
       const result = await apiRequest<Page<AuditRow>>(`/audit-logs?${params.toString()}`);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result); setPage(result.page);
+      if (quiet) setError(null);
     } catch (e) {
+      if (quiet) throw e;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل سجل التدقيق.' : 'Could not load audit log.'));
-    } finally { if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
+    } finally { if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic, query]);
+
+  useAutoRefresh(() => load(page, query, true), { enabled: !loading });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -92,7 +98,6 @@ export default function AuditPage({ isArabic }: Props) {
         eyebrow="SECURITY"
         title={t.title}
         description={(branch?.name ?? '') + ' · ' + t.description}
-        actions={<button className="secondary-button" disabled={loading} onClick={() => void load(page)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>}
       />
       <div className="flex items-start gap-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />{isArabic ? 'هذه الشاشة للقراءة فقط. لا يمكن تعديل سجلات التدقيق أو حذفها، ويحدد الخادم نطاق الفروع المسموح.' : 'This screen is read-only. Audit entries cannot be edited or deleted; the server enforces branch scope.'}</div>
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => void load(page)} type="button">{t.retry}</button>} />}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, RefreshCw, UserRoundPlus, X } from 'lucide-react';
+import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, UserRoundPlus, X } from 'lucide-react';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { PageHeader } from '../../shared/ui/Primitives';
 import { useAuth } from '../../auth/AuthProvider';
@@ -103,16 +104,19 @@ export default function LeadsPage({ isArabic }: Props) {
     LOST: isArabic ? 'مفقود' : 'Lost',
   };
 
-  const load = useCallback(async (nextPage = 1, due = dueOnly) => {
+  // A quiet reload (LIVE-SYNC-01) keeps the list on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (nextPage = 1, due = dueOnly, quiet = false) => {
     if (!branchId) {
       setData(null);
       setLoading(false);
       setListError(isArabic ? 'لا يوجد فرع نشط.' : 'No active branch.');
       return;
     }
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setListError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) {
+      setLoading(true);
+      setListError(null);
+    }
     try {
       const params = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
       if (due) params.set('due', 'true');
@@ -120,13 +124,18 @@ export default function LeadsPage({ isArabic }: Props) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setData(result);
       setPage(result.page);
+      if (quiet) setListError(null);
     } catch (error) {
+      if (quiet) throw error;
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setListError(messageFor(error, isArabic ? 'تعذر تحميل العملاء المحتملين.' : 'Could not load leads.'));
     } finally {
-      if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
+      if (!quiet && version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
   }, [branchId, dueOnly, isArabic]);
+
+  // The list refreshes itself, but not while a follow-up note is being written or saved.
+  useAutoRefresh(() => load(page, dueOnly, true), { enabled: !loading && followUpLead === null && !actionBusy });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -238,7 +247,6 @@ export default function LeadsPage({ isArabic }: Props) {
           <div className="flex flex-wrap gap-2">
             <button aria-pressed={!dueOnly} className={`rounded-xl px-4 py-2 text-sm font-semibold ${!dueOnly ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`} onClick={() => setDueOnly(false)} type="button">{text.all}</button>
             <button aria-pressed={dueOnly} className={`rounded-xl px-4 py-2 text-sm font-semibold ${dueOnly ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`} onClick={() => setDueOnly(true)} type="button">{text.due}</button>
-            <button aria-label={isArabic ? 'تحديث القائمة' : 'Refresh list'} className="icon-button" disabled={loading} onClick={() => void load(page, dueOnly)} type="button"><RefreshCw className="h-4 w-4" /></button>
           </div>
         </div>
 

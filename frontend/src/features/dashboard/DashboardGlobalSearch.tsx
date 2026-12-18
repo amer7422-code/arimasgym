@@ -74,6 +74,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     const isScannedCode = Boolean(parsedInput && !('memberNo' in parsedInput));
     const version = ++requestVersion.current;
     if (!enabled || !branchId || !normalized || isScannedCode) {
+      if (isScannedCode) setOpen(false);
       setResults([]);
       setTotal(0);
       setLoading(false);

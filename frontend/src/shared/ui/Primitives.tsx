@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { SkeletonRows } from '../liveSync/Skeleton';
 
 type PageHeaderProps = {
   eyebrow?: string;
@@ -34,13 +35,10 @@ export function InlineAlert({ message, action }: InlineAlertProps) {
   );
 }
 
-export function LoadingState({ label }: { label: string }) {
-  return (
-    <div className="flex items-center gap-2 text-sm text-slate-500" role="status" aria-live="polite">
-      <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" />
-      {label}
-    </div>
-  );
+// LIVE-SYNC-01: loading shows the shape of the content on its way (a shimmer skeleton revealed one row
+// after another) instead of a spinner. The label stays for screen readers.
+export function LoadingState({ label, rows = 3 }: { label: string; rows?: number }) {
+  return <SkeletonRows label={label} rows={rows} />;
 }
 
 export function EmptyState({ children }: { children: ReactNode }) {

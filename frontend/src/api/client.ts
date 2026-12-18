@@ -1,4 +1,15 @@
 import { notifyPermissionDenied } from '../shared/permissionEvents';
+import { reportNetworkFailure, reportNetworkSuccess } from '../shared/liveSync/syncStore';
+
+// Status 0 marks "no answer from the server": the request may not have been done.
+export const NO_CONNECTION_STATUS = 0;
+
+function offlineMessage(): string {
+  const arabic = typeof document === 'undefined' || document.documentElement.lang !== 'en';
+  return arabic
+    ? 'لا يوجد اتصال بالخادم الآن. ستُحدَّث البيانات تلقائياً عند عودة الاتصال.'
+    : 'No connection to the server right now. Data will update automatically when it returns.';
+}
 
 export class ApiError extends Error {
   constructor(message: string, readonly status: number) {
@@ -83,11 +94,22 @@ async function send<T>(path: string, options: RequestOptions, retry: boolean): P
   if (authenticated && accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
   for (const [name, value] of Object.entries(options.headers ?? {})) headers.set(name, value);
 
-  const response = await fetch(path, {
-    method: options.method ?? 'GET',
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(path, {
+      method: options.method ?? 'GET',
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch (error) {
+    // LIVE-SYNC-01: the request never reached the server. The connection bar shows, the screens keep what
+    // they have, and they fetch again once the server answers. A change is not retried here: its screen
+    // decides (money and registration requests keep their Idempotency-Key for that).
+    if (error instanceof DOMException && error.name === 'AbortError') throw error;
+    reportNetworkFailure();
+    throw new ApiError(offlineMessage(), 0);
+  }
+  reportNetworkSuccess();
 
   if (response.status === 401 && authenticated && retry && await refreshSession()) {
     return send<T>(path, options, false);

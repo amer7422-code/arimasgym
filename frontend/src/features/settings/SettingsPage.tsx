@@ -1,7 +1,7 @@
 import { useState, type ComponentProps, type ReactNode } from 'react';
 import {
   ArrowUpRight, Banknote, Building2, ChevronLeft, ChevronRight, ConciergeBell, CreditCard, Gift, LayoutDashboard, LayoutPanelTop, MessageSquareText, Palette,
-  IdCard, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
+  IdCard, RefreshCw, ScrollText, Settings2, ShieldCheck, SlidersHorizontal, Tags, UserPlus, Users,
 } from 'lucide-react';
 import AdministrationPage from '../administration/AdministrationPage';
 import AddMemberLayoutPanel from './AddMemberLayoutPanel';
@@ -11,6 +11,7 @@ import PayrollSettingsPanel from './PayrollSettingsPanel';
 import StaffScreensSettingsPanel from './StaffScreensSettingsPanel';
 import RegistrationSettingsPanel from './RegistrationSettingsPanel';
 import ServicesSettingsPanel from './ServicesSettingsPanel';
+import LiveSyncSettings from '../../shared/liveSync/LiveSyncSettings';
 import type { ServiceSettings } from '../services/servicesShared';
 
 // Settings, laid out in two levels: a group list (general, staff, subscriptions, communications) and the
@@ -18,7 +19,7 @@ import type { ServiceSettings } from '../services/servicesShared';
 // Each item lists the permission that shows it, so a new setting is one entry in SETTINGS_GROUPS.
 
 export type SettingsLink = 'roles' | 'policies' | 'plans' | 'whatsappSettings' | 'whatsappTemplates';
-type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens' | 'services';
+type SettingsView = 'branding' | 'branches' | 'dashboard' | 'staff' | 'registration' | 'inviteFriend' | 'addMemberLayout' | 'payroll' | 'staffScreens' | 'services' | 'liveSync';
 type SettingsItem = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; view?: SettingsView; link?: SettingsLink; allowed: boolean };
 type SettingsGroup = { id: string; ar: [string, string]; en: [string, string]; icon: ReactNode; items: SettingsItem[] };
 
@@ -62,6 +63,8 @@ function settingsGroups(access: SettingsAccess): SettingsGroup[] {
       items: [
         { id: 'branding', view: 'branding', icon: icon(Palette), allowed: true, ar: ['العلامة التجارية والهوية', 'اسم النادي والشعار والألوان والمظهر'], en: ['Brand and identity', 'Club name, logo, colours and look'] },
         { id: 'branches', view: 'branches', icon: icon(Building2), allowed: access.branches, ar: ['الفروع والمواقع', 'العنوان والعملة والمنطقة الزمنية وساعات العمل'], en: ['Branches and locations', 'Address, currency, time zone and opening hours'] },
+        // LIVE-SYNC-01: each staff member's own choice on their device, so it is open to everyone.
+        { id: 'liveSync', view: 'liveSync', icon: icon(RefreshCw), allowed: true, ar: ['التحديث التلقائي والاتصال', 'تحديث الشاشات وحدها، وانقطاع الاتصال، وحركة الواجهة'], en: ['Auto refresh and connection', 'Screens refresh by themselves, offline behaviour and interface motion'] },
         { id: 'dashboard', view: 'dashboard', icon: icon(LayoutDashboard), allowed: access.dashboard, ar: ['تجربة لوحة التحكم', 'من يمكنه تخصيص لوحة التحكم'], en: ['Dashboard experience', 'Who may customise the dashboard'] },
       ],
     },
@@ -199,6 +202,7 @@ export default function SettingsPage({ isArabic, access, onNavigate, branding, o
           {view === 'addMemberLayout' && access.registration && <AddMemberLayoutPanel isArabic={isArabic} />}
           {view === 'payroll' && access.payroll && <PayrollSettingsPanel isArabic={isArabic} />}
           {view === 'staffScreens' && access.staffScreens && <StaffScreensSettingsPanel isArabic={isArabic} />}
+          {view === 'liveSync' && <LiveSyncSettings isArabic={isArabic} />}
           {view === 'services' && access.services && <ServicesSettingsPanel isArabic={isArabic} onSaved={onServicesSaved} />}
         </div>
       </div>

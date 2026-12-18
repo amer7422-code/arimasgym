@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Ban, Eye, LoaderCircle, ReceiptText, RefreshCw, Search, ShoppingCart } from 'lucide-react';
+import { Ban, Eye, LoaderCircle, ReceiptText, Search, ShoppingCart } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
@@ -22,6 +24,7 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
   const branch = auth.branches.find((item) => item.id === branchId);
   const canCancel = auth.hasPermission('pos.cancel');
   const requestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
   const cancelKey = useRef<{ saleId: string; fingerprint: string; key: string } | null>(null);
 
   const [data, setData] = useState<SalePage | null>(null);
@@ -65,7 +68,6 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
     allStatuses: isArabic ? 'كل الحالات' : 'All statuses',
     from: isArabic ? 'من تاريخ' : 'From',
     to: isArabic ? 'إلى تاريخ' : 'To',
-    refresh: isArabic ? 'تحديث' : 'Refresh',
     loading: isArabic ? 'جارٍ تحميل الطلبات…' : 'Loading orders…',
     empty: isArabic ? 'لا توجد طلبات بعد.' : 'No orders yet.',
     emptySearch: isArabic ? 'لا توجد طلبات مطابقة.' : 'No matching orders.',
@@ -110,23 +112,30 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
     failed: isArabic ? 'تعذر تنفيذ العملية.' : 'The operation failed.',
   };
 
-  const load = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the orders on screen and never cancels a reload the staff member started.
+  const load = useCallback(async (quiet = false) => {
     if (!branchId) {
       setLoading(false);
       return;
     }
-    const version = ++requestVersion.current;
-    setLoading(true);
-    setError(null);
+    const version = quiet ? requestVersion.current : ++requestVersion.current;
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const result = await posApi.sales(branchId, {
         page, q: applied.q || undefined, status: applied.status || undefined, from: applied.from || undefined, to: applied.to || undefined,
       });
-      if (version === requestVersion.current) setData(result);
+      if (version === requestVersion.current) {
+        setData(result);
+        if (quiet) clearLoadError(setError, loadError);
+      }
     } catch (cause) {
-      if (version === requestVersion.current) setError(messageOf(cause, isArabic ? 'تعذر تحميل الطلبات.' : 'Could not load orders.'));
+      if (quiet) throw cause;
+      if (version === requestVersion.current) setError(loadError.current = messageOf(cause, isArabic ? 'تعذر تحميل الطلبات.' : 'Could not load orders.'));
     } finally {
-      if (version === requestVersion.current) setLoading(false);
+      if (!quiet && version === requestVersion.current) setLoading(false);
     }
   }, [applied, branchId, isArabic, page]);
 
@@ -134,6 +143,10 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
     void load();
     return () => { requestVersion.current += 1; };
   }, [load]);
+
+  // Refreshes itself, but not while an order is open or being cancelled. Cancelling a sale is never shown
+  // done before the server agrees, because it moves money.
+  useAutoRefresh(() => load(true), { enabled: !loading && !busy && !cancelling && detail === null && detailBusy === null });
 
   function applyFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -234,7 +247,6 @@ export default function OrdersPage({ isArabic, onOpenPos }: Props) {
             <label><span className="sr-only">{t.to}</span><input aria-label={t.to} className="form-control" onChange={(event) => setTo(event.target.value)} type="date" value={to} /></label>
             <div className="flex gap-2">
               <button className="primary-button" type="submit">{t.searchButton}</button>
-              <button aria-label={t.refresh} className={SECONDARY_BUTTON} onClick={() => void load()} type="button"><RefreshCw aria-hidden="true" className="h-4 w-4" /></button>
             </div>
           </form>
 

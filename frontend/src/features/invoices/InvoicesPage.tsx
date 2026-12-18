@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, ChevronLeft, ChevronRight, Printer, RefreshCw } from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Printer } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -33,6 +35,7 @@ export default function InvoicesPage({ isArabic }: Props) {
   activeBranch.current = branchId;
   const listRequestVersion = useRef(0);
   const detailRequestVersion = useRef(0);
+  const loadError = useRef<string | null>(null);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [data, setData] = useState<Page<InvoiceListItem> | null>(null);
   const [page, setPage] = useState(1);
@@ -76,19 +79,25 @@ export default function InvoicesPage({ isArabic }: Props) {
     lineTotal: isArabic ? 'الإجمالي' : 'Line total',
   };
 
-  const load = useCallback(async (nextPage = 1) => {
+  // A quiet reload (LIVE-SYNC-01) keeps the list on screen, shows no spinner and never cancels a reload
+  // the staff member started; its failure leaves the list as it is.
+  const load = useCallback(async (nextPage = 1, quiet = false) => {
     if (!branchId) return;
-    const version = ++listRequestVersion.current;
-    setLoading(true); setError(null);
+    const version = quiet ? listRequestVersion.current : ++listRequestVersion.current;
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const result = await apiRequest<Page<InvoiceListItem>>(`/invoices?branchId=${encodeURIComponent(branchId)}&page=${nextPage}&pageSize=50`);
       if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
       setData(result); setPage(result.page);
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
+      if (quiet) throw e;
       if (version !== listRequestVersion.current || activeBranch.current !== branchId) return;
-      setError(errorText(e, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.'));
-    } finally { if (version === listRequestVersion.current && activeBranch.current === branchId) setLoading(false); }
+      setError(loadError.current = errorText(e, isArabic ? 'تعذر تحميل الفواتير.' : 'Could not load invoices.'));
+    } finally { if (!quiet && version === listRequestVersion.current && activeBranch.current === branchId) setLoading(false); }
   }, [branchId, isArabic]);
+
+  useAutoRefresh(() => load(page, true), { enabled: !loading });
 
   useEffect(() => {
     activeBranch.current = branchId;
@@ -116,7 +125,7 @@ export default function InvoicesPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} actions={<button className="secondary-button" disabled={loading} onClick={() => void load(page)} type="button"><RefreshCw className="h-4 w-4" />{isArabic ? 'تحديث' : 'Refresh'}</button>} />
+      <PageHeader eyebrow="BILLING" title={t.title} description={`${branch?.name ?? ''} · ${t.description}`} />
       {error && <InlineAlert message={error} action={<button className="font-bold underline" onClick={() => invoice ? void showInvoice(invoice.id) : void load(page)} type="button">{t.retry}</button>} />}
       {loading && <LoadingState label={isArabic ? 'جارٍ التحميل…' : 'Loading…'} />}
 

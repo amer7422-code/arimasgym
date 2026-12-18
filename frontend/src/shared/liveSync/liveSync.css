@@ -1,0 +1,153 @@
+/*
+ * LIVE-SYNC-01: cascading reveal and shimmer skeletons.
+ * "Cascade, don't dump": table rows in the main area, and any element marked .cascade-list, show their
+ * children one after another, 60 ms apart (the first 12; the rest arrive together), with a short ease-out.
+ * Turned off by Settings (html[data-cascade="off"]) and always off for people who ask their device for
+ * reduced motion. Pure CSS: no inline styles, so the app's style-src 'self' policy is kept.
+ */
+
+@keyframes live-sync-cascade-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes live-sync-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+@keyframes live-sync-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+:root[data-cascade="on"] main tbody > tr,
+:root[data-cascade="on"] .cascade-list > * {
+  animation: live-sync-cascade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: 720ms;
+}
+
+:root[data-cascade="on"] main tbody > tr:nth-child(1), :root[data-cascade="on"] .cascade-list > :nth-child(1) { animation-delay: 0ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(2), :root[data-cascade="on"] .cascade-list > :nth-child(2) { animation-delay: 60ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(3), :root[data-cascade="on"] .cascade-list > :nth-child(3) { animation-delay: 120ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(4), :root[data-cascade="on"] .cascade-list > :nth-child(4) { animation-delay: 180ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(5), :root[data-cascade="on"] .cascade-list > :nth-child(5) { animation-delay: 240ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(6), :root[data-cascade="on"] .cascade-list > :nth-child(6) { animation-delay: 300ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(7), :root[data-cascade="on"] .cascade-list > :nth-child(7) { animation-delay: 360ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(8), :root[data-cascade="on"] .cascade-list > :nth-child(8) { animation-delay: 420ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(9), :root[data-cascade="on"] .cascade-list > :nth-child(9) { animation-delay: 480ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(10), :root[data-cascade="on"] .cascade-list > :nth-child(10) { animation-delay: 540ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(11), :root[data-cascade="on"] .cascade-list > :nth-child(11) { animation-delay: 600ms; }
+:root[data-cascade="on"] main tbody > tr:nth-child(12), :root[data-cascade="on"] .cascade-list > :nth-child(12) { animation-delay: 660ms; }
+
+/* Skeleton blocks: the shape of the content that is on its way, with a soft light passing over it. */
+.skeleton-block {
+  position: relative;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgb(226 232 240);
+}
+
+.skeleton-block::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.65), transparent);
+  animation: live-sync-shimmer 1.4s ease-in-out infinite;
+}
+
+[dir="rtl"] .skeleton-block::after {
+  animation-direction: reverse;
+}
+
+/*
+ * UI-MOTION-01: one motion system for the app, in CSS (the app's style-src 'self' policy and the design
+ * system keep JavaScript animation libraries out). Each part has its own switch in Settings and all of it
+ * stops for people who ask their device for reduced motion.
+ * Timing: 180-240 ms, ease-out (cubic-bezier(0.22, 1, 0.36, 1)), short distances (4-6 px), opacity first.
+ */
+
+@keyframes motion-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes motion-page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Page/view transition: a screen fades in when it opens. Only a newly opened screen animates, because
+   the screen element is created then; updates of an open screen do not replay it. */
+:root[data-page-motion="on"] main > * {
+  animation: motion-page-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Tactile press feedback on buttons, links styled as buttons and clickable cards. */
+:root[data-press="on"] :is(button, .primary-button, .secondary-button, .icon-button, [role="button"], a[class*="button"]) {
+  transition-property: transform, background-color, border-color, color, box-shadow, opacity;
+  transition-duration: 120ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-press="on"] :is(button, .primary-button, .secondary-button, .icon-button, [role="button"], a[class*="button"]):not(:disabled):active {
+  transform: scale(0.97);
+}
+
+/* Crossfade from the loading placeholder to live data: the placeholder eases in, and what replaces it
+   (tables, lists, panels, cards) eases in over the same spot. */
+:root[data-crossfade="on"] [aria-busy="true"],
+:root[data-crossfade="on"] main :is(table, .cascade-list, section, article) {
+  animation: motion-fade-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* While the connection is lost, what is on screen dims a little ("last loaded"), and comes back to full
+   with a soft fade when the data is live again. */
+:root[data-crossfade="on"] main {
+  transition: opacity 300ms cubic-bezier(0.22, 1, 0.36, 1), filter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-crossfade="on"][data-offline="true"] main {
+  opacity: 0.78;
+  filter: saturate(0.6);
+}
+
+/* The small "syncing" dot in the top bar. */
+.sync-dot {
+  animation: live-sync-pulse 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root main tbody > tr,
+  :root .cascade-list > * {
+    animation: none !important;
+  }
+
+  .skeleton-block::after,
+  .sync-dot {
+    animation: none;
+  }
+
+  :root main > *,
+  :root [aria-busy="true"],
+  :root main :is(table, .cascade-list, section, article) {
+    animation: none !important;
+  }
+
+  :root :is(button, .primary-button, .secondary-button, .icon-button, [role="button"], a[class*="button"]),
+  :root :is(button, .primary-button, .secondary-button, .icon-button, [role="button"], a[class*="button"]):active {
+    transition: none !important;
+    transform: none !important;
+  }
+
+  :root main {
+    transition: none;
+  }
+}
+
+@media print {
+  :root main tbody > tr,
+  :root .cascade-list > * {
+    animation: none !important;
+  }
+}

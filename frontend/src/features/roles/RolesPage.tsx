@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Copy, Info, Plus, RefreshCw, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { Copy, Info, Plus, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
@@ -46,7 +48,6 @@ export default function RolesPage({ isArabic }: Props) {
     description: ar
       ? 'اختر دورا لترى ما يسمح به، ثم شغّل الصلاحيات أو أوقفها للمؤسسة كلها أو لفرع واحد. كل صلاحية مشروحة تحتها.'
       : 'Pick a role to see what it allows, then switch permissions on or off for the whole organization or one branch.',
-    refresh: ar ? 'تحديث' : 'Refresh',
     loading: ar ? 'جار التحميل…' : 'Loading…',
     allBranches: ar ? 'كل الفروع (المؤسسة)' : 'All branches (organization)',
     scope: ar ? 'نطاق التعديل' : 'Scope',
@@ -112,18 +113,25 @@ export default function RolesPage({ isArabic }: Props) {
   const [createName, setCreateName] = useState('');
   const [createBase, setCreateBase] = useState('RECEPTIONIST');
   const [createFrom, setCreateFrom] = useState('');
+  const loadError = useRef<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
+  // A quiet reload (LIVE-SYNC-01) runs only when nothing is being edited, keeps the matrix on screen and
+  // leaves a change's message alone.
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const query = branchId ? `?branchId=${encodeURIComponent(branchId)}` : '';
       setData(await apiRequest<RolePermissions>(`/roles/permissions${query}`));
-      setDraft({}); setConfirmText('');
+      if (!quiet) { setDraft({}); setConfirmText(''); }
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      setError(errorText(e, ar ? 'تعذر تحميل الأدوار' : 'Could not load roles'));
+      if (quiet) throw e;
+      setError(loadError.current = errorText(e, ar ? 'تعذر تحميل الأدوار' : 'Could not load roles'));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [branchId, ar]);
 
@@ -135,6 +143,9 @@ export default function RolesPage({ isArabic }: Props) {
   const values = useMemo(() => new Map(role?.permissions.map((p) => [p.permission, p]) ?? []), [role]);
   const changeCount = Object.keys(draft).length;
   const highImpactGrants = Object.entries(draft).filter(([code, granted]) => granted && HIGH_IMPACT.includes(code)).map(([code]) => code);
+  // Refreshes itself only while nothing is being edited: no ticked change, reason, confirmation or new role.
+  const editing = changeCount > 0 || reason.trim() !== '' || confirmText !== '' || createName.trim() !== '';
+  useAutoRefresh(() => load(true), { enabled: canManage && !loading && !busy && !editing });
 
   if (!canManage) return <NoPermission isArabic={isArabic} />;
 
@@ -242,12 +253,6 @@ export default function RolesPage({ isArabic }: Props) {
       <PageHeader
         title={t.title}
         description={t.description}
-        actions={(
-          <button type="button" className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-bold" onClick={() => void load()} disabled={loading || busy}>
-            <RefreshCw aria-hidden="true" className="h-4 w-4" />
-            {t.refresh}
-          </button>
-        )}
       />
       {error && <InlineAlert message={error} />}
       {notice && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}

@@ -1,5 +1,7 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
-import { Banknote, Calculator, Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RefreshCw, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Banknote, Calculator, Check, ChevronDown, ChevronUp, CircleSlash, LoaderCircle, Plus, RotateCcw, ShieldCheck, Wallet, X } from 'lucide-react';
+import { clearLoadError } from '../../shared/liveSync/loadError';
+import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmployeeFileLink } from './EmployeeFileLink';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
@@ -44,10 +46,12 @@ export default function PayrollPage({ isArabic }: Props) {
   const [returning, setReturning] = useState(false);
   const [returnNote, setReturnNote] = useState('');
   const [paying, setPaying] = useState<string | 'all' | null>(null);
+  const loadError = useRef<string | null>(null);
 
-  const loadList = useCallback(async () => {
+  // A quiet reload (LIVE-SYNC-01) keeps the months on screen, shows no spinner and leaves a change's message alone.
+  const loadList = useCallback(async (quiet = false) => {
     if (!branchId) return;
-    setLoading(true); setError(null);
+    if (!quiet) { setLoading(true); setError(null); }
     try {
       const [list, loaded] = await Promise.all([
         apiRequest<PayrollSummary[]>(`/hr/payroll/periods${query({ branchId })}`),
@@ -59,14 +63,18 @@ export default function PayrollPage({ isArabic }: Props) {
         const contracts = await apiRequest<Contract[]>('/hr/contracts');
         setPending(contracts.filter((c) => c.status !== 'TERMINATED' && c.versions.some((v) => v.status === 'UNDER_REVIEW' && v.compensationAmount !== null)));
       }
+      if (quiet) clearLoadError(setError, loadError);
     } catch (e) {
-      setError(errorText(e, pick('تعذر تحميل الرواتب.', 'Could not load payroll.')));
+      if (quiet) throw e;
+      setError(loadError.current = errorText(e, pick('تعذر تحميل الرواتب.', 'Could not load payroll.')));
     } finally {
-      setLoading(false);
+      if (!quiet) setLoading(false);
     }
   }, [branchId, canApproveSalary]);
 
   useEffect(() => { void loadList(); }, [loadList]);
+  // The month list refreshes itself; never while a month is open, being returned, paid or saved.
+  useAutoRefresh(() => loadList(true), { enabled: !loading && !busy && period === null && !returning && paying === null });
 
   async function openMonth(id: string) {
     setError(null); setNotice(null); setOpen(null); setReturning(false); setPaying(null);
@@ -128,7 +136,6 @@ export default function PayrollPage({ isArabic }: Props) {
               `Day rate: salary ÷ ${settings.dayDivisor === 'THIRTY' ? '30' : 'days in the month'}. Cash salaries ${settings.cashSource === 'OPEN_DRAWER' ? 'come out of the open cash drawer' : 'are paid outside the drawer'}.`)}
           </p>
         </div>
-        <button className="secondary-button" disabled={loading} onClick={() => void loadList()} type="button"><RefreshCw className="h-4 w-4" />{pick('تحديث', 'Refresh')}</button>
       </header>
 
       {error && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}

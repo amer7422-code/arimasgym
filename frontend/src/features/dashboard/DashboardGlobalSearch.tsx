@@ -22,7 +22,12 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [error, setError] = useState(false);
   const [open, setOpen] = useState(false);
   const requestVersion = useRef(0);
+  const blurTimer = useRef<ReturnType<typeof window.setTimeout> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => () => {
+    if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
+  }, []);
 
   useEffect(() => {
     const normalized = query.trim();
@@ -101,9 +106,15 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent px-1 py-2 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400"
           disabled={!enabled || !branchId}
-          onBlur={() => window.setTimeout(() => setOpen(false), 120)}
+          onBlur={() => {
+            if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
+            blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
+          }}
           onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
-          onFocus={() => { if (query.trim()) setOpen(true); }}
+          onFocus={() => {
+            if (blurTimer.current !== null) { window.clearTimeout(blurTimer.current); blurTimer.current = null; }
+            if (query.trim()) setOpen(true);
+          }}
           onKeyDown={(event) => { if (event.key === 'Escape') { clearSearch(); } }}
           placeholder={labels.placeholder}
           value={query}

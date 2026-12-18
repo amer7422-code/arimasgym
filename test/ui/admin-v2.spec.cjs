@@ -142,45 +142,21 @@ async function openSettingsItem(page, group, item) {
 }
 
 
-test('reception uses the existing branch-scoped API and displays the server decision', async ({ page }) => {
-  const user = {
+test('dashboard unified search records member-number and QR check-ins through the branch-scoped API', async ({ page }) => {
+  await mockApi(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record', 'checkin.history.read'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record', 'checkin.history.read'] }],
-  };
-  await mockApi(page, user);
-  const listBranches = [];
+    permissions: ['member.read', 'checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['member.read', 'checkin.record', 'checkin.history.read'] }],
+  });
   const checkInBodies = [];
   await page.route('**/check-ins**', async (route) => {
-    const request = route.request();
-    const url = new URL(request.url());
-    if (request.method() === 'GET') {
-      const branchId = url.searchParams.get('branchId');
-      listBranches.push(branchId);
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          items: [{
-            id: `decision-${branchId}`,
-            decidedAt: '2026-12-07T10:30:00.000Z',
-            result: 'DENIED',
-            reason: 'NO_VALID_SUBSCRIPTION',
-            reasonText: 'لا يوجد اشتراك ساري',
-            method: 'MANUAL',
-            member: { memberNo: 120, fullName: branchId === 'branch-1' ? 'عضو الخرطوم' : 'عضو أم درمان' },
-          }],
-          total: 1,
-          page: Number(url.searchParams.get('page') || 1),
-          pageSize: Number(url.searchParams.get('pageSize') || 50),
-        }),
-      });
+    if (route.request().method() === 'GET') {
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 50 }) });
     }
-    const body = request.postDataJSON();
-    checkInBodies.push(body);
+    checkInBodies.push(route.request().postDataJSON());
     return route.fulfill({
       status: 201,
       contentType: 'application/json',
@@ -197,28 +173,31 @@ test('reception uses the existing branch-scoped API and displays the server deci
       }),
     });
   });
+  await page.route('**/members**', (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname === '/members') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 6 }) });
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({}) });
+  });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
-  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
-  await expect.poll(() => listBranches, { timeout: 5000 }).toContain('branch-1');
+  const search = page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' });
+  await expect(search).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
 
-  await page.getByLabel('رقم العضوية أو رمز QR').fill('120');
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
-  await expect(page.getByText('الدخول مرفوض')).toBeVisible();
-  await expect(page.getByText('لا يوجد اشتراك ساري').first()).toBeVisible();
+  await search.fill('120');
+  await search.press('Enter');
+  await expect.poll(() => checkInBodies.length).toBe(1);
   expect(checkInBodies[0]).toEqual({ branchId: 'branch-1', memberNo: 120 });
+  await expect(page.getByText('تم رفض الدخول')).toBeVisible();
 
   const qrToken = 'header.payload.signature';
-  await page.getByLabel('رقم العضوية أو رمز QR').fill(qrToken);
-  await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
+  await search.fill(qrToken);
+  await search.press('Enter');
   await expect.poll(() => checkInBodies.length).toBe(2);
   expect(checkInBodies[1]).toEqual({ branchId: 'branch-1', qrToken });
-
-  await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
-  await expect.poll(() => listBranches).toContain('branch-2');
-  await expect(page.getByText('عضو أم درمان')).toBeVisible();
+  await expect(page.getByText('لا يوجد اشتراك ساري').last()).toBeVisible();
 });
-
 
 test('late reception history from a previous owner branch cannot replace the new branch', async ({ page }) => {
   await mockApi(page, {
@@ -255,7 +234,8 @@ test('late reception history from a previous owner branch cannot replace the new
     });
   });
   await login(page);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-attendance')).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
   await expect.poll(() => branchRequests, { timeout: 5000 }).toContain('branch-1');
   await page.getByRole('combobox', { name: 'تغيير الفرع' }).selectOption('branch-2');
   await expect(page.getByText('عضو الفرع الجديد')).toBeVisible();
@@ -281,8 +261,9 @@ test('reception navigation respects permissions for the selected branch', async 
   await page.getByLabel('الفرع').selectOption('branch-2');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'تغيير الفرع' })).toHaveCount(0);
 });
 

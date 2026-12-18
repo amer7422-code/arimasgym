@@ -72,15 +72,12 @@
   to { opacity: 1; }
 }
 
-@keyframes motion-page-in {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: none; }
-}
-
 /* Page/view transition: a screen fades in when it opens. Only a newly opened screen animates, because
-   the screen element is created then; updates of an open screen do not replay it. */
+   the screen element is created then; updates of an open screen do not replay it. A fade only, with no
+   movement: the screen's buttons stay in place from the first frame, so a click right after opening a
+   screen lands where the pointer is (moving them made a click wait until the motion ended). */
 :root[data-page-motion="on"] main > * {
-  animation: motion-page-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: motion-fade-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Tactile press feedback on buttons, links styled as buttons and clickable cards. */

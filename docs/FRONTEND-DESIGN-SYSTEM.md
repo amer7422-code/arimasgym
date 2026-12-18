@@ -156,6 +156,7 @@ Use CSS transitions/animations for short, purposeful feedback in the first relea
 - Avoid runtime style injection and inline style attributes unless explicitly compatible with the deployed CSP.
 - Avoid spring bounce on dense business screens, tables, financial forms, or attendance operations.
 - Never delay a consequential action or imply success before the API confirms it.
+- UI-FX-01 (Dec 18, owner asked for Magic UI): three Magic UI effects live in `frontend/src/shared/magic-ui/`, ported to CSS transitions/keyframes and `requestAnimationFrame` with no animation library, so the rule above on Framer Motion still holds. Each effect has its own switch in Settings (per person, per device) and stops under reduced motion. See `docs/features/UI-FX-01-magic-ui-effects.md`.
 
 ## 8. Icon rules
 

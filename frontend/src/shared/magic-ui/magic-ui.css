@@ -1,0 +1,54 @@
+/* UI-FX-01: Magic UI effects ported to plain CSS (MIT, see LICENSE.md in this folder). No animation library and no
+   injected <style>: the keyframes live here, and the few per-element values are CSS variables set through React's
+   style property, which the Content-Security-Policy allows (style-src 'self'). */
+
+/* BlurFade: hidden with a light blur until the element is seen, then eases in. */
+.magic-blur-fade {
+  opacity: 0;
+  filter: blur(var(--blur-fade-blur, 6px));
+  transform: translateY(calc(var(--blur-fade-offset, 6px) * -1));
+  transition:
+    opacity var(--blur-fade-duration, 400ms) ease-out var(--blur-fade-delay, 0ms),
+    filter var(--blur-fade-duration, 400ms) ease-out var(--blur-fade-delay, 0ms),
+    transform var(--blur-fade-duration, 400ms) ease-out var(--blur-fade-delay, 0ms);
+}
+
+.magic-blur-fade[data-visible="true"] {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+/* BorderBeam: a short gradient that travels along the parent's rounded border. */
+.magic-border-beam {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: var(--border-beam-width, 1.5px) solid transparent;
+  border-radius: inherit;
+  /* Only the border ring shows: the inner (padding) box is cut out of the outer (border) box. */
+  -webkit-mask: linear-gradient(#000 0 0) padding-box, linear-gradient(#000 0 0) border-box;
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) padding-box exclude, linear-gradient(#000 0 0) border-box;
+}
+
+.magic-border-beam__light {
+  position: absolute;
+  aspect-ratio: 1 / 1;
+  width: var(--border-beam-size, 60px);
+  background: linear-gradient(to left, var(--border-beam-from), var(--border-beam-to), transparent);
+  offset-path: rect(0 auto auto 0 round var(--border-beam-size, 60px));
+  animation: magic-border-beam var(--border-beam-duration, 8s) linear infinite;
+  animation-delay: calc(var(--border-beam-delay, 0s) * -1);
+}
+
+@keyframes magic-border-beam {
+  from { offset-distance: 0%; }
+  to { offset-distance: 100%; }
+}
+
+/* The device's reduced-motion setting removes the movement even if a switch was left on. */
+@media (prefers-reduced-motion: reduce) {
+  .magic-blur-fade { opacity: 1; filter: none; transform: none; transition: none; }
+  .magic-border-beam { display: none; }
+}

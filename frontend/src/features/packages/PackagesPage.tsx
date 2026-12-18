@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppIcon } from '../../shared/ui/AppIcon';
 import { AlertCircle, CalendarDays, Copy, Eye, LoaderCircle, Pencil, Plus, Printer, Search, Snowflake, Ticket } from 'lucide-react';
@@ -241,7 +243,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
   }
 
   async function archivePackage(pkg: Package) {
-    if (!pkg.archivedAt && !window.confirm(t.archiveConfirm)) return;
+    if (!pkg.archivedAt && !(await askConfirm(t.archiveConfirm, 'danger'))) return;
     setArchiving(pkg.id);
     setError(null);
     try {
@@ -436,7 +438,7 @@ export default function PackagesPage({ isArabic, startInCreate = false, navigati
                   {pkg.typeName && <span className="rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700">{pkg.typeName}</span>}
                   {pkg.showInApp && <span className="rounded-full bg-sky-50 px-2 py-0.5 font-bold text-sky-700">{t.inApp}</span>}
                   {pkg.archivedAt && <span className="rounded-full bg-amber-50 px-2 py-0.5 font-bold text-amber-800">{t.archived}</span>}
-                  <span className={`rounded-full px-2 py-0.5 font-bold ${pkg.isActive ? 'bg-emerald-50 text-emerald-800' : 'bg-slate-100 text-slate-600'}`}>{pkg.isActive ? t.active : t.inactive}</span>
+                  <StatusBadge tone={pkg.isActive ? 'success' : 'neutral'}>{pkg.isActive ? t.active : t.inactive}</StatusBadge>
                 </p>
               </div>
               {canEdit(pkg) && !pkg.archivedAt && (

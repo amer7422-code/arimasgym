@@ -1,3 +1,4 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { CircleAlert, LoaderCircle, RotateCcw, Send, X } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
@@ -222,7 +223,7 @@ export default function WhatsappMessagesPage({ isArabic }: Props) {
               <li className="rounded-3xl border border-slate-200 bg-white p-4 shadow-sm" data-testid="whatsapp-message" key={message.id}>
                 <div className="flex flex-wrap items-center gap-3">
                   <span className="font-bold text-slate-900" dir="ltr">{message.toPhone}</span>
-                  <span className={`rounded-full px-3 py-1 text-xs font-bold ${status.tone}`}>{isArabic ? status.ar : status.en}</span>
+                  <StatusBadge size="md" tone={status.tone}>{isArabic ? status.ar : status.en}</StatusBadge>
                   <span className="text-xs text-slate-500">{message.consentKind === 'MARKETING' ? t.marketing : t.service}</span>
                   <span className="text-xs text-slate-500">
                     {formatDate(message.sentAt ?? message.createdAt, locale, { dateStyle: 'medium', timeStyle: 'short' })}

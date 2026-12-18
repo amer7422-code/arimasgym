@@ -1,3 +1,5 @@
+import { StatusBadge } from '../../shared/ui/StatusBadge';
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { AlertCircle, BarChart3, Dumbbell, LoaderCircle, Pencil, Plus, UserCheck, UserPlus, UserX, Users } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -203,7 +205,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
     if (!assignmentDrafts.length || new Set(keys).size !== keys.length) {
       setError(pick('أضف تعييناً واحداً على الأقل دون تكرار الدور والفرع.', 'Add at least one unique role and branch.')); return;
     }
-    if (!window.confirm(pick('ستُستبدل أدوار الموظف وفروعه الحالية، وتنتهي جلساته. متابعة؟', 'This replaces the staff member\'s roles and branches and ends their sessions. Continue?'))) return;
+    if (!(await askConfirm(pick('ستُستبدل أدوار الموظف وفروعه الحالية، وتنتهي جلساته. متابعة؟', 'This replaces the staff member\'s roles and branches and ends their sessions. Continue?'), 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/assignments`, { method: 'PUT', body: { assignments: assignmentDrafts.map((item) => ({ role: item.role, branchId: item.branchId === 'ALL' ? null : item.branchId, customRoleId: item.customRoleId })) } });
     }, pick('تم حفظ الأدوار والفروع.', 'Roles and branches saved.'));
@@ -233,7 +235,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
   async function resetPassword(member: Staff) {
     if (temporaryPassword.length < 12) { setError(pick('كلمة المرور المؤقتة يجب أن تكون 12 حرفاً على الأقل.', 'The temporary password must be at least 12 characters.')); return; }
-    if (!window.confirm(pick('ستنتهي جلسات الموظف ويُطلب منه تغيير كلمة المرور بعد الدخول. متابعة؟', 'This ends their sessions and asks for a new password at next sign-in. Continue?'))) return;
+    if (!(await askConfirm(pick('ستنتهي جلسات الموظف ويُطلب منه تغيير كلمة المرور بعد الدخول. متابعة؟', 'This ends their sessions and asks for a new password at next sign-in. Continue?'), 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/password`, { method: 'POST', body: { password: temporaryPassword } });
       setTemporaryPassword('');
@@ -242,7 +244,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
   async function toggleStatus(member: Staff) {
     const enabling = member.status !== 'ACTIVE';
-    if (!window.confirm(enabling ? pick('تفعيل هذا الموظف؟', 'Enable this staff member?') : pick('تعطيل هذا الموظف وإنهاء جلساته؟', 'Disable this staff member and end their sessions?'))) return;
+    if (!(await askConfirm(enabling ? pick('تفعيل هذا الموظف؟', 'Enable this staff member?') : pick('تعطيل هذا الموظف وإنهاء جلساته؟', 'Disable this staff member and end their sessions?'), enabling ? 'default' : 'danger'))) return;
     await action(async () => {
       await apiRequest(`/staff/${member.id}/${enabling ? 'enable' : 'disable'}`, { method: 'POST' });
     }, enabling ? pick('تم تفعيل الموظف.', 'Staff member enabled.') : pick('تم تعطيل الموظف وإنهاء جلساته.', 'Staff member disabled and sessions ended.'));
@@ -316,7 +318,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
                     {member.employee?.title && <p>{member.employee.title}</p>}
                     {member.teams.map((t) => <p key={t.id}>{pick('فريق ', 'Team ')}{t.name}{t.isLead ? pick(' · قائد', ' · lead') : ''}</p>)}
                   </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${member.status === 'ACTIVE' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}`}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</span>
+                  <StatusBadge size="md" tone={member.status === 'ACTIVE' ? 'success' : 'neutral'}>{member.status === 'ACTIVE' ? pick('نشط', 'Active') : pick('غير نشط', 'Inactive')}</StatusBadge>
                   <span className="text-xs text-slate-500">{dateText(member.createdAt)}</span>
                   {/* HR-EDIT-08: one clear Edit button per user. It opens the panel that edits the account, photo, roles and
                       branches, password and status; readers without an edit permission get a Details button instead. */}

@@ -1,3 +1,5 @@
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
+
 // HR-PAYROLL-05: monthly payroll types and words, shared by the payroll page, the payroll settings and "حضوري".
 
 export type PayrollStatus = 'CALCULATED' | 'REVIEWED' | 'APPROVED' | 'CLOSED';
@@ -41,11 +43,11 @@ export type MyPayroll = { visible: boolean; year: number; slips: MyPayslip[] };
 
 type Words = { ar: string; en: string };
 
-export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, Words & { tone: string }> = {
-  CALCULATED: { ar: 'محسوبة، تنتظر المراجعة', en: 'Calculated, waiting for review', tone: 'bg-amber-100 text-amber-800' },
-  REVIEWED: { ar: 'مراجَعة، تنتظر الاعتماد', en: 'Reviewed, waiting for approval', tone: 'bg-sky-100 text-sky-800' },
-  APPROVED: { ar: 'معتمدة، تنتظر الصرف', en: 'Approved, waiting for payment', tone: 'bg-violet-100 text-violet-800' },
-  CLOSED: { ar: 'مغلقة، صُرفت كلها', en: 'Closed, all paid', tone: 'bg-emerald-100 text-emerald-800' },
+export const PAYROLL_STATUS_LABELS: Record<PayrollStatus, Words & { tone: BadgeTone }> = {
+  CALCULATED: { ar: 'محسوبة، تنتظر المراجعة', en: 'Calculated, waiting for review', tone: 'warning' },
+  REVIEWED: { ar: 'مراجَعة، تنتظر الاعتماد', en: 'Reviewed, waiting for approval', tone: 'info' },
+  APPROVED: { ar: 'معتمدة، تنتظر الصرف', en: 'Approved, waiting for payment', tone: 'special' },
+  CLOSED: { ar: 'مغلقة، صُرفت كلها', en: 'Closed, all paid', tone: 'success' },
 };
 
 export const PAYROLL_LINE_LABELS: Record<PayrollLineKind, Words> = {

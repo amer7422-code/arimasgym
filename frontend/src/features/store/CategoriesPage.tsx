@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Archive, FolderTree, LoaderCircle, Package, Pencil, Plus, Search } from 'lucide-react';
 import { ApiError } from '../../api/client';
@@ -112,7 +113,7 @@ export default function CategoriesPage({ isArabic, onOpenProducts }: Props) {
   }
 
   async function archive(category: Category) {
-    if (!window.confirm(t.removeConfirm(category.name))) return;
+    if (!(await askConfirm(t.removeConfirm(category.name), 'danger'))) return;
     setBusy(true);
     setError(null);
     try {

@@ -144,6 +144,18 @@ Create shared components before duplicating patterns:
 
 Component permissions improve usability only. Every API operation must continue to enforce authorization and branch scope on the server.
 
+### UI-KIT-01 status (shared components in `frontend/src/shared/ui/`)
+
+Implemented (no database or API change):
+
+- `DataTable.tsx`: typed columns, per-column sort (`aria-sort`, empty values last), browser paging (`pageSize`) or server paging (`pagination`), `hidden` columns, loading/empty states, phone card layout (`data-label`). Used by Audit, Leads and the import error list.
+- `ConfirmDialog.tsx`: `askConfirm(message, tone)` returns a promise; `<ConfirmHost />` in the app shell draws the window (`role="alertdialog"`, Escape = no, Cancel focused for `danger`). Without a host it falls back to the browser box. Every former `window.confirm` call now goes through it.
+- `StatusBadge.tsx`: `BadgeTone` (success, danger, warning, info, attention, special, neutral) and `statusTone()` for common status names (ACTIVE green, EXPIRED red, FROZEN blue, PENDING amber, CANCELLED grey). Screen tone maps hold tone names, not colour classes.
+- `SettingToggleRow.tsx`: label, description, switch (a real checkbox with `role="switch"`), and an optional required/optional choice. Used by Staff screens settings.
+- Styles in `uiKit.css` (`kit-button-secondary`, `kit-button-danger`, `kit-switch`, `kit-table`).
+
+Planned: UI-KIT-02, a club-wide store for which buttons, fields and columns each screen shows and which fields are required (one migration, needs owner approval); UI-KIT-03 `FormField`, search and filter bar, saved-message toast, tabs, side panel, member chip and money/date values. Icons stay with the icon registry (`AppIcon` and its successor).
+
 ## 7. Motion rules
 
 Use CSS transitions/animations for short, purposeful feedback in the first release. The current NestJS Content-Security-Policy permits same-origin styles but does not authorize inline style attributes; common Framer Motion usage may be blocked. Do not weaken CSP or add an exception for decorative motion. Reconsider an animation library only after a CSP-compatible implementation is demonstrated and security-reviewed.

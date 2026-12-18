@@ -1,3 +1,4 @@
+import { askConfirm } from '../../shared/ui/ConfirmDialog';
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { Copy, Info, Plus, RotateCcw, Save, ShieldCheck, Trash2 } from 'lucide-react';
 import { clearLoadError } from '../../shared/liveSync/loadError';
@@ -238,8 +239,8 @@ export default function RolesPage({ isArabic }: Props) {
     }, t.saved);
   };
 
-  const deleteRole = () => {
-    if (!role || role.kind !== 'CUSTOM' || !window.confirm(t.confirmDelete)) return;
+  const deleteRole = async () => {
+    if (!role || role.kind !== 'CUSTOM' || !(await askConfirm(t.confirmDelete, 'danger'))) return;
     void run(async () => {
       await apiRequest(`/roles/${role.key}`, { method: 'DELETE' });
       setSelected('RECEPTIONIST');

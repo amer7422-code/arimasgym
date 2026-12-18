@@ -1,0 +1,86 @@
+/* UI-KIT-01: styles of the shared components (ConfirmDialog, SettingToggleRow, DataTable). */
+
+.kit-button-secondary,
+.kit-button-danger {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border-radius: 0.9rem;
+  padding: 0.6rem 1rem;
+  font-size: 0.9rem;
+  font-weight: 750;
+  transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.kit-button-secondary {
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  color: #334155;
+}
+
+.kit-button-secondary:hover:not(:disabled) { background: #f8fafc; }
+
+.kit-button-danger {
+  border: 1px solid #e11d48;
+  background: #e11d48;
+  color: #fff;
+}
+
+.kit-button-danger:hover:not(:disabled) { border-color: #be123c; background: #be123c; }
+
+.kit-button-secondary:disabled,
+.kit-button-danger:disabled { cursor: not-allowed; opacity: 0.6; }
+
+/* A real checkbox drawn as a switch, so keyboards, screen readers and forms keep working as before. */
+.kit-switch {
+  position: relative;
+  width: 2.75rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+  appearance: none;
+  border-radius: 999px;
+  background: #cbd5e1;
+  cursor: pointer;
+  transition: background-color 150ms ease;
+}
+
+.kit-switch::after {
+  position: absolute;
+  top: 0.1875rem;
+  inset-inline-start: 0.1875rem;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 25%);
+  content: '';
+  transition: inset-inline-start 150ms ease;
+}
+
+.kit-switch:checked { background: #059669; }
+.kit-switch:checked::after { inset-inline-start: 1.4375rem; }
+.kit-switch:focus-visible { outline: 3px solid rgb(14 165 233 / 45%); outline-offset: 2px; }
+.kit-switch:disabled { cursor: not-allowed; opacity: 0.55; }
+
+[data-accent-mode="club"] .kit-switch:checked { background: var(--club-primary, #059669); }
+
+@media (prefers-reduced-motion: reduce) {
+  .kit-switch,
+  .kit-switch::after { transition: none; }
+}
+
+/* DataTable: a normal table from a tablet up; on a phone each row becomes a card with "label: value" lines. */
+.kit-table th button { font: inherit; color: inherit; }
+
+@media (max-width: 639px) {
+  .kit-table[data-stack="true"] thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .kit-table[data-stack="true"],
+  .kit-table[data-stack="true"] tbody,
+  .kit-table[data-stack="true"] tr,
+  .kit-table[data-stack="true"] td { display: block; width: 100%; min-width: 0; }
+  .kit-table[data-stack="true"] tr { margin-bottom: 0.75rem; border: 1px solid #e2e8f0; border-radius: 1rem; background: #fff; padding: 0.5rem 0.75rem; }
+  .kit-table[data-stack="true"] td { display: flex; justify-content: space-between; gap: 0.75rem; border: 0; padding: 0.35rem 0; }
+  .kit-table[data-stack="true"] td[data-label]::before { flex-shrink: 0; color: #64748b; font-size: 0.75rem; font-weight: 700; content: attr(data-label); }
+}

@@ -1,3 +1,4 @@
+import { type BadgeTone } from '../../shared/ui/StatusBadge';
 import { ApiError } from '../../api/client';
 
 // HR-SHIFTS-03: types and helpers shared by the shift and attendance screens. Shapes follow docs/openapi.json.
@@ -180,15 +181,15 @@ export function newIdempotencyKey(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export const STATUS_LABELS: Record<DayStatus, { ar: string; en: string; tone: string }> = {
-  SCHEDULED: { ar: 'لم تبدأ', en: 'Not started', tone: 'bg-slate-100 text-slate-600' },
-  NOT_IN_YET: { ar: 'لم يحضر بعد', en: 'Not in yet', tone: 'bg-amber-100 text-amber-800' },
-  ABSENT: { ar: 'غائب', en: 'Absent', tone: 'bg-rose-100 text-rose-800' },
-  OPEN: { ar: 'في الدوام', en: 'On shift', tone: 'bg-sky-100 text-sky-800' },
-  NO_CHECKOUT: { ar: 'بلا انصراف', en: 'No clock-out', tone: 'bg-orange-100 text-orange-800' },
-  NO_CHECKIN: { ar: 'بلا حضور', en: 'No clock-in', tone: 'bg-orange-100 text-orange-800' },
-  PRESENT: { ar: 'حاضر', en: 'Present', tone: 'bg-emerald-100 text-emerald-800' },
-  ON_LEAVE: { ar: 'في إجازة', en: 'On leave', tone: 'bg-violet-100 text-violet-800' },
+export const STATUS_LABELS: Record<DayStatus, { ar: string; en: string; tone: BadgeTone }> = {
+  SCHEDULED: { ar: 'لم تبدأ', en: 'Not started', tone: 'neutral' },
+  NOT_IN_YET: { ar: 'لم يحضر بعد', en: 'Not in yet', tone: 'warning' },
+  ABSENT: { ar: 'غائب', en: 'Absent', tone: 'danger' },
+  OPEN: { ar: 'في الدوام', en: 'On shift', tone: 'info' },
+  NO_CHECKOUT: { ar: 'بلا انصراف', en: 'No clock-out', tone: 'attention' },
+  NO_CHECKIN: { ar: 'بلا حضور', en: 'No clock-in', tone: 'attention' },
+  PRESENT: { ar: 'حاضر', en: 'Present', tone: 'success' },
+  ON_LEAVE: { ar: 'في إجازة', en: 'On leave', tone: 'special' },
 };
 
 // HR-LEAVES-04: leave types, requests and yearly balances. Shapes follow docs/openapi.json.
@@ -225,11 +226,11 @@ export type LeaveBalance = { leaveTypeId: string; allowance: number | null; cust
 export type LeaveBalances = { branchId: string; year: number; types: LeaveType[]; rows: { employee: PlanEmployee; balances: LeaveBalance[] }[] };
 export type MyLeaves = { employeeProfileId: string; fullName: string; year: number; types: LeaveType[]; balances: LeaveBalance[]; requests: LeaveRequest[]; branches: { id: string; name: string }[] };
 
-export const LEAVE_STATUS_LABELS: Record<LeaveStatus, { ar: string; en: string; tone: string }> = {
-  PENDING: { ar: 'بانتظار القرار', en: 'Waiting', tone: 'bg-amber-100 text-amber-800' },
-  APPROVED: { ar: 'معتمدة', en: 'Approved', tone: 'bg-emerald-100 text-emerald-800' },
-  REJECTED: { ar: 'مرفوضة', en: 'Refused', tone: 'bg-rose-100 text-rose-800' },
-  CANCELLED: { ar: 'ملغاة', en: 'Cancelled', tone: 'bg-slate-100 text-slate-600' },
+export const LEAVE_STATUS_LABELS: Record<LeaveStatus, { ar: string; en: string; tone: BadgeTone }> = {
+  PENDING: { ar: 'بانتظار القرار', en: 'Waiting', tone: 'warning' },
+  APPROVED: { ar: 'معتمدة', en: 'Approved', tone: 'success' },
+  REJECTED: { ar: 'مرفوضة', en: 'Refused', tone: 'danger' },
+  CANCELLED: { ar: 'ملغاة', en: 'Cancelled', tone: 'neutral' },
 };
 
 /** Whole calendar days from start to end, both included; 0 when the range is wrong. */

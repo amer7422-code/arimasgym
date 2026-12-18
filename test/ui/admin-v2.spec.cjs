@@ -1936,7 +1936,16 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
-  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
+  // The unpinned sidebar overlays the page on hover. Use keyboard activation for the
+  // underlying settings navigation rather than attempting a pointer click through the overlay.
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const staffGroup = settingsGroups.getByRole('button', { name: 'الموظفون والصلاحيات', exact: true });
+  await staffGroup.focus();
+  await staffGroup.press('Enter');
+  const settingsItems = page.getByRole('navigation', { name: 'عناصر الإعدادات' });
+  const staffItem = settingsItems.getByRole('button', { name: 'الموظفون', exact: true });
+  await staffItem.focus();
+  await staffItem.press('Enter');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
   await page.getByRole('button', { name: 'تعديل' }).last().click();
@@ -2157,6 +2166,7 @@ for (const scenario of roleNavigationScenarios) {
 
 
 test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const permissions = ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
   const requests = [];
   await mockApi(page, {

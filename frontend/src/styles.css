@@ -269,6 +269,7 @@ select:focus-visible {
 
 /* UI-ICONS-01: animate the narrow rail as one composition. Labels stay in the DOM so
    button names and keyboard navigation remain stable; only their visual footprint folds away. */
+.app-sidebar .sidebar-footer-text.sidebar-label { display: block; max-width: 100%; white-space: normal; }
 .app-sidebar .sidebar-label {
   display: inline-block;
   max-width: 15rem;

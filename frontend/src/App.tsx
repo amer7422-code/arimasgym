@@ -999,7 +999,7 @@ function DashboardShell() {
         </div>
       </aside>
 
-      <div className={`min-h-screen ${sidebarSide === 'end' ? (sidebarCollapsed ? 'lg:pe-20' : 'lg:pe-72') : (sidebarCollapsed ? 'lg:ps-20' : 'lg:ps-72')}`}>
+      <div className={`min-h-screen ${sidebarSide === 'end' ? (sidebarPinned ? 'lg:pe-72' : 'lg:pe-20') : (sidebarPinned ? 'lg:ps-72' : 'lg:ps-20')}`}>
         <header className="sticky top-0 z-20 flex min-h-18 items-center justify-between gap-2 border-b border-slate-200 bg-white/95 px-3 backdrop-blur sm:gap-3 sm:px-6">
           <button aria-label={isArabic ? 'فتح القائمة' : 'Open navigation'} className="icon-button phone-only" onClick={() => setMobileNavigationOpen(true)} type="button"><Menu className="h-5 w-5" aria-hidden="true" /></button>
           {auth.user && <StaffMenu branchName={activeBranch?.name} isArabic={isArabic} onLogout={() => void auth.logout()} onSwitchAccount={() => void auth.logout()} user={auth.user} />}

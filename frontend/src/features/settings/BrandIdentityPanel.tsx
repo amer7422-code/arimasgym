@@ -2,6 +2,8 @@ import { useMemo, useState, type ChangeEvent, type ReactNode } from 'react';
 import { ImagePlus, Lock, Palette, PanelsTopLeft, RotateCcw, Sparkles, Type, Wand2 } from 'lucide-react';
 import AccentModeSelector from '../../shared/AccentModeSelector';
 import SidebarAppearanceSelector from '../../shared/SidebarAppearanceSelector';
+import VisualEffectsSettings from '../../shared/VisualEffectsSettings';
+import { useAuth } from '../../auth/AuthProvider';
 import type { AccentMode } from '../../shared/accentPreference';
 import type { SidebarSide, SidebarTheme } from '../../shared/sidebarPreference';
 import { generateClubPalette, normalizeHex, prepareLogo, type ClubIdentity } from '../../shared/clubIdentity';
@@ -77,6 +79,7 @@ function ColourField({ id, label, hint, value, onChange }: { id: string; label: 
 
 export default function BrandIdentityPanel(props: Props) {
   const { isArabic, clubIdentity, canEditIdentity } = props;
+  const auth = useAuth();
   const [name, setName] = useState(clubIdentity?.name ?? '');
   const [logo, setLogo] = useState<string | null>(clubIdentity?.logo ?? null);
   const [logoColours, setLogoColours] = useState<string[]>([]);
@@ -285,6 +288,11 @@ export default function BrandIdentityPanel(props: Props) {
 
       <Card icon={<PanelsTopLeft className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'القائمة الجانبية' : 'Sidebar'} hint={isArabic ? 'لون القائمة وموضعها.' : 'Its colour and side.'}>
         <SidebarAppearanceSelector isArabic={isArabic} onSideChange={props.onSidebarSideChange} onThemeChange={props.onSidebarThemeChange} side={props.sidebarSide} theme={props.sidebarTheme} />
+      </Card>
+
+      {/* UI-FX-01: Magic UI motion effects, each with its own switch, for this person on this device. */}
+      <Card icon={<Wand2 className="h-5 w-5" aria-hidden="true" />} title={isArabic ? 'المؤثرات الحركية' : 'Motion effects'} hint={isArabic ? 'تخصك أنت على هذا الجهاز، مثل لون القائمة الجانبية.' : 'Yours on this device, like the sidebar colour.'}>
+        <VisualEffectsSettings isArabic={isArabic} userId={auth.user?.id} />
       </Card>
     </div>
   );

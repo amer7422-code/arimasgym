@@ -254,7 +254,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
         isArabic={isArabic}
       />
 
-      {(auth.hasPermission('member.read') || auth.hasPermission('checkin.record')) && (
+      {(auth.hasPermission('member.read') || auth.hasPermission('checkin.record') || auth.hasPermission('hr.attendance.scan')) && (
         <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
       )}
 

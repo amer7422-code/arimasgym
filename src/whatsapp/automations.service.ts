@@ -30,6 +30,7 @@ import { OutboxDispatcher } from '../events/outbox.dispatcher';
 import type { ClaimedOutboxEvent } from '../events/outbox.service';
 import { WorkerHeartbeatService } from '../events/worker-heartbeat.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { clock, localParts } from '../services/booking-time';
 import { WhatsappDailySummaryService } from './daily-summary.service';
 import { sendRules, WhatsappMessagesService } from './messages.service';
 import { toE164 } from './phone';
@@ -81,6 +82,10 @@ export const TRIGGERS: Record<WhatsappAutomationTrigger, TriggerDefinition> = {
   MEMBER_WIN_BACK: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.INVITATION, consentKind: WhatsappConsentKind.MARKETING },
   MEMBER_INACTIVE: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.ATTENDANCE, consentKind: WhatsappConsentKind.SERVICE },
   MEMBER_BIRTHDAY: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.GENERAL, consentKind: WhatsappConsentKind.SERVICE },
+  // SRV-03: a member's service booking confirmed (by reception, or a member-app booking confirmed), and a reminder
+  // on the day before. Walk-ins get none: only members' numbers are sent to.
+  BOOKING_CONFIRMED: { kind: 'EVENT', eventType: 'services.booking.confirmed', category: WhatsappTemplateCategory.BOOKING },
+  BOOKING_REMINDER: { kind: 'SCHEDULE', category: WhatsappTemplateCategory.BOOKING, consentKind: WhatsappConsentKind.SERVICE },
 };
 
 const TRIGGER_ORDER = Object.keys(TRIGGERS) as WhatsappAutomationTrigger[];
@@ -105,6 +110,8 @@ interface Target {
   memberId: string;
   subscriptionId: string | null;
   extra?: Record<string, string>;
+  // SRV-03: the branch whose number sends it, when not the subscription's or the member's (a booking's branch).
+  branchId?: string;
 }
 
 const memberSelect = { id: true, fullName: true, phone: true, memberNo: true, status: true, homeBranchId: true, homeBranch: { select: { name: true } } } as const;
@@ -295,9 +302,15 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     if (!memberId) return;
     const subscriptionId = trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD ? stringField(event.payload, 'subscriptionId') : null;
     if (trigger === WhatsappAutomationTrigger.SUBSCRIPTION_SOLD && !subscriptionId) return;
+    let booking: { extra: Record<string, string>; branchId: string } | null = null;
+    if (trigger === WhatsappAutomationTrigger.BOOKING_CONFIRMED) {
+      const bookingId = stringField(event.payload, 'bookingId');
+      booking = bookingId ? await this.bookingValues(bookingId, ['CONFIRMED']) : null;
+      if (!booking) return;
+    }
     const timing = await this.timing();
     const now = new Date();
-    const message = await this.compose(automation.template, timing, now, { key: '', memberId, subscriptionId });
+    const message = await this.compose(automation.template, timing, now, { key: '', memberId, subscriptionId, extra: booking?.extra, branchId: booking?.branchId });
     if (!message) return;
     await this.messages.enqueueAutomatic({
       outboxEventId: event.id,
@@ -369,6 +382,8 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       }
       case WhatsappAutomationTrigger.MEMBER_INACTIVE:
         return this.inactiveMembers(today, timing);
+      case WhatsappAutomationTrigger.BOOKING_REMINDER:
+        return this.bookingsTomorrow(today, timing);
       case WhatsappAutomationTrigger.MEMBER_BIRTHDAY: {
         const [, month, day] = today.split('-').map(Number);
         const ids: string[] = [];
@@ -483,6 +498,44 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
     return [...targets.values()];
   }
 
+  // SRV-03: members' confirmed bookings that start tomorrow (in the club's time zone), one message each.
+  private async bookingsTomorrow(today: string, timing: Timing): Promise<Target[]> {
+    const tomorrow = addDays(today, 1);
+    const from = localMidnightUtc(tomorrow, timing.timezone);
+    const to = localMidnightUtc(addDays(tomorrow, 1), timing.timezone);
+    const rows = await this.prisma.serviceBooking.findMany({
+      where: { status: 'CONFIRMED', memberId: { not: null }, startsAt: { gte: from, lt: to }, member: { status: MemberStatus.ACTIVE } },
+      select: { id: true, memberId: true },
+      orderBy: { startsAt: 'asc' },
+      take: 2000,
+    });
+    const targets: Target[] = [];
+    for (const row of rows) {
+      if (!row.memberId) continue;
+      const values = await this.bookingValues(row.id, ['CONFIRMED']);
+      if (!values) continue;
+      targets.push({ key: `${WhatsappAutomationTrigger.BOOKING_REMINDER}:${row.id}`, memberId: row.memberId, subscriptionId: null, extra: values.extra, branchId: values.branchId });
+    }
+    return targets;
+  }
+
+  // SRV-03: the booking's placeholders, in its branch's own time zone; null when it is gone or no longer in `statuses`.
+  private async bookingValues(bookingId: string, statuses: string[]): Promise<{ extra: Record<string, string>; branchId: string } | null> {
+    const row = await this.prisma.serviceBooking.findUnique({
+      where: { id: bookingId },
+      select: { status: true, startsAt: true, branchId: true, branch: { select: { name: true, timezone: true } }, service: { select: { name: true } }, specialist: { select: { fullName: true } } },
+    });
+    if (!row || !statuses.includes(row.status)) return null;
+    const local = localParts(row.startsAt, row.branch.timezone);
+    return {
+      branchId: row.branchId,
+      extra: {
+        service_name: row.service.name, booking_date: local.date, booking_time: clock(local.minute),
+        specialist_name: row.specialist?.fullName ?? '', branch_name: row.branch.name,
+      },
+    };
+  }
+
   // ---------- message text ----------
 
   private async timing(): Promise<Timing> {
@@ -545,6 +598,7 @@ export class WhatsappAutomationsService implements OnModuleInit, OnApplicationBo
       values.branch_name = subscription.soldAtBranch.name;
     }
     Object.assign(values, target.extra ?? {});
+    if (target.branchId) branchId = target.branchId;
     const body = renderTemplate(template.body, values);
     if (body === '') return null;
     return { toPhone, body: body.slice(0, 4096), memberCode: String(member.memberNo), branchId };

@@ -13,7 +13,7 @@ import type { OpeningInterval } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { clock, localParts, localTimeUtc, overlaps, weekdayOf } from './booking-time';
 import type {
-  AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, PayBookingDto,
+  AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, BookingsReportQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, PayBookingDto,
 } from './bookings.dto';
 import { slotStarts } from './service-layout';
 import { servicePriceAt, ServicesService } from './services.service';
@@ -82,7 +82,19 @@ export interface SlotResponse {
   startsAt: string;
   available: boolean;
   placesLeft: number;
-  reason: 'PAST' | 'FULL' | 'SPECIALIST_BUSY' | null;
+  reason: 'PAST' | 'FULL' | 'SPECIALIST_BUSY' | 'SPECIALIST_AWAY' | null;
+}
+
+export interface BookingsReportResponse {
+  from: string;
+  to: string;
+  currency: string;
+  byStatus: Record<ServiceBookingStatus, number>;
+  byService: { serviceId: string; name: string; bookings: number; completed: number; revenue: string }[];
+  bySpecialist: { specialistId: string; name: string | null; completed: number }[];
+  revenue: string;
+  freeUnitsUsed: number;
+  freezeSales: { count: number; days: number; total: string };
 }
 
 export interface AvailabilityResponse {
@@ -307,6 +319,13 @@ export class BookingsService {
       },
       select: { serviceId: true, branchId: true, specialistId: true, startsAt: true, blockedUntil: true },
     });
+    // SRV-03: a specialist on approved leave that day takes no bookings.
+    const away = input.specialistId ? await db.leaveRequest.count({
+      where: {
+        status: 'APPROVED', employeeProfile: { userId: input.specialistId },
+        startsOn: { lte: new Date(`${date}T00:00:00Z`) }, endsOn: { gte: new Date(`${date}T00:00:00Z`) },
+      },
+    }) > 0 : false;
     const now = Date.now();
     const slots: SlotResponse[] = [];
     for (const w of windows.sort((a, b) => a.openMinute - b.openMinute)) {
@@ -317,7 +336,7 @@ export class BookingsService {
         const same = taken.filter((t) => t.serviceId === service.id && t.branchId === branch.id && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)).length;
         const placesLeft = Math.max(service.capacity - same, 0);
         const busy = input.specialistId ? taken.some((t) => t.specialistId === input.specialistId && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)) : false;
-        const reason = startsAt.getTime() < now ? 'PAST' : placesLeft === 0 ? 'FULL' : busy ? 'SPECIALIST_BUSY' : null;
+        const reason = startsAt.getTime() < now ? 'PAST' : placesLeft === 0 ? 'FULL' : away ? 'SPECIALIST_AWAY' : busy ? 'SPECIALIST_BUSY' : null;
         slots.push({ start: clock(s.start), end: clock(s.end), startsAt: startsAt.toISOString(), available: reason === null, placesLeft, reason });
       }
     }
@@ -482,6 +501,11 @@ export class BookingsService {
         eventType: 'services.booking.created', aggregateType: 'service_booking', aggregateId: booking.id, branchId: branch.id,
         payload: { bookingId: booking.id, bookingNo, branchId: branch.id, serviceId: service.id, memberId, leadId, specialistId: booking.specialistId, startsAt: startsAt.toISOString() },
       });
+      // SRV-03: a confirmed booking (WhatsApp confirmation, when the owner turns it on).
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.confirmed', aggregateType: 'service_booking', aggregateId: booking.id, branchId: branch.id,
+        payload: { bookingId: booking.id, bookingNo, memberId, leadId, serviceId: service.id },
+      });
       const row = await tx.serviceBooking.findUniqueOrThrow({ where: { id: booking.id }, include: BOOKING_INCLUDE });
       return this.view(row, branch.timezone);
     });
@@ -516,6 +540,10 @@ export class BookingsService {
       if (row.status !== 'PENDING') throw new ConflictException('Only a booking waiting for confirmation can be confirmed');
       await tx.serviceBooking.update({ where: { id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), confirmedById: actor.userId } });
       await this.audit.record({ action: 'SERVICE_BOOKING_CONFIRMED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.confirmed', aggregateType: 'service_booking', aggregateId: id, branchId: row.branchId,
+        payload: { bookingId: id, bookingNo: row.bookingNo, memberId: row.memberId, leadId: row.leadId, serviceId: row.serviceId },
+      });
       return this.finish(tx, id, row.branch.timezone);
     });
   }
@@ -608,6 +636,60 @@ export class BookingsService {
       });
       return this.finish(tx, id, row.branch.timezone);
     });
+  }
+
+  // SRV-03: a period report for the branch: bookings by status, by service and by specialist, net service revenue
+  // (invoiced less credit notes), free units used and freeze days sold. Needs report.view and service.booking.read.
+  async report(actor: StaffContext, q: BookingsReportQueryDto): Promise<BookingsReportResponse> {
+    assertBranch(actor, q.branchId);
+    if (!hasPermission(actor, 'report.view', q.branchId) || !this.canReadAll(actor, q.branchId)) throw new ForbiddenException('You may not see this report');
+    if (q.to < q.from) throw new BadRequestException('The end date is before the start date');
+    const days = (Date.parse(`${q.to}T00:00:00Z`) - Date.parse(`${q.from}T00:00:00Z`)) / 86_400_000 + 1;
+    if (days > 93) throw new BadRequestException('A report covers at most three months');
+    const branch = await this.branchOf(this.prisma, q.branchId);
+    const from = localTimeUtc(q.from, 0, branch.timezone);
+    const to = localTimeUtc(q.to, 1440, branch.timezone);
+    const rows = await this.prisma.serviceBooking.findMany({
+      where: { branchId: branch.id, startsAt: { gte: from, lt: to } },
+      select: {
+        status: true, subscriptionId: true, serviceId: true, specialistId: true,
+        service: { select: { name: true } }, specialist: { select: { fullName: true } },
+        invoice: { select: { total: true, creditNotes: { select: { total: true } } } },
+      },
+      take: 20000,
+    });
+    const byStatus: Record<ServiceBookingStatus, number> = { PENDING: 0, CONFIRMED: 0, COMPLETED: 0, CANCELLED: 0, NO_SHOW: 0 };
+    const services = new Map<string, { serviceId: string; name: string; bookings: number; completed: number; revenue: Prisma.Decimal }>();
+    const people = new Map<string, { specialistId: string; name: string | null; completed: number }>();
+    let revenue = ZERO;
+    let freeUnitsUsed = 0;
+    for (const r of rows) {
+      byStatus[r.status] += 1;
+      const net = r.invoice ? r.invoice.total.minus(r.invoice.creditNotes.reduce((s, c) => s.plus(c.total), ZERO)) : ZERO;
+      revenue = revenue.plus(net);
+      if (r.subscriptionId && (r.status === 'COMPLETED' || r.status === 'NO_SHOW')) freeUnitsUsed += 1;
+      const svc = services.get(r.serviceId) ?? { serviceId: r.serviceId, name: r.service.name, bookings: 0, completed: 0, revenue: ZERO };
+      if (r.status !== 'CANCELLED') svc.bookings += 1;
+      if (r.status === 'COMPLETED') svc.completed += 1;
+      svc.revenue = svc.revenue.plus(net);
+      services.set(r.serviceId, svc);
+      if (r.specialistId && r.status === 'COMPLETED') {
+        const p = people.get(r.specialistId) ?? { specialistId: r.specialistId, name: r.specialist?.fullName ?? null, completed: 0 };
+        p.completed += 1;
+        people.set(r.specialistId, p);
+      }
+    }
+    const sales = await this.prisma.serviceSale.aggregate({
+      where: { branchId: branch.id, createdAt: { gte: from, lt: to } },
+      _count: { _all: true }, _sum: { total: true, freezeDaysAdded: true },
+    });
+    return {
+      from: q.from, to: q.to, currency: branch.currency, byStatus,
+      byService: [...services.values()].sort((a, b) => b.bookings - a.bookings).map((s) => ({ ...s, revenue: fmt(s.revenue) })),
+      bySpecialist: [...people.values()].sort((a, b) => b.completed - a.completed),
+      revenue: fmt(revenue), freeUnitsUsed,
+      freezeSales: { count: sales._count._all, days: sales._sum.freezeDaysAdded ?? 0, total: fmt(sales._sum.total ?? ZERO) },
+    };
   }
 
   // For the dashboard card: bookings today and later, at a branch (own only for a specialist).

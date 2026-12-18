@@ -193,11 +193,12 @@ export class InvoicesService {
   }
 
   // SRV-02: a paid service booking's invoice. Dr receivables (the member, or none for a walk-in), Cr service revenue
-  // (4200, owner decision 8). One SERVICE line carrying the discount.
+  // (4200, owner decision 8). One SERVICE line carrying the discount. SRV-03: with no booking, a service sold on its
+  // own (source SERVICE_SALE; the member is required then).
   async issueServiceBookingInvoice(
     tx: Tx,
     input: {
-      bookingId: string;
+      bookingId: string | null;
       branchId: string;
       branchCode: string;
       memberId: string | null;
@@ -211,6 +212,7 @@ export class InvoicesService {
     },
   ) {
     if (!input.total.greaterThan(0)) throw new BadRequestException('A service booking invoice needs an amount');
+    if (!input.bookingId && !input.memberId) throw new BadRequestException('A service sale needs a member');
     const invoiceId = randomUUID();
     const invoiceNo = await this.nextNumber(tx, input.branchId, input.branchCode, 'invoice', 'INV');
     const journalEntryId = await this.ledger.post(tx, {
@@ -218,7 +220,7 @@ export class InvoicesService {
       currency: input.currency,
       sourceType: 'INVOICE',
       sourceId: invoiceId,
-      memo: `service booking invoice ${invoiceNo}`,
+      memo: `${input.bookingId ? 'service booking' : 'service sale'} invoice ${invoiceNo}`,
       createdById: input.createdById,
       lines: [
         { account: ACCOUNTS.RECEIVABLES, memberId: input.memberId, debit: input.total },
@@ -233,7 +235,7 @@ export class InvoicesService {
         branchId: input.branchId,
         memberId: input.memberId,
         serviceBookingId: input.bookingId,
-        source: 'SERVICE_BOOKING',
+        source: input.bookingId ? 'SERVICE_BOOKING' : 'SERVICE_SALE',
         status: 'ISSUED',
         issueDate: date,
         dueDate: date,

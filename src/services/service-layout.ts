@@ -46,6 +46,9 @@ export const SERVICE_BUTTONS = {
   bookingSplitPayment: { default: 'SHOWN' },
   bookingWalkIn: { default: 'SHOWN' },
   bookingFreeUnit: { default: 'SHOWN' },
+  // SRV-03: «بيع أيام تجميد» on the member's file.
+  freezeSale: { default: 'SHOWN' },
+  bookingsReport: { default: 'SHOWN' },
 } as const satisfies Record<string, { default: ButtonMode }>;
 
 export const SERVICE_RULES = {

@@ -5,6 +5,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import { newIdempotencyKey } from '../hr/hrShared';
+import BookingsReportPanel from './BookingsReportPanel';
 import NewBookingModal, { PaymentRows, type PaymentRow } from './NewBookingModal';
 import {
   errorText, localToday, query, shiftDate, STATUS_LABELS, sumMoney,
@@ -183,6 +184,9 @@ export default function BookingsPage({ isArabic, layout, onOpenServices }: Props
           )}
         </div>
       </Panel>
+
+      {/* SRV-03: the period report, for report.view with service.booking.read, when its Settings button is shown. */}
+      {branchId && layout.buttons.bookingsReport === 'SHOWN' && auth.hasPermission('report.view') && auth.hasPermission('service.booking.read') && <BookingsReportPanel branchId={branchId} isArabic={isArabic} />}
 
       {creating && branchId && (
         <NewBookingModal

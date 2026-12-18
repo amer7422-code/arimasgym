@@ -80,6 +80,21 @@ export class CancelBookingDto {
   @IsOptional() @IsBoolean() refund?: boolean;
 }
 
+// SRV-03: extra freeze days sold for a subscription, paid in full.
+export class SellFreezeDaysDto {
+  @IsUUID() branchId!: string;
+  @IsUUID() serviceId!: string;
+  @IsOptional() @Matches(MONEY_PATTERN) discount?: string;
+  @IsArray() @ArrayMaxSize(5) @ValidateNested({ each: true }) @Type(() => BookingPaymentDto) payments!: BookingPaymentDto[];
+}
+
+// SRV-03: a period report of bookings.
+export class BookingsReportQueryDto {
+  @IsUUID() branchId!: string;
+  @Matches(DATE) from!: string;
+  @Matches(DATE) to!: string;
+}
+
 export class SetSpecialistsDto {
   @IsArray() @ArrayMaxSize(50) @IsUUID('all', { each: true }) userIds!: string[];
 }

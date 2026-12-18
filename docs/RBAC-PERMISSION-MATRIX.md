@@ -101,12 +101,14 @@
 | `service.booking.manage` (book, confirm app bookings, take payment, cancel an unpaid booking; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.complete` (mark any booking done or no-show; SRV-02) | ✓ | ✓ | ✓ | — | — | — |
 | `service.booking.refund` (cancel a paid booking: credit note and refund; SRV-02) | ✓ | ✓ | — | — | — | — |
+| `service.sell` (sell a freeze-days service on its own: invoice, payment and a raised freeze limit; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.subscriptions` (receive subscription expiring/ended alerts; also needs `subscription.expiring.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.leads` (receive lead follow-up alerts; also needs `lead.manage`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.cash` (receive cash-drawer-left-open alerts; also needs `cash.session`; NOTIF-RBAC-01) | ✓ | ✓ | ✓ | ✓ | — | — |
 | `notify.whatsapp` (receive WhatsApp-number-disconnected alerts; also needs `whatsapp.account.manage`; organization-level; NOTIF-RBAC-01) | ✓ | — | — | — | — | — |
 | `notify.followups` (receive member follow-ups due today or overdue; also needs `member.followup.manage`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.stock` (receive low or out-of-stock alerts; also needs `stock.read`; NOTIF-HUB-01) | ✓ | ✓ | ✓ | ✓ | — | — |
+| `notify.bookings` (receive app bookings waiting for confirmation and today's bookings not yet marked; also needs `service.booking.read`; SRV-03) | ✓ | ✓ | ✓ | — | — | — |
 | `notify.attendance` (receive late-clock-in and pending-correction alerts; also needs `hr.attendance.read`; HR-SHIFTS-03) | ✓ | ✓ | — | — | — | — |
 | `notify.leaves` (receive leave-requests-waiting alerts; also needs `hr.leaves.read`; HR-LEAVES-04) | ✓ | ✓ | — | — | — | — |
 | `notify.payroll` (receive payroll months waiting for review, approval or payment; also needs `hr.payroll.read`; HR-PAYROLL-05) | ✓ | — | — | — | — | — |
@@ -182,6 +184,8 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `GET /service-bookings/availability`, `POST /service-bookings`, `POST /service-bookings/:id/confirm`, `POST /service-bookings/:id/payments` (SRV-02) | `service.booking.manage`, branch in scope; create and pay are idempotent; a discount also needs `discount.apply`; refused while services are off |
 | `POST /service-bookings/:id/complete` (SRV-02) | Staff authentication; in the service `service.booking.complete` at the branch, or `service.booking.own` when the caller is the booking's specialist |
 | `POST /service-bookings/:id/cancel` (SRV-02) | Staff authentication; in the service `service.booking.manage` for an unpaid booking, `service.booking.refund` once anything was paid |
+| `GET /service-bookings/report` (SRV-03) | `report.view`, branch in scope; in the service also `service.booking.read`; at most three months |
+| `POST /subscriptions/:id/freeze-days` (SRV-03) | `service.sell`, branch in scope, idempotent; services on, sale button shown; a discount needs the discount button and `discount.apply`; payments equal the total |
 | `GET /services/:id/specialists`, `GET /services/:id/specialist-ids` (SRV-02) | `service.read`, branch in scope |
 | `PUT /services/:id/specialists` (SRV-02) | `service.manage` with the service's own rules (OWNER for services of every branch) |
 | `GET /members/:id/service-bookings` (SRV-02) | `service.booking.read`, branch in scope, member's home branch in scope |
@@ -333,3 +337,10 @@ The API omits compensation fields unless `hr.compensation.read` is held. Supplyi
 - Five BRANCH-level permissions in the Roles group "الخدمات والحجوزات": `service.booking.read`, `.own`, `.manage`, `.complete`, `.refund`.
 - Defaults (owner's "اعتمد التوصيات", recommendation 6): the OWNER and BRANCH_MANAGER everything; RECEPTIONIST reads, books, cancels unpaid bookings and completes; TRAINER sees and completes only their own bookings. Cancelling a paid booking (credit note and refund) is the manager's (recommendation 3).
 - The migration adds the five codes to `permission_catalog`; no role setting rows are added, so the defaults above apply until the owner changes them in Roles.
+
+## SRV-03 — Services linked to the app (owner approval 2026-12-17)
+
+- `service.sell` (BRANCH, Roles group "الخدمات والحجوزات"): sell a freeze-days service on its own. Default for the OWNER, BRANCH_MANAGER and RECEPTIONIST (recommendation 6: reception sells and redeems). A discount still needs `discount.apply`.
+- `notify.bookings` (BRANCH, Roles group "الإشعارات والتنبيهات"): app bookings waiting and bookings not marked. Default where the role holds `service.booking.read` (OWNER, BRANCH_MANAGER, RECEPTIONIST).
+- The bookings report uses the existing `report.view` and also needs `service.booking.read`.
+- The migration adds both codes to `permission_catalog`; no role setting rows are added.

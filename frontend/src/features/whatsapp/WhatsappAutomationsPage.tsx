@@ -39,6 +39,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       MEMBER_WIN_BACK: isArabic ? 'دعوة للعودة بعد الانتهاء' : 'Come-back invitation after it ends',
       MEMBER_INACTIVE: isArabic ? 'تنبيه الغياب عن النادي' : 'Absence from the club',
       MEMBER_BIRTHDAY: isArabic ? 'تهنئة عيد الميلاد' : 'Birthday greeting',
+      BOOKING_CONFIRMED: isArabic ? 'تأكيد حجز خدمة' : 'Service booking confirmed',
+      BOOKING_REMINDER: isArabic ? 'تذكير بموعد الخدمة غداً' : "Reminder of tomorrow's service booking",
     } as Record<string, string>,
     when: {
       MEMBER_CREATED: isArabic ? 'عند تسجيل عضو جديد.' : 'When a new member is registered.',
@@ -48,6 +50,8 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
       MEMBER_WIN_BACK: isArabic ? 'بعد الانتهاء بالأيام المحددة في الإعدادات، إن لم يجدد العضو. تُعدّ رسالة تسويقية.' : 'The set number of days after it ended, unless the member renewed. Counts as marketing.',
       MEMBER_INACTIVE: isArabic ? 'لعضو اشتراكه سارٍ ولم يحضر منذ الأيام المحددة في الإعدادات، مرة لكل غياب.' : 'To a member with a running subscription who has not visited for the set days, once per absence.',
       MEMBER_BIRTHDAY: isArabic ? 'في يوم ميلاد العضو، إن كان تاريخ ميلاده مسجلاً.' : "On the member's birthday, when it is recorded.",
+      BOOKING_CONFIRMED: isArabic ? 'عند تأكيد حجز خدمة لعضو، من الاستقبال أو بعد تأكيد حجز من التطبيق.' : 'When a service booking for a member is confirmed, at reception or after an app booking is confirmed.',
+      BOOKING_REMINDER: isArabic ? 'في ساعة الإرسال، لكل عضو له حجز مؤكد في اليوم التالي.' : 'At the sending hour, to each member with a confirmed booking the next day.',
     } as Record<string, string>,
     sent: isArabic ? 'أُرسلت خلال 30 يوماً' : 'Sent in 30 days',
     waiting: isArabic ? 'تنتظر الإرسال' : 'Waiting',

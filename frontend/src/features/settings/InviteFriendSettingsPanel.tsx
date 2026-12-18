@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Gift, LoaderCircle, Save } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 
 // REF-001: Settings → Customers and registration → Invite a friend. Off until the owner turns it on. Stored with
@@ -58,7 +59,7 @@ export default function InviteFriendSettingsPanel({ isArabic }: { isArabic: bool
   return (
     <section className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" aria-labelledby="invite-settings">
       <header className="flex items-center gap-3 border-b border-slate-100 pb-4">
-        <span className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl"><Gift className="h-5 w-5" aria-hidden="true" /></span>
+        <AppIcon className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl" iconClassName="h-5 w-5" name="inviteFriend" variant="badge" />
         <div>
           <h2 className="text-lg font-black text-slate-950" id="invite-settings">{t.title}</h2>
           <p className="text-sm text-slate-500">{t.subtitle}</p>

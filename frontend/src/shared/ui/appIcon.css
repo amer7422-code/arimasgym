@@ -1,0 +1,87 @@
+/* UI-ICONS-01: section icons from the central registry (AppIcon.tsx).
+   Only icons change here: no rule sets a size, a margin, a padding or a font, so nothing on the page moves.
+   Outside the liquid glass colour style these rules do nothing, and the tiles keep their existing look. */
+
+[dir="rtl"] .app-icon-mirror { transform: scaleX(-1); }
+.app-icon-duotone { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Liquid glass, with the person's "colourful section icons" switch on (the default).
+   Each registry tile takes its own section colour; the existing sidebar and dashboard tiles already turn into
+   glossy coloured tiles in styles.css, and read this colour through --item-accent. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-toned { --item-accent: var(--icon-tone); }
+
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge {
+  --lg-tile: var(--icon-tone, #4776c7);
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg,
+    color-mix(in oklab, var(--lg-tile) 62%, #fff) 0%,
+    var(--lg-tile) 52%,
+    color-mix(in oklab, var(--lg-tile) 78%, #000) 100%);
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
+    0 4px 10px -4px color-mix(in srgb, var(--lg-tile) 60%, transparent);
+}
+/* Soft top highlight, like light on glass. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 52%);
+  content: "";
+  pointer-events: none;
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge > svg {
+  position: relative;
+  z-index: 1;
+  color: #fff;
+  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+}
+/* The chosen settings row keeps a clear "selected" mark: a ring in its own colour instead of the indigo fill. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .settings-nav-item-active .app-icon-badge {
+  box-shadow:
+    0 0 0 2px #fff,
+    0 0 0 4px color-mix(in srgb, var(--lg-tile) 70%, transparent),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Duotone: no tile, the drawing takes the section colour with a light fill, for small inline places. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone { color: var(--icon-tone); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone > svg { fill: color-mix(in srgb, currentColor 18%, transparent); }
+
+/* Switch off: liquid glass keeps its glass, but every icon goes back to one colour on a plain tile. */
+[data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon,
+[data-accent-mode="liquid"][data-color-icons="off"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile {
+  background: var(--sb-tile, #f1f5f9);
+  box-shadow: none;
+  color: inherit;
+}
+[data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon { background: #f1f5f9; color: #334155; }
+[data-accent-mode="liquid"][data-color-icons="off"] .app-sidebar[data-sidebar-theme] .nav-item-active[data-section] .nav-icon-tile { background: var(--sb-active-tile); }
+[data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon::after,
+[data-accent-mode="liquid"][data-color-icons="off"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile::after { content: none; }
+[data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon > svg,
+[data-accent-mode="liquid"][data-color-icons="off"] .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile .nav-section-icon {
+  color: inherit;
+  filter: none;
+}
+[data-accent-mode="liquid"][data-color-icons="off"] .app-sidebar .nav-item-active[data-section] .nav-icon-tile .nav-section-icon { color: var(--sb-active-text); }
+
+/* Higher contrast asked for by the device: a flat tile in the section colour, no gloss or glow. */
+@media (prefers-contrast: more) {
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge {
+    background: color-mix(in oklab, var(--lg-tile) 85%, #000);
+    box-shadow: none;
+  }
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge::after { content: none; }
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge > svg { filter: none; }
+  [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone { color: color-mix(in oklab, var(--icon-tone) 80%, #000); }
+}
+
+/* Windows high-contrast and forced colours: the system decides the colours. */
+@media (forced-colors: active) {
+  .app-icon-badge, .app-icon-duotone { forced-color-adjust: auto; }
+  .app-icon-badge::after { content: none; }
+}

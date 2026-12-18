@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react';
-import { Activity, AlertCircle, ArrowLeft, BarChart3, Building2, ChevronDown, ChevronUp, ClipboardList, FileText, FileUp, GripVertical, Handshake, LoaderCircle, ScanLine, ShoppingCart, Users, Wallet } from 'lucide-react';
+import { Activity, AlertCircle, ArrowLeft, ChevronDown, ChevronUp, GripVertical, LoaderCircle, type LucideIcon } from 'lucide-react';
+import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
@@ -227,16 +228,16 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
     quickActionsReset: isArabic ? 'استعادة الإجراءات الافتراضية' : 'Reset quick actions',
   };
 
-  const actions: { id: QuickActionId; label: string; description: string; icon: typeof ScanLine; allowed: boolean }[] = [
-    { id: 'members', label: t.membersAction, description: isArabic ? 'البحث في ملفات الأعضاء وإدارة الاشتراكات' : 'Find member profiles and manage memberships', icon: Users, allowed: auth.hasPermission('member.read') },
-    { id: 'leads', label: t.leads, description: isArabic ? 'متابعة الاستفسارات وتحويل العملاء' : 'Follow up enquiries and convert leads', icon: Handshake, allowed: auth.hasPermission('lead.manage') },
-    { id: 'pos', label: t.pos, description: isArabic ? 'بيع منتجات المتجر وتحصيل ثمنها' : 'Sell store products and take payment', icon: ShoppingCart, allowed: auth.hasPermission('pos.sell') && auth.hasPermission('product.read') },
-    { id: 'cash', label: t.cash, description: isArabic ? 'جلسات الصندوق والمدفوعات والتحصيل' : 'Cash sessions, payments and collections', icon: Wallet, allowed: auth.hasPermission('cash.session') || auth.hasPermission('payment.collect') },
-    { id: 'invoices', label: t.invoices, description: isArabic ? 'مراجعة الفواتير الصادرة وطباعتها' : 'Review and print issued invoices', icon: FileText, allowed: auth.hasPermission('invoice.read') },
-    { id: 'audit', label: t.audit, description: isArabic ? 'مراجعة سجل الأحداث والتغييرات' : 'Review recorded events and changes', icon: ClipboardList, allowed: auth.hasPermission('audit.read') },
-    { id: 'reports', label: t.reports, description: isArabic ? 'عرض التقارير التشغيلية والمالية' : 'View operational and financial reports', icon: BarChart3, allowed: canViewReports },
-    { id: 'import', label: t.import, description: isArabic ? 'استيراد الأعضاء مع المعاينة والتحقق' : 'Import members with validation preview', icon: FileUp, allowed: auth.hasPermission('import.run') },
-    { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: Building2, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') || auth.hasPermission('staff.read') },
+  const actions: { id: QuickActionId; label: string; description: string; icon: LucideIcon; allowed: boolean }[] = [
+    { id: 'members', label: t.membersAction, description: isArabic ? 'البحث في ملفات الأعضاء وإدارة الاشتراكات' : 'Find member profiles and manage memberships', icon: APP_ICONS.members.icon, allowed: auth.hasPermission('member.read') },
+    { id: 'leads', label: t.leads, description: isArabic ? 'متابعة الاستفسارات وتحويل العملاء' : 'Follow up enquiries and convert leads', icon: APP_ICONS.leads.icon, allowed: auth.hasPermission('lead.manage') },
+    { id: 'pos', label: t.pos, description: isArabic ? 'بيع منتجات المتجر وتحصيل ثمنها' : 'Sell store products and take payment', icon: APP_ICONS.pos.icon, allowed: auth.hasPermission('pos.sell') && auth.hasPermission('product.read') },
+    { id: 'cash', label: t.cash, description: isArabic ? 'جلسات الصندوق والمدفوعات والتحصيل' : 'Cash sessions, payments and collections', icon: APP_ICONS.cash.icon, allowed: auth.hasPermission('cash.session') || auth.hasPermission('payment.collect') },
+    { id: 'invoices', label: t.invoices, description: isArabic ? 'مراجعة الفواتير الصادرة وطباعتها' : 'Review and print issued invoices', icon: APP_ICONS.invoices.icon, allowed: auth.hasPermission('invoice.read') },
+    { id: 'audit', label: t.audit, description: isArabic ? 'مراجعة سجل الأحداث والتغييرات' : 'Review recorded events and changes', icon: APP_ICONS.audit.icon, allowed: auth.hasPermission('audit.read') },
+    { id: 'reports', label: t.reports, description: isArabic ? 'عرض التقارير التشغيلية والمالية' : 'View operational and financial reports', icon: APP_ICONS.reports.icon, allowed: canViewReports },
+    { id: 'import', label: t.import, description: isArabic ? 'استيراد الأعضاء مع المعاينة والتحقق' : 'Import members with validation preview', icon: APP_ICONS.import.icon, allowed: auth.hasPermission('import.run') },
+    { id: 'administration', label: t.administration, description: isArabic ? 'إدارة الفروع والخطط والفريق' : 'Manage branches, plans and staff', icon: APP_ICONS.administration.icon, allowed: auth.hasPermission('branch.manage') || auth.hasPermission('plan.manage') || auth.hasPermission('staff.manage') || auth.hasPermission('staff.read') },
   ];
   const permittedActions = actions.filter((action) => action.allowed);
   const visibleActions = permittedActions.filter((action) => quickActionVisibility[action.id] !== false);

@@ -1893,6 +1893,10 @@ test('subscription plans workspace manages plan prices while administration mana
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'قائمة الباقات' }).click();
+  // The unpinned sidebar overlays the page while the pointer is over it. Move into the
+  // workspace so it retracts before interacting with controls near the sidebar edge.
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
 
@@ -1936,6 +1940,8 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();
@@ -2157,6 +2163,7 @@ for (const scenario of roleNavigationScenarios) {
 
 
 test('branch manager sees only the administration sections granted to the role', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const permissions = ['staff.manage', 'staff.read', 'staff.create', 'staff.update', 'staff.password.reset', 'staff.status', 'member.read', 'member.write', 'lead.manage', 'subscription.sell', 'subscription.freeze', 'subscription.cancel', 'discount.apply', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'checkin.record', 'report.view', 'import.run', 'audit.read'];
   const requests = [];
   await mockApi(page, {
@@ -2173,7 +2180,16 @@ test('branch manager sees only the administration sections granted to the role',
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
-  await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
+  // The unpinned rail overlays the settings workspace when hovered. Keyboard activation
+  // verifies that the underlying settings controls remain reachable without changing page width.
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const staffGroup = settingsGroups.getByRole('button', { name: 'الموظفون والصلاحيات', exact: true });
+  await staffGroup.focus();
+  await staffGroup.press('Enter');
+  const settingsItems = page.getByRole('navigation', { name: 'عناصر الإعدادات' });
+  const staffItem = settingsItems.getByRole('button', { name: 'الموظفون', exact: true });
+  await staffItem.focus();
+  await staffItem.press('Enter');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.locator('select[name="role"] option')).toHaveCount(3);
   // Role names are shown in the interface language; the values sent to the API stay the role codes.
@@ -2576,7 +2592,7 @@ test('subscription register is permission-gated and reads the member-owned branc
 
   await page.getByRole('button', { name: 'التالي' }).click();
   await expect.poll(() => requests.at(-1)?.page).toBe('2');
-  await expect(page.getByText('قادم')).toBeVisible();
+  await expect(page.getByTestId('subscription-register-row-subscription-2').getByText('قادم', { exact: true })).toBeVisible();
 
   await page.goto('/admin/#/subscriptions');
   await expect(page).toHaveURL(/\/admin\/#\/subscriptions$/);
@@ -3194,6 +3210,10 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
   await login(page);
 
   const sidebar = page.locator('aside');
+  // Pin before measuring icon tiles: the appearance-settings navigation must not collapse the rail mid-test.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
   const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
   const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
 
@@ -3217,6 +3237,59 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
 
   // The choice is kept for this user on this device.
   expect(branding.accentMode).toBe('liquid');
+});
+
+
+test('liquid glass section icons come from one registry and can be turned to one colour', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore();
+  await mockApi(page, {
+    id: 'owner-liquid-icons',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view', 'invoice.read'],
+  }, { branding });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  // Keep the sidebar expanded while comparing icon tile dimensions across the colour toggle.
+  await sidebar.getByRole('button', { name: 'تثبيت القائمة الجانبية مفتوحة' }).click();
+  await page.getByRole('main').hover();
+  await expect(sidebar).toHaveAttribute('data-sidebar-collapsed', 'false');
+  const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
+  const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
+  const box = (locator) => locator.evaluate((element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; });
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const generalTile = settingsGroups.getByRole('button', { name: 'عام', exact: true }).locator('.settings-card-icon');
+
+  await openAppearanceSettings(page);
+  const tileSizeBefore = await box(membersTile);
+  const settingsTileSizeBefore = await box(generalTile);
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="on"]')).toHaveCount(1);
+
+  // Settings rows now carry glossy section tiles too, and no tile changes size.
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toContain('linear-gradient');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+  expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
+  // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
+  await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+
+  // The person's switch turns every section icon back to one colour, while the glass stays.
+  const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });
+  await expect(colourSwitch).toBeChecked();
+  await colourSwitch.uncheck();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="off"]')).toHaveCount(1);
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+
+  // The switch is kept on this device and comes back on.
+  await colourSwitch.check();
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toContain('linear-gradient');
 });
 
 

@@ -1,0 +1,53 @@
+import { useSyncExternalStore } from 'react';
+
+// UI-ICONS-01: a per-person, per-device switch for the coloured section icons of the liquid glass colour style.
+// Kept locally like the motion effects and the sidebar look; nothing is sent to the server. On by default, so the
+// liquid glass style looks as it did before the switch existed until someone turns it off.
+
+const CHANGE_EVENT = 'arimas:color-icons-changed';
+
+type IconStorage = Pick<Storage, 'getItem' | 'setItem'>;
+
+export function colorIconsStorageKey(userId: string | null | undefined): string {
+  return `arimas.color-icons:${userId ?? 'anonymous'}`;
+}
+
+export function readColorIcons(userId: string | null | undefined, storage: Pick<IconStorage, 'getItem'>): boolean {
+  try {
+    return storage.getItem(colorIconsStorageKey(userId)) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
+export function persistColorIcons(userId: string | null | undefined, enabled: boolean, storage: Pick<IconStorage, 'setItem'>): void {
+  try {
+    storage.setItem(colorIconsStorageKey(userId), enabled ? 'on' : 'off');
+  } catch {
+    // A full or blocked storage keeps the icons as they are on this visit.
+  }
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGE_EVENT));
+}
+
+function subscribe(onChange: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
+  window.addEventListener(CHANGE_EVENT, onChange);
+  window.addEventListener('storage', onChange);
+  return () => {
+    window.removeEventListener(CHANGE_EVENT, onChange);
+    window.removeEventListener('storage', onChange);
+  };
+}
+
+function localStore(): Pick<Storage, 'getItem'> {
+  try {
+    return window.localStorage;
+  } catch {
+    return { getItem: () => null };
+  }
+}
+
+/** Whether the signed-in person wants coloured section icons, kept in step with Settings and other tabs. */
+export function useColorIcons(userId: string | null | undefined): boolean {
+  return useSyncExternalStore(subscribe, () => readColorIcons(userId, localStore()), () => true);
+}

@@ -113,6 +113,9 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     setResults([]);
     setTotal(0);
     setError(false);
+    setScanResult(null);
+    setStaffScanResult(null);
+    setCheckInError(null);
     setOpen(false);
     inputRef.current?.focus();
   }
@@ -250,7 +253,6 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
             if (blurTimer.current !== null) { window.clearTimeout(blurTimer.current); blurTimer.current = null; }
             if (query.trim()) setOpen(true);
           }}
-          onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); inputRef.current?.blur(); } }}
           placeholder={labels.placeholder}
           value={query}
         />

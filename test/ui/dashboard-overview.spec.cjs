@@ -42,7 +42,6 @@ async function login(page) {
 }
 
 test('dashboard overview uses the selected branch summary and exposes only permitted quick actions', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' });
   await mockAuth(page, {
     id: 'owner-1',
     fullName: 'مالك تجريبي',

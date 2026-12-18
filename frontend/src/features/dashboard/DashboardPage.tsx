@@ -102,6 +102,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
   const [customizeAllowed, setCustomizeAllowed] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [draggedWidget, setDraggedWidget] = useState<WidgetId | null>(null);
+  const [attendanceRefreshKey, setAttendanceRefreshKey] = useState(0);
 
   // A quiet reload (LIVE-SYNC-01) keeps today's figures on screen and never cancels a reload the staff member started.
   const loadSummary = useCallback(async (quiet = false) => {
@@ -253,7 +254,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
       />
 
       {auth.hasPermission('member.read') && (
-        <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} />
+        <DashboardGlobalSearch branchId={branchId} isArabic={isArabic} onCheckInRecorded={() => setAttendanceRefreshKey((current) => current + 1)} />
       )}
 
       {/* DASH-QA-001: the "+" button opens the quick actions (add member today; expense and invite later). */}
@@ -310,7 +311,7 @@ export default function DashboardPage({ isArabic, onNavigate }: Props) {
             <h2 className="text-lg font-extrabold text-slate-950">{t.attendance}</h2>
             {customizeAllowed && widgetControls('attendance')}
           </div>
-          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" />
+          <ReceptionPage key={`attendance-${branchId ?? 'no-branch'}`} isArabic={isArabic} mode="activity" refreshKey={attendanceRefreshKey} />
         </section>
       )}
 

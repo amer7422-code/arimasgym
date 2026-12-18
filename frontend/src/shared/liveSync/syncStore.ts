@@ -95,7 +95,7 @@ function scheduleRetry() {
     set({ nextRetryAt: null });
     return;
   }
-  const delay = RETRY_DELAYS_MS[Math.min(snapshot.attempt, RETRY_DELAYS_MS.length - 1)];
+  const delay = RETRY_DELAYS_MS[Math.min(snapshot.attempt, RETRY_DELAYS_MS.length - 1)] ?? 60_000;
   set({ nextRetryAt: Date.now() + delay });
   retryTimer = setTimeout(() => { void probe(); }, delay);
 }

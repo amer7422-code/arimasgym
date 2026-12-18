@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState } from '../../shared/ui/Primitives';
 import { catalogApi, categoryTree, unitName, type CatalogStatus, type Category, type ProductDetail, type ProductListItem, type StockFilter, type Unit } from './catalogApi';
-import ProductEditor, { SECONDARY_BUTTON } from './ProductEditor';
+import ProductEditor from './ProductEditor';
 import { ProductImage } from './productImages';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
 

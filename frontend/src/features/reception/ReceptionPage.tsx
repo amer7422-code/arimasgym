@@ -74,6 +74,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     currentBranch: isArabic ? 'الفرع الحالي' : 'Current branch',
     branch: isArabic ? 'الفرع' : 'Branch',
     empty: isArabic ? 'لا توجد حركات حضور لهذا الفرع اليوم.' : 'No check-ins recorded for this branch today.',
+    emptyAll: isArabic ? 'لا توجد حركات حضور مسجلة اليوم في أي فرع.' : 'No check-ins recorded today across branches.',
     loading: isArabic ? 'جارٍ تحميل سجل الحضور…' : 'Loading check-in history…',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
     previous: isArabic ? 'السابق' : 'Previous',
@@ -333,7 +334,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
             <button className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => void loadToday(page)} type="button">{text.retry}</button>
           </div>
         ) : rows.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm text-slate-500">{text.empty}</p>
+          <p className="px-6 py-12 text-center text-sm text-slate-500">{viewAllBranches ? text.emptyAll : text.empty}</p>
         ) : mode === 'activity' ? (
           <ol aria-label={text.today} className="space-y-0 px-5 py-4 sm:px-7" data-testid="attendance-timeline">
             {rows.map((row, index) => {
@@ -389,7 +390,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch.timezone)}</td>
+                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch?.timezone || branch?.timezone || undefined)}</td>
                     {viewAllBranches && <td className="px-5 py-3">{row.branch.name}</td>}
                     <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : row.guestName ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">

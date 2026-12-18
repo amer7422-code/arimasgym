@@ -148,8 +148,8 @@ test('reception uses the existing branch-scoped API and displays the server deci
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
+    permissions: ['checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.record', 'checkin.history.read'] }],
   };
   await mockApi(page, user);
   const listBranches = [];
@@ -226,8 +226,8 @@ test('late reception history from a previous owner branch cannot replace the new
     fullName: 'مالك تجريبي',
     phone: '+249900000000',
     roles: ['OWNER'],
-    permissions: ['checkin.record'],
-    branchPermissions: [{ branchId: null, permissions: ['checkin.record'] }],
+    permissions: ['checkin.record', 'checkin.history.read'],
+    branchPermissions: [{ branchId: null, permissions: ['checkin.record', 'checkin.history.read'] }],
   });
   const branchRequests = [];
   await page.route('**/check-ins**', async (route) => {

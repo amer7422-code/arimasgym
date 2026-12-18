@@ -1896,6 +1896,8 @@ test('subscription plans workspace manages plan prices while administration mana
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'قائمة الباقات' }).click();
+  // The sidebar stays hover-expanded over the start of the content until the pointer leaves it, as a user's would.
+  await page.mouse.move(640, 400);
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
 
@@ -1923,6 +1925,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByText('تم تحديث الباقة.')).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'إضافة باقة' }).click();
+  await page.mouse.move(640, 400);
   await expect(page).toHaveURL(/#\/plans\/new$/);
   await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toBeVisible();
   await page.getByLabel('اسم الباقة').fill('باقة تجريبية');

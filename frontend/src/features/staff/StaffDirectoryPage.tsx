@@ -139,7 +139,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
     });
   }, [staff, query, searchMethodsEnabled, teamFilter, roleFilter, typeFilter, statusFilter, branchFilter]);
 
-  const filterCount = [query.trim(), teamFilter, roleFilter, typeFilter, statusFilter, branchFilter].filter(Boolean).length;
+  const filterCount = [searchMethodsEnabled ? query.trim() : '', teamFilter, roleFilter, typeFilter, statusFilter, branchFilter].filter(Boolean).length;
 
   if (!canRead) return <NoPermission isArabic={isArabic} />;
 
@@ -148,6 +148,12 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
 
   function resetFilters() {
     setQuery(''); setSearchMethodsEnabled(false); setTeamFilter(''); setRoleFilter(''); setTypeFilter(''); setStatusFilter(''); setBranchFilter('');
+  }
+
+  function toggleSearchMethods() {
+    const nextEnabled = !searchMethodsEnabled;
+    setSearchMethodsEnabled(nextEnabled);
+    if (!nextEnabled) setQuery('');
   }
 
   function openFile(member: Staff) {
@@ -276,7 +282,7 @@ export default function StaffDirectoryPage({ isArabic }: Props) {
       </section>
 
       <section className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm">
-        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">{pick('طرق البحث', 'Search methods')}</h2><div className="flex items-center gap-3"><button className="text-xs text-indigo-700 hover:underline" onClick={resetFilters} type="button">{pick('مسح التصفية', 'Clear filters')}</button><button aria-pressed={searchMethodsEnabled} className={searchMethodsEnabled ? 'secondary-button' : 'primary-button'} onClick={() => setSearchMethodsEnabled((enabled) => !enabled)} type="button">{searchMethodsEnabled ? pick('إيقاف', 'Disable') : pick('تفعيل', 'Enable')}</button></div></div>
+        <div className="flex items-center justify-between gap-3"><h2 className="text-sm font-extrabold">{pick('طرق البحث', 'Search methods')}</h2><div className="flex items-center gap-3"><button className="text-xs text-indigo-700 hover:underline" onClick={resetFilters} type="button">{pick('مسح التصفية', 'Clear filters')}</button><button aria-pressed={searchMethodsEnabled} className={searchMethodsEnabled ? 'secondary-button' : 'primary-button'} onClick={toggleSearchMethods} type="button">{searchMethodsEnabled ? pick('إيقاف', 'Disable') : pick('تفعيل', 'Enable')}</button></div></div>
         {searchMethodsEnabled && <label className="block space-y-1 text-sm"><span>{pick('بحث', 'Search')}</span><input autoFocus className="form-control" onChange={(e) => setQuery(e.target.value)} placeholder={pick('الاسم أو الهاتف أو البريد', 'Name, phone or email')} value={query} /></label>}
         <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
           {canReadTeams && <label className="space-y-1 text-sm"><span>{pick('الفريق', 'Team')}</span><select className="form-control" onChange={(e) => setTeamFilter(e.target.value)} value={teamFilter}><option value="">{pick('كل الفرق', 'All teams')}</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select></label>}

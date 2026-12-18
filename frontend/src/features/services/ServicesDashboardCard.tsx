@@ -49,6 +49,7 @@ export default function ServicesDashboardCard({ isArabic, onOpen }: { isArabic: 
           icon={<AppIcon className="h-6 w-6" name="services" />}
           onClick={() => onOpen('services')}
           section="services"
+          showArrow
           title={pick('الخدمات', 'Services')}
         >
           <span className="mt-4 block text-4xl font-black tabular-nums text-slate-950">{summary.activeServices}</span>
@@ -61,6 +62,7 @@ export default function ServicesDashboardCard({ isArabic, onOpen }: { isArabic: 
           icon={<AppIcon className="h-6 w-6" name="serviceBookings" />}
           onClick={() => onOpen('serviceBookings')}
           section="serviceBookings"
+          showArrow
           title={pick('الحجوزات', 'Bookings')}
         >
           <span className="mt-4 grid grid-cols-2 divide-x divide-slate-200 rtl:divide-x-reverse">

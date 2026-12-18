@@ -16,7 +16,7 @@ type Props = {
  * Shared dashboard card shell for service, booking and quick-action entries.
  * Future dashboard action cards should use this component to inherit the approved visual system.
  */
-export default function DashboardActionCard({ section, title, icon, onClick, children, footer, description, showArrow = true }: Props) {
+export default function DashboardActionCard({ section, title, icon, onClick, children, footer, description, showArrow = false }: Props) {
   const cardClass = 'group relative flex h-full min-h-40 w-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-5 pt-6 text-start transition hover:border-slate-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500';
 
   return (

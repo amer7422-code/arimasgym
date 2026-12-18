@@ -56,6 +56,7 @@ describe('dashboard action card', () => {
         icon={<span>Icon</span>}
         onClick={vi.fn()}
         section="serviceBookings"
+        showArrow
         title="Bookings"
       >
         <span data-testid="metric">12</span>

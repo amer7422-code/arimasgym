@@ -326,7 +326,28 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
 
   useEffect(() => {
     if (!initialMemberId || detail?.id !== initialMemberId || !initialAction) return;
-    if (initialAction === 'edit' && formMode !== 'edit') startEdit();
+    if (initialAction === 'edit' && formMode !== 'edit' && detail) {
+      setActionError(null);
+      setForm({
+        fullName: detail.fullName,
+        phone: detail.phone ?? '',
+        email: detail.email ?? '',
+        gender: detail.gender ?? '',
+        birthDate: detail.birthDate ?? '',
+        emergencyContactName: detail.emergencyContactName ?? '',
+        emergencyContactPhone: detail.emergencyContactPhone ?? '',
+        notes: detail.notes ?? '',
+        identityType: detail.identityType ?? '',
+        identityNumber: detail.identityNumber ?? '',
+        guardianName: detail.guardianName ?? '',
+        guardianPhone: detail.guardianPhone ?? '',
+        guardianRelation: detail.guardianRelation ?? '',
+        overrideReason: '',
+        photo: '',
+        status: detail.status,
+      });
+      setFormMode('edit');
+    }
     if (initialAction === 'sell') document.getElementById('member-subscriptions-heading')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [detail?.id, formMode, initialAction, initialMemberId]);
 

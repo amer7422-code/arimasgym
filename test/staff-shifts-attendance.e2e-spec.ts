@@ -173,6 +173,7 @@ describe('staff shifts and attendance (e2e)', () => {
     expect(selfFix.body.status).toBe('PENDING');
     await as(tok.manager).post(`/hr/attendance/corrections/${selfFix.body.id}/approve`, {}).expect(403);
 
+    await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN' }).expect(201);
     const coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     const coach2Event = coach2Daily.rows[0].events[0];
     const moved = await as(tok.manager).post('/hr/attendance/corrections', {

@@ -125,7 +125,7 @@ function AutomationsList({ isArabic, embedded = false }: Props & { embedded?: bo
     <div className="space-y-6" data-testid={embedded ? 'whatsapp-automations-section' : undefined}>
       {embedded ? (
         <header className="flex items-start gap-3">
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><Zap aria-hidden="true" className="h-5 w-5" /></span>
+          <span className="app-icon-tile grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><Zap aria-hidden="true" className="h-5 w-5" /></span>
           <div className="min-w-0">
             <h2 className="text-lg font-extrabold text-slate-900">{t.title}</h2>
             <p className="mt-1 text-sm text-slate-500">{t.description}</p>

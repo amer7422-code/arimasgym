@@ -91,13 +91,18 @@ export function appIconToneStyle(name: AppIconName): CSSProperties {
   return { '--icon-tone': APP_ICONS[name].tone } as CSSProperties;
 }
 
-export type AppIconVariant = 'glyph' | 'badge' | 'duotone';
+// UI-ICONS-02, the owner's rule for every icon, now and in future features (docs/UI-ICONS-02-icon-rules.md):
+// a section or page icon is a badge (section-colour tile, white drawing); a standalone icon such as a card header
+// is a tile (white tile, drawing in the colour of its job); an icon in a button, row or table is a glyph, with no
+// tile, and appIcon.css colours it by its job. Pick the drawing for what the item does.
+export type AppIconVariant = 'glyph' | 'badge' | 'tile' | 'duotone';
 
 type AppIconProps = {
   name: AppIconName;
   /** glyph: the drawing alone, in the text colour. badge: the drawing inside a rounded tile that turns into a
-   * coloured glass tile in the liquid glass style. duotone: the drawing alone, tinted with the section colour in
-   * the liquid glass style, for small places where a tile would be too heavy. */
+   * section-colour tile with a white drawing in the liquid glass style. tile: a standalone icon on a white tile,
+   * the drawing in its section colour, in the liquid glass style. duotone: the drawing alone, tinted with the
+   * section colour in the liquid glass style, for small places where a tile would be too heavy. */
   variant?: AppIconVariant;
   /** Classes for the outer element: the tile of a badge or duotone, or the drawing of a glyph. */
   className?: string;
@@ -119,7 +124,7 @@ export function AppIcon({ name, variant = 'glyph', className, iconClassName, siz
     return <Icon {...a11y} className={`${className ?? ''}${mirror}`.trim() || undefined} size={size} />;
   }
 
-  const wrapperClass = variant === 'badge' ? 'app-icon-badge' : 'app-icon-duotone';
+  const wrapperClass = variant === 'badge' ? 'app-icon-badge' : variant === 'tile' ? 'app-icon-tile' : 'app-icon-duotone';
   return (
     <span {...a11y} className={`${wrapperClass} app-icon-toned${className ? ` ${className}` : ''}`} data-app-icon={name} style={appIconToneStyle(name)} title={title}>
       <Icon aria-hidden="true" className={`${iconClassName ?? ''}${mirror}`.trim() || undefined} size={size} />

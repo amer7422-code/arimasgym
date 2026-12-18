@@ -146,7 +146,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
                 {results.map((member) => (
                   <li key={member.id}>
                     <button className="flex w-full items-center gap-3 px-4 py-3 text-start transition hover:bg-slate-50 focus:bg-slate-50 focus:outline-none" onMouseDown={(event) => event.preventDefault()} onClick={() => openMember(member.id)} type="button">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><UserRound className="h-4 w-4" /></span>
+                      <span className="app-icon-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600"><UserRound className="h-4 w-4" /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-bold text-slate-900">{member.fullName}</span>
                         <span className="mt-0.5 block truncate text-xs text-slate-500">{labels.memberNo} #{member.memberNo}{member.phone ? ` · ${member.phone}` : ''}</span>

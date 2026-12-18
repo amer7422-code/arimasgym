@@ -139,7 +139,7 @@ export function WhatsappDailySummaryCard({ isArabic }: { isArabic: boolean }) {
   return (
     <section className="space-y-4 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm" data-testid="whatsapp-daily-summary">
       <div className="flex items-start gap-3">
-        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><ClipboardList aria-hidden="true" className="h-5 w-5" /></span>
+        <span className="app-icon-tile grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emerald-50 text-emerald-700"><ClipboardList aria-hidden="true" className="h-5 w-5" /></span>
         <div className="min-w-0">
           <h2 className="text-base font-extrabold text-slate-900">{t.title}</h2>
           <p className="mt-1 text-xs text-slate-500">{t.help}</p>

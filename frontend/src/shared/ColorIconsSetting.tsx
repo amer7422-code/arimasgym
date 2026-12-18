@@ -20,8 +20,8 @@ export default function ColorIconsSetting({ isArabic, userId, liquidActive }: Pr
           <span className="block text-sm font-bold text-slate-900">{isArabic ? 'أيقونات الأقسام الملوّنة' : 'Colourful section icons'}</span>
           <span className="mt-0.5 block text-xs leading-5 text-slate-500">
             {isArabic
-              ? 'في نمط الزجاج السائل، تظهر أيقونة كل قسم في مربع لامع بلونه في القائمة ولوحة التحكم والإعدادات. إيقافه يعيدها بلون واحد.'
-              : 'In the liquid glass style, each section icon sits on a glossy tile in its own colour in the menu, dashboard and settings. Turning it off makes them one colour.'}
+              ? 'في نمط الزجاج السائل، تظهر أيقونة كل قسم في مربع بلونه، والأيقونات المستقلة في مربع أبيض، وباقي الأيقونات بلون وظيفتها. إيقافه يعيدها كلها بلون واحد.'
+              : 'In the liquid glass style, each section icon sits on a tile in its own colour, standalone icons on a white tile, and every other icon takes the colour of its job. Turning it off makes them all one colour.'}
           </span>
         </span>
         <input checked={enabled} className="mt-1 h-5 w-5 shrink-0" id="color-section-icons" onChange={(event) => save(event.target.checked)} role="switch" type="checkbox" />

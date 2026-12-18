@@ -1,16 +1,21 @@
 import type { CSSProperties } from 'react';
 import {
-  Activity, BadgeCheck, Banknote, BarChart3, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarPlus, CalendarRange,
-  ClipboardList, Clock, ConciergeBell, CreditCard, Dumbbell, FileText, FileUp, FolderTree, Gift, Handshake, Hourglass, IdCard,
+  Activity, BadgeCheck, Banknote, Building2, CalendarCheck, CalendarClock, CalendarDays, CalendarPlus, CalendarRange,
+  ConciergeBell, CreditCard, Dumbbell, FileText, FileUp, FolderTree, Gift, Handshake, Hourglass, IdCard,
   LayoutDashboard, LayoutGrid, LayoutPanelTop, Library, MessageSquareText, Package, Palette, PanelsTopLeft, PlugZap, PlusCircle,
-  QrCode, ReceiptText, RefreshCw, Repeat, ScrollText, Settings, ShieldCheck, ShoppingCart, SlidersHorizontal, Smartphone, Tags,
+  QrCode, ReceiptText, RefreshCw, Repeat, ScrollText, Settings, Shapes, ShieldCheck, ShoppingCart, SlidersHorizontal, Smartphone, Tags,
   UserCheck, UserPlus, UserRoundCheck, UserRoundPlus, Users, Wallet, type LucideIcon,
 } from 'lucide-react';
+import { contrastRatio, mix, normalizeHex } from '../clubIdentity';
+import { SolidAlert, SolidBell, SolidBulb, SolidClipboard, SolidStar, SolidTicket, SolidTrend, SolidUserCheck } from './solidGlyphs';
 
 // UI-ICONS-01: the one place that says which icon and which colour each section, page and setting uses.
 // A screen asks for an icon by name; it never imports the drawing itself. The colour only shows in the
 // "liquid glass" colour style while the person's "colourful section icons" switch is on (appIcon.css);
 // in every other style the icon keeps the colour of the text around it, as before.
+// UI-ICONS-03 (owner, 18 Dec): the eight reference concepts (notes, notifications, complaints, suggestions,
+// ratings, growth, check-ins, subscriptions) use the solid drawings in solidGlyphs.tsx, and IconFrame.tsx draws
+// any entry as a soft squircle tile with an optional count.
 
 type AppIconEntry = {
   icon: LucideIcon;
@@ -18,6 +23,9 @@ type AppIconEntry = {
   tone: string;
   /** Arrows and other directional drawings that should face the other way in Arabic. */
   mirrorInRtl?: boolean;
+  /** dark: the drawing is dark brown on this tile instead of white, for warm amber and yellow tiles where white
+   * would be hard to read. Left out, a hex tone picks the colour that reads better (inkForTone). */
+  ink?: 'dark' | 'light';
 };
 
 const ENTRIES = {
@@ -27,7 +35,7 @@ const ENTRIES = {
   memberCreate: { icon: UserPlus, tone: 'var(--acc-memberCreate)' },
   followUps: { icon: CalendarClock, tone: 'var(--acc-followUps)' },
   expiring: { icon: Hourglass, tone: 'var(--acc-expiring)' },
-  subscriptions: { icon: ClipboardList, tone: 'var(--acc-subscriptions)' },
+  subscriptions: { icon: SolidTicket, tone: '#6d46dc' },
   leads: { icon: Handshake, tone: 'var(--acc-leads)' },
   import: { icon: FileUp, tone: 'var(--acc-import)' },
   plans: { icon: Tags, tone: 'var(--acc-plans)' },
@@ -44,10 +52,10 @@ const ENTRIES = {
   whatsappSettings: { icon: PlugZap, tone: 'var(--acc-whatsappSettings)' },
   cash: { icon: Wallet, tone: 'var(--acc-cash)' },
   invoices: { icon: FileText, tone: 'var(--acc-invoices)' },
-  reports: { icon: BarChart3, tone: 'var(--acc-reports)' },
+  reports: { icon: SolidClipboard, tone: '#5546d8' },
   staffUsers: { icon: UserRoundCheck, tone: '#4f6fa8' },
   staffCreate: { icon: UserRoundPlus, tone: '#5a7cc2' },
-  staffAttendance: { icon: Clock, tone: '#2e869a' },
+  staffAttendance: { icon: SolidUserCheck, tone: '#0b8780' },
   shiftPlanner: { icon: CalendarDays, tone: '#3f7fc9' },
   shiftTemplates: { icon: CalendarRange, tone: '#5a6fc4' },
   shiftRotation: { icon: Repeat, tone: '#6d68bd' },
@@ -65,7 +73,7 @@ const ENTRIES = {
 
   // Settings groups and the settings that have no page of their own.
   settings: { icon: SlidersHorizontal, tone: '#64748b' },
-  subscriptionsGroup: { icon: CreditCard, tone: 'var(--acc-subscriptions)' },
+  subscriptionsGroup: { icon: CreditCard, tone: '#6d46dc' },
   branding: { icon: Palette, tone: '#c2577a' },
   branches: { icon: Building2, tone: '#5d7894' },
   liveSync: { icon: RefreshCw, tone: '#2f8fb0' },
@@ -74,6 +82,18 @@ const ENTRIES = {
   registration: { icon: IdCard, tone: '#24857c' },
   addMemberLayout: { icon: PanelsTopLeft, tone: '#2d9a8a' },
   inviteFriend: { icon: Gift, tone: '#c76b4a' },
+
+  // UI-ICONS-03: the eight reference concepts from the owner's image, for KPI cards, alerts, menus and badges.
+  // Colours are checked so the drawing keeps at least 3:1 contrast with the middle of its tile (WCAG 1.4.11).
+  notes: { icon: SolidClipboard, tone: '#5546d8' },
+  notifications: { icon: SolidBell, tone: '#f5a524', ink: 'dark' },
+  complaints: { icon: SolidAlert, tone: '#e23a4d' },
+  suggestions: { icon: SolidBulb, tone: '#2273da' },
+  ratings: { icon: SolidStar, tone: '#d4540a' },
+  growth: { icon: SolidTrend, tone: '#168747' },
+  checkins: { icon: SolidUserCheck, tone: '#0b8780' },
+  // The safe fallback for a name the registry does not know yet: a neutral grey tile.
+  fallback: { icon: Shapes, tone: '#64748b' },
 } satisfies Record<string, AppIconEntry>;
 
 export type AppIconName = keyof typeof ENTRIES;
@@ -86,9 +106,80 @@ export function isAppIconName(value: string): value is AppIconName {
   return Object.prototype.hasOwnProperty.call(ENTRIES, value);
 }
 
+/** Other words for the same concepts, so a screen (the KPI cards, a menu) can ask by the name it already uses. */
+export const APP_ICON_ALIASES: Readonly<Record<string, AppIconName>> = {
+  clipboardList: 'notes',
+  clipboard: 'notes',
+  bell: 'notifications',
+  alertTriangle: 'complaints',
+  triangleAlert: 'complaints',
+  warning: 'complaints',
+  lightbulb: 'suggestions',
+  ideas: 'suggestions',
+  star: 'ratings',
+  favorites: 'ratings',
+  trendingUp: 'growth',
+  trend: 'growth',
+  average: 'growth',
+  userCheck: 'checkins',
+  attendance: 'checkins',
+  ticket: 'subscriptions',
+};
+
+/** The registry name for a name or an alias; the fallback tile for anything unknown, so a screen never breaks. */
+export function resolveAppIconName(value: string | null | undefined): AppIconName {
+  if (!value) return 'fallback';
+  if (isAppIconName(value)) return value;
+  return APP_ICON_ALIASES[value] ?? 'fallback';
+}
+
 /** The inline colour variable a tile needs so the liquid glass styles can paint it in its section colour. */
-export function appIconToneStyle(name: AppIconName): CSSProperties {
-  return { '--icon-tone': APP_ICONS[name].tone } as CSSProperties;
+export function appIconToneStyle(name: AppIconName, toneOverride?: string | null): CSSProperties {
+  return { '--icon-tone': toneOverride ?? APP_ICONS[name].tone } as CSSProperties;
+}
+
+/** The drawing colour that reads on a tile of this colour: white, or dark brown on warm light tiles. The tile is a
+ * gradient, so the check uses its middle (the tone with 16% white), where the drawing sits. */
+export const DARK_INK = '#3b2f0b';
+export function inkForTone(tone: string): 'dark' | 'light' {
+  const hex = normalizeHex(tone);
+  if (!hex) return 'light';
+  const middle = mix(hex, '#ffffff', 0.16);
+  const onWhite = contrastRatio(middle, '#ffffff');
+  return onWhite >= 3 || onWhite >= contrastRatio(middle, DARK_INK) ? 'light' : 'dark';
+}
+
+export function appIconInk(name: AppIconName, toneOverride?: string | null): 'dark' | 'light' {
+  if (toneOverride) return inkForTone(toneOverride);
+  const entry: AppIconEntry = APP_ICONS[name];
+  return entry.ink ?? inkForTone(entry.tone);
+}
+
+// UI-ICONS-03: a club may give some concepts its own colour. Only the names below can be recoloured, and only with a
+// plain hex colour, so a club setting can never change what an icon means or slip anything else into the page.
+export const CLUB_RECOLOURABLE_ICONS: ReadonlySet<AppIconName> = new Set<AppIconName>([
+  'notes', 'notifications', 'complaints', 'suggestions', 'ratings', 'growth', 'checkins', 'subscriptions', 'home', 'members',
+]);
+const clubAccents = new Map<string, Partial<Record<AppIconName, string>>>();
+
+/** Sets a club's own icon colours. Names outside the allowlist and anything that is not a hex colour are dropped. */
+export function setClubIconAccents(clubId: string, accents: Readonly<Record<string, string>> | null): void {
+  if (!accents) {
+    clubAccents.delete(clubId);
+    return;
+  }
+  const kept: Partial<Record<AppIconName, string>> = {};
+  for (const [name, colour] of Object.entries(accents)) {
+    const hex = normalizeHex(colour);
+    if (hex && isAppIconName(name) && CLUB_RECOLOURABLE_ICONS.has(name)) kept[name] = hex;
+  }
+  clubAccents.set(clubId, kept);
+}
+
+/** A club's own colour for this icon, or null when the club has none (the registry colour applies). */
+export function clubIconAccent(name: AppIconName, clubId: string | null | undefined): string | null {
+  if (!clubId || !CLUB_RECOLOURABLE_ICONS.has(name)) return null;
+  return clubAccents.get(clubId)?.[name] ?? null;
 }
 
 // UI-ICONS-02, the owner's rule for every icon, now and in future features (docs/UI-ICONS-02-icon-rules.md):
@@ -126,7 +217,14 @@ export function AppIcon({ name, variant = 'glyph', className, iconClassName, siz
 
   const wrapperClass = variant === 'badge' ? 'app-icon-badge' : variant === 'tile' ? 'app-icon-tile' : 'app-icon-duotone';
   return (
-    <span {...a11y} className={`${wrapperClass} app-icon-toned${className ? ` ${className}` : ''}`} data-app-icon={name} style={appIconToneStyle(name)} title={title}>
+    <span
+      {...a11y}
+      className={`${wrapperClass} app-icon-toned${className ? ` ${className}` : ''}`}
+      data-app-icon={name}
+      data-ink={variant === 'badge' ? appIconInk(name) : undefined}
+      style={appIconToneStyle(name)}
+      title={title}
+    >
       <Icon aria-hidden="true" className={`${iconClassName ?? ''}${mirror}`.trim() || undefined} size={size} />
     </span>
   );

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock3, LoaderCircle, Pencil, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { parseCheckInInput } from '../reception/parse-check-in';
 
 type MemberSearchResult = {
   id: string;
@@ -35,6 +36,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(null);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInErrorMemberId, setCheckInErrorMemberId] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<CheckInResponse | null>(null);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<CheckInHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -66,8 +68,10 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
 
   useEffect(() => {
     const normalized = query.trim();
+    const parsedInput = parseCheckInInput(normalized);
+    const isScannedCode = Boolean(parsedInput && !('memberNo' in parsedInput));
     const version = ++requestVersion.current;
-    if (!enabled || !branchId || !normalized) {
+    if (!enabled || !branchId || !normalized || isScannedCode) {
       setResults([]);
       setTotal(0);
       setLoading(false);
@@ -123,6 +127,26 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   function openMember(memberId: string, action?: 'edit' | 'sell') {
     setOpen(false);
     window.location.hash = `#/members/${encodeURIComponent(memberId)}${action ? `?action=${action}` : ''}`;
+  }
+
+  async function submitScannedCode() {
+    if (!branchId || !canRecordCheckIn) return;
+    const parsed = parseCheckInInput(query);
+    if (!parsed || 'staffCode' in parsed) return;
+    setScanResult(null);
+    setCheckInError(null);
+    setCheckInErrorMemberId(null);
+    try {
+      const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, ...parsed } });
+      setScanResult(result);
+      setQuery('');
+      setResults([]);
+      setTotal(0);
+      setOpen(false);
+    } catch (error) {
+      setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
+      setCheckInErrorMemberId(null);
+    }
   }
 
   async function recordCheckIn(memberId: string) {
@@ -199,7 +223,17 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
             if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
             blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
           }}
-          onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+          onChange={(event) => { setQuery(event.target.value); setScanResult(null); setCheckInError(null); setOpen(true); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              const parsed = parseCheckInInput(query);
+              if (parsed && !('staffCode' in parsed) && canRecordCheckIn) {
+                event.preventDefault();
+                void submitScannedCode();
+              }
+            }
+            if (event.key === 'Escape') { setOpen(false); inputRef.current?.blur(); }
+          }}
           onFocus={() => {
             if (blurTimer.current !== null) { window.clearTimeout(blurTimer.current); blurTimer.current = null; }
             if (query.trim()) setOpen(true);
@@ -222,6 +256,15 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           <SlidersHorizontal className="h-5 w-5" />
         </button>
       </div>
+
+      {scanResult && (
+        <div className={`mt-2 rounded-xl border px-4 py-3 text-sm ${scanResult.result === 'ALLOWED' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`} role="status" aria-live="assertive">
+          <strong>{scanResult.result === 'ALLOWED' ? labels.allowed : labels.denied}</strong>
+          <span className="ms-2">{scanResult.reasonText}</span>
+          {scanResult.member && <span className="ms-2">{scanResult.member.fullName} · #{scanResult.member.memberNo}</span>}
+        </div>
+      )}
+      {checkInError && !checkInErrorMemberId && <p className="mt-2 text-sm text-rose-700" role="alert">{checkInError}</p>}
 
       {settingsOpen && (
         <div id="dashboard-search-settings" className="absolute end-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl" role="dialog" aria-label={labels.settings}>

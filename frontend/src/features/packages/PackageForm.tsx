@@ -183,7 +183,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
       if (editing) {
         // The discount cap is sent only when it changed, so other edits leave it as it is.
         const capChanged = discountCap.trim() !== (editing.maxDiscountPercent ?? '');
-        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), sessions: sessions.trim() ? Number(sessions) : null, trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
+        await packagesApi.update(editing.id, { name: name.trim(), price: price.trim(), maxFreezeDays: Number(freeze), isActive, typeId: typeId || null, showInApp, guardianRequired, guestPasses: Number(guestPasses || 0), trainerSessions: trainerSessions.trim() ? Number(trainerSessions) : null, trainerSessionDeductionMode, attendanceDays, attendanceDaysEnabled, attendanceDaysEnforced, attendanceTimesEnabled, attendanceTimesEnforced, accessWindows, ...(capChanged ? { maxDiscountPercent: discountCap.trim() || null } : {}) });
         onSaved(t.updated);
       } else {
         await packagesApi.create({
@@ -339,10 +339,16 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
         </Card>
 
         <Card icon={<SlidersHorizontal aria-hidden="true" className="h-5 w-5 text-slate-500" />} title={t.features}>
-          <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
-            <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
-            <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
-          </label>
+          {editing ? (
+            <dl className="grid gap-2 text-sm">
+              <div className="flex justify-between gap-3"><dt className="text-slate-500">{t.sessions}</dt><dd className="font-bold">{editing.sessions ?? t.unlimited}</dd></div>
+            </dl>
+          ) : (
+            <label className="grid gap-1 text-sm font-bold text-slate-700">{t.sessions}
+              <input className="form-control" inputMode="numeric" max={10000} min={1} name="sessions" onChange={(event) => setSessions(event.target.value)} type="number" value={sessions} />
+              <span className="text-xs font-normal text-slate-500">{t.sessionsHelp}</span>
+            </label>
+          )}
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.trainerSessions}
             <input className="form-control" inputMode="numeric" max={10000} min={1} name="trainerSessions" onChange={(event) => setTrainerSessions(event.target.value)} type="number" value={trainerSessions} />
             <span className="text-xs font-normal text-slate-500">{t.trainerSessionsHelp}</span>

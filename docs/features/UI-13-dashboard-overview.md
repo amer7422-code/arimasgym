@@ -15,6 +15,7 @@ Replace the React home placeholder with a real role-aware operational overview.
 - Gate KPI retrieval and display by `report.view`; users without this permission see no KPI request or financial/operational totals.
 - Show quick actions only when the authenticated user has the corresponding existing permission; Reception & check-in and Attendance activity are separate dashboard widgets, never quick actions.
 - Keep the check-in registration widget independently positioned at the top by default; attendance activity has its own visibility and ordering preference so it can be moved lower without moving registration.
+- Render the dashboard's existing branch-scoped attendance history as a compact RTL/LTR activity timeline (time, server-returned outcome, method and denied reason); preserve the existing paginated API, `checkin.history.read` gate and loading/error/empty states.
 - Allow each user who has dashboard customization access to show or hide each quick action they are permitted to use; save these preferences per user in the current browser.
 - Keep all navigation on the shared React shell and preserve `/admin/` as the legacy fallback.
 - Keep the desktop sidebar compact at rest and expand it on pointer hover or keyboard focus; a per-user pin preference can keep it expanded across reloads. The pin control replaces the redundant manual collapse/expand toggle. Mobile navigation remains a full-width drawer and never inherits desktop compact styling.

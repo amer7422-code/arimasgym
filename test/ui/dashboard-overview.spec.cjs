@@ -183,14 +183,14 @@ test('dashboard does not request financial or operational KPIs without report.vi
 });
 
 
-test('reception is embedded in the dashboard and its visibility preference is saved per user', async ({ page }) => {
+test('dashboard keeps one unified search and preserves attendance history visibility preferences', async ({ page }) => {
   await mockAuth(page, {
     id: 'reception-custom-1',
     fullName: 'موظف استقبال',
     phone: '+249922222222',
     roles: ['RECEPTIONIST'],
-    permissions: ['checkin.record', 'member.read'],
-    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'member.read'] }],
+    permissions: ['checkin.record', 'checkin.history.read', 'member.read'],
+    branchPermissions: [{ branchId: 'branch-1', permissions: ['checkin.record', 'checkin.history.read', 'member.read'] }],
   });
   await page.route('**/check-ins**', (route) => route.fulfill({
     status: 200,
@@ -206,22 +206,21 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   await login(page);
   await page.getByLabel('الفرع').selectOption('branch-1');
   await page.getByRole('button', { name: 'متابعة إلى النظام' }).click();
-  await expect(page.getByRole('heading', { name: /الاستقبال وتسجيل الحضور/ }).first()).toBeVisible();
-  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' })).toBeVisible();
+  await expect(page.getByLabel('رقم العضوية أو رمز QR')).toHaveCount(0);
+  await expect(page.getByRole('textbox')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور' })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'تخصيص الداشبورد' }).click();
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
   await expect(page.locator('#dashboard-attendance')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'حركة الحضور' })).toBeVisible();
-  // Move the independent attendance-activity widget down; registration stays at the top.
+  // Attendance history remains independently customizable without a second check-in input.
   await page.locator('#dashboard-attendance').getByRole('button', { name: 'تحريك العنصر لأسفل' }).click();
-  await expect.poll(() => page.locator('#dashboard-reception').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('0');
-  await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('2');
+  await expect.poll(() => page.locator('#dashboard-attendance').evaluate((element) => globalThis.getComputedStyle(element).order)).toBe('1');
   const attendanceOrder = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(attendanceOrder.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
+  expect(attendanceOrder.order).toEqual(['summary', 'attendance', 'quick']);
   const reordered = await page.evaluate(() => JSON.parse(globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1') || '{}'));
-  expect(reordered.order).toEqual(['reception', 'summary', 'attendance', 'quick']);
+  expect(reordered.order).toEqual(['summary', 'attendance', 'quick']);
   await expect(page.getByRole('main').getByRole('button', { name: /الاستقبال والحضور/ })).toHaveCount(0);
   const quickActionGroup = page.getByRole('group', { name: 'تخصيص الإجراءات السريعة' });
   await expect(quickActionGroup.getByLabel('إدارة الأعضاء')).toBeVisible();
@@ -232,10 +231,10 @@ test('reception is embedded in the dashboard and its visibility preference is sa
   expect(quickActionsSaved).toContain('"members":false');
   await page.getByRole('button', { name: 'استعادة الإجراءات الافتراضية' }).click();
   await expect(page.getByRole('main').getByRole('button', { name: /إدارة الأعضاء/ })).toBeVisible();
-  await page.getByLabel('الاستقبال وتسجيل الحضور').uncheck();
-  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+  await page.getByLabel('حركة الحضور').uncheck();
+  await expect(page.locator('#dashboard-attendance')).toHaveCount(0);
   const saved = await page.evaluate(() => globalThis.localStorage.getItem('arimas.dashboard.widgets.v1.reception-custom-1'));
-  expect(saved).toContain('"reception":false');
+  expect(saved).toContain('"attendance":false');
 });
 
 test('dashboard global search is enabled by default, searches from the first character and opens only branch-scoped member results', async ({ page }) => {

@@ -1893,6 +1893,10 @@ test('subscription plans workspace manages plan prices while administration mana
 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'قائمة الباقات' }).click();
+  // The unpinned sidebar overlays the page while the pointer is over it. Move into the
+  // workspace so it retracts before interacting with controls near the sidebar edge.
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
   await expect(page.getByText('شهري')).toBeVisible();
 
@@ -1936,6 +1940,8 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الإدارة والإعدادات' }).click();
+  await page.getByRole('main').hover();
+  await expect(page.locator('aside')).toHaveAttribute('data-sidebar-collapsed', 'true');
   await openSettingsItem(page, 'الموظفون والصلاحيات', 'الموظفون');
   await expect(page.getByRole('heading', { name: 'الموظفون والصلاحيات' })).toBeVisible();
   await expect(page.getByText('موظف تجريبي')).toBeVisible();

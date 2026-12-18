@@ -100,6 +100,8 @@ enum InvoiceSource {
   OPENING_BALANCE
   POS_SALE
   SERVICE_BOOKING
+  // SRV-03: a paid service sold on its own, such as extra freeze days.
+  SERVICE_SALE
 }
 
 enum InvoiceStatus {
@@ -256,19 +258,20 @@ model Branch {
   enrollmentDrafts                   MemberEnrollmentDraft[]
   memberFollowUps                    MemberFollowUp[]
   whatsappAccounts                   WhatsappAccount[]
-  employmentPlacements                EmploymentPlacement[]
-  staffTeams                          StaffTeam[]
-  shiftTemplates                      ShiftTemplate[]
-  employeeShifts                      EmployeeShift[]
-  attendanceEvents                    EmployeeAttendanceEvent[]
-  attendanceCorrections               EmployeeAttendanceCorrection[]
-  attendanceSettings                  AttendanceSettings?
-  leaveRequests                       LeaveRequest[]
-  payrollPeriods                      PayrollPeriod[]
-  services                            Service[]
-  serviceBookings                     ServiceBooking[]
-  serviceBranchPrices                 ServiceBranchPrice[]
-  serviceUses                         ServiceUse[]
+  employmentPlacements               EmploymentPlacement[]
+  staffTeams                         StaffTeam[]
+  shiftTemplates                     ShiftTemplate[]
+  employeeShifts                     EmployeeShift[]
+  attendanceEvents                   EmployeeAttendanceEvent[]
+  attendanceCorrections              EmployeeAttendanceCorrection[]
+  attendanceSettings                 AttendanceSettings?
+  leaveRequests                      LeaveRequest[]
+  payrollPeriods                     PayrollPeriod[]
+  services                           Service[]
+  serviceBookings                    ServiceBooking[]
+  serviceSales                       ServiceSale[]
+  serviceBranchPrices                ServiceBranchPrice[]
+  serviceUses                        ServiceUse[]
 
   @@map("branches")
 }
@@ -320,32 +323,32 @@ model BranchCounter {
 // ---------- Identity ----------
 
 model User {
-  id                 String     @id @default(uuid()) @db.Uuid
+  id                   String                @id @default(uuid()) @db.Uuid
   // SRV-02: services this staff member performs, and bookings assigned to them.
-  serviceSpecialties ServiceSpecialist[]
-  specialistBookings ServiceBooking[]    @relation("ServiceBookingSpecialist")
-  phone              String     @unique // E.164
-  email              String?    @unique
-  fullName           String?    @map("full_name")
-  passwordHash       String?    @map("password_hash")
-  mustChangePassword Boolean    @default(false) @map("must_change_password")
-  sessionVersion     Int        @default(0) @map("session_version")
-  status             UserStatus @default(ACTIVE)
-  lastLoginAt        DateTime?  @map("last_login_at") @db.Timestamptz(6)
+  serviceSpecialties   ServiceSpecialist[]
+  specialistBookings   ServiceBooking[]      @relation("ServiceBookingSpecialist")
+  phone                String                @unique // E.164
+  email                String?               @unique
+  fullName             String?               @map("full_name")
+  passwordHash         String?               @map("password_hash")
+  mustChangePassword   Boolean               @default(false) @map("must_change_password")
+  sessionVersion       Int                   @default(0) @map("session_version")
+  status               UserStatus            @default(ACTIVE)
+  lastLoginAt          DateTime?             @map("last_login_at") @db.Timestamptz(6)
   // HR-STAFF-02: optional staff details from the add-staff screen. Classifications decide which staff lists the
   // person appears in (trainer picker, sales picker, team leads); they grant no permission. The default home page
   // is a screen key the app opens after sign-in, when the person may open it.
   gender               Gender?               @map("gender")
   staffClassifications StaffClassification[] @default([]) @map("staff_classifications")
   defaultHomePage      String?               @map("default_home_page") @db.VarChar(40)
-  createdAt          DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt          DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt            DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   staffPhoto                                  StaffPhoto?
   staffTeamMemberships                        StaffTeamMember[]
   staffAssignments                            StaffAssignment[]
   member                                      Member?
-  employeeProfile                            EmployeeProfile?
+  employeeProfile                             EmployeeProfile?
   auditLogs                                   AuditLog[]
   refreshTokens                               RefreshToken[]
   createdMembershipPolicies                   MembershipPolicy[]                         @relation("MembershipPolicyCreatedBy")
@@ -353,26 +356,26 @@ model User {
   createdMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingCreatedBy")
   updatedMembershipPolicyCapabilitySettings   MembershipPolicyCapabilitySetting[]        @relation("MembershipPolicyCapabilitySettingUpdatedBy")
   updatedDashboardCustomizationAccessSettings DashboardCustomizationAccessSetting[]      @relation("DashboardCustomizationAccessSettingUpdatedBy")
-  counterCustomizationPreferences CounterCustomizationPreference[]
+  counterCustomizationPreferences             CounterCustomizationPreference[]
   heldPosOrders                               PosHeldOrder[]
-  claimedPosHeldOrders                        PosHeldOrder[]                   @relation("PosHeldOrderClaimedBy")
-  finalizedPosHeldOrders                      PosHeldOrder[]                   @relation("PosHeldOrderFinalizedBy")
+  claimedPosHeldOrders                        PosHeldOrder[]                             @relation("PosHeldOrderClaimedBy")
+  finalizedPosHeldOrders                      PosHeldOrder[]                             @relation("PosHeldOrderFinalizedBy")
   membershipPolicyCapabilitySettingVersions   MembershipPolicyCapabilitySettingVersion[] @relation("MembershipPolicyCapabilitySettingVersionChangedBy")
-  soldSubscriptions                           Subscription[]                   @relation("SubscriptionSeller")
-  trainedSubscriptions                        Subscription[]                   @relation("SubscriptionTrainer")
+  soldSubscriptions                           Subscription[]                             @relation("SubscriptionSeller")
+  trainedSubscriptions                        Subscription[]                             @relation("SubscriptionTrainer")
   enrollmentDrafts                            MemberEnrollmentDraft[]
-  followUpsAssigned                           MemberFollowUp[]                 @relation("FollowUpAssignee")
-  followUpsDone                               MemberFollowUp[]                 @relation("FollowUpDoneBy")
-  followUpsCreated                            MemberFollowUp[]                 @relation("FollowUpCreatedBy")
+  followUpsAssigned                           MemberFollowUp[]                           @relation("FollowUpAssignee")
+  followUpsDone                               MemberFollowUp[]                           @relation("FollowUpDoneBy")
+  followUpsCreated                            MemberFollowUp[]                           @relation("FollowUpCreatedBy")
   healthProfilesUpdated                       MemberHealthProfile[]
-  createdEmployeeContracts                    EmployeeContract[]        @relation("EmployeeContractCreatedBy")
-  terminatedEmployeeContracts                 EmployeeContract[]        @relation("EmployeeContractTerminatedBy")
-  createdEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionCreatedBy")
-  submittedEmployeeContractVersions           EmployeeContractVersion[] @relation("EmployeeContractVersionSubmittedBy")
-  approvedEmployeeContractVersions             EmployeeContractVersion[] @relation("EmployeeContractVersionApprovedBy")
+  createdEmployeeContracts                    EmployeeContract[]                         @relation("EmployeeContractCreatedBy")
+  terminatedEmployeeContracts                 EmployeeContract[]                         @relation("EmployeeContractTerminatedBy")
+  createdEmployeeContractVersions             EmployeeContractVersion[]                  @relation("EmployeeContractVersionCreatedBy")
+  submittedEmployeeContractVersions           EmployeeContractVersion[]                  @relation("EmployeeContractVersionSubmittedBy")
+  approvedEmployeeContractVersions            EmployeeContractVersion[]                  @relation("EmployeeContractVersionApprovedBy")
   notificationReads                           StaffNotificationRead[]
-  notificationPreferences                     StaffNotificationPreference[] @relation("StaffNotificationPreferenceUser")
-  notificationPreferencesSet                  StaffNotificationPreference[] @relation("StaffNotificationPreferenceUpdatedBy")
+  notificationPreferences                     StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUser")
+  notificationPreferencesSet                  StaffNotificationPreference[]              @relation("StaffNotificationPreferenceUpdatedBy")
 
   @@map("users")
 }
@@ -386,15 +389,15 @@ model EmployeeProfile {
   createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt  DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user                 User?                 @relation(fields: [userId], references: [id], onDelete: SetNull)
-  employmentPeriods    EmploymentPeriod[]
-  contracts            EmployeeContract[]
-  shifts               EmployeeShift[]
-  attendanceEvents     EmployeeAttendanceEvent[]
+  user                  User?                          @relation(fields: [userId], references: [id], onDelete: SetNull)
+  employmentPeriods     EmploymentPeriod[]
+  contracts             EmployeeContract[]
+  shifts                EmployeeShift[]
+  attendanceEvents      EmployeeAttendanceEvent[]
   attendanceCorrections EmployeeAttendanceCorrection[]
-  leaveRequests        LeaveRequest[]
-  leaveAllowances      LeaveAllowance[]
-  payrollSlips         PayrollSlip[]
+  leaveRequests         LeaveRequest[]
+  leaveAllowances       LeaveAllowance[]
+  payrollSlips          PayrollSlip[]
 
   @@map("employee_profiles")
 }
@@ -409,7 +412,7 @@ model EmploymentPeriod {
 
   employeeProfile EmployeeProfile       @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
   placements      EmploymentPlacement[] @relation("PeriodPlacements")
-  contracts        EmployeeContract[] @relation("ContractPeriod")
+  contracts       EmployeeContract[]    @relation("ContractPeriod")
 
   @@unique([id, employeeProfileId], map: "employment_periods_id_employee_profile_id_key")
   @@index([employeeProfileId, startsOn])
@@ -417,16 +420,16 @@ model EmploymentPeriod {
 }
 
 model EmploymentPlacement {
-  id                String    @id @default(uuid()) @db.Uuid
-  employmentPeriodId String   @map("employment_period_id") @db.Uuid
-  employeeProfileId String    @map("employee_profile_id") @db.Uuid
-  branchId          String    @map("branch_id") @db.Uuid
-  title             String    @db.VarChar(120)
-  isPrimary         Boolean   @default(false) @map("is_primary")
-  startsOn          DateTime  @map("starts_on") @db.Date
-  endsOn            DateTime? @map("ends_on") @db.Date
-  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 String    @id @default(uuid()) @db.Uuid
+  employmentPeriodId String    @map("employment_period_id") @db.Uuid
+  employeeProfileId  String    @map("employee_profile_id") @db.Uuid
+  branchId           String    @map("branch_id") @db.Uuid
+  title              String    @db.VarChar(120)
+  isPrimary          Boolean   @default(false) @map("is_primary")
+  startsOn           DateTime  @map("starts_on") @db.Date
+  endsOn             DateTime? @map("ends_on") @db.Date
+  createdAt          DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   employmentPeriod EmploymentPeriod @relation("PeriodPlacements", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employment_placements_period_employee_fkey")
   branch           Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -733,16 +736,16 @@ enum PayrollCashSource {
 
 // One row (id 1) for the whole organization. Every switch is the owner's, from Settings.
 model PayrollSettings {
-  id                  Int               @id @default(1) @db.SmallInt
-  dayDivisor          PayrollDayDivisor @default(THIRTY) @map("day_divisor")
-  cashSource          PayrollCashSource @default(OUTSIDE_DRAWER) @map("cash_source")
-  deductUnpaidLeave   Boolean           @default(true) @map("deduct_unpaid_leave")
-  deductAbsence       Boolean           @default(true) @map("deduct_absence")
-  staffSeePayslips    Boolean           @default(true) @map("staff_see_payslips")
-  referenceRequired   Boolean           @default(true) @map("reference_required")
-  reviewerMayApprove  Boolean           @default(false) @map("reviewer_may_approve")
-  updatedById         String?           @map("updated_by_id") @db.Uuid
-  updatedAt           DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                 Int               @id @default(1) @db.SmallInt
+  dayDivisor         PayrollDayDivisor @default(THIRTY) @map("day_divisor")
+  cashSource         PayrollCashSource @default(OUTSIDE_DRAWER) @map("cash_source")
+  deductUnpaidLeave  Boolean           @default(true) @map("deduct_unpaid_leave")
+  deductAbsence      Boolean           @default(true) @map("deduct_absence")
+  staffSeePayslips   Boolean           @default(true) @map("staff_see_payslips")
+  referenceRequired  Boolean           @default(true) @map("reference_required")
+  reviewerMayApprove Boolean           @default(false) @map("reviewer_may_approve")
+  updatedById        String?           @map("updated_by_id") @db.Uuid
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("payroll_settings")
 }
@@ -750,46 +753,46 @@ model PayrollSettings {
 // HR-SCREENS-06: which parts of the staff screens the club shows. One row (id 1). Each switch hides a tab of the
 // employee file, a staff report or the trainer workspace for everyone; permissions still decide who sees the rest.
 model StaffScreenSettings {
-  id                    Int      @id @default(1) @db.SmallInt
-  tabEmployment         Boolean  @default(true) @map("tab_employment")
-  tabContracts          Boolean  @default(true) @map("tab_contracts")
-  tabAttendance         Boolean  @default(true) @map("tab_attendance")
-  tabShifts             Boolean  @default(true) @map("tab_shifts")
-  tabLeaves             Boolean  @default(true) @map("tab_leaves")
-  tabPayslips           Boolean  @default(true) @map("tab_payslips")
-  tabChangeLog          Boolean  @default(true) @map("tab_change_log")
-  reportHeadcount       Boolean  @default(true) @map("report_headcount")
-  reportAttendance      Boolean  @default(true) @map("report_attendance")
-  reportLeaves          Boolean  @default(true) @map("report_leaves")
-  reportPayrollCost     Boolean  @default(true) @map("report_payroll_cost")
-  trainerWorkspace      Boolean  @default(true) @map("trainer_workspace")
-  updatedById           String?  @map("updated_by_id") @db.Uuid
-  updatedAt             DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+  id                Int      @id @default(1) @db.SmallInt
+  tabEmployment     Boolean  @default(true) @map("tab_employment")
+  tabContracts      Boolean  @default(true) @map("tab_contracts")
+  tabAttendance     Boolean  @default(true) @map("tab_attendance")
+  tabShifts         Boolean  @default(true) @map("tab_shifts")
+  tabLeaves         Boolean  @default(true) @map("tab_leaves")
+  tabPayslips       Boolean  @default(true) @map("tab_payslips")
+  tabChangeLog      Boolean  @default(true) @map("tab_change_log")
+  reportHeadcount   Boolean  @default(true) @map("report_headcount")
+  reportAttendance  Boolean  @default(true) @map("report_attendance")
+  reportLeaves      Boolean  @default(true) @map("report_leaves")
+  reportPayrollCost Boolean  @default(true) @map("report_payroll_cost")
+  trainerWorkspace  Boolean  @default(true) @map("trainer_workspace")
+  updatedById       String?  @map("updated_by_id") @db.Uuid
+  updatedAt         DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("staff_screen_settings")
 }
 
 // One month of one paying branch, in that branch's currency.
 model PayrollPeriod {
-  id               String              @id @default(uuid()) @db.Uuid
-  branchId         String              @map("branch_id") @db.Uuid
-  year             Int                 @db.SmallInt
-  month            Int                 @db.SmallInt
-  currency         String              @db.Char(3)
-  status           PayrollPeriodStatus @default(CALCULATED)
-  dayDivisor       PayrollDayDivisor   @map("day_divisor")
-  total            Decimal             @default(0) @db.Decimal(14, 2)
-  excluded         Json                @default("[]")
-  calculatedById   String              @map("calculated_by_id") @db.Uuid
-  calculatedAt     DateTime            @map("calculated_at") @db.Timestamptz(6)
-  reviewedById     String?             @map("reviewed_by_id") @db.Uuid
-  reviewedAt       DateTime?           @map("reviewed_at") @db.Timestamptz(6)
-  approvedById     String?             @map("approved_by_id") @db.Uuid
-  approvedAt       DateTime?           @map("approved_at") @db.Timestamptz(6)
-  accrualEntryId   String?             @unique @map("accrual_entry_id") @db.Uuid
-  closedAt         DateTime?           @map("closed_at") @db.Timestamptz(6)
-  returnNote       String?             @map("return_note") @db.VarChar(300)
-  createdAt        DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
+  id             String              @id @default(uuid()) @db.Uuid
+  branchId       String              @map("branch_id") @db.Uuid
+  year           Int                 @db.SmallInt
+  month          Int                 @db.SmallInt
+  currency       String              @db.Char(3)
+  status         PayrollPeriodStatus @default(CALCULATED)
+  dayDivisor     PayrollDayDivisor   @map("day_divisor")
+  total          Decimal             @default(0) @db.Decimal(14, 2)
+  excluded       Json                @default("[]")
+  calculatedById String              @map("calculated_by_id") @db.Uuid
+  calculatedAt   DateTime            @map("calculated_at") @db.Timestamptz(6)
+  reviewedById   String?             @map("reviewed_by_id") @db.Uuid
+  reviewedAt     DateTime?           @map("reviewed_at") @db.Timestamptz(6)
+  approvedById   String?             @map("approved_by_id") @db.Uuid
+  approvedAt     DateTime?           @map("approved_at") @db.Timestamptz(6)
+  accrualEntryId String?             @unique @map("accrual_entry_id") @db.Uuid
+  closedAt       DateTime?           @map("closed_at") @db.Timestamptz(6)
+  returnNote     String?             @map("return_note") @db.VarChar(300)
+  createdAt      DateTime            @default(now()) @map("created_at") @db.Timestamptz(6)
 
   branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
   accrualEntry JournalEntry? @relation("PayrollAccrual", fields: [accrualEntryId], references: [id], onDelete: Restrict)
@@ -856,24 +859,24 @@ model PayrollSlipLine {
 
 // HR-02C: contract identity is tied to one employee and one employment period.
 model EmployeeContract {
-  id                  String                 @id @default(uuid()) @db.Uuid
-  employeeProfileId   String                 @map("employee_profile_id") @db.Uuid
-  employmentPeriodId  String                 @map("employment_period_id") @db.Uuid
-  contractNumber      String                 @unique(map: "employee_contracts_number_key") @map("contract_number") @db.VarChar(64)
-  contractType        String                 @map("contract_type") @db.VarChar(40)
-  status              EmployeeContractStatus @default(DRAFT)
-  currentVersion      Int                    @default(0) @map("current_version")
-  createdById         String                 @map("created_by_id") @db.Uuid
-  createdAt           DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt           DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
-  terminatedAt        DateTime?              @map("terminated_at") @db.Timestamptz(6)
-  terminatedById      String?                @map("terminated_by_id") @db.Uuid
-  terminationReason   String?                @map("termination_reason") @db.VarChar(500)
+  id                 String                 @id @default(uuid()) @db.Uuid
+  employeeProfileId  String                 @map("employee_profile_id") @db.Uuid
+  employmentPeriodId String                 @map("employment_period_id") @db.Uuid
+  contractNumber     String                 @unique(map: "employee_contracts_number_key") @map("contract_number") @db.VarChar(64)
+  contractType       String                 @map("contract_type") @db.VarChar(40)
+  status             EmployeeContractStatus @default(DRAFT)
+  currentVersion     Int                    @default(0) @map("current_version")
+  createdById        String                 @map("created_by_id") @db.Uuid
+  createdAt          DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
+  terminatedAt       DateTime?              @map("terminated_at") @db.Timestamptz(6)
+  terminatedById     String?                @map("terminated_by_id") @db.Uuid
+  terminationReason  String?                @map("termination_reason") @db.VarChar(500)
 
-  employeeProfile  EmployeeProfile  @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
-  employmentPeriod EmploymentPeriod @relation("ContractPeriod", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employee_contracts_period_employee_fkey")
-  createdBy        User             @relation("EmployeeContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  terminatedBy     User?            @relation("EmployeeContractTerminatedBy", fields: [terminatedById], references: [id], onDelete: Restrict)
+  employeeProfile  EmployeeProfile           @relation(fields: [employeeProfileId], references: [id], onDelete: Restrict)
+  employmentPeriod EmploymentPeriod          @relation("ContractPeriod", fields: [employmentPeriodId, employeeProfileId], references: [id, employeeProfileId], onDelete: Restrict, map: "employee_contracts_period_employee_fkey")
+  createdBy        User                      @relation("EmployeeContractCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  terminatedBy     User?                     @relation("EmployeeContractTerminatedBy", fields: [terminatedById], references: [id], onDelete: Restrict)
   versions         EmployeeContractVersion[]
 
   @@index([employeeProfileId, createdAt])
@@ -882,30 +885,30 @@ model EmployeeContract {
 }
 
 model EmployeeContractVersion {
-  id                    String                          @id @default(uuid()) @db.Uuid
-  contractId            String                          @map("contract_id") @db.Uuid
+  id                    String                        @id @default(uuid()) @db.Uuid
+  contractId            String                        @map("contract_id") @db.Uuid
   version               Int
-  startsOn              DateTime                        @map("starts_on") @db.Date
-  endsOn                DateTime?                       @map("ends_on") @db.Date
-  employmentType        String                          @map("employment_type") @db.VarChar(40)
-  compensationType      String?                         @map("compensation_type") @db.VarChar(40)
-  compensationAmount    Decimal?                        @map("compensation_amount") @db.Decimal(18, 2)
-  compensationCurrency  String?                         @map("compensation_currency") @db.Char(3)
-  compensationFrequency String?                         @map("compensation_frequency") @db.VarChar(32)
-  benefitsSnapshot      Json?                           @map("benefits_snapshot")
-  termsSnapshot         Json?                           @map("terms_snapshot")
-  status                EmployeeContractVersionStatus  @default(DRAFT)
-  createdById           String                          @map("created_by_id") @db.Uuid
-  createdAt             DateTime                        @default(now()) @map("created_at") @db.Timestamptz(6)
-  submittedById         String?                         @map("submitted_by_id") @db.Uuid
-  submittedAt           DateTime?                       @map("submitted_at") @db.Timestamptz(6)
-  approvedById          String?                         @map("approved_by_id") @db.Uuid
-  approvedAt             DateTime?                       @map("approved_at") @db.Timestamptz(6)
+  startsOn              DateTime                      @map("starts_on") @db.Date
+  endsOn                DateTime?                     @map("ends_on") @db.Date
+  employmentType        String                        @map("employment_type") @db.VarChar(40)
+  compensationType      String?                       @map("compensation_type") @db.VarChar(40)
+  compensationAmount    Decimal?                      @map("compensation_amount") @db.Decimal(18, 2)
+  compensationCurrency  String?                       @map("compensation_currency") @db.Char(3)
+  compensationFrequency String?                       @map("compensation_frequency") @db.VarChar(32)
+  benefitsSnapshot      Json?                         @map("benefits_snapshot")
+  termsSnapshot         Json?                         @map("terms_snapshot")
+  status                EmployeeContractVersionStatus @default(DRAFT)
+  createdById           String                        @map("created_by_id") @db.Uuid
+  createdAt             DateTime                      @default(now()) @map("created_at") @db.Timestamptz(6)
+  submittedById         String?                       @map("submitted_by_id") @db.Uuid
+  submittedAt           DateTime?                     @map("submitted_at") @db.Timestamptz(6)
+  approvedById          String?                       @map("approved_by_id") @db.Uuid
+  approvedAt            DateTime?                     @map("approved_at") @db.Timestamptz(6)
 
-  contract   EmployeeContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
-  createdBy  User             @relation("EmployeeContractVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  submittedBy User?           @relation("EmployeeContractVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
-  approvedBy User?            @relation("EmployeeContractVersionApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
+  contract    EmployeeContract @relation(fields: [contractId], references: [id], onDelete: Restrict)
+  createdBy   User             @relation("EmployeeContractVersionCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  submittedBy User?            @relation("EmployeeContractVersionSubmittedBy", fields: [submittedById], references: [id], onDelete: Restrict)
+  approvedBy  User?            @relation("EmployeeContractVersionApprovedBy", fields: [approvedById], references: [id], onDelete: Restrict)
 
   @@unique([contractId, version], map: "employee_contract_versions_contract_version_key")
   @@index([contractId, status, startsOn])
@@ -914,15 +917,15 @@ model EmployeeContractVersion {
 
 // A staff role at one branch, or at every branch when branchId is null.
 model StaffAssignment {
-  id        String    @id @default(uuid()) @db.Uuid
-  userId    String    @map("user_id") @db.Uuid
-  branchId  String?   @map("branch_id") @db.Uuid
-  role      StaffRole
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @map("user_id") @db.Uuid
+  branchId     String?   @map("branch_id") @db.Uuid
+  role         StaffRole
   // SEC-RBAC-01: set for a custom role; `role` then holds the custom role's base role, which grants nothing by
   // itself. A NULL-safe unique index (raw SQL, migration 20261215040000) also stops duplicates when branch_id
   // or custom_role_id is null.
-  customRoleId String?  @map("custom_role_id") @db.Uuid
-  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  customRoleId String?   @map("custom_role_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
   user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   branch     Branch?     @relation(fields: [branchId], references: [id], onDelete: Restrict)
@@ -1085,7 +1088,6 @@ model DashboardCustomizationAccessSetting {
   @@map("dashboard_customization_access_settings")
 }
 
-
 // Per-user presentation preferences for the subscription and package counter panels.
 // These settings never affect the underlying subscription or financial calculations.
 model CounterCustomizationPreference {
@@ -1106,40 +1108,41 @@ model CounterCustomizationPreference {
 // ---------- Members and leads ----------
 
 model Member {
-  id                    String       @id @default(uuid()) @db.Uuid
-  memberNo              Int          @unique @default(autoincrement()) @map("member_no")
-  userId                String?      @unique @map("user_id") @db.Uuid
-  homeBranchId          String       @map("home_branch_id") @db.Uuid
-  fullName              String       @map("full_name")
+  id                    String                @id @default(uuid()) @db.Uuid
+  memberNo              Int                   @unique @default(autoincrement()) @map("member_no")
+  userId                String?               @unique @map("user_id") @db.Uuid
+  homeBranchId          String                @map("home_branch_id") @db.Uuid
+  fullName              String                @map("full_name")
   // E.164. MEM-ADD-005: empty only when the owner made the phone optional on the add-member screen.
-  phone                 String?      @unique
-  email                 String?      @db.VarChar(254)
+  phone                 String?               @unique
+  email                 String?               @db.VarChar(254)
   gender                Gender?
-  birthDate             DateTime?    @map("birth_date") @db.Date
-  emergencyContactName  String?      @map("emergency_contact_name")
-  emergencyContactPhone String?      @map("emergency_contact_phone")
+  birthDate             DateTime?             @map("birth_date") @db.Date
+  emergencyContactName  String?               @map("emergency_contact_name")
+  emergencyContactPhone String?               @map("emergency_contact_phone")
   // MEM-ADD-001: identity document and guardian (for a minor). Unique per document type (raw SQL partial index).
   identityType          IdentityDocumentType? @map("identity_type")
-  identityNumber        String?      @map("identity_number") @db.VarChar(40)
-  guardianName          String?      @map("guardian_name") @db.VarChar(120)
-  guardianPhone         String?      @map("guardian_phone") @db.VarChar(30)
-  guardianRelation      String?      @map("guardian_relation") @db.VarChar(40)
-  status                MemberStatus @default(ACTIVE)
+  identityNumber        String?               @map("identity_number") @db.VarChar(40)
+  guardianName          String?               @map("guardian_name") @db.VarChar(120)
+  guardianPhone         String?               @map("guardian_phone") @db.VarChar(30)
+  guardianRelation      String?               @map("guardian_relation") @db.VarChar(40)
+  status                MemberStatus          @default(ACTIVE)
   notes                 String?
-  createdAt             DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt             DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+  createdAt             DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt             DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  user            User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
-  homeBranch      Branch           @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
+  user            User?                @relation(fields: [userId], references: [id], onDelete: SetNull)
+  homeBranch      Branch               @relation(fields: [homeBranchId], references: [id], onDelete: Restrict)
   subscriptions   Subscription[]
   payments        Payment[]
   accessDecisions AccessDecision[]
   journalLines    JournalLine[]
-  convertedLead   Lead?          @relation("LeadConvertedMember")
-  referredLeads   Lead[]         @relation("LeadReferredBy")
+  convertedLead   Lead?                @relation("LeadConvertedMember")
+  referredLeads   Lead[]               @relation("LeadReferredBy")
   invoices        Invoice[]
   posSales        PosSale[]
   serviceBookings ServiceBooking[]
+  serviceSales    ServiceSale[]
   followUps       MemberFollowUp[]
   healthProfile   MemberHealthProfile?
   photo           MemberPhoto?
@@ -1150,38 +1153,38 @@ model Member {
 }
 
 model Lead {
-  id                String     @id @default(uuid()) @db.Uuid
-  branchId          String     @map("branch_id") @db.Uuid
-  fullName          String     @map("full_name")
-  phone             String // E.164
-  source            String?
-  status            LeadStatus @default(NEW)
-  nextFollowUpAt    DateTime?  @map("next_follow_up_at") @db.Timestamptz(6)
-  notes             String?
-  convertedMemberId String?    @unique @map("converted_member_id") @db.Uuid
+  id                   String     @id @default(uuid()) @db.Uuid
+  branchId             String     @map("branch_id") @db.Uuid
+  fullName             String     @map("full_name")
+  phone                String // E.164
+  source               String?
+  status               LeadStatus @default(NEW)
+  nextFollowUpAt       DateTime?  @map("next_follow_up_at") @db.Timestamptz(6)
+  notes                String?
+  convertedMemberId    String?    @unique @map("converted_member_id") @db.Uuid
   // REF-001: the member who invited this friend (invite a friend). Kept if the member is removed as null.
-  referredByMemberId String?   @map("referred_by_member_id") @db.Uuid
+  referredByMemberId   String?    @map("referred_by_member_id") @db.Uuid
   // REF-001: the invited friend's one-visit pass (a code printed as a QR and a barcode), counted against the
   // inviter's current subscription, and the free days the inviter got when the friend first subscribed.
-  inviteCode           String?   @unique @map("invite_code") @db.VarChar(16)
-  inviteExpiresAt      DateTime? @map("invite_expires_at") @db.Timestamptz(6)
-  inviteUsedAt         DateTime? @map("invite_used_at") @db.Timestamptz(6)
-  inviteSubscriptionId String?   @map("invite_subscription_id") @db.Uuid
-  rewardGrantedAt      DateTime? @map("reward_granted_at") @db.Timestamptz(6)
-  rewardDays           Int?      @map("reward_days") @db.SmallInt
-  rewardSubscriptionId String?   @map("reward_subscription_id") @db.Uuid
-  createdById       String?    @map("created_by_id") @db.Uuid
-  createdAt         DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
+  inviteCode           String?    @unique @map("invite_code") @db.VarChar(16)
+  inviteExpiresAt      DateTime?  @map("invite_expires_at") @db.Timestamptz(6)
+  inviteUsedAt         DateTime?  @map("invite_used_at") @db.Timestamptz(6)
+  inviteSubscriptionId String?    @map("invite_subscription_id") @db.Uuid
+  rewardGrantedAt      DateTime?  @map("reward_granted_at") @db.Timestamptz(6)
+  rewardDays           Int?       @map("reward_days") @db.SmallInt
+  rewardSubscriptionId String?    @map("reward_subscription_id") @db.Uuid
+  createdById          String?    @map("created_by_id") @db.Uuid
+  createdAt            DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch          Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  convertedMember Member?        @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
-  referredBy      Member?        @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
-  inviteSubscription Subscription? @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
-  rewardSubscription Subscription? @relation("LeadRewardSubscription", fields: [rewardSubscriptionId], references: [id], onDelete: SetNull)
-  followUps       LeadFollowUp[]
-  accessDecisions AccessDecision[]
-  serviceBookings ServiceBooking[]
+  branch             Branch           @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  convertedMember    Member?          @relation("LeadConvertedMember", fields: [convertedMemberId], references: [id], onDelete: Restrict)
+  referredBy         Member?          @relation("LeadReferredBy", fields: [referredByMemberId], references: [id], onDelete: SetNull)
+  inviteSubscription Subscription?    @relation("LeadInviteSubscription", fields: [inviteSubscriptionId], references: [id], onDelete: SetNull)
+  rewardSubscription Subscription?    @relation("LeadRewardSubscription", fields: [rewardSubscriptionId], references: [id], onDelete: SetNull)
+  followUps          LeadFollowUp[]
+  accessDecisions    AccessDecision[]
+  serviceBookings    ServiceBooking[]
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
@@ -1242,11 +1245,11 @@ model Plan {
   createdAt             DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt             DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  branch          Branch?           @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  type            PlanType?         @relation(fields: [typeId], references: [id], onDelete: Restrict)
-  allowedBranches PlanBranch[]
-  branchPrices    PlanBranchPrice[]
-  subscriptions   Subscription[]
+  branch            Branch?                @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  type              PlanType?              @relation(fields: [typeId], references: [id], onDelete: Restrict)
+  allowedBranches   PlanBranch[]
+  branchPrices      PlanBranchPrice[]
+  subscriptions     Subscription[]
   serviceInclusions PlanServiceInclusion[]
 
   @@unique([branchId, name])
@@ -1301,51 +1304,52 @@ model PlanBranchPrice {
 // Price, sessions and access are copied from the plan at sale time.
 // EXPIRED is not stored: a subscription is expired when end_date is before today.
 model Subscription {
-  id                String             @id @default(uuid()) @db.Uuid
-  memberId          String             @map("member_id") @db.Uuid
-  planId            String             @map("plan_id") @db.Uuid
-  soldAtBranchId    String             @map("sold_at_branch_id") @db.Uuid
-  startDate         DateTime           @map("start_date") @db.Date
-  endDate           DateTime           @map("end_date") @db.Date
-  listPrice         Decimal            @map("list_price") @db.Decimal(12, 2)
-  price             Decimal            @db.Decimal(12, 2)
-  currency          String             @db.Char(3)
-  access            BranchAccess
-  allowedBranchIds  String[]           @map("allowed_branch_ids") @db.Uuid
-  remainingSessions Int?               @map("remaining_sessions")
-  frozenDaysUsed    Int                @default(0) @map("frozen_days_used")
-  maxFreezeDays         Int                    @map("max_freeze_days")
-  accessWindows         Json?                  @map("access_windows") @db.JsonB
-  minFreezeDays         Int?                   @map("min_freeze_days") @db.SmallInt
-  freezeMinimumExtends  FreezeMinimumExtension @default(ACTUAL_DAYS) @map("freeze_minimum_extends")
-  guestPassesTotal      Int                    @default(0) @map("guest_passes_total") @db.SmallInt
-  status                SubscriptionStatus     @default(ACTIVE)
-  cancelledAt       DateTime?          @map("cancelled_at") @db.Timestamptz(6)
-  createdById       String?            @map("created_by_id") @db.Uuid
+  id                   String                 @id @default(uuid()) @db.Uuid
+  memberId             String                 @map("member_id") @db.Uuid
+  planId               String                 @map("plan_id") @db.Uuid
+  soldAtBranchId       String                 @map("sold_at_branch_id") @db.Uuid
+  startDate            DateTime               @map("start_date") @db.Date
+  endDate              DateTime               @map("end_date") @db.Date
+  listPrice            Decimal                @map("list_price") @db.Decimal(12, 2)
+  price                Decimal                @db.Decimal(12, 2)
+  currency             String                 @db.Char(3)
+  access               BranchAccess
+  allowedBranchIds     String[]               @map("allowed_branch_ids") @db.Uuid
+  remainingSessions    Int?                   @map("remaining_sessions")
+  frozenDaysUsed       Int                    @default(0) @map("frozen_days_used")
+  maxFreezeDays        Int                    @map("max_freeze_days")
+  accessWindows        Json?                  @map("access_windows") @db.JsonB
+  minFreezeDays        Int?                   @map("min_freeze_days") @db.SmallInt
+  freezeMinimumExtends FreezeMinimumExtension @default(ACTUAL_DAYS) @map("freeze_minimum_extends")
+  guestPassesTotal     Int                    @default(0) @map("guest_passes_total") @db.SmallInt
+  status               SubscriptionStatus     @default(ACTIVE)
+  cancelledAt          DateTime?              @map("cancelled_at") @db.Timestamptz(6)
+  createdById          String?                @map("created_by_id") @db.Uuid
   // MEM-ADD-001: who sold it (defaults to the creator), the assigned trainer and where the member came from.
-  sellerId          String?            @map("seller_id") @db.Uuid
-  trainerId         String?            @map("trainer_id") @db.Uuid
-  source            String?            @db.VarChar(60)
+  sellerId             String?                @map("seller_id") @db.Uuid
+  trainerId            String?                @map("trainer_id") @db.Uuid
+  source               String?                @db.VarChar(60)
   // MEM-ADD-002: optional preferences for the trainer: preferred time of day and a short note.
-  preferredTime     String?            @map("preferred_time") @db.VarChar(10)
-  trainerNote       String?            @map("trainer_note") @db.VarChar(500)
-  createdAt         DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+  preferredTime        String?                @map("preferred_time") @db.VarChar(10)
+  trainerNote          String?                @map("trainer_note") @db.VarChar(500)
+  createdAt            DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt            DateTime               @updatedAt @map("updated_at") @db.Timestamptz(6)
 
-  member          Member               @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  plan            Plan                 @relation(fields: [planId], references: [id], onDelete: Restrict)
-  soldAtBranch    Branch               @relation(fields: [soldAtBranchId], references: [id], onDelete: Restrict)
+  member          Member                       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  plan            Plan                         @relation(fields: [planId], references: [id], onDelete: Restrict)
+  soldAtBranch    Branch                       @relation(fields: [soldAtBranchId], references: [id], onDelete: Restrict)
   payments        Payment[]
   accessDecisions AccessDecision[]
   freezes         SubscriptionFreeze[]
   invoiceLines    InvoiceLine[]
-  seller          User?                @relation("SubscriptionSeller", fields: [sellerId], references: [id], onDelete: SetNull)
-  trainer         User?                @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
-  invitedLeads    Lead[]               @relation("LeadInviteSubscription")
-  rewardLeads     Lead[]               @relation("LeadRewardSubscription")
+  seller          User?                        @relation("SubscriptionSeller", fields: [sellerId], references: [id], onDelete: SetNull)
+  trainer         User?                        @relation("SubscriptionTrainer", fields: [trainerId], references: [id], onDelete: SetNull)
+  invitedLeads    Lead[]                       @relation("LeadInviteSubscription")
+  rewardLeads     Lead[]                       @relation("LeadRewardSubscription")
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
+  serviceSales    ServiceSale[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1477,12 +1481,12 @@ model JournalEntry {
   createdById  String?  @map("created_by_id") @db.Uuid
   postedAt     DateTime @default(now()) @map("posted_at") @db.Timestamptz(6)
 
-  branch     Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  lines      JournalLine[]
-  invoice    Invoice?
-  creditNote CreditNote?
-  reversalOf JournalEntry? @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
-  reversedBy JournalEntry? @relation("Reversal")
+  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lines          JournalLine[]
+  invoice        Invoice?
+  creditNote     CreditNote?
+  reversalOf     JournalEntry?  @relation("Reversal", fields: [reversalOfId], references: [id], onDelete: Restrict)
+  reversedBy     JournalEntry?  @relation("Reversal")
   payrollAccrual PayrollPeriod? @relation("PayrollAccrual")
   payrollPayment PayrollSlip?   @relation("PayrollPayment")
 
@@ -1532,35 +1536,36 @@ model CashSession {
 }
 
 model Invoice {
-  id             String        @id @default(uuid()) @db.Uuid
-  invoiceNo      String        @unique @map("invoice_no")
-  branchId       String        @map("branch_id") @db.Uuid
+  id               String        @id @default(uuid()) @db.Uuid
+  invoiceNo        String        @unique @map("invoice_no")
+  branchId         String        @map("branch_id") @db.Uuid
   // Null only for a walk-in point-of-sale invoice (database CHECK: member or pos sale).
-  memberId       String?       @map("member_id") @db.Uuid
-  posSaleId      String?       @unique @map("pos_sale_id") @db.Uuid
+  memberId         String?       @map("member_id") @db.Uuid
+  posSaleId        String?       @unique @map("pos_sale_id") @db.Uuid
   // SRV-02: a service booking's invoice (a walk-in's has no member).
-  serviceBookingId String?     @unique @map("service_booking_id") @db.Uuid
-  source         InvoiceSource
-  status         InvoiceStatus @default(ISSUED)
-  issueDate      DateTime      @map("issue_date") @db.Date
-  dueDate        DateTime      @map("due_date") @db.Date
-  currency       String        @db.Char(3)
-  subtotal       Decimal       @db.Decimal(12, 2)
-  discountTotal  Decimal       @default(0) @map("discount_total") @db.Decimal(12, 2)
-  taxTotal       Decimal       @default(0) @map("tax_total") @db.Decimal(12, 2)
-  total          Decimal       @db.Decimal(12, 2)
-  journalEntryId String        @unique @map("journal_entry_id") @db.Uuid
-  createdById    String?       @map("created_by_id") @db.Uuid
-  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
+  serviceBookingId String?       @unique @map("service_booking_id") @db.Uuid
+  source           InvoiceSource
+  status           InvoiceStatus @default(ISSUED)
+  issueDate        DateTime      @map("issue_date") @db.Date
+  dueDate          DateTime      @map("due_date") @db.Date
+  currency         String        @db.Char(3)
+  subtotal         Decimal       @db.Decimal(12, 2)
+  discountTotal    Decimal       @default(0) @map("discount_total") @db.Decimal(12, 2)
+  taxTotal         Decimal       @default(0) @map("tax_total") @db.Decimal(12, 2)
+  total            Decimal       @db.Decimal(12, 2)
+  journalEntryId   String        @unique @map("journal_entry_id") @db.Uuid
+  createdById      String?       @map("created_by_id") @db.Uuid
+  createdAt        DateTime      @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
-  serviceBooking ServiceBooking?    @relation("ServiceBookingInvoice", fields: [serviceBookingId], references: [id], onDelete: Restrict)
-  journalEntry JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
-  lines        InvoiceLine[]
-  creditNotes  CreditNote[]
-  allocations  PaymentAllocation[]
+  branch         Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  member         Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  posSale        PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  serviceBooking ServiceBooking?     @relation("ServiceBookingInvoice", fields: [serviceBookingId], references: [id], onDelete: Restrict)
+  serviceSale    ServiceSale?
+  journalEntry   JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
+  lines          InvoiceLine[]
+  creditNotes    CreditNote[]
+  allocations    PaymentAllocation[]
 
   @@index([branchId, issueDate])
   @@index([memberId, issueDate])
@@ -1648,36 +1653,36 @@ model PaymentAllocation {
 }
 
 model Payment {
-  id             String        @id @default(uuid()) @db.Uuid
-  kind           PaymentKind   @default(PAYMENT)
-  receiptNo      String        @unique @map("receipt_no")
+  id               String        @id @default(uuid()) @db.Uuid
+  kind             PaymentKind   @default(PAYMENT)
+  receiptNo        String        @unique @map("receipt_no")
   // Null only for a walk-in point-of-sale payment or its refund (database CHECK: member or pos sale).
-  memberId       String?       @map("member_id") @db.Uuid
-  posSaleId      String?       @map("pos_sale_id") @db.Uuid
+  memberId         String?       @map("member_id") @db.Uuid
+  posSaleId        String?       @map("pos_sale_id") @db.Uuid
   // SRV-02: money for a service booking (a walk-in's has no member).
-  serviceBookingId String?     @map("service_booking_id") @db.Uuid
-  subscriptionId String?       @map("subscription_id") @db.Uuid
-  branchId       String        @map("branch_id") @db.Uuid
-  cashSessionId  String?       @map("cash_session_id") @db.Uuid
-  refundOfId     String?       @map("refund_of_id") @db.Uuid
-  journalEntryId String        @unique @map("journal_entry_id") @db.Uuid
-  amount         Decimal       @db.Decimal(12, 2)
-  currency       String        @db.Char(3)
-  method         PaymentMethod
-  reference      String?
-  note           String?
-  receivedById   String?       @map("received_by_id") @db.Uuid
-  paidAt         DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
+  serviceBookingId String?       @map("service_booking_id") @db.Uuid
+  subscriptionId   String?       @map("subscription_id") @db.Uuid
+  branchId         String        @map("branch_id") @db.Uuid
+  cashSessionId    String?       @map("cash_session_id") @db.Uuid
+  refundOfId       String?       @map("refund_of_id") @db.Uuid
+  journalEntryId   String        @unique @map("journal_entry_id") @db.Uuid
+  amount           Decimal       @db.Decimal(12, 2)
+  currency         String        @db.Char(3)
+  method           PaymentMethod
+  reference        String?
+  note             String?
+  receivedById     String?       @map("received_by_id") @db.Uuid
+  paidAt           DateTime      @default(now()) @map("paid_at") @db.Timestamptz(6)
 
-  member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
-  serviceBooking ServiceBooking?    @relation(fields: [serviceBookingId], references: [id], onDelete: Restrict)
-  subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  cashSession  CashSession?        @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
-  refundOf     Payment?            @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
-  refunds      Payment[]           @relation("Refund")
-  allocations  PaymentAllocation[]
+  member         Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  posSale        PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  serviceBooking ServiceBooking?     @relation(fields: [serviceBookingId], references: [id], onDelete: Restrict)
+  subscription   Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  branch         Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  cashSession    CashSession?        @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
+  refundOf       Payment?            @relation("Refund", fields: [refundOfId], references: [id], onDelete: Restrict)
+  refunds        Payment[]           @relation("Refund")
+  allocations    PaymentAllocation[]
 
   @@index([branchId, paidAt])
   @@index([memberId])
@@ -2041,7 +2046,7 @@ model PosSale {
   cancelReason         String?          @map("cancel_reason") @db.VarChar(300)
   // Idempotency-Key of the cancellation, kept with it so a retried cancel returns the same result.
   cancelIdempotencyKey String?          @map("cancel_idempotency_key") @db.VarChar(100)
-  heldOrderId         String?          @unique @map("held_order_id") @db.Uuid
+  heldOrderId          String?          @unique @map("held_order_id") @db.Uuid
 
   branch         Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member         Member?         @relation(fields: [memberId], references: [id], onDelete: Restrict)
@@ -2074,23 +2079,23 @@ model PosSaleAttemptVoid {
 // A branch-shared parked cart. It is operational data only: no sale, invoice, payment,
 // ledger entry, stock movement or stock reservation is created until a cashier completes a sale.
 model PosHeldOrder {
-  id             String    @id @default(uuid()) @db.Uuid
-  branchId       String    @map("branch_id") @db.Uuid
-  heldById       String    @map("held_by_id") @db.Uuid
-  payload        Json      @db.JsonB
-  claimToken     String?   @map("claim_token") @db.Uuid
-  claimedById    String?   @map("claimed_by_id") @db.Uuid
-  claimExpiresAt DateTime? @map("claim_expires_at") @db.Timestamptz(6)
-  consumedAt     DateTime? @map("consumed_at") @db.Timestamptz(6)
-  finalizedAt    DateTime? @map("finalized_at") @db.Timestamptz(6)
-  finalizedStatus String?  @map("finalized_status") @db.VarChar(16)
-  finalizedById  String?   @map("finalized_by_id") @db.Uuid
-  createdAt      DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  id              String    @id @default(uuid()) @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  heldById        String    @map("held_by_id") @db.Uuid
+  payload         Json      @db.JsonB
+  claimToken      String?   @map("claim_token") @db.Uuid
+  claimedById     String?   @map("claimed_by_id") @db.Uuid
+  claimExpiresAt  DateTime? @map("claim_expires_at") @db.Timestamptz(6)
+  consumedAt      DateTime? @map("consumed_at") @db.Timestamptz(6)
+  finalizedAt     DateTime? @map("finalized_at") @db.Timestamptz(6)
+  finalizedStatus String?   @map("finalized_status") @db.VarChar(16)
+  finalizedById   String?   @map("finalized_by_id") @db.Uuid
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
 
-  branch   Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
-  heldBy   User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
-  claimedBy User? @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
-  finalizedBy User? @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
+  branch      Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  heldBy      User   @relation(fields: [heldById], references: [id], onDelete: Restrict)
+  claimedBy   User?  @relation("PosHeldOrderClaimedBy", fields: [claimedById], references: [id], onDelete: Restrict)
+  finalizedBy User?  @relation("PosHeldOrderFinalizedBy", fields: [finalizedById], references: [id], onDelete: Restrict)
 
   @@index([branchId, createdAt])
   @@index([branchId, consumedAt, createdAt])
@@ -2114,6 +2119,8 @@ enum WhatsappTemplateCategory {
   INVITATION
   DAILY_SUMMARY
   GENERAL
+  // SRV-03: messages about a service booking.
+  BOOKING
 }
 
 enum WhatsappMediaType {
@@ -2184,29 +2191,29 @@ model StaffNotificationRead {
 }
 
 model WhatsappSettings {
-  id                 Int              @id @default(1)
-  provider           WhatsappProvider @default(META_CLOUD_API)
-  defaultCountryCode String           @default("249") @map("default_country_code") @db.VarChar(4)
-  phoneNumberId      String?          @map("phone_number_id") @db.VarChar(32)
-  businessAccountId  String?          @map("business_account_id") @db.VarChar(32)
-  displayPhoneNumber String?          @map("display_phone_number") @db.VarChar(20)
-  stopKeywords       String[]         @default(["إيقاف", "ايقاف", "الغاء", "إلغاء", "stop"]) @map("stop_keywords")
-  timezone           String           @default("Africa/Khartoum") @db.VarChar(64)
-  quietStartHour     Int              @default(22) @map("quiet_start_hour")
-  quietEndHour       Int              @default(8) @map("quiet_end_hour")
-  minGapSeconds      Int              @default(20) @map("min_gap_seconds")
-  maxGapSeconds      Int              @default(60) @map("max_gap_seconds")
+  id                  Int              @id @default(1)
+  provider            WhatsappProvider @default(META_CLOUD_API)
+  defaultCountryCode  String           @default("249") @map("default_country_code") @db.VarChar(4)
+  phoneNumberId       String?          @map("phone_number_id") @db.VarChar(32)
+  businessAccountId   String?          @map("business_account_id") @db.VarChar(32)
+  displayPhoneNumber  String?          @map("display_phone_number") @db.VarChar(20)
+  stopKeywords        String[]         @default(["إيقاف", "ايقاف", "الغاء", "إلغاء", "stop"]) @map("stop_keywords")
+  timezone            String           @default("Africa/Khartoum") @db.VarChar(64)
+  quietStartHour      Int              @default(22) @map("quiet_start_hour")
+  quietEndHour        Int              @default(8) @map("quiet_end_hour")
+  minGapSeconds       Int              @default(20) @map("min_gap_seconds")
+  maxGapSeconds       Int              @default(60) @map("max_gap_seconds")
   // WA-005: timing of the scheduled automatic messages (local time in `timezone`).
-  expiryReminderDays Int              @default(3) @map("expiry_reminder_days")
-  winBackDays        Int              @default(7) @map("win_back_days")
-  inactiveDays       Int              @default(14) @map("inactive_days")
-  automationHour     Int              @default(10) @map("automation_hour")
+  expiryReminderDays  Int              @default(3) @map("expiry_reminder_days")
+  winBackDays         Int              @default(7) @map("win_back_days")
+  inactiveDays        Int              @default(14) @map("inactive_days")
+  automationHour      Int              @default(10) @map("automation_hour")
   // WA-007: the club's daily summary on WhatsApp, about the day before, to the staff chosen here.
-  dailySummaryEnabled Boolean         @default(false) @map("daily_summary_enabled")
-  dailySummaryHour   Int              @default(9) @map("daily_summary_hour")
-  dailySummaryUserIds String[]        @default([]) @map("daily_summary_user_ids") @db.Uuid
-  updatedById        String?          @map("updated_by_id") @db.Uuid
-  updatedAt          DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
+  dailySummaryEnabled Boolean          @default(false) @map("daily_summary_enabled")
+  dailySummaryHour    Int              @default(9) @map("daily_summary_hour")
+  dailySummaryUserIds String[]         @default([]) @map("daily_summary_user_ids") @db.Uuid
+  updatedById         String?          @map("updated_by_id") @db.Uuid
+  updatedAt           DateTime         @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("whatsapp_settings")
 }
@@ -2323,31 +2330,31 @@ enum WhatsappMessageSource {
 // WA-003: every outgoing WhatsApp message and where it stands. Sent one at a time per number, with random gaps,
 // a daily limit and quiet hours; held while the sending number is not connected.
 model WhatsappMessage {
-  id                String                @id @default(uuid()) @db.Uuid
-  accountId         String?               @map("account_id") @db.Uuid
-  toPhone           String                @map("to_phone") @db.VarChar(16)
-  consentKind       WhatsappConsentKind   @map("consent_kind")
+  id                String                     @id @default(uuid()) @db.Uuid
+  accountId         String?                    @map("account_id") @db.Uuid
+  toPhone           String                     @map("to_phone") @db.VarChar(16)
+  consentKind       WhatsappConsentKind        @map("consent_kind")
   source            WhatsappMessageSource
-  templateId        String?               @map("template_id") @db.Uuid
-  body              String                @db.VarChar(4096)
-  status            WhatsappMessageStatus @default(QUEUED)
-  reason            String?               @db.VarChar(40)
-  attempts          Int                   @default(0)
-  notBefore         DateTime              @default(now()) @map("not_before") @db.Timestamptz(6)
-  claimedBy         String?               @map("claimed_by") @db.VarChar(64)
-  claimedUntil      DateTime?             @map("claimed_until") @db.Timestamptz(6)
-  providerMessageId String?               @map("provider_message_id") @db.VarChar(128)
-  createdById       String?               @map("created_by_id") @db.Uuid
+  templateId        String?                    @map("template_id") @db.Uuid
+  body              String                     @db.VarChar(4096)
+  status            WhatsappMessageStatus      @default(QUEUED)
+  reason            String?                    @db.VarChar(40)
+  attempts          Int                        @default(0)
+  notBefore         DateTime                   @default(now()) @map("not_before") @db.Timestamptz(6)
+  claimedBy         String?                    @map("claimed_by") @db.VarChar(64)
+  claimedUntil      DateTime?                  @map("claimed_until") @db.Timestamptz(6)
+  providerMessageId String?                    @map("provider_message_id") @db.VarChar(128)
+  createdById       String?                    @map("created_by_id") @db.Uuid
   // WA-004: the outbox event an automatic message came from; unique so a redelivered event queues nothing twice.
-  outboxEventId     String?               @unique @map("outbox_event_id") @db.Uuid
+  outboxEventId     String?                    @unique @map("outbox_event_id") @db.Uuid
   automationTrigger WhatsappAutomationTrigger? @map("automation_trigger")
   // WA-005: one scheduled automatic message per target and occasion, e.g. SUBSCRIPTION_EXPIRING:<subscription>:<end date>.
-  automationKey     String?               @unique @map("automation_key") @db.VarChar(160)
+  automationKey     String?                    @unique @map("automation_key") @db.VarChar(160)
   // WA-006: a member number sent as a QR image with the body as its caption, so reception can scan it.
-  memberCode        String?               @map("member_code") @db.VarChar(32)
-  sentAt           DateTime?             @map("sent_at") @db.Timestamptz(6)
-  createdAt         DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt         DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+  memberCode        String?                    @map("member_code") @db.VarChar(32)
+  sentAt            DateTime?                  @map("sent_at") @db.Timestamptz(6)
+  createdAt         DateTime                   @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt         DateTime                   @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   account WhatsappAccount? @relation(fields: [accountId], references: [id], onDelete: Restrict)
 
@@ -2365,20 +2372,23 @@ enum WhatsappAutomationTrigger {
   MEMBER_WIN_BACK
   MEMBER_INACTIVE
   MEMBER_BIRTHDAY
+  // SRV-03: a booking confirmed, and a reminder the day before.
+  BOOKING_CONFIRMED
+  BOOKING_REMINDER
 }
 
 // WA-004: automatic messages on events. Off until the owner turns one on with a template; events that happened
 // before it was turned on never send.
 model WhatsappAutomation {
-  trigger      WhatsappAutomationTrigger @id
-  templateId   String?                   @map("template_id") @db.Uuid
-  enabled      Boolean                   @default(false)
-  enabledAt    DateTime?                 @map("enabled_at") @db.Timestamptz(6)
-  delayMinutes Int                       @default(10) @map("delay_minutes")
+  trigger          WhatsappAutomationTrigger @id
+  templateId       String?                   @map("template_id") @db.Uuid
+  enabled          Boolean                   @default(false)
+  enabledAt        DateTime?                 @map("enabled_at") @db.Timestamptz(6)
+  delayMinutes     Int                       @default(10) @map("delay_minutes")
   // WA-006: send the member's number as a QR image with the welcome message. Welcome only.
-  attachMemberCode Boolean               @default(false) @map("attach_member_code")
-  updatedById  String?                   @map("updated_by_id") @db.Uuid
-  updatedAt    DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  attachMemberCode Boolean                   @default(false) @map("attach_member_code")
+  updatedById      String?                   @map("updated_by_id") @db.Uuid
+  updatedAt        DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   template WhatsappTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
 
@@ -2387,20 +2397,20 @@ model WhatsappAutomation {
 
 // Operational heartbeat for a dedicated background process; contains no domain or member data.
 model WorkerHeartbeat {
-  workerId               String    @id @map("worker_id") @db.VarChar(120)
-  host                   String    @db.VarChar(255)
-  processId              Int       @map("process_id")
-  startedAt              DateTime  @map("started_at") @db.Timestamptz(6)
-  lastPollAt             DateTime? @map("last_poll_at") @db.Timestamptz(6)
-  lastSuccessfulPollAt   DateTime? @map("last_successful_poll_at") @db.Timestamptz(6)
-  lastFailureAt          DateTime? @map("last_failure_at") @db.Timestamptz(6)
-  consecutiveFailures    Int       @default(0) @map("consecutive_failures")
-  lastBatchClaimed       Int       @default(0) @map("last_batch_claimed")
-  lastBatchDelivered     Int       @default(0) @map("last_batch_delivered")
-  lastBatchFailed        Int       @default(0) @map("last_batch_failed")
-  lastBatchLeaseLost     Int       @default(0) @map("last_batch_lease_lost")
-  stoppedAt              DateTime? @map("stopped_at") @db.Timestamptz(6)
-  updatedAt              DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  workerId             String    @id @map("worker_id") @db.VarChar(120)
+  host                 String    @db.VarChar(255)
+  processId            Int       @map("process_id")
+  startedAt            DateTime  @map("started_at") @db.Timestamptz(6)
+  lastPollAt           DateTime? @map("last_poll_at") @db.Timestamptz(6)
+  lastSuccessfulPollAt DateTime? @map("last_successful_poll_at") @db.Timestamptz(6)
+  lastFailureAt        DateTime? @map("last_failure_at") @db.Timestamptz(6)
+  consecutiveFailures  Int       @default(0) @map("consecutive_failures")
+  lastBatchClaimed     Int       @default(0) @map("last_batch_claimed")
+  lastBatchDelivered   Int       @default(0) @map("last_batch_delivered")
+  lastBatchFailed      Int       @default(0) @map("last_batch_failed")
+  lastBatchLeaseLost   Int       @default(0) @map("last_batch_lease_lost")
+  stoppedAt            DateTime? @map("stopped_at") @db.Timestamptz(6)
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@index([lastPollAt])
   @@index([lastSuccessfulPollAt])
@@ -2639,6 +2649,7 @@ model Service {
   uses         ServiceUse[]
   specialists  ServiceSpecialist[]
   bookings     ServiceBooking[]
+  sales        ServiceSale[]
 
   @@index([branchId])
   @@index([categoryId])
@@ -2694,22 +2705,24 @@ model SubscriptionServiceBalance {
 
 // One use of an included service. Append-only (trigger): only the one-time reversal may change a row.
 model ServiceUse {
-  id             String    @id @default(uuid()) @db.Uuid
-  subscriptionId String    @map("subscription_id") @db.Uuid
-  serviceId      String    @map("service_id") @db.Uuid
-  branchId       String    @map("branch_id") @db.Uuid
-  usedAt         DateTime  @default(now()) @map("used_at") @db.Timestamptz(6)
-  recordedById   String    @map("recorded_by_id") @db.Uuid
-  note           String?   @db.VarChar(300)
-  reversedAt     DateTime? @map("reversed_at") @db.Timestamptz(6)
-  reversedById   String?   @map("reversed_by_id") @db.Uuid
-  reversalReason String?   @map("reversal_reason") @db.VarChar(300)
+  id              String    @id @default(uuid()) @db.Uuid
+  subscriptionId  String    @map("subscription_id") @db.Uuid
+  serviceId       String    @map("service_id") @db.Uuid
+  branchId        String    @map("branch_id") @db.Uuid
+  usedAt          DateTime  @default(now()) @map("used_at") @db.Timestamptz(6)
+  recordedById    String    @map("recorded_by_id") @db.Uuid
+  note            String?   @db.VarChar(300)
+  reversedAt      DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedById    String?   @map("reversed_by_id") @db.Uuid
+  reversalReason  String?   @map("reversal_reason") @db.VarChar(300)
   // SRV-02: the booking whose completion or no-show used this unit.
-  bookingId      String?   @unique @map("booking_id") @db.Uuid
+  bookingId       String?   @unique @map("booking_id") @db.Uuid
+  // SRV-03: freeze days this use added to the subscription (a FREEZE_DAYS service).
+  freezeDaysAdded Int?      @map("freeze_days_added") @db.SmallInt
 
-  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
-  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  subscription Subscription    @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  service      Service         @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  branch       Branch          @relation(fields: [branchId], references: [id], onDelete: Restrict)
   booking      ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([subscriptionId, usedAt])
@@ -2806,4 +2819,32 @@ model ServiceBooking {
   @@index([memberId, startsAt])
   @@index([leadId])
   @@map("service_bookings")
+}
+
+// SRV-03 (owner decision 4): a paid service sold on its own. Today only FREEZE_DAYS: the days are added to the
+// subscription's freeze allowance and the price is invoiced to service revenue and paid in full.
+model ServiceSale {
+  id              String   @id @default(uuid()) @db.Uuid
+  branchId        String   @map("branch_id") @db.Uuid
+  serviceId       String   @map("service_id") @db.Uuid
+  memberId        String   @map("member_id") @db.Uuid
+  subscriptionId  String   @map("subscription_id") @db.Uuid
+  freezeDaysAdded Int      @map("freeze_days_added") @db.SmallInt
+  price           Decimal  @db.Decimal(12, 2)
+  discount        Decimal  @default(0) @db.Decimal(12, 2)
+  total           Decimal  @db.Decimal(12, 2)
+  currency        String   @db.Char(3)
+  invoiceId       String?  @unique @map("invoice_id") @db.Uuid
+  createdById     String   @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  member       Member       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  invoice      Invoice?     @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+
+  @@index([subscriptionId])
+  @@index([branchId, createdAt])
+  @@map("service_sales")
 }

@@ -1,6 +1,6 @@
 // WA-001 phase 1: shapes returned by /whatsapp/templates and /whatsapp/settings.
 
-export type TemplateCategory = 'WELCOME' | 'PAYMENT_CONFIRMATION' | 'RENEWAL_REMINDER' | 'ATTENDANCE' | 'TRAINING_SESSIONS' | 'INVITATION' | 'DAILY_SUMMARY' | 'GENERAL';
+export type TemplateCategory = 'WELCOME' | 'PAYMENT_CONFIRMATION' | 'RENEWAL_REMINDER' | 'ATTENDANCE' | 'TRAINING_SESSIONS' | 'INVITATION' | 'DAILY_SUMMARY' | 'BOOKING' | 'GENERAL';
 export type MediaType = 'NONE' | 'IMAGE' | 'DOCUMENT' | 'VIDEO';
 
 export type WhatsappTemplate = {
@@ -58,6 +58,7 @@ export const CATEGORY_LABELS: Record<TemplateCategory, { ar: string; en: string 
   TRAINING_SESSIONS: { ar: 'جلسات تدريب', en: 'Training sessions' },
   INVITATION: { ar: 'دعوات', en: 'Invitations' },
   DAILY_SUMMARY: { ar: 'ملخص يومي', en: 'Daily summary' },
+  BOOKING: { ar: 'حجوزات الخدمات', en: 'Service bookings' },
   GENERAL: { ar: 'عام', en: 'General' },
 };
 
@@ -238,7 +239,9 @@ export type AutomationTrigger =
   | 'SUBSCRIPTION_EXPIRED'
   | 'MEMBER_WIN_BACK'
   | 'MEMBER_INACTIVE'
-  | 'MEMBER_BIRTHDAY';
+  | 'MEMBER_BIRTHDAY'
+  | 'BOOKING_CONFIRMED'
+  | 'BOOKING_REMINDER';
 
 export type WhatsappAutomation = {
   trigger: AutomationTrigger;

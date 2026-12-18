@@ -22,6 +22,7 @@ import {
   PlanServicesController, ServiceCategoriesController, ServiceSettingsController, ServiceUsesController, ServicesController,
 } from '../services/services.controller';
 import { ServiceBookingsController, ServiceSpecialistsController } from '../services/bookings.controller';
+import { ServiceSalesController } from '../services/service-sales.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -60,7 +61,7 @@ const CONTROLLERS = [
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
   StaffScreensController,
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
-  ServiceBookingsController, ServiceSpecialistsController,
+  ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -335,6 +336,8 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ServiceBookingsController.get': { kind: 'staff' },
   'ServiceBookingsController.complete': { kind: 'staff' },
   'ServiceBookingsController.cancel': { kind: 'staff' },
+  'ServiceBookingsController.report': { kind: 'permission', permissions: ['report.view'] },
+  'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.confirm': { kind: 'permission', permissions: ['service.booking.manage'] },
@@ -371,14 +374,15 @@ const EXPECTED_ROLE_PERMISSIONS: Record<keyof typeof ROLE_PERMISSIONS, readonly 
     'product.read', 'product.create', 'product.update', 'product.delete', 'category.manage', 'stock.read', 'stock.adjust',
     'pos.sell', 'pos.discount', 'pos.cancel', 'order.read', 'settings.view',
     'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.attendance', 'notify.followups', 'notify.stock', 'notify.leaves',
-    'service.read', 'service.manage', 'service.redeem', 'service.reverse',
+    'notify.bookings',
+    'service.read', 'service.manage', 'service.redeem', 'service.reverse', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete', 'service.booking.refund',
   ],
   RECEPTIONIST: [
     'member.read', 'member.contact.read', 'member.finance.read', 'member.write', 'lead.manage', 'member.followup.manage', 'subscription.expiring.manage', 'subscription.sell', 'subscription.freeze',
     'payment.collect', 'invoice.read', 'cash.session', 'checkin.record', 'hr.attendance.scan', 'product.read', 'stock.read', 'pos.sell', 'order.read',
-    'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock',
-    'service.read', 'service.redeem',
+    'notify.subscriptions', 'notify.leads', 'notify.cash', 'notify.followups', 'notify.stock', 'notify.bookings',
+    'service.read', 'service.redeem', 'service.sell',
     'service.booking.read', 'service.booking.manage', 'service.booking.complete',
   ],
   ACCOUNTANT: [

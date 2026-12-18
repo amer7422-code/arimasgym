@@ -1,4 +1,5 @@
 import { staffAttendanceSource } from './attendance';
+import { bookingsSource } from './bookings';
 import { cashLeftOpenSource } from './cash';
 import { contractsSource } from './contracts';
 import { leaveRequestsSource } from './leaves';
@@ -23,6 +24,7 @@ export const NOTIFICATION_SOURCES: readonly NotificationSource[] = [
   leadFollowUpsSource,
   memberFollowUpsSource,
   subscriptionsSource,
+  bookingsSource,
   staffAttendanceSource,
   leaveRequestsSource,
   payrollSource,

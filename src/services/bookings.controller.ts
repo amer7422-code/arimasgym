@@ -3,10 +3,10 @@ import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
 import { Idempotent } from '../common/idempotency';
 import {
-  AvailabilityQueryDto, BookingsQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, MemberBookingsQueryDto, PayBookingDto,
+  AvailabilityQueryDto, BookingsQueryDto, BookingsReportQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, MemberBookingsQueryDto, PayBookingDto,
   SetSpecialistsDto, SpecialistsQueryDto,
 } from './bookings.dto';
-import { BookingsService, type AvailabilityResponse, type BookingResponse } from './bookings.service';
+import { BookingsService, type AvailabilityResponse, type BookingResponse, type BookingsReportResponse } from './bookings.service';
 import { BranchQueryDto } from './services.dto';
 
 // SRV-02: bookings. Reading a list and completing are open to any staff member here because a specialist reaches them
@@ -24,6 +24,12 @@ export class ServiceBookingsController {
   @Get('counts')
   counts(@CurrentStaff() actor: StaffContext, @Query() q: BranchQueryDto): Promise<{ today: number; upcoming: number }> {
     return this.bookings.counts(actor, q.branchId);
+  }
+
+  // SRV-03: service.booking.read is checked in the service as well.
+  @Get('report') @RequirePermission('report.view', { scope: 'branch' })
+  report(@CurrentStaff() actor: StaffContext, @Query() q: BookingsReportQueryDto): Promise<BookingsReportResponse> {
+    return this.bookings.report(actor, q);
   }
 
   @Get('availability') @RequirePermission('service.booking.manage', { scope: 'branch' })

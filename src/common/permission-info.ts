@@ -125,6 +125,7 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'notify.cash': { group: 'NOTIFICATIONS', label: 'الخزينة', description: 'استقبال تنبيه وردية خزينة فُتحت في يوم سابق ولم تُغلق. يظهر فقط لمن يملك أيضا صلاحية الخزينة في الفرع.' },
   'notify.payroll': { group: 'NOTIFICATIONS', label: 'الرواتب', description: 'استقبال تنبيه الرواتب الشهرية التي تنتظر المراجعة أو الاعتماد أو الصرف. يظهر فقط لمن يملك أيضا صلاحية عرض الرواتب في الفرع.' },
   'notify.contracts': { group: 'NOTIFICATIONS', label: 'العقود بانتظار الاعتماد', description: 'استقبال تنبيه إصدارات العقود التي تنتظر الاعتماد. يظهر فقط لمن يملك أيضا صلاحية اعتماد العقود على مستوى المؤسسة.' },
+  'notify.bookings': { group: 'NOTIFICATIONS', label: 'حجوزات الخدمات', description: 'استقبال تنبيه الحجوزات التي تنتظر التأكيد من تطبيق العضو، وحجوزات اليوم التي انتهى وقتها دون تسجيل الحضور.' },
   'notify.leaves': { group: 'NOTIFICATIONS', label: 'الإجازات', description: 'استقبال تنبيه طلبات الإجازة التي تنتظر القرار. يظهر فقط لمن يملك أيضا صلاحية عرض إجازات الموظفين في الفرع.' },
   'notify.attendance': { group: 'NOTIFICATIONS', label: 'حضور الموظفين', description: 'استقبال تنبيه الموظفين المتأخرين أو الغائبين اليوم وطلبات تصحيح الحضور المنتظرة. يظهر فقط لمن يملك أيضا صلاحية عرض حضور الموظفين في الفرع.' },
   'notify.whatsapp': { group: 'NOTIFICATIONS', label: 'أعطال واتساب', description: 'استقبال تنبيه انقطاع رقم واتساب مربوط (لمن يملك صلاحية حسابات واتساب)، وتنبيه رسائل واتساب التي فشل إرسالها خلال آخر يوم (لمن يملك صلاحية رسائل واتساب).' },
@@ -141,5 +142,6 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'service.booking.manage': { group: 'SERVICES', label: 'إدارة الحجوزات', description: 'إنشاء حجز لعضو أو لزائر، وتأكيد حجوزات التطبيق، وإلغاء حجز غير مدفوع، وتحصيل ثمن الحجز.' },
   'service.booking.complete': { group: 'SERVICES', label: 'إتمام الحجز', description: 'تسجيل أن العميل حضر وتمت الخدمة، أو أنه لم يحضر.' },
   'service.booking.refund': { group: 'SERVICES', label: 'إلغاء حجز مدفوع', description: 'إلغاء حجز دُفع ثمنه بإشعار دائن، وإرجاع المبلغ عند الحاجة.' },
+  'service.sell': { group: 'SERVICES', label: 'بيع خدمة منفصلة', description: 'بيع خدمة مدفوعة لاشتراك عضو، مثل أيام التجميد الإضافية، مع تحصيل ثمنها كاملاً.' },
   'hr.compensation.manage': { group: 'HR', label: 'إدارة بيانات التعويضات', description: 'إضافة أو تعديل بيانات التعويضات في مسودات العقود فقط، دون احتساب الرواتب أو صرفها.' },
 };

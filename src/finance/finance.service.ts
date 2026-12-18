@@ -358,7 +358,8 @@ export class FinanceService {
     tx: Prisma.TransactionClient,
     staff: StaffContext,
     input: {
-      bookingId: string;
+      bookingId: string | null;
+      // The booking number, or a label for a service sold on its own (SRV-03).
       bookingNo: string;
       branch: { id: string; code: string; currency: string };
       memberId: string | null;
@@ -376,7 +377,7 @@ export class FinanceService {
       currency: input.branch.currency,
       sourceType: 'PAYMENT',
       sourceId: paymentId,
-      memo: `service booking ${input.bookingNo} payment ${input.method}`,
+      memo: `service ${input.bookingNo} payment ${input.method}`,
       createdById: staff.userId,
       lines: [
         { account: METHOD_ACCOUNT[input.method], debit: input.amount },

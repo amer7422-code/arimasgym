@@ -168,7 +168,7 @@ export class ServiceUsesService {
       const [sub, branch, balance] = await Promise.all([
         tx.subscription.findUnique({ where: { id: subscriptionId } }),
         tx.branch.findUnique({ where: { id: dto.branchId }, select: { timezone: true, isActive: true } }),
-        tx.subscriptionServiceBalance.findUnique({ where: { subscriptionId_serviceId: { subscriptionId, serviceId: dto.serviceId } }, include: { service: { select: { name: true, branchId: true } } } }),
+        tx.subscriptionServiceBalance.findUnique({ where: { subscriptionId_serviceId: { subscriptionId, serviceId: dto.serviceId } }, include: { service: { select: { name: true, branchId: true, kind: true, freezeDays: true } } } }),
       ]);
       if (!sub) throw new NotFoundException('Subscription not found');
       if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
@@ -182,14 +182,17 @@ export class ServiceUsesService {
         UPDATE "subscription_service_balances" SET "used" = "used" + 1
         WHERE "subscription_id" = ${subscriptionId}::uuid AND "service_id" = ${dto.serviceId}::uuid AND "used" + "reserved" < "total"`;
       if (taken === 0) throw new ConflictException('NO_UNITS_LEFT: no uses of this service are left');
+      // SRV-03 (owner decision 4): an included freeze-days unit adds its days to the subscription's freeze allowance.
+      const freezeDaysAdded = balance.service.kind === 'FREEZE_DAYS' && balance.service.freezeDays ? balance.service.freezeDays : null;
+      if (freezeDaysAdded) await tx.subscription.update({ where: { id: subscriptionId }, data: { maxFreezeDays: { increment: freezeDaysAdded } } });
       const use = await tx.serviceUse.create({
-        data: { subscriptionId, serviceId: dto.serviceId, branchId: dto.branchId, recordedById: actor.userId, note },
+        data: { subscriptionId, serviceId: dto.serviceId, branchId: dto.branchId, recordedById: actor.userId, note, freezeDaysAdded },
         include: { service: { select: { name: true } } },
       });
       const after = await tx.subscriptionServiceBalance.findUniqueOrThrow({ where: { subscriptionId_serviceId: { subscriptionId, serviceId: dto.serviceId } } });
       await this.audit.record({
         action: 'SERVICE_USED', entity: 'service_use', entityId: use.id, branchId: dto.branchId,
-        data: { subscriptionId, memberId: sub.memberId, serviceId: dto.serviceId, remaining: after.total - after.used - after.reserved, note },
+        data: { subscriptionId, memberId: sub.memberId, serviceId: dto.serviceId, remaining: after.total - after.used - after.reserved, note, freezeDaysAdded },
       }, tx);
       const names = await this.names(tx, [actor.userId]);
       return { ...this.useView(use, names), remaining: after.total - after.used - after.reserved };
@@ -207,6 +210,13 @@ export class ServiceUsesService {
       if (use.reversedAt) throw new ConflictException('This use was already reversed');
       // SRV-02: a use that came from a booking stays; the booking's own record says what happened.
       if (use.bookingId) throw new ConflictException('BOOKING_USE: this use came from a booking and cannot be reversed');
+      // SRV-03: freeze days a use added go back too, unless the member has already frozen into them.
+      if (use.freezeDaysAdded) {
+        const taken = await tx.$executeRaw`
+          UPDATE "subscriptions" SET "max_freeze_days" = "max_freeze_days" - ${use.freezeDaysAdded}
+          WHERE "id" = ${use.subscriptionId}::uuid AND "max_freeze_days" - ${use.freezeDaysAdded} >= "frozen_days_used"`;
+        if (taken === 0) throw new ConflictException('FREEZE_DAYS_USED: the member has already used these freeze days');
+      }
       const given = await tx.subscriptionServiceBalance.updateMany({
         where: { subscriptionId: use.subscriptionId, serviceId: use.serviceId, used: { gt: 0 } },
         data: { used: { decrement: 1 } },

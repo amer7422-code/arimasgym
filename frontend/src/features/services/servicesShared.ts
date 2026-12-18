@@ -10,7 +10,7 @@ export type ServiceKind = 'SESSION' | 'FREEZE_DAYS';
 export type ServiceField = 'category' | 'description' | 'image' | 'sessionMinutes' | 'bufferMinutes' | 'capacity' | 'eligibleGender'
   | 'bookingSpecialist' | 'bookingNote';
 export type ServiceButton = 'timesPreview' | 'quickActionsSwitch' | 'memberAppSwitch' | 'branchPrices' | 'redeemOnProfile' | 'dashboardCard'
-  | 'bookingsDashboardCard' | 'bookingDiscount' | 'bookingSplitPayment' | 'bookingWalkIn' | 'bookingFreeUnit';
+  | 'bookingsDashboardCard' | 'bookingDiscount' | 'bookingSplitPayment' | 'bookingWalkIn' | 'bookingFreeUnit' | 'freezeSale' | 'bookingsReport';
 export type ServiceRule = 'useNoteRequired' | 'paymentAtBooking';
 
 export type ServiceLayout = {
@@ -36,7 +36,7 @@ export const FIELD_MODES: Record<ServiceField, FieldMode[]> = {
 export const DEFAULT_LAYOUT: ServiceLayout = {
   fields: { category: 'OPTIONAL', description: 'OPTIONAL', image: 'OPTIONAL', sessionMinutes: 'OPTIONAL', bufferMinutes: 'OPTIONAL', capacity: 'OPTIONAL', eligibleGender: 'OPTIONAL', bookingSpecialist: 'OPTIONAL', bookingNote: 'OPTIONAL' },
   buttons: { timesPreview: 'SHOWN', quickActionsSwitch: 'SHOWN', memberAppSwitch: 'SHOWN', branchPrices: 'SHOWN', redeemOnProfile: 'SHOWN', dashboardCard: 'SHOWN',
-    bookingsDashboardCard: 'SHOWN', bookingDiscount: 'SHOWN', bookingSplitPayment: 'SHOWN', bookingWalkIn: 'SHOWN', bookingFreeUnit: 'SHOWN' },
+    bookingsDashboardCard: 'SHOWN', bookingDiscount: 'SHOWN', bookingSplitPayment: 'SHOWN', bookingWalkIn: 'SHOWN', bookingFreeUnit: 'SHOWN', freezeSale: 'SHOWN', bookingsReport: 'SHOWN' },
   rules: { useNoteRequired: false, paymentAtBooking: false },
 };
 
@@ -64,6 +64,8 @@ export const BUTTON_LABELS: Record<ServiceButton, { ar: string; en: string }> = 
   bookingSplitPayment: { ar: 'تقسيم الدفع على أكثر من طريقة', en: 'Split payment across methods' },
   bookingWalkIn: { ar: 'حجز لزائر غير مشترك', en: 'Booking for a walk-in' },
   bookingFreeUnit: { ar: 'استخدام رصيد الباقة المجاني عند الحجز', en: 'Use a free unit from the package' },
+  freezeSale: { ar: 'زر «بيع أيام تجميد» في ملف العضو', en: '"Sell freeze days" on the member profile' },
+  bookingsReport: { ar: 'تقرير الحجوزات في صفحة الحجوزات', en: 'Bookings report on the bookings page' },
 };
 
 export const RULE_LABELS: Record<ServiceRule, { ar: string; en: string }> = {
@@ -110,10 +112,11 @@ export const METHOD_LABELS: Record<PaymentMethod, { ar: string; en: string }> = 
   MOBILE_WALLET: { ar: 'محفظة إلكترونية', en: 'Mobile wallet' },
 };
 
-export const SLOT_REASON_LABELS: Record<'PAST' | 'FULL' | 'SPECIALIST_BUSY', { ar: string; en: string }> = {
+export const SLOT_REASON_LABELS: Record<'PAST' | 'FULL' | 'SPECIALIST_BUSY' | 'SPECIALIST_AWAY', { ar: string; en: string }> = {
   PAST: { ar: 'مضى', en: 'Past' },
   FULL: { ar: 'مكتمل', en: 'Full' },
   SPECIALIST_BUSY: { ar: 'الأخصائي مشغول', en: 'Specialist busy' },
+  SPECIALIST_AWAY: { ar: 'الأخصائي في إجازة', en: 'Specialist on leave' },
 };
 
 export type Booking = {

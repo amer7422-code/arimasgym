@@ -5,7 +5,7 @@ import type { WhatsappTemplateCategory } from '@prisma/client';
 // Each placeholder belongs to one source, and each template category allows only the sources whose data exists
 // when that kind of message is sent, so a template cannot ask for a value its event will never have.
 
-export type PlaceholderSource = 'MEMBER' | 'SUBSCRIPTION' | 'ORGANIZATION' | 'GUARDIAN' | 'SESSION' | 'INVITATION' | 'SUMMARY';
+export type PlaceholderSource = 'MEMBER' | 'SUBSCRIPTION' | 'ORGANIZATION' | 'GUARDIAN' | 'SESSION' | 'INVITATION' | 'SUMMARY' | 'BOOKING';
 
 export interface PlaceholderDefinition {
   key: string;
@@ -35,6 +35,11 @@ export const PLACEHOLDERS: readonly PlaceholderDefinition[] = [
   { key: 'sessions_remaining', source: 'SESSION', labelAr: 'الجلسات المتبقية', labelEn: 'Sessions remaining', sample: '8' },
   { key: 'rate_link', source: 'SESSION', labelAr: 'رابط التقييم', labelEn: 'Rating link', sample: 'https://arimasgym.com/r/abc123' },
   { key: 'friend_name', source: 'INVITATION', labelAr: 'اسم الصديق', labelEn: 'Friend name', sample: 'عمر' },
+  // SRV-03: a service booking.
+  { key: 'service_name', source: 'BOOKING', labelAr: 'الخدمة', labelEn: 'Service', sample: 'مساج' },
+  { key: 'booking_date', source: 'BOOKING', labelAr: 'تاريخ الحجز', labelEn: 'Booking date', sample: '2026-12-20' },
+  { key: 'booking_time', source: 'BOOKING', labelAr: 'وقت الحجز', labelEn: 'Booking time', sample: '17:00' },
+  { key: 'specialist_name', source: 'BOOKING', labelAr: 'الأخصائي', labelEn: 'Specialist', sample: 'منى' },
   // total_sessions is shared by session messages (one member's package) and the daily summary (all sessions).
   { key: 'total_sessions', source: 'SUMMARY', labelAr: 'إجمالي الجلسات', labelEn: 'Total sessions', sample: '12' },
   { key: 'period', source: 'SUMMARY', labelAr: 'الفترة', labelEn: 'Period', sample: 'اليوم' },
@@ -56,6 +61,7 @@ export const CATEGORY_SOURCES: Record<WhatsappTemplateCategory, readonly Placeho
   INVITATION: ['MEMBER', 'SUBSCRIPTION', 'INVITATION', 'ORGANIZATION'],
   DAILY_SUMMARY: ['SUMMARY', 'ORGANIZATION'],
   GENERAL: ['MEMBER', 'SUBSCRIPTION', 'ORGANIZATION'],
+  BOOKING: ['MEMBER', 'BOOKING', 'ORGANIZATION'],
 };
 
 const BY_KEY = new Map(PLACEHOLDERS.map((p) => [p.key, p]));

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Banknote, Bell, BellRing, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
+  Banknote, Bell, BellRing, CalendarCheck, CalendarClock, CalendarDays, Check, CheckCheck, ChevronLeft, ChevronRight, Clock3, Crown, LayoutGrid, MessageSquareText, RefreshCw,
   ClipboardList, MessageSquareWarning, Package, PhoneCall, ScrollText, Store, Timer, TimerOff, UserRound, UserRoundCheck, Users, Wallet, WifiOff, type LucideIcon,
 } from 'lucide-react';
 import { apiRequest } from '../api/client';
@@ -23,7 +23,9 @@ export type KnownNotificationKind =
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
   | 'payroll.payment_pending'
-  | 'contracts.approval_pending';
+  | 'contracts.approval_pending'
+  | 'bookings.waiting_confirmation'
+  | 'bookings.not_marked';
 
 export type NotificationKind = KnownNotificationKind | (string & {});
 
@@ -87,6 +89,8 @@ const ICONS: Record<KnownNotificationKind, LucideIcon> = {
   'whatsapp.messages_failed': MessageSquareWarning,
   'members.follow_up_due': PhoneCall,
   'stock.low': Package,
+  'bookings.waiting_confirmation': CalendarCheck,
+  'bookings.not_marked': CalendarClock,
 };
 
 export function notificationIcon(item: NotificationItem): LucideIcon {
@@ -127,6 +131,9 @@ export function notificationActions(item: NotificationItem, isArabic: boolean): 
       return [{ id: 'messages', label: isArabic ? 'فتح رسائل واتساب' : 'Open WhatsApp messages', route: '#/marketing/whatsapp/messages', icon: MessageSquareText }];
     case 'members.follow_up_due':
       return [{ id: 'followUps', label: isArabic ? 'فتح متابعات الأعضاء' : 'Open member follow-ups', route: '#/club/follow-ups', icon: PhoneCall }];
+    case 'bookings.waiting_confirmation':
+    case 'bookings.not_marked':
+      return [{ id: 'bookings', label: isArabic ? 'فتح الحجوزات' : 'Open bookings', route: '#/services/bookings', icon: CalendarCheck }];
     case 'stock.low':
       return [{ id: 'products', label: isArabic ? 'فتح المنتجات' : 'Open products', route: '#/store/products', icon: Package }];
     default:
@@ -261,6 +268,19 @@ export function notificationCopy(item: NotificationItem, isArabic: boolean, now:
       return isArabic
         ? { title: 'متابعات أعضاء مستحقة', body: `يوجد ${n} ${n === 1 ? 'متابعة لعضو' : 'متابعات لأعضاء'} موعدها اليوم أو فات في فرع ${branch}.`, time: `أقدمها ${oldest}` }
         : { title: 'Member follow-ups due', body: `${n} member ${n === 1 ? 'follow-up is' : 'follow-ups are'} due today or overdue at ${branch}.`, time: `Oldest ${oldest}` };
+    }
+    case 'bookings.waiting_confirmation': {
+      const n = item.count ?? 0;
+      const newest = relativeTime(item.at, now, isArabic);
+      return isArabic
+        ? { title: 'حجوزات تنتظر التأكيد', body: `يوجد ${n} ${n === 1 ? 'حجز من تطبيق العضو' : 'حجوزات من تطبيق العضو'} في فرع ${branch} تنتظر تأكيد الاستقبال.`, time: `أحدثها ${newest}` }
+        : { title: 'Bookings waiting to be confirmed', body: `${n} member-app ${n === 1 ? 'booking waits' : 'bookings wait'} for reception to confirm at ${branch}.`, time: `Newest ${newest}` };
+    }
+    case 'bookings.not_marked': {
+      const n = item.count ?? 0;
+      return isArabic
+        ? { title: 'حجوزات اليوم لم يُسجَّل حضورها', body: `انتهى وقت ${n === 1 ? 'حجز واحد' : `${n} حجوزات`} اليوم في فرع ${branch} دون تسجيل «حضر» أو «لم يحضر».`, time: relativeTime(item.at, now, isArabic) }
+        : { title: "Today's bookings not marked", body: `${n === 1 ? 'One booking' : `${n} bookings`} at ${branch} ended today without being marked done or no-show.`, time: relativeTime(item.at, now, isArabic) };
     }
     case 'stock.low': {
       const n = item.count ?? 0;

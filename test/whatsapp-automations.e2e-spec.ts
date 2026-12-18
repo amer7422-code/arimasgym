@@ -112,6 +112,8 @@ describe('whatsapp automations on events (e2e)', () => {
       expect.objectContaining({ trigger: 'MEMBER_WIN_BACK', kind: 'SCHEDULE', category: 'INVITATION' }),
       expect.objectContaining({ trigger: 'MEMBER_INACTIVE', kind: 'SCHEDULE', category: 'ATTENDANCE' }),
       expect.objectContaining({ trigger: 'MEMBER_BIRTHDAY', kind: 'SCHEDULE', category: 'GENERAL' }),
+      expect.objectContaining({ trigger: 'BOOKING_CONFIRMED', kind: 'EVENT', eventType: 'services.booking.confirmed', category: 'BOOKING', enabled: false }),
+      expect.objectContaining({ trigger: 'BOOKING_REMINDER', kind: 'SCHEDULE', category: 'BOOKING', enabled: false }),
     ]);
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true }).expect(422)).body.error).toBe('TEMPLATE_REQUIRED');
     expect((await owner.put('/whatsapp/automations/MEMBER_CREATED', { enabled: true, templateId: paymentId }).expect(422)).body.error).toBe('TEMPLATE_CATEGORY_MISMATCH');

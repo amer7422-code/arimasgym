@@ -145,6 +145,9 @@ export const PERMISSIONS = [
   'notify.payroll',
   // HR-SCREENS-06: contract versions waiting for approval; organization level like contracts, owner only by default.
   'notify.contracts',
+  // SRV-03: service bookings that need the desk (app bookings to confirm, today's bookings not marked); defaults
+  // follow service.booking.read.
+  'notify.bookings',
   // SRV-01 (owner approval 2026-12-17): services and services included in packages. service.manage follows plan.manage:
   // organization-wide services are the owner's, a branch manager manages their own branch's services (PKG-02 D7).
   // Reception and managers record a use of an included service; managers reverse one (D9). The on/off switch and
@@ -162,6 +165,8 @@ export const PERMISSIONS = [
   'service.booking.manage',
   'service.booking.complete',
   'service.booking.refund',
+  // SRV-03 (owner decision 4): sell a paid service on its own, such as extra freeze days. Reception and managers.
+  'service.sell',
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -276,6 +281,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.leaves': 'BRANCH',
   'notify.payroll': 'BRANCH',
   'notify.contracts': 'ORG',
+  'notify.bookings': 'BRANCH',
   'service.read': 'BRANCH',
   'service.manage': 'MIXED',
   'service.redeem': 'BRANCH',
@@ -286,6 +292,7 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'service.booking.manage': 'BRANCH',
   'service.booking.complete': 'BRANCH',
   'service.booking.refund': 'BRANCH',
+  'service.sell': 'BRANCH',
 };
 
 // K1: the kiosk is a device open to the public. It can hold only these permissions, whatever the
@@ -363,6 +370,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.followups',
     'notify.stock',
     'notify.leaves',
+    'notify.bookings',
     'service.read',
     'service.manage',
     'service.redeem',
@@ -371,6 +379,7 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'service.booking.manage',
     'service.booking.complete',
     'service.booking.refund',
+    'service.sell',
   ],
   RECEPTIONIST: [
     'member.read',
@@ -396,11 +405,13 @@ export const ROLE_PERMISSIONS: Record<StaffRole, readonly Permission[]> = {
     'notify.cash',
     'notify.followups',
     'notify.stock',
+    'notify.bookings',
     'service.read',
     'service.redeem',
     'service.booking.read',
     'service.booking.manage',
     'service.booking.complete',
+    'service.sell',
   ],
   ACCOUNTANT: ['member.read', 'member.finance.read', 'payment.collect', 'payment.refund', 'invoice.read', 'invoice.issue', 'credit_note.issue', 'payment.allocate', 'cash.session', 'report.view', 'audit.read', 'product.read', 'stock.read', 'order.read', 'notify.cash', 'notify.stock'],
   TRAINER: ['member.read', 'service.booking.own'],

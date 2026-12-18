@@ -11,6 +11,7 @@ import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
 import ServiceBalancesPanel from '../services/ServiceBalancesPanel';
 import MemberBookingsPanel from '../services/MemberBookingsPanel';
+import FreezeDaysSalePanel from '../services/FreezeDaysSalePanel';
 
 type MemberListItem = {
   id: string;
@@ -611,6 +612,8 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
               />
               {/* SRV-01: free services from the member's packages; shows nothing while services are off. */}
               {auth.hasPermission('service.read') && <ServiceBalancesPanel key={`services-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
+              {/* SRV-03: sell extra freeze days; shows nothing while services are off or the button is hidden. */}
+              {auth.hasPermission('service.sell') && <FreezeDaysSalePanel key={`freeze-sale-${detail.id}`} branchId={branchId} isArabic={isArabic} onChanged={() => loadMember(detail.id, true, true)} subscriptions={detail.subscriptions} />}
               {auth.hasPermission('service.booking.read') && <MemberBookingsPanel key={`bookings-${detail.id}`} branchId={branchId} isArabic={isArabic} memberId={detail.id} />}
               <PaymentsPanel
                 key={`payments-${detail.id}`}

@@ -123,7 +123,7 @@ describe('notification centre (e2e)', () => {
     expect(reception.every((i) => i.branchId === ids.a)).toBe(true);
     // WhatsApp numbers are managed club-wide, so a branch accountant sees only the drawer of their branch.
     expect(kinds((await list(tok.accountantB).expect(200)).body.items as Item[])).toEqual(['cash.session_left_open']);
-    expect((await list(tok.receptionistA).expect(200)).body.receiving).toEqual(['subscriptions', 'leads', 'cash', 'followups', 'stock']);
+    expect((await list(tok.receptionistA).expect(200)).body.receiving).toEqual(['subscriptions', 'leads', 'cash', 'followups', 'stock', 'bookings']);
     expect((await list(tok.trainerA).expect(200)).body).toEqual({ items: [], unreadCount: 0, truncated: false, receiving: [] });
     await http().get('/notifications').expect(401);
   });
@@ -158,10 +158,10 @@ describe('notification centre (e2e)', () => {
     await prisma.rolePermissionSetting.create({ data: { role: 'RECEPTIONIST', permission: 'notify.subscriptions', granted: false, updatedById: ids.owner as string } });
     let body = (await list(tok.receptionistA).expect(200)).body;
     expect(kinds(body.items as Item[])).toEqual(['leads.follow_up_due']);
-    expect(body.receiving).toEqual(['leads', 'cash', 'followups', 'stock']);
+    expect(body.receiving).toEqual(['leads', 'cash', 'followups', 'stock', 'bookings']);
 
     const before = (await prefs(tok.managerA, ids.receptionistA as string).expect(200)).body.items as Pref[];
-    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts']);
+    expect(before.map((i) => i.kind)).toEqual(['subscriptions', 'leads', 'cash', 'whatsapp', 'attendance', 'leaves', 'followups', 'stock', 'payroll', 'contracts', 'bookings']);
     expect(pref(before, 'subscriptions')).toEqual({ kind: 'subscriptions', label: 'الاشتراكات والتجديد', mode: 'ROLE', hasScreen: true, fromRole: false, receives: false });
     expect(pref(before, 'whatsapp')).toEqual({ kind: 'whatsapp', label: 'أعطال واتساب', mode: 'ROLE', hasScreen: false, fromRole: false, receives: false });
 
@@ -175,7 +175,7 @@ describe('notification centre (e2e)', () => {
     expect(pref(after, 'whatsapp')).toMatchObject({ mode: 'ON', hasScreen: false, receives: false });
     body = (await list(tok.receptionistA).expect(200)).body;
     expect(kinds(body.items as Item[])).toEqual(['subscriptions.ended', 'subscriptions.expiring']);
-    expect(body.receiving).toEqual(['subscriptions', 'cash', 'followups', 'stock']);
+    expect(body.receiving).toEqual(['subscriptions', 'cash', 'followups', 'stock', 'bookings']);
     const audit = await prisma.auditLog.findFirst({ where: { action: 'STAFF_NOTIFICATIONS_UPDATED', entityId: ids.receptionistA as string } });
     expect(audit?.actorUserId).toBe(ids.managerA);
 

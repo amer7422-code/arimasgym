@@ -17,7 +17,9 @@ export type NotificationKind =
   | 'payroll.review_pending'
   | 'payroll.approval_pending'
   | 'payroll.payment_pending'
-  | 'contracts.approval_pending';
+  | 'contracts.approval_pending'
+  | 'bookings.waiting_confirmation'
+  | 'bookings.not_marked';
 
 // The filter chips of the bell (owner's example screens, 2026-12-17).
 // NOTIF-HUB-01 adds the store's chip.

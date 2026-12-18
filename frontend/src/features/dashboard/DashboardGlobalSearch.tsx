@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { CheckCircle2, Clock3, LoaderCircle, Pencil, Plus, Search, ShieldAlert, SlidersHorizontal, UserRound, X } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
+import { parseCheckInInput } from '../reception/parse-check-in';
+import { newIdempotencyKey, type StaffScanResult } from '../hr/hrShared';
 
 type MemberSearchResult = {
   id: string;
@@ -15,11 +17,14 @@ type CheckInResponse = { result: 'ALLOWED' | 'DENIED'; reasonText: string; decid
 type CheckInHistoryRow = { id: string; decidedAt: string; result: 'ALLOWED' | 'DENIED'; reasonText: string; method: string; member: { fullName: string; memberNo: number } | null };
 type CheckInHistoryResponse = { items: CheckInHistoryRow[]; total: number };
 
-type Props = { isArabic: boolean; branchId: string | null };
+type Props = { isArabic: boolean; branchId: string | null; onCheckInRecorded?: () => void };
 
-export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
+export default function DashboardGlobalSearch({ isArabic, branchId, onCheckInRecorded }: Props) {
   const auth = useAuth();
+  const canSearchMembers = auth.hasPermission('member.read');
   const canRecordCheckIn = auth.hasPermission('checkin.record');
+  const canScanStaffAttendance = auth.hasPermission('hr.attendance.scan');
+  const canScanCodes = canRecordCheckIn || canScanStaffAttendance;
   const canReadCheckInHistory = auth.hasPermission('checkin.history.read');
   const canEditMember = auth.hasPermission('member.write');
   const canSellSubscription = auth.hasPermission('subscription.sell');
@@ -35,6 +40,9 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   const [checkInResult, setCheckInResult] = useState<CheckInResponse | null>(null);
   const [checkInError, setCheckInError] = useState<string | null>(null);
   const [checkInErrorMemberId, setCheckInErrorMemberId] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<CheckInResponse | null>(null);
+  const [staffScanResult, setStaffScanResult] = useState<StaffScanResult | null>(null);
+  const [scanSubmitting, setScanSubmitting] = useState(false);
   const [historyMemberId, setHistoryMemberId] = useState<string | null>(null);
   const [historyItems, setHistoryItems] = useState<CheckInHistoryRow[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -66,8 +74,11 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
 
   useEffect(() => {
     const normalized = query.trim();
+    const parsedInput = parseCheckInInput(normalized);
+    const isScannedCode = Boolean(parsedInput && !('memberNo' in parsedInput));
     const version = ++requestVersion.current;
-    if (!enabled || !branchId || !normalized) {
+    if (!enabled || !branchId || !normalized || isScannedCode || !canSearchMembers) {
+      if (isScannedCode) setOpen(false);
       setResults([]);
       setTotal(0);
       setLoading(false);
@@ -100,13 +111,16 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
       window.clearTimeout(timeout);
       if (requestVersion.current === version) requestVersion.current += 1;
     };
-  }, [branchId, enabled, query]);
+  }, [branchId, canSearchMembers, enabled, query]);
 
   function clearSearch() {
     setQuery('');
     setResults([]);
     setTotal(0);
     setError(false);
+    setScanResult(null);
+    setStaffScanResult(null);
+    setCheckInError(null);
     setOpen(false);
     inputRef.current?.focus();
   }
@@ -125,6 +139,40 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     window.location.hash = `#/members/${encodeURIComponent(memberId)}${action ? `?action=${action}` : ''}`;
   }
 
+  async function submitScannedCode() {
+    if (!branchId || !canScanCodes || scanSubmitting) return;
+    const parsed = parseCheckInInput(query);
+    if (!parsed || ('staffCode' in parsed ? !canScanStaffAttendance : !canRecordCheckIn)) return;
+    setScanResult(null);
+    setStaffScanResult(null);
+    setCheckInError(null);
+    setCheckInErrorMemberId(null);
+    setScanSubmitting(true);
+    try {
+      if ('staffCode' in parsed) {
+        const staff = await apiRequest<StaffScanResult>('/hr/attendance/scan', {
+          method: 'POST',
+          body: { branchId, code: parsed.staffCode },
+          headers: { 'Idempotency-Key': newIdempotencyKey() },
+        });
+        setStaffScanResult(staff);
+      } else {
+        const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, ...parsed } });
+        setScanResult(result);
+        onCheckInRecorded?.();
+      }
+      setQuery('');
+      setResults([]);
+      setTotal(0);
+      setOpen(false);
+    } catch (error) {
+      setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
+      setCheckInErrorMemberId(null);
+    } finally {
+      setScanSubmitting(false);
+    }
+  }
+
   async function recordCheckIn(memberId: string) {
     if (!branchId || !canRecordCheckIn) return;
     setActionMemberId(memberId);
@@ -134,6 +182,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     try {
       const result = await apiRequest<CheckInResponse>('/check-ins', { method: 'POST', body: { branchId, memberId } });
       setCheckInResult(result);
+      onCheckInRecorded?.();
     } catch (error) {
       setCheckInError(error instanceof Error ? error.message : (isArabic ? 'تعذر تسجيل الحضور.' : 'Could not record check-in.'));
       setCheckInErrorMemberId(memberId);
@@ -161,11 +210,11 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   }
 
   const labels = {
-    placeholder: isArabic ? 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' : 'Search members by name, phone or member number…',
+    placeholder: canSearchMembers ? (isArabic ? 'ابحث عن عضو بالاسم أو الهاتف أو رقم العضوية…' : 'Search members by name, phone or member number…') : (isArabic ? 'امسح رمز دخول الموظف أو العضو…' : 'Scan a staff or member access code…'),
     title: isArabic ? 'بحث سريع' : 'Quick search',
     settings: isArabic ? 'إعدادات البحث' : 'Search settings',
     allMethods: isArabic ? 'تفعيل جميع طرق البحث' : 'Enable all search methods',
-    methodsDescription: isArabic ? 'الاسم، رقم الهاتف، ورقم العضوية' : 'Name, phone number and member number',
+    methodsDescription: isArabic ? 'الاسم، الهاتف، رقم العضوية، ورموز QR والدخول' : 'Name, phone, member number, QR and access codes',
     enabled: isArabic ? 'مفعّل' : 'Enabled',
     disabled: isArabic ? 'متوقف' : 'Off',
     loading: isArabic ? 'جارٍ البحث…' : 'Searching…',
@@ -186,7 +235,7 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
   };
 
   return (
-    <section ref={containerRef} aria-label={labels.title} className="relative z-20 mx-auto w-full max-w-3xl">
+    <section ref={containerRef} id="dashboard-global-search" aria-label={labels.title} className="relative z-20 mx-auto w-full max-w-3xl">
       <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition focus-within:border-indigo-300 focus-within:shadow-md">
         <Search aria-hidden="true" className="ms-2 h-5 w-5 shrink-0 text-slate-400" />
         <input
@@ -194,21 +243,30 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           aria-label={labels.placeholder}
           autoComplete="off"
           className="min-w-0 flex-1 bg-transparent px-1 py-2.5 text-base font-medium text-slate-900 outline-none placeholder:text-slate-400"
-          disabled={!enabled || !branchId}
+          disabled={!enabled || !branchId || scanSubmitting}
           onBlur={() => {
             if (blurTimer.current !== null) window.clearTimeout(blurTimer.current);
             blurTimer.current = window.setTimeout(() => { setOpen(false); blurTimer.current = null; }, 120);
           }}
-          onChange={(event) => { setQuery(event.target.value); setOpen(true); }}
+          onChange={(event) => { setQuery(event.target.value); setScanResult(null); setStaffScanResult(null); setCheckInError(null); setOpen(true); }}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              const parsed = parseCheckInInput(query);
+              if (parsed && (('staffCode' in parsed && canScanStaffAttendance) || (!('staffCode' in parsed) && canRecordCheckIn)) && !scanSubmitting) {
+                event.preventDefault();
+                void submitScannedCode();
+              }
+            }
+            if (event.key === 'Escape') { setOpen(false); inputRef.current?.blur(); }
+          }}
           onFocus={() => {
             if (blurTimer.current !== null) { window.clearTimeout(blurTimer.current); blurTimer.current = null; }
             if (query.trim()) setOpen(true);
           }}
-          onKeyDown={(event) => { if (event.key === 'Escape') { setOpen(false); inputRef.current?.blur(); } }}
           placeholder={labels.placeholder}
           value={query}
         />
-        {loading && <LoaderCircle aria-label={labels.loading} className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />}
+        {(loading || scanSubmitting) && <LoaderCircle aria-label={scanSubmitting ? (isArabic ? 'جارٍ تسجيل الحضور' : 'Recording check-in') : labels.loading} className="h-4 w-4 shrink-0 animate-spin text-indigo-500" />}
         {query && <button aria-label={isArabic ? 'مسح البحث' : 'Clear search'} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" onClick={clearSearch} type="button"><X className="h-4 w-4" /></button>}
         <span className="mx-1 h-7 w-px bg-slate-200" />
         <button
@@ -222,6 +280,16 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
           <SlidersHorizontal className="h-5 w-5" />
         </button>
       </div>
+
+      {scanResult && (
+        <div className={`mt-2 rounded-xl border px-4 py-3 text-sm ${scanResult.result === 'ALLOWED' ? 'border-emerald-200 bg-emerald-50 text-emerald-800' : 'border-rose-200 bg-rose-50 text-rose-800'}`} role="status" aria-live="assertive">
+          <strong>{scanResult.result === 'ALLOWED' ? labels.allowed : labels.denied}</strong>
+          <span className="ms-2">{scanResult.reasonText}</span>
+          {scanResult.member && <span className="ms-2">{scanResult.member.fullName} · #{scanResult.member.memberNo}</span>}
+        </div>
+      )}
+      {staffScanResult && <p className="mt-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800" role="status">{staffScanResult.type === 'IN' ? (isArabic ? 'تم تسجيل حضور الموظف' : 'Staff clock-in recorded') : (isArabic ? 'تم تسجيل انصراف الموظف' : 'Staff clock-out recorded')} · {staffScanResult.fullName}</p>}
+      {checkInError && !checkInErrorMemberId && <p className="mt-2 text-sm text-rose-700" role="alert">{checkInError}</p>}
 
       {settingsOpen && (
         <div id="dashboard-search-settings" className="absolute end-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-4 shadow-xl" role="dialog" aria-label={labels.settings}>

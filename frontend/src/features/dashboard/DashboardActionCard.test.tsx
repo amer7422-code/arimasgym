@@ -27,6 +27,7 @@ describe('dashboard action card', () => {
         icon={<svg aria-hidden="true" data-testid="action-icon" />}
         onClick={onClick}
         section="members"
+        showArrow={false}
         title="Members"
       />,
     ));
@@ -65,5 +66,6 @@ describe('dashboard action card', () => {
     expect(card?.querySelector('[data-testid="metric"]')?.textContent).toBe('12');
     expect(card?.textContent).toContain('Sessions and services');
     expect(card?.querySelector('.dashboard-card-accent')).not.toBeNull();
+    expect(card?.querySelector('svg.lucide-arrow-left')).not.toBeNull();
   });
 });

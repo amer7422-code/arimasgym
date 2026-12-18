@@ -136,8 +136,8 @@ export class SubscriptionsService {
   }
 
   async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
-    this.validateAttendancePolicy(dto);
     this.assertCanManagePlan(staff, dto.branchId ?? null);
+    this.validateAttendancePolicy(dto);
     if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
       throw new ForbiddenException('Only an owner can create plans that give access to other branches');
     }

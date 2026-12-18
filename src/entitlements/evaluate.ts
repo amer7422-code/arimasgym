@@ -79,11 +79,11 @@ function enterBranch(subscriptions: SubscriptionTerms[], context: EntitlementCon
 }
 
 function allowsAttendanceNow(sub: SubscriptionTerms, context: EntitlementContext): boolean {
-  if (sub.attendanceDaysEnabled && sub.attendanceDaysEnforced) {
-    if (context.weekday === undefined || !(sub.attendanceDays ?? []).includes(context.weekday)) return false;
+  if (sub.attendanceDaysEnforced) {
+    if (!sub.attendanceDaysEnabled || context.weekday === undefined || !(sub.attendanceDays ?? []).includes(context.weekday)) return false;
   }
-  if (sub.attendanceTimesEnabled && sub.attendanceTimesEnforced) {
-    if (context.weekday === undefined || context.minute === undefined || !Array.isArray(sub.accessWindows)) return false;
+  if (sub.attendanceTimesEnforced) {
+    if (!sub.attendanceTimesEnabled || context.weekday === undefined || context.minute === undefined || !Array.isArray(sub.accessWindows)) return false;
     const windows = sub.accessWindows as { weekday?: unknown; openMinute?: unknown; closeMinute?: unknown }[];
     const valid = windows.every((w) => w !== null && typeof w === 'object' && Number.isInteger(w.weekday) && Number.isInteger(w.openMinute) && Number.isInteger(w.closeMinute)
       && Number(w.weekday) >= 0 && Number(w.weekday) <= 6 && Number(w.openMinute) >= 0 && Number(w.openMinute) <= 1439

@@ -968,7 +968,7 @@ function DashboardShell() {
                   type="button"
                 >
                   <span className="sidebar-label min-w-0 truncate">{group.label}</span>
-                  <span className={`sidebar-group-rule ${sidebarCollapsed ? 'lg:hidden' : ''}`} aria-hidden="true" />
+                  <span className="sidebar-group-rule" aria-hidden="true" />
                   <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${expandedNavigationGroups[group.id] ? '' : '-rotate-90 rtl:rotate-90'}`} aria-hidden="true" />
                 </button>
                 <div className="space-y-1" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>

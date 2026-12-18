@@ -2142,7 +2142,7 @@ for (const scenario of roleNavigationScenarios) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
     await expect(navigation.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-    if (scenario.permissions.includes('member.read') || scenario.permissions.includes('checkin.record')) {
+    if (scenario.permissions.includes('member.read') || scenario.permissions.includes('checkin.record') || scenario.permissions.includes('hr.attendance.scan')) {
       await expect(page.locator('#dashboard-global-search')).toBeVisible();
     } else {
       await expect(page.locator('#dashboard-global-search')).toHaveCount(0);

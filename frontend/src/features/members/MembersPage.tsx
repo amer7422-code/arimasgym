@@ -161,6 +161,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
   const canOverrideRules = auth.hasPermission('member.identity.override');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const [query, setQuery] = useState('');
+  const [searchMethodsEnabled, setSearchMethodsEnabled] = useState(false);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<MemberPageResponse | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -183,6 +184,9 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     description: isArabic ? 'ملفات الأعضاء والبيانات الأساسية ضمن نطاق الفرع المصرح به.' : 'Member profiles and core records within your authorized branch scope.',
     search: isArabic ? 'ابحث بالاسم أو الهاتف أو رقم العضوية' : 'Search name, phone or member number',
     searchButton: isArabic ? 'بحث' : 'Search',
+    searchMethods: isArabic ? 'طرق البحث' : 'Search methods',
+    enableSearchMethods: isArabic ? 'تفعيل' : 'Enable',
+    disableSearchMethods: isArabic ? 'إيقاف' : 'Disable',
     add: isArabic ? 'إضافة عضو' : 'Add member',
     quickAdd: isArabic ? 'تسجيل سريع' : 'Quick add',
     count: isArabic ? 'عضو' : 'members',
@@ -303,6 +307,7 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
     setFormMode(null);
     void loadMembers(1, '');
     setQuery('');
+    setSearchMethodsEnabled(false);
   }, [branchId, loadMembers]); // keyed by branch at the App boundary; reset the view when branch changes
 
   useEffect(() => {
@@ -321,7 +326,17 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
 
   async function submitSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!searchMethodsEnabled) return;
     await loadMembers(1, query);
+  }
+
+  function toggleSearchMethods() {
+    const nextEnabled = !searchMethodsEnabled;
+    setSearchMethodsEnabled(nextEnabled);
+    if (!nextEnabled) {
+      setQuery('');
+      void loadMembers(1, '');
+    }
   }
 
   function startCreate() {
@@ -482,14 +497,22 @@ export default function MembersPage({ isArabic, initialMemberId = null }: Props)
 
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(22rem,0.9fr)]">
         <section className="min-w-0 rounded-3xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
-          <form className="mb-4 flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
-            <label className="relative min-w-0 flex-1">
-              <span className="sr-only">{text.search}</span>
-              <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
-              <input className="form-control ps-10" onChange={(event) => setQuery(event.target.value)} placeholder={text.search} value={query} />
-            </label>
-            <button className="primary-button sm:min-w-24" type="submit"><Search className="h-4 w-4" />{text.searchButton}</button>
-          </form>
+          <section aria-label={text.searchMethods} className="mb-4 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="mb-2 flex items-center justify-between gap-3">
+              <h2 className="text-sm font-bold text-slate-700">{text.searchMethods}</h2>
+              <button aria-pressed={searchMethodsEnabled} className={searchMethodsEnabled ? 'secondary-button' : 'primary-button'} onClick={toggleSearchMethods} type="button">
+                {searchMethodsEnabled ? text.disableSearchMethods : text.enableSearchMethods}
+              </button>
+            </div>
+            {searchMethodsEnabled && <form className="flex flex-col gap-2 sm:flex-row" onSubmit={submitSearch}>
+              <label className="relative min-w-0 flex-1">
+                <span className="sr-only">{text.search}</span>
+                <Search className="pointer-events-none absolute start-3 top-3.5 h-4 w-4 text-slate-400" aria-hidden="true" />
+                <input autoFocus className="form-control ps-10" onChange={(event) => setQuery(event.target.value)} placeholder={text.search} value={query} />
+              </label>
+              <button className="primary-button sm:min-w-24" type="submit"><Search className="h-4 w-4" />{text.searchButton}</button>
+            </form>}
+          </section>
 
           {loading ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-slate-500"><LoaderCircle className="h-5 w-5 animate-spin" />{text.loading}</div>

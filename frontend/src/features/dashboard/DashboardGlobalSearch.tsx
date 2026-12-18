@@ -101,7 +101,6 @@ export default function DashboardGlobalSearch({ isArabic, branchId }: Props) {
     setTotal(0);
     setError(false);
     setOpen(false);
-    setSettingsOpen(false);
   }
 
   function openMember(memberId: string) {

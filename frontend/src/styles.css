@@ -325,6 +325,8 @@ select:focus-visible {
     overflow: hidden;
   }
 }
+[dir="rtl"] .app-sidebar[data-sidebar-collapsed="true"] .sidebar-label { transform: translateX(-0.35rem); }
+
 @media (prefers-reduced-motion: reduce) {
   .app-sidebar .sidebar-label,
   .app-sidebar .nav-item,

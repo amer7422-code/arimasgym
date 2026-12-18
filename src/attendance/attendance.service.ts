@@ -106,7 +106,7 @@ export class AttendanceService {
         if (fresh.inviteUsedAt) return deny('INVITE_USED');
         if (!fresh.inviteExpiresAt || fresh.inviteExpiresAt <= new Date()) return deny('INVITE_EXPIRED');
         const now = new Date();
-      const open = await this.schedule.openState(branch, now, tx);
+        const open = await this.schedule.openState(branch, now, tx);
         if (!open.open) return deny('BRANCH_CLOSED');
         await tx.lead.update({
           where: { id: lead.id },
@@ -146,7 +146,8 @@ export class AttendanceService {
       await tx.$queryRaw`SELECT 1 FROM "members" WHERE "id" = ${member.id}::uuid FOR UPDATE`;
 
       // F-52: outside opening hours or on a closure day nobody is admitted, before any session is used.
-      const open = await this.schedule.openState(branch, new Date(), tx);
+      const now = new Date();
+      const open = await this.schedule.openState(branch, now, tx);
       if (!open.open) {
         const d = await record(member.id, 'DENIED', 'BRANCH_CLOSED');
         return this.view(d, null);

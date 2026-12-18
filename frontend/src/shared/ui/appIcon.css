@@ -10,46 +10,91 @@
    glossy coloured tiles in styles.css, and read this colour through --item-accent. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-toned { --item-accent: var(--icon-tone); }
 
+/* UI-ICONS-02 (owner, 18 Dec): flat section tiles with one smooth gradient and a white glyph, no glossy shine,
+   no glow. The same look also replaces the glossy tiles that styles.css gives the sidebar and dashboard. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge {
   --lg-tile: var(--icon-tone, #4776c7);
   position: relative;
   overflow: hidden;
-  background: linear-gradient(155deg,
-    color-mix(in oklab, var(--lg-tile) 62%, #fff) 0%,
-    var(--lg-tile) 52%,
-    color-mix(in oklab, var(--lg-tile) 78%, #000) 100%);
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-icon-badge,
+  button[data-section] .dashboard-action-icon,
+  .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+) {
+  background: linear-gradient(145deg, color-mix(in oklab, var(--lg-tile) 68%, #fff) 0%, var(--lg-tile) 100%);
   color: #fff;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.5),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.12),
-    0 4px 10px -4px color-mix(in srgb, var(--lg-tile) 60%, transparent);
+  box-shadow: none;
 }
-/* Soft top highlight, like light on glass. */
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge::after {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34) 0%, rgba(255, 255, 255, 0.06) 48%, transparent 52%);
-  content: "";
-  pointer-events: none;
-}
-[data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-badge > svg {
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-icon-badge,
+  button[data-section] .dashboard-action-icon,
+  .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+)::after { content: none; }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-icon-badge,
+  button[data-section] .dashboard-action-icon,
+  .app-sidebar[data-sidebar-theme] .nav-item[data-section] .nav-icon-tile
+) > svg {
   position: relative;
   z-index: 1;
   color: #fff;
-  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.25));
+  filter: none;
 }
 /* The chosen settings row keeps a clear "selected" mark: a ring in its own colour instead of the indigo fill. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .settings-nav-item-active .app-icon-badge {
-  box-shadow:
-    0 0 0 2px #fff,
-    0 0 0 4px color-mix(in srgb, var(--lg-tile) 70%, transparent),
-    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px color-mix(in srgb, var(--lg-tile) 70%, transparent);
 }
 
 /* Duotone: no tile, the drawing takes the section colour with a light fill, for small inline places. */
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone { color: var(--icon-tone); }
 [data-accent-mode="liquid"]:not([data-color-icons="off"]) .app-icon-duotone > svg { fill: color-mix(in srgb, currentColor 18%, transparent); }
+
+/* UI-ICONS-02: standalone icons (card and panel headers, menu tiles, empty states) sit on a white tile, with the
+   drawing in the colour of what it does. Only colour, background and a hairline change: no size or spacing. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(.app-icon-tile, .settings-card-icon:not(.app-icon-badge)) {
+  background: #fff;
+  color: var(--icon-tone, var(--fn-records));
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+/* UI-ICONS-02: every other icon (in buttons, rows, tables, alerts) keeps its size and no tile, and takes the colour
+   of its job. The job is read from the drawing's own name, which lucide puts on every icon as a class, so new icons
+   anywhere in the app follow the rule with no extra code. An icon that already has its own text colour, or sits on
+   a dark or coloured surface, keeps its colour. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) {
+  --fn-danger: #d83a31;
+  --fn-warning: #b97400;
+  --fn-success: #0f9460;
+  --fn-money: #0d8a7d;
+  --fn-info: #0f86bd;
+  --fn-star: #d65d0d;
+  --fn-records: #6a4fe0;
+  --fn-people: #1f8a7a;
+  --fn-time: #3f72c4;
+  --fn-message: #c0457a;
+  --fn-security: #546a87;
+}
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-circle-alert, .lucide-alert-circle, .lucide-triangle-alert, .lucide-alert-triangle, .lucide-circle-x, .lucide-x-circle, .lucide-trash-2, .lucide-ban, .lucide-shield-alert, .lucide-user-x, .lucide-circle-slash, .lucide-message-square-warning, .lucide-wifi-off, .lucide-cloud-off, .lucide-timer-off, .lucide-unlink, .lucide-log-out) { color: var(--fn-danger); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-bell, .lucide-bell-ring, .lucide-hourglass, .lucide-pause, .lucide-circle-pause, .lucide-pause-circle) { color: var(--fn-warning); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-check, .lucide-check-check, .lucide-circle-check, .lucide-check-circle-2, .lucide-circle-check-big, .lucide-badge-check, .lucide-user-check, .lucide-user-round-check, .lucide-play, .lucide-circle-play, .lucide-play-circle, .lucide-activity, .lucide-archive-restore, .lucide-chart-column, .lucide-bar-chart-3, .lucide-trending-up) { color: var(--fn-success); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-banknote, .lucide-wallet, .lucide-circle-dollar-sign, .lucide-credit-card, .lucide-receipt, .lucide-receipt-text, .lucide-calculator, .lucide-badge-percent, .lucide-shopping-cart, .lucide-shopping-bag, .lucide-store) { color: var(--fn-money); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-info, .lucide-lightbulb, .lucide-sparkles, .lucide-wand-2, .lucide-wand-sparkles, .lucide-scan-line, .lucide-qr-code, .lucide-barcode, .lucide-snowflake) { color: var(--fn-info); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-star, .lucide-crown, .lucide-gift, .lucide-ticket, .lucide-zap, .lucide-flower-2, .lucide-dumbbell, .lucide-heart-pulse) { color: var(--fn-star); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-clipboard-list, .lucide-file-text, .lucide-file-plus, .lucide-file-up, .lucide-scroll-text, .lucide-library, .lucide-layers, .lucide-folder-tree, .lucide-archive, .lucide-tags, .lucide-package, .lucide-box, .lucide-boxes) { color: var(--fn-records); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-users, .lucide-user-plus, .lucide-user-round, .lucide-user-round-plus, .lucide-handshake, .lucide-briefcase, .lucide-id-card, .lucide-concierge-bell) { color: var(--fn-people); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-calendar-check, .lucide-calendar-clock, .lucide-calendar-days, .lucide-calendar-plus, .lucide-calendar-range, .lucide-clock, .lucide-clock-3, .lucide-timer, .lucide-repeat, .lucide-repeat-2) { color: var(--fn-time); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-message-circle, .lucide-message-square-text, .lucide-phone, .lucide-phone-call, .lucide-send, .lucide-mail, .lucide-smartphone, .lucide-plug-zap) { color: var(--fn-message); }
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) svg.lucide:not([class*="text-"]):is(.lucide-lock, .lucide-lock-keyhole, .lucide-key-round, .lucide-shield-check) { color: var(--fn-security); }
+/* On dark or coloured surfaces, and inside registry icons (which carry their own section colour), an icon keeps
+   the colour it had. */
+[data-accent-mode="liquid"]:not([data-color-icons="off"]) :is(
+  .app-sidebar, .app-icon-badge, .app-icon-toned, .nav-icon-tile, .dashboard-action-icon, .staff-menu-head, .staff-avatar,
+  .primary-button, .danger-button, .nav-item-active,
+  [class*="bg-slate-9"], [class*="bg-slate-8"], [class*="bg-slate-7"], [class*="bg-slate-500"],
+  [class*="bg-teal-7"], [class*="bg-teal-8"], [class*="bg-rose-5"], [class*="bg-rose-7"], [class*="bg-rose-8"],
+  [class*="bg-amber-7"], [class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-indigo-6"]
+) svg.lucide:not([class*="text-"]) { color: inherit; }
 
 /* Switch off: liquid glass keeps its glass, but every icon goes back to one colour on a plain tile. */
 [data-accent-mode="liquid"][data-color-icons="off"] button[data-section] .dashboard-action-icon,

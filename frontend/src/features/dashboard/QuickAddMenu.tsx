@@ -57,7 +57,7 @@ export default function QuickAddMenu({ isArabic, canAddMember, onAddMember, canI
                 role="menuitem"
                 type="button"
               >
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon aria-hidden="true" className="h-5 w-5" /></span>
+                <span className="app-icon-tile grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Icon aria-hidden="true" className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
                   <span className="block font-bold text-slate-900">{item.label}</span>
                   <span className="block text-xs text-slate-500">{item.hint}</span>

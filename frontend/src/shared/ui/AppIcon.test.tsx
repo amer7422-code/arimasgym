@@ -69,6 +69,13 @@ describe('UI-ICONS-01 icon registry', () => {
     expect(svg.getAttribute('aria-hidden')).toBeNull();
   });
 
+  it('renders a standalone white tile for card headers', async () => {
+    const container = await render(<AppIcon className="grid h-10 w-10" name="registration" variant="tile" />);
+    const tile = container.querySelector('span')!;
+    expect(tile.className).toBe('app-icon-tile app-icon-toned grid h-10 w-10');
+    expect(tile.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('renders a duotone icon without a tile class', async () => {
     const container = await render(<AppIcon iconClassName="h-4 w-4" name="plans" variant="duotone" />);
     const wrapper = container.querySelector('span')!;

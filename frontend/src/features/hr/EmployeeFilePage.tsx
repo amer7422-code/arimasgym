@@ -87,7 +87,7 @@ export default function EmployeeFilePage({ employeeId, isArabic }: Props) {
     <div className="space-y-4" dir={isArabic ? 'rtl' : 'ltr'}>
       <header className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-full bg-slate-100"><UserRound className="h-6 w-6 text-slate-500" aria-hidden="true" /></span>
+          <span className="app-icon-tile grid h-12 w-12 place-items-center rounded-full bg-slate-100"><UserRound className="h-6 w-6 text-slate-500" aria-hidden="true" /></span>
           <div>
             <h1 className="text-xl font-black">{e.fullName}</h1>
             <p className="text-sm text-slate-500">{pick(`رقم ${e.employeeNo}`, `No. ${e.employeeNo}`)}{primary && ` · ${primary.title ?? ''} · ${primary.branchName}`}</p>

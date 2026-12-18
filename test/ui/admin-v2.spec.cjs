@@ -3270,8 +3270,11 @@ test('liquid glass section icons come from one registry and can be turned to one
   await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
   await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="on"]')).toHaveCount(1);
 
-  // Settings rows now carry glossy section tiles too, and no tile changes size.
+  // Settings rows now carry section tiles too, and no tile changes size.
   await expect.poll(() => style(generalTile, 'backgroundImage')).toContain('linear-gradient');
+  // UI-ICONS-02: the tiles are flat, with no glossy shine on top, and standalone card icons sit on a white tile.
+  expect(await membersTile.evaluate((element) => globalThis.getComputedStyle(element, '::after').content)).toBe('none');
+  await expect.poll(() => style(page.locator('.settings-card-icon:not(.app-icon-badge)').first(), 'backgroundColor')).toBe('rgb(255, 255, 255)');
   expect(await box(membersTile)).toEqual(tileSizeBefore);
   expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
   // The icons stay decorative: the button names them, the drawing is hidden from screen readers.

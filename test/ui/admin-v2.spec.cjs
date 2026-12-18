@@ -2142,11 +2142,12 @@ for (const scenario of roleNavigationScenarios) {
       await expect(navigation.getByRole('button', { name: label, exact: true }), `${scenario.role} must not see ${label}`).toHaveCount(0);
     }
     await expect(navigation.getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-    if (scenario.permissions.includes('checkin.record')) {
-      await expect(page.locator('#dashboard-reception')).toBeVisible();
+    if (scenario.permissions.includes('member.read') || scenario.permissions.includes('checkin.record')) {
+      await expect(page.locator('#dashboard-global-search')).toBeVisible();
     } else {
-      await expect(page.locator('#dashboard-reception')).toHaveCount(0);
+      await expect(page.locator('#dashboard-global-search')).toHaveCount(0);
     }
+    await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   });
 }
 
@@ -2347,7 +2348,8 @@ test('navigation hides empty domain groups for a kiosk role', async ({ page }) =
 
   await expect(page.getByRole('button', { name: 'التشغيل اليومي' })).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'الاستقبال والحضور', exact: true })).toHaveCount(0);
-  await expect(page.locator('#dashboard-reception')).toBeVisible();
+  await expect(page.locator('#dashboard-global-search')).toBeVisible();
+  await expect(page.locator('#dashboard-reception')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'إدارة النادي' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'الإدارة المالية' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'التقارير والتحليلات' })).toHaveCount(0);

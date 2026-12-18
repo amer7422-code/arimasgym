@@ -10,7 +10,7 @@ describe('SRV-01 service form layout', () => {
     });
     expect(Object.values(layout.buttons).every((b) => b === 'SHOWN')).toBe(true);
     expect(layout.buttons.bookingsDashboardCard).toBe('SHOWN');
-    expect(layout.rules).toEqual({ useNoteRequired: false, paymentAtBooking: false });
+    expect(layout.rules).toEqual({ useNoteRequired: false, paymentAtBooking: false, memberAppBooking: false, memberAppCancel: true });
   });
 
   it('falls back to defaults for unknown keys and values a field does not allow', () => {

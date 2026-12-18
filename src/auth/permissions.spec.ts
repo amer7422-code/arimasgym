@@ -23,6 +23,7 @@ import {
 } from '../services/services.controller';
 import { ServiceBookingsController, ServiceSpecialistsController } from '../services/bookings.controller';
 import { ServiceSalesController } from '../services/service-sales.controller';
+import { MemberBookingsController } from '../services/member-bookings.controller';
 import { PERMISSION_LEVELS, PERMISSIONS, ROLE_PERMISSIONS, permissionsFor, type Permission } from '../common/permissions';
 import { CashSessionsController, PaymentsController } from '../finance/finance.controller';
 import { InvoicesController, PaymentAllocationsController } from '../finance/invoices.controller';
@@ -61,7 +62,7 @@ const CONTROLLERS = [
   ShiftTemplatesController, ShiftPlanController, StaffAttendanceController, LeaveTypesController, LeavesController, PayrollController,
   StaffScreensController,
   ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
-  ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController,
+  ServiceBookingsController, ServiceSpecialistsController, ServiceSalesController, MemberBookingsController,
 ];
 
 const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff' | 'permission'; permissions?: readonly string[] }> = {
@@ -337,6 +338,12 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'ServiceBookingsController.complete': { kind: 'staff' },
   'ServiceBookingsController.cancel': { kind: 'staff' },
   'ServiceBookingsController.report': { kind: 'permission', permissions: ['report.view'] },
+  'MemberBookingsController.services': { kind: 'member' },
+  'MemberBookingsController.specialists': { kind: 'member' },
+  'MemberBookingsController.availability': { kind: 'member' },
+  'MemberBookingsController.list': { kind: 'member' },
+  'MemberBookingsController.create': { kind: 'member' },
+  'MemberBookingsController.cancel': { kind: 'member' },
   'ServiceSalesController.sellFreezeDays': { kind: 'permission', permissions: ['service.sell'] },
   'ServiceBookingsController.availability': { kind: 'permission', permissions: ['service.booking.manage'] },
   'ServiceBookingsController.create': { kind: 'permission', permissions: ['service.booking.manage'] },

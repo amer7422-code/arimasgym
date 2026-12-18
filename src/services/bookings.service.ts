@@ -13,7 +13,8 @@ import type { OpeningInterval } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 import { clock, localParts, localTimeUtc, overlaps, weekdayOf } from './booking-time';
 import type {
-  AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, BookingsReportQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, PayBookingDto,
+  AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, BookingsReportQueryDto, ConfirmBookingDto,
+  MemberAvailabilityQueryDto, MemberBookingDto, MemberCancelBookingDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, PayBookingDto,
 } from './bookings.dto';
 import { slotStarts } from './service-layout';
 import { servicePriceAt, ServicesService } from './services.service';
@@ -44,6 +45,9 @@ const BOOKING_INCLUDE = {
 } as const;
 type BookingRow = Prisma.ServiceBookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;
 
+// SRV-04: how far ahead and how many upcoming bookings a member may make in the app.
+const APP_DAYS_AHEAD = 30;
+const APP_OPEN_LIMIT = 3;
 const LIVE: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];
 const OPEN: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED'];
 
@@ -83,6 +87,18 @@ export interface SlotResponse {
   available: boolean;
   placesLeft: number;
   reason: 'PAST' | 'FULL' | 'SPECIALIST_BUSY' | 'SPECIALIST_AWAY' | null;
+}
+
+export interface MemberAppServiceResponse {
+  id: string;
+  name: string;
+  description: string | null;
+  image: string | null;
+  category: { name: string; color: string } | null;
+  sessionMinutes: number;
+  price: string | null;
+  currency: string;
+  freeUnits: { subscriptionId: string; planName: string; remaining: number }[];
 }
 
 export interface BookingsReportResponse {
@@ -533,11 +549,30 @@ export class BookingsService {
   }
 
   // Decision 5: a booking made in the member app waits for reception.
-  async confirm(actor: StaffContext, id: string): Promise<BookingResponse> {
+  // SRV-04: an app booking gets its invoice here; with the pay-when-booking rule on, the payment comes with it.
+  async confirm(actor: StaffContext, id: string, dto: ConfirmBookingDto = {}): Promise<BookingResponse> {
     return this.prisma.$transaction(async (tx) => {
+      const layout = await this.services.assertEnabled(tx);
+      if (layout.buttons.bookingSplitPayment === 'HIDDEN' && (dto.payments?.length ?? 0) > 1) throw new BadRequestException('Split payments are turned off');
       const row = await this.lockBooking(tx, id);
       assertBranch(actor, row.branchId);
       if (row.status !== 'PENDING') throw new ConflictException('Only a booking waiting for confirmation can be confirmed');
+      const paying = this.paymentsTotal(dto.payments);
+      if ((dto.payments?.length ?? 0) > 0 && !row.total.greaterThan(0)) throw new BadRequestException('This booking costs nothing');
+      if (layout.rules.paymentAtBooking && row.total.greaterThan(0) && !paying.equals(row.total)) throw new BadRequestException('Payment is taken when booking: pay the whole amount');
+      if (paying.greaterThan(0) && !paying.equals(row.total)) throw new BadRequestException('The payments must add up to the whole amount');
+      if (row.total.greaterThan(0) && !row.invoice) {
+        const service = await tx.service.findUniqueOrThrow({ where: { id: row.serviceId }, select: { name: true } });
+        const when = localParts(row.startsAt, row.branch.timezone);
+        const invoice = await this.invoices.issueServiceBookingInvoice(tx, {
+          bookingId: row.id, branchId: row.branchId, branchCode: row.branch.code, memberId: row.memberId, currency: row.currency,
+          issueDate: todayIn(row.branch.timezone), description: `${service.name} ${when.date} ${clock(when.minute)}`,
+          price: row.price, discount: row.discount, total: row.total, createdById: actor.userId,
+        });
+        if (dto.payments?.length) await this.takePayments(tx, actor, { id: row.id, bookingNo: row.bookingNo, memberId: row.memberId }, row.branch, invoice.id, dto.payments);
+      } else if (paying.greaterThan(0)) {
+        throw new BadRequestException('Take the payment with Pay');
+      }
       await tx.serviceBooking.update({ where: { id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), confirmedById: actor.userId } });
       await this.audit.record({ action: 'SERVICE_BOOKING_CONFIRMED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo } }, tx);
       await this.outbox.append(tx, {
@@ -633,6 +668,196 @@ export class BookingsService {
       await this.outbox.append(tx, {
         eventType: 'services.booking.cancelled', aggregateType: 'service_booking', aggregateId: id, branchId: row.branchId,
         payload: { bookingId: id, bookingNo: row.bookingNo, memberId: row.memberId, leadId: row.leadId, serviceId: row.serviceId },
+      });
+      return this.finish(tx, id, row.branch.timezone);
+    });
+  }
+
+  // ---------- SRV-04: the member app ----------
+  // Members book the services the owner shows in the app, at their home branch, up to APP_DAYS_AHEAD days ahead and
+  // with at most APP_OPEN_LIMIT upcoming app bookings at a time. The booking waits for reception (decision 5); no
+  // invoice is issued until reception confirms it. A free unit from the member's package is held at once, as at the
+  // desk. The Settings rules for the booking form (specialist, note, free unit) apply in the app as well.
+
+  private async appContext(db: Prisma.TransactionClient | PrismaService, memberId: string) {
+    const layout = await this.services.assertEnabled(db);
+    if (!layout.rules.memberAppBooking) throw new ConflictException('APP_BOOKING_OFF: booking in the app is turned off');
+    const member = await db.member.findUnique({ where: { id: memberId }, select: { id: true, homeBranchId: true, gender: true, status: true } });
+    if (!member) throw new NotFoundException('Member not found');
+    if (member.status !== 'ACTIVE') throw new ForbiddenException('Your membership cannot book services now; please contact the club');
+    const branch = await this.branchOf(db, member.homeBranchId);
+    return { layout, member, branch };
+  }
+
+  private assertAppDate(date: string, timeZone: string): void {
+    const today = todayIn(timeZone);
+    const last = new Date(Date.parse(`${today}T00:00:00Z`) + APP_DAYS_AHEAD * 86_400_000).toISOString().slice(0, 10);
+    if (date < today || date > last) throw new BadRequestException(`Choose a day from today to ${APP_DAYS_AHEAD} days ahead`);
+  }
+
+  private async appService(db: Prisma.TransactionClient | PrismaService, serviceId: string, branchId: string) {
+    const service = await this.loadService(db, serviceId, branchId).catch(() => null);
+    if (!service || !service.showInApp) throw new NotFoundException('Service not found');
+    return service;
+  }
+
+  async memberServices(memberId: string): Promise<MemberAppServiceResponse[]> {
+    const { branch } = await this.appContext(this.prisma, memberId);
+    const today = todayIn(branch.timezone);
+    const services = await this.prisma.service.findMany({
+      where: { isActive: true, showInApp: true, kind: 'SESSION', bookable: true, OR: [{ branchId: null }, { branchId: branch.id }] },
+      include: { branchPrices: true, category: { select: { name: true, color: true } } },
+      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+    });
+    const balances = await this.prisma.subscriptionServiceBalance.findMany({
+      where: {
+        serviceId: { in: services.map((s) => s.id) },
+        subscription: { memberId, status: { in: ['ACTIVE', 'FROZEN'] }, endDate: { gte: new Date(`${today}T00:00:00Z`) } },
+      },
+      include: { subscription: { select: { id: true, plan: { select: { name: true } } } } },
+    });
+    return services.flatMap((s) => {
+      const at = servicePriceAt(s, branch);
+      const free = balances
+        .filter((b) => b.serviceId === s.id && b.total - b.used - b.reserved > 0)
+        .map((b) => ({ subscriptionId: b.subscriptionId, planName: b.subscription.plan.name, remaining: b.total - b.used - b.reserved }));
+      if (!at && free.length === 0) return [];
+      return [{
+        id: s.id, name: s.name, description: s.description, image: s.image, category: s.category,
+        sessionMinutes: s.sessionMinutes ?? s.slotIntervalMinutes, price: at ? fmt(at.price) : null, currency: at?.currency ?? branch.currency,
+        freeUnits: free,
+      }];
+    });
+  }
+
+  async memberSpecialists(memberId: string, serviceId: string): Promise<{ id: string; fullName: string | null }[]> {
+    const { layout, branch } = await this.appContext(this.prisma, memberId);
+    const service = await this.appService(this.prisma, serviceId, branch.id);
+    if (layout.fields.bookingSpecialist === 'HIDDEN') return [];
+    return this.specialistsOf(this.prisma, service.id, branch.id);
+  }
+
+  async memberAvailability(memberId: string, serviceId: string, q: MemberAvailabilityQueryDto): Promise<AvailabilityResponse> {
+    const { layout, branch } = await this.appContext(this.prisma, memberId);
+    this.assertAppDate(q.date, branch.timezone);
+    const service = await this.appService(this.prisma, serviceId, branch.id);
+    if (q.specialistId) {
+      if (layout.fields.bookingSpecialist === 'HIDDEN') throw new BadRequestException('Choosing a specialist is turned off');
+      const allowed = await this.specialistsOf(this.prisma, service.id, branch.id);
+      if (!allowed.some((u) => u.id === q.specialistId)) throw new BadRequestException('That specialist does not give this service');
+    }
+    return this.computeSlots(this.prisma, { branch, service, date: q.date, specialistId: q.specialistId ?? null });
+  }
+
+  async memberCreate(memberId: string, dto: MemberBookingDto): Promise<BookingResponse> {
+    const [hh, mm] = dto.start.split(':').map(Number);
+    const startMinute = hh * 60 + mm;
+    return this.prisma.$transaction(async (tx) => {
+      const { layout, member, branch } = await this.appContext(tx, memberId);
+      const note = dto.note?.trim() || null;
+      if (layout.fields.bookingNote === 'HIDDEN' && note) throw new BadRequestException('Booking notes are turned off');
+      if (layout.fields.bookingNote === 'REQUIRED' && !note) throw new BadRequestException('A note is required for a booking');
+      if (layout.fields.bookingSpecialist === 'HIDDEN' && dto.specialistId) throw new BadRequestException('Choosing a specialist is turned off');
+      if (layout.fields.bookingSpecialist === 'REQUIRED' && !dto.specialistId) throw new BadRequestException('Choose a specialist');
+      if (layout.buttons.bookingFreeUnit === 'HIDDEN' && dto.subscriptionId) throw new BadRequestException('Free units from packages are turned off on bookings');
+      this.assertAppDate(dto.date, branch.timezone);
+
+      await this.lockBranch(tx, branch.id);
+      await this.lockMember(tx, member.id);
+      const service = await this.appService(tx, dto.serviceId, branch.id);
+      if (service.eligibleGender && member.gender && member.gender !== service.eligibleGender) throw new ConflictException('GENDER: this service is not offered to you');
+      const open = await tx.serviceBooking.count({ where: { memberId: member.id, source: 'MEMBER_APP', status: { in: OPEN }, startsAt: { gt: new Date() } } });
+      if (open >= APP_OPEN_LIMIT) throw new ConflictException(`TOO_MANY_BOOKINGS: you already have ${APP_OPEN_LIMIT} upcoming bookings`);
+
+      const day = await this.computeSlots(tx, { branch, service, date: dto.date, specialistId: dto.specialistId ?? null });
+      if (!day.open) throw new ConflictException(`${day.closedReason}: the club is closed on that day`);
+      const slot = day.slots.find((s) => s.start === clock(startMinute));
+      if (!slot) throw new BadRequestException('That time is not one of the service\'s appointment times');
+      if (!slot.available) throw new ConflictException(`${slot.reason}: that time cannot be booked`);
+      if (dto.specialistId) {
+        const allowed = await this.specialistsOf(tx, service.id, branch.id);
+        if (!allowed.some((u) => u.id === dto.specialistId)) throw new BadRequestException('That specialist does not give this service');
+      }
+      const startsAt = new Date(slot.startsAt);
+      const endsAt = localTimeUtc(dto.date, startMinute + (service.sessionMinutes ?? service.slotIntervalMinutes), branch.timezone);
+      const blockedUntil = new Date(endsAt.getTime() + service.bufferMinutes * 60_000);
+
+      const at = servicePriceAt(service, branch);
+      let price: Prisma.Decimal;
+      let discount = ZERO;
+      let subscriptionId: string | null = null;
+      if (dto.subscriptionId) {
+        const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId } });
+        if (!sub || sub.memberId !== member.id) throw new BadRequestException('That subscription is not yours');
+        const decision = evaluateServiceUse(sub, { today: dto.date, branchId: branch.id });
+        if (!decision.granted) throw new ConflictException(`${decision.reason}: your package cannot be used on that day`);
+        const held = await tx.$executeRaw`
+          UPDATE "subscription_service_balances" SET "reserved" = "reserved" + 1
+          WHERE "subscription_id" = ${sub.id}::uuid AND "service_id" = ${service.id}::uuid AND "used" + "reserved" < "total"`;
+        if (held === 0) throw new ConflictException('NO_UNITS_LEFT: your package has no free unit of this service left');
+        subscriptionId = sub.id;
+        price = at?.price ?? ZERO;
+        discount = price;
+      } else {
+        if (!at) throw new ConflictException('NO_PRICE: this service has no price at your club');
+        price = at.price;
+      }
+      const total = price.minus(discount);
+
+      const bookingNo = await this.nextBookingNo(tx, branch.id, branch.code);
+      const booking = await tx.serviceBooking.create({
+        data: {
+          bookingNo, branchId: branch.id, serviceId: service.id, memberId: member.id, specialistId: dto.specialistId ?? null,
+          startsAt, endsAt, blockedUntil, status: 'PENDING', source: 'MEMBER_APP', subscriptionId,
+          price, discount, total, currency: branch.currency, note, createdById: null,
+        },
+      });
+      await this.audit.record({
+        action: 'SERVICE_BOOKING_CREATED', entity: 'service_booking', entityId: booking.id, branchId: branch.id,
+        data: { bookingNo, serviceId: service.id, memberId: member.id, specialistId: booking.specialistId, startsAt: startsAt.toISOString(), freeUnit: Boolean(subscriptionId), total: fmt(total), source: 'MEMBER_APP' },
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.created', aggregateType: 'service_booking', aggregateId: booking.id, branchId: branch.id,
+        payload: { bookingId: booking.id, bookingNo, branchId: branch.id, serviceId: service.id, memberId: member.id, leadId: null, specialistId: booking.specialistId, startsAt: startsAt.toISOString(), source: 'MEMBER_APP' },
+      });
+      return this.finish(tx, booking.id, branch.timezone);
+    });
+  }
+
+  async memberBookings(memberId: string): Promise<BookingResponse[]> {
+    const member = await this.prisma.member.findUnique({ where: { id: memberId }, select: { homeBranch: { select: { timezone: true } } } });
+    if (!member) throw new NotFoundException('Member not found');
+    await this.services.assertEnabled();
+    const since = new Date(Date.now() - 60 * 86_400_000);
+    const rows = await this.prisma.serviceBooking.findMany({
+      where: { memberId, startsAt: { gte: since } }, include: BOOKING_INCLUDE, orderBy: { startsAt: 'desc' }, take: 50,
+    });
+    return rows.map((r) => this.view(r, member.homeBranch.timezone));
+  }
+
+  // A member cancels their own upcoming booking that has nothing to settle: no invoice yet (waiting for reception)
+  // or a free unit. Anything invoiced is cancelled at reception, where the money is handled.
+  async memberCancel(memberId: string, id: string, dto: MemberCancelBookingDto): Promise<BookingResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const layout = await this.services.assertEnabled(tx);
+      if (!layout.rules.memberAppBooking || !layout.rules.memberAppCancel) throw new ConflictException('APP_CANCEL_OFF: cancel at the club');
+      const row = await this.lockBooking(tx, id);
+      if (row.memberId !== memberId) throw new NotFoundException('Booking not found');
+      if (!OPEN.includes(row.status)) throw new ConflictException('Only an upcoming booking can be cancelled');
+      if (row.startsAt.getTime() <= Date.now()) throw new ConflictException('This booking has already started');
+      if (row.invoice) throw new ConflictException('CANCEL_AT_RECEPTION: this booking is invoiced; please cancel it at the club');
+      if (row.subscriptionId) {
+        await this.lockMember(tx, memberId);
+        await tx.$executeRaw`
+          UPDATE "subscription_service_balances" SET "reserved" = "reserved" - 1
+          WHERE "subscription_id" = ${row.subscriptionId}::uuid AND "service_id" = ${row.serviceId}::uuid AND "reserved" > 0`;
+      }
+      const reason = dto.reason?.trim() || 'cancelled by the member in the app';
+      await tx.serviceBooking.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledByMember: true, cancelReason: reason } });
+      await this.audit.record({ action: 'SERVICE_BOOKING_CANCELLED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo, reason, byMember: true } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.cancelled', aggregateType: 'service_booking', aggregateId: id, branchId: row.branchId,
+        payload: { bookingId: id, bookingNo: row.bookingNo, memberId: row.memberId, leadId: null, serviceId: row.serviceId, byMember: true },
       });
       return this.finish(tx, id, row.branch.timezone);
     });

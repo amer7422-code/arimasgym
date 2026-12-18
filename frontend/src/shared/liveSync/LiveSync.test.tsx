@@ -71,7 +71,9 @@ describe('LIVE-SYNC-01 interface', () => {
   it('every behaviour has its own switch in Settings', () => {
     act(() => root.render(<LiveSyncSettings isArabic />));
     const switches = container.querySelectorAll('input[role="switch"]');
-    expect(switches.length).toBe(10);
+    // 10 from LIVE-SYNC-01 / UI-MOTION-01 and 4 from UI-MOTION-02 (kinetic, reconnect, sliding, numbers).
+    expect(switches.length).toBe(14);
+    for (const key of ['kineticMotion', 'reconnectMotion', 'layoutMorph', 'liveNumbers']) expect(container.querySelector(`#live-sync-${key}`)).not.toBeNull();
     const cascade = container.querySelector<HTMLInputElement>('#live-sync-cascade');
     act(() => cascade?.click());
     expect(getLiveSync().cascade).toBe(false);

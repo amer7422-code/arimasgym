@@ -2576,7 +2576,7 @@ test('subscription register is permission-gated and reads the member-owned branc
 
   await page.getByRole('button', { name: 'التالي' }).click();
   await expect.poll(() => requests.at(-1)?.page).toBe('2');
-  await expect(page.getByText('قادم')).toBeVisible();
+  await expect(page.getByTestId('subscription-register-row-subscription-2').getByText('قادم', { exact: true })).toBeVisible();
 
   await page.goto('/admin/#/subscriptions');
   await expect(page).toHaveURL(/\/admin\/#\/subscriptions$/);

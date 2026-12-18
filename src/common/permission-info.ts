@@ -135,5 +135,11 @@ export const PERMISSION_INFO: Record<Permission, PermissionInfo> = {
   'service.redeem': { group: 'SERVICES', label: 'تسجيل استخدام خدمة مشمولة', description: 'خصم جلسة من رصيد الخدمات المجانية في اشتراك العضو عند استخدامها.' },
   'service.reverse': { group: 'SERVICES', label: 'التراجع عن استخدام خدمة', description: 'إرجاع جلسة سُجلت خطأً إلى رصيد العضو، مرة واحدة ومع ذكر السبب.' },
   'service.settings.manage': { group: 'SERVICES', label: 'إعدادات الخدمات', description: 'تشغيل الخدمات وإيقافها لكل الفروع، وتحديد حقول وأزرار شاشة الخدمة الظاهرة والإلزامية. على مستوى المؤسسة.' },
+  // SRV-02: bookings.
+  'service.booking.read': { group: 'SERVICES', label: 'عرض الحجوزات', description: 'رؤية مواعيد الخدمات وحجوزات الفرع كلها.' },
+  'service.booking.own': { group: 'SERVICES', label: 'حجوزاتي كمختص', description: 'رؤية الحجوزات المسندة إلى الموظف نفسه فقط، وإتمامها أو تسجيل عدم الحضور.' },
+  'service.booking.manage': { group: 'SERVICES', label: 'إدارة الحجوزات', description: 'إنشاء حجز لعضو أو لزائر، وتأكيد حجوزات التطبيق، وإلغاء حجز غير مدفوع، وتحصيل ثمن الحجز.' },
+  'service.booking.complete': { group: 'SERVICES', label: 'إتمام الحجز', description: 'تسجيل أن العميل حضر وتمت الخدمة، أو أنه لم يحضر.' },
+  'service.booking.refund': { group: 'SERVICES', label: 'إلغاء حجز مدفوع', description: 'إلغاء حجز دُفع ثمنه بإشعار دائن، وإرجاع المبلغ عند الحاجة.' },
   'hr.compensation.manage': { group: 'HR', label: 'إدارة بيانات التعويضات', description: 'إضافة أو تعديل بيانات التعويضات في مسودات العقود فقط، دون احتساب الرواتب أو صرفها.' },
 };

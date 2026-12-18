@@ -192,6 +192,156 @@ export class InvoicesService {
     return invoice;
   }
 
+  // SRV-02: a paid service booking's invoice. Dr receivables (the member, or none for a walk-in), Cr service revenue
+  // (4200, owner decision 8). One SERVICE line carrying the discount.
+  async issueServiceBookingInvoice(
+    tx: Tx,
+    input: {
+      bookingId: string;
+      branchId: string;
+      branchCode: string;
+      memberId: string | null;
+      currency: string;
+      issueDate: string;
+      description: string;
+      price: Prisma.Decimal;
+      discount: Prisma.Decimal;
+      total: Prisma.Decimal;
+      createdById: string;
+    },
+  ) {
+    if (!input.total.greaterThan(0)) throw new BadRequestException('A service booking invoice needs an amount');
+    const invoiceId = randomUUID();
+    const invoiceNo = await this.nextNumber(tx, input.branchId, input.branchCode, 'invoice', 'INV');
+    const journalEntryId = await this.ledger.post(tx, {
+      branchId: input.branchId,
+      currency: input.currency,
+      sourceType: 'INVOICE',
+      sourceId: invoiceId,
+      memo: `service booking invoice ${invoiceNo}`,
+      createdById: input.createdById,
+      lines: [
+        { account: ACCOUNTS.RECEIVABLES, memberId: input.memberId, debit: input.total },
+        { account: ACCOUNTS.SERVICE_REVENUE, credit: input.total },
+      ],
+    });
+    const date = toDbDate(input.issueDate);
+    const invoice = await tx.invoice.create({
+      data: {
+        id: invoiceId,
+        invoiceNo,
+        branchId: input.branchId,
+        memberId: input.memberId,
+        serviceBookingId: input.bookingId,
+        source: 'SERVICE_BOOKING',
+        status: 'ISSUED',
+        issueDate: date,
+        dueDate: date,
+        currency: input.currency,
+        subtotal: input.price,
+        discountTotal: input.discount,
+        taxTotal: ZERO,
+        total: input.total,
+        journalEntryId,
+        createdById: input.createdById,
+        lines: {
+          create: [{
+            id: randomUUID(),
+            lineNo: 1,
+            kind: 'SERVICE',
+            description: input.description,
+            quantity: new Prisma.Decimal('1.000'),
+            unitPrice: input.price,
+            discount: input.discount,
+            netAmount: input.total,
+            taxRate: ZERO,
+            taxAmount: ZERO,
+            lineTotal: input.total,
+            revenueAccount: ACCOUNTS.SERVICE_REVENUE,
+          }],
+        },
+      },
+    });
+    await this.audit.record({
+      action: 'INVOICE_ISSUED',
+      entity: 'invoice',
+      entityId: invoice.id,
+      branchId: input.branchId,
+      data: { invoiceNo, memberId: input.memberId, serviceBookingId: input.bookingId, total: fmt(input.total), currency: input.currency },
+    }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.invoice.issued', aggregateType: 'invoice', aggregateId: invoice.id,
+      branchId: input.branchId, currency: input.currency,
+      payload: { invoiceId: invoice.id, invoiceNo, memberId: input.memberId, serviceBookingId: input.bookingId, branchId: input.branchId, total: fmt(input.total), currency: input.currency },
+    });
+    return invoice;
+  }
+
+  // SRV-02: cancelling a booking (or a no-show on an unpaid one) credits what is left of its invoice in one credit note
+  // (Dr service revenue, Cr receivables) and releases payment allocations above what is left, so they can be refunded
+  // or stay on the member's balance.
+  async creditServiceBookingInvoice(tx: Tx, input: { invoiceId: string; reason: string; createdById: string }) {
+    await tx.$queryRaw`SELECT 1 FROM "invoices" WHERE "id" = ${input.invoiceId}::uuid FOR UPDATE`;
+    const invoice = await tx.invoice.findUniqueOrThrow({
+      where: { id: input.invoiceId },
+      include: { branch: true, lines: { include: { creditLines: true }, orderBy: { lineNo: 'asc' } } },
+    });
+    if (!invoice.serviceBookingId) throw new ConflictException('Only a service booking invoice can be credited this way');
+    const paymentIds = await tx.paymentAllocation.findMany({
+      where: { invoiceId: invoice.id, reversedAt: null }, select: { paymentId: true }, distinct: ['paymentId'],
+    });
+    for (const paymentId of paymentIds.map((row) => row.paymentId).sort()) {
+      await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${paymentId}::uuid FOR UPDATE`;
+    }
+    const credits = invoice.lines
+      .map((line) => ({ line, amount: line.lineTotal.minus(line.creditLines.reduce((sum, row) => sum.plus(row.amount), ZERO)) }))
+      .filter((row) => row.amount.greaterThan(0));
+    const amount = credits.reduce((sum, row) => sum.plus(row.amount), ZERO);
+    if (!amount.greaterThan(0)) return null;
+
+    const creditNoteId = randomUUID();
+    const creditNoteNo = await this.nextNumber(tx, invoice.branchId, invoice.branch.code, 'credit_note', 'CN');
+    const journalEntryId = await this.ledger.post(tx, {
+      branchId: invoice.branchId,
+      currency: invoice.currency,
+      sourceType: 'CREDIT_NOTE',
+      sourceId: creditNoteId,
+      memo: `credit note for ${invoice.invoiceNo}: ${input.reason}`,
+      createdById: input.createdById,
+      lines: [
+        { account: ACCOUNTS.SERVICE_REVENUE, debit: amount },
+        { account: ACCOUNTS.RECEIVABLES, memberId: invoice.memberId, credit: amount },
+      ],
+    });
+    const note = await tx.creditNote.create({
+      data: {
+        id: creditNoteId,
+        creditNoteNo,
+        invoiceId: invoice.id,
+        reason: input.reason,
+        total: amount,
+        journalEntryId,
+        createdById: input.createdById,
+        lines: { create: credits.map((row) => ({ id: randomUUID(), invoiceLineId: row.line.id, amount: row.amount })) },
+      },
+    });
+    const allCredits = await tx.creditNote.aggregate({ where: { invoiceId: invoice.id }, _sum: { total: true } });
+    await this.releaseExcessAllocations(tx, invoice.id, invoice.total.minus(allCredits._sum.total ?? ZERO), input.createdById, note.id);
+    await this.audit.record({
+      action: 'CREDIT_NOTE_ISSUED',
+      entity: 'credit_note',
+      entityId: note.id,
+      branchId: invoice.branchId,
+      data: { creditNoteNo, invoiceId: invoice.id, serviceBookingId: invoice.serviceBookingId, amount: fmt(amount), reason: input.reason },
+    }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'finance.credit_note.issued', aggregateType: 'credit_note', aggregateId: note.id,
+      branchId: invoice.branchId, currency: invoice.currency,
+      payload: { creditNoteId: note.id, invoiceId: invoice.id, total: fmt(amount), currency: invoice.currency },
+    });
+    return { id: note.id, creditNoteNo, amount };
+  }
+
   // Point of sale: credits every line of a sale's invoice in one credit note (Dr store revenue, Cr receivables)
   // and releases the sale payment's allocation, so the payment can then be refunded in full.
   async creditPosInvoice(tx: Tx, input: { invoiceId: string; reason: string; createdById: string }) {

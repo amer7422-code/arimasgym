@@ -75,6 +75,34 @@ export class LeadsService {
     });
   }
 
+  // SRV-02 (owner decision 7): a walk-in who books a service is recorded as a lead, inside the booking's transaction.
+  // An open lead with the same phone at the branch is reused. A phone that belongs to a member is refused, so the
+  // booking is made for the member instead.
+  async findOrCreateWalkIn(tx: Prisma.TransactionClient, staff: StaffContext, input: { branchId: string; fullName: string; phone: string }): Promise<{ id: string; fullName: string; phone: string }> {
+    assertBranch(staff, input.branchId);
+    const phone = normalizePhone(input.phone);
+    if (!phone) throw new BadRequestException('phone must be in international format, e.g. +249912345678');
+    if (await tx.member.findUnique({ where: { phone }, select: { id: true } })) {
+      throw new ConflictException('This phone belongs to a member: book for the member');
+    }
+    const existing = await tx.lead.findFirst({
+      where: { branchId: input.branchId, phone, convertedMemberId: null, status: { notIn: ['CONVERTED', 'LOST'] } },
+      orderBy: { createdAt: 'desc' },
+      select: { id: true, fullName: true, phone: true },
+    });
+    if (existing) return existing;
+    const lead = await tx.lead.create({
+      data: { branchId: input.branchId, fullName: input.fullName.trim(), phone, source: 'service booking', createdById: staff.userId },
+      select: { id: true, fullName: true, phone: true, branchId: true, status: true },
+    });
+    await this.audit.record({ action: 'LEAD_CREATED', entity: 'lead', entityId: lead.id, branchId: lead.branchId, data: { source: 'service booking' } }, tx);
+    await this.outbox.append(tx, {
+      eventType: 'crm.lead.created', aggregateType: 'lead', aggregateId: lead.id,
+      branchId: lead.branchId, payload: { leadId: lead.id, branchId: lead.branchId, status: lead.status, referredByMemberId: null },
+    });
+    return { id: lead.id, fullName: lead.fullName, phone: lead.phone };
+  }
+
   // REF-001: what the invite screen shows before a member invites: on or off, and the invitations left today.
   async inviteAllowance(staff: StaffContext, dto: InviteAllowanceQueryDto): Promise<InviteAllowanceResponse> {
     assertBranch(staff, dto.branchId);

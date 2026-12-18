@@ -6,9 +6,11 @@ describe('SRV-01 service form layout', () => {
     const layout = readServiceLayout({});
     expect(layout.fields).toEqual({
       category: 'OPTIONAL', description: 'OPTIONAL', image: 'OPTIONAL', sessionMinutes: 'OPTIONAL', bufferMinutes: 'OPTIONAL', capacity: 'OPTIONAL', eligibleGender: 'OPTIONAL',
+      bookingSpecialist: 'OPTIONAL', bookingNote: 'OPTIONAL',
     });
     expect(Object.values(layout.buttons).every((b) => b === 'SHOWN')).toBe(true);
-    expect(layout.rules.useNoteRequired).toBe(false);
+    expect(layout.buttons.bookingsDashboardCard).toBe('SHOWN');
+    expect(layout.rules).toEqual({ useNoteRequired: false, paymentAtBooking: false });
   });
 
   it('falls back to defaults for unknown keys and values a field does not allow', () => {

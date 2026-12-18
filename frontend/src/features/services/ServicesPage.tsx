@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Pencil, Plus, Search, Tags } from 'lucide-react';
+import { Pencil, Plus, Search, Tags, Users } from 'lucide-react';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import Modal from '../../shared/ui/Modal';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';
 import ServiceForm from './ServiceForm';
+import SpecialistsModal from './SpecialistsModal';
 import { errorText, KIND_LABELS, query, type Service, type ServiceCategory, type ServiceLayout, type ServicesSummary } from './servicesShared';
 
 // SRV-01: the services catalogue. Staff with service.read see the list; service.manage adds and edits (a service for
@@ -33,6 +34,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditing] = useState<Service | 'new' | null>(null);
   const [pricing, setPricing] = useState<Service | null>(null);
+  const [staffing, setStaffing] = useState<Service | null>(null);
 
   const load = useCallback(async () => {
     if (!branchId) return;
@@ -138,6 +140,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
                       <div className="mt-2 flex flex-wrap gap-2">
                         {canManage && (auth.isOwner || s.branchId) && <button className="secondary-button" onClick={() => setEditing(s)} type="button"><Pencil className="h-4 w-4" />{pick('تعديل', 'Edit')}</button>}
                         {auth.isOwner && !s.branchId && layout.buttons.branchPrices === 'SHOWN' && <button className="secondary-button" onClick={() => setPricing(s)} type="button">{pick('أسعار الفروع', 'Branch prices')}</button>}
+                        {canManage && (auth.isOwner || s.branchId) && s.kind === 'SESSION' && <button className="secondary-button" onClick={() => setStaffing(s)} type="button"><Users className="h-4 w-4" />{pick('الأخصائيون', 'Specialists')}</button>}
                       </div>
                     </div>
                   </li>
@@ -161,6 +164,7 @@ export default function ServicesPage({ isArabic, layout }: Props) {
         />
       )}
       {pricing && <BranchPricesModal isArabic={isArabic} onClose={() => { setPricing(null); void load(); }} service={pricing} />}
+      {staffing && <SpecialistsModal isArabic={isArabic} onClose={() => setStaffing(null)} onSaved={(message) => { setStaffing(null); setNotice(message); }} service={staffing} />}
     </div>
   );
 }

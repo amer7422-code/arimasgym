@@ -1,4 +1,7 @@
 import { Module } from '@nestjs/common';
+import { FinanceModule, MembersModule } from '../domain.modules';
+import { ServiceBookingsController, ServiceSpecialistsController } from './bookings.controller';
+import { BookingsService } from './bookings.service';
 import {
   PlanServicesController, ServiceCategoriesController, ServiceSettingsController, ServiceUsesController, ServicesController,
 } from './services.controller';
@@ -7,9 +10,15 @@ import { ServicesService } from './services.service';
 
 // SRV-01: the services catalog and services included in packages. This module owns the service tables; the sale copies
 // a package's inclusions through copyServiceBalances (balances.ts) inside the sale's transaction.
+// SRV-02: bookings. Money goes through FinanceModule (invoice, payments, credit notes); walk-ins become leads through
+// MembersModule's LeadsService.
 @Module({
-  controllers: [ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController],
-  providers: [ServicesService, ServiceUsesService],
-  exports: [ServicesService, ServiceUsesService],
+  imports: [FinanceModule, MembersModule],
+  controllers: [
+    ServiceSettingsController, ServiceCategoriesController, ServicesController, PlanServicesController, ServiceUsesController,
+    ServiceBookingsController, ServiceSpecialistsController,
+  ],
+  providers: [ServicesService, ServiceUsesService, BookingsService],
+  exports: [ServicesService, ServiceUsesService, BookingsService],
 })
 export class ServicesModule {}

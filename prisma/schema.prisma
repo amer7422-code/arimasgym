@@ -99,6 +99,7 @@ enum InvoiceSource {
   MANUAL
   OPENING_BALANCE
   POS_SALE
+  SERVICE_BOOKING
 }
 
 enum InvoiceStatus {
@@ -265,6 +266,7 @@ model Branch {
   leaveRequests                       LeaveRequest[]
   payrollPeriods                      PayrollPeriod[]
   services                            Service[]
+  serviceBookings                     ServiceBooking[]
   serviceBranchPrices                 ServiceBranchPrice[]
   serviceUses                         ServiceUse[]
 
@@ -319,6 +321,9 @@ model BranchCounter {
 
 model User {
   id                 String     @id @default(uuid()) @db.Uuid
+  // SRV-02: services this staff member performs, and bookings assigned to them.
+  serviceSpecialties ServiceSpecialist[]
+  specialistBookings ServiceBooking[]    @relation("ServiceBookingSpecialist")
   phone              String     @unique // E.164
   email              String?    @unique
   fullName           String?    @map("full_name")
@@ -1134,6 +1139,7 @@ model Member {
   referredLeads   Lead[]         @relation("LeadReferredBy")
   invoices        Invoice[]
   posSales        PosSale[]
+  serviceBookings ServiceBooking[]
   followUps       MemberFollowUp[]
   healthProfile   MemberHealthProfile?
   photo           MemberPhoto?
@@ -1175,6 +1181,7 @@ model Lead {
   rewardSubscription Subscription? @relation("LeadRewardSubscription", fields: [rewardSubscriptionId], references: [id], onDelete: SetNull)
   followUps       LeadFollowUp[]
   accessDecisions AccessDecision[]
+  serviceBookings ServiceBooking[]
 
   @@index([branchId, status])
   @@index([nextFollowUpAt])
@@ -1338,6 +1345,7 @@ model Subscription {
   rewardLeads     Lead[]               @relation("LeadRewardSubscription")
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
+  serviceBookings ServiceBooking[]
 
   @@index([trainerId])
   @@index([memberId, status, endDate])
@@ -1530,6 +1538,8 @@ model Invoice {
   // Null only for a walk-in point-of-sale invoice (database CHECK: member or pos sale).
   memberId       String?       @map("member_id") @db.Uuid
   posSaleId      String?       @unique @map("pos_sale_id") @db.Uuid
+  // SRV-02: a service booking's invoice (a walk-in's has no member).
+  serviceBookingId String?     @unique @map("service_booking_id") @db.Uuid
   source         InvoiceSource
   status         InvoiceStatus @default(ISSUED)
   issueDate      DateTime      @map("issue_date") @db.Date
@@ -1546,6 +1556,7 @@ model Invoice {
   branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
   member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
   posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  serviceBooking ServiceBooking?    @relation("ServiceBookingInvoice", fields: [serviceBookingId], references: [id], onDelete: Restrict)
   journalEntry JournalEntry        @relation(fields: [journalEntryId], references: [id], onDelete: Restrict)
   lines        InvoiceLine[]
   creditNotes  CreditNote[]
@@ -1643,6 +1654,8 @@ model Payment {
   // Null only for a walk-in point-of-sale payment or its refund (database CHECK: member or pos sale).
   memberId       String?       @map("member_id") @db.Uuid
   posSaleId      String?       @map("pos_sale_id") @db.Uuid
+  // SRV-02: money for a service booking (a walk-in's has no member).
+  serviceBookingId String?     @map("service_booking_id") @db.Uuid
   subscriptionId String?       @map("subscription_id") @db.Uuid
   branchId       String        @map("branch_id") @db.Uuid
   cashSessionId  String?       @map("cash_session_id") @db.Uuid
@@ -1658,6 +1671,7 @@ model Payment {
 
   member       Member?             @relation(fields: [memberId], references: [id], onDelete: Restrict)
   posSale      PosSale?            @relation(fields: [posSaleId], references: [id], onDelete: Restrict)
+  serviceBooking ServiceBooking?    @relation(fields: [serviceBookingId], references: [id], onDelete: Restrict)
   subscription Subscription?       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   branch       Branch              @relation(fields: [branchId], references: [id], onDelete: Restrict)
   cashSession  CashSession?        @relation(fields: [cashSessionId], references: [id], onDelete: Restrict)
@@ -1668,6 +1682,7 @@ model Payment {
   @@index([branchId, paidAt])
   @@index([memberId])
   @@index([posSaleId])
+  @@index([serviceBookingId])
   @@map("payments")
 }
 
@@ -2622,6 +2637,8 @@ model Service {
   inclusions   PlanServiceInclusion[]
   balances     SubscriptionServiceBalance[]
   uses         ServiceUse[]
+  specialists  ServiceSpecialist[]
+  bookings     ServiceBooking[]
 
   @@index([branchId])
   @@index([categoryId])
@@ -2664,6 +2681,8 @@ model SubscriptionServiceBalance {
   serviceId      String @map("service_id") @db.Uuid
   total          Int    @db.SmallInt
   used           Int    @default(0) @db.SmallInt
+  // SRV-02: units held by upcoming bookings (decision 2: held at booking, used at completion or no-show).
+  reserved       Int    @default(0) @db.SmallInt
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
@@ -2685,10 +2704,13 @@ model ServiceUse {
   reversedAt     DateTime? @map("reversed_at") @db.Timestamptz(6)
   reversedById   String?   @map("reversed_by_id") @db.Uuid
   reversalReason String?   @map("reversal_reason") @db.VarChar(300)
+  // SRV-02: the booking whose completion or no-show used this unit.
+  bookingId      String?   @unique @map("booking_id") @db.Uuid
 
   subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   service      Service      @relation(fields: [serviceId], references: [id], onDelete: Restrict)
   branch       Branch       @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  booking      ServiceBooking? @relation(fields: [bookingId], references: [id], onDelete: Restrict)
 
   @@index([subscriptionId, usedAt])
   @@index([branchId, usedAt])
@@ -2706,4 +2728,82 @@ model ServiceSettings {
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
   @@map("service_settings")
+}
+
+// SRV-02: bookings. A booking is for a member or, for a walk-in, a lead made from their name and phone.
+enum ServiceBookingStatus {
+  PENDING
+  CONFIRMED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum ServiceBookingSource {
+  RECEPTION
+  MEMBER_APP
+}
+
+// Staff who perform a service. Empty: anyone may be chosen, or none.
+model ServiceSpecialist {
+  serviceId String   @map("service_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  service Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([serviceId, userId])
+  @@index([userId])
+  @@map("service_specialists")
+}
+
+model ServiceBooking {
+  id             String               @id @default(uuid()) @db.Uuid
+  bookingNo      String               @unique @map("booking_no") @db.VarChar(32)
+  branchId       String               @map("branch_id") @db.Uuid
+  serviceId      String               @map("service_id") @db.Uuid
+  memberId       String?              @map("member_id") @db.Uuid
+  leadId         String?              @map("lead_id") @db.Uuid
+  specialistId   String?              @map("specialist_id") @db.Uuid
+  startsAt       DateTime             @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime             @map("ends_at") @db.Timestamptz(6)
+  // endsAt plus the service's buffer: the specialist and the slot stay taken until then.
+  blockedUntil   DateTime             @map("blocked_until") @db.Timestamptz(6)
+  status         ServiceBookingStatus @default(CONFIRMED)
+  source         ServiceBookingSource @default(RECEPTION)
+  // A free unit from this subscription's balance (held while upcoming); null for a paid booking.
+  subscriptionId String?              @map("subscription_id") @db.Uuid
+  price          Decimal              @db.Decimal(12, 2)
+  discount       Decimal              @default(0) @db.Decimal(12, 2)
+  total          Decimal              @db.Decimal(12, 2)
+  currency       String               @db.Char(3)
+  note           String?              @db.VarChar(300)
+  confirmedAt    DateTime?            @map("confirmed_at") @db.Timestamptz(6)
+  confirmedById  String?              @map("confirmed_by_id") @db.Uuid
+  completedAt    DateTime?            @map("completed_at") @db.Timestamptz(6)
+  completedById  String?              @map("completed_by_id") @db.Uuid
+  cancelledAt    DateTime?            @map("cancelled_at") @db.Timestamptz(6)
+  cancelledById  String?              @map("cancelled_by_id") @db.Uuid
+  cancelReason   String?              @map("cancel_reason") @db.VarChar(300)
+  createdById    String               @map("created_by_id") @db.Uuid
+  createdAt      DateTime             @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime             @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch       Branch        @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  service      Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  member       Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  specialist   User?         @relation("ServiceBookingSpecialist", fields: [specialistId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  invoice      Invoice?      @relation("ServiceBookingInvoice")
+  payments     Payment[]
+  use          ServiceUse?
+
+  @@index([branchId, startsAt])
+  @@index([serviceId, startsAt])
+  @@index([specialistId, startsAt])
+  @@index([memberId, startsAt])
+  @@index([leadId])
+  @@map("service_bookings")
 }

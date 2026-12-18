@@ -59,7 +59,7 @@ export class OrgModule {}
   imports: [FinanceModule],
   controllers: [MembersController, LeadsController],
   providers: [MembersService, LeadsService],
-  exports: [MembersService],
+  exports: [MembersService, LeadsService],
 })
 export class MembersModule {}
 

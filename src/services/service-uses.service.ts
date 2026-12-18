@@ -53,6 +53,8 @@ export interface MemberServiceBalancesResponse {
       kind: ServiceKind;
       total: number;
       used: number;
+      // SRV-02: held by upcoming bookings.
+      reserved: number;
       remaining: number;
       // Null when it can be used here today; otherwise why not.
       blockedReason: ServiceUseDenial | null;
@@ -139,13 +141,13 @@ export class ServiceUsesService {
           endDate: fromDbDate(s.endDate),
           services: s.serviceBalances
             .map((b) => {
-              const remaining = b.total - b.used;
+              const remaining = b.total - b.used - b.reserved;
               const blockedReason: ServiceUseDenial | null = !decision.granted
                 ? decision.reason
                 : b.service.branchId !== null && b.service.branchId !== branchId
                   ? 'SERVICE_OTHER_BRANCH'
                   : remaining <= 0 ? 'NO_UNITS_LEFT' : null;
-              return { serviceId: b.serviceId, name: b.service.name, kind: b.service.kind, total: b.total, used: b.used, remaining, blockedReason };
+              return { serviceId: b.serviceId, name: b.service.name, kind: b.service.kind, total: b.total, used: b.used, reserved: b.reserved, remaining, blockedReason };
             })
             .sort((a, b) => a.name.localeCompare(b.name)),
         };
@@ -175,11 +177,11 @@ export class ServiceUsesService {
       if (balance.service.branchId !== null && balance.service.branchId !== dto.branchId) throw new ConflictException('SERVICE_OTHER_BRANCH: this service is used only at its own branch');
       const decision = evaluateServiceUse(sub, { today: todayIn(branch.timezone), branchId: dto.branchId });
       if (!decision.granted) throw new ConflictException(`${decision.reason}: the subscription cannot use services here today`);
-      const taken = await tx.subscriptionServiceBalance.updateMany({
-        where: { subscriptionId, serviceId: dto.serviceId, used: { lt: balance.total } },
-        data: { used: { increment: 1 } },
-      });
-      if (taken.count === 0) throw new ConflictException('NO_UNITS_LEFT: no uses of this service are left');
+      // SRV-02: units held by upcoming bookings are not free to use.
+      const taken = await tx.$executeRaw`
+        UPDATE "subscription_service_balances" SET "used" = "used" + 1
+        WHERE "subscription_id" = ${subscriptionId}::uuid AND "service_id" = ${dto.serviceId}::uuid AND "used" + "reserved" < "total"`;
+      if (taken === 0) throw new ConflictException('NO_UNITS_LEFT: no uses of this service are left');
       const use = await tx.serviceUse.create({
         data: { subscriptionId, serviceId: dto.serviceId, branchId: dto.branchId, recordedById: actor.userId, note },
         include: { service: { select: { name: true } } },
@@ -187,10 +189,10 @@ export class ServiceUsesService {
       const after = await tx.subscriptionServiceBalance.findUniqueOrThrow({ where: { subscriptionId_serviceId: { subscriptionId, serviceId: dto.serviceId } } });
       await this.audit.record({
         action: 'SERVICE_USED', entity: 'service_use', entityId: use.id, branchId: dto.branchId,
-        data: { subscriptionId, memberId: sub.memberId, serviceId: dto.serviceId, remaining: after.total - after.used, note },
+        data: { subscriptionId, memberId: sub.memberId, serviceId: dto.serviceId, remaining: after.total - after.used - after.reserved, note },
       }, tx);
       const names = await this.names(tx, [actor.userId]);
-      return { ...this.useView(use, names), remaining: after.total - after.used };
+      return { ...this.useView(use, names), remaining: after.total - after.used - after.reserved };
     });
   }
 
@@ -203,6 +205,8 @@ export class ServiceUsesService {
       await this.lockMember(tx, first.subscription.memberId);
       const use = await tx.serviceUse.findUniqueOrThrow({ where: { id: useId } });
       if (use.reversedAt) throw new ConflictException('This use was already reversed');
+      // SRV-02: a use that came from a booking stays; the booking's own record says what happened.
+      if (use.bookingId) throw new ConflictException('BOOKING_USE: this use came from a booking and cannot be reversed');
       const given = await tx.subscriptionServiceBalance.updateMany({
         where: { subscriptionId: use.subscriptionId, serviceId: use.serviceId, used: { gt: 0 } },
         data: { used: { decrement: 1 } },
@@ -216,10 +220,10 @@ export class ServiceUsesService {
       const after = await tx.subscriptionServiceBalance.findUniqueOrThrow({ where: { subscriptionId_serviceId: { subscriptionId: use.subscriptionId, serviceId: use.serviceId } } });
       await this.audit.record({
         action: 'SERVICE_USE_REVERSED', entity: 'service_use', entityId: useId, branchId: use.branchId,
-        data: { subscriptionId: use.subscriptionId, memberId: first.subscription.memberId, serviceId: use.serviceId, reason: dto.reason, remaining: after.total - after.used },
+        data: { subscriptionId: use.subscriptionId, memberId: first.subscription.memberId, serviceId: use.serviceId, reason: dto.reason, remaining: after.total - after.used - after.reserved },
       }, tx);
       const names = await this.names(tx, [row.recordedById, row.reversedById]);
-      return { ...this.useView(row, names), remaining: after.total - after.used };
+      return { ...this.useView(row, names), remaining: after.total - after.used - after.reserved };
     });
   }
 }

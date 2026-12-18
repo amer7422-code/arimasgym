@@ -352,6 +352,83 @@ export class FinanceService {
     return payment;
   }
 
+  // SRV-02: money for a service booking, allocated to the booking's invoice. Cash needs an open cash session. The member
+  // is null for a walk-in (the payment then carries the booking instead).
+  async recordBookingPayment(
+    tx: Prisma.TransactionClient,
+    staff: StaffContext,
+    input: {
+      bookingId: string;
+      bookingNo: string;
+      branch: { id: string; code: string; currency: string };
+      memberId: string | null;
+      invoiceId: string;
+      amount: Prisma.Decimal;
+      method: Payment['method'];
+      reference?: string;
+    },
+  ): Promise<Payment> {
+    const session = input.method === 'CASH' ? await this.lockOpenCashSession(tx, input.branch.id) : null;
+    if (input.method === 'CASH' && !session) throw new ConflictException('Open a cash session at this branch before taking cash');
+    const paymentId = randomUUID();
+    const entryId = await this.ledger.post(tx, {
+      branchId: input.branch.id,
+      currency: input.branch.currency,
+      sourceType: 'PAYMENT',
+      sourceId: paymentId,
+      memo: `service booking ${input.bookingNo} payment ${input.method}`,
+      createdById: staff.userId,
+      lines: [
+        { account: METHOD_ACCOUNT[input.method], debit: input.amount },
+        { account: ACCOUNTS.RECEIVABLES, memberId: input.memberId, credit: input.amount },
+      ],
+    });
+    const payment = await tx.payment.create({
+      data: {
+        id: paymentId,
+        kind: 'PAYMENT',
+        receiptNo: await this.ledger.nextReceiptNo(tx, input.branch.id, input.branch.code),
+        memberId: input.memberId,
+        serviceBookingId: input.bookingId,
+        branchId: input.branch.id,
+        cashSessionId: session?.id ?? null,
+        journalEntryId: entryId,
+        amount: input.amount,
+        currency: input.branch.currency,
+        method: input.method,
+        reference: input.reference,
+        receivedById: staff.userId,
+      },
+    });
+    const allocation = await this.invoices.allocatePayment(tx, staff, payment.id, input.invoiceId);
+    if (allocation.unallocatedAmount !== '0.00') throw new ConflictException('The amount is more than what is left on the booking');
+    await this.audit.record(
+      { action: 'PAYMENT_COLLECTED', entity: 'payment', entityId: payment.id, branchId: input.branch.id, data: { amount: fmt(input.amount), method: input.method, receiptNo: payment.receiptNo, invoiceId: input.invoiceId, serviceBookingId: input.bookingId } },
+      tx,
+    );
+    await this.outbox.append(tx, {
+      eventType: 'finance.payment.collected', aggregateType: 'payment', aggregateId: payment.id,
+      branchId: input.branch.id, currency: input.branch.currency,
+      payload: { paymentId: payment.id, memberId: input.memberId, serviceBookingId: input.bookingId, branchId: input.branch.id, amount: fmt(input.amount), currency: input.branch.currency, method: input.method },
+    });
+    return payment;
+  }
+
+  // SRV-02: after a cancelled booking's credit note released its allocation, what is left of one of its payments goes
+  // back the same way it came. Returns null when nothing is left to refund.
+  async refundBookingPayment(
+    tx: Prisma.TransactionClient,
+    staff: StaffContext,
+    input: { paymentId: string; reason: string },
+  ): Promise<Payment | null> {
+    await tx.$queryRaw`SELECT 1 FROM "payments" WHERE "id" = ${input.paymentId}::uuid FOR UPDATE`;
+    const original = await tx.payment.findUniqueOrThrow({ where: { id: input.paymentId }, include: { branch: true } });
+    if (original.kind !== 'PAYMENT' || !original.serviceBookingId) throw new ConflictException('Not a service booking payment');
+    const refundable = await this.refundable(tx, original);
+    if (!refundable.greaterThan(0)) return null;
+    return this.postRefund(tx, staff, original, refundable, input.reason);
+  }
+
   // Cancelling a sale: after its credit note released the allocation, the whole payment goes back the same way.
   async refundPosPayment(
     tx: Prisma.TransactionClient,
@@ -419,6 +496,8 @@ export class FinanceService {
         receiptNo: await this.ledger.nextReceiptNo(tx, original.branchId, original.branch.code),
         memberId: original.memberId,
         posSaleId: original.posSaleId,
+        // SRV-02: a walk-in booking's refund has no member either.
+        serviceBookingId: original.serviceBookingId,
         subscriptionId: original.subscriptionId,
         branchId: original.branchId,
         cashSessionId: session?.id ?? null,

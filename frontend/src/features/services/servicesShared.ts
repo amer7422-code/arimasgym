@@ -7,9 +7,11 @@ import { ApiError, apiRequest } from '../../api/client';
 export type FieldMode = 'HIDDEN' | 'OPTIONAL' | 'REQUIRED';
 export type ButtonMode = 'SHOWN' | 'HIDDEN';
 export type ServiceKind = 'SESSION' | 'FREEZE_DAYS';
-export type ServiceField = 'category' | 'description' | 'image' | 'sessionMinutes' | 'bufferMinutes' | 'capacity' | 'eligibleGender';
-export type ServiceButton = 'timesPreview' | 'quickActionsSwitch' | 'memberAppSwitch' | 'branchPrices' | 'redeemOnProfile' | 'dashboardCard';
-export type ServiceRule = 'useNoteRequired';
+export type ServiceField = 'category' | 'description' | 'image' | 'sessionMinutes' | 'bufferMinutes' | 'capacity' | 'eligibleGender'
+  | 'bookingSpecialist' | 'bookingNote';
+export type ServiceButton = 'timesPreview' | 'quickActionsSwitch' | 'memberAppSwitch' | 'branchPrices' | 'redeemOnProfile' | 'dashboardCard'
+  | 'bookingsDashboardCard' | 'bookingDiscount' | 'bookingSplitPayment' | 'bookingWalkIn' | 'bookingFreeUnit';
+export type ServiceRule = 'useNoteRequired' | 'paymentAtBooking';
 
 export type ServiceLayout = {
   fields: Record<ServiceField, FieldMode>;
@@ -27,12 +29,15 @@ export const FIELD_MODES: Record<ServiceField, FieldMode[]> = {
   bufferMinutes: ['HIDDEN', 'OPTIONAL'],
   capacity: ['HIDDEN', 'OPTIONAL'],
   eligibleGender: ['HIDDEN', 'OPTIONAL'],
+  bookingSpecialist: ['HIDDEN', 'OPTIONAL', 'REQUIRED'],
+  bookingNote: ['HIDDEN', 'OPTIONAL', 'REQUIRED'],
 };
 
 export const DEFAULT_LAYOUT: ServiceLayout = {
-  fields: { category: 'OPTIONAL', description: 'OPTIONAL', image: 'OPTIONAL', sessionMinutes: 'OPTIONAL', bufferMinutes: 'OPTIONAL', capacity: 'OPTIONAL', eligibleGender: 'OPTIONAL' },
-  buttons: { timesPreview: 'SHOWN', quickActionsSwitch: 'SHOWN', memberAppSwitch: 'SHOWN', branchPrices: 'SHOWN', redeemOnProfile: 'SHOWN', dashboardCard: 'SHOWN' },
-  rules: { useNoteRequired: false },
+  fields: { category: 'OPTIONAL', description: 'OPTIONAL', image: 'OPTIONAL', sessionMinutes: 'OPTIONAL', bufferMinutes: 'OPTIONAL', capacity: 'OPTIONAL', eligibleGender: 'OPTIONAL', bookingSpecialist: 'OPTIONAL', bookingNote: 'OPTIONAL' },
+  buttons: { timesPreview: 'SHOWN', quickActionsSwitch: 'SHOWN', memberAppSwitch: 'SHOWN', branchPrices: 'SHOWN', redeemOnProfile: 'SHOWN', dashboardCard: 'SHOWN',
+    bookingsDashboardCard: 'SHOWN', bookingDiscount: 'SHOWN', bookingSplitPayment: 'SHOWN', bookingWalkIn: 'SHOWN', bookingFreeUnit: 'SHOWN' },
+  rules: { useNoteRequired: false, paymentAtBooking: false },
 };
 
 export const FIELD_LABELS: Record<ServiceField, { ar: string; en: string }> = {
@@ -43,6 +48,8 @@ export const FIELD_LABELS: Record<ServiceField, { ar: string; en: string }> = {
   bufferMinutes: { ar: 'وقت التجهيز بعد الجلسة', en: 'Time kept free after a session' },
   capacity: { ar: 'عدد الأشخاص في الموعد', en: 'People per appointment' },
   eligibleGender: { ar: 'الجنس المسموح', en: 'Allowed gender' },
+  bookingSpecialist: { ar: 'الأخصائي في نموذج الحجز', en: 'Specialist on the booking form' },
+  bookingNote: { ar: 'ملاحظة الحجز', en: 'Booking note' },
 };
 
 export const BUTTON_LABELS: Record<ServiceButton, { ar: string; en: string }> = {
@@ -52,10 +59,16 @@ export const BUTTON_LABELS: Record<ServiceButton, { ar: string; en: string }> = 
   branchPrices: { ar: 'أسعار الفروع للخدمات العامة', en: 'Branch prices of services for every branch' },
   redeemOnProfile: { ar: 'زر «تسجيل استخدام» في ملف العضو', en: '"Record a use" on the member profile' },
   dashboardCard: { ar: 'بطاقة الخدمات في لوحة التحكم', en: 'Services card on the dashboard' },
+  bookingsDashboardCard: { ar: 'بطاقة الحجوزات في لوحة التحكم', en: 'Bookings card on the dashboard' },
+  bookingDiscount: { ar: 'الخصم في نموذج الحجز', en: 'Discount on the booking form' },
+  bookingSplitPayment: { ar: 'تقسيم الدفع على أكثر من طريقة', en: 'Split payment across methods' },
+  bookingWalkIn: { ar: 'حجز لزائر غير مشترك', en: 'Booking for a walk-in' },
+  bookingFreeUnit: { ar: 'استخدام رصيد الباقة المجاني عند الحجز', en: 'Use a free unit from the package' },
 };
 
 export const RULE_LABELS: Record<ServiceRule, { ar: string; en: string }> = {
   useNoteRequired: { ar: 'ملاحظة إلزامية عند تسجيل استخدام خدمة', en: 'A note is required when recording a use' },
+  paymentAtBooking: { ar: 'الدفع عند الحجز (عند الإيقاف: الدفع عند الحضور)', en: 'Pay when booking (off: pay at arrival)' },
 };
 
 export const MODE_LABELS: Record<FieldMode, { ar: string; en: string }> = {
@@ -77,6 +90,83 @@ export const BLOCK_LABELS: Record<string, { ar: string; en: string }> = {
   SERVICE_OTHER_BRANCH: { ar: 'هذه الخدمة تُستخدم في فرعها فقط', en: 'This service is used at its own branch only' },
   NO_UNITS_LEFT: { ar: 'انتهى الرصيد', en: 'Nothing is left' },
 };
+
+// SRV-02: bookings.
+export type BookingStatus = 'PENDING' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED' | 'NO_SHOW';
+export type PaymentMethod = 'CASH' | 'CARD' | 'BANK_TRANSFER' | 'MOBILE_WALLET';
+
+export const STATUS_LABELS: Record<BookingStatus, { ar: string; en: string }> = {
+  PENDING: { ar: 'بانتظار التأكيد', en: 'Waiting to confirm' },
+  CONFIRMED: { ar: 'مؤكد', en: 'Confirmed' },
+  COMPLETED: { ar: 'تم', en: 'Done' },
+  CANCELLED: { ar: 'ملغى', en: 'Cancelled' },
+  NO_SHOW: { ar: 'لم يحضر', en: 'No-show' },
+};
+
+export const METHOD_LABELS: Record<PaymentMethod, { ar: string; en: string }> = {
+  CASH: { ar: 'نقداً', en: 'Cash' },
+  CARD: { ar: 'بطاقة', en: 'Card' },
+  BANK_TRANSFER: { ar: 'تحويل بنكي', en: 'Bank transfer' },
+  MOBILE_WALLET: { ar: 'محفظة إلكترونية', en: 'Mobile wallet' },
+};
+
+export const SLOT_REASON_LABELS: Record<'PAST' | 'FULL' | 'SPECIALIST_BUSY', { ar: string; en: string }> = {
+  PAST: { ar: 'مضى', en: 'Past' },
+  FULL: { ar: 'مكتمل', en: 'Full' },
+  SPECIALIST_BUSY: { ar: 'الأخصائي مشغول', en: 'Specialist busy' },
+};
+
+export type Booking = {
+  id: string;
+  bookingNo: string;
+  branchId: string;
+  service: { id: string; name: string };
+  member: { id: string; memberNo: number; fullName: string; phone: string | null } | null;
+  lead: { id: string; fullName: string; phone: string } | null;
+  specialist: { id: string; fullName: string | null } | null;
+  date: string;
+  start: string;
+  end: string;
+  startsAt: string;
+  endsAt: string;
+  status: BookingStatus;
+  source: 'RECEPTION' | 'MEMBER_APP';
+  freeUnit: { subscriptionId: string; planName: string } | null;
+  price: string;
+  discount: string;
+  total: string;
+  paid: string;
+  due: string;
+  credited: string;
+  currency: string;
+  invoiceNo: string | null;
+  note: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+};
+
+export type Slot = { start: string; end: string; startsAt: string; available: boolean; placesLeft: number; reason: 'PAST' | 'FULL' | 'SPECIALIST_BUSY' | null };
+export type Availability = { date: string; open: boolean; closedReason: 'CLOSURE' | 'OUTSIDE_HOURS' | null; slots: Slot[] };
+export type BookingCounts = { today: number; upcoming: number };
+
+// A payment is split only into whole parts that add up to the amount due; the server checks the same.
+export function sumMoney(values: string[]): string {
+  const cents = values.reduce((total, v) => total + Math.round((Number.parseFloat(v) || 0) * 100), 0);
+  return (cents / 100).toFixed(2);
+}
+
+// Today's date where the browser is; the page then asks the server, which uses the branch's own time zone.
+export function localToday(now: Date = new Date()): string {
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+export function shiftDate(date: string, days: number): string {
+  const t = new Date(`${date}T00:00:00Z`).getTime() + days * 86_400_000;
+  return new Date(t).toISOString().slice(0, 10);
+}
 
 export type ServiceCategory = { id: string; name: string; color: string; sortOrder: number; isActive: boolean; activeServices: number };
 
@@ -147,7 +237,7 @@ export type MemberServiceBalances = {
     state: string;
     startDate: string;
     endDate: string;
-    services: { serviceId: string; name: string; kind: ServiceKind; total: number; used: number; remaining: number; blockedReason: string | null }[];
+    services: { serviceId: string; name: string; kind: ServiceKind; total: number; used: number; reserved?: number; remaining: number; blockedReason: string | null }[];
   }[];
   recentUses: ServiceUse[];
 };

@@ -1,0 +1,629 @@
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { Prisma, type ServiceBookingStatus } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, canAccessBranch, hasPermission, type StaffContext } from '../auth/staff-scope';
+import { todayIn } from '../common/dates';
+import { fmt, toMoney, ZERO } from '../common/money';
+import { evaluateServiceUse } from '../entitlements/evaluate';
+import { OutboxService } from '../events/outbox.service';
+import { FinanceService } from '../finance/finance.service';
+import { InvoicesService } from '../finance/invoices.service';
+import { LeadsService } from '../members/leads.service';
+import type { OpeningInterval } from '../org/branch-schedule';
+import { PrismaService } from '../prisma/prisma.service';
+import { clock, localParts, localTimeUtc, overlaps, weekdayOf } from './booking-time';
+import type {
+  AvailabilityQueryDto, BookingPaymentDto, BookingsQueryDto, CancelBookingDto, CompleteBookingDto, CreateBookingDto, PayBookingDto,
+} from './bookings.dto';
+import { slotStarts } from './service-layout';
+import { servicePriceAt, ServicesService } from './services.service';
+
+// SRV-02: bookings of a service at a branch. Owner decisions of 2026-12-17 ("اعتمد التوصيات"):
+//  1. Payment at arrival by default (a booking may wait unpaid); Settings can require payment at booking.
+//  2. A free unit from a package is held at booking, used at completion or no-show, given back on cancel.
+//  3. Cancelling a paid booking issues a credit note and is the manager's (service.booking.refund).
+//  5. Member-app bookings wait for reception (PENDING); the app endpoints come in phase 4.
+//  6. Reception sees, makes, confirms, cancels and completes; a specialist sees and completes their own.
+//  7. A walk-in is recorded as a lead.
+//  8. Money goes to service revenue (4200).
+// Overlaps are checked under a per-branch advisory lock, so two bookings cannot take the last place together.
+
+const BOOKING_INCLUDE = {
+  service: { select: { id: true, name: true, kind: true, branchId: true, capacity: true } },
+  member: { select: { id: true, memberNo: true, fullName: true, phone: true } },
+  lead: { select: { id: true, fullName: true, phone: true } },
+  specialist: { select: { id: true, fullName: true } },
+  invoice: {
+    select: {
+      id: true, invoiceNo: true, total: true,
+      allocations: { where: { reversedAt: null }, select: { amount: true } },
+      creditNotes: { select: { total: true } },
+    },
+  },
+  subscription: { select: { id: true, plan: { select: { name: true } } } },
+} as const;
+type BookingRow = Prisma.ServiceBookingGetPayload<{ include: typeof BOOKING_INCLUDE }>;
+
+const LIVE: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED', 'COMPLETED', 'NO_SHOW'];
+const OPEN: ServiceBookingStatus[] = ['PENDING', 'CONFIRMED'];
+
+export interface BookingResponse {
+  id: string;
+  bookingNo: string;
+  branchId: string;
+  service: { id: string; name: string };
+  member: { id: string; memberNo: number; fullName: string; phone: string | null } | null;
+  lead: { id: string; fullName: string; phone: string } | null;
+  specialist: { id: string; fullName: string | null } | null;
+  date: string;
+  start: string;
+  end: string;
+  startsAt: string;
+  endsAt: string;
+  status: ServiceBookingStatus;
+  source: string;
+  freeUnit: { subscriptionId: string; planName: string } | null;
+  price: string;
+  discount: string;
+  total: string;
+  paid: string;
+  due: string;
+  credited: string;
+  currency: string;
+  invoiceNo: string | null;
+  note: string | null;
+  cancelReason: string | null;
+  createdAt: string;
+}
+
+export interface SlotResponse {
+  start: string;
+  end: string;
+  startsAt: string;
+  available: boolean;
+  placesLeft: number;
+  reason: 'PAST' | 'FULL' | 'SPECIALIST_BUSY' | null;
+}
+
+export interface AvailabilityResponse {
+  date: string;
+  open: boolean;
+  closedReason: 'CLOSURE' | 'OUTSIDE_HOURS' | null;
+  slots: SlotResponse[];
+}
+
+@Injectable()
+export class BookingsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly audit: AuditService,
+    private readonly outbox: OutboxService,
+    private readonly services: ServicesService,
+    private readonly finance: FinanceService,
+    private readonly invoices: InvoicesService,
+    private readonly leads: LeadsService,
+  ) {}
+
+  // ---------- reading ----------
+
+  private canReadAll(actor: StaffContext, branchId: string): boolean {
+    return hasPermission(actor, 'service.booking.read', branchId);
+  }
+
+  private assertCanSee(actor: StaffContext, row: { branchId: string; specialistId: string | null }): void {
+    if (!canAccessBranch(actor, row.branchId)) throw new NotFoundException('Booking not found');
+    if (this.canReadAll(actor, row.branchId)) return;
+    if (hasPermission(actor, 'service.booking.own', row.branchId) && row.specialistId === actor.userId) return;
+    throw new NotFoundException('Booking not found');
+  }
+
+  private async branchOf(db: Prisma.TransactionClient | PrismaService, branchId: string) {
+    const branch = await db.branch.findUnique({ where: { id: branchId }, select: { id: true, code: true, currency: true, timezone: true, isActive: true } });
+    if (!branch?.isActive) throw new BadRequestException('Unknown or inactive branch');
+    return branch;
+  }
+
+  private view(row: BookingRow, timeZone: string): BookingResponse {
+    const start = localParts(row.startsAt, timeZone);
+    const end = localParts(row.endsAt, timeZone);
+    const paid = row.invoice ? row.invoice.allocations.reduce((s, a) => s.plus(a.amount), ZERO) : ZERO;
+    const credited = row.invoice ? row.invoice.creditNotes.reduce((s, c) => s.plus(c.total), ZERO) : ZERO;
+    const due = row.invoice ? Prisma.Decimal.max(row.invoice.total.minus(credited).minus(paid), ZERO) : ZERO;
+    return {
+      id: row.id,
+      bookingNo: row.bookingNo,
+      branchId: row.branchId,
+      service: { id: row.service.id, name: row.service.name },
+      member: row.member ? { id: row.member.id, memberNo: row.member.memberNo, fullName: row.member.fullName, phone: row.member.phone } : null,
+      lead: row.lead ? { id: row.lead.id, fullName: row.lead.fullName, phone: row.lead.phone } : null,
+      specialist: row.specialist ? { id: row.specialist.id, fullName: row.specialist.fullName } : null,
+      date: start.date,
+      start: clock(start.minute),
+      end: clock(end.minute),
+      startsAt: row.startsAt.toISOString(),
+      endsAt: row.endsAt.toISOString(),
+      status: row.status,
+      source: row.source,
+      freeUnit: row.subscription ? { subscriptionId: row.subscription.id, planName: row.subscription.plan.name } : null,
+      price: fmt(row.price),
+      discount: fmt(row.discount),
+      total: fmt(row.total),
+      paid: fmt(paid),
+      due: fmt(due),
+      credited: fmt(credited),
+      currency: row.currency,
+      invoiceNo: row.invoice?.invoiceNo ?? null,
+      note: row.note,
+      cancelReason: row.cancelReason,
+      createdAt: row.createdAt.toISOString(),
+    };
+  }
+
+  async list(actor: StaffContext, q: BookingsQueryDto): Promise<BookingResponse[]> {
+    assertBranch(actor, q.branchId);
+    const all = this.canReadAll(actor, q.branchId);
+    if (!all && !hasPermission(actor, 'service.booking.own', q.branchId)) throw new ForbiddenException('You may not see bookings at this branch');
+    const branch = await this.branchOf(this.prisma, q.branchId);
+    const from = localTimeUtc(q.date, 0, branch.timezone);
+    const to = localTimeUtc(q.date, 1440, branch.timezone);
+    const rows = await this.prisma.serviceBooking.findMany({
+      where: {
+        branchId: q.branchId,
+        startsAt: { gte: from, lt: to },
+        ...(q.status ? { status: q.status } : {}),
+        ...(q.serviceId ? { serviceId: q.serviceId } : {}),
+        ...(all ? (q.specialistId ? { specialistId: q.specialistId } : {}) : { specialistId: actor.userId }),
+      },
+      include: BOOKING_INCLUDE,
+      orderBy: [{ startsAt: 'asc' }, { bookingNo: 'asc' }],
+      take: 500,
+    });
+    return rows.map((r) => this.view(r, branch.timezone));
+  }
+
+  async get(actor: StaffContext, id: string): Promise<BookingResponse> {
+    const row = await this.prisma.serviceBooking.findUnique({ where: { id }, include: { ...BOOKING_INCLUDE, branch: { select: { timezone: true } } } });
+    if (!row) throw new NotFoundException('Booking not found');
+    this.assertCanSee(actor, row);
+    return this.view(row, row.branch.timezone);
+  }
+
+  // A member's upcoming and recent bookings, for the member file.
+  async forMember(actor: StaffContext, memberId: string, branchId: string): Promise<BookingResponse[]> {
+    assertBranch(actor, branchId);
+    if (!this.canReadAll(actor, branchId)) throw new ForbiddenException('You may not see bookings at this branch');
+    const member = await this.prisma.member.findUnique({ where: { id: memberId }, select: { homeBranchId: true } });
+    if (!member || !canAccessBranch(actor, member.homeBranchId)) throw new NotFoundException('Member not found');
+    const rows = await this.prisma.serviceBooking.findMany({
+      where: { memberId, ...(actor.branchScope.kind === 'all' ? {} : { branchId: { in: actor.branchScope.branchIds } }) },
+      include: { ...BOOKING_INCLUDE, branch: { select: { timezone: true } } },
+      orderBy: { startsAt: 'desc' },
+      take: 30,
+    });
+    return rows.map((r) => this.view(r, r.branch.timezone));
+  }
+
+  // Staff who may be chosen for a service at a branch: its listed specialists, or, when none are listed, every active
+  // staff member working at the branch (or at all branches).
+  async specialists(actor: StaffContext, serviceId: string, branchId: string): Promise<{ id: string; fullName: string | null }[]> {
+    assertBranch(actor, branchId);
+    return this.specialistsOf(this.prisma, serviceId, branchId);
+  }
+
+  private async specialistsOf(db: Prisma.TransactionClient | PrismaService, serviceId: string, branchId: string) {
+    const listed = await db.serviceSpecialist.findMany({ where: { serviceId }, select: { userId: true } });
+    const users = await db.user.findMany({
+      where: {
+        status: 'ACTIVE',
+        staffAssignments: { some: { role: { not: 'KIOSK' }, OR: [{ branchId }, { branchId: null }] } },
+        ...(listed.length ? { id: { in: listed.map((l) => l.userId) } } : {}),
+      },
+      select: { id: true, fullName: true },
+      orderBy: { fullName: 'asc' },
+      take: 200,
+    });
+    return users;
+  }
+
+  // Owner or branch manager (service.manage): who performs a service. Empty means anyone at the branch.
+  async setSpecialists(actor: StaffContext, serviceId: string, userIds: string[]): Promise<{ serviceId: string; userIds: string[] }> {
+    const service = await this.prisma.service.findUnique({ where: { id: serviceId }, select: { branchId: true } });
+    if (!service) throw new NotFoundException('Service not found');
+    if (service.branchId) assertBranch(actor, service.branchId);
+    else if (!actor.roles.includes('OWNER')) throw new ForbiddenException('Specialists of a service for every branch are set by the owner');
+    const unique = [...new Set(userIds)];
+    return this.prisma.$transaction(async (tx) => {
+      await this.services.assertEnabled(tx);
+      if (unique.length) {
+        const found = await tx.user.count({ where: { id: { in: unique }, status: 'ACTIVE', staffAssignments: { some: {} } } });
+        if (found !== unique.length) throw new BadRequestException('Every specialist must be an active staff member');
+      }
+      await tx.serviceSpecialist.deleteMany({ where: { serviceId } });
+      if (unique.length) await tx.serviceSpecialist.createMany({ data: unique.map((userId) => ({ serviceId, userId })) });
+      await this.audit.record({ action: 'SERVICE_SPECIALISTS_SET', entity: 'service', entityId: serviceId, branchId: service.branchId, data: { userIds: unique } }, tx);
+      return { serviceId, userIds: unique };
+    });
+  }
+
+  // For the editor: who is linked now, and the active staff who could be (at the service's branch, or anywhere for a
+  // service of every branch).
+  async getSpecialists(actor: StaffContext, serviceId: string): Promise<{ serviceId: string; userIds: string[]; candidates: { id: string; fullName: string | null }[] }> {
+    const service = await this.prisma.service.findUnique({ where: { id: serviceId }, select: { branchId: true } });
+    if (!service || (service.branchId && !canAccessBranch(actor, service.branchId))) throw new NotFoundException('Service not found');
+    const [rows, candidates] = await Promise.all([
+      this.prisma.serviceSpecialist.findMany({ where: { serviceId }, select: { userId: true } }),
+      this.prisma.user.findMany({
+        where: {
+          status: 'ACTIVE',
+          staffAssignments: { some: { role: { not: 'KIOSK' }, ...(service.branchId ? { OR: [{ branchId: service.branchId }, { branchId: null }] } : {}) } },
+        },
+        select: { id: true, fullName: true },
+        orderBy: { fullName: 'asc' },
+        take: 300,
+      }),
+    ]);
+    return { serviceId, userIds: rows.map((r) => r.userId), candidates };
+  }
+
+  // ---------- availability ----------
+
+  private async loadService(db: Prisma.TransactionClient | PrismaService, serviceId: string, branchId: string) {
+    const service = await db.service.findUnique({ where: { id: serviceId }, include: { branchPrices: true } });
+    if (!service || (service.branchId !== null && service.branchId !== branchId)) throw new NotFoundException('Service not found at this branch');
+    if (!service.isActive) throw new ConflictException('This service is turned off');
+    if (service.kind !== 'SESSION' || !service.bookable) throw new ConflictException('This service is not taken by appointment');
+    return service;
+  }
+
+  private async computeSlots(
+    db: Prisma.TransactionClient | PrismaService,
+    input: {
+      branch: { id: string; timezone: string };
+      service: { id: string; slotIntervalMinutes: number; sessionMinutes: number | null; bufferMinutes: number; capacity: number };
+      date: string;
+      specialistId?: string | null;
+      ignoreBookingId?: string;
+    },
+  ): Promise<AvailabilityResponse> {
+    const { branch, service, date } = input;
+    const [hours, closures] = await Promise.all([
+      db.branchOpeningHours.findMany({ where: { branchId: branch.id }, select: { weekday: true, openMinute: true, closeMinute: true } }),
+      db.branchClosure.findMany({ where: { branchId: branch.id, startsOn: { lte: new Date(`${date}T00:00:00Z`) }, endsOn: { gte: new Date(`${date}T00:00:00Z`) } }, select: { id: true } }),
+    ]);
+    const weekday = weekdayOf(date);
+    if (closures.length) return { date, open: false, closedReason: 'CLOSURE', slots: [] };
+    const windows: OpeningInterval[] = hours.length ? hours.filter((h) => h.weekday === weekday) : [{ weekday, openMinute: 0, closeMinute: 1440 }];
+    if (!windows.length) return { date, open: false, closedReason: 'OUTSIDE_HOURS', slots: [] };
+    const session = service.sessionMinutes ?? service.slotIntervalMinutes;
+    const dayStart = localTimeUtc(date, 0, branch.timezone);
+    const dayEnd = localTimeUtc(date, 1440 + 240, branch.timezone);
+    const taken = await db.serviceBooking.findMany({
+      where: {
+        status: { in: LIVE },
+        startsAt: { lt: dayEnd },
+        blockedUntil: { gt: dayStart },
+        ...(input.ignoreBookingId ? { id: { not: input.ignoreBookingId } } : {}),
+        OR: [{ serviceId: service.id, branchId: branch.id }, ...(input.specialistId ? [{ specialistId: input.specialistId }] : [])],
+      },
+      select: { serviceId: true, branchId: true, specialistId: true, startsAt: true, blockedUntil: true },
+    });
+    const now = Date.now();
+    const slots: SlotResponse[] = [];
+    for (const w of windows.sort((a, b) => a.openMinute - b.openMinute)) {
+      for (const s of slotStarts(w.openMinute, w.closeMinute, service.slotIntervalMinutes, session)) {
+        const startsAt = localTimeUtc(date, s.start, branch.timezone);
+        const endsAt = localTimeUtc(date, s.end, branch.timezone);
+        const blockedUntil = new Date(endsAt.getTime() + service.bufferMinutes * 60_000);
+        const same = taken.filter((t) => t.serviceId === service.id && t.branchId === branch.id && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)).length;
+        const placesLeft = Math.max(service.capacity - same, 0);
+        const busy = input.specialistId ? taken.some((t) => t.specialistId === input.specialistId && overlaps(startsAt, blockedUntil, t.startsAt, t.blockedUntil)) : false;
+        const reason = startsAt.getTime() < now ? 'PAST' : placesLeft === 0 ? 'FULL' : busy ? 'SPECIALIST_BUSY' : null;
+        slots.push({ start: clock(s.start), end: clock(s.end), startsAt: startsAt.toISOString(), available: reason === null, placesLeft, reason });
+      }
+    }
+    return { date, open: true, closedReason: null, slots };
+  }
+
+  async availability(actor: StaffContext, q: AvailabilityQueryDto): Promise<AvailabilityResponse> {
+    assertBranch(actor, q.branchId);
+    const branch = await this.branchOf(this.prisma, q.branchId);
+    const service = await this.loadService(this.prisma, q.serviceId, q.branchId);
+    return this.computeSlots(this.prisma, { branch, service, date: q.date, specialistId: q.specialistId ?? null });
+  }
+
+  // ---------- making a booking ----------
+
+  private async nextBookingNo(tx: Prisma.TransactionClient, branchId: string, branchCode: string): Promise<string> {
+    const rows = await tx.$queryRaw<{ n: number }[]>`
+      INSERT INTO "branch_counters" ("branch_id", "kind", "next")
+      VALUES (${branchId}::uuid, 'service_booking', 2)
+      ON CONFLICT ("branch_id", "kind") DO UPDATE SET "next" = "branch_counters"."next" + 1
+      RETURNING "next" - 1 AS n`;
+    return `BK-${branchCode}-${String(rows[0].n).padStart(6, '0')}`;
+  }
+
+  private async lockBranch(tx: Prisma.TransactionClient, branchId: string): Promise<void> {
+    await tx.$queryRaw`SELECT 1 AS "locked" FROM (SELECT pg_advisory_xact_lock(hashtextextended(${`service-booking:${branchId}`}, 0))) AS "booking_lock"`;
+  }
+
+  private async lockMember(tx: Prisma.TransactionClient, memberId: string): Promise<void> {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "members" WHERE "id" = CAST(${memberId} AS uuid) FOR UPDATE`);
+  }
+
+  private paymentsTotal(payments: BookingPaymentDto[] | undefined): Prisma.Decimal {
+    return (payments ?? []).reduce((sum, p) => sum.plus(toMoney(p.amount)), ZERO);
+  }
+
+  private async takePayments(
+    tx: Prisma.TransactionClient,
+    actor: StaffContext,
+    booking: { id: string; bookingNo: string; memberId: string | null },
+    branch: { id: string; code: string; currency: string },
+    invoiceId: string,
+    payments: BookingPaymentDto[],
+  ): Promise<void> {
+    for (const p of payments) {
+      const amount = toMoney(p.amount);
+      if (!amount.greaterThan(0)) throw new BadRequestException('Each payment needs an amount');
+      await this.finance.recordBookingPayment(tx, actor, {
+        bookingId: booking.id, bookingNo: booking.bookingNo, branch, memberId: booking.memberId, invoiceId,
+        amount, method: p.method, reference: p.reference,
+      });
+    }
+  }
+
+  async create(actor: StaffContext, dto: CreateBookingDto): Promise<BookingResponse> {
+    assertBranch(actor, dto.branchId);
+    if (Boolean(dto.memberId) === Boolean(dto.walkIn)) throw new BadRequestException('Choose a member or enter a walk-in, not both');
+    if (dto.subscriptionId && !dto.memberId) throw new BadRequestException('A free unit is a member\'s');
+    const [hh, mm] = dto.start.split(':').map(Number);
+    const startMinute = hh * 60 + mm;
+    return this.prisma.$transaction(async (tx) => {
+      const layout = await this.services.assertEnabled(tx);
+      const note = dto.note?.trim() || null;
+      if (layout.fields.bookingNote === 'HIDDEN' && note) throw new BadRequestException('Booking notes are turned off');
+      if (layout.fields.bookingNote === 'REQUIRED' && !note) throw new BadRequestException('A note is required for a booking');
+      if (layout.fields.bookingSpecialist === 'HIDDEN' && dto.specialistId) throw new BadRequestException('Choosing a specialist is turned off');
+      if (layout.fields.bookingSpecialist === 'REQUIRED' && !dto.specialistId) throw new BadRequestException('Choose a specialist');
+      if (layout.buttons.bookingWalkIn === 'HIDDEN' && dto.walkIn) throw new BadRequestException('Walk-in bookings are turned off');
+      if (layout.buttons.bookingFreeUnit === 'HIDDEN' && dto.subscriptionId) throw new BadRequestException('Free units from packages are turned off on bookings');
+      if (layout.buttons.bookingDiscount === 'HIDDEN' && dto.discount && toMoney(dto.discount).greaterThan(0)) throw new BadRequestException('Discounts on bookings are turned off');
+      if (layout.buttons.bookingSplitPayment === 'HIDDEN' && (dto.payments?.length ?? 0) > 1) throw new BadRequestException('Split payments are turned off');
+
+      await this.lockBranch(tx, dto.branchId);
+      const branch = await this.branchOf(tx, dto.branchId);
+      const service = await this.loadService(tx, dto.serviceId, dto.branchId);
+
+      // The slot must be one the service offers that day, still free.
+      const day = await this.computeSlots(tx, { branch, service, date: dto.date, specialistId: dto.specialistId ?? null });
+      if (!day.open) throw new ConflictException(`${day.closedReason}: the branch is closed on that day`);
+      const slot = day.slots.find((s) => s.start === clock(startMinute));
+      if (!slot) throw new BadRequestException('That time is not one of the service\'s appointment times');
+      if (!slot.available) throw new ConflictException(`${slot.reason}: that time cannot be booked`);
+      const startsAt = new Date(slot.startsAt);
+      const endsAt = localTimeUtc(dto.date, startMinute + (service.sessionMinutes ?? service.slotIntervalMinutes), branch.timezone);
+      const blockedUntil = new Date(endsAt.getTime() + service.bufferMinutes * 60_000);
+
+      if (dto.specialistId) {
+        const allowed = await this.specialistsOf(tx, service.id, branch.id);
+        if (!allowed.some((u) => u.id === dto.specialistId)) throw new BadRequestException('That staff member does not perform this service here');
+      }
+
+      // Who: a member in scope, or a walk-in recorded as a lead.
+      let memberId: string | null = null;
+      let leadId: string | null = null;
+      if (dto.memberId) {
+        const member = await tx.member.findUnique({ where: { id: dto.memberId }, select: { id: true, homeBranchId: true, gender: true, status: true } });
+        if (!member || !canAccessBranch(actor, member.homeBranchId)) throw new NotFoundException('Member not found');
+        if (service.eligibleGender && member.gender && member.gender !== service.eligibleGender) throw new ConflictException('GENDER: this service is not offered to this member');
+        memberId = member.id;
+        await this.lockMember(tx, member.id);
+      } else if (dto.walkIn) {
+        const lead = await this.leads.findOrCreateWalkIn(tx, actor, { branchId: branch.id, fullName: dto.walkIn.fullName, phone: dto.walkIn.phone });
+        leadId = lead.id;
+      }
+
+      // Money: a free unit, or the price at this branch less a discount.
+      const at = servicePriceAt(service, branch);
+      let price: Prisma.Decimal;
+      let discount = ZERO;
+      let subscriptionId: string | null = null;
+      if (dto.subscriptionId) {
+        const sub = await tx.subscription.findUnique({ where: { id: dto.subscriptionId } });
+        if (!sub || sub.memberId !== memberId) throw new BadRequestException('That subscription is not the member\'s');
+        const decision = evaluateServiceUse(sub, { today: dto.date, branchId: branch.id });
+        if (!decision.granted) throw new ConflictException(`${decision.reason}: the subscription cannot use services on that day`);
+        const held = await tx.$executeRaw`
+          UPDATE "subscription_service_balances" SET "reserved" = "reserved" + 1
+          WHERE "subscription_id" = ${sub.id}::uuid AND "service_id" = ${service.id}::uuid AND "used" + "reserved" < "total"`;
+        if (held === 0) throw new ConflictException('NO_UNITS_LEFT: the package has no free unit of this service left');
+        subscriptionId = sub.id;
+        price = at?.price ?? ZERO;
+        discount = price;
+      } else {
+        if (!at) throw new ConflictException('NO_PRICE: this service has no price in this branch\'s currency');
+        price = at.price;
+        if (dto.discount) {
+          discount = toMoney(dto.discount);
+          if (discount.greaterThan(price)) throw new BadRequestException('The discount is more than the price');
+          if (discount.greaterThan(0) && !hasPermission(actor, 'discount.apply', branch.id)) throw new ForbiddenException('You may not give discounts');
+        }
+      }
+      const total = price.minus(discount);
+      const paying = this.paymentsTotal(dto.payments);
+      if (subscriptionId && (dto.payments?.length ?? 0) > 0) throw new BadRequestException('A free unit needs no payment');
+      if (layout.rules.paymentAtBooking && total.greaterThan(0) && !paying.equals(total)) throw new BadRequestException('Payment is taken when booking: pay the whole amount');
+      if (paying.greaterThan(0) && !paying.equals(total)) throw new BadRequestException('The payments must add up to the whole amount');
+
+      const bookingNo = await this.nextBookingNo(tx, branch.id, branch.code);
+      const booking = await tx.serviceBooking.create({
+        data: {
+          bookingNo, branchId: branch.id, serviceId: service.id, memberId, leadId, specialistId: dto.specialistId ?? null,
+          startsAt, endsAt, blockedUntil, status: 'CONFIRMED', source: 'RECEPTION', subscriptionId,
+          price, discount, total, currency: branch.currency, note,
+          confirmedAt: new Date(), confirmedById: actor.userId, createdById: actor.userId,
+        },
+      });
+      let invoiceId: string | null = null;
+      if (total.greaterThan(0)) {
+        const invoice = await this.invoices.issueServiceBookingInvoice(tx, {
+          bookingId: booking.id, branchId: branch.id, branchCode: branch.code, memberId, currency: branch.currency,
+          issueDate: todayIn(branch.timezone), description: `${service.name} ${dto.date} ${dto.start}`,
+          price, discount, total, createdById: actor.userId,
+        });
+        invoiceId = invoice.id;
+        if (dto.payments?.length) await this.takePayments(tx, actor, { id: booking.id, bookingNo, memberId }, branch, invoice.id, dto.payments);
+      }
+      await this.audit.record({
+        action: 'SERVICE_BOOKING_CREATED', entity: 'service_booking', entityId: booking.id, branchId: branch.id,
+        data: { bookingNo, serviceId: service.id, memberId, leadId, specialistId: booking.specialistId, startsAt: startsAt.toISOString(), freeUnit: Boolean(subscriptionId), total: fmt(total), invoiceId },
+      }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.created', aggregateType: 'service_booking', aggregateId: booking.id, branchId: branch.id,
+        payload: { bookingId: booking.id, bookingNo, branchId: branch.id, serviceId: service.id, memberId, leadId, specialistId: booking.specialistId, startsAt: startsAt.toISOString() },
+      });
+      const row = await tx.serviceBooking.findUniqueOrThrow({ where: { id: booking.id }, include: BOOKING_INCLUDE });
+      return this.view(row, branch.timezone);
+    });
+  }
+
+  // ---------- after booking ----------
+
+  private async lockBooking(tx: Prisma.TransactionClient, id: string) {
+    await tx.$queryRaw`SELECT 1 FROM "service_bookings" WHERE "id" = ${id}::uuid FOR UPDATE`;
+    const row = await tx.serviceBooking.findUnique({ where: { id }, include: { ...BOOKING_INCLUDE, branch: { select: { id: true, code: true, currency: true, timezone: true } } } });
+    if (!row) throw new NotFoundException('Booking not found');
+    return row;
+  }
+
+  private dueOf(row: BookingRow): Prisma.Decimal {
+    if (!row.invoice) return ZERO;
+    const paid = row.invoice.allocations.reduce((s, a) => s.plus(a.amount), ZERO);
+    const credited = row.invoice.creditNotes.reduce((s, c) => s.plus(c.total), ZERO);
+    return Prisma.Decimal.max(row.invoice.total.minus(credited).minus(paid), ZERO);
+  }
+
+  private async finish(tx: Prisma.TransactionClient, id: string, timeZone: string): Promise<BookingResponse> {
+    const row = await tx.serviceBooking.findUniqueOrThrow({ where: { id }, include: BOOKING_INCLUDE });
+    return this.view(row, timeZone);
+  }
+
+  // Decision 5: a booking made in the member app waits for reception.
+  async confirm(actor: StaffContext, id: string): Promise<BookingResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const row = await this.lockBooking(tx, id);
+      assertBranch(actor, row.branchId);
+      if (row.status !== 'PENDING') throw new ConflictException('Only a booking waiting for confirmation can be confirmed');
+      await tx.serviceBooking.update({ where: { id }, data: { status: 'CONFIRMED', confirmedAt: new Date(), confirmedById: actor.userId } });
+      await this.audit.record({ action: 'SERVICE_BOOKING_CONFIRMED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo } }, tx);
+      return this.finish(tx, id, row.branch.timezone);
+    });
+  }
+
+  // Decision 1: pay what is left (at arrival, or any time before completion).
+  async pay(actor: StaffContext, id: string, dto: PayBookingDto): Promise<BookingResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const layout = await this.services.assertEnabled(tx);
+      if (layout.buttons.bookingSplitPayment === 'HIDDEN' && dto.payments.length > 1) throw new BadRequestException('Split payments are turned off');
+      const row = await this.lockBooking(tx, id);
+      assertBranch(actor, row.branchId);
+      if (!OPEN.includes(row.status) && row.status !== 'COMPLETED') throw new ConflictException('This booking cannot be paid');
+      if (!row.invoice) throw new ConflictException('This booking costs nothing');
+      const due = this.dueOf(row);
+      if (!due.greaterThan(0)) throw new ConflictException('This booking is already paid');
+      const paying = this.paymentsTotal(dto.payments);
+      if (!paying.equals(due)) throw new BadRequestException(`The payments must add up to what is left (${fmt(due)})`);
+      await this.takePayments(tx, actor, { id: row.id, bookingNo: row.bookingNo, memberId: row.memberId }, row.branch, row.invoice.id, dto.payments);
+      return this.finish(tx, id, row.branch.timezone);
+    });
+  }
+
+  // The customer came (or did not). A free unit is used either way (decision 2); an unpaid booking must be paid first
+  // when the customer came; an unpaid no-show is credited, so the customer owes nothing.
+  async complete(actor: StaffContext, id: string, dto: CompleteBookingDto): Promise<BookingResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const row = await this.lockBooking(tx, id);
+      if (!canAccessBranch(actor, row.branchId)) throw new NotFoundException('Booking not found');
+      const own = hasPermission(actor, 'service.booking.own', row.branchId) && row.specialistId === actor.userId;
+      if (!hasPermission(actor, 'service.booking.complete', row.branchId) && !own) throw new ForbiddenException('You may not complete this booking');
+      if (row.status !== 'CONFIRMED') throw new ConflictException('Only a confirmed booking can be completed');
+      const today = todayIn(row.branch.timezone);
+      if (localParts(row.startsAt, row.branch.timezone).date > today) throw new ConflictException('This booking is on a later day');
+      const noShow = dto.noShow === true;
+      const due = this.dueOf(row);
+      if (!noShow && due.greaterThan(0)) throw new ConflictException(`UNPAID: take the payment first (${fmt(due)} left)`);
+      if (noShow && row.invoice && due.greaterThan(0)) {
+        await this.invoices.creditServiceBookingInvoice(tx, { invoiceId: row.invoice.id, reason: `no-show ${row.bookingNo}`, createdById: actor.userId });
+      }
+      if (row.subscriptionId && row.memberId) {
+        await this.lockMember(tx, row.memberId);
+        const used = await tx.$executeRaw`
+          UPDATE "subscription_service_balances" SET "reserved" = "reserved" - 1, "used" = "used" + 1
+          WHERE "subscription_id" = ${row.subscriptionId}::uuid AND "service_id" = ${row.serviceId}::uuid AND "reserved" > 0`;
+        if (used === 0) throw new ConflictException('The held unit was not found on the balance');
+        await tx.serviceUse.create({
+          data: { subscriptionId: row.subscriptionId, serviceId: row.serviceId, branchId: row.branchId, recordedById: actor.userId, note: `${noShow ? 'no-show' : 'booking'} ${row.bookingNo}`, bookingId: row.id },
+        });
+      }
+      await tx.serviceBooking.update({ where: { id }, data: { status: noShow ? 'NO_SHOW' : 'COMPLETED', completedAt: new Date(), completedById: actor.userId } });
+      await this.audit.record({ action: noShow ? 'SERVICE_BOOKING_NO_SHOW' : 'SERVICE_BOOKING_COMPLETED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo, freeUnit: Boolean(row.subscriptionId) } }, tx);
+      await this.outbox.append(tx, {
+        eventType: noShow ? 'services.booking.no_show' : 'services.booking.completed', aggregateType: 'service_booking', aggregateId: id, branchId: row.branchId,
+        payload: { bookingId: id, bookingNo: row.bookingNo, memberId: row.memberId, leadId: row.leadId, serviceId: row.serviceId },
+      });
+      return this.finish(tx, id, row.branch.timezone);
+    });
+  }
+
+  // Unpaid: reception (service.booking.manage). Paid: the manager (service.booking.refund, decision 3) — a credit note,
+  // then the money back for a walk-in, or for a member when asked; otherwise it stays on the member's balance.
+  async cancel(actor: StaffContext, id: string, dto: CancelBookingDto): Promise<BookingResponse> {
+    return this.prisma.$transaction(async (tx) => {
+      const row = await this.lockBooking(tx, id);
+      if (!canAccessBranch(actor, row.branchId)) throw new NotFoundException('Booking not found');
+      if (!OPEN.includes(row.status)) throw new ConflictException('Only an upcoming booking can be cancelled');
+      const paid = row.invoice ? row.invoice.allocations.reduce((s, a) => s.plus(a.amount), ZERO) : ZERO;
+      if (paid.greaterThan(0) && !hasPermission(actor, 'service.booking.refund', row.branchId)) {
+        throw new ForbiddenException('A paid booking is cancelled by a manager');
+      }
+      if (!paid.greaterThan(0) && !hasPermission(actor, 'service.booking.manage', row.branchId)) throw new ForbiddenException('You may not cancel bookings');
+      if (row.invoice) {
+        await this.invoices.creditServiceBookingInvoice(tx, { invoiceId: row.invoice.id, reason: `cancelled ${row.bookingNo}: ${dto.reason}`, createdById: actor.userId });
+        const giveBack = row.memberId === null || dto.refund === true;
+        if (paid.greaterThan(0) && giveBack) {
+          const payments = await tx.payment.findMany({ where: { serviceBookingId: row.id, kind: 'PAYMENT' }, select: { id: true }, orderBy: { paidAt: 'asc' } });
+          for (const p of payments) await this.finance.refundBookingPayment(tx, actor, { paymentId: p.id, reason: `cancelled ${row.bookingNo}` });
+        }
+      }
+      if (row.subscriptionId) {
+        await tx.$executeRaw`
+          UPDATE "subscription_service_balances" SET "reserved" = "reserved" - 1
+          WHERE "subscription_id" = ${row.subscriptionId}::uuid AND "service_id" = ${row.serviceId}::uuid AND "reserved" > 0`;
+      }
+      await tx.serviceBooking.update({ where: { id }, data: { status: 'CANCELLED', cancelledAt: new Date(), cancelledById: actor.userId, cancelReason: dto.reason } });
+      await this.audit.record({ action: 'SERVICE_BOOKING_CANCELLED', entity: 'service_booking', entityId: id, branchId: row.branchId, data: { bookingNo: row.bookingNo, reason: dto.reason, paid: fmt(paid), refunded: paid.greaterThan(0) && (row.memberId === null || dto.refund === true) } }, tx);
+      await this.outbox.append(tx, {
+        eventType: 'services.booking.cancelled', aggregateType: 'service_booking', aggregateId: id, branchId: row.branchId,
+        payload: { bookingId: id, bookingNo: row.bookingNo, memberId: row.memberId, leadId: row.leadId, serviceId: row.serviceId },
+      });
+      return this.finish(tx, id, row.branch.timezone);
+    });
+  }
+
+  // For the dashboard card: bookings today and later, at a branch (own only for a specialist).
+  async counts(actor: StaffContext, branchId: string): Promise<{ today: number; upcoming: number }> {
+    assertBranch(actor, branchId);
+    const all = this.canReadAll(actor, branchId);
+    if (!all && !hasPermission(actor, 'service.booking.own', branchId)) throw new ForbiddenException('You may not see bookings at this branch');
+    const branch = await this.branchOf(this.prisma, branchId);
+    const today = todayIn(branch.timezone);
+    const from = localTimeUtc(today, 0, branch.timezone);
+    const to = localTimeUtc(today, 1440, branch.timezone);
+    const where = { branchId, status: { in: OPEN }, ...(all ? {} : { specialistId: actor.userId }) };
+    const [todayCount, upcoming] = await Promise.all([
+      this.prisma.serviceBooking.count({ where: { ...where, startsAt: { gte: from, lt: to } } }),
+      this.prisma.serviceBooking.count({ where: { ...where, startsAt: { gte: to } } }),
+    ]);
+    return { today: todayCount, upcoming };
+  }
+}

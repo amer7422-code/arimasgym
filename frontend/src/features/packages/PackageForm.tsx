@@ -57,6 +57,8 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     namePlaceholder: isArabic ? 'مثال: شهر VIP' : 'e.g. VIP month',
     packageType: isArabic ? 'نوع الباقة' : 'Package type',
     noType: isArabic ? 'بدون نوع' : 'No type',
+    loadingTypes: isArabic ? 'جارٍ تحميل أنواع الباقات…' : 'Loading package types…',
+    noTypesAvailable: isArabic ? 'لا توجد أنواع نشطة. أضف نوعاً من إدارة أنواع الباقات.' : 'No active types. Add one from Package types management.',
     showInApp: isArabic ? 'إظهار الباقة في تطبيق الأعضاء (عرض فقط)' : 'Show package in member app (display only)',
     guardianRequired: isArabic ? 'تتطلب بيانات ولي الأمر' : 'Needs a guardian',
     guardianRequiredHint: isArabic ? 'تظهر بيانات ولي الأمر عند اختيار الباقة ويلزم إدخال اسمه وهاتفه، مثل باقات الأطفال.' : "The guardian details open when this package is chosen, and a name and phone are needed, as for children's packages.",
@@ -122,6 +124,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
   const startingDiscountCap = editing?.maxDiscountPercent ?? from?.maxDiscountPercent ?? '';
   const [discountCap, setDiscountCap] = useState(startingDiscountCap);
   const [types, setTypes] = useState<PackageType[]>([]);
+  const [typesLoading, setTypesLoading] = useState(true);
   const [typeId, setTypeId] = useState(editing?.typeId ?? from?.typeId ?? '');
   const [showInApp, setShowInApp] = useState(editing?.showInApp ?? from?.showInApp ?? false);
   const [guardianRequired, setGuardianRequired] = useState(editing?.guardianRequired ?? from?.guardianRequired ?? false);
@@ -139,7 +142,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
     let active = true;
     void packagesApi.types().then((result) => { if (active) setTypes(result); }).catch((cause) => {
       if (active) setError(messageOf(cause, t.failed));
-    });
+    }).finally(() => { if (active) setTypesLoading(false); });
     return () => { active = false; };
   }, []);
 
@@ -251,7 +254,7 @@ export default function PackageForm({ isArabic, mode, onSaved, onCancel }: Props
           </label>
           <label className="grid gap-1 text-sm font-bold text-slate-700">{t.packageType}
             <select className="form-control" name="typeId" onChange={(event) => setTypeId(event.target.value)} value={typeId}>
-              <option value="">{t.noType}</option>
+              <option value="">{typesLoading ? t.loadingTypes : types.some((item) => item.isActive || item.id === typeId) ? t.noType : t.noTypesAvailable}</option>
               {types.filter((item) => item.isActive || item.id === typeId).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>

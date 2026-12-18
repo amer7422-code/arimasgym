@@ -1,47 +1,16 @@
 import { Suspense, useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import {
   Activity,
-  Banknote,
-  CalendarDays,
-  CalendarPlus,
-  CalendarRange,
-  Clock,
-  QrCode,
-  Repeat,
-  FolderTree,
-  Package,
-  ReceiptText,
-  ShoppingCart,
-  BarChart3,
   ChevronDown,
   Pin,
-  PlusCircle,
   PinOff,
-  FileText,
-  FileUp,
   ArrowLeft,
-  Handshake,
   Building2,
-  ClipboardList,
-  Tags,
-  UserPlus,
-  CalendarClock,
-  Hourglass,
-  SlidersHorizontal,
-  Library,
-  PlugZap,
-  Smartphone,
-  MessageSquareText,
   Globe2,
-  LayoutDashboard,
   LoaderCircle,
   Menu,
   LockKeyhole,
   ShieldCheck,
-  Settings,
-  ScrollText,
-  Users,
-  Wallet,
 } from 'lucide-react';
 import {
   AuthProvider,
@@ -111,10 +80,13 @@ import {
   type SidebarSide,
   type SidebarTheme,
 } from './shared/sidebarPreference';
+import { useColorIcons } from './shared/iconStylePreference';
+import { AppIcon, type AppIconName } from './shared/ui/AppIcon';
 
 type DashboardSection = 'home' | 'reception' | 'members' | 'memberCreate' | 'followUps' | 'expiring' | 'subscriptionSettings' | 'subscriptions' | 'plans' | 'packageCreate' | 'leads' | 'cash' | 'invoices' | 'audit' | 'reports' | 'import' | 'administration' | 'staffUsers' | 'staffCreate' | 'roles' | 'policies' | 'products' | 'categories' | 'pos' | 'orders' | 'whatsappTemplates' | 'whatsappSettings' | 'whatsappAccounts' | 'whatsappMessages' | 'whatsappAutomations' | 'shiftTemplates' | 'shiftPlanner' | 'shiftRotation' | 'staffAttendance' | 'myAttendance' | 'staffLeaves' | 'payroll' | 'employeeFile' | 'staffReports' | 'trainerWorkspace' | 'services' | 'serviceBookings';
 type DashboardGroupId = 'club' | 'packages' | 'operations' | 'store' | 'marketing' | 'finance' | 'insights' | 'users' | 'hr' | 'system';
-type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: typeof Users; allowed: boolean };
+// UI-ICONS-01: the icon and colour of each page come from the central registry (shared/ui/AppIcon.tsx).
+type DashboardNavigationItem = { id: Exclude<DashboardSection, 'home'>; label: string; icon: AppIconName; allowed: boolean };
 type DashboardNavigationGroup = { id: DashboardGroupId; label: string; items: DashboardNavigationItem[] };
 
 const DASHBOARD_SECTION_HASHES: Record<DashboardSection, string> = {
@@ -435,6 +407,8 @@ function DashboardShell() {
   // The cached copy only paints early; nothing is saved until the server copy has loaded.
   const [brandingStatus, setBrandingStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [personalAccentMode] = useState<AccentMode>(() => readAccentMode(auth.user?.id, localStorage));
+  // UI-ICONS-01: this person's switch for the coloured section icons of the liquid glass style.
+  const colorIcons = useColorIcons(auth.user?.id);
   const clubIdentity = branding.identity;
   const accentMode: AccentMode = branding.accentMode ?? personalAccentMode;
   const effectiveAccentMode: AccentMode = accentMode === 'club' && !clubIdentity ? 'current' : accentMode;
@@ -588,90 +562,90 @@ function DashboardShell() {
       id: 'club',
       label: isArabic ? 'إدارة النادي' : 'Club management',
       items: [
-        { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: Users, allowed: canOpenMembers },
-        { id: 'memberCreate', label: isArabic ? 'إضافة عضو' : 'Add member', icon: UserPlus, allowed: canOpenMemberCreate },
-        { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: CalendarClock, allowed: canOpenFollowUps },
-        { id: 'expiring', label: isArabic ? 'اشتراكات تنتهي قريباً' : 'Expiring subscriptions', icon: Hourglass, allowed: canOpenExpiring },
-        { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: ClipboardList, allowed: canOpenSubscriptions },
-        { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: Handshake, allowed: canOpenLeads },
-        { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: FileUp, allowed: canOpenImport },
+        { id: 'members', label: isArabic ? 'الأعضاء' : 'Members', icon: 'members', allowed: canOpenMembers },
+        { id: 'memberCreate', label: isArabic ? 'إضافة عضو' : 'Add member', icon: 'memberCreate', allowed: canOpenMemberCreate },
+        { id: 'followUps', label: isArabic ? 'متابعات الأعضاء' : 'Member follow-ups', icon: 'followUps', allowed: canOpenFollowUps },
+        { id: 'expiring', label: isArabic ? 'اشتراكات تنتهي قريباً' : 'Expiring subscriptions', icon: 'expiring', allowed: canOpenExpiring },
+        { id: 'subscriptions', label: isArabic ? 'سجل الاشتراكات' : 'Subscription register', icon: 'subscriptions', allowed: canOpenSubscriptions },
+        { id: 'leads', label: isArabic ? 'العملاء المحتملون' : 'Leads', icon: 'leads', allowed: canOpenLeads },
+        { id: 'import', label: isArabic ? 'استيراد الأعضاء' : 'Import members', icon: 'import', allowed: canOpenImport },
       ],
     },
     {
       id: 'packages',
       label: isArabic ? 'الباقات' : 'Packages',
       items: [
-        { id: 'plans', label: isArabic ? 'قائمة الباقات' : 'Package list', icon: Tags, allowed: canOpenPlans },
-        { id: 'packageCreate', label: isArabic ? 'إضافة باقة' : 'Add package', icon: PlusCircle, allowed: canOpenPlans },
-        { id: 'subscriptionSettings', label: isArabic ? 'إعدادات الاشتراكات' : 'Subscription settings', icon: SlidersHorizontal, allowed: canOpenSubscriptionSettings },
+        { id: 'plans', label: isArabic ? 'قائمة الباقات' : 'Package list', icon: 'plans', allowed: canOpenPlans },
+        { id: 'packageCreate', label: isArabic ? 'إضافة باقة' : 'Add package', icon: 'packageCreate', allowed: canOpenPlans },
+        { id: 'subscriptionSettings', label: isArabic ? 'إعدادات الاشتراكات' : 'Subscription settings', icon: 'subscriptionSettings', allowed: canOpenSubscriptionSettings },
       ],
     },
     {
       id: 'store',
       label: isArabic ? 'المتجر' : 'Store',
       items: [
-        { id: 'products', label: isArabic ? 'المنتجات' : 'Products', icon: Package, allowed: canOpenStore },
-        { id: 'categories', label: isArabic ? 'الفئات' : 'Categories', icon: FolderTree, allowed: canOpenStore },
-        { id: 'pos', label: isArabic ? 'نقطة البيع' : 'Point of sale', icon: ShoppingCart, allowed: canOpenPos },
-        { id: 'orders', label: isArabic ? 'الطلبات' : 'Orders', icon: ReceiptText, allowed: canOpenOrders },
+        { id: 'products', label: isArabic ? 'المنتجات' : 'Products', icon: 'products', allowed: canOpenStore },
+        { id: 'categories', label: isArabic ? 'الفئات' : 'Categories', icon: 'categories', allowed: canOpenStore },
+        { id: 'pos', label: isArabic ? 'نقطة البيع' : 'Point of sale', icon: 'pos', allowed: canOpenPos },
+        { id: 'orders', label: isArabic ? 'الطلبات' : 'Orders', icon: 'orders', allowed: canOpenOrders },
       ],
     },
     {
       id: 'marketing',
       label: isArabic ? 'التسويق' : 'Marketing',
       items: [
-        { id: 'whatsappTemplates', label: isArabic ? 'قوالب واتساب' : 'WhatsApp templates', icon: Library, allowed: canOpenWhatsappTemplates },
-        { id: 'whatsappAccounts', label: isArabic ? 'حسابات واتساب' : 'WhatsApp numbers', icon: Smartphone, allowed: canOpenWhatsappAccounts },
-        { id: 'whatsappMessages', label: isArabic ? 'رسائل واتساب' : 'WhatsApp messages', icon: MessageSquareText, allowed: canOpenWhatsappMessages },
-        { id: 'whatsappSettings', label: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings', icon: PlugZap, allowed: canOpenWhatsappSettings },
+        { id: 'whatsappTemplates', label: isArabic ? 'قوالب واتساب' : 'WhatsApp templates', icon: 'whatsappTemplates', allowed: canOpenWhatsappTemplates },
+        { id: 'whatsappAccounts', label: isArabic ? 'حسابات واتساب' : 'WhatsApp numbers', icon: 'whatsappAccounts', allowed: canOpenWhatsappAccounts },
+        { id: 'whatsappMessages', label: isArabic ? 'رسائل واتساب' : 'WhatsApp messages', icon: 'whatsappMessages', allowed: canOpenWhatsappMessages },
+        { id: 'whatsappSettings', label: isArabic ? 'إعدادات واتساب' : 'WhatsApp settings', icon: 'whatsappSettings', allowed: canOpenWhatsappSettings },
       ],
     },
     {
       id: 'finance',
       label: isArabic ? 'الإدارة المالية' : 'Finance',
       items: [
-        { id: 'cash', label: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments', icon: Wallet, allowed: canOpenCash },
-        { id: 'invoices', label: isArabic ? 'الفواتير' : 'Invoices', icon: FileText, allowed: canOpenInvoices },
+        { id: 'cash', label: isArabic ? 'الصندوق والمدفوعات' : 'Cash & payments', icon: 'cash', allowed: canOpenCash },
+        { id: 'invoices', label: isArabic ? 'الفواتير' : 'Invoices', icon: 'invoices', allowed: canOpenInvoices },
       ],
     },
     {
       id: 'insights',
       label: isArabic ? 'التقارير والتحليلات' : 'Reports & analytics',
       items: [
-        { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: BarChart3, allowed: canOpenReports },
+        { id: 'reports', label: isArabic ? 'التقارير' : 'Reports', icon: 'reports', allowed: canOpenReports },
       ],
     },
     {
       id: 'users',
       label: isArabic ? 'المستخدمون' : 'Users',
       items: [
-        { id: 'staffUsers', label: isArabic ? 'قائمة المستخدمين' : 'User list', icon: Users, allowed: canOpenUsers },
-        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: UserPlus, allowed: canOpenStaffCreate },
+        { id: 'staffUsers', label: isArabic ? 'قائمة المستخدمين' : 'User list', icon: 'staffUsers', allowed: canOpenUsers },
+        { id: 'staffCreate', label: isArabic ? 'مستخدم جديد' : 'New user', icon: 'staffCreate', allowed: canOpenStaffCreate },
       ],
     },
     {
       id: 'hr',
       label: isArabic ? 'الورديات والحضور' : 'Shifts & attendance',
       items: [
-        { id: 'staffAttendance', label: isArabic ? 'سجلات الحضور' : 'Attendance records', icon: Clock, allowed: canOpenStaffAttendance },
-        { id: 'shiftPlanner', label: isArabic ? 'مخطط الأسبوع' : 'Weekly planner', icon: CalendarDays, allowed: canOpenShifts },
-        { id: 'shiftTemplates', label: isArabic ? 'قوالب الورديات' : 'Shift templates', icon: CalendarRange, allowed: canOpenShifts },
-        { id: 'shiftRotation', label: isArabic ? 'تناوب الورديات' : 'Shift rotation', icon: Repeat, allowed: canOpenShifts },
-        { id: 'staffLeaves', label: isArabic ? 'الإجازات' : 'Leave', icon: CalendarPlus, allowed: canOpenStaffLeaves },
-        { id: 'payroll', label: isArabic ? 'الرواتب' : 'Payroll', icon: Banknote, allowed: canOpenPayroll },
-        { id: 'staffReports', label: isArabic ? 'تقارير الموظفين' : 'Staff reports', icon: Activity, allowed: canOpenStaffReports },
-        { id: 'trainerWorkspace', label: isArabic ? 'مساحة المدرب' : 'Trainer workspace', icon: Users, allowed: canOpenTrainerWorkspace },
-        { id: 'myAttendance', label: isArabic ? 'حضوري' : 'My attendance', icon: QrCode, allowed: canOpenMyAttendance },
+        { id: 'staffAttendance', label: isArabic ? 'سجلات الحضور' : 'Attendance records', icon: 'staffAttendance', allowed: canOpenStaffAttendance },
+        { id: 'shiftPlanner', label: isArabic ? 'مخطط الأسبوع' : 'Weekly planner', icon: 'shiftPlanner', allowed: canOpenShifts },
+        { id: 'shiftTemplates', label: isArabic ? 'قوالب الورديات' : 'Shift templates', icon: 'shiftTemplates', allowed: canOpenShifts },
+        { id: 'shiftRotation', label: isArabic ? 'تناوب الورديات' : 'Shift rotation', icon: 'shiftRotation', allowed: canOpenShifts },
+        { id: 'staffLeaves', label: isArabic ? 'الإجازات' : 'Leave', icon: 'staffLeaves', allowed: canOpenStaffLeaves },
+        { id: 'payroll', label: isArabic ? 'الرواتب' : 'Payroll', icon: 'payroll', allowed: canOpenPayroll },
+        { id: 'staffReports', label: isArabic ? 'تقارير الموظفين' : 'Staff reports', icon: 'staffReports', allowed: canOpenStaffReports },
+        { id: 'trainerWorkspace', label: isArabic ? 'مساحة المدرب' : 'Trainer workspace', icon: 'trainerWorkspace', allowed: canOpenTrainerWorkspace },
+        { id: 'myAttendance', label: isArabic ? 'حضوري' : 'My attendance', icon: 'myAttendance', allowed: canOpenMyAttendance },
       ],
     },
     {
       id: 'system',
       label: isArabic ? 'إدارة النظام والرقابة' : 'System & governance',
       items: [
-        { id: 'audit', label: isArabic ? 'سجل التدقيق' : 'Audit log', icon: ScrollText, allowed: canOpenAudit },
-        { id: 'administration', label: isArabic ? 'الإدارة والإعدادات' : 'Administration', icon: Settings, allowed: canOpenAdministration },
-        { id: 'roles', label: isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions', icon: ShieldCheck, allowed: canOpenRoles },
-        { id: 'policies', label: isArabic ? 'سياسات العضوية' : 'Membership policies', icon: ScrollText, allowed: canOpenPolicies },
+        { id: 'audit', label: isArabic ? 'سجل التدقيق' : 'Audit log', icon: 'audit', allowed: canOpenAudit },
+        { id: 'administration', label: isArabic ? 'الإدارة والإعدادات' : 'Administration', icon: 'administration', allowed: canOpenAdministration },
+        { id: 'roles', label: isArabic ? 'الأدوار والصلاحيات' : 'Roles & permissions', icon: 'roles', allowed: canOpenRoles },
+        { id: 'policies', label: isArabic ? 'سياسات العضوية' : 'Membership policies', icon: 'policies', allowed: canOpenPolicies },
       ],
     },
   ];
@@ -926,7 +900,7 @@ function DashboardShell() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
+    <div className="min-h-screen bg-slate-50 text-slate-900" data-accent-mode={effectiveAccentMode} data-accent-section={activeSection} data-color-icons={colorIcons ? 'on' : 'off'} style={clubStyleVariables} dir={isArabic ? 'rtl' : 'ltr'}>
       <PermissionNoticeHost isArabic={isArabic} />
       {mobileNavigationOpen && <button aria-label={isArabic ? 'إغلاق القائمة' : 'Close navigation'} className={`fixed inset-0 z-30 lg:hidden ${sidebarTheme === 'glass' ? 'bg-slate-900/15' : 'bg-slate-950/40'}`} onClick={() => setMobileNavigationOpen(false)} type="button" />}
       <aside
@@ -975,7 +949,7 @@ function DashboardShell() {
                 <span className="sidebar-group-rule" aria-hidden="true" />
               </p>
               <button aria-label={isArabic ? 'نظرة عامة' : 'Overview'} aria-current={activeSection === 'home' ? 'page' : undefined} className={`nav-item w-full text-start ${sidebarCollapsed ? 'lg:justify-center lg:px-0' : ''} ${activeSection === 'home' ? 'nav-item-active' : ''}`} data-section="home" onClick={() => navigate('home')} title={sidebarCollapsed ? (isArabic ? 'نظرة عامة' : 'Overview') : undefined} type="button">
-                <span className="nav-icon-tile" aria-hidden="true"><LayoutDashboard className="nav-section-icon h-[18px] w-[18px]" /></span>
+                <AppIcon className="nav-icon-tile" iconClassName="nav-section-icon h-[18px] w-[18px]" name="home" variant="badge" />
                 <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{isArabic ? 'نظرة عامة' : 'Overview'}</span>
               </button>
             </section>
@@ -998,7 +972,6 @@ function DashboardShell() {
                 </button>
                 <div className="space-y-1" hidden={!expandedNavigationGroups[group.id]} id={`navigation-group-${group.id}`}>
                   {group.items.map((item) => {
-                    const Icon = item.icon;
                     return (
                       <button
                         aria-current={activeSection === item.id ? 'page' : undefined}
@@ -1009,7 +982,7 @@ function DashboardShell() {
                         title={sidebarCollapsed ? item.label : undefined}
                         type="button"
                       >
-                        <span className="nav-icon-tile" aria-hidden="true"><Icon className="nav-section-icon h-[18px] w-[18px]" /></span>
+                        <AppIcon className="nav-icon-tile" iconClassName="nav-section-icon h-[18px] w-[18px]" name={item.icon} variant="badge" />
                         <span className={`min-w-0 truncate ${sidebarCollapsed ? 'lg:sr-only' : ''}`}>{item.label}</span>
                       </button>
                     );

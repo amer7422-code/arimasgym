@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, LayoutPanelTop, LoaderCircle, Save } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
+import { AlertCircle, CheckCircle2, LoaderCircle, Save } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { FILE_TAB_SETTINGS, REPORT_SETTINGS, type StaffScreenSettings } from '../hr/staffScreensShared';
 
@@ -54,7 +55,7 @@ export default function StaffScreensSettingsPanel({ isArabic }: { isArabic: bool
   return (
     <section aria-labelledby="staff-screens-settings" className="space-y-5 rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
       <header className="flex items-center gap-3 border-b border-slate-100 pb-4">
-        <span className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl"><LayoutPanelTop className="h-5 w-5" aria-hidden="true" /></span>
+        <AppIcon className="settings-card-icon grid h-10 w-10 place-items-center rounded-xl" iconClassName="h-5 w-5" name="staffScreens" variant="badge" />
         <div>
           <h2 className="text-lg font-black" id="staff-screens-settings">{pick('شاشات الموظفين', 'Staff screens')}</h2>
           <p className="text-sm text-slate-500">{pick('ما يظهر للجميع من ملف الموظف والتقارير ومساحة المدرب. الصلاحيات تحدد من يرى ما يظهر.', 'What everyone sees of the employee file, the reports and the trainer workspace. Permissions decide who sees what is shown.')}</p>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarCheck, Flower2 } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { AppIcon } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { fetchServiceSettings, query, type BookingCounts, type ServicesSummary } from './servicesShared';
@@ -49,7 +50,7 @@ export default function ServicesDashboardCard({ isArabic, onOpen }: { isArabic: 
           <span aria-hidden="true" className="dashboard-card-accent absolute inset-x-0 top-0 h-1" />
           <span className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-3">
-              <span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><Flower2 aria-hidden="true" className="h-6 w-6" /></span>
+              <span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><AppIcon className="h-6 w-6" name="services" /></span>
               <span className="font-extrabold text-slate-950">{pick('الخدمات', 'Services')}</span>
             </span>
             {arrow}
@@ -66,7 +67,7 @@ export default function ServicesDashboardCard({ isArabic, onOpen }: { isArabic: 
           <span aria-hidden="true" className="dashboard-card-accent absolute inset-x-0 top-0 h-1" />
           <span className="flex items-center justify-between gap-3">
             <span className="flex items-center gap-3">
-              <span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><CalendarCheck aria-hidden="true" className="h-6 w-6" /></span>
+              <span className="dashboard-action-icon grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-700"><AppIcon className="h-6 w-6" name="serviceBookings" /></span>
               <span className="font-extrabold text-slate-950">{pick('الحجوزات', 'Bookings')}</span>
             </span>
             {arrow}

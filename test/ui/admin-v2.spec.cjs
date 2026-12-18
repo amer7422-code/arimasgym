@@ -3220,6 +3220,55 @@ test('liquid glass style gives frosted surfaces and iOS-style gradient icon tile
 });
 
 
+test('liquid glass section icons come from one registry and can be turned to one colour', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const branding = brandingStore();
+  await mockApi(page, {
+    id: 'owner-liquid-icons',
+    fullName: 'مالك تجريبي',
+    phone: '+249900000000',
+    roles: ['OWNER'],
+    permissions: ['member.read', 'report.view', 'invoice.read'],
+  }, { branding });
+  await login(page);
+
+  const sidebar = page.locator('aside');
+  const membersTile = sidebar.getByRole('button', { name: 'الأعضاء', exact: true }).locator('.nav-icon-tile');
+  const style = (locator, property) => locator.evaluate((element, name) => globalThis.getComputedStyle(element)[name], property);
+  const box = (locator) => locator.evaluate((element) => { const rect = element.getBoundingClientRect(); return [Math.round(rect.width), Math.round(rect.height)]; });
+  const settingsGroups = page.getByRole('navigation', { name: 'مجموعات الإعدادات' });
+  const generalTile = settingsGroups.getByRole('button', { name: 'عام', exact: true }).locator('.settings-card-icon');
+
+  await openAppearanceSettings(page);
+  const tileSizeBefore = await box(membersTile);
+  const settingsTileSizeBefore = await box(generalTile);
+  await page.getByRole('group', { name: 'اختيار نمط الألوان' }).getByRole('button', { name: 'الزجاج السائل' }).click();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="on"]')).toHaveCount(1);
+
+  // Settings rows now carry glossy section tiles too, and no tile changes size.
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toContain('linear-gradient');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+  expect(await box(generalTile)).toEqual(settingsTileSizeBefore);
+  // The icons stay decorative: the button names them, the drawing is hidden from screen readers.
+  await expect(membersTile).toHaveAttribute('aria-hidden', 'true');
+
+  // The person's switch turns every section icon back to one colour, while the glass stays.
+  const colourSwitch = page.getByRole('switch', { name: /أيقونات الأقسام الملوّنة/ });
+  await expect(colourSwitch).toBeChecked();
+  await colourSwitch.uncheck();
+  await expect(page.locator('[data-accent-mode="liquid"][data-color-icons="off"]')).toHaveCount(1);
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(generalTile, 'backgroundImage')).toBe('none');
+  await expect.poll(() => style(page.locator('header').first(), 'backdropFilter')).toContain('blur');
+  expect(await box(membersTile)).toEqual(tileSizeBefore);
+
+  // The switch is kept on this device and comes back on.
+  await colourSwitch.check();
+  await expect.poll(() => style(membersTile, 'backgroundImage')).toContain('linear-gradient');
+});
+
+
 test.describe('narrow sidebar on a touch screen', () => {
   test.use({ hasTouch: true });
 

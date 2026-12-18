@@ -4,6 +4,7 @@ import { APP_ICONS } from '../../shared/ui/AppIcon';
 import { apiRequest } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { useAuth } from '../../auth/AuthProvider';
+import ReceptionPage from '../reception/ReceptionPage';
 import WelcomeHero from './WelcomeHero';
 import QuickAddMenu from './QuickAddMenu';
 import InviteFriendDialog from './InviteFriendDialog';

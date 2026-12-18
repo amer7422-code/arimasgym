@@ -229,7 +229,14 @@ select:focus-visible {
 .sidebar-group-toggle svg { color: var(--sb-muted); }
 
 /* The rule fills the space after the heading, so every heading lines up the same way. */
-.sidebar-group-rule { height: 1px; flex: 1 1 0%; min-width: 1rem; background: var(--sb-rule, #e2e8f0); }
+.sidebar-group-rule {
+  height: 1px;
+  flex: 1 1 0%;
+  min-width: 1rem;
+  background: var(--sb-rule, #e2e8f0);
+  opacity: 1;
+  transition: min-width 220ms ease, opacity 160ms ease;
+}
 
 .app-sidebar .nav-item {
   min-height: 44px;

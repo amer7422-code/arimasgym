@@ -122,7 +122,9 @@ export function KpiStatCard({ item, locale = 'ar' }: KpiStatCardProps) {
   return (
     <article className="kpi-stat-card" data-kpi={item.id}>
       <span aria-hidden="true" className="kpi-stat-icon" style={tileStyle}>
-        <Icon size={24} strokeWidth={2.1} />
+        {/* The text-* class keeps the tile's own drawing colour: the liquid glass job colours (appIcon.css,
+            UI-ICONS-02) only recolour icons without one, and would otherwise paint a bell amber on an amber tile. */}
+        <Icon className="text-(--kpi-icon)" size={24} strokeWidth={2.1} />
       </span>
       <div className="kpi-stat-text">
         <p className="kpi-stat-value">{value}</p>
@@ -166,7 +168,7 @@ export function KpiRatingStars({ value, max = 5, label }: KpiRatingStarsProps) {
   return (
     <span aria-label={label ?? `${safe} / ${max}`} className="kpi-rating-stars" role="img">
       {Array.from({ length: max }, (_, index) => (
-        <Star aria-hidden="true" className={index < filled ? 'kpi-star-on' : 'kpi-star-off'} key={index} size={14} />
+        <Star aria-hidden="true" className={index < filled ? 'kpi-star-on text-amber-500' : 'kpi-star-off text-slate-300'} key={index} size={14} />
       ))}
     </span>
   );

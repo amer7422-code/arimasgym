@@ -52,6 +52,13 @@ describe('KPI stat cards', () => {
     expect(tile('feedback.averageRating')?.style.getPropertyValue('--kpi-to')).toBe('#10B981');
   });
 
+  it('keeps its own drawing colours in liquid glass (each icon carries a text-* class)', async () => {
+    const container = await render(<KpiStatCards items={feedbackKpiItems(VALUES)} />);
+    const drawings = [...container.querySelectorAll('.kpi-stat-icon svg, .kpi-rating-stars svg')];
+    expect(drawings.length).toBe(11);
+    drawings.forEach((svg) => expect(svg.getAttribute('class')).toMatch(/(^|\s)text-/));
+  });
+
   it('shows the five-star row under the average label, rounded to whole stars', async () => {
     const container = await render(<KpiRatingStars label="متوسط التقييم 4.3 من 5" value={4.26} />);
     const row = container.querySelector('[role="img"]');

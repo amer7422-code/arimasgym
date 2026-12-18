@@ -67,8 +67,10 @@
 .kpi-stat-extra { margin-top: 6px; }
 
 .kpi-rating-stars { display: inline-flex; gap: 2px; }
-.kpi-star-on { color: #f59e0b; fill: #fbbf24; }
-.kpi-star-off { color: #cbd5e1; fill: #f1f5f9; }
+/* Star colours come from text-amber-500 / text-slate-300 on the drawing, which also keeps the liquid glass job
+   colours (appIcon.css) from recolouring them. */
+.kpi-star-on { fill: #fbbf24; }
+.kpi-star-off { fill: #f1f5f9; }
 
 /* Liquid glass colour style: the same card, as frosted glass over the soft background. */
 [data-accent-mode="liquid"] .kpi-stat-card {

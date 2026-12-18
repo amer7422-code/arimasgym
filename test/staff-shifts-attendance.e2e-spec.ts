@@ -156,6 +156,10 @@ describe('staff shifts and attendance (e2e)', () => {
   });
 
   it('sends a person\'s own correction to someone else, and applies a manager\'s correction of another at once', async () => {
+    const day = today();
+    const dayStart = localMidnightUtc(day, 'Africa/Khartoum');
+    const eventAt = dayStart.toISOString();
+    const correctionAt = new Date(dayStart.getTime() + 1_000).toISOString();
     const at = new Date(Date.now() - 60 * 60_000).toISOString();
     const own = await as(tok.coach).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.coach, action: 'ADD', type: 'OUT', occurredAt: at, reason: 'Forgot to scan out' }).expect(201);
     expect(own.body).toMatchObject({ status: 'PENDING', employeeName: 'Coach One' });
@@ -166,21 +170,21 @@ describe('staff shifts and attendance (e2e)', () => {
     await as(tok.manager).post(`/hr/attendance/corrections/${own.body.id}/reject`, {}).expect(400);
 
     // The manager's own attendance goes to someone else too.
-    await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.managerProfile, type: 'IN' }).expect(201);
-    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.managerProfile}`).expect(200)).body;
+    await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.managerProfile, type: 'IN', occurredAt: eventAt }).expect(201);
+    const daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.managerProfile}`).expect(200)).body;
     const event = daily.rows[0].events[0];
     const selfFix = await as(tok.manager).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.managerProfile, action: 'VOID', eventId: event.id, reason: 'Scanned by mistake' }).expect(201);
     expect(selfFix.body.status).toBe('PENDING');
     await as(tok.manager).post(`/hr/attendance/corrections/${selfFix.body.id}/approve`, {}).expect(403);
 
-    let coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
+    let coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${day}&to=${day}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     if (!coach2Daily.rows[0]?.events.length) {
-      await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN' }).expect(201);
+      await as(tok.owner).postIdem('/hr/attendance/events', { branchId: ids.b1, employeeProfileId: ids.coach2, type: 'IN', occurredAt: eventAt }).expect(201);
       coach2Daily = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;
     }
     const coach2Event = coach2Daily.rows[0].events[0];
     const moved = await as(tok.manager).post('/hr/attendance/corrections', {
-      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: localMidnightUtc(today(), 'Africa/Khartoum').toISOString(), reason: 'Arrived earlier',
+      branchId: ids.b1, employeeProfileId: ids.coach2, action: 'MOVE', eventId: coach2Event.id, occurredAt: correctionAt, reason: 'Arrived earlier',
     }).expect(201);
     expect(moved.body.status).toBe('APPROVED');
     const after = (await as(tok.manager).get(`/hr/attendance?branchId=${ids.b1}&from=${today()}&to=${today()}&employeeProfileId=${ids.coach2}`).expect(200)).body;

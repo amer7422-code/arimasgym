@@ -154,7 +154,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/invoices` | staff | invoice.read | — | 200 |
 | `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
 | `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
-| `GET` | `/check-ins` | staff | checkin.history.read | optional memberId/date filters | 200 |
+| `GET` | `/check-ins` | staff | checkin.history.read | optional branchId/date/memberId; omitting branchId additionally requires organization-level `checkin.history.all_branches` and organization-wide `checkin.history.read` | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |
 | `GET` | `/reports/expiring` | staff | report.view | — | 200 |
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |

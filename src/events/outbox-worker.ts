@@ -77,7 +77,7 @@ export async function runOutboxWorker(): Promise<void> {
     if (stopping) return;
 
     const registry = app.get(OutboxHandlerRegistry);
-    const eventTypes = registry.eventTypes(true);
+    const eventTypes = registry.additionalEventTypes();
     if (eventTypes.length === 0) {
       throw new Error('Outbox worker has no registered consumers; refusing to claim events');
     }
@@ -94,7 +94,7 @@ export async function runOutboxWorker(): Promise<void> {
       let delayMs = pollIntervalMs;
       try {
         await heartbeatService.pollStarted(activeWorkerId);
-        const result = await dispatcher.dispatchOnce(activeWorkerId, batchSize, leaseSeconds, concurrency, undefined, true);
+        const result = await dispatcher.dispatchAdditionalConsumersOnce(activeWorkerId, batchSize, leaseSeconds);
         await heartbeatService.pollSucceeded(activeWorkerId, result);
         consecutiveFailures = 0;
         if (result.claimed > 0) {

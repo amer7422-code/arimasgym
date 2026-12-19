@@ -58,10 +58,19 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
     expect(buckets.UNSPECIFIED).toMatchObject({ members: null, visits: null, suppressed: true });
   });
 
-  it('applies the cohort threshold to period comparison and export through the shared report', async () => {
+  it('applies the cohort threshold to period comparison, branch comparison and export', async () => {
     const decisions = Array.from({ length: 3 }, (_, index) => decision(`female-${index}`, 'FEMALE', index));
     const analytics = serviceWith(decisions);
-    const report = await analytics.exportReport(staff, { ...baseQuery, gender: 'FEMALE', format: 'CSV' });
+    const query = { ...baseQuery, gender: 'FEMALE' as const };
+    const comparison = await analytics.comparePeriods(staff, {
+      ...query, compareFrom: '2026-12-01', compareTo: '2026-12-01',
+    });
+    expect(comparison.changes.successfulVisits).toMatchObject({ current: null, previous: null, suppressed: true });
+
+    const branches = await analytics.branchComparison(query);
+    expect(branches.branches[0].privacySuppressed).toBe(true);
+
+    const report = await analytics.exportReport(staff, { ...query, format: 'CSV' });
     expect(report.report.privacySuppressed).toBe(true);
     expect(report.report.totals.successfulVisits).toBeNull();
   });

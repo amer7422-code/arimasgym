@@ -3,6 +3,8 @@ import request from 'supertest';
 import { todayIn } from '../src/common/dates';
 import { loadStaffContext } from '../src/auth/staff-loader';
 import { OrgService } from '../src/org/org.service';
+import { lockRbac } from '../src/org/rbac-lock';
+import { RolesService } from '../src/roles/roles.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, PASSWORD, resetDatabase, staffWithToken } from './helpers';
 

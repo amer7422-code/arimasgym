@@ -42,7 +42,10 @@ The staff recipient key remains `User.id`, not `StaffAssignment.id` or `Employee
 - Event payloads identify the intended audience and recipient under a versioned contract. A consumer must reject malformed or cross-audience payloads rather than guessing the recipient.
 - Unique/idempotency constraints include the audience/recipient identity so one audience cannot suppress another audience's event.
 - The event Outbox and `ConsumerInbox` are infrastructure for delivery/idempotency. `ConsumerInbox` is not the user-facing notification store.
-- Additional consumers such as NOT-002 are dispatched only when the dedicated opt-in Outbox worker explicitly includes them. The existing WhatsApp web poller keeps its primary-handler-only behavior, so enabling a WhatsApp automation does not activate Member notifications. The dedicated worker remains disabled until the separate production gates and approval are satisfied.
+- Additional consumers such as NOT-002 have their own `outbox_consumer_deliveries` rows, leases, attempts, retry schedule and dead-letter state. They do not depend on the global `OutboxEvent.status` and cannot be acknowledged or suppressed by a primary handler.
+- The dedicated opt-in Outbox worker dispatches additional consumers only; it never re-runs primary handlers. The existing WhatsApp poller keeps its primary-handler-only behavior, so enabling a WhatsApp automation does not activate Member notifications and the dedicated worker cannot duplicate WhatsApp work.
+- `ConsumerInbox` remains the atomic idempotency marker for consumer database effects. If the consumer commits its inbox effect but crashes before acknowledging its delivery row, the next claim pass reconciles the inbox marker to `DELIVERED`.
+- Consumer ordering is maintained per consumer and aggregate: a later subscribed event waits until earlier subscribed events for that aggregate have a `ConsumerInbox` outcome. The dedicated worker remains disabled until the separate production gates and approval are satisfied.
 - No Push, WhatsApp, email, OTP or other external delivery channel is implied by this decision.
 
 ## 5. Scope and release gates
@@ -58,3 +61,6 @@ This decision establishes the architecture and ownership vocabulary; it does not
 5. Member and staff endpoints cannot cross-read, cross-count, cross-mark-read or cross-update the other audience.
 6. Staff branch visibility is enforced server-side and does not trust notification `branchId` as authorization.
 7. Duplicate event delivery is idempotent within the correct audience without suppressing another recipient's notification.
+8. A primary handler may mark the global event `DELIVERED` before NOT-002 claims it; the member consumer must still receive it exactly once.
+9. A member-consumer failure retries independently without resetting or repeating the primary WhatsApp delivery.
+10. A committed `ConsumerInbox` row reconciles an interrupted consumer acknowledgement without repeating its database side effect.

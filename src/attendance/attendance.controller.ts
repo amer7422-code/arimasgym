@@ -46,8 +46,8 @@ export class AttendanceController {
 
 export class AttendanceCalendarQueryDto {
   @IsUUID() branchId!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) from!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) to!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
 }
 
 @Controller('members')

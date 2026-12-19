@@ -16,7 +16,7 @@ CREATE TABLE "financial_periods" (
   "reopen_reason" VARCHAR(500),
   "created_by_id" UUID,
   "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  "updated_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  "updated_at" TIMESTAMPTZ(6) NOT NULL,
   CONSTRAINT "financial_periods_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "financial_periods_date_order_chk" CHECK ("ends_on" >= "starts_on"),
   CONSTRAINT "financial_periods_closed_metadata_chk" CHECK (

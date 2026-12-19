@@ -6,9 +6,10 @@ import { PrismaService } from '../prisma/prisma.service';
 export type GenderFilter = 'MALE' | 'FEMALE' | 'UNSPECIFIED';
 export type MethodFilter = 'QR' | 'MANUAL' | 'INVITE';
 export type ResultFilter = 'ALLOWED' | 'DENIED';
+export type GroupByFilter = 'DAY' | 'WEEK' | 'MONTH';
 
-type AttendanceAnalyticsFilters = { branchId: string; from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter };
-type AttendanceBranchComparisonFilters = { from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter };
+type AttendanceAnalyticsFilters = { branchId: string; from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter; groupBy?: GroupByFilter };
+type AttendanceBranchComparisonFilters = { from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter; groupBy?: GroupByFilter };
 
 @Injectable()
 export class AttendanceAnalyticsService {
@@ -32,7 +33,7 @@ export class AttendanceAnalyticsService {
     branch: { id: string; name: string; timezone: string },
     from: string,
     to: string,
-    filters: { gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter },
+    filters: { gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter; groupBy?: GroupByFilter },
   ) {
     const dayCount = this.validatePeriod(from, to);
     const start = localMidnightUtc(from, branch.timezone);
@@ -109,16 +110,42 @@ export class AttendanceAnalyticsService {
         suppressed,
       };
     });
-    const trends = Array.from({ length: dayCount }, (_, index) => {
+    const groupBy = filters.groupBy ?? 'DAY';
+    const groupKey = (date: string) => {
+      if (groupBy === 'MONTH') return `${date.slice(0, 7)}-01`;
+      if (groupBy === 'WEEK') {
+        const parsed = new Date(`${date}T00:00:00.000Z`);
+        const offset = (parsed.getUTCDay() + 6) % 7;
+        return addDays(date, -offset);
+      }
+      return date;
+    };
+    const grouped = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
+    for (let index = 0; index < dayCount; index += 1) {
       const date = addDays(from, index);
+      const key = groupKey(date);
       const day = daily.get(date) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
+      const bucket = grouped.get(key) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
+      bucket.successfulVisits += day.successfulVisits;
+      bucket.deniedAttempts += day.deniedAttempts;
+      bucket.guestVisits += day.guestVisits;
+      bucket.guestDeniedAttempts += day.guestDeniedAttempts;
+      for (const memberId of day.unique) bucket.unique.add(memberId);
+      grouped.set(key, bucket);
+    }
+    const trends = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, bucket]) => {
+      const periodEnd = groupBy === 'WEEK' ? addDays(date, 6)
+        : groupBy === 'MONTH'
+          ? new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).toISOString().slice(0, 10)
+          : date;
       return {
         date,
-        successfulVisits: day.successfulVisits,
-        uniqueMembers: day.unique.size,
-        deniedAttempts: day.deniedAttempts,
-        guestVisits: day.guestVisits,
-        guestDeniedAttempts: day.guestDeniedAttempts,
+        periodEnd,
+        successfulVisits: bucket.successfulVisits,
+        uniqueMembers: bucket.unique.size,
+        deniedAttempts: bucket.deniedAttempts,
+        guestVisits: bucket.guestVisits,
+        guestDeniedAttempts: bucket.guestDeniedAttempts,
       };
     });
     return {
@@ -133,6 +160,7 @@ export class AttendanceAnalyticsService {
         guestDeniedAttempts,
       },
       genderBasis: 'CURRENT_MEMBER_PROFILE' as const,
+      groupBy,
       genderDistribution,
       trends,
     };
@@ -163,7 +191,7 @@ export class AttendanceAnalyticsService {
       orderBy: { name: 'asc' },
     });
     const reports = await Promise.all(branches.map((branch) => this.aggregateBranch(branch, query.from, query.to, query)));
-    return { period: { from: query.from, to: query.to }, genderBasis: 'CURRENT_MEMBER_PROFILE' as const, branches: reports };
+    return { period: { from: query.from, to: query.to }, groupBy: query.groupBy ?? 'DAY', genderBasis: 'CURRENT_MEMBER_PROFILE' as const, branches: reports };
   }
 }
 

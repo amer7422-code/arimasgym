@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AlertCircle, Check, ChevronLeft, ChevronRight, LoaderCircle, Plus, UserRoundPlus, X } from 'lucide-react';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { ApiError, apiRequest } from '../../api/client';
+import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { PageHeader } from '../../shared/ui/Primitives';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatDate } from '../../shared/formatters';
@@ -171,6 +172,7 @@ export default function LeadsPage({ isArabic }: Props) {
           ...(nextFollowUpAt ? { nextFollowUpAt } : {}),
         },
       });
+      trackUiEvent('lead_created');
       setForm(emptyForm);
       setNotice(isArabic ? 'تم تسجيل الاستفسار بنجاح.' : 'Enquiry created successfully.');
       setDueOnly(false);
@@ -208,6 +210,8 @@ export default function LeadsPage({ isArabic }: Props) {
     setNotice(null);
     try {
       const member = await apiRequest<{ memberNo: number }>(`/leads/${lead.id}/convert`, { method: 'POST', body: {} });
+      trackUiEvent('lead_converted', {}, lead.id);
+      trackUiEvent('member_created');
       setNotice(isArabic ? `تم تحويل العميل إلى عضو رقم ${member.memberNo}.` : `Lead converted to member #${member.memberNo}.`);
       await load(page, dueOnly);
     } catch (error) {

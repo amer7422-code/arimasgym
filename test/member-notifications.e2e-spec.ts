@@ -24,22 +24,6 @@ describe('member notifications (e2e)', () => {
 
     const branch = await prisma.branch.create({ data: { code: 'NTF1', name: 'Notifications Test' } });
     branchId = branch.id;
-    await prisma.featureActivation.create({
-      data: { key: 'NOT-002', activatedAt: new Date('2026-12-10T12:00:00.000Z') },
-    });
-    await prisma.auditLog.create({
-      data: {
-        action: 'MEMBER_NOTIFICATIONS_ACTIVATED',
-        entity: 'feature_activation',
-        entityId: 'NOT-002',
-        actorRoles: ['SYSTEM'],
-        data: {
-          consumerName: 'member-in-app-subscription-sold-v1',
-          activatedAt: '2026-12-10T12:00:00.000Z',
-          cutoffField: 'OutboxEvent.occurredAt',
-        },
-      },
-    });
     const [userA, userB] = await Promise.all([
       prisma.user.create({ data: { phone: '+155500000101', fullName: 'Member A' } }),
       prisma.user.create({ data: { phone: '+155500000102', fullName: 'Member B' } }),
@@ -197,7 +181,7 @@ describe('member notifications (e2e)', () => {
     expect(member.userId).toBeNull();
 
     const subscriptionId = randomUUID();
-    const occurredAt = new Date(Date.now() - 60_000);
+    const occurredAt = new Date(Date.now() + 60_000);
     const event = await prisma.outboxEvent.create({
       data: {
         eventType: 'membership.subscription.sold',
@@ -246,6 +230,11 @@ describe('member notifications (e2e)', () => {
     });
     expect(await prisma.consumerInbox.count({
       where: { consumerName: 'member-in-app-subscription-sold-v1', eventId: event.id },
+    })).toBe(1);
+    const activation = await prisma.featureActivation.findUniqueOrThrow({ where: { key: 'NOT-002' } });
+    expect(activation.activatedAt).toEqual(expect.any(Date));
+    expect(await prisma.auditLog.count({
+      where: { action: 'MEMBER_NOTIFICATIONS_ACTIVATED', entityId: 'NOT-002' },
     })).toBe(1);
 
     await expect(dispatcher.dispatchOnce('notifications-e2e-worker', 1, 60, 1)).resolves.toMatchObject({

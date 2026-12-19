@@ -33,8 +33,8 @@ describe('MemberSubscriptionSoldHandler', () => {
     const handler = new MemberSubscriptionSoldHandler({} as OutboxService, registry);
     handler.onModuleInit();
     expect(registry.eventTypes()).toEqual([MEMBER_SUBSCRIPTION_SOLD_EVENT]);
-    expect(registry.get(MEMBER_SUBSCRIPTION_SOLD_EVENT)).toBeDefined();
-    expect(registry.get(MEMBER_SUBSCRIPTION_SOLD_EVENT)).not.toBe(handler);
+    expect(registry.get(MEMBER_SUBSCRIPTION_SOLD_EVENT, true)).toBeDefined();
+    expect(registry.get(MEMBER_SUBSCRIPTION_SOLD_EVENT, true)).not.toBe(handler);
   });
 
   it('writes a minimal Member-owned notification inside ConsumerInbox.processOnce', async () => {

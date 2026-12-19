@@ -704,6 +704,11 @@ describe('gym operations (e2e)', () => {
         `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}`,
       ).expect(200);
       expect(trends.body.trends).toHaveLength(1);
+      const monthlyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}&groupBy=MONTH`,
+      ).expect(200);
+      expect(monthlyTrends.body).toMatchObject({ groupBy: 'MONTH' });
+      expect(monthlyTrends.body.trends).toHaveLength(1);
       const comparison = await as(tok.owner).get(
         `/attendance/analytics/branches?from=${today}&to=${today}`,
       ).expect(200);

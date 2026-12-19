@@ -104,7 +104,7 @@ CREATE TRIGGER ledger_accounts_hierarchy_guard
 -- The database is the final guard: direct SQL cannot bypass the posting-account policy.
 -- FOR SHARE serializes a journal-line insert against a concurrent account deactivation/type change.
 CREATE OR REPLACE FUNCTION ensure_journal_line_postable_account() RETURNS trigger
-LANGUAGE plpgsql AS $
+LANGUAGE plpgsql AS $acc_guard$
 DECLARE
   account_posting BOOLEAN;
   account_active BOOLEAN;
@@ -117,7 +117,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$acc_guard$;
 CREATE TRIGGER journal_lines_postable_account_guard
   BEFORE INSERT ON "journal_lines"
   FOR EACH ROW EXECUTE FUNCTION ensure_journal_line_postable_account();

@@ -1,5 +1,5 @@
 import { IsOptional, IsString, IsUUID, Length, Matches } from 'class-validator';
-const DATE = /^\\d{4}-\\d{2}-\\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
 export class CreateFinancialPeriodDto {
   @IsUUID() branchId!: string;
   @IsString() @Length(2, 120) name!: string;

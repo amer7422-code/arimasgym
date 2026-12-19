@@ -2,7 +2,7 @@ import { Controller, Get, Query } from '@nestjs/common';
 import { IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { AttendanceAnalyticsService, type GenderFilter, type MethodFilter, type ResultFilter } from './attendance-analytics.service';
+import { AttendanceAnalyticsService, type GenderFilter, type MethodFilter, type ResultFilter, type GroupByFilter } from './attendance-analytics.service';
 
 export class AttendanceAnalyticsQueryDto {
   @IsUUID() branchId!: string;
@@ -11,6 +11,7 @@ export class AttendanceAnalyticsQueryDto {
   @IsOptional() @IsIn(['MALE', 'FEMALE', 'UNSPECIFIED']) gender?: GenderFilter;
   @IsOptional() @IsIn(['QR', 'MANUAL', 'INVITE']) method?: MethodFilter;
   @IsOptional() @IsIn(['ALLOWED', 'DENIED']) result?: ResultFilter;
+  @IsOptional() @IsIn(['DAY', 'WEEK', 'MONTH']) groupBy?: GroupByFilter;
 }
 
 export class AttendanceAnalyticsExportQueryDto extends AttendanceAnalyticsQueryDto {

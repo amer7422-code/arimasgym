@@ -58,6 +58,7 @@ describe('MemberSubscriptionSoldHandler', () => {
         category: 'MEMBERSHIP',
         contentKey: MEMBER_SUBSCRIPTION_SOLD_EVENT,
         branchId,
+        createdAt: new Date('2026-12-10T10:00:00.000Z'),
       },
     });
   });

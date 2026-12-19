@@ -84,6 +84,10 @@ async function login(page) {
 }
 
 async function openReports(page) {
+  // On phone and tablet widths the sidebar is off-canvas until its header control opens it.
+  if ((page.viewportSize()?.width ?? 1280) < 1024) {
+    await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  }
   const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
   // Navigation groups are expanded by default; clicking the group would collapse it.
   await navigation.getByRole('button', { name: 'التقارير', exact: true }).click();
@@ -122,7 +126,7 @@ test.describe('UI-DS-08 locale, state and breakpoint regression', () => {
     await installApi(page, { reportMode: 'empty' });
     await login(page);
     await openReports(page);
-    await expect(page.getByText('لا توجد بيانات للفترة المحددة.')).toBeVisible();
+    await expect(page.locator('main div.text-sm.leading-relaxed.text-text-secondary').filter({ hasText: /^لا توجد بيانات للفترة المحددة\.$/ })).toBeVisible();
     await expect(page.getByRole('alert')).toHaveCount(0);
   });
 

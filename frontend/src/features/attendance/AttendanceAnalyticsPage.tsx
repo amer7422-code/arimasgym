@@ -6,12 +6,13 @@ import { formatNumber } from '../../shared/formatters';
 import { EmptyState, PageHeader, Panel } from '../../shared/ui/Primitives';
 
 type GenderBucket = { gender: 'MALE' | 'FEMALE' | 'UNSPECIFIED'; members: number | null; visits: number | null; suppressed: boolean };
-type Trend = { date: string; successfulVisits: number; uniqueMembers: number; deniedAttempts: number; guestVisits: number; guestDeniedAttempts: number };
+type Trend = { date: string; periodEnd: string; successfulVisits: number; uniqueMembers: number; deniedAttempts: number; guestVisits: number; guestDeniedAttempts: number };
 type AnalyticsReport = {
   branch: { id: string; name: string; timezone: string };
   period: { from: string; to: string };
   totals: { successfulVisits: number; uniqueMembers: number; averageVisitsPerMember: number; deniedAttempts: number; guestVisits: number; guestDeniedAttempts: number };
   genderBasis: 'CURRENT_MEMBER_PROFILE';
+  groupBy: 'DAY' | 'WEEK' | 'MONTH';
   genderDistribution: GenderBucket[];
   trends: Trend[];
 };
@@ -65,6 +66,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   const [gender, setGender] = useState('');
   const [method, setMethod] = useState('');
   const [result, setResult] = useState('');
+  const [groupBy, setGroupBy] = useState<'DAY' | 'WEEK' | 'MONTH'>('DAY');
   const [report, setReport] = useState<AnalyticsReport | null>(null);
   const [comparison, setComparison] = useState<Comparison | null>(null);
   const [loading, setLoading] = useState(true);
@@ -79,6 +81,10 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     gender: isArabic ? 'الجنس' : 'Gender',
     method: isArabic ? 'طريقة التسجيل' : 'Method',
     result: isArabic ? 'النتيجة' : 'Result',
+    groupBy: isArabic ? 'تجميع الفترة' : 'Group by',
+    day: isArabic ? 'يومي' : 'Daily',
+    week: isArabic ? 'أسبوعي' : 'Weekly',
+    month: isArabic ? 'شهري' : 'Monthly',
     all: isArabic ? 'الكل' : 'All',
     male: isArabic ? 'ذكر' : 'Male',
     female: isArabic ? 'أنثى' : 'Female',
@@ -120,6 +126,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     if (gender) params.set('gender', gender);
     if (method) params.set('method', method);
     if (result) params.set('result', result);
+    params.set('groupBy', groupBy);
     const requests: Promise<unknown>[] = [
       apiRequest<AnalyticsReport>(`/attendance/analytics/summary?${params.toString()}`),
     ];
@@ -128,6 +135,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
       if (gender) compareParams.set('gender', gender);
       if (method) compareParams.set('method', method);
       if (result) compareParams.set('result', result);
+      compareParams.set('groupBy', groupBy);
       requests.push(apiRequest<Comparison>(`/attendance/analytics/branches?${compareParams.toString()}`));
     }
     Promise.all(requests).then(([summary, compare]) => {
@@ -138,7 +146,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
       if (active) setError(errorMessage(reason, isArabic ? 'تعذر تحميل تحليلات الحضور.' : 'Could not load attendance analytics.'));
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [branchId, from, to, gender, method, result, canCompareBranches, refreshKey, isArabic]);
+  }, [branchId, from, to, gender, method, result, groupBy, canCompareBranches, refreshKey, isArabic]);
 
   const number = (value: number) => formatNumber(value, locale);
   const genderLabel = (value: GenderBucket['gender']) => value === 'MALE' ? labels.male : value === 'FEMALE' ? labels.female : labels.unspecified;
@@ -154,6 +162,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
       if (gender) params.set('gender', gender);
       if (method) params.set('method', method);
       if (result) params.set('result', result);
+      params.set('groupBy', groupBy);
       const response = await apiRequest<{ format: 'CSV' | 'EXCEL' | 'PDF'; filename: string; report: AnalyticsReport }>(
         `/attendance/analytics/export?${params.toString()}`,
       );
@@ -168,7 +177,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         ['Denied guest attempts', response.report.totals.guestDeniedAttempts],
         ['Gender basis', response.report.genderBasis],
         ...response.report.genderDistribution.map((bucket) => ['Gender', genderLabel(bucket.gender), bucket.suppressed ? labels.suppressed : bucket.members, bucket.suppressed ? '' : bucket.visits]),
-        ...response.report.trends.map((day) => ['Day', day.date, day.successfulVisits, day.uniqueMembers, day.deniedAttempts, day.guestVisits, day.guestDeniedAttempts]),
+        ...response.report.trends.map((day) => ['Period', day.date, day.periodEnd, day.successfulVisits, day.uniqueMembers, day.deniedAttempts, day.guestVisits, day.guestDeniedAttempts]),
       ];
       if (format === 'CSV') {
         const csv = '\\uFEFF' + exportRows.map((row) => row.map(csvCell).join(',')).join('\\r\\n');
@@ -195,12 +204,13 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     <div className="space-y-5">
       <PageHeader title={labels.title} description={labels.description} />
       <Panel>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-6">
           <label className="text-sm text-slate-600">{labels.from}<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>
           <label className="text-sm text-slate-600">{labels.to}<input type="date" value={to} onChange={(event) => setTo(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>
           <label className="text-sm text-slate-600">{labels.gender}<select value={gender} onChange={(event) => setGender(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="MALE">{labels.male}</option><option value="FEMALE">{labels.female}</option><option value="UNSPECIFIED">{labels.unspecified}</option></select></label>
           <label className="text-sm text-slate-600">{labels.method}<select value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="QR">{labels.qr}</option><option value="MANUAL">{labels.manual}</option><option value="INVITE">{labels.invite}</option></select></label>
           <label className="text-sm text-slate-600">{labels.result}<select value={result} onChange={(event) => setResult(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="ALLOWED">{labels.allowed}</option><option value="DENIED">{labels.denied}</option></select></label>
+          <label className="text-sm text-slate-600">{labels.groupBy}<select value={groupBy} onChange={(event) => setGroupBy(event.target.value as 'DAY' | 'WEEK' | 'MONTH')} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="DAY">{labels.day}</option><option value="WEEK">{labels.week}</option><option value="MONTH">{labels.month}</option></select></label>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {canExport && <>

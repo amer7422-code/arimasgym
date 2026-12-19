@@ -6,18 +6,19 @@ import { formatNumber } from '../../shared/formatters';
 import { EmptyState, PageHeader, Panel } from '../../shared/ui/Primitives';
 
 type GenderBucket = { gender: 'MALE' | 'FEMALE' | 'UNSPECIFIED'; members: number | null; visits: number | null; suppressed: boolean };
-type Trend = { date: string; periodEnd: string; successfulVisits: number; uniqueMembers: number; deniedAttempts: number; guestVisits: number; guestDeniedAttempts: number };
+type Trend = { date: string; periodEnd: string; successfulVisits: number | null; uniqueMembers: number | null; deniedAttempts: number | null; guestVisits: number; guestDeniedAttempts: number; privacySuppressed?: boolean };
 type AnalyticsReport = {
   branch: { id: string; name: string; timezone: string };
   period: { from: string; to: string };
-  totals: { successfulVisits: number; uniqueMembers: number; averageVisitsPerMember: number; deniedAttempts: number; guestVisits: number; guestDeniedAttempts: number };
+  privacySuppressed?: boolean;
+  totals: { successfulVisits: number | null; uniqueMembers: number | null; averageVisitsPerMember: number | null; deniedAttempts: number | null; guestVisits: number; guestDeniedAttempts: number };
   genderBasis: 'CURRENT_MEMBER_PROFILE';
   groupBy: 'DAY' | 'WEEK' | 'MONTH';
   genderDistribution: GenderBucket[];
   trends: Trend[];
 };
 type Comparison = { period: { from: string; to: string }; branches: AnalyticsReport[] };
-type PeriodMetricChange = { current: number; previous: number; difference: number; percentChange: number | null };
+type PeriodMetricChange = { current: number | null; previous: number | null; difference: number | null; percentChange: number | null; suppressed?: boolean };
 type PeriodComparison = { branch: AnalyticsReport['branch']; currentPeriod: { from: string; to: string }; comparisonPeriod: { from: string; to: string }; genderBasis: 'CURRENT_MEMBER_PROFILE'; changes: Record<string, PeriodMetricChange> };
 type Props = { isArabic: boolean };
 
@@ -189,7 +190,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
 
   const number = (value: number) => formatNumber(value, locale);
   const genderLabel = (value: GenderBucket['gender']) => value === 'MALE' ? labels.male : value === 'FEMALE' ? labels.female : labels.unspecified;
-  const maxVisits = Math.max(1, ...(report?.trends.map((day) => day.successfulVisits) ?? []));
+  const maxVisits = Math.max(1, ...(report?.trends.map((day) => day.successfulVisits ?? 0) ?? []));
   const noData = report && report.totals.successfulVisits === 0 && report.totals.deniedAttempts === 0 && report.totals.guestVisits === 0;
 
   const exportReport = async (format: 'CSV' | 'EXCEL' | 'PDF') => {
@@ -208,15 +209,15 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
       const exportRows: unknown[][] = [
         ['Branch', response.report.branch.name],
         ['Period', response.report.period.from, response.report.period.to],
-        ['Successful visits', response.report.totals.successfulVisits],
-        ['Unique members', response.report.totals.uniqueMembers],
-        ['Average visits per member', response.report.totals.averageVisitsPerMember],
-        ['Denied attempts', response.report.totals.deniedAttempts],
+        ['Successful visits', response.report.totals.successfulVisits ?? labels.suppressed],
+        ['Unique members', response.report.totals.uniqueMembers ?? labels.suppressed],
+        ['Average visits per member', response.report.totals.averageVisitsPerMember ?? labels.suppressed],
+        ['Denied attempts', response.report.totals.deniedAttempts ?? labels.suppressed],
         ['Guest visits', response.report.totals.guestVisits],
         ['Denied guest attempts', response.report.totals.guestDeniedAttempts],
         ['Gender basis', response.report.genderBasis],
         ...response.report.genderDistribution.map((bucket) => ['Gender', genderLabel(bucket.gender), bucket.suppressed ? labels.suppressed : bucket.members, bucket.suppressed ? '' : bucket.visits]),
-        ...response.report.trends.map((day) => ['Period', day.date, day.periodEnd, day.successfulVisits, day.uniqueMembers, day.deniedAttempts, day.guestVisits, day.guestDeniedAttempts]),
+        ...response.report.trends.map((day) => ['Period', day.date, day.periodEnd, day.successfulVisits ?? labels.suppressed, day.uniqueMembers ?? labels.suppressed, day.deniedAttempts ?? labels.suppressed, day.guestVisits, day.guestDeniedAttempts]),
       ];
       if (format === 'CSV') {
         const csv = '\\uFEFF' + exportRows.map((row) => row.map(csvCell).join(',')).join('\\r\\n');
@@ -275,7 +276,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
               [labels.deniedAttempts, report.totals.deniedAttempts],
               [labels.guestVisits, report.totals.guestVisits],
               [labels.guestDenied, report.totals.guestDeniedAttempts],
-            ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{number(Number(value))}</p></div>)}
+            ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{value === null ? labels.suppressed : number(Number(value))}</p></div>)}
           </div>
           {noData && <EmptyState title={labels.empty} />}
           <Panel>
@@ -294,8 +295,8 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
             <div className="space-y-3">
               {report.trends.map((day) => <div key={day.date} className="grid grid-cols-[90px_1fr_70px] items-center gap-3 text-sm">
                 <span className="tabular-nums text-slate-600">{day.date}{day.periodEnd !== day.date && <span> — {day.periodEnd}</span>}</span>
-                <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-700" style={{ width: `${Math.min(100, day.successfulVisits / maxVisits * 100)}%` }} /></div>
-                <span className="text-right tabular-nums text-slate-700">{number(day.successfulVisits)}</span>
+                <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-700" style={{ width: `${Math.min(100, (day.successfulVisits ?? 0) / maxVisits * 100)}%` }} /></div>
+                <span className="text-right tabular-nums text-slate-700">{day.privacySuppressed ? labels.suppressed : number(day.successfulVisits ?? 0)}</span>
               </div>)}
             </div>
           </Panel>
@@ -304,12 +305,12 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
             <p className="mb-3 text-xs text-slate-500">{labels.currentPeriod}: {periodComparison.currentPeriod.from} — {periodComparison.currentPeriod.to} · {labels.previousPeriod}: {periodComparison.comparisonPeriod.from} — {periodComparison.comparisonPeriod.to}</p>
             <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.metric}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
               const metric = key === 'successfulVisits' ? labels.visits : key === 'uniqueMembers' ? labels.unique : key === 'averageVisitsPerMember' ? labels.average : key === 'deniedAttempts' ? labels.deniedAttempts : key === 'guestVisits' ? labels.guestVisits : labels.guestDenied;
-              return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{number(change.current)}</td><td className="p-2 tabular-nums">{number(change.previous)}</td><td className="p-2 tabular-nums">{change.difference > 0 ? '+' : ''}{number(change.difference)}</td><td className="p-2 tabular-nums">{change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${number(change.percentChange)}%`}</td></tr>;
+              return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.current ?? 0)}</td><td className="p-2 tabular-nums">{change.suppressed ? labels.suppressed : number(change.previous ?? 0)}</td><td className="p-2 tabular-nums">{change.suppressed ? '—' : `${(change.difference ?? 0) > 0 ? '+' : ''}${number(change.difference ?? 0)}`}</td><td className="p-2 tabular-nums">{change.suppressed || change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${number(change.percentChange)}%`}</td></tr>;
             })}</tbody></table></div>
           </Panel>}
           {comparison && <Panel>
             <h2 className="mb-3 font-semibold text-slate-900">{labels.branchComparison}</h2>
-            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{number(row.totals.successfulVisits)}</td><td className="p-2 tabular-nums">{number(row.totals.uniqueMembers)}</td><td className="p-2 tabular-nums">{number(row.totals.deniedAttempts)}</td></tr>)}</tbody></table></div>
+            <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.successfulVisits ?? 0)}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.uniqueMembers ?? 0)}</td><td className="p-2 tabular-nums">{row.privacySuppressed ? labels.suppressed : number(row.totals.deniedAttempts ?? 0)}</td></tr>)}</tbody></table></div>
           </Panel>}
         </>
       ) : null}

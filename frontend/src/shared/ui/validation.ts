@@ -18,7 +18,7 @@ export function validateForm<T extends object>(values: T, rules: FormRules<T>): 
 
 export function required<T extends object>(message: string): FormFieldRule<T> {
   return (value) => {
-    if (value === null || value === undefined) return message;
+    if (value === null || value === undefined || value === false) return message;
     if (typeof value === 'string' && value.trim().length === 0) return message;
     if (Array.isArray(value) && value.length === 0) return message;
     return undefined;
@@ -29,7 +29,7 @@ export function required<T extends object>(message: string): FormFieldRule<T> {
 export function email<T extends object>(message: string): FormFieldRule<T> {
   return (value) => {
     if (typeof value !== 'string' || value.trim() === '') return undefined;
-    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim()) ? undefined : message;
+    return /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(value.trim()) ? undefined : message;
   };
 }
 

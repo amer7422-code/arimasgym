@@ -254,7 +254,7 @@ model FinancialPeriod {
   branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
 
   @@unique([branchId, startsOn], map: "financial_periods_branch_start_key")
-  @@index([branchId, status, startsOn])
+  @@index([branchId, status, startsOn], map: "financial_periods_branch_status_starts_idx")
   @@map("financial_periods")
 }
 

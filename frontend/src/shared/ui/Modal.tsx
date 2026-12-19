@@ -73,6 +73,7 @@ export default function Modal({ title, closeLabel, onClose, children, wide = fal
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/40 p-0 sm:items-center sm:p-6">
       <div
+        aria-label={title}
         aria-labelledby={titleId}
         aria-modal="true"
         className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl outline-none sm:rounded-3xl ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}

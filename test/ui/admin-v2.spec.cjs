@@ -2370,7 +2370,11 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
 
   const sidebar = page.locator('aside');
   await expect(sidebar).not.toBeInViewport();
-  await page.getByRole('button', { name: 'فتح القائمة' }).click();
+  const rtlMenuTrigger = page.getByRole('button', { name: 'فتح القائمة' });
+  const rtlMenuBox = await rtlMenuTrigger.boundingBox();
+  expect(rtlMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(rtlMenuBox.height).toBeGreaterThanOrEqual(44);
+  await rtlMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
   await expect(sidebar.getByRole('button', { name: 'إدارة النادي' })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'الأعضاء', exact: true })).toBeVisible();
@@ -2390,6 +2394,8 @@ test('grouped navigation labels and mobile drawer remain correct in RTL and LTR'
   const ltrMenuTrigger = page.getByRole('button', { name: 'Open navigation' });
   await expect(ltrMenuTrigger.locator('svg.lucide-menu')).toBeVisible();
   const ltrMenuBox = await ltrMenuTrigger.boundingBox();
+  expect(ltrMenuBox.width).toBeGreaterThanOrEqual(44);
+  expect(ltrMenuBox.height).toBeGreaterThanOrEqual(44);
   expect(ltrMenuBox.x).toBeLessThan(40);
   await ltrMenuTrigger.click();
   await expect(sidebar).toBeInViewport({ ratio: 1 });
@@ -2941,7 +2947,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;
@@ -3133,7 +3139,7 @@ test('plans workspace remains responsive and switches Arabic RTL and English LTR
     .getByRole('button', { name: 'قائمة الباقات' }).click();
   await expect(page.getByRole('heading', { name: 'الباقات', level: 1 })).toBeVisible();
 
-  for (const width of [320, 390, 768]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       documentWidth: globalThis.document.documentElement.scrollWidth,

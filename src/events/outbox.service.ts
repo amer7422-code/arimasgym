@@ -341,6 +341,54 @@ export class OutboxService {
     });
   }
 
+  async replayConsumerDeadLetter(
+    eventId: string,
+    consumerName: string,
+    actor: { userId: string; roles: string[] },
+    reasonCode: 'PROVIDER_RECOVERED' | 'CONFIGURATION_FIXED' | 'OPERATOR_REVIEWED',
+  ): Promise<boolean> {
+    if (!actor.userId || !actor.roles.includes('OWNER')) throw new ForbiddenException('Only an owner may replay dead-letter deliveries');
+    if (!/^[A-Za-z0-9._:-]{1,120}$/.test(consumerName)) throw new BadRequestException('Invalid consumerName');
+    if (!['PROVIDER_RECOVERED', 'CONFIGURATION_FIXED', 'OPERATOR_REVIEWED'].includes(reasonCode)) {
+      throw new BadRequestException('A valid replay reason code is required');
+    }
+    return this.prisma.$transaction(async (tx) => {
+      const delivery = await tx.$queryRaw<Array<{
+        eventType: string; aggregateType: string; aggregateId: string; branchId: string | null;
+      }>>`
+        SELECT event.event_type AS "eventType", event.aggregate_type AS "aggregateType",
+          event.aggregate_id AS "aggregateId", event.branch_id AS "branchId"
+        FROM outbox_consumer_deliveries AS delivery
+        JOIN outbox_events AS event ON event.id = delivery.event_id
+        WHERE delivery.consumer_name = ${consumerName} AND delivery.event_id = ${eventId}::uuid
+          AND delivery.status = 'DEAD_LETTER'
+        FOR UPDATE OF delivery
+      `;
+      if (delivery.length === 0) return false;
+      const updated = await tx.$executeRaw`
+        UPDATE outbox_consumer_deliveries
+        SET status = 'PENDING', attempts = 0, available_at = NOW(),
+            locked_at = NULL, lease_expires_at = NULL, locked_by = NULL, last_error = NULL
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
+          AND status = 'DEAD_LETTER'
+      `;
+      if (updated !== 1) return false;
+      await this.audit.record({
+        action: 'OUTBOX_CONSUMER_DEAD_LETTER_REPLAYED',
+        entity: 'outbox_consumer_delivery',
+        entityId: eventId,
+        actorUserId: actor.userId,
+        actorRoles: actor.roles,
+        branchId: delivery[0].branchId,
+        data: {
+          consumerName, eventType: delivery[0].eventType,
+          aggregateType: delivery[0].aggregateType, aggregateId: delivery[0].aggregateId, reasonCode,
+        },
+      }, tx);
+      return true;
+    });
+  }
+
   // Inbox insert and consumer database effects must share this transaction.
   async processOnce<T>(consumerName: string, eventId: string, handler: (tx: Db) => Promise<T>): Promise<{ duplicate: boolean; result?: T }> {
     if (!/^[a-zA-Z0-9._:-]{1,120}$/.test(consumerName)) throw new Error('Invalid consumerName');

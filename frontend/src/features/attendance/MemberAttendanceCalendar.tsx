@@ -64,6 +64,9 @@ export default function MemberAttendanceCalendar({ memberId, branchId, branchTim
   }, [memberId, branchId, period.from, period.to, isArabic]);
 
   const days = data?.days ?? [];
+  const periodLabel = view === 'MONTH'
+    ? new Intl.DateTimeFormat(isArabic ? 'ar-EG' : 'en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${period.from}T12:00:00.000Z`))
+    : `${period.from} — ${period.to}`;
   const leadingBlanks = view === 'MONTH' ? (new Date(`${period.from}T00:00:00.000Z`).getUTCDay() + 6) % 7 : 0;
   const weekdayLabels = Array.from({ length: 7 }, (_, index) => {
     const monday = addDays('2026-01-05', index);
@@ -115,7 +118,8 @@ export default function MemberAttendanceCalendar({ memberId, branchId, branchTim
             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{labels.visits}</p><p className="mt-1 text-xl font-semibold tabular-nums">{data.summary.allowedEntries}</p></div>
             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{labels.denied}</p><p className="mt-1 text-xl font-semibold tabular-nums">{data.summary.deniedAttempts}</p></div>
           </div>
-          <div className="mt-4 grid grid-cols-7 gap-1.5">
+          <p className="mb-2 mt-4 text-sm font-semibold text-slate-700">{periodLabel}</p>
+          <div className="grid grid-cols-7 gap-1.5">
             {weekdayLabels.map((label, index) => <div key={index} className="py-1 text-center text-xs font-medium text-slate-500">{label}</div>)}
             {Array.from({ length: leadingBlanks }, (_, index) => <div key={`blank-${index}`} />)}
             {days.map((day) => (

@@ -35,6 +35,10 @@ describe('shared modal accessibility', () => {
     expect(dialog.getAttribute('aria-labelledby')).toBe(heading?.id);
     expect(heading?.textContent).toBe('Edit member');
     expect(document.activeElement).toBe(dialog);
+    const reverseFromDialog = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    act(() => dialog.dispatchEvent(reverseFromDialog));
+    expect(reverseFromDialog.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(dialog.querySelectorAll('button')[1]);
   });
 
   it('keeps Tab and Shift+Tab inside the dialog', () => {

@@ -85,7 +85,7 @@ async function login(page) {
 
 async function openReports(page) {
   const navigation = page.getByRole('navigation', { name: 'التنقل الرئيسي' });
-  await navigation.getByRole('button', { name: 'التقارير والتحليلات', exact: true }).click();
+  // Navigation groups are expanded by default; clicking the group would collapse it.
   await navigation.getByRole('button', { name: 'التقارير', exact: true }).click();
 }
 

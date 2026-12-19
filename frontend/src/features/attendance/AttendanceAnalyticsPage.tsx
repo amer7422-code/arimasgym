@@ -175,6 +175,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   useEffect(() => {
     let active = true;
     if (!branchId || !compareFrom || !compareTo) { setPeriodComparison(null); return; }
+    setPeriodComparison(null);
     const params = new URLSearchParams({ branchId, from, to, compareFrom, compareTo });
     if (gender) params.set('gender', gender);
     if (method) params.set('method', method);

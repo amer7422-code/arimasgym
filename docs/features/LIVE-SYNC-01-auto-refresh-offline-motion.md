@@ -1,6 +1,6 @@
 # LIVE-SYNC-01 / UI-MOTION-01 — automatic refresh, offline behaviour and interface motion
 
-Status: **Proposal, implemented on branch `claude/live-sync-offline`** (frontend only; no API, schema or migration change).
+Status: **Live** (#243, Dec 18, 2026). UI-MOTION-02 kinetic motion below is on branch `claude/kinetic-motion`. Frontend only; no API, schema or migration change.
 
 ## Owner decisions (Dec 18, 2026)
 
@@ -31,6 +31,30 @@ Status: **Proposal, implemented on branch `claude/live-sync-offline`** (frontend
 Screens without the manual button now: Administration, Audit, Cash, Dashboard summary, Attendance, Leaves,
 Payroll, Invoices, Leads, Member activity timeline, Membership policies (list), Packages, Reports, Roles,
 Staff directory, Store orders, Store products.
+
+## UI-MOTION-02 — kinetic motion (Dec 18, 2026)
+
+Owner asked (after #243 went live): replace the plain fades of opening, offline and reconnect with kinetic motion
+(short glide, slight scale settle, soft blur only during the move, spring-like settling, RTL-aware); stagger rows,
+cards and figures 50-70 ms; shared-layout motion for tabs, period switchers, progress bars and cards when data
+updates; numbers that count instead of snapping; keep RTL, RBAC, API contracts, the code-only privacy rule and
+`prefers-reduced-motion`.
+
+| Area | Behaviour |
+| --- | --- |
+| Screen opening | Glides 14 px in from the reading direction (from the right in Arabic, the left in English) with a 0.985 scale settle and a 2 px blur that clears, 320 ms on a gentle spring curve (CSS `linear()` spring, `cubic-bezier` fallback). |
+| Rows, cards, figures | Rise 10 px with a 0.98 scale settle and a blur that clears, 60 ms apart (first 12). Counter cards (subscription register, packages) and the dashboard's per-branch figures now cascade too. |
+| Loading to data, offline open | What replaces a skeleton (also a screen opened while offline) rises into place instead of a flat crossfade. |
+| Reconnect | For 900 ms after the connection returns, the screen settles back (6 px, 0.985, colour and blur returning) with a light sheen passing over it in the reading direction; rows and cards on screen settle again one after another (Web Animations API, so the normal entrance never replays). |
+| Choice highlight | When a tab, period switcher or other choice button changes (`aria-pressed`, `aria-selected`, `aria-current`), a soft highlight slides from the old choice to the new one, like Framer Motion's `layoutId`. One observer for the whole app, so every existing switcher gets it without changes. |
+| Cards that move | `useFlip()` (FLIP with the Web Animations API): counter cards that change order, size or width glide to their new place. |
+| Numbers | `AnimatedValue` counts a displayed figure from its old value to the new one in 700 ms (keeps Latin or Arabic-Indic digits, separators, decimals and the text around the number); counter cards and dashboard per-branch figures use it. The dashboard's NumberTicker now counts on from the value shown instead of restarting from zero after a refresh. |
+| Progress bars | The repo has none that show data (the dashboard hero's indicator already moves with time), so there was nothing to change. |
+| Settings | Four more switches in the same Settings page: Kinetic motion (off returns to the UI-MOTION-01 fades), Reconnect motion, Sliding tabs and cards, Counting numbers. |
+| Guardrails | No library added (the design system keeps Framer Motion out; Web Animations and CSS only, CSP unchanged). Only transform, opacity and filter move, so layout never shifts. Nothing new is stored on the device besides the four switches. Everything stops under `prefers-reduced-motion`. |
+
+Browser tests: the settings-menu helper now moves the pointer off the sidebar before clicking, as the member import
+test already did; the click that opens settings leaves the sidebar hover-expanded over the settings menus.
 
 ## Backend gaps for true realtime
 

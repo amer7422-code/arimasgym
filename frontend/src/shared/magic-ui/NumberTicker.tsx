@@ -23,6 +23,8 @@ function format(value: number, decimalPlaces: number): string {
 export function NumberTicker({ active, value, delay = 0, duration = 1.2, decimalPlaces = 0, className, ...props }: NumberTickerProps) {
   // The counting text is written only here, never by React, so React never holds a stale text node.
   const ref = useRef<HTMLSpanElement>(null);
+  const counted = useRef(false);
+  const shownValue = useRef(0);
   const seen = useSeenOnce(ref, active, '0px');
   const canCount = active && typeof IntersectionObserver !== 'undefined' && typeof requestAnimationFrame !== 'undefined';
 
@@ -33,21 +35,30 @@ export function NumberTicker({ active, value, delay = 0, duration = 1.2, decimal
       element.textContent = format(value, decimalPlaces);
       return undefined;
     }
-    element.textContent = format(0, decimalPlaces);
+    // UI-MOTION-02: after the first count, a new value (the data refreshed) counts on from the value
+    // already shown instead of starting again from zero.
+    const from = counted.current ? shownValue.current : 0;
+    element.textContent = format(from, decimalPlaces);
     if (!seen) return undefined;
     let frame = 0;
     let start: number | null = null;
+    const wait = counted.current ? 0 : delay;
+    const length = counted.current ? Math.min(duration, 0.7) : duration;
     const step = (now: number) => {
-      start ??= now + delay * 1000;
-      const progress = Math.min(1, Math.max(0, (now - start) / (duration * 1000)));
+      start ??= now + wait * 1000;
+      const progress = Math.min(1, Math.max(0, (now - start) / (length * 1000)));
       const eased = 1 - (1 - progress) ** 3;
-      element.textContent = format(value * eased, decimalPlaces);
+      shownValue.current = from + (value - from) * eased;
+      element.textContent = format(shownValue.current, decimalPlaces);
       if (progress < 1) frame = requestAnimationFrame(step);
+      else counted.current = true;
     };
     frame = requestAnimationFrame(step);
     return () => {
       cancelAnimationFrame(frame);
       element.textContent = format(value, decimalPlaces);
+      // A count that had started counts as done; the next value counts on from where it stopped.
+      if (start !== null) counted.current = true;
     };
   }, [canCount, seen, value, delay, duration, decimalPlaces]);
 

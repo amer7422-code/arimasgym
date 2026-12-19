@@ -137,6 +137,9 @@ async function openAppearanceSettings(page) {
 
 // Opens one settings item (for example the staff list) from the settings menus.
 async function openSettingsItem(page, group, item) {
+  // The click that opened settings leaves the pointer on the sidebar, which then stays hover-expanded over
+  // the start of the content, where the settings menus are. Move the pointer to the content, as a user would.
+  await page.mouse.move(640, 400);
   await page.getByRole('navigation', { name: 'مجموعات الإعدادات' }).getByRole('button', { name: group, exact: true }).click();
   await page.getByRole('navigation', { name: 'عناصر الإعدادات' }).getByRole('button', { name: item, exact: true }).click();
 }
@@ -1989,6 +1992,7 @@ test('subscription plans workspace manages plan prices while administration mana
   await expect(page.getByText('تم تحديث الباقة.')).toBeVisible();
 
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'إضافة باقة' }).click();
+  await page.mouse.move(640, 400);
   await expect(page).toHaveURL(/#\/plans\/new$/);
   await expect(page.getByRole('heading', { name: 'إنشاء باقة' })).toBeVisible();
   await page.getByLabel('اسم الباقة').fill('باقة تجريبية');

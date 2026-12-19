@@ -58,6 +58,7 @@ const TrainerWorkspacePage = lazyScreen(() => import('./features/hr/TrainerWorks
 const ServicesPage = lazyScreen(() => import('./features/services/ServicesPage'));
 const BookingsPage = lazyScreen(() => import('./features/services/BookingsPage'));
 import { notifyPermissionDenied } from './shared/permissionEvents';
+import { trackUiEvent } from './shared/analytics/uiAnalytics';
 import { DEFAULT_LAYOUT, fetchServiceSettings, type ServiceSettings } from './features/services/servicesShared';
 import { PermissionNoticeHost } from './shared/PermissionNotice';
 import { readAccentMode, type AccentMode } from './shared/accentPreference';
@@ -434,6 +435,11 @@ function DashboardShell() {
   const sidebarExpanded = sidebarPinned || sidebarHovered || sidebarKeyboardFocused || sidebarTouchOpen;
   const sidebarCollapsed = !sidebarExpanded;
   const [activeSection, setActiveSection] = useState<DashboardSection>(() => dashboardSectionFromHash(window.location.hash));
+
+  useEffect(() => {
+    if (!auth.user?.id) return;
+    trackUiEvent('screen_viewed', { screen: activeSection });
+  }, [activeSection, auth.user?.id]);
   // Counts navigation clicks, so a page can return to its list when its own menu item is clicked again.
   const [navigationRequest, setNavigationRequest] = useState(0);
   const [currentHash, setCurrentHash] = useState(() => window.location.hash || DASHBOARD_SECTION_HASHES.home);
@@ -855,6 +861,7 @@ function DashboardShell() {
   }
 
   function navigate(section: DashboardSection) {
+    trackUiEvent('navigation_selected', { screen: section });
     const groupForSection: Partial<Record<DashboardSection, DashboardGroupId>> = {
       members: 'club',
       memberCreate: 'club',

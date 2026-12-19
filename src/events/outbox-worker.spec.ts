@@ -112,7 +112,7 @@ describe('Outbox worker process lifecycle', () => {
 
   it('captures SIGTERM during Nest bootstrap and closes without starting a poll', async () => {
     const registry = new OutboxHandlerRegistry();
-    registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
+    registry.registerConsumer('member.created', 'worker-test-consumer-v1', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = { dispatchAdditionalConsumersOnce: jest.fn() } as unknown as OutboxDispatcher;
     const app = createApp(registry, dispatcher);
     jest.mocked(NestFactory.createApplicationContext).mockImplementation(async () => {
@@ -129,7 +129,7 @@ describe('Outbox worker process lifecycle', () => {
     process.env.OUTBOX_POLL_INTERVAL_MS = '250';
     process.env.OUTBOX_CONCURRENCY = '3';
     const registry = new OutboxHandlerRegistry();
-    registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
+    registry.registerConsumer('member.created', 'worker-test-consumer-v1', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = {
       dispatchAdditionalConsumersOnce: jest.fn()
         .mockRejectedValueOnce(new Error('database unavailable'))
@@ -150,7 +150,7 @@ describe('Outbox worker process lifecycle', () => {
 
   it('finishes the active dispatch and closes cleanly after SIGTERM without another poll', async () => {
     const registry = new OutboxHandlerRegistry();
-    registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
+    registry.registerConsumer('member.created', 'worker-test-consumer-v1', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = {
       dispatchAdditionalConsumersOnce: jest.fn().mockImplementation(async () => {
         process.emit('SIGTERM');

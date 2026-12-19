@@ -46,6 +46,10 @@ const data: RolePermissions = {
       key: 'RECEPTIONIST', kind: 'SYSTEM', name: 'RECEPTIONIST', description: null, baseRole: 'RECEPTIONIST', editable: true, grantedCount: 1, holdersCount: 3,
       permissions: [{ permission: 'pos.sell', granted: true, source: 'DEFAULT' }, { permission: 'report.view', granted: false, source: 'DEFAULT' }, { permission: 'role.manage', granted: false, source: 'DEFAULT' }],
     },
+    {
+      key: 'custom-trainer', kind: 'CUSTOM', name: 'مدرب متقدم', description: null, baseRole: 'TRAINER', editable: true, grantedCount: 1, holdersCount: 0,
+      permissions: [{ permission: 'pos.sell', granted: false, source: 'NOT_GRANTED' }, { permission: 'report.view', granted: true, source: 'ORGANIZATION' }, { permission: 'role.manage', granted: false, source: 'NOT_GRANTED' }],
+    },
   ],
 };
 
@@ -64,9 +68,12 @@ describe('RolesPage', () => {
     mocks.apiRequest.mockReset();
     mocks.auth.hasPermission.mockImplementation((p: string) => p === 'role.manage');
     mocks.auth.branches = [{ id: BRANCH, code: 'MAIN', name: 'الفرع الرئيسي' }];
-    mocks.apiRequest.mockImplementation(async (path: string) => {
+    mocks.apiRequest.mockImplementation(async (path: string, options?: { method?: string; body?: unknown }) => {
       if (path.startsWith('/roles/permissions')) return data;
       if (path === '/roles/RECEPTIONIST/permissions') return data;
+      if (path === '/roles' && options?.method === 'POST') return { key: 'created-custom-role' };
+      if (path === '/roles/custom-trainer/clone' && options?.method === 'POST') return { key: 'cloned-custom-role' };
+      if (path === '/roles/custom-trainer' && options?.method === 'DELETE') return { deleted: true };
       throw new Error(`Unexpected API request: ${path}`);
     });
   });
@@ -150,6 +157,73 @@ describe('RolesPage', () => {
     await act(async () => ownerButton.click());
     expect((document.getElementById('perm-pos.sell') as HTMLInputElement).disabled).toBe(true);
     expect(document.body.textContent).toContain('المالك يملك كل الصلاحيات دائما');
+  });
+
+  it('creates a custom role with the selected immutable base role and start-from source', async () => {
+    await act(async () => root.render(<RolesPage isArabic />));
+    await flush();
+
+    const name = Array.from(document.querySelectorAll('input')).find((input) => input.maxLength === 60) as HTMLInputElement;
+    const setValue = async (element: HTMLInputElement | HTMLSelectElement, value: string) => {
+      await act(async () => {
+        const prototype = element instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+        Object.getOwnPropertyDescriptor(prototype, 'value')!.set!.call(element, value);
+        element.dispatchEvent(new Event(element instanceof HTMLSelectElement ? 'change' : 'input', { bubbles: true }));
+      });
+    };
+    await setValue(name, 'مدرب أول');
+    const selects = Array.from(document.querySelectorAll('select'));
+    await setValue(selects[0]!, 'TRAINER');
+    await setValue(selects[1]!, 'RECEPTIONIST');
+    const form = name.closest('form') as HTMLFormElement;
+    await act(async () => form.requestSubmit());
+    await flush();
+
+    const create = mocks.apiRequest.mock.calls.find(([path, options]) => path === '/roles' && (options as { method?: string } | undefined)?.method === 'POST');
+    expect(create).toBeDefined();
+    expect(create![1]).toMatchObject({
+      method: 'POST',
+      body: { name: 'مدرب أول', baseRole: 'TRAINER', startFrom: 'RECEPTIONIST' },
+    });
+  });
+
+  it('clones a custom role and sends the requested new name', async () => {
+    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('نسخة المدرب');
+    await act(async () => root.render(<RolesPage isArabic />));
+    await flush();
+
+    const custom = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('مدرب متقدم'));
+    expect(custom).toBeDefined();
+    await act(async () => custom!.click());
+    const clone = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'نسخ');
+    expect(clone).toBeDefined();
+    await act(async () => clone!.click());
+    await flush();
+
+    expect(prompt).toHaveBeenCalled();
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/roles/custom-trainer/clone', {
+      method: 'POST',
+      body: { name: 'نسخة المدرب' },
+    });
+    prompt.mockRestore();
+  });
+
+  it('requests deletion only after the owner confirms a custom role', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    await act(async () => root.render(<RolesPage isArabic />));
+    await flush();
+
+    const custom = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.includes('مدرب متقدم'));
+    expect(custom).toBeDefined();
+    await act(async () => custom!.click());
+    const remove = Array.from(document.querySelectorAll('button')).find((button) => button.textContent?.trim() === 'حذف');
+    expect(remove).toBeDefined();
+    await act(async () => remove!.click());
+    await flush();
+
+    expect(confirm).toHaveBeenCalled();
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/roles/custom-trainer', { method: 'DELETE' });
+    confirm.mockRestore();
   });
 
   it('shows nothing to someone without role.manage', async () => {

@@ -147,6 +147,8 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
 
   const exportReport = async (format: 'CSV' | 'EXCEL' | 'PDF') => {
     if (!branchId || !canExport) return;
+    const printWindow = format === 'PDF' ? window.open('', '_blank') : null;
+    if (format === 'PDF' && !printWindow) { setError(labels.exportError); return; }
     try {
       const params = new URLSearchParams({ branchId, from, to, format });
       if (gender) params.set('gender', gender);
@@ -176,8 +178,6 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         const workbook = `<!doctype html><html><head><meta charset="utf-8"></head><body><table>${table}</table></body></html>`;
         downloadBlob(`${response.filename}.xls`, workbook, 'application/vnd.ms-excel;charset=utf-8');
       } else {
-        const printWindow = window.open('', '_blank');
-        if (!printWindow) throw new Error(labels.exportError);
         const table = exportRows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('');
         printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(response.filename)}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px}tr:nth-child(even){background:#f7f7f7}@media print{body{padding:0}}</style></head><body><h1>${escapeHtml(response.report.branch.name)}</h1><p>${escapeHtml(response.report.period.from)} — ${escapeHtml(response.report.period.to)}</p><table>${table}</table></body></html>`);
         printWindow.document.close();
@@ -185,6 +185,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         printWindow.print();
       }
     } catch (reason) {
+      printWindow?.close();
       setError(errorMessage(reason, labels.exportError));
     }
   };

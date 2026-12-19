@@ -1,5 +1,7 @@
 'use strict';
 
+/* global console, document, getComputedStyle, performance, window */
+
 const { test, expect } = require('@playwright/test');
 
 const viewports = [

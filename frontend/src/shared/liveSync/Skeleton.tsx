@@ -35,7 +35,7 @@ export function SkeletonRows({ rows = 5, label }: { rows?: number; label?: strin
 export function PageSkeleton() {
   const label = arabicDocument() ? 'جارٍ فتح الشاشة…' : 'Opening the screen…';
   return (
-    <div aria-label={label} className="space-y-6">
+    <div className="space-y-6">
       <div aria-hidden="true" className="space-y-3">
         <span className="skeleton-block block h-3 w-24" />
         <span className="skeleton-block block h-7 w-56" />

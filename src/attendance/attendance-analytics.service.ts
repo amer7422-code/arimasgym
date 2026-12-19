@@ -64,7 +64,7 @@ export class AttendanceAnalyticsService {
     );
     const uniqueMembers = new Set<string>();
     const cohortMembers = new Set<string>();
-    const daily = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
+    const daily = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; cohort: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
     let successfulVisits = 0;
     let deniedAttempts = 0;
     let guestVisits = 0;
@@ -72,11 +72,12 @@ export class AttendanceAnalyticsService {
 
     for (const decision of decisions) {
       const key = localDateKey(decision.decidedAt);
-      const day = daily.get(key) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
+      const day = daily.get(key) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), cohort: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
       if (decision.memberId && decision.member) {
         const memberGender: GenderFilter = decision.member.gender ?? 'UNSPECIFIED';
         if (filters.gender && memberGender !== filters.gender) continue;
         cohortMembers.add(decision.memberId);
+        day.cohort.add(decision.memberId);
         if (decision.result === 'ALLOWED' && decision.reason === 'OK') {
           successfulVisits += 1;
           uniqueMembers.add(decision.memberId);
@@ -120,7 +121,7 @@ export class AttendanceAnalyticsService {
     });
     // A gender-filtered cohort below five members must not expose visit, denial,
     // unique-member or average metrics through summary, trends, comparisons or exports.
-    const privacySuppressed = Boolean(filters.gender && cohortMembers.size < 5);
+    const privacySuppressed = Boolean(filters.gender && (cohortMembers.size < 5 || uniqueMembers.size < 5));
     const groupBy = filters.groupBy ?? 'DAY';
     const groupKey = (date: string) => {
       if (groupBy === 'MONTH') return `${date.slice(0, 7)}-01`;
@@ -131,17 +132,18 @@ export class AttendanceAnalyticsService {
       }
       return date;
     };
-    const grouped = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
+    const grouped = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; cohort: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
     for (let index = 0; index < dayCount; index += 1) {
       const date = addDays(from, index);
       const key = groupKey(date);
-      const day = daily.get(date) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
-      const bucket = grouped.get(key) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
+      const day = daily.get(date) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), cohort: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
+      const bucket = grouped.get(key) ?? { successfulVisits: 0, deniedAttempts: 0, unique: new Set<string>(), cohort: new Set<string>(), guestVisits: 0, guestDeniedAttempts: 0 };
       bucket.successfulVisits += day.successfulVisits;
       bucket.deniedAttempts += day.deniedAttempts;
       bucket.guestVisits += day.guestVisits;
       bucket.guestDeniedAttempts += day.guestDeniedAttempts;
       for (const memberId of day.unique) bucket.unique.add(memberId);
+      for (const memberId of day.cohort) bucket.cohort.add(memberId);
       grouped.set(key, bucket);
     }
     const trends = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, bucket]) => {
@@ -151,7 +153,7 @@ export class AttendanceAnalyticsService {
           : date;
       const periodStart = date < from ? from : date;
       const periodEnd = fullPeriodEnd > to ? to : fullPeriodEnd;
-      const trendSuppressed = Boolean(filters.gender && bucket.unique.size < 5);
+      const trendSuppressed = Boolean(filters.gender && (bucket.unique.size < 5 || bucket.cohort.size < 5));
       return {
         date: periodStart,
         periodEnd,

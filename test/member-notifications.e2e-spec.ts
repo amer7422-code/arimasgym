@@ -181,11 +181,12 @@ describe('member notifications (e2e)', () => {
     expect(member.userId).toBeNull();
 
     const subscriptionId = randomUUID();
+    const occurredAt = new Date(Date.now() - 60_000);
     const event = await prisma.outboxEvent.create({
       data: {
         eventType: 'membership.subscription.sold',
         schemaVersion: 1,
-        occurredAt: new Date(),
+        occurredAt,
         aggregateType: 'subscription',
         aggregateId: subscriptionId,
         aggregateVersion: 1,
@@ -224,6 +225,7 @@ describe('member notifications (e2e)', () => {
       category: 'MEMBERSHIP',
       contentKey: 'membership.subscription.sold',
       branchId,
+      createdAt: occurredAt,
       readAt: null,
     });
     expect(await prisma.consumerInbox.count({

@@ -8,6 +8,7 @@ import { fmt, toMoney } from '../common/money';
 import { ACCOUNTS, LedgerService } from '../finance/ledger.service';
 import { InvoicesService } from '../finance/invoices.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { validateWeek, type OpeningInterval } from '../org/branch-schedule';
 import { pageResult, pageWindow } from '../common/pagination';
 import { subscriptionState } from './state';
 import { discountFloor, fmtPercent, staffAtBranch, trainerAtBranch } from './sale-rules';
@@ -51,6 +52,14 @@ function planView(p: PlanWithBranches, branch?: { id: string; currency: string }
     access: p.access,
     allowedBranchIds: p.allowedBranches.map((b) => b.branchId),
     maxFreezeDays: p.maxFreezeDays,
+    trainerSessions: p.trainerSessions,
+    trainerSessionDeductionMode: p.trainerSessionDeductionMode,
+    attendanceDays: p.attendanceDays,
+    attendanceDaysEnabled: p.attendanceDaysEnabled,
+    attendanceDaysEnforced: p.attendanceDaysEnforced,
+    attendanceTimesEnabled: p.attendanceTimesEnabled,
+    attendanceTimesEnforced: p.attendanceTimesEnforced,
+    accessWindows: p.accessWindows,
     maxDiscountPercent: p.maxDiscountPercent === null ? null : fmtPercent(p.maxDiscountPercent),
     guardianRequired: p.guardianRequired,
     guestPasses: p.guestPasses,
@@ -104,8 +113,31 @@ export class SubscriptionsService {
     assertBranch(staff, planBranchId);
   }
 
+  private validateAttendancePolicy(input: {
+    attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean;
+    attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: unknown;
+  }): void {
+    const days = input.attendanceDays ?? [];
+    if (new Set(days).size !== days.length) throw new BadRequestException('Attendance days must be unique');
+    if (input.attendanceDaysEnforced && (!input.attendanceDaysEnabled || days.length === 0)) throw new BadRequestException('Choose attendance days before enforcing the schedule');
+    const rawWindows = Array.isArray(input.accessWindows) ? input.accessWindows : [];
+    if (input.attendanceTimesEnforced && (!input.attendanceTimesEnabled || rawWindows.length === 0)) throw new BadRequestException('Add time windows before enforcing the schedule');
+    for (const value of rawWindows) {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) throw new BadRequestException('Invalid attendance time window');
+      const w = value as Record<string, unknown>;
+      if (!Number.isInteger(w.weekday) || Number(w.weekday) < 0 || Number(w.weekday) > 6 || !Number.isInteger(w.openMinute) || Number(w.openMinute) < 0 || Number(w.openMinute) > 1439 || !Number.isInteger(w.closeMinute) || Number(w.closeMinute) < 1 || Number(w.closeMinute) > 1440) {
+        throw new BadRequestException('Invalid attendance time window');
+      }
+    }
+    if (rawWindows.length > 0) {
+      const problem = validateWeek(rawWindows as OpeningInterval[]);
+      if (problem) throw new BadRequestException(problem);
+    }
+  }
+
   async createPlan(staff: StaffContext, dto: CreatePlanDto): Promise<PlanResponse> {
     this.assertCanManagePlan(staff, dto.branchId ?? null);
+    this.validateAttendancePolicy(dto);
     if (!staff.roles.includes('OWNER') && dto.access !== 'HOME_BRANCH') {
       throw new ForbiddenException('Only an owner can create plans that give access to other branches');
     }
@@ -131,6 +163,14 @@ export class SubscriptionsService {
             name: dto.name.trim(),
             durationDays: dto.durationDays,
             sessions: dto.sessions ?? null,
+            trainerSessions: dto.trainerSessions ?? null,
+            trainerSessionDeductionMode: dto.trainerSessionDeductionMode ?? 'ON_TRAINING_COMPLETION',
+            attendanceDays: dto.attendanceDays ?? [],
+            attendanceDaysEnabled: dto.attendanceDaysEnabled ?? false,
+            attendanceDaysEnforced: dto.attendanceDaysEnforced ?? false,
+            attendanceTimesEnabled: dto.attendanceTimesEnabled ?? false,
+            attendanceTimesEnforced: dto.attendanceTimesEnforced ?? false,
+            ...(dto.accessWindows ? { accessWindows: dto.accessWindows as Prisma.InputJsonValue } : {}),
             price: toMoney(dto.price),
             currency: dto.currency ?? 'SDG',
             access: dto.access,
@@ -164,6 +204,7 @@ export class SubscriptionsService {
       // A plan's owning branch never changes, so checking it here covers the update below.
       this.assertCanManagePlan(staff, before.branchId);
       if (before.archivedAt) throw new ConflictException('Restore the archived package before editing it');
+      this.validateAttendancePolicy({ attendanceDays: dto.attendanceDays ?? before.attendanceDays, attendanceDaysEnabled: dto.attendanceDaysEnabled ?? before.attendanceDaysEnabled, attendanceDaysEnforced: dto.attendanceDaysEnforced ?? before.attendanceDaysEnforced, attendanceTimesEnabled: dto.attendanceTimesEnabled ?? before.attendanceTimesEnabled, attendanceTimesEnforced: dto.attendanceTimesEnforced ?? before.attendanceTimesEnforced, accessWindows: dto.accessWindows ?? before.accessWindows });
       if (dto.typeId) {
         const type = await tx.planType.findUnique({ where: { id: dto.typeId }, select: { isActive: true } });
         if (!type || !type.isActive) throw new BadRequestException('Choose an active package type');
@@ -175,6 +216,14 @@ export class SubscriptionsService {
           maxDiscountPercent: dto.maxDiscountPercent === undefined ? undefined : dto.maxDiscountPercent === null ? null : new Prisma.Decimal(dto.maxDiscountPercent),
           guardianRequired: dto.guardianRequired,
           guestPasses: dto.guestPasses,
+          trainerSessions: dto.trainerSessions,
+          trainerSessionDeductionMode: dto.trainerSessionDeductionMode,
+          attendanceDays: dto.attendanceDays,
+          attendanceDaysEnabled: dto.attendanceDaysEnabled,
+          attendanceDaysEnforced: dto.attendanceDaysEnforced,
+          attendanceTimesEnabled: dto.attendanceTimesEnabled,
+          attendanceTimesEnforced: dto.attendanceTimesEnforced,
+          ...(dto.accessWindows !== undefined ? { accessWindows: dto.accessWindows as Prisma.InputJsonValue } : {}),
         },
         include: PLAN_INCLUDE,
       });
@@ -187,8 +236,8 @@ export class SubscriptionsService {
       }, tx);
       const beforeView = planView(before);
       const afterView = planView(after);
-      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'guardianRequired', 'guestPasses'] as const)
-        .filter((field) => beforeView[field] !== afterView[field]);
+      const changedFieldNames = (['name', 'price', 'isActive', 'typeId', 'showInApp', 'maxFreezeDays', 'maxDiscountPercent', 'trainerSessions', 'trainerSessionDeductionMode', 'attendanceDays', 'attendanceDaysEnabled', 'attendanceDaysEnforced', 'attendanceTimesEnabled', 'attendanceTimesEnforced', 'accessWindows', 'guardianRequired', 'guestPasses'] as const)
+        .filter((field) => JSON.stringify(beforeView[field]) !== JSON.stringify(afterView[field]));
       if (changedFieldNames.length > 0) {
         await this.outbox.append(tx, {
           eventType: 'membership.plan.updated', aggregateType: 'plan', aggregateId: id,
@@ -582,6 +631,14 @@ export class SubscriptionsService {
           access: plan.access,
           allowedBranchIds,
           remainingSessions: plan.sessions,
+          remainingTrainerSessions: plan.trainerSessions,
+          trainerSessionDeductionMode: plan.trainerSessionDeductionMode,
+          attendanceDays: plan.attendanceDays,
+          attendanceDaysEnabled: plan.attendanceDaysEnabled,
+          attendanceDaysEnforced: plan.attendanceDaysEnforced,
+          attendanceTimesEnabled: plan.attendanceTimesEnabled,
+          attendanceTimesEnforced: plan.attendanceTimesEnforced,
+          accessWindows: plan.accessWindows ?? undefined,
           maxFreezeDays: plan.maxFreezeDays,
           guestPassesTotal: plan.guestPasses,
           createdById: staff.userId,
@@ -1168,6 +1225,14 @@ export class SubscriptionsService {
       access: sub.access,
       allowedBranchIds: sub.allowedBranchIds,
       remainingSessions: sub.remainingSessions,
+      remainingTrainerSessions: sub.remainingTrainerSessions,
+      trainerSessionDeductionMode: sub.trainerSessionDeductionMode,
+      attendanceDays: sub.attendanceDays,
+      attendanceDaysEnabled: sub.attendanceDaysEnabled,
+      attendanceDaysEnforced: sub.attendanceDaysEnforced,
+      attendanceTimesEnabled: sub.attendanceTimesEnabled,
+      attendanceTimesEnforced: sub.attendanceTimesEnforced,
+      accessWindows: sub.accessWindows,
       frozenDaysUsed: sub.frozenDaysUsed,
       sellerId: sub.sellerId,
       trainerId: sub.trainerId,

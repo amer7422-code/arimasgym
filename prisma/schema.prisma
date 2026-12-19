@@ -73,6 +73,12 @@ enum BranchAccess {
   ALL_BRANCHES
 }
 
+enum TrainerSessionDeductionMode {
+  ON_EACH_CHECK_IN
+  ON_TRAINING_COMPLETION
+  ONCE_PER_DAY
+}
+
 enum SubscriptionStatus {
   ACTIVE
   FROZEN
@@ -240,6 +246,7 @@ model Branch {
   plans                              Plan[]
   planBranches                       PlanBranch[]
   subscriptions                      Subscription[]
+  trainerSessionConsumptions         TrainerSessionConsumption[]
   payments                           Payment[]
   accessDecisions                    AccessDecision[]
   leads                              Lead[]
@@ -1241,7 +1248,14 @@ model Plan {
   typeId                String?                @map("type_id") @db.Uuid
   name                  String
   durationDays          Int                    @map("duration_days")
-  sessions              Int? // null = unlimited visits within the duration
+  sessions              Int? // null = unlimited check-ins within the duration
+  trainerSessions       Int?                       @map("trainer_sessions")
+  trainerSessionDeductionMode TrainerSessionDeductionMode @default(ON_TRAINING_COMPLETION) @map("trainer_session_deduction_mode")
+  attendanceDays        Int[]                      @default([]) @map("attendance_days") @db.SmallInt
+  attendanceDaysEnabled Boolean                    @default(false) @map("attendance_days_enabled")
+  attendanceDaysEnforced Boolean                   @default(false) @map("attendance_days_enforced")
+  attendanceTimesEnabled Boolean                  @default(false) @map("attendance_times_enabled")
+  attendanceTimesEnforced Boolean                 @default(false) @map("attendance_times_enforced")
   price                 Decimal                @db.Decimal(12, 2)
   currency              String                 @default("SDG") @db.Char(3)
   access                BranchAccess           @default(HOME_BRANCH)
@@ -1342,6 +1356,13 @@ model Subscription {
   access               BranchAccess
   allowedBranchIds     String[]               @map("allowed_branch_ids") @db.Uuid
   remainingSessions    Int?                   @map("remaining_sessions")
+  remainingTrainerSessions Int?                @map("remaining_trainer_sessions")
+  trainerSessionDeductionMode TrainerSessionDeductionMode @default(ON_TRAINING_COMPLETION) @map("trainer_session_deduction_mode")
+  attendanceDays        Int[]                  @default([]) @map("attendance_days") @db.SmallInt
+  attendanceDaysEnabled Boolean                @default(false) @map("attendance_days_enabled")
+  attendanceDaysEnforced Boolean               @default(false) @map("attendance_days_enforced")
+  attendanceTimesEnabled Boolean               @default(false) @map("attendance_times_enabled")
+  attendanceTimesEnforced Boolean              @default(false) @map("attendance_times_enforced")
   frozenDaysUsed       Int                    @default(0) @map("frozen_days_used")
   maxFreezeDays        Int                    @map("max_freeze_days")
   accessWindows        Json?                  @map("access_windows") @db.JsonB
@@ -1375,6 +1396,7 @@ model Subscription {
   serviceBalances SubscriptionServiceBalance[]
   serviceUses     ServiceUse[]
   serviceBookings ServiceBooking[]
+  trainerSessionConsumptions TrainerSessionConsumption[]
   serviceSales    ServiceSale[]
 
   @@index([trainerId])
@@ -1737,11 +1759,30 @@ model AccessDecision {
   member       Member?       @relation(fields: [memberId], references: [id], onDelete: Restrict)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   lead         Lead?         @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  trainerSessionConsumption TrainerSessionConsumption?
 
   @@index([branchId, decidedAt])
   @@index([memberId, decidedAt])
   @@index([leadId])
   @@map("access_decisions")
+}
+
+// Separate audit of personal-training session deductions. Check-in history remains AccessDecision.
+model TrainerSessionConsumption {
+  id               String   @id @default(uuid()) @db.Uuid
+  subscriptionId   String   @map("subscription_id") @db.Uuid
+  branchId         String   @map("branch_id") @db.Uuid
+  accessDecisionId String?  @unique @map("access_decision_id") @db.Uuid
+  idempotencyKey   String   @unique @map("idempotency_key") @db.VarChar(200)
+  sourceType       String   @map("source_type") @db.VarChar(32)
+  sourceReference  String?  @map("source_reference") @db.VarChar(128)
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  subscription   Subscription   @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  branch         Branch         @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  accessDecision AccessDecision? @relation(fields: [accessDecisionId], references: [id], onDelete: Restrict)
+  @@index([subscriptionId, createdAt])
+  @@index([branchId, createdAt])
+  @@map("trainer_session_consumptions")
 }
 
 // QR nonces already used, so a scanned code cannot be replayed.

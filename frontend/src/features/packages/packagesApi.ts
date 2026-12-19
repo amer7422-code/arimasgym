@@ -14,6 +14,14 @@ export type Package = {
   name: string;
   durationDays: number;
   sessions: number | null;
+  trainerSessions?: number | null;
+  trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  attendanceDays?: number[];
+  attendanceDaysEnabled?: boolean;
+  attendanceDaysEnforced?: boolean;
+  attendanceTimesEnabled?: boolean;
+  attendanceTimesEnforced?: boolean;
+  accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
   price: string;
   currency: string;
   access: PackageAccess;
@@ -35,7 +43,15 @@ export type Package = {
 export type PackageInput = {
   name: string;
   durationDays: number;
-  sessions?: number;
+  sessions?: number | null;
+  trainerSessions?: number | null;
+  trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY';
+  attendanceDays?: number[];
+  attendanceDaysEnabled?: boolean;
+  attendanceDaysEnforced?: boolean;
+  attendanceTimesEnabled?: boolean;
+  attendanceTimesEnforced?: boolean;
+  accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[];
   price: string;
   currency: string;
   access: PackageAccess;
@@ -49,7 +65,7 @@ export type PackageInput = {
   guestPasses?: number;
 };
 
-export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; guardianRequired?: boolean; guestPasses?: number };
+export type PackageUpdate = { name?: string; price?: string; maxFreezeDays?: number; isActive?: boolean; typeId?: string | null; showInApp?: boolean; maxDiscountPercent?: string | null; guardianRequired?: boolean; guestPasses?: number; trainerSessions?: number | null; trainerSessionDeductionMode?: 'ON_EACH_CHECK_IN' | 'ON_TRAINING_COMPLETION' | 'ONCE_PER_DAY'; attendanceDays?: number[]; attendanceDaysEnabled?: boolean; attendanceDaysEnforced?: boolean; attendanceTimesEnabled?: boolean; attendanceTimesEnforced?: boolean; accessWindows?: { weekday: number; openMinute: number; closeMinute: number }[] };
 export type PackageType = { id: string; name: string; sortOrder: number; isActive: boolean; createdAt: string; updatedAt: string };
 
 const q = encodeURIComponent;

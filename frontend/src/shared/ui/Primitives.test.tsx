@@ -53,7 +53,8 @@ describe('shared dashboard interface primitives', () => {
     act(() => root.render(<Panel><EmptyState>لا توجد سجلات</EmptyState></Panel>));
 
     expect(container.textContent).toContain('لا توجد سجلات');
-    expect(container.querySelector('section')?.className).toContain('bg-surface');
+    expect(container.querySelector('section section')?.className).toContain('bg-surface');
+    expect(container.querySelector('section')?.className).toContain('bg-white');
   });
 
   it('supports a titled, descriptive empty state with a decorative icon and action', () => {

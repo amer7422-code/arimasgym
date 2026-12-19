@@ -203,10 +203,10 @@ export class AttendanceAnalyticsService {
     const changes = Object.fromEntries(metricKeys.map((key) => {
       const currentValue = current.totals[key];
       const previousValue = previous.totals[key];
-      const suppressed = currentValue === null || previousValue === null;
-      return [key, suppressed ? {
-        current: null, previous: null, difference: null, percentChange: null, suppressed: true,
-      } : {
+      if (currentValue === null || previousValue === null) {
+        return [key, { current: null, previous: null, difference: null, percentChange: null, suppressed: true }];
+      }
+      return [key, {
         current: currentValue,
         previous: previousValue,
         difference: Number((currentValue - previousValue).toFixed(2)),

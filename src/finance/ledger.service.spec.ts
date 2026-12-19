@@ -1,6 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { ZERO } from '../common/money';
 import { LedgerService, type PostEntry } from './ledger.service';
 
 describe('LedgerService chart-of-accounts posting guards', () => {

@@ -48,7 +48,7 @@ export class MemberSubscriptionSoldHandler implements OutboxEventHandler, OnModu
   ) {}
 
   onModuleInit(): void {
-    this.registry.register(MEMBER_SUBSCRIPTION_SOLD_EVENT, this);
+    this.registry.registerConsumer(MEMBER_SUBSCRIPTION_SOLD_EVENT, MEMBER_SUBSCRIPTION_SOLD_CONSUMER, this);
   }
 
   async handle(event: ClaimedOutboxEvent): Promise<void> {

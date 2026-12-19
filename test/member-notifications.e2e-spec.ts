@@ -223,7 +223,7 @@ describe('member notifications (e2e)', () => {
     });
 
     const dispatcher = app.get(OutboxDispatcher);
-    await expect(dispatcher.dispatchOnce('notifications-e2e-worker', 1, 60, 1)).resolves.toMatchObject({
+    await expect(dispatcher.dispatchOnce('notifications-e2e-worker', 1, 60, 1, undefined, true)).resolves.toMatchObject({
       claimed: 1,
       delivered: 1,
       failed: 0,

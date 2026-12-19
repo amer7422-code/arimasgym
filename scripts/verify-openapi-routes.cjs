@@ -105,7 +105,7 @@ for (const [key, route] of actual) {
   if (!operation) { errors.push('Missing OpenAPI operation: ' + key + ' (' + route.file + ')'); continue; }
   if (operation['x-auth-mode'] !== route.mode) errors.push(key + ': x-auth-mode expected ' + route.mode);
   const actualSecurity = operation.security || [];
-  if (route.mode === 'member' && key.startsWith('/member/notifications') && JSON.stringify(actualSecurity) !== JSON.stringify([{ MemberBearer: [] }])) {
+  if (route.mode === 'member' && key.slice(key.indexOf(' ') + 1).startsWith('/member/notifications') && JSON.stringify(actualSecurity) !== JSON.stringify([{ MemberBearer: [] }])) {
     errors.push(key + ': member routes must require MemberBearer, got ' + JSON.stringify(actualSecurity));
   }
   const expected = [...route.permissions].sort();

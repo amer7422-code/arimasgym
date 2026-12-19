@@ -35618,6 +35618,21 @@
                 "DENIED"
               ]
             }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
           }
         ],
         "responses": {
@@ -35728,6 +35743,21 @@
                 "ALLOWED",
                 "DENIED"
               ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
             }
           }
         ],
@@ -35840,6 +35870,21 @@
                 "DENIED"
               ]
             }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
+            }
           }
         ],
         "responses": {
@@ -35941,6 +35986,21 @@
                 "ALLOWED",
                 "DENIED"
               ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
             }
           }
         ],
@@ -36065,6 +36125,21 @@
                 "ALLOWED",
                 "DENIED"
               ]
+            }
+          },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "description": "Trend aggregation: DAY, WEEK or MONTH",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH"
+              ],
+              "default": "DAY"
             }
           }
         ],

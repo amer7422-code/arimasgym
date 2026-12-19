@@ -38,10 +38,8 @@ describe('MemberSubscriptionSoldHandler', () => {
   it('writes a minimal Member-owned notification inside ConsumerInbox.processOnce', async () => {
     const tx = {
       featureActivation: {
-        createMany: jest.fn().mockResolvedValue({ count: 1 }),
         findUnique: jest.fn().mockResolvedValue({ activatedAt: new Date('2026-12-01T00:00:00.000Z') }),
       },
-      auditLog: { create: jest.fn().mockResolvedValue({}) },
       consumerInbox: { update: jest.fn().mockResolvedValue({}) },
       member: { findUnique: jest.fn().mockResolvedValue({ id: memberId }) },
       memberNotification: { create: jest.fn().mockResolvedValue({}) },
@@ -56,22 +54,9 @@ describe('MemberSubscriptionSoldHandler', () => {
     );
     await handler.handle(sourceEvent());
     expect(processOnce).toHaveBeenCalledWith(MEMBER_SUBSCRIPTION_SOLD_CONSUMER, eventId, expect.any(Function));
-    expect(tx.featureActivation.createMany).toHaveBeenCalledWith({
-      data: [{ key: 'NOT-002', activatedAt: expect.any(Date) }],
-      skipDuplicates: true,
-    });
-    expect(tx.auditLog.create).toHaveBeenCalledWith({
-      data: {
-        action: 'MEMBER_NOTIFICATIONS_ACTIVATED',
-        entity: 'feature_activation',
-        entityId: 'NOT-002',
-        actorRoles: ['SYSTEM'],
-        data: {
-          consumerName: MEMBER_SUBSCRIPTION_SOLD_CONSUMER,
-          activatedAt: '2026-12-01T00:00:00.000Z',
-          cutoffField: 'OutboxEvent.occurredAt',
-        },
-      },
+    expect(tx.featureActivation.findUnique).toHaveBeenCalledWith({
+      where: { key: 'NOT-002' },
+      select: { activatedAt: true },
     });
     expect(tx.member.findUnique).toHaveBeenCalledWith({ where: { id: memberId }, select: { id: true } });
     expect(tx.memberNotification.create).toHaveBeenCalledWith({
@@ -89,10 +74,8 @@ describe('MemberSubscriptionSoldHandler', () => {
   it('marks pre-activation events as skipped in ConsumerInbox without creating a notice', async () => {
     const tx = {
       featureActivation: {
-        createMany: jest.fn().mockResolvedValue({ count: 0 }),
         findUnique: jest.fn().mockResolvedValue({ activatedAt: new Date('2026-12-11T00:00:00.000Z') }),
       },
-      auditLog: { create: jest.fn() },
       consumerInbox: { update: jest.fn().mockResolvedValue({}) },
       member: { findUnique: jest.fn() },
       memberNotification: { create: jest.fn() },
@@ -119,7 +102,6 @@ describe('MemberSubscriptionSoldHandler', () => {
     });
     expect(tx.member.findUnique).not.toHaveBeenCalled();
     expect(tx.memberNotification.create).not.toHaveBeenCalled();
-    expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('treats a previously processed source event as a successful no-op', async () => {
@@ -148,10 +130,8 @@ describe('MemberSubscriptionSoldHandler', () => {
   it('dead-letters a source event whose Member recipient no longer resolves', async () => {
     const tx = {
       featureActivation: {
-        createMany: jest.fn().mockResolvedValue({ count: 0 }),
         findUnique: jest.fn().mockResolvedValue({ activatedAt: new Date('2026-12-01T00:00:00.000Z') }),
       },
-      auditLog: { create: jest.fn() },
       consumerInbox: { update: jest.fn() },
       member: { findUnique: jest.fn().mockResolvedValue(null) },
       memberNotification: { create: jest.fn() },

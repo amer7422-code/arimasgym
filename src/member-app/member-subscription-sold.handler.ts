@@ -64,33 +64,13 @@ export class MemberSubscriptionSoldHandler implements OutboxEventHandler, OnModu
     }
 
     await this.outbox.processOnce(MEMBER_SUBSCRIPTION_SOLD_CONSUMER, event.id, async (tx) => {
-      // Establish the immutable activation boundary once, in the same transaction
-      // as the inbox marker. Concurrent workers converge on the first committed row.
-      const activationInsert = await tx.featureActivation.createMany({
-        data: [{ key: 'NOT-002', activatedAt: new Date() }],
-        skipDuplicates: true,
-      });
+      // The migration seeds this durable cutoff and its audit record before
+      // the consumer can run. Never initialize it lazily from an event.
       const activation = await tx.featureActivation.findUnique({
         where: { key: 'NOT-002' },
         select: { activatedAt: true },
       });
       if (!activation) throw new Error('NOT002ActivationCutoffUnavailable');
-
-      if (activationInsert.count === 1) {
-        await tx.auditLog.create({
-          data: {
-            action: 'MEMBER_NOTIFICATIONS_ACTIVATED',
-            entity: 'feature_activation',
-            entityId: 'NOT-002',
-            actorRoles: ['SYSTEM'],
-            data: {
-              consumerName: MEMBER_SUBSCRIPTION_SOLD_CONSUMER,
-              activatedAt: activation.activatedAt.toISOString(),
-              cutoffField: 'OutboxEvent.occurredAt',
-            },
-          },
-        });
-      }
 
       if (event.occurredAt < activation.activatedAt) {
         // The inbox row already exists in this transaction. Marking it SKIPPED

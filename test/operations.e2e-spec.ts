@@ -715,6 +715,11 @@ describe('gym operations (e2e)', () => {
       expect(weeklyTrends.body).toMatchObject({ groupBy: 'WEEK' });
       expect(weeklyTrends.body.trends).toHaveLength(1);
       expect(weeklyTrends.body.trends[0].periodEnd).toBe(today);
+      const periodComparison = await as(tok.owner).get(
+        `/attendance/analytics/period-comparison?branchId=${ids.b1}&from=${today}&to=${today}&compareFrom=${addDays(today, -1)}&compareTo=${addDays(today, -1)}`,
+      ).expect(200);
+      expect(periodComparison.body.changes.successfulVisits.current).toBeGreaterThanOrEqual(1);
+      expect(periodComparison.body.changes.successfulVisits.difference).toBeDefined();
       const comparison = await as(tok.owner).get(
         `/attendance/analytics/branches?from=${today}&to=${today}`,
       ).expect(200);

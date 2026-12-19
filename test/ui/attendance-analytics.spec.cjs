@@ -77,6 +77,8 @@ test('attendance analytics renders branch metrics and privacy-suppressed gender 
   await expect(page.getByRole('heading', { name: 'مقارنة الفروع' })).toBeVisible();
   expect(requests).toContain('summary');
   expect(requests).toContain('branches');
+  await expect(page.getByRole('button', { name: 'تصدير Excel' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'طباعة / PDF' })).toBeVisible();
   const downloadPromise = page.waitForEvent('download');
   await page.getByRole('button', { name: 'تصدير CSV' }).click();
   const download = await downloadPromise;

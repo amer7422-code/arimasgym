@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, AlertCircle, BarChart3, LoaderCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, BarChart3, LoaderCircle, RefreshCw } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatNumber } from '../../shared/formatters';
@@ -18,12 +18,12 @@ type AnalyticsReport = {
 type Comparison = { period: { from: string; to: string }; branches: AnalyticsReport[] };
 type Props = { isArabic: boolean };
 
-function currentMonthRange(): { from: string; to: string } {
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const from = new Date(year, month, 1).toLocaleDateString('en-CA');
-  const to = new Date(year, month + 1, 0).toLocaleDateString('en-CA');
+function currentMonthRange(timeZone: string): { from: string; to: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  const year = Number(parts.year);
+  const month = Number(parts.month);
+  const from = `${parts.year}-${parts.month}-01`;
+  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   return { from, to };
 }
 function errorMessage(error: unknown, fallback: string): string {
@@ -33,9 +33,10 @@ function errorMessage(error: unknown, fallback: string): string {
 export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   const auth = useAuth();
   const branchId = auth.branchId;
+  const branchTimezone = auth.branches.find((item) => item.id === branchId)?.timezone ?? 'Africa/Khartoum';
   const canCompareBranches = auth.hasPermission('attendance.analytics.all_branches');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
-  const initial = useMemo(currentMonthRange, []);
+  const initial = useMemo(() => currentMonthRange(branchTimezone), [branchTimezone]);
   const [from, setFrom] = useState(initial.from);
   const [to, setTo] = useState(initial.to);
   const [gender, setGender] = useState('');
@@ -119,7 +120,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
 
   return (
     <div className="space-y-5">
-      <PageHeader title={labels.title} description={labels.description} icon={<BarChart3 className="h-5 w-5" />} />
+      <PageHeader title={labels.title} description={labels.description} />
       <Panel>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
           <label className="text-sm text-slate-600">{labels.from}<input type="date" value={from} onChange={(event) => setFrom(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>
@@ -144,7 +145,8 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
             ].map(([label, value]) => <div key={String(label)} className="rounded-2xl border border-slate-200 bg-white p-4"><p className="text-xs text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold tabular-nums text-slate-900">{number(Number(value))}</p></div>)}
           </div>
           {noData && <EmptyState title={labels.empty} />}
-          <Panel title={labels.byGender} description={labels.currentGender}>
+          <Panel>
+            <div className="mb-3"><h2 className="font-semibold text-slate-900">{labels.byGender}</h2><p className="mt-1 text-xs text-slate-500">{labels.currentGender}</p></div>
             <div className="space-y-3">
               {report.genderDistribution.map((bucket) => (
                 <div key={bucket.gender} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 last:border-0">
@@ -154,7 +156,8 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
               ))}
             </div>
           </Panel>
-          <Panel title={labels.trend}>
+          <Panel>
+            <h2 className="mb-3 font-semibold text-slate-900">{labels.trend}</h2>
             <div className="space-y-3">
               {report.trends.map((day) => <div key={day.date} className="grid grid-cols-[90px_1fr_70px] items-center gap-3 text-sm">
                 <span className="tabular-nums text-slate-600">{day.date}</span>
@@ -163,7 +166,8 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
               </div>)}
             </div>
           </Panel>
-          {comparison && <Panel title={labels.branchComparison}>
+          {comparison && <Panel>
+            <h2 className="mb-3 font-semibold text-slate-900">{labels.branchComparison}</h2>
             <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{number(row.totals.successfulVisits)}</td><td className="p-2 tabular-nums">{number(row.totals.uniqueMembers)}</td><td className="p-2 tabular-nums">{number(row.totals.deniedAttempts)}</td></tr>)}</tbody></table></div>
           </Panel>}
         </>

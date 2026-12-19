@@ -27,12 +27,16 @@ export class OutboxDispatcher {
     workerId: string,
     batchSize = 25,
     leaseSeconds = 60,
+    concurrency = 5,
   ): Promise<OutboxDispatchResult> {
+    if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_DISPATCH_CONCURRENCY) {
+      throw new Error(`concurrency must be an integer between 1 and ${MAX_DISPATCH_CONCURRENCY}`);
+    }
     const result: OutboxDispatchResult = { claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0 };
     for (const eventType of this.handlers.additionalEventTypes()) {
       for (const consumer of this.handlers.additionalConsumersFor(eventType)) {
         const events = await this.outbox.claimConsumerBatch(
-          workerId, consumer.consumerName, [eventType], batchSize, leaseSeconds,
+          workerId, consumer.consumerName, [eventType], Math.min(batchSize, concurrency), leaseSeconds,
         );
         result.claimed += events.length;
         for (const event of events) {

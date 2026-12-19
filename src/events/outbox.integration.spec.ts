@@ -230,7 +230,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     )).rejects.toThrow('audit store unavailable');
     const stillDead = await prisma.$queryRaw<Array<{ status: string }>>`
       SELECT status FROM outbox_consumer_deliveries
-      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}
+      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}::uuid
     `;
     expect(stillDead).toEqual([{ status: 'DEAD_LETTER' }]);
     auditSpy.mockRestore();
@@ -259,7 +259,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     expect(nextClaims.map((claim) => claim.id)).not.toContain(event.id);
     const delivery = await prisma.$queryRaw<Array<{ status: string }>>`
       SELECT status FROM outbox_consumer_deliveries
-      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}
+      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}::uuid
     `;
     expect(delivery).toEqual([{ status: 'DELIVERED' }]);
   });

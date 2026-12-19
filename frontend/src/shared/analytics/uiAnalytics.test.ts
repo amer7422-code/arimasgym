@@ -9,7 +9,6 @@ import {
 
 describe('UI-DS-07 first-party analytics', () => {
   afterEach(() => {
-    window.removeEventListener(UI_ANALYTICS_EVENT, vi.fn());
     resetUiAnalyticsForTests();
   });
 

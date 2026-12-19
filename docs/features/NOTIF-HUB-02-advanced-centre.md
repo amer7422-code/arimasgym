@@ -1,6 +1,6 @@
 # NOTIF-HUB-02 — Enhanced club notification centre
 
-**Status:** Approved implementation scope for a separate draft PR stacked on NOT-002 integration.  
+**Status:** Implemented in PR #267, rebased onto main after NOT-002 integration.  
 **Audience:** Staff dashboard only in this slice; Member inbox remains a separate Member-authenticated API and UI integration is deferred until a member-facing frontend exists.  
 **Persistence:** No new tables or migrations.
 

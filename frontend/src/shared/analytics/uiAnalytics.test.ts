@@ -13,14 +13,16 @@ describe('UI-DS-07 first-party analytics', () => {
   });
 
   it('counts coarse UI events and dispatches a timestamped event without personal data', () => {
-    let received: UiAnalyticsEvent | null = null;
-    const listener = (event: Event) => { received = (event as CustomEvent<UiAnalyticsEvent>).detail; };
+    const received: { current?: UiAnalyticsEvent } = {};
+    const listener = (event: Event) => { received.current = (event as CustomEvent<UiAnalyticsEvent>).detail; };
     window.addEventListener(UI_ANALYTICS_EVENT, listener);
 
     expect(trackUiEvent('screen_viewed', { screen: 'members' })).toBe(true);
-    expect(received).toMatchObject({ name: 'screen_viewed', properties: { screen: 'members' } });
-    expect(Date.parse((received as UiAnalyticsEvent).occurredAt)).not.toBeNaN();
-    expect(Object.keys((received as UiAnalyticsEvent).properties)).toEqual(['screen']);
+    expect(received.current).toMatchObject({ name: 'screen_viewed', properties: { screen: 'members' } });
+    const event = received.current;
+    if (!event) throw new Error('Expected analytics event to be dispatched.');
+    expect(Date.parse(event.occurredAt)).not.toBeNaN();
+    expect(Object.keys(event.properties)).toEqual(['screen']);
     expect(getUiAnalyticsSnapshot().screen_viewed).toBe(1);
 
     window.removeEventListener(UI_ANALYTICS_EVENT, listener);

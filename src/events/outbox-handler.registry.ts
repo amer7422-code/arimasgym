@@ -59,7 +59,7 @@ export class OutboxHandlerRegistry {
   }
 
   private assertEventType(eventType: string): void {
-    if (!/^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$/.test(eventType)) {
+    if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(eventType)) {
       throw new Error('Invalid namespaced event type');
     }
   }

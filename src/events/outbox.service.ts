@@ -277,7 +277,7 @@ export class OutboxService {
       UPDATE outbox_consumer_deliveries
       SET status = 'DEAD_LETTER', locked_at = NULL, lease_expires_at = NULL,
           locked_by = NULL, last_error = ${reasonCode}
-      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
         AND status = 'PROCESSING' AND locked_by = ${leaseToken}
         AND lease_expires_at > NOW()
     `;
@@ -305,7 +305,7 @@ export class OutboxService {
             available_at = ${new Date(Date.now() + delay)},
             locked_at = NULL, lease_expires_at = NULL, locked_by = NULL,
             last_error = ${safeName}
-        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
           AND status = 'PROCESSING' AND locked_by = ${leaseToken}
           AND lease_expires_at > NOW()
       `;

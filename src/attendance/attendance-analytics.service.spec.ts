@@ -20,7 +20,13 @@ function serviceWith(decisions: ReturnType<typeof decision>[]) {
   return new AttendanceAnalyticsService(prisma as never);
 }
 
-const staff = { branchScope: { kind: 'all' } } as StaffContext;
+const staff: StaffContext = {
+  userId: 'test-user',
+  roles: [],
+  permissions: new Set(),
+  branchScope: { kind: 'all' },
+  grants: [],
+};
 const baseQuery = { branchId: branch.id, from: '2026-12-19', to: '2026-12-19' };
 
 describe('AttendanceAnalyticsService privacy suppression', () => {

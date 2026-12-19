@@ -147,6 +147,15 @@ export class AttendanceAnalyticsService {
     return this.aggregateBranch(branch, query.from, query.to, query);
   }
 
+  async exportReport(staff: StaffContext, query: AttendanceAnalyticsFilters & { format: 'CSV' | 'EXCEL' | 'PDF' }) {
+    const report = await this.branchReport(staff, query);
+    return {
+      format: query.format,
+      filename: `attendance-${query.from}-to-${query.to}`,
+      report,
+    };
+  }
+
   async branchComparison(query: AttendanceBranchComparisonFilters) {
     this.validatePeriod(query.from, query.to);
     const branches = await this.prisma.branch.findMany({

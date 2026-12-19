@@ -187,6 +187,40 @@ describe('OutboxService PostgreSQL acceptance', () => {
     await expect(outbox.markConsumerDelivered(consumerName, event.id, claims[0].consumerLeaseToken)).resolves.toBe(true);
   });
 
+  it('lists and owner-replays an independent consumer dead letter', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-consumer-dead-letter';
+    const claims = await outbox.claimConsumerBatch('consumer-dead-worker', consumerName, ['test.event.created'], 10, 60);
+    const claim = claims.find((item) => item.id === event.id);
+    expect(claim).toBeDefined();
+    await expect(outbox.markConsumerDeadLetter(
+      consumerName, event.id, claim!.consumerLeaseToken, 'InvalidConsumerPayload',
+    )).resolves.toBe(true);
+
+    await expect(outbox.replayConsumerDeadLetter(
+      event.id, consumerName, { userId: operatorUserId, roles: ['BRANCH_MANAGER'] }, 'OPERATOR_REVIEWED',
+    )).rejects.toThrow('Only an owner may replay dead-letter deliveries');
+
+    const auditSpy = jest.spyOn(audit, 'record').mockRejectedValueOnce(new Error('audit store unavailable'));
+    await expect(outbox.replayConsumerDeadLetter(
+      event.id, consumerName, { userId: operatorUserId, roles: ['OWNER'] }, 'OPERATOR_REVIEWED',
+    )).rejects.toThrow('audit store unavailable');
+    const stillDead = await prisma.$queryRaw<Array<{ status: string }>>`
+      SELECT status FROM outbox_consumer_deliveries
+      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}
+    `;
+    expect(stillDead).toEqual([{ status: 'DEAD_LETTER' }]);
+    auditSpy.mockRestore();
+
+    await expect(outbox.replayConsumerDeadLetter(
+      event.id, consumerName, { userId: operatorUserId, roles: ['OWNER'] }, 'OPERATOR_REVIEWED',
+    )).resolves.toBe(true);
+    const replayed = await outbox.claimConsumerBatch('consumer-dead-replay', consumerName, ['test.event.created'], 10, 60);
+    expect(replayed.map((item) => item.id)).toContain(event.id);
+    expect(replayed.find((item) => item.id === event.id)?.attempts).toBe(1);
+    await expect(outbox.markConsumerDelivered(consumerName, event.id, replayed.find((item) => item.id === event.id)!.consumerLeaseToken)).resolves.toBe(true);
+  });
+
   it('reconciles a committed ConsumerInbox marker after an interrupted delivery acknowledgement', async () => {
     const event = await createEvent();
     const consumerName = 'integration-consumer-ack-recovery';

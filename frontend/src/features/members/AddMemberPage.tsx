@@ -5,6 +5,7 @@ import {
   Layers, LoaderCircle, MapPin, PlayCircle, Plus, Receipt, Save, ShieldAlert, Trash2, UserCheck, UserPlus, Users, Wallet, X,
 } from 'lucide-react';
 import { ApiError, apiRequest } from '../../api/client';
+import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
 import { useAuth } from '../../auth/AuthProvider';
 import { formatCurrency, formatDate } from '../../shared/formatters';
 import {
@@ -271,6 +272,8 @@ export default function AddMemberPage({ isArabic, onOpenMember, onCancel }: Prop
     setMessage(null);
     try {
       const result = await apiRequest<Saved>('/enrollments', { method: 'POST', body, headers: { 'Idempotency-Key': key } });
+      trackUiEvent('member_created', {}, result.member.id);
+      if (form.subscription.enabled) trackUiEvent('subscription_sold', {}, result.member.id);
       clearPending(pendingScope);
       setPendingSave(null);
       setSaved(result);

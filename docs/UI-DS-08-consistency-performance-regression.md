@@ -26,3 +26,22 @@ Implementation slice: browser-level responsive and accessibility smoke coverage 
 
 ## Baseline interpretation
 Record CI measurements across repeated runs before setting performance budgets. Compare like-for-like production builds and the same browser/runtime. Treat noisy network timing separately from deterministic transfer-size, script-count and DOM-size measures. Any proposed threshold change should include the observed sample range and be reviewed before enforcement.
+
+
+## Regression coverage inventory
+
+Existing browser suites already cover member and subscription workflows, attendance history and scanning, cash sessions, invoices, audit and reports, store catalog and stock visibility, POS sales/cancellation/held carts, staff navigation, branch-scoped administration, and the notification centre. UI-DS-08 extends those suites rather than duplicating their fixtures or rebuilding feature-specific mocks.
+
+### Responsive POS extension
+
+- Reuses the existing POS browser-test setup and mocked branch/product/sale data.
+- Exercises the POS workspace at 360×740, 390×844, 768×900, 1024×900 and 1440×900.
+- Checks page-level horizontal overflow in both Arabic RTL and English LTR.
+- Confirms the workspace heading and product content remain visible at each viewport; verifies the cart in the Arabic baseline before switching language.
+- Does not alter POS behavior, payment semantics, inventory deduction, or any API contract.
+
+### Remaining review items
+
+- Staff and role-management screens should receive focused interaction coverage only where the current suite does not already exercise the behavior.
+- Keep each added test in a dedicated spec or the closest existing feature spec; avoid shared admin navigation tests while the motion and icon workstreams have open changes.
+- Continue treating performance timings as diagnostics until repeated CI runs establish a stable baseline.

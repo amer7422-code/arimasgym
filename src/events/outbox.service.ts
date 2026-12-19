@@ -167,7 +167,7 @@ export class OutboxService {
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(workerId)) throw new Error('Invalid workerId');
     if (!/^[A-Za-z0-9._:-]{1,120}$/.test(consumerName)) throw new Error('Invalid consumerName');
     if (eventTypes.length === 0) return [];
-    if (eventTypes.some((type) => !/^[a-z][a-z0-9]*(\\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
+    if (eventTypes.some((type) => !/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(type))) throw new Error('Invalid event type filter');
     const limit = Math.max(1, Math.min(MAX_BATCH_SIZE, Math.floor(requestedLimit)));
     const lease = Math.max(10, Math.min(MAX_LEASE_SECONDS, Math.floor(leaseSeconds)));
     const leaseToken = workerId.slice(0, 60) + ':' + randomUUID();

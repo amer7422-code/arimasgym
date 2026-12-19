@@ -19,6 +19,61 @@ export class OutboxDispatcher {
     private readonly handlers: OutboxHandlerRegistry,
   ) {}
 
+  /**
+   * Dispatches only additional consumers using their own delivery rows and leases.
+   * It never invokes primary handlers and never changes OutboxEvent.status.
+   */
+  async dispatchAdditionalConsumersOnce(
+    workerId: string,
+    batchSize = 25,
+    leaseSeconds = 60,
+  ): Promise<OutboxDispatchResult> {
+    const result: OutboxDispatchResult = { claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0 };
+    for (const eventType of this.handlers.additionalEventTypes()) {
+      for (const consumer of this.handlers.additionalConsumersFor(eventType)) {
+        const events = await this.outbox.claimConsumerBatch(
+          workerId, consumer.consumerName, [eventType], batchSize, leaseSeconds,
+        );
+        result.claimed += events.length;
+        for (const event of events) {
+          try {
+            if (event.schemaVersion !== 1) {
+              result.unsupported += 1;
+              const done = await this.outbox.markConsumerDeadLetter(
+                consumer.consumerName, event.id, event.consumerLeaseToken, 'UnsupportedSchemaVersion',
+              );
+              if (done) result.failed += 1;
+              else result.leaseLost += 1;
+              continue;
+            }
+            await consumer.handler.handle(event);
+            const done = await this.outbox.markConsumerDelivered(
+              consumer.consumerName, event.id, event.consumerLeaseToken,
+            );
+            if (done) result.delivered += 1;
+            else result.leaseLost += 1;
+          } catch (error) {
+            if (error instanceof OutboxPermanentError) {
+              result.unsupported += 1;
+              const done = await this.outbox.markConsumerDeadLetter(
+                consumer.consumerName, event.id, event.consumerLeaseToken, error.code,
+              );
+              if (done) result.failed += 1;
+              else result.leaseLost += 1;
+            } else {
+              const done = await this.outbox.markConsumerFailed(
+                consumer.consumerName, event.id, event.consumerLeaseToken, error,
+              );
+              if (done) result.failed += 1;
+              else result.leaseLost += 1;
+            }
+          }
+        }
+      }
+    }
+    return result;
+  }
+
   async dispatchOnce(
     workerId: string,
     batchSize = 25,

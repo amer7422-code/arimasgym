@@ -276,30 +276,32 @@ export class OutboxService {
   }
 
   async markConsumerFailed(consumerName: string, eventId: string, leaseToken: string, error: unknown): Promise<boolean> {
-    const rows = await this.prisma.$queryRaw<Array<{ attempts: number }>>`
-      SELECT attempts FROM outbox_consumer_deliveries
-      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
-        AND status = 'PROCESSING' AND locked_by = ${leaseToken}
-        AND lease_expires_at > NOW()
-      FOR UPDATE
-    `;
-    if (rows.length === 0) return false;
-    const attempts = rows[0].attempts;
-    const dead = attempts >= MAX_ATTEMPTS;
-    const errorName = error instanceof Error ? error.name : 'Error';
-    const safeName = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName : 'Error';
-    const delay = retryDelayMs(attempts);
-    const result = await this.prisma.$executeRaw`
-      UPDATE outbox_consumer_deliveries
-      SET status = ${dead ? 'DEAD_LETTER' : 'PENDING'},
-          available_at = ${new Date(Date.now() + delay)},
-          locked_at = NULL, lease_expires_at = NULL, locked_by = NULL,
-          last_error = ${safeName}
-      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
-        AND status = 'PROCESSING' AND locked_by = ${leaseToken}
-        AND lease_expires_at > NOW()
-    `;
-    return result === 1;
+    return this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ attempts: number }>>`
+        SELECT attempts FROM outbox_consumer_deliveries
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+          AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+          AND lease_expires_at > NOW()
+        FOR UPDATE
+      `;
+      if (rows.length === 0) return false;
+      const attempts = rows[0].attempts;
+      const dead = attempts >= MAX_ATTEMPTS;
+      const errorName = error instanceof Error ? error.name : 'Error';
+      const safeName = /^[A-Za-z][A-Za-z0-9_]{0,80}$/.test(errorName) ? errorName : 'Error';
+      const delay = retryDelayMs(attempts);
+      const result = await tx.$executeRaw`
+        UPDATE outbox_consumer_deliveries
+        SET status = ${dead ? 'DEAD_LETTER' : 'PENDING'},
+            available_at = ${new Date(Date.now() + delay)},
+            locked_at = NULL, lease_expires_at = NULL, locked_by = NULL,
+            last_error = ${safeName}
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+          AND status = 'PROCESSING' AND locked_by = ${leaseToken}
+          AND lease_expires_at > NOW()
+      `;
+      return result === 1;
+    });
   }
 
   // Dead-letter replay is owner-only and audited in the same transaction as the state change.

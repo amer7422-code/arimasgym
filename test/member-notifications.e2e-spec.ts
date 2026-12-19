@@ -22,6 +22,25 @@ describe('member notifications (e2e)', () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
 
+    const activatedAt = new Date(Date.now() - 60_000);
+    await prisma.featureActivation.create({
+      data: { key: 'NOT-002', activatedAt },
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: 'MEMBER_NOTIFICATIONS_ACTIVATED',
+        entity: 'feature_activation',
+        entityId: 'NOT-002',
+        actorRoles: ['SYSTEM'],
+        data: {
+          consumerName: 'member-in-app-subscription-sold-v1',
+          activatedAt: activatedAt.toISOString(),
+          cutoffField: 'OutboxEvent.occurredAt',
+          source: 'database_migration',
+        },
+      },
+    });
+
     const branch = await prisma.branch.create({ data: { code: 'NTF1', name: 'Notifications Test' } });
     branchId = branch.id;
     const [userA, userB] = await Promise.all([

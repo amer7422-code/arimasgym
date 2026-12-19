@@ -31,7 +31,10 @@ const baseQuery = { branchId: branch.id, from: '2026-12-19', to: '2026-12-19' };
 
 describe('AttendanceAnalyticsService privacy suppression', () => {
   it('suppresses every member metric for a gender-filtered cohort smaller than five', async () => {
-    const decisions = Array.from({ length: 4 }, (_, index) => decision(`male-${index}`, 'MALE', index));
+    const decisions = [
+      ...Array.from({ length: 4 }, (_, index) => decision(`male-${index}`, 'MALE', index)),
+      { ...decision('guest-placeholder', null, 10), memberId: null, leadId: 'lead-1' },
+    ];
     const report = await serviceWith(decisions).branchReport(staff, { ...baseQuery, gender: 'MALE' });
 
     expect(report.privacySuppressed).toBe(true);
@@ -40,11 +43,15 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
       uniqueMembers: null,
       averageVisitsPerMember: null,
       deniedAttempts: null,
+      guestVisits: null,
+      guestDeniedAttempts: null,
     });
     expect(report.trends[0]).toMatchObject({
       successfulVisits: null,
       uniqueMembers: null,
       deniedAttempts: null,
+      guestVisits: null,
+      guestDeniedAttempts: null,
       privacySuppressed: true,
     });
   });
@@ -82,6 +89,8 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
       ...query, compareFrom: '2026-12-01', compareTo: '2026-12-01',
     });
     expect(comparison.changes.successfulVisits).toMatchObject({ current: null, previous: null, suppressed: true });
+    expect(comparison.changes.guestVisits).toMatchObject({ current: null, previous: null, suppressed: true });
+    expect(comparison.changes.guestDeniedAttempts).toMatchObject({ current: null, previous: null, suppressed: true });
 
     const branches = await analytics.branchComparison(query);
     expect(branches.branches[0].privacySuppressed).toBe(true);
@@ -89,5 +98,7 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
     const report = await analytics.exportReport(staff, { ...query, format: 'CSV' });
     expect(report.report.privacySuppressed).toBe(true);
     expect(report.report.totals.successfulVisits).toBeNull();
+    expect(report.report.totals.guestVisits).toBeNull();
+    expect(report.report.totals.guestDeniedAttempts).toBeNull();
   });
 });

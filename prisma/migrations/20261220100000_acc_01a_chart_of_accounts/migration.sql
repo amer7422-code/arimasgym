@@ -51,10 +51,10 @@ LANGUAGE plpgsql AS $$
 DECLARE
   parent_type "AccountType";
   parent_posting BOOLEAN;
-  has_children BOOLEAN;
+  parent_active BOOLEAN;
 BEGIN
   IF NEW."parent_code" IS NOT NULL THEN
-    SELECT "type", "is_posting" INTO parent_type, parent_posting
+    SELECT "type", "is_posting", "is_active" INTO parent_type, parent_posting, parent_active
       FROM "ledger_accounts" WHERE "code" = NEW."parent_code";
     IF NOT FOUND THEN
       RAISE EXCEPTION 'parent ledger account does not exist' USING ERRCODE = 'foreign_key_violation';
@@ -65,6 +65,27 @@ BEGIN
     IF parent_posting THEN
       RAISE EXCEPTION 'posting ledger account cannot have children' USING ERRCODE = 'check_violation';
     END IF;
+    IF NEW."is_active" AND NOT parent_active THEN
+      RAISE EXCEPTION 'active ledger account cannot have an inactive parent' USING ERRCODE = 'check_violation';
+    END IF;
+    IF EXISTS (
+      WITH RECURSIVE ancestors("code", "parent_code") AS (
+        SELECT "code", "parent_code" FROM "ledger_accounts" WHERE "code" = NEW."parent_code"
+        UNION ALL
+        SELECT account."code", account."parent_code"
+        FROM "ledger_accounts" account
+        JOIN ancestors ON account."code" = ancestors."parent_code"
+      )
+      SELECT 1 FROM ancestors WHERE "code" = NEW."code"
+    ) THEN
+      RAISE EXCEPTION 'ledger account hierarchy cannot contain cycles' USING ERRCODE = 'check_violation';
+    END IF;
+  END IF;
+
+  IF NOT NEW."is_active" AND EXISTS (
+    SELECT 1 FROM "ledger_accounts" WHERE "parent_code" = NEW."code" AND "is_active"
+  ) THEN
+    RAISE EXCEPTION 'cannot deactivate a grouping account with active children' USING ERRCODE = 'check_violation';
   END IF;
 
   IF NEW."is_posting" AND EXISTS (
@@ -82,6 +103,7 @@ CREATE TRIGGER ledger_accounts_hierarchy_guard
 -- Rollback (only if this ACC-01A schema is not yet used):
 -- DROP TRIGGER IF EXISTS ledger_accounts_hierarchy_guard ON "ledger_accounts";
 -- DROP FUNCTION IF EXISTS validate_ledger_account_hierarchy();
+-- UPDATE "ledger_accounts" SET "parent_code" = NULL WHERE "parent_code" IN ('1','2','3','4','5');
 -- DELETE FROM "ledger_accounts" WHERE "code" IN ('1','2','3','4','5');
 -- ALTER TABLE "ledger_accounts" DROP CONSTRAINT IF EXISTS "ledger_accounts_parent_not_self_chk";
 -- ALTER TABLE "ledger_accounts" DROP CONSTRAINT IF EXISTS "ledger_accounts_parent_code_fkey";

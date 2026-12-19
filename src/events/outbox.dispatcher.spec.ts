@@ -228,6 +228,66 @@ describe('OutboxDispatcher', () => {
     expect(memberInbox).toHaveBeenCalledTimes(1);
   });
 
+  it('delivers an additional consumer independently after the primary event was globally delivered', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    const primary = jest.fn().mockResolvedValue(undefined);
+    const memberInbox = jest.fn().mockResolvedValue(undefined);
+    handlers.register('membership.subscription.sold', { handle: primary });
+    handlers.registerConsumer('membership.subscription.sold', 'member-in-app-subscription-sold-v1', { handle: memberInbox });
+    const claimed = { ...event('membership.subscription.sold'), consumerLeaseToken: 'consumer:lease' };
+    const outbox = {
+      claimConsumerBatch: jest.fn().mockResolvedValue([claimed]),
+      markConsumerDelivered: jest.fn().mockResolvedValue(true),
+      markConsumerFailed: jest.fn(),
+      markConsumerDeadLetter: jest.fn(),
+      claimBatch: jest.fn(),
+      markDelivered: jest.fn(),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchAdditionalConsumersOnce('dedicated-worker', 10, 60, 2)).resolves.toEqual({
+      claimed: 1, delivered: 1, failed: 0, leaseLost: 0, unsupported: 0,
+    });
+    expect(outbox.claimConsumerBatch).toHaveBeenCalledWith(
+      'dedicated-worker', 'member-in-app-subscription-sold-v1', ['membership.subscription.sold'], 2, 60,
+    );
+    expect(memberInbox).toHaveBeenCalledWith(expect.objectContaining({ id: 'event-1' }));
+    expect(primary).not.toHaveBeenCalled();
+    expect(outbox.markConsumerDelivered).toHaveBeenCalledWith(
+      'member-in-app-subscription-sold-v1', 'event-1', 'consumer:lease',
+    );
+    expect(outbox.claimBatch).not.toHaveBeenCalled();
+    expect(outbox.markDelivered).not.toHaveBeenCalled();
+  });
+
+  it('retries a failed additional consumer without changing the primary delivery state', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    const primary = jest.fn().mockResolvedValue(undefined);
+    const memberInbox = jest.fn().mockRejectedValue(new Error('member database unavailable'));
+    handlers.register('membership.subscription.sold', { handle: primary });
+    handlers.registerConsumer('membership.subscription.sold', 'member-in-app-subscription-sold-v1', { handle: memberInbox });
+    const claimed = { ...event('membership.subscription.sold'), consumerLeaseToken: 'consumer:lease' };
+    const outbox = {
+      claimConsumerBatch: jest.fn().mockResolvedValue([claimed]),
+      markConsumerFailed: jest.fn().mockResolvedValue(true),
+      markConsumerDelivered: jest.fn(),
+      markConsumerDeadLetter: jest.fn(),
+      markFailed: jest.fn(),
+      markDelivered: jest.fn(),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await expect(dispatcher.dispatchAdditionalConsumersOnce('dedicated-worker')).resolves.toMatchObject({
+      claimed: 1, delivered: 0, failed: 1, leaseLost: 0,
+    });
+    expect(outbox.markConsumerFailed).toHaveBeenCalledWith(
+      'member-in-app-subscription-sold-v1', 'event-1', 'consumer:lease', expect.any(Error),
+    );
+    expect(primary).not.toHaveBeenCalled();
+    expect(outbox.markFailed).not.toHaveBeenCalled();
+    expect(outbox.markDelivered).not.toHaveBeenCalled();
+  });
+
   it('rejects duplicate registrations', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = { handle: jest.fn() };

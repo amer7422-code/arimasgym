@@ -88,12 +88,32 @@ describe('notification centre', () => {
     expect(notificationCopy(leads, true, NOW)).toMatchObject({ title: 'متابعات متأخرة', body: 'يوجد 3 متابعات لعملاء محتملين موعدها اليوم أو فات في فرع الخرطوم.' });
     expect(notificationCopy(cash, false, NOW)).toEqual({ title: 'Cash drawer left open', body: 'The الخرطوم drawer opened by أحمد on an earlier day is still open.', time: 'Opened 20 hours ago' });
     expect(relativeTime(new Date(NOW.getTime() - 15 * 60_000).toISOString(), NOW, false)).toBe('15 minutes ago');
+    expect(relativeTime('not-a-date', NOW, false)).toBe('Time unavailable');
+    expect(relativeTime('not-a-date', NOW, true)).toBe('وقت غير متاح');
   });
 
   it('gives each card buttons that open the screen where the work is done', () => {
     expect(notificationActions(expiring(), true).map((a) => [a.label, a.route])).toEqual([['عرض ملف العميل', '#/members/member-1'], ['قائمة التجديد', '#/club/expiring']]);
     expect(notificationActions(leads, true).map((a) => a.route)).toEqual(['#/leads']);
     expect(notificationActions(cash, true).map((a) => a.route)).toEqual(['#/finance/cash']);
+  });
+
+  it('keeps the notification panel keyboard-dismissible and exposes labeled controls', async () => {
+    const { view } = await mount();
+    const bell = bellOf(view);
+    bell.focus();
+    expect(document.activeElement).toBe(bell);
+    await act(async () => bell.click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    expect(panel).not.toBeNull();
+    const search = panel.querySelector('input[type="search"]') as HTMLInputElement;
+    expect(search.getAttribute('aria-label')).toBe('البحث في الإشعارات');
+    search.focus();
+    expect(document.activeElement).toBe(search);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    });
+    expect(view.querySelector('[role="dialog"]')).toBeNull();
   });
 
   it('shows the unread count, filters by category with counts, and marks one card read', async () => {
@@ -110,6 +130,174 @@ describe('notification centre', () => {
     expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', { method: 'POST', body: { keys: [expiring().key] } });
     expect(panel.querySelector('.notification-card')?.getAttribute('data-read')).toBe('true');
     expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات: 1 غير مقروء');
+  });
+
+  it('filters unread/read state, searches localized content, and limits branch choices to returned alerts', async () => {
+    const secondBranch = '00000000-0000-4000-8000-000000000002';
+    const stockItem: NotificationItem = {
+      key: `stock.low:${secondBranch}:2026-12-17`, kind: 'stock.low', category: 'store',
+      branchId: secondBranch, branchName: 'عطبرة', at: new Date(NOW.getTime() - 30 * 60_000).toISOString(),
+      count: 2, outCount: 1, read: false,
+    };
+    state = { items: [cash, leads, expiring(), stockItem], unreadCount: 3, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    const readStateButtons = () => Array.from(panel.querySelectorAll<HTMLButtonElement>('[aria-label="حالة القراءة"] button'));
+
+    await act(async () => readStateButtons().find((button) => button.textContent?.trim() === 'غير المقروء')?.click());
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(3);
+    await act(async () => readStateButtons().find((button) => button.textContent?.trim() === 'المقروء')?.click());
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(1);
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-kind')).toBe('leads.follow_up_due');
+    await act(async () => readStateButtons().find((button) => button.textContent?.trim() === 'غير المقروء')?.click());
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(3);
+    await act(async () => {
+      const input = panel.querySelector('input[type="search"]') as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input, 'أمنية');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(1);
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-kind')).toBe('subscriptions.expiring');
+
+    await act(async () => {
+      const input = panel.querySelector('input[type="search"]') as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input, '');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    const branch = panel.querySelector('select[aria-label="تصفية حسب الفرع"]') as HTMLSelectElement;
+    expect(branch.options).toHaveLength(3);
+    expect(Array.from(branch.options).map((option) => option.textContent)).toEqual(expect.arrayContaining(['كل الفروع', 'عطبرة', 'الخرطوم']));
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(branch, secondBranch);
+      branch.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(1);
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-kind')).toBe('stock.low');
+  });
+
+  it('composes domain, read-state, branch and text filters without widening results', async () => {
+    const otherBranch = '00000000-0000-4000-8000-000000000002';
+    const otherCash: NotificationItem = {
+      ...cash, key: 'cash.other-branch', branchId: otherBranch, branchName: 'عطبرة', staffName: 'سارة',
+    };
+    state = { items: [cash, leads, expiring(), otherCash], unreadCount: 3, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+
+    await act(async () => buttonWith(panel, 'المالية والصندوق').click());
+    await act(async () => buttonWith(panel, 'غير المقروء').click());
+    const branch = panel.querySelector('select[aria-label="تصفية حسب الفرع"]') as HTMLSelectElement;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(branch, BRANCH);
+      branch.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await act(async () => {
+      const input = panel.querySelector('input[type="search"]') as HTMLInputElement;
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input, 'أحمد');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(1);
+    expect(panel.querySelector('.notification-card')?.getAttribute('data-kind')).toBe('cash.session_left_open');
+    expect(panel.querySelector('.notification-card')?.textContent).toContain('أحمد');
+
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+      setter?.call(branch, otherBranch);
+      branch.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(0);
+    expect(panel.textContent).toContain('لا توجد نتائج تطابق عوامل التصفية.');
+  });
+
+  it('ignores an older refresh response when a newer request has already completed', async () => {
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+
+    let resolveOlder!: (value: { items: NotificationItem[]; unreadCount: number; truncated: boolean }) => void;
+    let resolveNewer!: (value: { items: NotificationItem[]; unreadCount: number; truncated: boolean }) => void;
+    const olderResponse = new Promise<{ items: NotificationItem[]; unreadCount: number; truncated: boolean }>((resolve) => { resolveOlder = resolve; });
+    const newerResponse = new Promise<{ items: NotificationItem[]; unreadCount: number; truncated: boolean }>((resolve) => { resolveNewer = resolve; });
+    mocks.apiRequest
+      .mockImplementationOnce(() => olderResponse)
+      .mockImplementationOnce(() => newerResponse);
+
+    const refresh = panel.querySelector('button[aria-label="تحديث الإشعارات"]') as HTMLButtonElement;
+    await act(async () => refresh.click());
+    // The refresh control is disabled while loading; a focus catch-up can still
+    // start a newer request and exercises the real overlapping-request path.
+    await act(async () => window.dispatchEvent(new Event('focus')));
+
+    const newerItem = expiring({ key: 'newer-response', memberName: 'New response' });
+    const olderItem = expiring({ key: 'older-response', memberName: 'Old response' });
+    await act(async () => {
+      resolveNewer({ items: [newerItem], unreadCount: 1, truncated: false });
+      await newerResponse;
+    });
+    await act(async () => {
+      resolveOlder({ items: [olderItem], unreadCount: 1, truncated: false });
+      await olderResponse;
+    });
+
+    expect(panel.querySelector('.notification-card')?.textContent).toContain('New response');
+    expect(panel.querySelector('.notification-card')?.textContent).not.toContain('Old response');
+  });
+
+  it('orders valid timestamps newest-first and keeps source order for invalid or equal timestamps', async () => {
+    const older = expiring({ key: 'older', memberName: 'Older', at: '2026-12-16T10:00:00.000Z' });
+    const newer = expiring({ key: 'newer', memberName: 'Newer', at: '2026-12-17T14:00:00.000Z' });
+    const invalidFirst = expiring({ key: 'invalid-first', memberName: 'Invalid first', at: 'not-a-date' });
+    const invalidSecond = expiring({ key: 'invalid-second', memberName: 'Invalid second', at: 'also-not-a-date' });
+    const equalFirst = expiring({ key: 'equal-first', memberName: 'Equal first', at: '2026-12-17T12:00:00.000Z' });
+    const equalSecond = expiring({ key: 'equal-second', memberName: 'Equal second', at: '2026-12-17T12:00:00.000Z' });
+    state = {
+      items: [older, invalidFirst, equalFirst, newer, invalidSecond, equalSecond],
+      unreadCount: 6,
+      truncated: false,
+    };
+    const { view } = await mount();
+    await act(async () => root?.render(<NotificationBell isArabic={false} onOpen={vi.fn()} />));
+    await act(async () => bellOf(view).click());
+    expect(Array.from(view.querySelectorAll('.notification-card'))).toHaveLength(6);
+    const titles = Array.from(view.querySelectorAll('.notification-card p')).filter((node) => node.className.includes('font-extrabold')).map((node) => node.textContent);
+    expect(titles).toEqual([
+      'Newer: subscription about to end',
+      'Equal first: subscription about to end',
+      'Equal second: subscription about to end',
+      'Older: subscription about to end',
+      'Invalid first: subscription about to end',
+      'Invalid second: subscription about to end',
+    ]);
+  });
+
+  it('marks only visible unread alerts and keeps cached alerts visible after refresh failure', async () => {
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    await act(async () => buttonWith(panel, 'غير المقروء').click());
+    await act(async () => buttonWith(panel, 'تعليم الظاهر كمقروء').click());
+    expect(mocks.apiRequest).toHaveBeenCalledWith('/notifications/read', {
+      method: 'POST', body: { keys: [expiring().key, cash.key] },
+    });
+    expect(bellOf(view).getAttribute('aria-label')).toBe('الإشعارات');
+    const allReadStates = Array.from(panel.querySelectorAll<HTMLButtonElement>('[aria-label="حالة القراءة"] button'));
+    const allStates = allReadStates.find((button) => button.textContent?.trim() === 'الكل');
+    await act(async () => allStates?.click());
+
+    mocks.apiRequest.mockRejectedValueOnce(new Error('offline'));
+    await act(async () => (panel.querySelector('button[aria-label="تحديث الإشعارات"]') as HTMLButtonElement).click());
+    expect(panel.querySelector('[role="alert"]')?.textContent).toContain('تعذر تحميل الإشعارات.');
+    expect(panel.querySelectorAll('.notification-card')).toHaveLength(3);
+    await act(async () => buttonWith(panel, 'إعادة المحاولة').click());
+    expect(panel.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('opens a screen from a card, marking it read and closing the panel', async () => {
@@ -172,6 +360,37 @@ describe('notification centre linked to the app', () => {
     expect(notificationActions(followUps, true).map((a) => a.route)).toEqual(['#/club/follow-ups']);
     expect(notificationActions(stock, true).map((a) => a.route)).toEqual(['#/store/products']);
     expect(notificationActions(failed, true).map((a) => a.route)).toEqual(['#/marketing/whatsapp/messages']);
+  });
+
+  it('groups the existing alert kinds into the main operating domains of a sports club', async () => {
+    const attendance: NotificationItem = {
+      key: 'attendance.late_today:00000000-0000-4000-8000-000000000001:2026-12-17',
+      kind: 'attendance.late_today', category: 'team', branchId: BRANCH, branchName: 'الخرطوم', at, count: 2, read: false,
+    };
+    const booking: NotificationItem = {
+      key: 'bookings.waiting_confirmation:00000000-0000-4000-8000-000000000001:1765980000000',
+      kind: 'bookings.waiting_confirmation', category: 'subscriptions', branchId: BRANCH, branchName: 'الخرطوم', at, count: 1, read: false,
+    };
+    const payroll: NotificationItem = {
+      key: 'payroll.review_pending:00000000-0000-4000-8000-000000000001:1765980000000',
+      kind: 'payroll.review_pending', category: 'team', branchId: BRANCH, branchName: 'الخرطوم', at, read: false,
+    };
+    state = { items: [cash, leads, followUps, stock, failed, attendance, booking, payroll], unreadCount: 8, truncated: false };
+    const { view } = await mount();
+    await act(async () => bellOf(view).click());
+    const panel = view.querySelector('[role="dialog"]') as HTMLElement;
+    const cases: [string, string[]][] = [
+      ['الأعضاء والمتابعات', ['leads.follow_up_due', 'members.follow_up_due']],
+      ['المالية والصندوق', ['payroll.review_pending', 'cash.session_left_open']],
+      ['الموظفون والموارد البشرية', ['attendance.late_today']],
+      ['الرسائل والاتصال', ['whatsapp.messages_failed']],
+      ['الخدمات والحجوزات', ['bookings.waiting_confirmation']],
+      ['المتجر والمخزون', ['stock.low']],
+    ];
+    for (const [label, expected] of cases) {
+      await act(async () => buttonWith(panel, label).click());
+      expect(Array.from(panel.querySelectorAll('.notification-card')).map((card) => card.getAttribute('data-kind'))).toEqual(expected);
+    }
   });
 
   it('shows a plain card for a kind of alert this screen does not know yet', () => {

@@ -207,3 +207,50 @@ test('a held cart remains on the branch server across reload and is resumed from
   await expect(page.getByRole('main').getByRole('complementary', { name: 'السلة' }).getByText('السلة فارغة. اختر منتجًا لإضافته.')).toBeVisible();
   expect(posts).toHaveLength(0);
 });
+
+
+test('UI-DS-08 point of sale stays usable without page overflow across phone, tablet and desktop in RTL and LTR', async ({ page }) => {
+  await setup(page, ['product.read', 'pos.sell', 'order.read'], (route) => {
+    if (route.request().method() === 'POST') return json(route, sale, 201);
+    return json(route, { items: [sale], total: 1, page: 1, pageSize: 25 });
+  });
+
+  const sidebar = page.getByRole('complementary');
+  await sidebar.hover();
+  await sidebar.getByRole('button', { name: 'نقطة البيع' }).click();
+  await page.mouse.move(640, 400);
+
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'نقطة البيع', level: 1 })).toBeVisible();
+  await main.getByRole('button', { name: 'إضافة مياه إلى السلة' }).click();
+  const cart = main.getByRole('complementary', { name: 'السلة' });
+  await expect(cart.getByText('2500.00 SDG').first()).toBeVisible();
+
+  const direction = () => page.evaluate(() => getComputedStyle(document.documentElement).direction);
+  expect(await direction()).toBe('rtl');
+
+  const assertResponsiveLayout = async (languageDirection) => {
+    for (const viewport of [
+      { width: 360, height: 740 },
+      { width: 390, height: 844 },
+      { width: 768, height: 900 },
+      { width: 1024, height: 900 },
+      { width: 1440, height: 900 },
+    ]) {
+      await page.setViewportSize(viewport);
+      await expect(main.getByRole('heading', { name: /نقطة البيع|Point of Sale/ })).toBeVisible();
+      await expect(main.getByRole('button', { name: /إضافة مياه إلى السلة|Add مياه to cart/ })).toBeVisible();
+      await expect(cart).toBeVisible();
+      const overflow = await page.evaluate(() => (
+        document.documentElement.scrollWidth - document.documentElement.clientWidth
+      ));
+      expect(overflow, `no page-level horizontal overflow at ${viewport.width}px in ${languageDirection}`)
+        .toBeLessThanOrEqual(0);
+    }
+  };
+
+  await assertResponsiveLayout('RTL');
+  await page.getByRole('button', { name: 'تغيير اللغة' }).click();
+  await expect.poll(direction).toBe('ltr');
+  await assertResponsiveLayout('LTR');
+});

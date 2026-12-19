@@ -3690,15 +3690,19 @@ test('the notification centre lists alert cards by category, opens their screens
   await expect(panel.getByText('منذ ساعتين')).toBeVisible();
 
   // Categories filter the cards and show their counts.
-  await panel.getByRole('button', { name: /الفريق والصندوق/ }).click();
+  await panel.getByRole('button', { name: /المالية والصندوق/ }).click();
   await expect(panel.locator('.notification-card')).toHaveCount(1);
   await expect(panel.getByText('صندوق لم يُغلق')).toBeVisible();
   await panel.getByRole('button', { name: 'تعليم كمقروء: صندوق لم يُغلق' }).click();
   await expect(page.getByRole('button', { name: 'الإشعارات: 2 غير مقروء' })).toBeVisible();
 
   // A card's button opens its screen and marks it read.
-  await panel.getByRole('button', { name: /^الكل/ }).click();
-  await panel.getByRole('button', { name: 'قائمة التجديد' }).click();
+  // Reset both independent filters: changing read status must not leave the finance category active.
+  await panel.locator('[role="group"][aria-label="تصنيف الإشعارات"] button').first().click();
+  await panel.getByRole('group', { name: 'حالة القراءة' }).getByRole('button', { name: 'الكل', exact: true }).click();
+  const renewalCard = panel.locator('.notification-card[data-kind="subscriptions.expiring"]');
+  await expect(renewalCard).toBeVisible();
+  await renewalCard.getByRole('button', { name: 'قائمة التجديد', exact: true }).click();
   await expect(page).toHaveURL(/#\/club\/expiring$/);
   await expect(panel).toHaveCount(0);
   expect(notifications.reads).toEqual([

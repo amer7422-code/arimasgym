@@ -113,7 +113,7 @@ describe('Outbox worker process lifecycle', () => {
   it('captures SIGTERM during Nest bootstrap and closes without starting a poll', async () => {
     const registry = new OutboxHandlerRegistry();
     registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
-    const dispatcher = { dispatchOnce: jest.fn() } as unknown as OutboxDispatcher;
+    const dispatcher = { dispatchAdditionalConsumersOnce: jest.fn() } as unknown as OutboxDispatcher;
     const app = createApp(registry, dispatcher);
     jest.mocked(NestFactory.createApplicationContext).mockImplementation(async () => {
       process.emit('SIGTERM');
@@ -121,7 +121,7 @@ describe('Outbox worker process lifecycle', () => {
     });
 
     await expect(runOutboxWorker()).resolves.toBeUndefined();
-    expect(dispatcher.dispatchOnce).not.toHaveBeenCalled();
+    expect(dispatcher.dispatchAdditionalConsumersOnce).not.toHaveBeenCalled();
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 
@@ -131,7 +131,7 @@ describe('Outbox worker process lifecycle', () => {
     const registry = new OutboxHandlerRegistry();
     registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = {
-      dispatchOnce: jest.fn()
+      dispatchAdditionalConsumersOnce: jest.fn()
         .mockRejectedValueOnce(new Error('database unavailable'))
         .mockImplementationOnce(async () => {
           process.emit('SIGTERM');
@@ -142,9 +142,9 @@ describe('Outbox worker process lifecycle', () => {
     jest.mocked(NestFactory.createApplicationContext).mockResolvedValue(app as never);
 
     await expect(runOutboxWorker()).resolves.toBeUndefined();
-    expect(dispatcher.dispatchOnce).toHaveBeenCalledTimes(2);
-    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(1, expect.any(String), 25, 60, 3, undefined, true);
-    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(2, expect.any(String), 25, 60, 3, undefined, true);
+    expect(dispatcher.dispatchAdditionalConsumersOnce).toHaveBeenCalledTimes(2);
+    expect(dispatcher.dispatchAdditionalConsumersOnce).toHaveBeenNthCalledWith(1, expect.any(String), 25, 60);
+    expect(dispatcher.dispatchAdditionalConsumersOnce).toHaveBeenNthCalledWith(2, expect.any(String), 25, 60);
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 
@@ -152,7 +152,7 @@ describe('Outbox worker process lifecycle', () => {
     const registry = new OutboxHandlerRegistry();
     registry.register('member.created', { handle: jest.fn().mockResolvedValue(undefined) });
     const dispatcher = {
-      dispatchOnce: jest.fn().mockImplementation(async () => {
+      dispatchAdditionalConsumersOnce: jest.fn().mockImplementation(async () => {
         process.emit('SIGTERM');
         return { claimed: 0, delivered: 0, failed: 0, leaseLost: 0, unsupported: 0 };
       }),
@@ -161,7 +161,7 @@ describe('Outbox worker process lifecycle', () => {
     jest.mocked(NestFactory.createApplicationContext).mockResolvedValue(app as never);
 
     await expect(runOutboxWorker()).resolves.toBeUndefined();
-    expect(dispatcher.dispatchOnce).toHaveBeenCalledTimes(1);
+    expect(dispatcher.dispatchAdditionalConsumersOnce).toHaveBeenCalledTimes(1);
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 });

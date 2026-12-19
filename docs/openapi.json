@@ -35975,6 +35975,151 @@
         ],
         "x-branch-scope": "Organization-level permission is required; branch-level grants cannot access this route"
       }
+    },
+    "/attendance/analytics/export": {
+      "get": {
+        "operationId": "get_attendance_analytics_export",
+        "summary": "Get an attendance report dataset for CSV, Excel or PDF export",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read",
+          "attendance.report.export"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "CSV",
+                "EXCEL",
+                "PDF"
+              ]
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Export dataset; client renders the selected file format",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "format",
+                    "filename",
+                    "report"
+                  ],
+                  "properties": {
+                    "format": {
+                      "type": "string",
+                      "enum": [
+                        "CSV",
+                        "EXCEL",
+                        "PDF"
+                      ]
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "report": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range or export format"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Analytics or export permission denied"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Branch scope; both attendance.analytics.read and attendance.report.export are required"
+      }
     }
   },
   "components": {

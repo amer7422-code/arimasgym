@@ -75,3 +75,11 @@ export function resetUiAnalyticsForTests(): void {
   for (const name of Object.keys(counts) as UiAnalyticsEventName[]) counts[name] = 0;
   emittedKeys.clear();
 }
+
+/**
+ * Shared POS completion entry point for direct sales and idempotency recovery.
+ * Both paths pass the server's sale ID so the same confirmed sale counts once per tab.
+ */
+export function trackPosSaleCompleted(saleId: string): boolean {
+  return trackUiEvent('pos_sale_completed', {}, saleId);
+}

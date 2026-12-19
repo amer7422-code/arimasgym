@@ -48,7 +48,9 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const eventIds = events.map((event) => event.id);
     if (eventIds.length) {
       await prisma.consumerInbox.deleteMany({ where: { eventId: { in: eventIds } } });
-      await prisma.$executeRaw`DELETE FROM outbox_consumer_deliveries WHERE event_id = ANY(${eventIds}::uuid[])`;
+      for (const eventId of eventIds) {
+        await prisma.$executeRaw`DELETE FROM outbox_consumer_deliveries WHERE event_id = ${eventId}::uuid`;
+      }
       await prisma.outboxEvent.deleteMany({ where: { id: { in: eventIds } } });
     }
   });
@@ -183,6 +185,26 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const claims = [...first, ...second].filter((claim) => claim.id === event.id);
     expect(claims).toHaveLength(1);
     await expect(outbox.markConsumerDelivered(consumerName, event.id, claims[0].consumerLeaseToken)).resolves.toBe(true);
+  });
+
+  it('reconciles a committed ConsumerInbox marker after an interrupted delivery acknowledgement', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-consumer-ack-recovery';
+    const claims = await outbox.claimConsumerBatch('consumer-ack-worker', consumerName, ['test.event.created'], 10, 60);
+    expect(claims.map((claim) => claim.id)).toContain(event.id);
+
+    await expect(outbox.processOnce(consumerName, event.id, async () => 'committed')).resolves.toEqual({
+      duplicate: false, result: 'committed',
+    });
+    // Simulate a process crash after the inbox transaction committed but before
+    // markConsumerDelivered could persist its acknowledgement.
+    const nextClaims = await outbox.claimConsumerBatch('consumer-ack-recovery', consumerName, ['test.event.created'], 10, 60);
+    expect(nextClaims.map((claim) => claim.id)).not.toContain(event.id);
+    const delivery = await prisma.$queryRaw<Array<{ status: string }>>`
+      SELECT status FROM outbox_consumer_deliveries
+      WHERE consumer_name = ${consumerName} AND event_id = ${event.id}
+    `;
+    expect(delivery).toEqual([{ status: 'DELIVERED' }]);
   });
 
   it('deduplicates consumer processing in PostgreSQL', async () => {

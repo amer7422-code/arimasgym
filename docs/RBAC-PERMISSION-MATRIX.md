@@ -230,7 +230,7 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | All `/invoices/*` reads | `invoice.read` |
 | `POST /check-ins` | `checkin.record` |
 | `GET /check-ins` and `GET /members/{id}/attendance-calendar` | `checkin.history.read` |
-| `GET /attendance/analytics/summary`, `/by-gender`, `/trends` | `attendance.analytics.read` (branch) |
+| `GET /attendance/analytics/summary`, `/by-gender`, `/trends`, `/period-comparison` | `attendance.analytics.read` (branch) |
 | `GET /attendance/analytics/branches` | `attendance.analytics.all_branches` (ORG; no branch-only grants) |
 | `GET /attendance/analytics/export` | `attendance.analytics.read` + `attendance.report.export` (both required; branch scope) |
 | All `/reports/*` operations | `report.view` |

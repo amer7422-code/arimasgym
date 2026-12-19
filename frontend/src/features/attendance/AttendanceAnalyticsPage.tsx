@@ -26,6 +26,28 @@ function currentMonthRange(timeZone: string): { from: string; to: string } {
   const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   return { from, to };
 }
+
+function csvCell(value: unknown): string {
+  let text = String(value ?? '');
+  if (/^[=+@-]/.test(text)) text = `'${text}`;
+  return `"${text.replaceAll('"', '""')}"`;
+}
+function escapeHtml(value: unknown): string {
+  return String(value ?? '').replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character] ?? character);
+}
+function downloadBlob(filename: string, content: BlobPart, type: string): void {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError || error instanceof Error ? error.message : fallback;
 }
@@ -35,6 +57,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   const branchId = auth.branchId;
   const branchTimezone = auth.branches.find((item) => item.id === branchId)?.timezone ?? 'Africa/Khartoum';
   const canCompareBranches = auth.hasPermission('attendance.analytics.all_branches');
+  const canExport = auth.hasPermission('attendance.analytics.read') && auth.hasPermission('attendance.report.export');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
   const initial = useMemo(() => currentMonthRange(branchTimezone), [branchTimezone]);
   const [from, setFrom] = useState(initial.from);
@@ -82,6 +105,10 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     loading: isArabic ? 'جارٍ تحميل التحليلات…' : 'Loading analytics…',
     empty: isArabic ? 'لا توجد بيانات حضور في هذه الفترة.' : 'No attendance data for this period.',
     retry: isArabic ? 'تحديث' : 'Refresh',
+    exportCsv: isArabic ? 'تصدير CSV' : 'Export CSV',
+    exportExcel: isArabic ? 'تصدير Excel' : 'Export Excel',
+    exportPdf: isArabic ? 'طباعة / PDF' : 'Print / PDF',
+    exportError: isArabic ? 'تعذر تجهيز التقرير للتصدير.' : 'Could not prepare the report for export.',
   };
 
   useEffect(() => {
@@ -118,6 +145,50 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   const maxVisits = Math.max(1, ...(report?.trends.map((day) => day.successfulVisits) ?? []));
   const noData = report && report.totals.successfulVisits === 0 && report.totals.deniedAttempts === 0 && report.totals.guestVisits === 0;
 
+  const exportReport = async (format: 'CSV' | 'EXCEL' | 'PDF') => {
+    if (!branchId || !canExport) return;
+    try {
+      const params = new URLSearchParams({ branchId, from, to, format });
+      if (gender) params.set('gender', gender);
+      if (method) params.set('method', method);
+      if (result) params.set('result', result);
+      const response = await apiRequest<{ format: 'CSV' | 'EXCEL' | 'PDF'; filename: string; report: AnalyticsReport }>(
+        `/attendance/analytics/export?${params.toString()}`,
+      );
+      const exportRows: unknown[][] = [
+        ['Branch', response.report.branch.name],
+        ['Period', response.report.period.from, response.report.period.to],
+        ['Successful visits', response.report.totals.successfulVisits],
+        ['Unique members', response.report.totals.uniqueMembers],
+        ['Average visits per member', response.report.totals.averageVisitsPerMember],
+        ['Denied attempts', response.report.totals.deniedAttempts],
+        ['Guest visits', response.report.totals.guestVisits],
+        ['Denied guest attempts', response.report.totals.guestDeniedAttempts],
+        ['Gender basis', response.report.genderBasis],
+        ...response.report.genderDistribution.map((bucket) => ['Gender', genderLabel(bucket.gender), bucket.suppressed ? labels.suppressed : bucket.members, bucket.suppressed ? '' : bucket.visits]),
+        ...response.report.trends.map((day) => ['Day', day.date, day.successfulVisits, day.uniqueMembers, day.deniedAttempts, day.guestVisits, day.guestDeniedAttempts]),
+      ];
+      if (format === 'CSV') {
+        const csv = '\\uFEFF' + exportRows.map((row) => row.map(csvCell).join(',')).join('\\r\\n');
+        downloadBlob(`${response.filename}.csv`, csv, 'text/csv;charset=utf-8');
+      } else if (format === 'EXCEL') {
+        const table = exportRows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('');
+        const workbook = `<!doctype html><html><head><meta charset="utf-8"></head><body><table>${table}</table></body></html>`;
+        downloadBlob(`${response.filename}.xls`, workbook, 'application/vnd.ms-excel;charset=utf-8');
+      } else {
+        const printWindow = window.open('', '_blank');
+        if (!printWindow) throw new Error(labels.exportError);
+        const table = exportRows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('');
+        printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(response.filename)}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px}tr:nth-child(even){background:#f7f7f7}@media print{body{padding:0}}</style></head><body><h1>${escapeHtml(response.report.branch.name)}</h1><p>${escapeHtml(response.report.period.from)} — ${escapeHtml(response.report.period.to)}</p><table>${table}</table></body></html>`);
+        printWindow.document.close();
+        printWindow.focus();
+        printWindow.print();
+      }
+    } catch (reason) {
+      setError(errorMessage(reason, labels.exportError));
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader title={labels.title} description={labels.description} />
@@ -129,7 +200,14 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
           <label className="text-sm text-slate-600">{labels.method}<select value={method} onChange={(event) => setMethod(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="QR">{labels.qr}</option><option value="MANUAL">{labels.manual}</option><option value="INVITE">{labels.invite}</option></select></label>
           <label className="text-sm text-slate-600">{labels.result}<select value={result} onChange={(event) => setResult(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="ALLOWED">{labels.allowed}</option><option value="DENIED">{labels.denied}</option></select></label>
         </div>
-        <div className="mt-3 flex justify-end"><button type="button" onClick={() => setRefreshKey((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"><RefreshCw className="h-4 w-4" />{labels.retry}</button></div>
+        <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+          {canExport && <>
+            <button type="button" onClick={() => void exportReport('CSV')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportCsv}</button>
+            <button type="button" onClick={() => void exportReport('EXCEL')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportExcel}</button>
+            <button type="button" onClick={() => void exportReport('PDF')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportPdf}</button>
+          </>}
+          <button type="button" onClick={() => setRefreshKey((value) => value + 1)} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700"><RefreshCw className="h-4 w-4" />{labels.retry}</button>
+        </div>
       </Panel>
       {error && <div role="alert" className="flex items-center gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700"><AlertCircle className="h-4 w-4" />{error}</div>}
       {loading ? <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500"><LoaderCircle className="h-4 w-4 animate-spin" />{labels.loading}</div> : report ? (

@@ -198,8 +198,11 @@ describe('OutboxDispatcher', () => {
     registry.registerConsumer('membership.subscription.sold', 'member-in-app-subscription-sold-v1', {
       handle: async () => { order.push('member-inbox'); },
     });
-    await registry.get('membership.subscription.sold')!.handle(event('membership.subscription.sold'));
+    await registry.get('membership.subscription.sold', true)!.handle(event('membership.subscription.sold'));
     expect(order).toEqual(['whatsapp', 'member-inbox']);
     expect(registry.eventTypes()).toContain('membership.subscription.sold');
+    expect(registry.eventTypes(true)).toContain('membership.subscription.sold');
+    expect(registry.get('membership.subscription.sold')).not.toBeUndefined();
+    expect(registry.get('membership.subscription.sold')).not.toBe(registry.get('membership.subscription.sold', true));
   });
 });

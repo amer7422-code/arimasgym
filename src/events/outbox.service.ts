@@ -177,8 +177,14 @@ export class OutboxService {
          SELECT $1, event.id, 'PENDING', NOW()
          FROM outbox_events AS event
          WHERE event.event_type = ANY($2::text[])
+           AND NOT EXISTS (SELECT 1 FROM outbox_consumer_deliveries AS existing
+             WHERE existing.consumer_name = $1 AND existing.event_id = event.id)
+           AND NOT EXISTS (SELECT 1 FROM consumer_inbox AS inbox
+             WHERE inbox.consumer_name = $1 AND inbox.event_id = event.id)
+         ORDER BY event.occurred_at ASC, event.created_at ASC
+         LIMIT $3
          ON CONFLICT (consumer_name, event_id) DO NOTHING`,
-        consumerName, eventTypes,
+        consumerName, eventTypes, Math.min(MAX_BATCH_SIZE, limit * 4),
       );
       // A committed ConsumerInbox row proves the consumer side effect committed;
       // reconcile a crash between that commit and the delivery acknowledgement.
@@ -186,10 +192,12 @@ export class OutboxService {
         `UPDATE outbox_consumer_deliveries AS delivery
          SET status = 'DELIVERED', delivered_at = COALESCE(delivery.delivered_at, NOW()),
              locked_at = NULL, lease_expires_at = NULL, locked_by = NULL, last_error = NULL
-         WHERE delivery.consumer_name = $1
+         FROM outbox_events AS event
+         WHERE event.id = delivery.event_id AND event.event_type = ANY($2::text[])
+           AND delivery.consumer_name = $1
            AND EXISTS (SELECT 1 FROM consumer_inbox AS inbox
              WHERE inbox.consumer_name = delivery.consumer_name AND inbox.event_id = delivery.event_id)`,
-        consumerName,
+        consumerName, eventTypes,
       );
       await tx.$executeRawUnsafe(
         `UPDATE outbox_consumer_deliveries AS delivery

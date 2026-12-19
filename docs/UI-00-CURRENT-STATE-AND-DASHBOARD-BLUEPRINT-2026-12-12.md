@@ -501,6 +501,6 @@ This PR is documentation only. It does not:
 ## ATT-CAL-01 — Attendance calendar and analytics UI
 
 - Member profile: `frontend/src/features/attendance/MemberAttendanceCalendar.tsx` renders a read-only monthly/weekly calendar under `checkin.history.read`.
-- Analytics workspace: `frontend/src/features/attendance/AttendanceAnalyticsPage.tsx` renders branch analytics, gender distribution, grouped trends, and authorized branch comparison.
+- Analytics workspace: `frontend/src/features/attendance/AttendanceAnalyticsPage.tsx` renders branch analytics, gender distribution, grouped trends, period-over-period comparison, and authorized branch comparison.
 - Navigation and route authorization are registered in `frontend/src/App.tsx` and require `attendance.analytics.read`.
 - CSV, Excel-compatible XLS, and print-to-PDF actions are visible only with `attendance.report.export` in addition to analytics read.

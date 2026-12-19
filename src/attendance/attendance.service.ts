@@ -289,6 +289,7 @@ export class AttendanceService {
     };
     const byDay = new Map<string, { allowedEntries: number; deniedAttempts: number }>();
     for (const decision of decisions) {
+      if (decision.result === 'DENIED' && member.homeBranchId !== branchId) continue;
       const key = localDateKey(decision.decidedAt);
       const bucket = byDay.get(key) ?? { allowedEntries: 0, deniedAttempts: 0 };
       if (decision.result === 'ALLOWED' && decision.reason === 'OK') bucket.allowedEntries += 1;

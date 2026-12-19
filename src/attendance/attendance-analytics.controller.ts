@@ -6,16 +6,16 @@ import { AttendanceAnalyticsService, type GenderFilter, type MethodFilter, type 
 
 export class AttendanceAnalyticsQueryDto {
   @IsUUID() branchId!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) from!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) to!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE', 'UNSPECIFIED']) gender?: GenderFilter;
   @IsOptional() @IsIn(['QR', 'MANUAL', 'INVITE']) method?: MethodFilter;
   @IsOptional() @IsIn(['ALLOWED', 'DENIED']) result?: ResultFilter;
 }
 
 export class AttendanceBranchComparisonQueryDto {
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) from!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) to!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
   @IsOptional() @IsIn(['MALE', 'FEMALE', 'UNSPECIFIED']) gender?: GenderFilter;
   @IsOptional() @IsIn(['QR', 'MANUAL', 'INVITE']) method?: MethodFilter;
   @IsOptional() @IsIn(['ALLOWED', 'DENIED']) result?: ResultFilter;

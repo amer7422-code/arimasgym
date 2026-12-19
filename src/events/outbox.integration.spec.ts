@@ -48,6 +48,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const eventIds = events.map((event) => event.id);
     if (eventIds.length) {
       await prisma.consumerInbox.deleteMany({ where: { eventId: { in: eventIds } } });
+      await prisma.$executeRaw`DELETE FROM outbox_consumer_deliveries WHERE event_id = ANY(${eventIds}::uuid[])`;
       await prisma.outboxEvent.deleteMany({ where: { id: { in: eventIds } } });
     }
   });
@@ -113,6 +114,75 @@ describe('OutboxService PostgreSQL acceptance', () => {
     if (!newClaim) throw new Error('Expected expired event to be reclaimed');
     expect(newClaim.leaseToken).not.toBe(oldClaim.leaseToken);
     await expect(outbox.markDelivered(event.id, newClaim.leaseToken)).resolves.toBe(true);
+  });
+
+  it('delivers to an additional consumer after the primary event is globally delivered', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-independent-consumer';
+
+    const primaryClaims = await outbox.claimBatch('primary-first-worker', 10, 60, ['test.event.created']);
+    const primaryClaim = primaryClaims.find((claim) => claim.id === event.id);
+    expect(primaryClaim).toBeDefined();
+    await expect(outbox.markDelivered(event.id, primaryClaim!.leaseToken)).resolves.toBe(true);
+
+    const consumerClaims = await outbox.claimConsumerBatch(
+      'consumer-after-primary', consumerName, ['test.event.created'], 10, 60,
+    );
+    const consumerClaim = consumerClaims.find((claim) => claim.id === event.id);
+    expect(consumerClaim).toBeDefined();
+    expect(consumerClaim?.consumerLeaseToken).toBeTruthy();
+    await expect(outbox.markConsumerDelivered(consumerName, event.id, consumerClaim!.consumerLeaseToken)).resolves.toBe(true);
+  });
+
+  it('keeps primary delivery available when the additional consumer claims first', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-consumer-first';
+
+    const consumerClaims = await outbox.claimConsumerBatch(
+      'consumer-first-worker', consumerName, ['test.event.created'], 10, 60,
+    );
+    const consumerClaim = consumerClaims.find((claim) => claim.id === event.id);
+    expect(consumerClaim).toBeDefined();
+    await expect(outbox.markConsumerDelivered(consumerName, event.id, consumerClaim!.consumerLeaseToken)).resolves.toBe(true);
+
+    const primaryClaims = await outbox.claimBatch('primary-after-consumer', 10, 60, ['test.event.created']);
+    const primaryClaim = primaryClaims.find((claim) => claim.id === event.id);
+    expect(primaryClaim).toBeDefined();
+    await expect(outbox.markDelivered(event.id, primaryClaim!.leaseToken)).resolves.toBe(true);
+  });
+
+  it('retries additional consumer delivery independently after its own failure', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-independent-retry';
+    const primaryClaims = await outbox.claimBatch('retry-primary-worker', 10, 60, ['test.event.created']);
+    const primaryClaim = primaryClaims.find((claim) => claim.id === event.id);
+    expect(primaryClaim).toBeDefined();
+    await expect(outbox.markDelivered(event.id, primaryClaim!.leaseToken)).resolves.toBe(true);
+
+    const firstClaims = await outbox.claimConsumerBatch('retry-consumer-worker-a', consumerName, ['test.event.created'], 10, 60);
+    const first = firstClaims.find((claim) => claim.id === event.id);
+    expect(first).toBeDefined();
+    await expect(outbox.markConsumerFailed(consumerName, event.id, first!.consumerLeaseToken, new Error('temporary failure'))).resolves.toBe(true);
+    await prisma.$executeRaw`UPDATE outbox_consumer_deliveries SET available_at = NOW() - INTERVAL '1 second' WHERE consumer_name = ${consumerName} AND event_id = ${event.id}`;
+
+    const retryClaims = await outbox.claimConsumerBatch('retry-consumer-worker-b', consumerName, ['test.event.created'], 10, 60);
+    const retry = retryClaims.find((claim) => claim.id === event.id);
+    expect(retry).toBeDefined();
+    expect(retry?.attempts).toBe(2);
+    await expect(outbox.markConsumerDelivered(consumerName, event.id, retry!.consumerLeaseToken)).resolves.toBe(true);
+    expect((await prisma.outboxEvent.findUniqueOrThrow({ where: { id: event.id } })).status).toBe('DELIVERED');
+  });
+
+  it('allows only one worker to claim a consumer delivery at a time', async () => {
+    const event = await createEvent();
+    const consumerName = 'integration-consumer-concurrency';
+    const [first, second] = await Promise.all([
+      outbox.claimConsumerBatch('consumer-race-a', consumerName, ['test.event.created'], 10, 60),
+      outbox.claimConsumerBatch('consumer-race-b', consumerName, ['test.event.created'], 10, 60),
+    ]);
+    const claims = [...first, ...second].filter((claim) => claim.id === event.id);
+    expect(claims).toHaveLength(1);
+    await expect(outbox.markConsumerDelivered(consumerName, event.id, claims[0].consumerLeaseToken)).resolves.toBe(true);
   });
 
   it('deduplicates consumer processing in PostgreSQL', async () => {

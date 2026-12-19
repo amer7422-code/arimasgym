@@ -1,7 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AttendanceCalendarController, AttendanceController } from './attendance/attendance.controller';
 import { AttendanceService } from './attendance/attendance.service';
-import { AttendanceAnalyticsController, AttendanceAnalyticsService } from './attendance/attendance-analytics';
+import { AttendanceAnalyticsController } from './attendance/attendance-analytics.controller';
+import { AttendanceAnalyticsService } from './attendance/attendance-analytics.service';
 import { AuthModule } from './auth/auth.module';
 import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';

@@ -6,12 +6,12 @@ import { formatNumber } from '../../shared/formatters';
 import { EmptyState, PageHeader, Panel } from '../../shared/ui/Primitives';
 
 type GenderBucket = { gender: 'MALE' | 'FEMALE' | 'UNSPECIFIED'; members: number | null; visits: number | null; suppressed: boolean };
-type Trend = { date: string; periodEnd: string; successfulVisits: number | null; uniqueMembers: number | null; deniedAttempts: number | null; guestVisits: number; guestDeniedAttempts: number; privacySuppressed?: boolean };
+type Trend = { date: string; periodEnd: string; successfulVisits: number | null; uniqueMembers: number | null; deniedAttempts: number | null; guestVisits: number | null; guestDeniedAttempts: number | null; privacySuppressed?: boolean };
 type AnalyticsReport = {
   branch: { id: string; name: string; timezone: string };
   period: { from: string; to: string };
   privacySuppressed?: boolean;
-  totals: { successfulVisits: number | null; uniqueMembers: number | null; averageVisitsPerMember: number | null; deniedAttempts: number | null; guestVisits: number; guestDeniedAttempts: number };
+  totals: { successfulVisits: number | null; uniqueMembers: number | null; averageVisitsPerMember: number | null; deniedAttempts: number | null; guestVisits: number | null; guestDeniedAttempts: number | null };
   genderBasis: 'CURRENT_MEMBER_PROFILE';
   groupBy: 'DAY' | 'WEEK' | 'MONTH';
   genderDistribution: GenderBucket[];
@@ -213,11 +213,11 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         ['Unique members', response.report.totals.uniqueMembers ?? labels.suppressed],
         ['Average visits per member', response.report.totals.averageVisitsPerMember ?? labels.suppressed],
         ['Denied attempts', response.report.totals.deniedAttempts ?? labels.suppressed],
-        ['Guest visits', response.report.totals.guestVisits],
-        ['Denied guest attempts', response.report.totals.guestDeniedAttempts],
+        ['Guest visits', response.report.totals.guestVisits ?? labels.suppressed],
+        ['Denied guest attempts', response.report.totals.guestDeniedAttempts ?? labels.suppressed],
         ['Gender basis', response.report.genderBasis],
         ...response.report.genderDistribution.map((bucket) => ['Gender', genderLabel(bucket.gender), bucket.suppressed ? labels.suppressed : bucket.members, bucket.suppressed ? '' : bucket.visits]),
-        ...response.report.trends.map((day) => ['Period', day.date, day.periodEnd, day.successfulVisits ?? labels.suppressed, day.uniqueMembers ?? labels.suppressed, day.deniedAttempts ?? labels.suppressed, day.guestVisits, day.guestDeniedAttempts]),
+        ...response.report.trends.map((day) => ['Period', day.date, day.periodEnd, day.successfulVisits ?? labels.suppressed, day.uniqueMembers ?? labels.suppressed, day.deniedAttempts ?? labels.suppressed, day.guestVisits ?? labels.suppressed, day.guestDeniedAttempts ?? labels.suppressed]),
       ];
       if (format === 'CSV') {
         const csv = '\\uFEFF' + exportRows.map((row) => row.map(csvCell).join(',')).join('\\r\\n');

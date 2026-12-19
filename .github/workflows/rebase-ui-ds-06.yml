@@ -45,6 +45,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git fetch origin main "${TARGET_BRANCH}"
           actual_head="$(git rev-parse "refs/remotes/origin/${TARGET_BRANCH}")"
           if [[ "$actual_head" != "$EXPECTED_HEAD" ]]; then

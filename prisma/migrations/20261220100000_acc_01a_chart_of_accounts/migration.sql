@@ -45,7 +45,7 @@ END,
 END;
 
 -- A grouping node cannot be posted to; a posting account cannot have children.
--- The service validates this invariant before writes, and the deferred trigger protects direct SQL writes too.
+-- The service validates this invariant before writes, and the database trigger protects direct SQL writes too.
 CREATE OR REPLACE FUNCTION validate_ledger_account_hierarchy() RETURNS trigger
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -97,7 +97,7 @@ BEGIN
 END;
 $$;
 CREATE TRIGGER ledger_accounts_hierarchy_guard
-  BEFORE INSERT OR UPDATE OF "parent_code", "type", "is_posting"
+  BEFORE INSERT OR UPDATE OF "parent_code", "type", "is_posting", "is_active"
   ON "ledger_accounts" FOR EACH ROW EXECUTE FUNCTION validate_ledger_account_hierarchy();
 
 -- Rollback (only if this ACC-01A schema is not yet used):

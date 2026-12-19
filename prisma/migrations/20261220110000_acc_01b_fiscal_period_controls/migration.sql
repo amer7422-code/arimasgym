@@ -54,10 +54,12 @@ CREATE OR REPLACE FUNCTION "guard_journal_entry_financial_period"() RETURNS trig
 LANGUAGE plpgsql AS $acc_journal_period$
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
   IF EXISTS (
     SELECT 1 FROM "financial_periods" p
+    JOIN "branches" b ON b."id" = p."branch_id"
     WHERE p."branch_id" = NEW."branch_id"
-      AND NEW."posted_at"::date BETWEEN p."starts_on" AND p."ends_on"
+      AND (NEW."posted_at" AT TIME ZONE b."timezone")::date BETWEEN p."starts_on" AND p."ends_on"
       AND p."status" = 'CLOSED'
   ) THEN
     RAISE EXCEPTION 'cannot post a journal entry into a closed financial period' USING ERRCODE = 'check_violation';

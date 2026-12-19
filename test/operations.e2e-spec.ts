@@ -708,6 +708,13 @@ describe('gym operations (e2e)', () => {
         `/attendance/analytics/branches?from=${today}&to=${today}`,
       ).expect(200);
       expect(comparison.body.branches.map((row: { branch: { id: string } }) => row.branch.id)).toContain(ids.b1);
+      await as(tok.accountant).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(403);
+      const exported = await as(tok.owner).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(200);
+      expect(exported.body).toMatchObject({ format: 'CSV', report: { branch: { id: ids.b1 } } });
     });
 
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {

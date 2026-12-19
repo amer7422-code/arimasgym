@@ -155,6 +155,11 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/invoices/{id}` | staff | invoice.read | — | 200 |
 | `POST` | `/check-ins` | staff | checkin.record | CheckInDto | 201 |
 | `GET` | `/check-ins` | staff | checkin.history.read | optional memberId/date filters | 200 |
+| `GET` | `/members/{id}/attendance-calendar` | staff | checkin.history.read | required branchId/from/to; max 93 branch-local days | 200 |
+| `GET` | `/attendance/analytics/summary` | staff | attendance.analytics.read | required branchId/from/to; optional gender/method/result | 200 |
+| `GET` | `/attendance/analytics/by-gender` | staff | attendance.analytics.read | required branchId/from/to; current Member.gender; small groups suppressed | 200 |
+| `GET` | `/attendance/analytics/trends` | staff | attendance.analytics.read | required branchId/from/to; branch-local daily buckets | 200 |
+| `GET` | `/attendance/analytics/branches` | staff | attendance.analytics.all_branches (ORG) | required from/to; organization-level comparison | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |
 | `GET` | `/reports/expiring` | staff | report.view | — | 200 |
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |

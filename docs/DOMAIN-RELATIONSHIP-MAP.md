@@ -100,6 +100,8 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | OtpChallenge | Member Identity | Hashed one-time code, expiry, attempts and consumption state |
 | IdempotencyKey | Platform Infrastructure | Actor/key/request hash and replay response for retry-safe operations |
 | Member | Members | Person record with home branch and optional User link |
+| MemberNotification | Notifications (NOT-002) | Durable member inbox record; required `Member.id` FK; scalar source event identity; immutable content key and read timestamp |
+| StaffNotificationRead / StaffNotificationPreference | Notifications | Existing staff live-alert read receipts and per-user receive overrides, keyed by authenticated `User.id` |
 | Lead | CRM | Branch-scoped prospect and optional conversion to Member |
 | LeadFollowUp | CRM | Follow-up history for a Lead |
 | Plan | Membership Products | Subscription product, price, duration/session rules and policy |

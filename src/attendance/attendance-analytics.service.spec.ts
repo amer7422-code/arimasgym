@@ -12,7 +12,13 @@ const decision = (id: string, gender: 'MALE' | 'FEMALE' | null, index: number) =
   member: { id, gender },
 });
 
-function serviceWith(decisions: ReturnType<typeof decision>[]) {
+type DecisionFixture = Omit<ReturnType<typeof decision>, 'memberId' | 'leadId' | 'member'> & {
+  memberId: string | null;
+  leadId: string | null;
+  member: { id: string; gender: 'MALE' | 'FEMALE' | null } | null;
+};
+
+function serviceWith(decisions: DecisionFixture[]) {
   const prisma = {
     accessDecision: { findMany: jest.fn().mockResolvedValue(decisions) },
     branch: { findUnique: jest.fn().mockResolvedValue(branch), findMany: jest.fn().mockResolvedValue([branch]) },

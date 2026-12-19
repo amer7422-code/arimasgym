@@ -34,7 +34,7 @@ jobs:
       NODE_ENV: test
       JWT_ACCESS_SECRET: ci-only-jwt-secret-not-used-anywhere-else-0123456789
       TARGET_BRANCH: feat/ui-ds-06-rtl-accessibility
-      EXPECTED_HEAD: 38441739237e9e9a04e7cbaeebc224eeba7f1c95
+      EXPECTED_HEAD: 9bb3c0f8a7ac286a8e01ad29275e56ecffa055c9
     steps:
       - name: Checkout automation trigger
         uses: actions/checkout@v4
@@ -55,9 +55,13 @@ jobs:
             exit 1
           fi
           git switch --create "${TARGET_BRANCH}" --track "origin/${TARGET_BRANCH}"
-          git rebase origin/main
+          if git merge-base --is-ancestor origin/main HEAD; then
+            echo "Target branch already contains latest main; no rebase needed."
+          else
+            git rebase origin/main
+            echo "Rebased ${TARGET_BRANCH} onto $(git rev-parse origin/main)"
+          fi
           echo "REBASED_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
-          echo "Rebased ${TARGET_BRANCH} onto $(git rev-parse origin/main)"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -139,5 +143,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git push origin "HEAD:refs/heads/${TARGET_BRANCH}" --force-with-lease="refs/heads/${TARGET_BRANCH}:${EXPECTED_HEAD}"
-          echo "Successfully pushed rebased commit ${REBASED_HEAD}"
+          if [[ "$REBASED_HEAD" == "$EXPECTED_HEAD" ]]; then
+            echo "Branch already matches validated HEAD; no push required."
+          else
+            git push origin "HEAD:refs/heads/${TARGET_BRANCH}" --force-with-lease="refs/heads/${TARGET_BRANCH}:${EXPECTED_HEAD}"
+            echo "Successfully pushed rebased commit ${REBASED_HEAD}"
+          fi

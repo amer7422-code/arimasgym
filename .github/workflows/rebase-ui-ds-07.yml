@@ -28,7 +28,7 @@ jobs:
       NODE_ENV: test
       JWT_ACCESS_SECRET: ci-placeholder-only-for-isolated-tests-2026
       TARGET_BRANCH: feat/ui-ds-07-analytics-events
-      OLD_BASE: 9bb3c0f8a7ac286a8e01ad29275e56ecffa055c9
+      OLD_BASE: 38441739237e9e9a04e7cbaeebc224eeba7f1c95
       EXPECTED_HEAD: 23716a828da5a0ba4696f62aa7675625311c2e5b
     steps:
       - uses: actions/checkout@v4

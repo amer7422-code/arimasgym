@@ -42,6 +42,7 @@ The staff recipient key remains `User.id`, not `StaffAssignment.id` or `Employee
 - Event payloads identify the intended audience and recipient under a versioned contract. A consumer must reject malformed or cross-audience payloads rather than guessing the recipient.
 - Unique/idempotency constraints include the audience/recipient identity so one audience cannot suppress another audience's event.
 - The event Outbox and `ConsumerInbox` are infrastructure for delivery/idempotency. `ConsumerInbox` is not the user-facing notification store.
+- Additional consumers such as NOT-002 are dispatched only when the dedicated opt-in Outbox worker explicitly includes them. The existing WhatsApp web poller keeps its primary-handler-only behavior, so enabling a WhatsApp automation does not activate Member notifications. The dedicated worker remains disabled until the separate production gates and approval are satisfied.
 - No Push, WhatsApp, email, OTP or other external delivery channel is implied by this decision.
 
 ## 5. Scope and release gates

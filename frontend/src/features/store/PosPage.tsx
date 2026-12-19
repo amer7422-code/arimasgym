@@ -21,7 +21,7 @@ import {
   type SaleSummary,
 } from './posApi';
 import { STOCK_BADGE, stockLabel } from './StockPanel';
-import { trackUiEvent } from '../../shared/analytics/uiAnalytics';
+import { trackPosSaleCompleted } from '../../shared/analytics/uiAnalytics';
 import { MAX_HELD_ORDERS, newHeldOrderId, heldOrderRecoveryStorageKey, readHeldOrderRecovery, newHeldOrderClaimToken, readUnresumedClaim, saveUnresumedClaim, clearUnresumedClaim, readPendingHold, writePendingHold, clearPendingHold, sameHoldContent, type HeldOrder, type HeldOrderRecovery, type HeldOrdersRead, type HoldRequest } from './heldOrders';
 import PosMenu from './PosMenu';
 
@@ -719,7 +719,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     try {
       const result = await posApi.resolveAttempt(pending.key, pending.branchId);
       if (result.outcome === 'SOLD') {
-        trackUiEvent('pos_sale_completed', {}, result.sale.id);
+        trackPosSaleCompleted(result.sale.id);
         setCompleted(result.sale);
         if (await resetCart(true)) clearPendingSale(pending);
         else setError(t.heldStorageFailed);
@@ -772,7 +772,7 @@ export default function PosPage({ isArabic, onOpenOrders, onOpenProducts, onOpen
     setNotSold(false);
     try {
       const sale = await posApi.sell(pending.body, pending.key);
-      trackUiEvent('pos_sale_completed', {}, sale.id);
+      trackPosSaleCompleted(sale.id);
       setCompleted(sale);
       if (await resetCart(true)) clearPendingSale(pending);
       else setError(t.heldStorageFailed);

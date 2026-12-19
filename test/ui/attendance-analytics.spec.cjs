@@ -70,7 +70,7 @@ test('attendance analytics renders branch metrics and privacy-suppressed gender 
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'تحليلات الحضور' }).click();
   await expect(page.getByRole('heading', { name: 'تحليلات الحضور' })).toBeVisible();
-  await expect(page.getByText('الزيارات الناجحة')).toBeVisible();
+  await expect(page.getByRole('paragraph').filter({ hasText: /^الزيارات الناجحة$/ })).toBeVisible();
   await expect(page.getByText('12', { exact: true })).toBeVisible();
   await expect(page.getByText(/مخفي لحماية الخصوصية/)).toHaveCount(2);
   await expect(page.getByRole('heading', { name: 'مقارنة الفترات' })).toBeVisible();

@@ -110,6 +110,18 @@ describe('Outbox worker process lifecycle', () => {
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 
+  it('does not start when only primary handlers are registered', async () => {
+    const registry = new OutboxHandlerRegistry();
+    registry.register('membership.subscription.sold', { handle: jest.fn().mockResolvedValue(undefined) });
+    const dispatcher = { dispatchAdditionalConsumersOnce: jest.fn() } as unknown as OutboxDispatcher;
+    const app = createApp(registry, dispatcher);
+    jest.mocked(NestFactory.createApplicationContext).mockResolvedValue(app as never);
+
+    await expect(runOutboxWorker()).rejects.toThrow('no registered consumers');
+    expect(dispatcher.dispatchAdditionalConsumersOnce).not.toHaveBeenCalled();
+    expect(app.close).toHaveBeenCalledTimes(1);
+  });
+
   it('captures SIGTERM during Nest bootstrap and closes without starting a poll', async () => {
     const registry = new OutboxHandlerRegistry();
     registry.registerConsumer('member.created', 'worker-test-consumer-v1', { handle: jest.fn().mockResolvedValue(undefined) });

@@ -658,7 +658,8 @@ describe('gym operations (e2e)', () => {
     });
 
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
-      const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);\n      ids.crossBranchDecision = d.body.decisionId;
+      const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
+      ids.crossBranchDecision = d.body.decisionId;
       expect(d.body).toMatchObject({
         result: 'DENIED',
         reason: 'BRANCH_NOT_ALLOWED',

@@ -159,6 +159,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/attendance/analytics/summary` | staff | attendance.analytics.read | required branchId/from/to; optional gender/method/result | 200 |
 | `GET` | `/attendance/analytics/by-gender` | staff | attendance.analytics.read | required branchId/from/to; current Member.gender; small groups suppressed | 200 |
 | `GET` | `/attendance/analytics/trends` | staff | attendance.analytics.read | required branchId/from/to; daily/weekly/monthly branch-local buckets | 200 |
+| `GET` | `/attendance/analytics/period-comparison` | staff | attendance.analytics.read | required branchId/from/to/compareFrom/compareTo; returns absolute and percentage changes | 200 |
 | `GET` | `/attendance/analytics/branches` | staff | attendance.analytics.all_branches (ORG) | required from/to; organization-level comparison | 200 |
 | `GET` | `/attendance/analytics/export` | staff | attendance.analytics.read + attendance.report.export | required branchId/from/to/format (CSV/EXCEL/PDF); branch scope | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |

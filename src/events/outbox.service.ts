@@ -180,6 +180,28 @@ export class OutboxService {
          ON CONFLICT (consumer_name, event_id) DO NOTHING`,
         consumerName, eventTypes,
       );
+      // A committed ConsumerInbox row proves the consumer side effect committed;
+      // reconcile a crash between that commit and the delivery acknowledgement.
+      await tx.$executeRawUnsafe(
+        `UPDATE outbox_consumer_deliveries AS delivery
+         SET status = 'DELIVERED', delivered_at = COALESCE(delivery.delivered_at, NOW()),
+             locked_at = NULL, lease_expires_at = NULL, locked_by = NULL, last_error = NULL
+         WHERE delivery.consumer_name = $1
+           AND EXISTS (SELECT 1 FROM consumer_inbox AS inbox
+             WHERE inbox.consumer_name = delivery.consumer_name AND inbox.event_id = delivery.event_id)`,
+        consumerName,
+      );
+      await tx.$executeRawUnsafe(
+        `UPDATE outbox_consumer_deliveries AS delivery
+         SET status = 'DEAD_LETTER', locked_at = NULL, lease_expires_at = NULL,
+             locked_by = NULL, last_error = 'AttemptsExhaustedAfterLeaseExpiry'
+         FROM outbox_events AS event
+         WHERE delivery.event_id = event.id AND delivery.consumer_name = $1
+           AND event.event_type = ANY($2::text[])
+           AND delivery.status = 'PROCESSING' AND delivery.attempts >= $3
+           AND delivery.lease_expires_at <= NOW()`,
+        consumerName, eventTypes, MAX_ATTEMPTS,
+      );
       return tx.$queryRawUnsafe<Array<ClaimedOutboxEvent & { consumerLeaseToken: string }>>(
         `WITH candidates AS (
           SELECT delivery.consumer_name, delivery.event_id
@@ -199,6 +221,7 @@ export class OutboxService {
               WHERE prior.aggregate_type = event.aggregate_type
                 AND prior.aggregate_id = event.aggregate_id
                 AND prior.aggregate_version < event.aggregate_version
+                AND prior.event_type = ANY($5::text[])
                 AND NOT EXISTS (
                   SELECT 1 FROM consumer_inbox AS prior_inbox
                   WHERE prior_inbox.consumer_name = delivery.consumer_name AND prior_inbox.event_id = prior.id
@@ -221,8 +244,8 @@ export class OutboxService {
           event.branch_id AS "branchId", event.currency, event.payload,
           delivery.attempts, delivery.locked_by AS "consumerLeaseToken",
           delivery.lease_expires_at AS "leaseExpiresAt",
-          NULL::text AS "leaseToken"`,
-        consumerName, leaseToken, lease, limit,
+          delivery.locked_by AS "leaseToken"`,
+        consumerName, leaseToken, lease, limit, eventTypes,
       );
     });
   }

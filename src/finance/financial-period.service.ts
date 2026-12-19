@@ -33,8 +33,8 @@ export class FinancialPeriodService {
   }
   async close(staff: StaffContext, id: string, dto: PeriodReasonDto) {
     return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw\`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))\`;
-      const rows = await tx.$queryRaw<{ id: string }[]>\`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE\`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
       if (!rows.length) throw new NotFoundException('Financial period not found');
       const period = await tx.financialPeriod.findUniqueOrThrow({ where: { id } });
       if (!canAccessBranch(staff, period.branchId)) throw new NotFoundException('Financial period not found');
@@ -46,7 +46,8 @@ export class FinancialPeriodService {
   }
   async reopen(staff: StaffContext, id: string, dto: PeriodReasonDto) {
     return this.prisma.$transaction(async (tx) => {
-      const rows = await tx.$queryRaw<{ id: string }[]>\`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE\`;
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
       if (!rows.length) throw new NotFoundException('Financial period not found');
       const period = await tx.financialPeriod.findUniqueOrThrow({ where: { id } });
       if (!canAccessBranch(staff, period.branchId)) throw new NotFoundException('Financial period not found');

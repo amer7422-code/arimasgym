@@ -134,12 +134,14 @@ export class AttendanceAnalyticsService {
       grouped.set(key, bucket);
     }
     const trends = [...grouped.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, bucket]) => {
-      const periodEnd = groupBy === 'WEEK' ? addDays(date, 6)
+      const fullPeriodEnd = groupBy === 'WEEK' ? addDays(date, 6)
         : groupBy === 'MONTH'
           ? new Date(Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)), 0)).toISOString().slice(0, 10)
           : date;
+      const periodStart = date < from ? from : date;
+      const periodEnd = fullPeriodEnd > to ? to : fullPeriodEnd;
       return {
-        date,
+        date: periodStart,
         periodEnd,
         successfulVisits: bucket.successfulVisits,
         uniqueMembers: bucket.unique.size,

@@ -1,6 +1,6 @@
 'use strict';
 
-/* global document, localStorage, window */
+/* global document, localStorage, setTimeout */
 
 const { test, expect } = require('@playwright/test');
 

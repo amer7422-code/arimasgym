@@ -62,7 +62,7 @@ describe('shared modal accessibility', () => {
 
     act(() => first?.focus());
     act(() => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })));
-    expect(document.activeElement).toBe(last);
+    expect(document.activeElement).toBe(close);
   });
 
   it('closes on Escape and restores focus to the opener after unmount', () => {

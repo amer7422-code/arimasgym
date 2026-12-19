@@ -53,6 +53,7 @@ ON "financial_periods" FOR EACH ROW EXECUTE FUNCTION "guard_financial_period_ove
 CREATE OR REPLACE FUNCTION "guard_journal_entry_financial_period"() RETURNS trigger
 LANGUAGE plpgsql AS $acc_journal_period$
 BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
   IF EXISTS (
     SELECT 1 FROM "financial_periods" p
     WHERE p."branch_id" = NEW."branch_id"

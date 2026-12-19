@@ -8,12 +8,13 @@ const report = {
   period: { from: '2026-12-01', to: '2026-12-31' },
   totals: { successfulVisits: 12, uniqueMembers: 6, averageVisitsPerMember: 2, deniedAttempts: 3, guestVisits: 1, guestDeniedAttempts: 0 },
   genderBasis: 'CURRENT_MEMBER_PROFILE',
+  groupBy: 'DAY',
   genderDistribution: [
     { gender: 'MALE', members: 5, visits: 10, suppressed: false },
     { gender: 'FEMALE', members: null, visits: null, suppressed: true },
     { gender: 'UNSPECIFIED', members: null, visits: null, suppressed: true },
   ],
-  trends: [{ date: '2026-12-19', successfulVisits: 12, uniqueMembers: 6, deniedAttempts: 3, guestVisits: 1, guestDeniedAttempts: 0 }],
+  trends: [{ date: '2026-12-19', periodEnd: '2026-12-19', successfulVisits: 12, uniqueMembers: 6, deniedAttempts: 3, guestVisits: 1, guestDeniedAttempts: 0 }],
 };
 async function setup(page, permissions) {
   await page.route('**/auth/**', async (route) => {

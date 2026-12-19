@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
@@ -53,6 +53,19 @@ export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
 
   async post(tx: Tx, entry: PostEntry): Promise<string> {
+    const accountCodes = [...new Set(entry.lines.map((line) => line.account))];
+    const accounts = await tx.ledgerAccount.findMany({
+      where: { code: { in: accountCodes } },
+      select: { code: true, isPosting: true, isActive: true },
+    });
+    const byCode = new Map(accounts.map((account) => [account.code, account]));
+    for (const code of accountCodes) {
+      const account = byCode.get(code);
+      if (!account) throw new BadRequestException(`Unknown ledger account: ${code}`);
+      if (!account.isActive) throw new BadRequestException(`Ledger account is inactive: ${code}`);
+      if (!account.isPosting) throw new BadRequestException(`Ledger account is a grouping account and cannot receive postings: ${code}`);
+    }
+
     const debit = entry.lines.reduce((sum, l) => sum.plus(l.debit ?? ZERO), ZERO);
     const credit = entry.lines.reduce((sum, l) => sum.plus(l.credit ?? ZERO), ZERO);
     if (entry.lines.length < 2 || !debit.equals(credit) || debit.isZero()) {

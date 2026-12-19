@@ -22,3 +22,6 @@ CREATE TABLE "outbox_consumer_deliveries" (
 );
 CREATE INDEX "outbox_consumer_deliveries_claim_idx"
   ON "outbox_consumer_deliveries" ("consumer_name", "status", "available_at");
+
+CREATE INDEX "outbox_consumer_deliveries_event_idx"
+  ON "outbox_consumer_deliveries" ("event_id");

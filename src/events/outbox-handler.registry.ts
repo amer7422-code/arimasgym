@@ -41,9 +41,9 @@ export class OutboxHandlerRegistry {
     this.additionalConsumers.set(eventType, consumers);
   }
 
-  get(eventType: string): OutboxEventHandler | undefined {
+  get(eventType: string, includeAdditionalConsumers = false): OutboxEventHandler | undefined {
     const primary = this.handlers.get(eventType);
-    const additional = [...(this.additionalConsumers.get(eventType)?.values() ?? [])];
+    const additional = includeAdditionalConsumers ? [...(this.additionalConsumers.get(eventType)?.values() ?? [])] : [];
     const all = [...(primary ? [primary] : []), ...additional];
     if (all.length === 0) return undefined;
     if (all.length === 1) return all[0];
@@ -52,8 +52,10 @@ export class OutboxHandlerRegistry {
     return { handle: async (event) => { for (const handler of all) await handler.handle(event); } };
   }
 
-  eventTypes(): string[] {
-    return [...new Set([...this.handlers.keys(), ...this.additionalConsumers.keys()])].sort();
+  eventTypes(includeAdditionalConsumers = false): string[] {
+    return includeAdditionalConsumers
+      ? [...new Set([...this.handlers.keys(), ...this.additionalConsumers.keys()])].sort()
+      : [...this.handlers.keys()].sort();
   }
 
   private assertEventType(eventType: string): void {

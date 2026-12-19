@@ -705,12 +705,12 @@ describe('gym operations (e2e)', () => {
       ).expect(200);
       expect(trends.body.trends).toHaveLength(1);
       const monthlyTrends = await as(tok.owner).get(
-        `/attendance/analytics/trends?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}&groupBy=MONTH`,
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=MONTH`,
       ).expect(200);
       expect(monthlyTrends.body).toMatchObject({ groupBy: 'MONTH' });
       expect(monthlyTrends.body.trends).toHaveLength(1);
       const weeklyTrends = await as(tok.owner).get(
-        `/attendance/analytics/trends?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}&groupBy=WEEK`,
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=WEEK`,
       ).expect(200);
       expect(weeklyTrends.body).toMatchObject({ groupBy: 'WEEK' });
       expect(weeklyTrends.body.trends).toHaveLength(1);

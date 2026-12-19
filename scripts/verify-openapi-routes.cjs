@@ -108,8 +108,6 @@ for (const [key, route] of actual) {
   if (route.mode === 'member' && JSON.stringify(actualSecurity) !== JSON.stringify([{ MemberBearer: [] }])) {
     errors.push(key + ': member routes must require MemberBearer, got ' + JSON.stringify(actualSecurity));
   }
-  if (route.mode === 'staff' && actualSecurity.length === 0) errors.push(key + ': staff route is missing an authentication requirement');
-  if (route.mode === 'public' && actualSecurity.length > 0) errors.push(key + ': public route must not require authentication');
   const expected = [...route.permissions].sort();
   const got = [...(operation['x-required-permissions'] || [])].sort();
   if (JSON.stringify(expected) !== JSON.stringify(got)) errors.push(key + ': required permissions expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(got));

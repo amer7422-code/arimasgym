@@ -264,7 +264,7 @@ export class OutboxService {
       UPDATE outbox_consumer_deliveries
       SET status = 'DELIVERED', delivered_at = NOW(), locked_at = NULL,
           lease_expires_at = NULL, locked_by = NULL, last_error = NULL
-      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+      WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
         AND status = 'PROCESSING' AND locked_by = ${leaseToken}
         AND lease_expires_at > NOW()
     `;
@@ -288,7 +288,7 @@ export class OutboxService {
     return this.prisma.$transaction(async (tx) => {
       const rows = await tx.$queryRaw<Array<{ attempts: number }>>`
         SELECT attempts FROM outbox_consumer_deliveries
-        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}
+        WHERE consumer_name = ${consumerName} AND event_id = ${eventId}::uuid
           AND status = 'PROCESSING' AND locked_by = ${leaseToken}
           AND lease_expires_at > NOW()
         FOR UPDATE

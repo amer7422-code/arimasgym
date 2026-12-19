@@ -158,7 +158,7 @@ The diagram is conceptual. Exact optionality, delete behavior, compound uniquene
 | Procurement | Suppliers, purchase orders, receiving and supplier invoices | Inventory, Finance | Record supplier payment outside LedgerService |
 | HR | Employee profile, shifts, leave, payroll | Identity, Organization, Finance | Conflate employee and member attendance |
 | Events / Outbox | Versioned transactional domain events and delivery | Domain transaction owners | Emit an event before its DB transaction commits |
-| Notifications | Templates, consent, provider delivery and retries | Events, member/staff identity | Treat delivery as proof of payment or access |
+| Notifications | Existing staff live-computed alert center; NOT-002 Member-owned durable in-app inbox in draft PR #266 | Auth, domain sources, Outbox | Mix member/staff recipient ownership or treat delivery as proof of payment/access |
 | Device Bridge | Verified device adapters and bounded offline synchronization | Access API, Events, Auth | Make offline device state authoritative |
 | SaaS Control Plane | Future provisioning/billing/instance management | Explicit integration contracts | Add tenant ownership to this operational core |
 

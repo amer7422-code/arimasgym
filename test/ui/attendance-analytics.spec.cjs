@@ -6,7 +6,7 @@ const branch = { id: 'branch-1', code: 'KRT1', name: 'الخرطوم', currency:
 const report = {
   branch: { id: 'branch-1', name: 'الخرطوم', timezone: 'Africa/Khartoum' },
   period: { from: '2026-12-01', to: '2026-12-31' },
-  totals: { successfulVisits: 12, uniqueMembers: 6, averageVisitsPerMember: 2, deniedAttempts: 3, guestVisits: 1, guestDeniedAttempts: 0 },
+  totals: { successfulVisits: 12, uniqueMembers: 6, averageVisitsPerMember: 2, deniedAttempts: 3, guestVisits: null, guestDeniedAttempts: null },
   genderBasis: 'CURRENT_MEMBER_PROFILE',
   groupBy: 'DAY',
   genderDistribution: [
@@ -14,7 +14,7 @@ const report = {
     { gender: 'FEMALE', members: null, visits: null, suppressed: true },
     { gender: 'UNSPECIFIED', members: null, visits: null, suppressed: true },
   ],
-  trends: [{ date: '2026-12-19', periodEnd: '2026-12-19', successfulVisits: 12, uniqueMembers: 6, deniedAttempts: 3, guestVisits: 1, guestDeniedAttempts: 0 }],
+  trends: [{ date: '2026-12-19', periodEnd: '2026-12-19', successfulVisits: 12, uniqueMembers: 6, deniedAttempts: 3, guestVisits: null, guestDeniedAttempts: null, privacySuppressed: true }],
 };
 async function setup(page, permissions) {
   await page.route('**/auth/**', async (route) => {
@@ -72,7 +72,7 @@ test('attendance analytics renders branch metrics and privacy-suppressed gender 
   await expect(page.getByRole('heading', { name: 'تحليلات الحضور' })).toBeVisible();
   await expect(page.getByRole('paragraph').filter({ hasText: /^الزيارات الناجحة$/ })).toBeVisible();
   await expect(page.getByText('12', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/مخفي لحماية الخصوصية/)).toHaveCount(2);
+  await expect(page.getByText(/مخفي لحماية الخصوصية/)).toHaveCount(4);
   await expect(page.getByRole('heading', { name: 'مقارنة الفترات' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'مقارنة الفروع' })).toBeVisible();
   expect(requests).toContain('summary');

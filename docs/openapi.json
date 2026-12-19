@@ -35540,6 +35540,441 @@
         ],
         "x-branch-scope": "Required branchId is checked against the caller's branch scope; calendar is read-only and uses AccessDecision only"
       }
+    },
+    "/attendance/analytics/summary": {
+      "get": {
+        "operationId": "get_attendance_analytics_summary",
+        "summary": "Attendance summary and gender distribution",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/by-gender": {
+      "get": {
+        "operationId": "get_attendance_analytics_by_gender",
+        "summary": "Attendance distribution by current member gender",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/trends": {
+      "get": {
+        "operationId": "get_attendance_analytics_trends",
+        "summary": "Attendance trends by branch-local day",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against staff branch scope"
+      }
+    },
+    "/attendance/analytics/branches": {
+      "get": {
+        "operationId": "get_attendance_analytics_branches",
+        "summary": "Organization-wide attendance comparison by branch",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "attendance.analytics.all_branches"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive range; maximum 93 branch-local calendar days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gender",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "MALE",
+                "FEMALE",
+                "UNSPECIFIED"
+              ]
+            }
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "QR",
+                "MANUAL",
+                "INVITE"
+              ]
+            }
+          },
+          {
+            "name": "result",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ALLOWED",
+                "DENIED"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or scope denial"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Organization-level permission is required; branch-level grants cannot access this route"
+      }
     }
   },
   "components": {

@@ -63,6 +63,7 @@ export class AttendanceAnalyticsService {
       genderKeys.map((key) => [key, { visits: 0, members: new Set<string>() }]),
     );
     const uniqueMembers = new Set<string>();
+    const cohortMembers = new Set<string>();
     const daily = new Map<string, { successfulVisits: number; deniedAttempts: number; unique: Set<string>; guestVisits: number; guestDeniedAttempts: number }>();
     let successfulVisits = 0;
     let deniedAttempts = 0;
@@ -75,6 +76,7 @@ export class AttendanceAnalyticsService {
       if (decision.memberId && decision.member) {
         const memberGender: GenderFilter = decision.member.gender ?? 'UNSPECIFIED';
         if (filters.gender && memberGender !== filters.gender) continue;
+        cohortMembers.add(decision.memberId);
         if (decision.result === 'ALLOWED' && decision.reason === 'OK') {
           successfulVisits += 1;
           uniqueMembers.add(decision.memberId);
@@ -99,17 +101,26 @@ export class AttendanceAnalyticsService {
       daily.set(key, day);
     }
 
+    const suppressedGenders = new Set<GenderFilter>(
+      genderKeys.filter((gender) => genderBuckets.get(gender)!.members.size < 5),
+    );
+    // Complementary suppression prevents deriving one small category by subtracting
+    // the visible categories from the overall unique-member total.
+    if (suppressedGenders.size === 1) {
+      const complementary = genderKeys
+        .filter((gender) => !suppressedGenders.has(gender))
+        .sort((a, b) => genderBuckets.get(a)!.members.size - genderBuckets.get(b)!.members.size)[0];
+      if (complementary) suppressedGenders.add(complementary);
+    }
     const genderDistribution = genderKeys.map((gender) => {
       const bucket = genderBuckets.get(gender)!;
       const memberCount = bucket.members.size;
-      const suppressed = memberCount < 5;
-      return {
-        gender,
-        members: suppressed ? null : memberCount,
-        visits: suppressed ? null : bucket.visits,
-        suppressed,
-      };
+      const suppressed = suppressedGenders.has(gender);
+      return { gender, members: suppressed ? null : memberCount, visits: suppressed ? null : bucket.visits, suppressed };
     });
+    // A gender-filtered cohort below five members must not expose visit, denial,
+    // unique-member or average metrics through summary, trends, comparisons or exports.
+    const privacySuppressed = Boolean(filters.gender && cohortMembers.size < 5);
     const groupBy = filters.groupBy ?? 'DAY';
     const groupKey = (date: string) => {
       if (groupBy === 'MONTH') return `${date.slice(0, 7)}-01`;
@@ -140,24 +151,27 @@ export class AttendanceAnalyticsService {
           : date;
       const periodStart = date < from ? from : date;
       const periodEnd = fullPeriodEnd > to ? to : fullPeriodEnd;
+      const trendSuppressed = Boolean(filters.gender && bucket.unique.size < 5);
       return {
         date: periodStart,
         periodEnd,
-        successfulVisits: bucket.successfulVisits,
-        uniqueMembers: bucket.unique.size,
-        deniedAttempts: bucket.deniedAttempts,
+        successfulVisits: trendSuppressed ? null : bucket.successfulVisits,
+        uniqueMembers: trendSuppressed ? null : bucket.unique.size,
+        deniedAttempts: trendSuppressed ? null : bucket.deniedAttempts,
         guestVisits: bucket.guestVisits,
         guestDeniedAttempts: bucket.guestDeniedAttempts,
+        privacySuppressed: trendSuppressed,
       };
     });
     return {
       branch: { id: branch.id, name: branch.name, timezone: branch.timezone },
       period: { from, to },
+      privacySuppressed,
       totals: {
-        successfulVisits,
-        uniqueMembers: uniqueMembers.size,
-        averageVisitsPerMember: uniqueMembers.size ? Number((successfulVisits / uniqueMembers.size).toFixed(2)) : 0,
-        deniedAttempts,
+        successfulVisits: privacySuppressed ? null : successfulVisits,
+        uniqueMembers: privacySuppressed ? null : uniqueMembers.size,
+        averageVisitsPerMember: privacySuppressed ? null : (uniqueMembers.size ? Number((successfulVisits / uniqueMembers.size).toFixed(2)) : 0),
+        deniedAttempts: privacySuppressed ? null : deniedAttempts,
         guestVisits,
         guestDeniedAttempts,
       },
@@ -189,11 +203,15 @@ export class AttendanceAnalyticsService {
     const changes = Object.fromEntries(metricKeys.map((key) => {
       const currentValue = current.totals[key];
       const previousValue = previous.totals[key];
-      return [key, {
+      const suppressed = currentValue === null || previousValue === null;
+      return [key, suppressed ? {
+        current: null, previous: null, difference: null, percentChange: null, suppressed: true,
+      } : {
         current: currentValue,
         previous: previousValue,
         difference: Number((currentValue - previousValue).toFixed(2)),
         percentChange: previousValue === 0 ? null : Number((((currentValue - previousValue) / previousValue) * 100).toFixed(2)),
+        suppressed: false,
       }];
     }));
     return {

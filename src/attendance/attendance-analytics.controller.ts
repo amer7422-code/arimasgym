@@ -13,6 +13,10 @@ export class AttendanceAnalyticsQueryDto {
   @IsOptional() @IsIn(['ALLOWED', 'DENIED']) result?: ResultFilter;
 }
 
+export class AttendanceAnalyticsExportQueryDto extends AttendanceAnalyticsQueryDto {
+  @IsIn(['CSV', 'EXCEL', 'PDF']) format!: 'CSV' | 'EXCEL' | 'PDF';
+}
+
 export class AttendanceBranchComparisonQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
@@ -24,6 +28,12 @@ export class AttendanceBranchComparisonQueryDto {
 @Controller('attendance/analytics')
 export class AttendanceAnalyticsController {
   constructor(private readonly analytics: AttendanceAnalyticsService) {}
+
+  @Get('export')
+  @RequirePermission('attendance.analytics.read', 'attendance.report.export', { scope: 'branch' })
+  exportReport(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsExportQueryDto) {
+    return this.analytics.exportReport(staff, query);
+  }
 
   @Get('summary')
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })

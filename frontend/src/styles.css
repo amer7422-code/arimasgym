@@ -960,3 +960,23 @@ select:focus-visible {
     padding-inline: 0.5rem;
   }
 }
+
+/* UI-DS-06: keep keyboard focus visible for every native form control, including multiline fields. */
+textarea:focus-visible {
+  outline: 3px solid var(--ui-focus-ring, #64748b);
+  outline-offset: 2px;
+}
+
+/* Respect operating-system high-contrast palettes instead of forcing decorative brand colours. */
+@media (forced-colors: active) {
+  :where(button, a, input, select, textarea, [tabindex]:not([tabindex="-1"])):focus-visible {
+    outline: 2px solid Highlight !important;
+    outline-offset: 2px;
+    forced-color-adjust: auto;
+  }
+
+  .app-sidebar .nav-item,
+  .app-sidebar .sidebar-group-toggle {
+    forced-color-adjust: auto;
+  }
+}

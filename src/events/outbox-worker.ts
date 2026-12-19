@@ -94,7 +94,7 @@ export async function runOutboxWorker(): Promise<void> {
       let delayMs = pollIntervalMs;
       try {
         await heartbeatService.pollStarted(activeWorkerId);
-        const result = await dispatcher.dispatchAdditionalConsumersOnce(activeWorkerId, batchSize, leaseSeconds);
+        const result = await dispatcher.dispatchAdditionalConsumersOnce(activeWorkerId, batchSize, leaseSeconds, concurrency);
         await heartbeatService.pollSucceeded(activeWorkerId, result);
         consecutiveFailures = 0;
         if (result.claimed > 0) {

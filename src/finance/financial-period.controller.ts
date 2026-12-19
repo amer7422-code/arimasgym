@@ -12,6 +12,9 @@ export class FinancialPeriodsController {
   @Post()
   @RequirePermission('branch.manage', { scope: 'org' })
   create(@CurrentStaff() staff: StaffContext, @Body() dto: CreateFinancialPeriodDto) { return this.periods.create(staff, dto); }
+  @Post(':id/review')
+  @RequirePermission('branch.manage', { scope: 'org' })
+  review(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodReasonDto) { return this.periods.review(staff, id, dto); }
   @Post(':id/close')
   @RequirePermission('branch.manage', { scope: 'org' })
   close(@CurrentStaff() staff: StaffContext, @Param('id', ParseUUIDPipe) id: string, @Body() dto: PeriodReasonDto) { return this.periods.close(staff, id, dto); }

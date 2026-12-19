@@ -9283,7 +9283,7 @@
     "/outbox/dead-letters": {
       "get": {
         "operationId": "list_outbox_dead_letters",
-        "summary": "List dead-letter events without exposing event payloads",
+        "summary": "List global and per-consumer dead letters without exposing event payloads",
         "tags": [
           "Outbox"
         ],
@@ -9307,7 +9307,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Dead-letter event metadata",
+            "description": "Global event and independent consumer-delivery dead-letter metadata",
             "content": {
               "application/json": {
                 "schema": {
@@ -9409,7 +9409,7 @@
         },
         "responses": {
           "200": {
-            "description": "Event returned to PENDING exactly once",
+            "description": "Global event or selected consumer delivery returned to PENDING exactly once",
             "content": {
               "application/json": {
                 "schema": {
@@ -40627,13 +40627,20 @@
         "type": "object",
         "additionalProperties": false,
         "required": [
-          "items"
+          "items",
+          "consumerItems"
         ],
         "properties": {
           "items": {
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/DeadLetterSummary"
+            }
+          },
+          "consumerItems": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConsumerDeadLetterSummary"
             }
           }
         }
@@ -40652,6 +40659,11 @@
               "CONFIGURATION_FIXED",
               "OPERATOR_REVIEWED"
             ]
+          },
+          "consumerName": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._:-]{1,120}$",
+            "description": "When supplied, replays this consumer's delivery rather than the global OutboxEvent."
           }
         }
       },
@@ -52088,6 +52100,64 @@
           "updated": {
             "type": "integer",
             "minimum": 0
+          }
+        }
+      },
+      "ConsumerDeadLetterSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "consumerName",
+          "eventId",
+          "eventType",
+          "aggregateType",
+          "aggregateId",
+          "aggregateVersion",
+          "branchId",
+          "attempts",
+          "availableAt",
+          "lastError"
+        ],
+        "properties": {
+          "consumerName": {
+            "type": "string"
+          },
+          "eventId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "eventType": {
+            "type": "string"
+          },
+          "aggregateType": {
+            "type": "string"
+          },
+          "aggregateId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "aggregateVersion": {
+            "type": "integer"
+          },
+          "branchId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "availableAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastError": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }

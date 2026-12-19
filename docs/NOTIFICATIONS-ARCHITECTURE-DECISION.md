@@ -1,12 +1,12 @@
 # ARIMAS GYM — Notifications Architecture Decision
 
-**Decision:** One shared in-process notification engine with strictly isolated member and staff audiences.
+**Decision:** One Notifications domain/module with separate audience adapters and audience-owned persistence.
 **Status:** Architecture baseline for EVT-002 / NOT-002 integration; implementation remains subject to the slice contracts and CI gates.
 **Database baseline:** `main @ a2fc56a773482f8b2c757e0f7edc447b61117c22`.
 
 ## 1. Placement
 
-Keep Notifications inside the existing NestJS modular monolith. Do not create a separately deployed microservice. The engine may share templates, event-consumer mechanics, pagination primitives, read-state behavior and operational observability. It must not share audience authorization or recipient resolution.
+Keep Notifications inside the existing NestJS modular monolith and extend the existing `NotificationsModule`; do not create a separately deployed microservice or a duplicate notification module. Share only domain-neutral infrastructure where it is genuinely common (event registration/observability and carefully factored utilities). Keep member and staff APIs, recipient resolution, query scopes, read state and persistence separate because the existing staff notification center is computed from live source data while NOT-002 is a durable member inbox.
 
 ## 2. Authoritative recipient identity
 
@@ -17,18 +17,22 @@ Keep Notifications inside the existing NestJS modular monolith. Do not create a 
 
 The current schema does not define a `Staff` model. It defines `User`, `StaffAssignment`, and `EmployeeProfile`. `StaffAssignment` is a role/branch assignment and may have multiple rows per user, so it is not a recipient identity. `EmployeeProfile.id` is a stable HR identity with an optional unique `userId` link; it can exist without a login and survives account unlinking. It therefore must not be used as the staff notification principal for the current account-based staff application.
 
-## 3. Shared storage without polymorphic-FK ambiguity
+## 3. Separate audience persistence; no generic polymorphic recipient table
 
-If the engine uses one notification table, use explicit nullable recipient columns such as:
+The current mainline already has a staff notification center:
+- staff alerts are computed from live feature sources by `NotificationsService`;
+- staff read receipts and preferences are keyed by `User.id` in `StaffNotificationRead` and `StaffNotificationPreference`;
+- visibility is derived from staff permissions and branch scope at read time.
 
-- `memberId` → FK to `Member.id`;
-- `staffUserId` → FK to `User.id`;
-- a CHECK constraint requiring exactly one of those two columns to be non-null;
-- optional `recipientType` only as a redundant discriminator constrained to agree with the populated FK column.
+NOT-002 adds a different, durable member inbox:
+- `MemberNotification.memberId` is an FK to `Member.id`;
+- `sourceEventId` is a scalar event identity, deliberately not an FK to `OutboxEvent`;
+- member read state is stored on the member notification row;
+- the existing staff live-alert model and staff read/preference tables are not reused for member notifications.
 
-This is preferable to an unconstrained `recipientType + recipientId` pair because PostgreSQL cannot express a normal FK from one polymorphic ID column to two unrelated tables. It also avoids inventing `tenantId` for a single-organization operational database.
+Therefore do **not** introduce a single `recipientType + recipientId` table or an XOR-FK polymorphic table in this slice. Those patterns add needless cross-audience complexity and do not match the two existing lifecycle models. A shared Notifications domain/module is appropriate; distinct audience-specific stores and service adapters are safer and preserve current behavior.
 
-An optional `branchId` is contextual metadata only. It does not establish ownership or grant visibility. Staff read scope must be checked against current `StaffAssignment` records and the permission model. Organization-wide staff notifications require the appropriate organization-wide permission; branch-originated notifications remain branch-scoped.
+The staff recipient key remains `User.id`, not `StaffAssignment.id` or `EmployeeProfile.id`. Staff permissions and branch scope are evaluated from current assignments on each staff alert query. Do not add `tenantId`: this operational database represents one organization with multiple branches. A branch context is not an authorization grant.
 
 ## 4. Isolation requirements
 
@@ -42,14 +46,14 @@ An optional `branchId` is contextual metadata only. It does not establish owners
 
 ## 5. Scope and release gates
 
-This decision establishes the architecture and ownership vocabulary; it does not authorize a staff notification API, staff UI, new event types, external channels, production worker activation, production migrations, merge or deployment. NOT-002 remains member-only unless a separately reviewed staff slice is approved. Production outbox activation remains blocked on the documented operational, retention/legal, monitoring, fault-test and dead-letter runbook gates.
+This decision establishes the architecture and ownership vocabulary; it does not add new staff alert behavior or change the existing staff center. NOT-002 remains member-only. Do not expand staff events/APIs/UI or external channels in this slice. Production worker activation, production migrations, merge and deployment remain separately gated. Production outbox activation remains blocked on the documented operational, retention/legal, monitoring, fault-test and dead-letter runbook gates.
 
 ## 6. Required tests before implementation acceptance
 
 1. Member recipient resolution uses `Member.id`, not the linked `User.id`.
 2. Staff recipient resolution uses the authenticated staff `User.id`; multiple `StaffAssignment` rows do not create duplicate inbox identities.
 3. An unlinked `EmployeeProfile` cannot be targeted as a staff login recipient.
-4. Database constraint rejects zero or two populated recipient FK columns.
+4. Member notifications retain a real FK to `Member.id`; staff read receipts/preferences remain FK-owned by `User.id` as currently implemented.
 5. Member and staff endpoints cannot cross-read, cross-count, cross-mark-read or cross-update the other audience.
 6. Staff branch visibility is enforced server-side and does not trust notification `branchId` as authorization.
 7. Duplicate event delivery is idempotent within the correct audience without suppressing another recipient's notification.

@@ -17,7 +17,7 @@ This is a narrower and safer first consumer than a generic event-to-message rout
 - no finance, subscription, access or ledger mutation;
 - no new scheduling or campaign behavior.
 
-This pilot choice has explicit owner approval recorded in section 12; the event is not yet consumed and no runtime implementation is implied.
+This pilot choice has explicit owner approval recorded in section 12. PR #266 is the bounded implementation on current mainline; this contract remains authoritative for its scope and acceptance gates.
 
 ## 2. Trigger and source-of-truth contract
 
@@ -183,11 +183,11 @@ The in-app database consumer may be developed and tested without enabling the wo
 - No staff inbox, tasks center, scheduled reminders or campaigns.
 - No finance ledger, invoice, subscription or access mutation.
 - No generic event-to-notification router.
-- No notification UI, unread badge, API, Prisma model, migration or worker activation in this proposal.
+- No staff inbox, staff API, tasks center, scheduled reminders, campaigns or external provider delivery in this slice. The member API, durable MemberNotification model and migrations are implemented in PR #266 for review; no production worker activation is authorized.
 
 **Dependency note:** PR #154 (NOT-001) is a separate sibling proposal based on the EVT-002 foundation. This document does not copy or silently integrate its files; the NOT-001 architecture/data contract must be reviewed alongside this proposal before implementation.
 
-**Disposition:** a narrow first-slice recommendation for owner review. After the product decisions in section 8 are approved, implement the Member-owned in-app persistence/API and consumer in a separate reviewed change set; keep UI-15 and external channels blocked until their own acceptance gates pass.
+**Disposition:** owner-approved first-slice contract. PR #266 re-applies the Member-owned persistence/API and event consumer to current mainline. Keep UI-15 and external channels blocked until their own acceptance gates pass; keep production worker activation separately gated.
 
 ## 12. Owner approval record — 2026-12-09
 

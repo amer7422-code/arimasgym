@@ -24,7 +24,9 @@ function addDays(value: string, amount: number): string {
   return date.toISOString().slice(0, 10);
 }
 function monthBounds(month: string): { from: string; to: string } {
-  const [year, monthNumber] = month.split('-').map(Number);
+  const parts = month.split('-');
+  const year = Number(parts[0] ?? '1970');
+  const monthNumber = Number(parts[1] ?? '1');
   return { from: `${month}-01`, to: new Date(Date.UTC(year, monthNumber, 0)).toISOString().slice(0, 10) };
 }
 function dateInZone(timeZone: string): string {
@@ -89,7 +91,9 @@ export default function MemberAttendanceCalendar({ memberId, branchId, branchTim
   };
   const shiftPeriod = (direction: number) => {
     if (view === 'MONTH') {
-      const [year, monthNumber] = month.split('-').map(Number);
+      const parts = month.split('-');
+      const year = Number(parts[0] ?? '1970');
+      const monthNumber = Number(parts[1] ?? '1');
       const next = new Date(Date.UTC(year, monthNumber - 1 + direction, 1));
       setMonth(`${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, '0')}`);
     } else setWeekStart(addDays(weekStart, direction * 7));

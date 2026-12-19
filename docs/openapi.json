@@ -35348,6 +35348,198 @@
           }
         ]
       }
+    },
+    "/members/{id}/attendance-calendar": {
+      "get": {
+        "operationId": "get_members_id_attendance_calendar",
+        "summary": "Get a member attendance calendar for a branch-local date range",
+        "tags": [
+          "Access"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "checkin.history.read"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "branchId",
+            "in": "query",
+            "required": true,
+            "description": "Branch UUID within the caller's branch scope",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive branch-local start date (YYYY-MM-DD)",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "description": "Inclusive branch-local end date (YYYY-MM-DD); maximum range 93 days",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Member attendance calendar with every day in the requested range",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "memberId",
+                    "branch",
+                    "period",
+                    "summary",
+                    "days"
+                  ],
+                  "properties": {
+                    "memberId": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "branch": {
+                      "type": "object",
+                      "required": [
+                        "id",
+                        "name",
+                        "timezone"
+                      ],
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "timezone": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "period": {
+                      "type": "object",
+                      "required": [
+                        "from",
+                        "to"
+                      ],
+                      "properties": {
+                        "from": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "to": {
+                          "type": "string",
+                          "format": "date"
+                        }
+                      }
+                    },
+                    "summary": {
+                      "type": "object",
+                      "required": [
+                        "attendedDays",
+                        "allowedEntries",
+                        "deniedAttempts"
+                      ],
+                      "properties": {
+                        "attendedDays": {
+                          "type": "integer"
+                        },
+                        "allowedEntries": {
+                          "type": "integer"
+                        },
+                        "deniedAttempts": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "date",
+                          "allowedEntries",
+                          "deniedAttempts",
+                          "hasAttendance",
+                          "status"
+                        ],
+                        "properties": {
+                          "date": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "allowedEntries": {
+                            "type": "integer"
+                          },
+                          "deniedAttempts": {
+                            "type": "integer"
+                          },
+                          "hasAttendance": {
+                            "type": "boolean"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "ATTENDED",
+                              "DENIED_ONLY",
+                              "NO_ACTIVITY"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid date or date range"
+          },
+          "401": {
+            "description": "Missing or invalid token"
+          },
+          "403": {
+            "description": "Permission or branch-scope denial"
+          },
+          "404": {
+            "description": "Member or branch not found"
+          },
+          "500": {
+            "description": "Unexpected server error"
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Required branchId is checked against the caller's branch scope; calendar is read-only and uses AccessDecision only"
+      }
     }
   },
   "components": {

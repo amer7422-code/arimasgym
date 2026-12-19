@@ -18,6 +18,11 @@ export class AttendanceAnalyticsExportQueryDto extends AttendanceAnalyticsQueryD
   @IsIn(['CSV', 'EXCEL', 'PDF']) format!: 'CSV' | 'EXCEL' | 'PDF';
 }
 
+export class AttendancePeriodComparisonQueryDto extends AttendanceAnalyticsQueryDto {
+  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) compareFrom!: string;
+  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) compareTo!: string;
+}
+
 export class AttendanceBranchComparisonQueryDto {
   @Matches(/^\d{4}-\d{2}-\d{2}$/) from!: string;
   @Matches(/^\d{4}-\d{2}-\d{2}$/) to!: string;
@@ -30,6 +35,12 @@ export class AttendanceBranchComparisonQueryDto {
 @Controller('attendance/analytics')
 export class AttendanceAnalyticsController {
   constructor(private readonly analytics: AttendanceAnalyticsService) {}
+
+  @Get('period-comparison')
+  @RequirePermission('attendance.analytics.read', { scope: 'branch' })
+  comparePeriods(@CurrentStaff() staff: StaffContext, @Query() query: AttendancePeriodComparisonQueryDto) {
+    return this.analytics.comparePeriods(staff, query);
+  }
 
   @Get('export')
   @RequirePermission('attendance.analytics.read', 'attendance.report.export', { scope: 'branch' })

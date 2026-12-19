@@ -177,6 +177,34 @@ export class AttendanceAnalyticsService {
     return this.aggregateBranch(branch, query.from, query.to, query);
   }
 
+  async comparePeriods(
+    staff: StaffContext,
+    query: AttendanceAnalyticsFilters & { compareFrom: string; compareTo: string },
+  ) {
+    const [current, previous] = await Promise.all([
+      this.branchReport(staff, query),
+      this.branchReport(staff, { ...query, from: query.compareFrom, to: query.compareTo }),
+    ]);
+    const metricKeys = ['successfulVisits', 'uniqueMembers', 'averageVisitsPerMember', 'deniedAttempts', 'guestVisits', 'guestDeniedAttempts'] as const;
+    const changes = Object.fromEntries(metricKeys.map((key) => {
+      const currentValue = current.totals[key];
+      const previousValue = previous.totals[key];
+      return [key, {
+        current: currentValue,
+        previous: previousValue,
+        difference: Number((currentValue - previousValue).toFixed(2)),
+        percentChange: previousValue === 0 ? null : Number((((currentValue - previousValue) / previousValue) * 100).toFixed(2)),
+      }];
+    }));
+    return {
+      branch: current.branch,
+      currentPeriod: current.period,
+      comparisonPeriod: previous.period,
+      genderBasis: current.genderBasis,
+      changes,
+    };
+  }
+
   async exportReport(staff: StaffContext, query: AttendanceAnalyticsFilters & { format: 'CSV' | 'EXCEL' | 'PDF' }) {
     const report = await this.branchReport(staff, query);
     return {

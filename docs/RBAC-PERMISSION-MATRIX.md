@@ -77,6 +77,9 @@
 | `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
+| `attendance.analytics.read` (branch analytics; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.analytics.all_branches` (organization-level branch comparison; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.report.export` (branch export; OWNER-only default) | ✓ | — | — | — | — | — |
 | `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |

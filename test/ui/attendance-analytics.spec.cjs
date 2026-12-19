@@ -37,7 +37,7 @@ async function login(page) {
 }
 
 test('attendance analytics renders branch metrics and privacy-suppressed gender groups', async ({ page }) => {
-  await setup(page, ['attendance.analytics.read', 'attendance.analytics.all_branches']);
+  await setup(page, ['attendance.analytics.read', 'attendance.analytics.all_branches', 'attendance.report.export']);
   const requests = [];
   await page.route('**/attendance/analytics/summary**', async (route) => {
     requests.push('summary');
@@ -47,6 +47,10 @@ test('attendance analytics renders branch metrics and privacy-suppressed gender 
     requests.push('branches');
     return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ period: report.period, branches: [report] }) });
   });
+  await page.route('**/attendance/analytics/export**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ format: 'CSV', filename: 'attendance-2026-12-01-to-2026-12-31', report }),
+  }));
   await login(page);
   await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'تحليلات الحضور' }).click();
   await expect(page.getByRole('heading', { name: 'تحليلات الحضور' })).toBeVisible();
@@ -56,10 +60,25 @@ test('attendance analytics renders branch metrics and privacy-suppressed gender 
   await expect(page.getByRole('heading', { name: 'مقارنة الفروع' })).toBeVisible();
   expect(requests).toContain('summary');
   expect(requests).toContain('branches');
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'تصدير CSV' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toContain('.csv');
 });
 
 test('attendance analytics navigation is hidden without attendance.analytics.read', async ({ page }) => {
   await setup(page, ['report.view']);
   await login(page);
   await expect(page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'تحليلات الحضور' })).toHaveCount(0);
+});
+
+test('attendance analytics export controls require the separate export permission', async ({ page }) => {
+  await setup(page, ['attendance.analytics.read']);
+  await page.route('**/attendance/analytics/summary**', async (route) => route.fulfill({
+    status: 200, contentType: 'application/json', body: JSON.stringify(report),
+  }));
+  await login(page);
+  await page.getByRole('navigation', { name: 'التنقل الرئيسي' }).getByRole('button', { name: 'تحليلات الحضور' }).click();
+  await expect(page.getByRole('heading', { name: 'تحليلات الحضور' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'تصدير CSV' })).toHaveCount(0);
 });

@@ -7,6 +7,9 @@ export type GenderFilter = 'MALE' | 'FEMALE' | 'UNSPECIFIED';
 export type MethodFilter = 'QR' | 'MANUAL' | 'INVITE';
 export type ResultFilter = 'ALLOWED' | 'DENIED';
 
+type AttendanceAnalyticsFilters = { branchId: string; from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter };
+type AttendanceBranchComparisonFilters = { from: string; to: string; gender?: GenderFilter; method?: MethodFilter; result?: ResultFilter };
+
 @Injectable()
 export class AttendanceAnalyticsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -135,7 +138,7 @@ export class AttendanceAnalyticsService {
     };
   }
 
-  async branchReport(staff: StaffContext, query: AttendanceAnalyticsQueryDto) {
+  async branchReport(staff: StaffContext, query: AttendanceAnalyticsFilters) {
     assertBranch(staff, query.branchId);
     const branch = await this.prisma.branch.findUnique({
       where: { id: query.branchId }, select: { id: true, name: true, timezone: true },
@@ -144,7 +147,7 @@ export class AttendanceAnalyticsService {
     return this.aggregateBranch(branch, query.from, query.to, query);
   }
 
-  async branchComparison(query: AttendanceBranchComparisonQueryDto) {
+  async branchComparison(query: AttendanceBranchComparisonFilters) {
     this.validatePeriod(query.from, query.to);
     const branches = await this.prisma.branch.findMany({
       select: { id: true, name: true, timezone: true },

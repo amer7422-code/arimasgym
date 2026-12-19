@@ -1,0 +1,90 @@
+name: rebase-ui-ds-07
+on:
+  push:
+    branches: [automation/rebase-ui-ds-07]
+permissions:
+  contents: write
+concurrency:
+  group: rebase-ui-ds-07
+  cancel-in-progress: false
+jobs:
+  rebase-and-validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:18
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: gym_ci
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U ci -d gym_ci"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/gym_ci
+      NODE_ENV: test
+      JWT_ACCESS_SECRET: ci-placeholder-only
+      TARGET_BRANCH: feat/ui-ds-07-analytics-events
+      OLD_BASE: 9bb3c0f8a7ac286a8e01ad29275e56ecffa055c9
+      EXPECTED_HEAD: 23716a828da5a0ba4696f62aa7675625311c2e5b
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - name: Rebase only UI-DS-07 commits onto main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin main "${TARGET_BRANCH}"
+          actual_head="$(git rev-parse "refs/remotes/origin/${TARGET_BRANCH}")"
+          if [[ "$actual_head" != "$EXPECTED_HEAD" ]]; then
+            echo "::error::Target branch changed; expected $EXPECTED_HEAD but found $actual_head."
+            exit 1
+          fi
+          git switch --create "${TARGET_BRANCH}" --track "origin/${TARGET_BRANCH}"
+          git merge-base --is-ancestor "$OLD_BASE" HEAD
+          git rebase --onto origin/main "$OLD_BASE"
+          echo "REBASED_HEAD=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.5'
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix frontend
+      - run: npm audit --audit-level=moderate
+      - run: npm audit --prefix frontend --audit-level=moderate
+      - run: npm run typecheck --prefix frontend
+      - run: npm run test --prefix frontend
+      - run: npm run build --prefix frontend
+        env:
+          NODE_ENV: production
+      - run: npx prisma validate
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+      - name: Enforce single-organization model
+        run: |
+          if grep -rniE 'tenant' prisma/migrations || grep -vE '^[[:space:]]*//' prisma/schema.prisma | grep -niE 'tenant'; then exit 1; fi
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run api:verify
+      - run: npm run build
+        env:
+          NODE_ENV: production
+          npm_config_include: dev
+      - run: npm test
+      - run: npm run test:e2e
+      - run: npx playwright install --with-deps chromium
+      - run: for file in admin-v2/assets/*.js; do node --check "$file"; done
+      - run: npm run test:ui
+      - name: Push only after all checks pass
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          git push origin "HEAD:refs/heads/${TARGET_BRANCH}" --force-with-lease="refs/heads/${TARGET_BRANCH}:${EXPECTED_HEAD}"
+          echo "Successfully pushed rebased commit ${REBASED_HEAD}"

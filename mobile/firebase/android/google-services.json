@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1025143007691",
+    "project_id": "arimasgym",
+    "storage_bucket": "arimasgym.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1025143007691:android:32099b090a46508ccb6e4e",
+        "android_client_info": {
+          "package_name": "com.arimasgym.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBFHqzi8tZgEm7gSaGV6hETx6B419qWjj0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

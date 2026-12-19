@@ -31,7 +31,13 @@ const BRANCH = '44444444-4444-4444-8444-444444444444';
 const STAFF_ID = '55555555-5555-4555-8555-555555555555';
 const CUSTOM_ROLE_ID = '66666666-6666-4666-8666-666666666666';
 
-type TestStaffRow = {\n  id: string; fullName: string; phone: string; email: string | null; status: string; createdAt: string; gender: 'MALE' | 'FEMALE' | null;\n  classifications: string[]; defaultHomePage: string | null; hasPhoto: boolean; teams: { id: string; name: string; branchId: string; isLead: boolean }[]; employee: null;\n  staffAssignments: { role: string; branchId: string | null; branch: { code: string; name: string } | null; customRoleId: string | null; customRole: { name: string } | null }[];\n};\n\nconst staffRow: TestStaffRow = {
+type TestStaffRow = {
+  id: string; fullName: string; phone: string; email: string | null; status: string; createdAt: string; gender: 'MALE' | 'FEMALE' | null;
+  classifications: string[]; defaultHomePage: string | null; hasPhoto: boolean; teams: { id: string; name: string; branchId: string; isLead: boolean }[]; employee: null;
+  staffAssignments: { role: string; branchId: string | null; branch: { code: string; name: string } | null; customRoleId: string | null; customRole: { name: string } | null }[];
+};
+
+const staffRow: TestStaffRow = {
   id: STAFF_ID,
   fullName: 'مدرب الاختبار',
   phone: '+249900000222',

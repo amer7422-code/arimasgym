@@ -136,7 +136,7 @@ test('dashboard overview uses the selected branch summary and exposes only permi
   await expect.poll(() => requests.length).toBe(1);
   expect(requests).toEqual([{ method: 'GET', branchId: 'branch-1' }]);
 
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const width of [320, 375, 390, 430, 768, 1024, 1280, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.evaluate(() => ({
       viewport: globalThis.document.documentElement.clientWidth,

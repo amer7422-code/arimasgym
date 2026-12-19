@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { SkeletonRows } from '../liveSync/Skeleton';
 
 type PageHeaderProps = {
@@ -35,14 +35,37 @@ export function InlineAlert({ message, action }: InlineAlertProps) {
   );
 }
 
-// LIVE-SYNC-01: loading shows the shape of the content on its way (a shimmer skeleton revealed one row
-// after another) instead of a spinner. The label stays for screen readers.
+// LIVE-SYNC-01: keep the existing offline-aware skeleton and its public props.
 export function LoadingState({ label, rows = 3 }: { label: string; rows?: number }) {
   return <SkeletonRows label={label} rows={rows} />;
 }
 
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">{children}</p>;
+export type EmptyStateProps = {
+  title?: string;
+  description?: string;
+  /** Decorative illustration or icon; hidden from assistive technology. */
+  icon?: ReactNode;
+  /** Optional next step supplied by the owning screen. */
+  action?: ReactNode;
+  /** Legacy content slot retained for existing callers. */
+  children?: ReactNode;
+  className?: string;
+};
+
+export function EmptyState({ title, description, icon, action, children, className = '' }: EmptyStateProps) {
+  const titleId = useId();
+  return (
+    <section
+      aria-labelledby={title ? titleId : undefined}
+      className={`grid justify-items-center gap-2 rounded-ui-card border border-border-default bg-surface px-5 py-8 text-center ${className}`.trim()}
+    >
+      {icon && <span aria-hidden="true" className="mb-1 grid size-11 place-items-center rounded-ui-card bg-surface-muted text-text-secondary">{icon}</span>}
+      {title && <h2 className="text-base font-bold text-text-primary" id={titleId}>{title}</h2>}
+      {description && <p className="max-w-prose text-sm leading-relaxed text-text-secondary">{description}</p>}
+      {children && <div className="text-sm leading-relaxed text-text-secondary">{children}</div>}
+      {action && <div className="mt-2">{action}</div>}
+    </section>
+  );
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {

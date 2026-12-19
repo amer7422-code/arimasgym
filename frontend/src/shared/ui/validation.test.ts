@@ -8,7 +8,7 @@ describe('shared form validation', () => {
     name: (value: unknown, values: Values) => required<Values>('Name is required')(value, values)
       ?? minLength<Values>(2, 'Enter at least two characters')(value, values),
     email: email<Values>('Enter a valid email'),
-    code: matches<Values>(/^AR-\\d{4}$/i, 'Use the AR-0000 format'),
+    code: matches<Values>(/^AR-\d{4}$/i, 'Use the AR-0000 format'),
   };
 
   it('returns only errors for fields that fail their supplied rules', () => {

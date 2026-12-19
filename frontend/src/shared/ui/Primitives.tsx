@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { SkeletonRows } from '../liveSync/Skeleton';
 
 type PageHeaderProps = {
@@ -12,9 +12,9 @@ export function PageHeader({ eyebrow, title, description, actions }: PageHeaderP
   return (
     <header className="flex flex-wrap items-end justify-between gap-3">
       <div className="min-w-0">
-        {eyebrow && <p className="text-xs font-bold uppercase tracking-wider text-text-muted">{eyebrow}</p>}
-        <h1 className="mt-2 text-2xl font-black text-text-primary">{title}</h1>
-        {description && <p className="mt-2 text-sm text-text-secondary">{description}</p>}
+        {eyebrow && <p className="text-xs font-bold uppercase tracking-wider text-slate-400">{eyebrow}</p>}
+        <h1 className="mt-2 text-2xl font-black text-slate-950">{title}</h1>
+        {description && <p className="mt-2 text-sm text-slate-500">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </header>
@@ -28,7 +28,7 @@ type InlineAlertProps = {
 
 export function InlineAlert({ message, action }: InlineAlertProps) {
   return (
-    <div className="flex items-start gap-2 rounded-ui-card border border-danger/25 bg-danger-subtle p-4 text-sm text-danger" role="alert">
+    <div className="flex items-start gap-2 rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="alert">
       <span aria-hidden="true" className="mt-0.5 shrink-0 font-bold">!</span>
       <div className="min-w-0 flex-1">{message}{action && <span className="ms-3 inline-flex">{action}</span>}</div>
     </div>
@@ -41,27 +41,26 @@ export function LoadingState({ label, rows = 3 }: { label: string; rows?: number
 }
 
 export type EmptyStateProps = {
-  /** Optional heading for a named empty state. */
   title?: string;
-  /** Supporting explanation; children remain supported for existing callers. */
   description?: string;
-  /** Decorative illustration or icon; it is hidden from assistive technology. */
+  /** Decorative illustration or icon; hidden from assistive technology. */
   icon?: ReactNode;
   /** Optional next step supplied by the owning screen. */
   action?: ReactNode;
-  /** Legacy content slot retained for backwards compatibility. */
+  /** Legacy content slot retained for existing callers. */
   children?: ReactNode;
   className?: string;
 };
 
 export function EmptyState({ title, description, icon, action, children, className = '' }: EmptyStateProps) {
+  const titleId = useId();
   return (
     <section
-      aria-labelledby={title ? 'empty-state-title' : undefined}
+      aria-labelledby={title ? titleId : undefined}
       className={`grid justify-items-center gap-2 rounded-ui-card border border-border-default bg-surface px-5 py-8 text-center ${className}`.trim()}
     >
       {icon && <span aria-hidden="true" className="mb-1 grid size-11 place-items-center rounded-ui-card bg-surface-muted text-text-secondary">{icon}</span>}
-      {title && <h2 className="text-base font-bold text-text-primary">{title}</h2>}
+      {title && <h2 className="text-base font-bold text-text-primary" id={titleId}>{title}</h2>}
       {description && <p className="max-w-prose text-sm leading-relaxed text-text-secondary">{description}</p>}
       {children && <div className="text-sm leading-relaxed text-text-secondary">{children}</div>}
       {action && <div className="mt-2">{action}</div>}
@@ -70,5 +69,5 @@ export function EmptyState({ title, description, icon, action, children, classNa
 }
 
 export function Panel({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-ui-card border border-border-default bg-surface p-5 shadow-ui-card ${className}`.trim()}>{children}</section>;
+  return <section className={`rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`.trim()}>{children}</section>;
 }

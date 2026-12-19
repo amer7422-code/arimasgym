@@ -67,6 +67,10 @@ describe('shared modal accessibility', () => {
 
   it('closes on Escape and restores focus to the opener after unmount', () => {
     const onClose = vi.fn();
+    act(() => root.render(<button id="opener" type="button">Open dialog</button>));
+    const opener = container.querySelector('#opener') as HTMLButtonElement;
+    act(() => opener.focus());
+
     act(() => root.render(
       <>
         <button id="opener" type="button">Open dialog</button>
@@ -76,9 +80,6 @@ describe('shared modal accessibility', () => {
       </>,
     ));
 
-    const opener = container.querySelector('#opener') as HTMLButtonElement;
-    act(() => opener.focus());
-    // Re-rendering the same tree preserves the modal; Escape is handled at document level.
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
     expect(onClose).toHaveBeenCalledOnce();
 

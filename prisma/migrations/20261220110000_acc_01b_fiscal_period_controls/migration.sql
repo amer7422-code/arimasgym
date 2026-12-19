@@ -54,7 +54,6 @@ CREATE OR REPLACE FUNCTION "guard_journal_entry_financial_period"() RETURNS trig
 LANGUAGE plpgsql AS $acc_journal_period$
 BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
-  PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
   IF EXISTS (
     SELECT 1 FROM "financial_periods" p
     JOIN "branches" b ON b."id" = p."branch_id"

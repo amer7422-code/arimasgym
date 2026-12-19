@@ -256,6 +256,13 @@ describe('roles and permissions (e2e)', () => {
         changes: [{ permission: 'member.read', granted: true }],
         reason: 'Must be rejected after role.manage is withdrawn',
       });
+      let waiting = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
+        if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
       await tx.rolePermissionSetting.updateMany({
         where: { role: 'BRANCH_MANAGER', branchId: null, permission: 'role.manage' },
         data: { granted: false, updatedById: ids.owner },
@@ -278,6 +285,13 @@ describe('roles and permissions (e2e)', () => {
     await prisma.$transaction(async (tx) => {
       await lockRbac(tx);
       queued = org.setAssignments(actor, ids.trainer, [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
+      let waiting = false;
+      for (let attempt = 0; attempt < 50; attempt += 1) {
+        const rows = await tx.$queryRaw<Array<{ count: bigint }>>`SELECT COUNT(*)::bigint AS count FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND query ILIKE '%pg_advisory_xact_lock%'`;
+        if (Number(rows[0]?.count ?? 0) > 0) { waiting = true; break; }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(waiting).toBe(true);
       await tx.rolePermissionSetting.create({
         data: {
           role: 'BRANCH_MANAGER',

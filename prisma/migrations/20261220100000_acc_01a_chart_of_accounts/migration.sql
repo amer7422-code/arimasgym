@@ -42,7 +42,8 @@ END,
   WHEN '3000' THEN 10 WHEN '4000' THEN 10 WHEN '4100' THEN 20
   WHEN '4200' THEN 30 WHEN '5100' THEN 10 WHEN '5900' THEN 20
   ELSE 100
-END;
+END
+WHERE "code" NOT IN ('1', '2', '3', '4', '5');
 
 -- A grouping node cannot be posted to; a posting account cannot have children.
 -- The service validates this invariant before writes, and the database trigger protects direct SQL writes too.

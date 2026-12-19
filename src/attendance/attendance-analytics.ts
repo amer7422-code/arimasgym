@@ -1,9 +1,8 @@
-import { BadRequestException, Controller, Get, Injectable } from '@nestjs/common';
-import { IsIn, IsOptional, IsString, IsUUID, Matches } from 'class-validator';
+import { BadRequestException, Controller, Get, Injectable, Query } from '@nestjs/common';
+import { IsIn, IsOptional, IsUUID, Matches } from 'class-validator';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { addDays, localMidnightUtc } from '../common/dates';
-import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 
 type GenderFilter = 'MALE' | 'FEMALE' | 'UNSPECIFIED';
@@ -187,14 +186,16 @@ export class AttendanceAnalyticsController {
 
   @Get('by-gender')
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })
-  byGender(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
-    return this.analytics.branchReport(staff, query);
+  async byGender(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
+    const report = await this.analytics.branchReport(staff, query);
+    return { branch: report.branch, period: report.period, genderBasis: report.genderBasis, genderDistribution: report.genderDistribution };
   }
 
   @Get('trends')
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })
-  trends(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
-    return this.analytics.branchReport(staff, query);
+  async trends(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
+    const report = await this.analytics.branchReport(staff, query);
+    return { branch: report.branch, period: report.period, totals: report.totals, trends: report.trends };
   }
 
   @Get('branches')

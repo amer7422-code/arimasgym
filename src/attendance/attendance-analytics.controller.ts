@@ -24,6 +24,7 @@ export class AttendanceBranchComparisonQueryDto {
   @IsOptional() @IsIn(['MALE', 'FEMALE', 'UNSPECIFIED']) gender?: GenderFilter;
   @IsOptional() @IsIn(['QR', 'MANUAL', 'INVITE']) method?: MethodFilter;
   @IsOptional() @IsIn(['ALLOWED', 'DENIED']) result?: ResultFilter;
+  @IsOptional() @IsIn(['DAY', 'WEEK', 'MONTH']) groupBy?: GroupByFilter;
 }
 
 @Controller('attendance/analytics')

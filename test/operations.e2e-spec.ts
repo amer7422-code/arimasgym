@@ -747,6 +747,11 @@ describe('gym operations (e2e)', () => {
       const listed = history.body.items.find((row: { id: string }) => row.id === d.body.decisionId);
       expect(listed).toBeDefined();
       expect(listed.member).toBeNull();
+      const calendar = await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b2}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.deniedAttempts).toBe(0);
+      expect(calendar.body.days[0].status).toBe('NO_ACTIVITY');
     });
 
     it('an all-branches session pack works anywhere and counts down', async () => {

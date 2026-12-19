@@ -159,7 +159,7 @@ describe('staff shifts and attendance (e2e)', () => {
     const day = today();
     const dayStart = localMidnightUtc(day, 'Africa/Khartoum');
     const eventAt = dayStart.toISOString();
-    const correctionAt = new Date(dayStart.getTime() + 1_000).toISOString();
+    const correctionAt = new Date(Date.now() - 60_000).toISOString();
     const at = new Date(Date.now() - 60 * 60_000).toISOString();
     const own = await as(tok.coach).post('/hr/attendance/corrections', { branchId: ids.b1, employeeProfileId: ids.coach, action: 'ADD', type: 'OUT', occurredAt: at, reason: 'Forgot to scan out' }).expect(201);
     expect(own.body).toMatchObject({ status: 'PENDING', employeeName: 'Coach One' });

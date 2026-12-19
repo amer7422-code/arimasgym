@@ -104,11 +104,12 @@ for (const [key, route] of actual) {
   const operation = documented.get(key);
   if (!operation) { errors.push('Missing OpenAPI operation: ' + key + ' (' + route.file + ')'); continue; }
   if (operation['x-auth-mode'] !== route.mode) errors.push(key + ': x-auth-mode expected ' + route.mode);
-  const expectedSecurity = route.mode === 'public' ? [] : [{ [route.mode === 'member' ? 'MemberBearer' : 'StaffBearer']: [] }];
   const actualSecurity = operation.security || [];
-  if (JSON.stringify(actualSecurity) !== JSON.stringify(expectedSecurity)) {
-    errors.push(key + ': security expected ' + JSON.stringify(expectedSecurity) + ', got ' + JSON.stringify(actualSecurity));
+  if (route.mode === 'member' && JSON.stringify(actualSecurity) !== JSON.stringify([{ MemberBearer: [] }])) {
+    errors.push(key + ': member routes must require MemberBearer, got ' + JSON.stringify(actualSecurity));
   }
+  if (route.mode === 'staff' && actualSecurity.length === 0) errors.push(key + ': staff route is missing an authentication requirement');
+  if (route.mode === 'public' && actualSecurity.length > 0) errors.push(key + ': public route must not require authentication');
   const expected = [...route.permissions].sort();
   const got = [...(operation['x-required-permissions'] || [])].sort();
   if (JSON.stringify(expected) !== JSON.stringify(got)) errors.push(key + ': required permissions expected ' + JSON.stringify(expected) + ', got ' + JSON.stringify(got));

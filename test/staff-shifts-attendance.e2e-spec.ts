@@ -1,6 +1,6 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { addDays, localMidnightUtc, todayIn, toDbDate } from '../src/common/dates';
+import { addDays, todayIn, toDbDate } from '../src/common/dates';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, idem, resetDatabase, staffWithToken } from './helpers';
 

@@ -184,6 +184,29 @@ describe('OutboxDispatcher', () => {
     expect(outbox.markDelivered).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps additional consumers out of legacy dispatch unless the dedicated worker opts in', async () => {
+    const handlers = new OutboxHandlerRegistry();
+    const primary = jest.fn().mockResolvedValue(undefined);
+    const memberInbox = jest.fn().mockResolvedValue(undefined);
+    handlers.register('membership.subscription.sold', { handle: primary });
+    handlers.registerConsumer('membership.subscription.sold', 'member-in-app-subscription-sold-v1', { handle: memberInbox });
+    const outbox = {
+      claimBatch: jest.fn().mockResolvedValue([event('membership.subscription.sold')]),
+      markDelivered: jest.fn().mockResolvedValue(true),
+      markFailed: jest.fn(),
+      markDeadLetter: jest.fn(),
+    } as unknown as OutboxService;
+    const dispatcher = new OutboxDispatcher(outbox, handlers);
+
+    await dispatcher.dispatchOnce('legacy-web-worker');
+    expect(primary).toHaveBeenCalledTimes(1);
+    expect(memberInbox).not.toHaveBeenCalled();
+
+    await dispatcher.dispatchOnce('dedicated-outbox-worker', 25, 60, 5, undefined, true);
+    expect(primary).toHaveBeenCalledTimes(2);
+    expect(memberInbox).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects duplicate registrations', () => {
     const registry = new OutboxHandlerRegistry();
     const handler = { handle: jest.fn() };

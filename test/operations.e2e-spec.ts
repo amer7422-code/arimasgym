@@ -709,6 +709,12 @@ describe('gym operations (e2e)', () => {
       ).expect(200);
       expect(monthlyTrends.body).toMatchObject({ groupBy: 'MONTH' });
       expect(monthlyTrends.body.trends).toHaveLength(1);
+      const weeklyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}&groupBy=WEEK`,
+      ).expect(200);
+      expect(weeklyTrends.body).toMatchObject({ groupBy: 'WEEK' });
+      expect(weeklyTrends.body.trends).toHaveLength(1);
+      expect(weeklyTrends.body.trends[0].periodEnd).toBe(today);
       const comparison = await as(tok.owner).get(
         `/attendance/analytics/branches?from=${today}&to=${today}`,
       ).expect(200);

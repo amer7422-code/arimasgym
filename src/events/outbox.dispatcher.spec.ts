@@ -190,4 +190,16 @@ describe('OutboxDispatcher', () => {
     registry.register('member.created', handler);
     expect(() => registry.register('member.created', handler)).toThrow('already registered');
   });
+
+  it('runs independent consumers sequentially for an event already handled by another module', async () => {
+    const registry = new OutboxHandlerRegistry();
+    const order: string[] = [];
+    registry.register('membership.subscription.sold', { handle: async () => { order.push('whatsapp'); } });
+    registry.registerConsumer('membership.subscription.sold', 'member-in-app-subscription-sold-v1', {
+      handle: async () => { order.push('member-inbox'); },
+    });
+    await registry.get('membership.subscription.sold')!.handle(event('membership.subscription.sold'));
+    expect(order).toEqual(['whatsapp', 'member-inbox']);
+    expect(registry.eventTypes()).toContain('membership.subscription.sold');
+  });
 });

@@ -51,7 +51,7 @@ export default function Modal({ title, closeLabel, onClose, children, wide = fal
       const last = focusable[focusable.length - 1]!;
       const active = document.activeElement;
 
-      if (event.shiftKey && (active === first || !panel.current.contains(active))) {
+      if (event.shiftKey && (active === first || active === panel.current || !panel.current.contains(active))) {
         event.preventDefault();
         last.focus();
       } else if (!event.shiftKey && (active === last || !panel.current.contains(active))) {

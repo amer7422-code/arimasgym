@@ -29,6 +29,7 @@
 | FinanceModule | CashSessionsController, PaymentsController, InvoicesController, PaymentAllocationsController | LedgerService, FinanceService, InvoicesService | Cash sessions, payments/refunds, invoice documents, credit notes, payment allocations and journal posting | Prisma; exported LedgerService and InvoicesService |
 | AttendanceModule | AttendanceController | AttendanceService | Manual/QR check-in, access decisions, QR nonce/replay validation | FinanceModule for balance-related decision context |
 | MemberAppModule | MemberAppController | MemberAppService, OTP sender adapter | Member OTP authentication, profile, QR and visit API | AuthModule, FinanceModule, AttendanceModule; OTP_SENDER provider |
+| NotificationsModule | NotificationsController; MemberNotificationsController (PR #266) | NotificationsService; MemberNotificationsService; MemberSubscriptionSoldHandler (PR #266) | Existing staff live-computed alert center; proposed durable Member-owned inbox | OutboxModule; Auth audience guards; Prisma |
 | ReportsModule | ReportsController, AuditLogsController | ReportsService | Summary, expiring subscriptions, debtors, trial balance, audit read surface | Prisma; ledger/reporting data |
 | ImportsModule | ImportsController | ImportsService | CSV dry-run/import workflow | FinanceModule for required shared financial contracts; member domain integration |
 

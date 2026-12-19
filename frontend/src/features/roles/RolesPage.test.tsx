@@ -150,6 +150,42 @@ describe('RolesPage', () => {
     expect((puts()[0]![1] as { body: { changes: unknown[] } }).body.changes).toEqual([{ permission: 'role.manage', granted: true }]);
   });
 
+  it('limits branch scope to branch permissions and saves the branch-specific change', async () => {
+    await act(async () => root.render(<RolesPage isArabic />));
+    await flush();
+
+    const scope = document.querySelector('select[aria-label="نطاق التعديل"]') as HTMLSelectElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(scope, BRANCH);
+      scope.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await flush();
+
+    const branchPermission = document.getElementById('perm-report.view') as HTMLInputElement;
+    const organizationPermission = document.getElementById('perm-role.manage') as HTMLInputElement;
+    expect(branchPermission.disabled).toBe(false);
+    expect(organizationPermission.disabled).toBe(true);
+    await act(async () => branchPermission.click());
+
+    const reason = Array.from(document.querySelectorAll('input')).find((input) => input.maxLength === 300) as HTMLInputElement;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(reason, 'صلاحية خاصة بالفرع');
+      reason.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => (reason.closest('form') as HTMLFormElement).requestSubmit());
+    await flush();
+
+    const update = mocks.apiRequest.mock.calls.find(([path, options]) =>
+      path === '/roles/RECEPTIONIST/permissions' && (options as { method?: string } | undefined)?.method === 'PUT',
+    );
+    expect(update).toBeDefined();
+    expect((update![1] as { body: unknown }).body).toEqual({
+      branchId: BRANCH,
+      changes: [{ permission: 'report.view', granted: true }],
+      reason: 'صلاحية خاصة بالفرع',
+    });
+  });
+
   it('keeps the owner role read-only', async () => {
     await act(async () => root.render(<RolesPage isArabic />));
     await flush();

@@ -54,7 +54,7 @@ export class AttendanceAnalyticsController {
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })
   async trends(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
     const report = await this.analytics.branchReport(staff, query);
-    return { branch: report.branch, period: report.period, totals: report.totals, trends: report.trends };
+    return { branch: report.branch, period: report.period, groupBy: report.groupBy, totals: report.totals, trends: report.trends };
   }
 
   @Get('branches')

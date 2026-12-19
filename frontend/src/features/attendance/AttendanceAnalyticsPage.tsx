@@ -17,6 +17,8 @@ type AnalyticsReport = {
   trends: Trend[];
 };
 type Comparison = { period: { from: string; to: string }; branches: AnalyticsReport[] };
+type PeriodMetricChange = { current: number; previous: number; difference: number; percentChange: number | null };
+type PeriodComparison = { branch: AnalyticsReport['branch']; currentPeriod: { from: string; to: string }; comparisonPeriod: { from: string; to: string }; genderBasis: 'CURRENT_MEMBER_PROFILE'; changes: Record<string, PeriodMetricChange> };
 type Props = { isArabic: boolean };
 
 function currentMonthRange(timeZone: string): { from: string; to: string } {
@@ -49,6 +51,16 @@ function downloadBlob(filename: string, content: BlobPart, type: string): void {
   URL.revokeObjectURL(url);
 }
 
+function previousMonthRange(timeZone: string): { from: string; to: string } {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone, year: 'numeric', month: '2-digit' }).formatToParts(new Date()).map((part) => [part.type, part.value]));
+  const year = Number(parts.year);
+  const month = Number(parts.month);
+  const previous = new Date(Date.UTC(year, month - 2, 1));
+  const from = `${previous.getUTCFullYear()}-${String(previous.getUTCMonth() + 1).padStart(2, '0')}-01`;
+  const to = new Date(Date.UTC(previous.getUTCFullYear(), previous.getUTCMonth() + 1, 0)).toISOString().slice(0, 10);
+  return { from, to };
+}
+
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof ApiError || error instanceof Error ? error.message : fallback;
 }
@@ -72,6 +84,10 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const previousInitial = useMemo(() => previousMonthRange(branchTimezone), [branchTimezone]);
+  const [compareFrom, setCompareFrom] = useState(previousInitial.from);
+  const [compareTo, setCompareTo] = useState(previousInitial.to);
+  const [periodComparison, setPeriodComparison] = useState<PeriodComparison | null>(null);
 
   const labels = {
     title: isArabic ? 'تحليلات الحضور' : 'Attendance analytics',
@@ -104,6 +120,14 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     members: isArabic ? 'الأعضاء' : 'Members',
     trend: isArabic ? 'اتجاهات الحضور' : 'Attendance trends',
     branchComparison: isArabic ? 'مقارنة الفروع' : 'Branch comparison',
+    comparePeriod: isArabic ? 'مقارنة فترة سابقة' : 'Compare with another period',
+    compareFrom: isArabic ? 'بداية الفترة المقارنة' : 'Comparison from',
+    compareTo: isArabic ? 'نهاية الفترة المقارنة' : 'Comparison to',
+    periodComparison: isArabic ? 'مقارنة الفترات' : 'Period comparison',
+    currentPeriod: isArabic ? 'الفترة الحالية' : 'Current period',
+    previousPeriod: isArabic ? 'الفترة المقارنة' : 'Comparison period',
+    difference: isArabic ? 'الفرق' : 'Difference',
+    percentChange: isArabic ? 'التغير %' : 'Change %',
     branch: isArabic ? 'الفرع' : 'Branch',
     suppressed: isArabic ? 'مخفي لحماية الخصوصية (أقل من 5 أعضاء)' : 'Hidden for privacy (fewer than 5 members)',
     currentGender: isArabic ? 'التصنيف حسب الجنس يعتمد على بيانات ملف العضو الحالية.' : 'Gender classification uses the member profile’s current value.',
@@ -146,6 +170,20 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [branchId, from, to, gender, method, result, groupBy, canCompareBranches, refreshKey, isArabic]);
+
+  useEffect(() => {
+    let active = true;
+    if (!branchId || !compareFrom || !compareTo) { setPeriodComparison(null); return; }
+    const params = new URLSearchParams({ branchId, from, to, compareFrom, compareTo });
+    if (gender) params.set('gender', gender);
+    if (method) params.set('method', method);
+    if (result) params.set('result', result);
+    params.set('groupBy', groupBy);
+    apiRequest<PeriodComparison>(`/attendance/analytics/period-comparison?${params.toString()}`)
+      .then((value) => { if (active) setPeriodComparison(value); })
+      .catch((reason: unknown) => { if (active) setError(errorMessage(reason, isArabic ? 'تعذرت مقارنة الفترات.' : 'Could not compare periods.')); });
+    return () => { active = false; };
+  }, [branchId, from, to, compareFrom, compareTo, gender, method, result, groupBy, refreshKey, isArabic]);
 
   const number = (value: number) => formatNumber(value, locale);
   const genderLabel = (value: GenderBucket['gender']) => value === 'MALE' ? labels.male : value === 'FEMALE' ? labels.female : labels.unspecified;
@@ -211,6 +249,10 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
           <label className="text-sm text-slate-600">{labels.result}<select value={result} onChange={(event) => setResult(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="">{labels.all}</option><option value="ALLOWED">{labels.allowed}</option><option value="DENIED">{labels.denied}</option></select></label>
           <label className="text-sm text-slate-600">{labels.groupBy}<select value={groupBy} onChange={(event) => setGroupBy(event.target.value as 'DAY' | 'WEEK' | 'MONTH')} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2"><option value="DAY">{labels.day}</option><option value="WEEK">{labels.week}</option><option value="MONTH">{labels.month}</option></select></label>
         </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="text-sm text-slate-600">{labels.compareFrom}<input type="date" value={compareFrom} onChange={(event) => setCompareFrom(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>
+          <label className="text-sm text-slate-600">{labels.compareTo}<input type="date" value={compareTo} onChange={(event) => setCompareTo(event.target.value)} className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-slate-900" /></label>
+        </div>
         <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
           {canExport && <>
             <button type="button" onClick={() => void exportReport('CSV')} className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">{labels.exportCsv}</button>
@@ -255,6 +297,14 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
               </div>)}
             </div>
           </Panel>
+          {periodComparison && <Panel>
+            <h2 className="mb-2 font-semibold text-slate-900">{labels.periodComparison}</h2>
+            <p className="mb-3 text-xs text-slate-500">{labels.currentPeriod}: {periodComparison.currentPeriod.from} — {periodComparison.currentPeriod.to} · {labels.previousPeriod}: {periodComparison.comparisonPeriod.from} — {periodComparison.comparisonPeriod.to}</p>
+            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.result}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
+              const metric = key === 'successfulVisits' ? labels.visits : key === 'uniqueMembers' ? labels.unique : key === 'averageVisitsPerMember' ? labels.average : key === 'deniedAttempts' ? labels.deniedAttempts : key === 'guestVisits' ? labels.guestVisits : labels.guestDenied;
+              return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{number(change.current)}</td><td className="p-2 tabular-nums">{number(change.previous)}</td><td className="p-2 tabular-nums">{change.difference > 0 ? '+' : ''}{number(change.difference)}</td><td className="p-2 tabular-nums">{change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${number(change.percentChange)}%`}</td></tr>;
+            })}</tbody></table></div>
+          </Panel>}
           {comparison && <Panel>
             <h2 className="mb-3 font-semibold text-slate-900">{labels.branchComparison}</h2>
             <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.branch}</th><th className="p-2">{labels.visits}</th><th className="p-2">{labels.unique}</th><th className="p-2">{labels.deniedAttempts}</th></tr></thead><tbody>{comparison.branches.map((row) => <tr key={row.branch.id} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{row.branch.name}</td><td className="p-2 tabular-nums">{number(row.totals.successfulVisits)}</td><td className="p-2 tabular-nums">{number(row.totals.uniqueMembers)}</td><td className="p-2 tabular-nums">{number(row.totals.deniedAttempts)}</td></tr>)}</tbody></table></div>

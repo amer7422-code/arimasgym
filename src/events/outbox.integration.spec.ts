@@ -188,7 +188,7 @@ describe('OutboxService PostgreSQL acceptance', () => {
     const first = firstClaims.find((claim) => claim.id === event.id);
     expect(first).toBeDefined();
     await expect(outbox.markConsumerFailed(consumerName, event.id, first!.consumerLeaseToken, new Error('temporary failure'))).resolves.toBe(true);
-    await prisma.$executeRaw`UPDATE outbox_consumer_deliveries SET available_at = NOW() - INTERVAL '1 second' WHERE consumer_name = ${consumerName} AND event_id = ${event.id}`;
+    await prisma.$executeRaw`UPDATE outbox_consumer_deliveries SET available_at = NOW() - INTERVAL '1 second' WHERE consumer_name = ${consumerName} AND event_id = ${event.id}::uuid`;
 
     const retryClaims = await outbox.claimConsumerBatch('retry-consumer-worker-b', consumerName, ['test.event.created'], 10, 60);
     const retry = retryClaims.find((claim) => claim.id === event.id);

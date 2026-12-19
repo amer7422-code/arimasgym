@@ -31,6 +31,19 @@ export class FinancialPeriodService {
       throw error;
     }
   }
+  async review(staff: StaffContext, id: string, dto: PeriodReasonDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
+      const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
+      if (!rows.length) throw new NotFoundException('Financial period not found');
+      const period = await tx.financialPeriod.findUniqueOrThrow({ where: { id } });
+      if (!canAccessBranch(staff, period.branchId)) throw new NotFoundException('Financial period not found');
+      if (period.status !== 'OPEN') throw new ConflictException('Only an open financial period can be submitted for review');
+      const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'REVIEW' } });
+      await this.audit.record({ action: 'FINANCIAL_PERIOD_SUBMITTED_FOR_REVIEW', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim() } }, tx);
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
   async close(staff: StaffContext, id: string, dto: PeriodReasonDto) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;

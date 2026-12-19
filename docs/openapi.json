@@ -35637,7 +35637,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
             "content": {
               "application/json": {
                 "schema": {
@@ -35763,7 +35763,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
             "content": {
               "application/json": {
                 "schema": {
@@ -35889,7 +35889,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
             "content": {
               "application/json": {
                 "schema": {
@@ -36006,7 +36006,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Branch attendance analytics using AccessDecision and current Member.gender",
+            "description": "Branch attendance analytics using AccessDecision and current Member.gender; gender groups below five are suppressed with complementary suppression, and gender-filtered cohorts below five return null member metrics",
             "content": {
               "application/json": {
                 "schema": {
@@ -36145,7 +36145,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Export dataset; client renders the selected file format",
+            "description": "Export dataset; the same small-cohort and complementary privacy suppression rules apply to every exported metric",
             "content": {
               "application/json": {
                 "schema": {

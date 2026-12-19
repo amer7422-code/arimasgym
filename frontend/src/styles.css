@@ -397,7 +397,8 @@ select:focus-visible {
 /* Optional, user-local functional accent palette. Neutral styling remains the default.
    Every section has its own calm colour, and the sections of one sidebar group share a colour family,
    so a colour tells both the page and the part of the system it belongs to:
-     overview: blue · club: teal · packages: violet · store: orange · marketing: rose     finance: green · insights: gold · system: slate
+     overview: blue · club: teal · packages: violet · store: orange · marketing: rose
+     finance: green · insights: gold · system: slate
    Each section colour is set once here; tints are mixed from it, so a new section needs one line. */
 :is([data-accent-mode="functional"], [data-accent-mode="liquid"]) {
   --acc-home: #4776c7;
@@ -796,7 +797,8 @@ select:focus-visible {
   height: 1.75rem;
   border-radius: 0.5rem;
   color: #64748b;
-}.permission-notice-close:hover { background: #f1f5f9; color: #0f172a; }
+}
+.permission-notice-close:hover { background: #f1f5f9; color: #0f172a; }
 .permission-notice-close:focus-visible { outline: 2px solid #0f172a; outline-offset: 2px; }
 .permission-inline {
   display: flex;

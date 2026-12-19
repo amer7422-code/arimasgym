@@ -43,6 +43,16 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
     });
   });
 
+  it('suppresses a cohort with fewer than five successful unique members even when five were seen', async () => {
+    const decisions = Array.from({ length: 5 }, (_, index) => decision(`male-${index}`, 'MALE', index));
+    decisions[4] = { ...decisions[4], result: 'DENIED', reason: 'NO_VALID_SUBSCRIPTION' };
+    const report = await serviceWith(decisions).branchReport(staff, { ...baseQuery, gender: 'MALE' });
+
+    expect(report.privacySuppressed).toBe(true);
+    expect(report.totals.successfulVisits).toBeNull();
+    expect(report.trends[0].privacySuppressed).toBe(true);
+  });
+
   it('uses complementary suppression when exactly one gender bucket is below five', async () => {
     const decisions = [
       ...Array.from({ length: 6 }, (_, index) => decision(`male-${index}`, 'MALE', index)),

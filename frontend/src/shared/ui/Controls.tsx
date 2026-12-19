@@ -1,4 +1,4 @@
-import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react';
+import { useId, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
 import { LoaderCircle, type LucideIcon } from 'lucide-react';
 
 type ButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'danger';
@@ -54,7 +54,7 @@ export type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'size'>
   error?: string;
 };
 
-const FIELD_CLASS = 'min-h-11 w-full rounded-ui-control border border-border-default bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-disabled';
+const FIELD_CLASS = 'min-h-11 w-full rounded-ui-control border border-border-default bg-surface px-3 py-2 text-sm text-text-primary placeholder:text-text-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring disabled:cursor-not-allowed disabled:bg-surface-muted disabled:text-text-disabled aria-[invalid=true]:border-danger';
 
 export function TextField({ id, label, helpText, error, required, className = '', ...props }: TextFieldProps) {
   const generatedId = useId();
@@ -72,7 +72,7 @@ export function TextField({ id, label, helpText, error, required, className = ''
         {...props}
         aria-describedby={describedBy}
         aria-invalid={error ? true : undefined}
-        className={`${FIELD_CLASS} ${className}`.trim()}
+        className={`${FIELD_CLASS} ${error ? 'aria-[invalid=true]:focus-visible:outline-danger' : ''} ${className}`.trim()}
         id={fieldId}
         required={required}
       />
@@ -139,5 +139,73 @@ export function StatusBadge({ tone = 'neutral', children, icon: Icon, className 
       {Icon && <Icon aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />}
       {children}
     </span>
+  );
+}
+
+
+export type TextAreaFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'size'> & {
+  label: string;
+  helpText?: string;
+  error?: string;
+};
+
+export function TextAreaField({ id, label, helpText, error, required, className = '', ...props }: TextAreaFieldProps) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helpId = helpText ? `${fieldId}-help` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
+
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
+        {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
+      </label>
+      <textarea
+        {...props}
+        aria-describedby={describedBy}
+        aria-invalid={error ? true : undefined}
+        className={`${FIELD_CLASS} min-h-24 resize-y ${className}`.trim()}
+        id={fieldId}
+        required={required}
+      />
+      {helpText && <p className="text-xs text-text-muted" id={helpId}>{helpText}</p>}
+      {error && <p className="text-xs font-medium text-danger" id={errorId}>{error}</p>}
+    </div>
+  );
+}
+
+export type CheckboxFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & {
+  label: ReactNode;
+  helpText?: string;
+  error?: string;
+};
+
+export function CheckboxField({ id, label, helpText, error, required, className = '', ...props }: CheckboxFieldProps) {
+  const generatedId = useId();
+  const fieldId = id ?? generatedId;
+  const helpId = helpText ? `${fieldId}-help` : undefined;
+  const errorId = error ? `${fieldId}-error` : undefined;
+  const describedBy = [helpId, errorId].filter(Boolean).join(' ') || undefined;
+
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <div className="flex min-h-11 items-start gap-2">
+        <input
+          {...props}
+          aria-describedby={describedBy}
+          aria-invalid={error ? true : undefined}
+          className={`mt-1 h-4 w-4 shrink-0 rounded border-border-strong accent-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${className}`.trim()}
+          id={fieldId}
+          required={required}
+          type="checkbox"
+        />
+        <label className="text-sm font-semibold text-text-primary" htmlFor={fieldId}>
+          {label}{required && <span aria-hidden="true" className="ms-1 text-danger">*</span>}
+        </label>
+      </div>
+      {helpText && <p className="ms-6 text-xs text-text-muted" id={helpId}>{helpText}</p>}
+      {error && <p className="ms-6 text-xs font-medium text-danger" id={errorId}>{error}</p>}
+    </div>
   );
 }

@@ -2,7 +2,7 @@
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { Button, SelectField, StatusBadge, TextField } from './Controls';
+import { Button, CheckboxField, SelectField, StatusBadge, TextAreaField, TextField } from './Controls';
 
 describe('shared token-based controls', () => {
   let container: HTMLDivElement;
@@ -69,6 +69,34 @@ describe('shared token-based controls', () => {
     expect(select?.getAttribute('aria-invalid')).toBe('true');
     expect(select?.getAttribute('aria-describedby')).toContain('error');
     expect(select?.querySelectorAll('option')).toHaveLength(2);
+  });
+
+  it('keeps textarea labels, help and errors associated', () => {
+    act(() => root.render(
+      <TextAreaField id="member-notes" label="Notes" helpText="Optional details" error="Keep it brief" rows={4} />,
+    ));
+
+    const field = container.querySelector('textarea');
+    expect(field?.id).toBe('member-notes');
+    expect(field?.rows).toBe(4);
+    expect(field?.getAttribute('aria-invalid')).toBe('true');
+    expect(field?.getAttribute('aria-describedby')).toContain('member-notes-help');
+    expect(field?.getAttribute('aria-describedby')).toContain('member-notes-error');
+    expect(container.querySelector('label')?.htmlFor).toBe('member-notes');
+  });
+
+  it('associates checkbox labels and validation feedback', () => {
+    act(() => root.render(
+      <CheckboxField id="terms" label="Accept terms" required helpText="Review the terms" error="Acceptance is required" />,
+    ));
+
+    const field = container.querySelector('input[type="checkbox"]');
+    expect(field?.id).toBe('terms');
+    expect((field as HTMLInputElement | null)?.required).toBe(true);
+    expect(field?.getAttribute('aria-invalid')).toBe('true');
+    expect(field?.getAttribute('aria-describedby')).toContain('terms-help');
+    expect(field?.getAttribute('aria-describedby')).toContain('terms-error');
+    expect(container.querySelector('label')?.htmlFor).toBe('terms');
   });
 
   it('keeps a visible status label for every semantic tone', () => {

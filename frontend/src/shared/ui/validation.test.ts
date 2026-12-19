@@ -8,7 +8,7 @@ describe('shared form validation', () => {
     name: (value: unknown, values: Values) => required<Values>('Name is required')(value, values)
       ?? minLength<Values>(2, 'Enter at least two characters')(value, values),
     email: email<Values>('Enter a valid email'),
-    code: matches<Values>(/^AR-\d{4}$/i, 'Use the AR-0000 format'),
+    code: matches<Values>(/^AR-\\d{4}$/i, 'Use the AR-0000 format'),
   };
 
   it('returns only errors for fields that fail their supplied rules', () => {
@@ -21,6 +21,13 @@ describe('shared form validation', () => {
 
   it('accepts valid values and leaves optional blank fields alone', () => {
     expect(validateForm({ name: 'Ali', email: '', code: 'AR-1234' }, rules)).toEqual({});
+  });
+
+  it('treats an unchecked required checkbox as missing', () => {
+    type ConsentValues = { accepted: boolean };
+    const consentRules = { accepted: required<ConsentValues>('Acceptance is required') };
+    expect(validateForm({ accepted: false }, consentRules)).toEqual({ accepted: 'Acceptance is required' });
+    expect(validateForm({ accepted: true }, consentRules)).toEqual({});
   });
 
   it('supports cross-field rules without embedding business policy', () => {

@@ -253,6 +253,72 @@ export class AttendanceService {
     return pageResult(items, total, page, pageSize);
   }
 
+
+  async memberCalendar(staff: StaffContext, memberId: string, branchId: string, from: string, to: string) {
+    assertBranch(staff, branchId);
+    const validDate = (value: string) => {
+      if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+      const parsed = new Date(`${value}T00:00:00.000Z`);
+      return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    };
+    if (!validDate(from) || !validDate(to) || from > to) {
+      throw new BadRequestException('from/to must be valid calendar dates with from <= to');
+    }
+    const dayCount = Math.round((Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) / 86_400_000) + 1;
+    if (dayCount > 93) throw new BadRequestException('Attendance calendar range cannot exceed 93 days');
+
+    const [branch, member] = await Promise.all([
+      this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true, timezone: true } }),
+      this.prisma.member.findUnique({ where: { id: memberId }, select: { id: true } }),
+    ]);
+    if (!branch || !member) throw new NotFoundException('Member or branch not found');
+
+    const start = localMidnightUtc(from, branch.timezone);
+    const end = localMidnightUtc(addDays(to, 1), branch.timezone);
+    const decisions = await this.prisma.accessDecision.findMany({
+      where: { branchId, memberId, decidedAt: { gte: start, lt: end } },
+      select: { result: true, reason: true, decidedAt: true },
+      orderBy: { decidedAt: 'asc' },
+    });
+    const dateFormatter = new Intl.DateTimeFormat('en-GB', {
+      timeZone: branch.timezone, year: 'numeric', month: '2-digit', day: '2-digit',
+    });
+    const localDateKey = (date: Date) => {
+      const parts = Object.fromEntries(dateFormatter.formatToParts(date).map((part) => [part.type, part.value]));
+      return `${parts.year}-${parts.month}-${parts.day}`;
+    };
+    const byDay = new Map<string, { allowedEntries: number; deniedAttempts: number }>();
+    for (const decision of decisions) {
+      const key = localDateKey(decision.decidedAt);
+      const bucket = byDay.get(key) ?? { allowedEntries: 0, deniedAttempts: 0 };
+      if (decision.result === 'ALLOWED' && decision.reason === 'OK') bucket.allowedEntries += 1;
+      else if (decision.result === 'DENIED') bucket.deniedAttempts += 1;
+      byDay.set(key, bucket);
+    }
+    const days = Array.from({ length: dayCount }, (_, index) => {
+      const date = addDays(from, index);
+      const counts = byDay.get(date) ?? { allowedEntries: 0, deniedAttempts: 0 };
+      return {
+        date,
+        ...counts,
+        hasAttendance: counts.allowedEntries > 0,
+        status: counts.allowedEntries > 0 ? 'ATTENDED' as const
+          : counts.deniedAttempts > 0 ? 'DENIED_ONLY' as const : 'NO_ACTIVITY' as const,
+      };
+    });
+    return {
+      memberId,
+      branch: { id: branch.id, name: branch.name, timezone: branch.timezone },
+      period: { from, to },
+      summary: {
+        attendedDays: days.filter((day) => day.allowedEntries > 0).length,
+        allowedEntries: days.reduce((sum, day) => sum + day.allowedEntries, 0),
+        deniedAttempts: days.reduce((sum, day) => sum + day.deniedAttempts, 0),
+      },
+      days,
+    };
+  }
+
   private view(
     d: { id: string; result: AccessResult; reason: AccessReason; decidedAt: Date },
     extra: {

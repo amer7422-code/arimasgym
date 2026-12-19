@@ -208,6 +208,7 @@ export class OutboxService {
           FROM outbox_consumer_deliveries AS delivery
           JOIN outbox_events AS event ON event.id = delivery.event_id
           WHERE delivery.consumer_name = $1
+            AND event.event_type = ANY($5::text[])
             AND (
               (delivery.status = 'PENDING' AND delivery.available_at <= NOW())
               OR (delivery.status = 'PROCESSING' AND delivery.lease_expires_at <= NOW())

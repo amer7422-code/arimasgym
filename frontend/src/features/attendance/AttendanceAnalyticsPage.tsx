@@ -126,6 +126,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
     periodComparison: isArabic ? 'مقارنة الفترات' : 'Period comparison',
     currentPeriod: isArabic ? 'الفترة الحالية' : 'Current period',
     previousPeriod: isArabic ? 'الفترة المقارنة' : 'Comparison period',
+    metric: isArabic ? 'المؤشر' : 'Metric',
     difference: isArabic ? 'الفرق' : 'Difference',
     percentChange: isArabic ? 'التغير %' : 'Change %',
     branch: isArabic ? 'الفرع' : 'Branch',
@@ -300,7 +301,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
           {periodComparison && <Panel>
             <h2 className="mb-2 font-semibold text-slate-900">{labels.periodComparison}</h2>
             <p className="mb-3 text-xs text-slate-500">{labels.currentPeriod}: {periodComparison.currentPeriod.from} — {periodComparison.currentPeriod.to} · {labels.previousPeriod}: {periodComparison.comparisonPeriod.from} — {periodComparison.comparisonPeriod.to}</p>
-            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.result}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
+            <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-sm"><thead><tr className="border-b text-left text-slate-500"><th className="p-2">{labels.metric}</th><th className="p-2">{labels.currentPeriod}</th><th className="p-2">{labels.previousPeriod}</th><th className="p-2">{labels.difference}</th><th className="p-2">{labels.percentChange}</th></tr></thead><tbody>{Object.entries(periodComparison.changes).map(([key, change]) => {
               const metric = key === 'successfulVisits' ? labels.visits : key === 'uniqueMembers' ? labels.unique : key === 'averageVisitsPerMember' ? labels.average : key === 'deniedAttempts' ? labels.deniedAttempts : key === 'guestVisits' ? labels.guestVisits : labels.guestDenied;
               return <tr key={key} className="border-b border-slate-100"><td className="p-2 font-medium text-slate-800">{metric}</td><td className="p-2 tabular-nums">{number(change.current)}</td><td className="p-2 tabular-nums">{number(change.previous)}</td><td className="p-2 tabular-nums">{change.difference > 0 ? '+' : ''}{number(change.difference)}</td><td className="p-2 tabular-nums">{change.percentChange === null ? '—' : `${change.percentChange > 0 ? '+' : ''}${number(change.percentChange)}%`}</td></tr>;
             })}</tbody></table></div>

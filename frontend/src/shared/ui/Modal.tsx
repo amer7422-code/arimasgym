@@ -39,10 +39,7 @@ export default function Modal({ title, closeLabel, onClose, children, wide = fal
       if (event.key !== 'Tab' || !panel.current) return;
 
       const focusable = Array.from(panel.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
-        .filter((element) => (
-          element.tabIndex >= 0
-          && !element.closest('[hidden], [aria-hidden="true"]')
-        ));
+        .filter((element) => !element.closest('[hidden], [aria-hidden="true"]'));
 
       if (focusable.length === 0) {
         event.preventDefault();

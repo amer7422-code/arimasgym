@@ -61,8 +61,11 @@ describe('shared modal accessibility', () => {
     expect(document.activeElement).toBe(last);
 
     act(() => first?.focus());
-    act(() => dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true })));
-    expect(document.activeElement).toBe(close);
+    const reverseTab = new KeyboardEvent('keydown', { key: 'Tab', shiftKey: true, bubbles: true, cancelable: true });
+    act(() => dialog.dispatchEvent(reverseTab));
+    // The browser performs the ordinary move from the first content action to the close button.
+    // The focus trap only prevents default when focus is at or outside a dialog boundary.
+    expect(reverseTab.defaultPrevented).toBe(false);
   });
 
   it('closes on Escape and restores focus to the opener after unmount', () => {

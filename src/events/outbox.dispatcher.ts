@@ -39,7 +39,7 @@ export class OutboxDispatcher {
           workerId, consumer.consumerName, [eventType], Math.min(batchSize, concurrency), leaseSeconds,
         );
         result.claimed += events.length;
-        for (const event of events) {
+        const processEvent = async (event: (typeof events)[number]): Promise<void> => {
           try {
             if (event.schemaVersion !== 1) {
               result.unsupported += 1;
@@ -48,7 +48,7 @@ export class OutboxDispatcher {
               );
               if (done) result.failed += 1;
               else result.leaseLost += 1;
-              continue;
+              return;
             }
             await consumer.handler.handle(event);
             const done = await this.outbox.markConsumerDelivered(
@@ -72,7 +72,25 @@ export class OutboxDispatcher {
               else result.leaseLost += 1;
             }
           }
-        }
+        };
+        let nextIndex = 0;
+        let hasInfrastructureError = false;
+        let infrastructureError: unknown;
+        await Promise.all(Array.from({ length: Math.min(concurrency, events.length) }, async () => {
+          while (true) {
+            const index = nextIndex++;
+            if (index >= events.length) return;
+            try {
+              await processEvent(events[index]);
+            } catch (error) {
+              if (!hasInfrastructureError) {
+                hasInfrastructureError = true;
+                infrastructureError = error;
+              }
+            }
+          }
+        }));
+        if (hasInfrastructureError) throw infrastructureError;
       }
     }
     return result;

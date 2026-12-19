@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
-import { AttendanceController } from './attendance/attendance.controller';
+import { AttendanceCalendarController, AttendanceController } from './attendance/attendance.controller';
 import { AttendanceService } from './attendance/attendance.service';
+import { AttendanceAnalyticsController } from './attendance/attendance-analytics.controller';
+import { AttendanceAnalyticsService } from './attendance/attendance-analytics.service';
 import { AuthModule } from './auth/auth.module';
 import { EmployeesModule } from './hr/employees.module';
 import { StaffTeamsModule } from './hr/teams.module';
@@ -96,8 +98,8 @@ export class MembershipPoliciesModule {}
 
 @Module({
   imports: [FinanceModule, OrgModule],
-  controllers: [AttendanceController],
-  providers: [AttendanceService],
+  controllers: [AttendanceController, AttendanceCalendarController, AttendanceAnalyticsController],
+  providers: [AttendanceService, AttendanceAnalyticsService],
   exports: [AttendanceService],
 })
 export class AttendanceModule {}

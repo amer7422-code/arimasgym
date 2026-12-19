@@ -657,6 +657,82 @@ describe('gym operations (e2e)', () => {
       await as(tok.kiosk1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}`).expect(403);
     });
 
+    it('returns a branch-local read-only member calendar and excludes duplicate-allowed scans', async () => {
+      const calendar = await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.allowedEntries).toBe(1);
+      expect(calendar.body.summary.deniedAttempts).toBeGreaterThanOrEqual(1);
+      expect(calendar.body.days).toHaveLength(2);
+      expect(calendar.body.days[0]).toMatchObject({
+        date: addDays(today, -1), allowedEntries: 0, deniedAttempts: 0, status: 'NO_ACTIVITY',
+      });
+      expect(calendar.body.days[1]).toMatchObject({
+        date: today, allowedEntries: 1, hasAttendance: true, status: 'ATTENDED',
+      });
+      await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.kiosk1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=2026-02-30&to=${today}`,
+      ).expect(400);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -93)}&to=${today}`,
+      ).expect(400);
+    });
+
+    it('keeps analytics, branch comparison and calendar export permissions separate', async () => {
+      await as(tok.rec1).get(`/attendance/analytics/summary?branchId=${ids.b1}&from=${today}&to=${today}`).expect(403);
+      await as(tok.rec1).get(`/attendance/analytics/branches?from=${today}&to=${today}`).expect(403);
+      const summary = await as(tok.owner).get(
+        `/attendance/analytics/summary?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(summary.body.totals.successfulVisits).toBeGreaterThanOrEqual(1);
+      expect(summary.body.totals.uniqueMembers).toBeGreaterThanOrEqual(1);
+      expect(summary.body.genderBasis).toBe('CURRENT_MEMBER_PROFILE');
+      expect(summary.body.genderDistribution.some((row: { gender: string; suppressed: boolean }) =>
+        row.gender === 'UNSPECIFIED' && row.suppressed,
+      )).toBe(true);
+      const byGender = await as(tok.owner).get(
+        `/attendance/analytics/by-gender?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(byGender.body.genderDistribution).toBeDefined();
+      const trends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(trends.body.trends).toHaveLength(1);
+      const monthlyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=MONTH`,
+      ).expect(200);
+      expect(monthlyTrends.body).toMatchObject({ groupBy: 'MONTH' });
+      expect(monthlyTrends.body.trends).toHaveLength(1);
+      const weeklyTrends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}&groupBy=WEEK`,
+      ).expect(200);
+      expect(weeklyTrends.body).toMatchObject({ groupBy: 'WEEK' });
+      expect(weeklyTrends.body.trends).toHaveLength(1);
+      expect(weeklyTrends.body.trends[0].periodEnd).toBe(today);
+      const periodComparison = await as(tok.owner).get(
+        `/attendance/analytics/period-comparison?branchId=${ids.b1}&from=${today}&to=${today}&compareFrom=${addDays(today, -1)}&compareTo=${addDays(today, -1)}`,
+      ).expect(200);
+      expect(periodComparison.body.changes.successfulVisits.current).toBeGreaterThanOrEqual(1);
+      expect(periodComparison.body.changes.successfulVisits.difference).toBeDefined();
+      const comparison = await as(tok.owner).get(
+        `/attendance/analytics/branches?from=${today}&to=${today}`,
+      ).expect(200);
+      expect(comparison.body.branches.map((row: { branch: { id: string } }) => row.branch.id)).toContain(ids.b1);
+      await as(tok.accountant).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(403);
+      const exported = await as(tok.owner).get(
+        `/attendance/analytics/export?branchId=${ids.b1}&from=${today}&to=${today}&format=CSV`,
+      ).expect(200);
+      expect(exported.body).toMatchObject({ format: 'CSV', report: { branch: { id: ids.b1 } } });
+    });
+
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
       expect(d.body).toMatchObject({
@@ -671,6 +747,11 @@ describe('gym operations (e2e)', () => {
       const listed = history.body.items.find((row: { id: string }) => row.id === d.body.decisionId);
       expect(listed).toBeDefined();
       expect(listed.member).toBeNull();
+      const calendar = await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b2}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.deniedAttempts).toBe(0);
+      expect(calendar.body.days[0].status).toBe('NO_ACTIVITY');
     });
 
     it('an all-branches session pack works anywhere and counts down', async () => {

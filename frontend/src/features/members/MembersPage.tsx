@@ -6,6 +6,7 @@ import { formatCurrency, formatDate, formatNumber } from '../../shared/formatter
 import SubscriptionsPanel from './SubscriptionsPanel';
 import PaymentsPanel from './PaymentsPanel';
 import MemberActivityTimeline from './MemberActivityTimeline';
+import MemberAttendanceCalendar from '../attendance/MemberAttendanceCalendar';
 import { MemberCodeCard, MemberFollowUpsPanel, MemberHealthPanel } from './MemberCarePanels';
 import MemberPhotoPicker from './MemberPhotoPicker';
 import MemberProfilePhoto from './MemberProfilePhoto';
@@ -157,6 +158,8 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
   const canWrite = auth.hasPermission('member.write');
   const canReadFinancials = auth.hasPermission('member.finance.read');
   const canReadAudit = auth.hasPermission('audit.read');
+  const canReadAttendance = auth.hasPermission('checkin.history.read');
+  const selectedBranchTimezone = auth.branches.find((item) => item.id === branchId)?.timezone ?? 'Africa/Khartoum';
   const canReadIdentity = auth.hasPermission('member.identity.read');
   const canOverrideRules = auth.hasPermission('member.identity.override');
   const locale = isArabic ? 'ar-EG' : 'en-GB';
@@ -723,6 +726,15 @@ export default function MembersPage({ isArabic, initialMemberId = null, initialA
                     </div>
                   )}
                 </div>
+              )}
+              {canReadAttendance && branchId && (
+                <MemberAttendanceCalendar
+                  key={`attendance-calendar-${detail.id}-${branchId}`}
+                  memberId={detail.id}
+                  branchId={branchId}
+                  branchTimezone={selectedBranchTimezone}
+                  isArabic={isArabic}
+                />
               )}
               {canReadAudit && (
                 <MemberActivityTimeline

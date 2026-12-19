@@ -77,6 +77,9 @@
 | `payment.allocate` | ✓ | ✓ | — | ✓ | — | — |
 | `cash.session` | ✓ | ✓ | ✓ | ✓ | — | — |
 | `checkin.history.read` (branch and member visit history; no recording) | ✓ | ✓ | ✓ | — | — | — |
+| `attendance.analytics.read` (branch analytics; filtered cohorts below five and complementary gender groups suppressed; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.analytics.all_branches` (organization-level branch comparison; OWNER-only default) | ✓ | — | — | — | — | — |
+| `attendance.report.export` (branch export; OWNER-only default) | ✓ | — | — | — | — | — |
 | `checkin.record` | ✓ | ✓ | ✓ | — | — | ✓ |
 | `report.view` | ✓ | ✓ | — | ✓ | — | — |
 | `import.run` | ✓ | ✓ | — | — | — | — |
@@ -226,7 +229,10 @@ The global `AuthGuard` requires a valid staff token for all routes unless explic
 | `POST /payments/:id/refund` | `payment.refund` |
 | All `/invoices/*` reads | `invoice.read` |
 | `POST /check-ins` | `checkin.record` |
-| `GET /check-ins` | `checkin.history.read` |
+| `GET /check-ins` and `GET /members/{id}/attendance-calendar` | `checkin.history.read` |
+| `GET /attendance/analytics/summary`, `/by-gender`, `/trends`, `/period-comparison` | `attendance.analytics.read` (branch) |
+| `GET /attendance/analytics/branches` | `attendance.analytics.all_branches` (ORG; no branch-only grants) |
+| `GET /attendance/analytics/export` | `attendance.analytics.read` + `attendance.report.export` (both required; branch scope) |
 | All `/reports/*` operations | `report.view` |
 | `GET /audit-logs` | `audit.read` |
 | `POST /imports/members` | `import.run` |

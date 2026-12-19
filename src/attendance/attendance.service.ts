@@ -269,7 +269,7 @@ export class AttendanceService {
 
     const [branch, member] = await Promise.all([
       this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, name: true, timezone: true } }),
-      this.prisma.member.findUnique({ where: { id: memberId }, select: { id: true } }),
+      this.prisma.member.findUnique({ where: { id: memberId }, select: { id: true, homeBranchId: true } }),
     ]);
     if (!branch || !member) throw new NotFoundException('Member or branch not found');
 

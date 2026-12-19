@@ -140,7 +140,7 @@ describe('StaffDirectoryPage custom role assignment', () => {
       method: 'PUT',
       body: { assignments: [{ role: 'TRAINER', branchId: BRANCH, customRoleId: CUSTOM_ROLE_ID }] },
     });
-    expect(document.body.textContent).toContain('مدرب متقدم (مدرب)');
+    expect(document.body.textContent).toContain('مدرب متقدم (المدرب)');
     expect(mocks.apiRequest.mock.calls.filter(([path]) => path === '/staff').length).toBeGreaterThanOrEqual(2);
     confirm.mockRestore();
   });

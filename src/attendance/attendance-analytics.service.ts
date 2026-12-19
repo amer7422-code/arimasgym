@@ -98,7 +98,7 @@ export class AttendanceAnalyticsService {
     const genderDistribution = genderKeys.map((gender) => {
       const bucket = genderBuckets.get(gender)!;
       const memberCount = bucket.members.size;
-      const suppressed = memberCount > 0 && memberCount < 5;
+      const suppressed = memberCount < 5;
       return {
         gender,
         members: suppressed ? null : memberCount,

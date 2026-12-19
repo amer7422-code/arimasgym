@@ -73,6 +73,7 @@ export class MemberSubscriptionSoldHandler implements OutboxEventHandler, OnModu
           category: 'MEMBERSHIP',
           contentKey: MEMBER_SUBSCRIPTION_SOLD_EVENT,
           branchId: payload.branchId,
+          createdAt: event.occurredAt,
         },
       });
     });

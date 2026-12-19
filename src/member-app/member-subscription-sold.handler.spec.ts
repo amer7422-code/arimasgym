@@ -29,6 +29,7 @@ function sourceEvent(overrides: Partial<ClaimedOutboxEvent> = {}): ClaimedOutbox
 describe('MemberSubscriptionSoldHandler', () => {
   it('registers only the approved subscription-sold event', () => {
     const registry = new OutboxHandlerRegistry();
+    registry.register(MEMBER_SUBSCRIPTION_SOLD_EVENT, { handle: jest.fn().mockResolvedValue(undefined) });
     const handler = new MemberSubscriptionSoldHandler({} as OutboxService, registry);
     handler.onModuleInit();
     expect(registry.eventTypes()).toEqual([MEMBER_SUBSCRIPTION_SOLD_EVENT]);

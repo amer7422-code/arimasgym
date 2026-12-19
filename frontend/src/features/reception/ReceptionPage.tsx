@@ -16,6 +16,7 @@ type CheckInRow = {
   member: { fullName: string; memberNo: number } | null;
   // REF-001: an invited friend's visit.
   guestName?: string | null;
+  branch: { id: string; name: string; code: string; timezone: string };
 };
 
 type CheckInPageResponse = {
@@ -45,6 +46,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   const auth = useAuth();
   const { branchId, branches } = auth;
   const canReadHistory = auth.hasPermission('checkin.history.read');
+  const canReadAllBranches = auth.hasPermission('checkin.history.all_branches');
   const branch = branches.find((item) => item.id === branchId);
   const [input, setInput] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -52,6 +54,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
   const [staffResult, setStaffResult] = useState<StaffScanResult | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [rows, setRows] = useState<CheckInRow[]>([]);
+  const [viewAllBranches, setViewAllBranches] = useState(false);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -67,7 +70,11 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     identifier: isArabic ? 'رقم العضوية أو رمز QR' : 'Member number or QR token',
     submit: isArabic ? 'تسجيل الدخول' : 'Check in',
     today: isArabic ? 'حركات الحضور اليوم' : "Today's check-ins",
+    allBranches: isArabic ? 'جميع الفروع' : 'All branches',
+    currentBranch: isArabic ? 'الفرع الحالي' : 'Current branch',
+    branch: isArabic ? 'الفرع' : 'Branch',
     empty: isArabic ? 'لا توجد حركات حضور لهذا الفرع اليوم.' : 'No check-ins recorded for this branch today.',
+    emptyAll: isArabic ? 'لا توجد حركات حضور مسجلة اليوم في أي فرع.' : 'No check-ins recorded today across branches.',
     loading: isArabic ? 'جارٍ تحميل سجل الحضور…' : 'Loading check-in history…',
     retry: isArabic ? 'إعادة المحاولة' : 'Retry',
     previous: isArabic ? 'السابق' : 'Previous',
@@ -113,7 +120,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
       setListError(null);
       return;
     }
-    if (!branchId) {
+    if (!branchId && !viewAllBranches) {
       setRows([]);
       setTotal(0);
       setLoading(false);
@@ -125,7 +132,8 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     setLoading(true);
     setListError(null);
     try {
-      const query = new URLSearchParams({ branchId, page: String(nextPage), pageSize: '50' });
+      const query = new URLSearchParams({ page: String(nextPage), pageSize: '50' });
+      if (!viewAllBranches && branchId) query.set('branchId', branchId);
       const data = await apiRequest<CheckInPageResponse>(`/check-ins?${query.toString()}`);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setRows(data.items);
@@ -137,7 +145,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
     } finally {
       if (version === requestVersion.current && activeBranch.current === branchId) setLoading(false);
     }
-  }, [branchId, canReadHistory, isArabic, text.branchMissing]);
+  }, [branchId, canReadHistory, isArabic, text.branchMissing, viewAllBranches]);
 
   useEffect(() => {
     if (mode !== 'registration' && canReadHistory) void loadToday(1);
@@ -304,6 +312,15 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
             <h2 className="font-extrabold text-slate-900">{text.today}</h2>
             <p className="mt-1 text-xs text-slate-500">{formatNumber(total, isArabic ? 'ar-EG' : 'en-GB')} {text.records}</p>
           </div>
+          {canReadAllBranches && (
+            <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+              <span>{text.branch}</span>
+              <select aria-label={text.branch} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-800" value={viewAllBranches ? 'all' : 'current'} onChange={(event) => { setViewAllBranches(event.target.value === 'all'); setPage(1); }}>
+                <option value="current">{text.currentBranch}</option>
+                <option value="all">{text.allBranches}</option>
+              </select>
+            </label>
+          )}
           <button className="rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50" disabled={loading} onClick={() => void loadToday(page)} type="button">
             {loading ? <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" /> : text.retry}
           </button>
@@ -317,7 +334,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
             <button className="mt-3 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold" onClick={() => void loadToday(page)} type="button">{text.retry}</button>
           </div>
         ) : rows.length === 0 ? (
-          <p className="px-6 py-12 text-center text-sm text-slate-500">{text.empty}</p>
+          <p className="px-6 py-12 text-center text-sm text-slate-500">{viewAllBranches ? text.emptyAll : text.empty}</p>
         ) : mode === 'activity' ? (
           <ol aria-label={text.today} className="space-y-0 px-5 py-4 sm:px-7" data-testid="attendance-timeline">
             {rows.map((row, index) => {
@@ -340,7 +357,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                             : <span className="text-slate-500">{text.unavailableMember}</span>}
                       </p>
                       <time className="shrink-0 text-xs font-semibold tabular-nums text-slate-500" dateTime={row.decidedAt}>
-                        {formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}
+                        {formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch?.timezone || branch?.timezone || undefined)}
                       </time>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -350,6 +367,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
                       <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-xs font-semibold text-slate-600">
                         <MethodIcon className="h-3.5 w-3.5" aria-hidden="true" />{methodLabel}
                       </span>
+                      {viewAllBranches && <span className="inline-flex rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">{row.branch.name}</span>}
                     </div>
                     {!isAllowed && row.reasonText && <p className="mt-2 text-sm leading-6 text-rose-800">{row.reasonText}</p>}
                   </article>
@@ -363,6 +381,7 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               <thead className="bg-slate-50 text-xs font-bold text-slate-500">
                 <tr>
                   <th className="px-5 py-3 text-start">{text.time}</th>
+                  {viewAllBranches && <th className="px-5 py-3 text-start">{text.branch}</th>}
                   <th className="px-5 py-3 text-start">{text.member}</th>
                   <th className="px-5 py-3 text-start">{text.outcome}</th>
                   <th className="px-5 py-3 text-start">{text.reason}</th>
@@ -371,7 +390,8 @@ export default function ReceptionPage({ isArabic, mode = 'both', refreshKey = 0,
               <tbody className="divide-y divide-slate-100">
                 {rows.map((row) => (
                   <tr key={row.id}>
-                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', branch?.timezone || undefined)}</td>
+                    <td className="whitespace-nowrap px-5 py-3 tabular-nums">{formatTime(row.decidedAt, isArabic ? 'ar-EG' : 'en-GB', row.branch?.timezone || branch?.timezone || undefined)}</td>
+                    {viewAllBranches && <td className="px-5 py-3">{row.branch.name}</td>}
                     <td className="px-5 py-3">{row.member ? <bdi dir="auto">{row.member.memberNo} — {row.member.fullName}</bdi> : row.guestName ? <bdi dir="auto">{isArabic ? 'ضيف مدعو' : 'Invited guest'} — {row.guestName}</bdi> : '—'}</td>
                     <td className="px-5 py-3">
                       <span className={`inline-flex rounded-full px-3 py-1 text-xs font-bold ${row.result === 'ALLOWED' ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}`}>

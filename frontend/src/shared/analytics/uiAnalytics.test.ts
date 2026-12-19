@@ -53,7 +53,7 @@ describe('UI-DS-07 first-party analytics', () => {
     expect(trackPosSaleCompleted('private-sale-id')).toBe(false);
     expect(getUiAnalyticsSnapshot().pos_sale_completed).toBe(1);
     expect(events).toHaveLength(1);
-    expect(events[0].name).toBe('pos_sale_completed');
+    expect(events[0]?.name).toBe('pos_sale_completed');
     expect(JSON.stringify(events[0])).not.toContain('private-sale-id');
 
     window.removeEventListener(UI_ANALYTICS_EVENT, listener);

@@ -24,6 +24,22 @@ describe('member notifications (e2e)', () => {
 
     const branch = await prisma.branch.create({ data: { code: 'NTF1', name: 'Notifications Test' } });
     branchId = branch.id;
+    await prisma.featureActivation.create({
+      data: { key: 'NOT-002', activatedAt: new Date('2026-12-10T12:00:00.000Z') },
+    });
+    await prisma.auditLog.create({
+      data: {
+        action: 'MEMBER_NOTIFICATIONS_ACTIVATED',
+        entity: 'feature_activation',
+        entityId: 'NOT-002',
+        actorRoles: ['SYSTEM'],
+        data: {
+          consumerName: 'member-in-app-subscription-sold-v1',
+          activatedAt: '2026-12-10T12:00:00.000Z',
+          cutoffField: 'OutboxEvent.occurredAt',
+        },
+      },
+    });
     const [userA, userB] = await Promise.all([
       prisma.user.create({ data: { phone: '+155500000101', fullName: 'Member A' } }),
       prisma.user.create({ data: { phone: '+155500000102', fullName: 'Member B' } }),
@@ -255,4 +271,62 @@ describe('member notifications (e2e)', () => {
       where: { memberId: member.id, sourceEventId: event.id },
     })).toBe(1);
   });
+  it('acknowledges pre-activation subscription events as SKIPPED without creating notices', async () => {
+    const member = await prisma.member.create({
+      data: { homeBranchId: branchId, fullName: 'Pre-activation Member', phone: '+155500000106' },
+    });
+    const subscriptionId = randomUUID();
+    const event = await prisma.outboxEvent.create({
+      data: {
+        eventType: 'membership.subscription.sold',
+        schemaVersion: 1,
+        occurredAt: new Date('2026-12-10T11:59:59.999Z'),
+        aggregateType: 'subscription',
+        aggregateId: subscriptionId,
+        aggregateVersion: 1,
+        branchId,
+        currency: 'SDG',
+        payload: {
+          subscriptionId,
+          memberId: member.id,
+          branchId,
+          invoiceId: null,
+          amount: '0.00',
+          currency: 'SDG',
+        },
+      },
+    });
+
+    const dispatcher = app.get(OutboxDispatcher);
+    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1)).resolves.toMatchObject({
+      claimed: 1,
+      delivered: 1,
+      failed: 0,
+    });
+    await expect(prisma.consumerInbox.findUniqueOrThrow({
+      where: {
+        consumerName_eventId: {
+          consumerName: 'member-in-app-subscription-sold-v1',
+          eventId: event.id,
+        },
+      },
+    })).resolves.toMatchObject({ outcome: 'SKIPPED' });
+    await expect(prisma.memberNotification.count({
+      where: { memberId: member.id, sourceEventId: event.id },
+    })).resolves.toBe(0);
+
+    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1)).resolves.toMatchObject({
+      claimed: 0,
+      delivered: 0,
+      failed: 0,
+    });
+    await expect(prisma.consumerInbox.count({
+      where: {
+        consumerName: 'member-in-app-subscription-sold-v1',
+        eventId: event.id,
+        outcome: 'SKIPPED',
+      },
+    })).resolves.toBe(1);
+  });
+
 });

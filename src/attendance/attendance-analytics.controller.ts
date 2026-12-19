@@ -19,8 +19,8 @@ export class AttendanceAnalyticsExportQueryDto extends AttendanceAnalyticsQueryD
 }
 
 export class AttendancePeriodComparisonQueryDto extends AttendanceAnalyticsQueryDto {
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) compareFrom!: string;
-  @Matches(/^\\d{4}-\\d{2}-\\d{2}$/) compareTo!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) compareFrom!: string;
+  @Matches(/^\d{4}-\d{2}-\d{2}$/) compareTo!: string;
 }
 
 export class AttendanceBranchComparisonQueryDto {

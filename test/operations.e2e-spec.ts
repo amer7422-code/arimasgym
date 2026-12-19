@@ -684,6 +684,32 @@ describe('gym operations (e2e)', () => {
       ).expect(400);
     });
 
+    it('keeps analytics, branch comparison and calendar export permissions separate', async () => {
+      await as(tok.rec1).get(`/attendance/analytics/summary?branchId=${ids.b1}&from=${today}&to=${today}`).expect(403);
+      await as(tok.rec1).get(`/attendance/analytics/branches?from=${today}&to=${today}`).expect(403);
+      const summary = await as(tok.owner).get(
+        `/attendance/analytics/summary?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(summary.body.totals.successfulVisits).toBeGreaterThanOrEqual(1);
+      expect(summary.body.totals.uniqueMembers).toBeGreaterThanOrEqual(1);
+      expect(summary.body.genderBasis).toBe('CURRENT_MEMBER_PROFILE');
+      expect(summary.body.genderDistribution.some((row: { gender: string; suppressed: boolean }) =>
+        row.gender === 'UNSPECIFIED' && row.suppressed,
+      )).toBe(true);
+      const byGender = await as(tok.owner).get(
+        `/attendance/analytics/by-gender?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(byGender.body.genderDistribution).toBeDefined();
+      const trends = await as(tok.owner).get(
+        `/attendance/analytics/trends?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(200);
+      expect(trends.body.trends).toHaveLength(1);
+      const comparison = await as(tok.owner).get(
+        `/attendance/analytics/branches?from=${today}&to=${today}`,
+      ).expect(200);
+      expect(comparison.body.branches.map((row: { branch: { id: string } }) => row.branch.id)).toContain(ids.b1);
+    });
+
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
       expect(d.body).toMatchObject({

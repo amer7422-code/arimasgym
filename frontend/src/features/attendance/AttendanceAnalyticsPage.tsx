@@ -250,7 +250,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
             <h2 className="mb-3 font-semibold text-slate-900">{labels.trend}</h2>
             <div className="space-y-3">
               {report.trends.map((day) => <div key={day.date} className="grid grid-cols-[90px_1fr_70px] items-center gap-3 text-sm">
-                <span className="tabular-nums text-slate-600">{day.date}</span>
+                <span className="tabular-nums text-slate-600">{day.date}{day.periodEnd !== day.date && <span> — {day.periodEnd}</span>}</span>
                 <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-slate-700" style={{ width: `${Math.min(100, day.successfulVisits / maxVisits * 100)}%` }} /></div>
                 <span className="text-right tabular-nums text-slate-700">{number(day.successfulVisits)}</span>
               </div>)}

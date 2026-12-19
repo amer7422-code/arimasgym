@@ -3,6 +3,7 @@ import {
   getUiAnalyticsSnapshot,
   resetUiAnalyticsForTests,
   trackUiEvent,
+  trackPosSaleCompleted,
   UI_ANALYTICS_EVENT,
   type UiAnalyticsEvent,
 } from './uiAnalytics';
@@ -38,6 +39,22 @@ describe('UI-DS-07 first-party analytics', () => {
     expect(getUiAnalyticsSnapshot().lead_converted).toBe(1);
     expect(events).toHaveLength(1);
     expect(JSON.stringify(events[0])).not.toContain('private-lead-id');
+
+    window.removeEventListener(UI_ANALYTICS_EVENT, listener);
+  });
+
+  it('counts the same confirmed POS sale once across direct and recovery paths', () => {
+    const events: UiAnalyticsEvent[] = [];
+    const listener = (event: Event) => events.push((event as CustomEvent<UiAnalyticsEvent>).detail);
+    window.addEventListener(UI_ANALYTICS_EVENT, listener);
+
+    // PosPage uses this same entry point after sell() and after resolveAttempt() returns SOLD.
+    expect(trackPosSaleCompleted('private-sale-id')).toBe(true);
+    expect(trackPosSaleCompleted('private-sale-id')).toBe(false);
+    expect(getUiAnalyticsSnapshot().pos_sale_completed).toBe(1);
+    expect(events).toHaveLength(1);
+    expect(events[0].name).toBe('pos_sale_completed');
+    expect(JSON.stringify(events[0])).not.toContain('private-sale-id');
 
     window.removeEventListener(UI_ANALYTICS_EVENT, listener);
   });

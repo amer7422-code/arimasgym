@@ -1,0 +1,59 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  getUiAnalyticsSnapshot,
+  resetUiAnalyticsForTests,
+  trackUiEvent,
+  UI_ANALYTICS_EVENT,
+  type UiAnalyticsEvent,
+} from './uiAnalytics';
+
+describe('UI-DS-07 first-party analytics', () => {
+  afterEach(() => {
+    window.removeEventListener(UI_ANALYTICS_EVENT, vi.fn());
+    resetUiAnalyticsForTests();
+  });
+
+  it('counts coarse UI events and dispatches a timestamped event without personal data', () => {
+    let received: UiAnalyticsEvent | null = null;
+    const listener = (event: Event) => { received = (event as CustomEvent<UiAnalyticsEvent>).detail; };
+    window.addEventListener(UI_ANALYTICS_EVENT, listener);
+
+    expect(trackUiEvent('screen_viewed', { screen: 'members' })).toBe(true);
+    expect(received).toMatchObject({ name: 'screen_viewed', properties: { screen: 'members' } });
+    expect(Date.parse((received as UiAnalyticsEvent).occurredAt)).not.toBeNaN();
+    expect(Object.keys((received as UiAnalyticsEvent).properties)).toEqual(['screen']);
+    expect(getUiAnalyticsSnapshot().screen_viewed).toBe(1);
+
+    window.removeEventListener(UI_ANALYTICS_EVENT, listener);
+  });
+
+  it('deduplicates confirmed mutation events in memory without exposing dedupe identifiers', () => {
+    const events: UiAnalyticsEvent[] = [];
+    const listener = (event: Event) => events.push((event as CustomEvent<UiAnalyticsEvent>).detail);
+    window.addEventListener(UI_ANALYTICS_EVENT, listener);
+
+    expect(trackUiEvent('lead_converted', {}, 'private-lead-id')).toBe(true);
+    expect(trackUiEvent('lead_converted', {}, 'private-lead-id')).toBe(false);
+    expect(getUiAnalyticsSnapshot().lead_converted).toBe(1);
+    expect(events).toHaveLength(1);
+    expect(JSON.stringify(events[0])).not.toContain('private-lead-id');
+
+    window.removeEventListener(UI_ANALYTICS_EVENT, listener);
+  });
+
+  it('keeps independent event counters for the lead-to-member conversion funnel', () => {
+    trackUiEvent('lead_created');
+    trackUiEvent('lead_created');
+    trackUiEvent('lead_converted');
+    trackUiEvent('member_created');
+    trackUiEvent('subscription_sold');
+
+    expect(getUiAnalyticsSnapshot()).toMatchObject({
+      lead_created: 2,
+      lead_converted: 1,
+      member_created: 1,
+      subscription_sold: 1,
+      pos_sale_completed: 0,
+    });
+  });
+});

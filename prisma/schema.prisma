@@ -1506,13 +1506,21 @@ model MembershipPolicyCapabilitySettingVersion {
 
 // Fixed chart of accounts, seeded by migration.
 model LedgerAccount {
-  code String      @id
-  name String
-  type AccountType
+  code       String      @id
+  name       String
+  type       AccountType
+  parentCode String?     @map("parent_code")
+  isPosting  Boolean     @default(true) @map("is_posting")
+  isActive   Boolean     @default(true) @map("is_active")
+  sortOrder  Int         @default(0) @map("sort_order")
 
-  lines        JournalLine[]
+  parent      LedgerAccount?  @relation("LedgerAccountHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
+  children    LedgerAccount[] @relation("LedgerAccountHierarchy")
+  lines       JournalLine[]
   invoiceLines InvoiceLine[]
 
+  @@index([parentCode, sortOrder])
+  @@index([type, isActive])
   @@map("ledger_accounts")
 }
 

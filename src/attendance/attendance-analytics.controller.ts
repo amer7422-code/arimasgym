@@ -58,14 +58,14 @@ export class AttendanceAnalyticsController {
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })
   async byGender(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
     const report = await this.analytics.branchReport(staff, query);
-    return { branch: report.branch, period: report.period, genderBasis: report.genderBasis, genderDistribution: report.genderDistribution };
+    return { branch: report.branch, period: report.period, privacySuppressed: report.privacySuppressed, genderBasis: report.genderBasis, genderDistribution: report.genderDistribution };
   }
 
   @Get('trends')
   @RequirePermission('attendance.analytics.read', { scope: 'branch' })
   async trends(@CurrentStaff() staff: StaffContext, @Query() query: AttendanceAnalyticsQueryDto) {
     const report = await this.analytics.branchReport(staff, query);
-    return { branch: report.branch, period: report.period, groupBy: report.groupBy, totals: report.totals, trends: report.trends };
+    return { branch: report.branch, period: report.period, privacySuppressed: report.privacySuppressed, groupBy: report.groupBy, totals: report.totals, trends: report.trends };
   }
 
   @Get('branches')

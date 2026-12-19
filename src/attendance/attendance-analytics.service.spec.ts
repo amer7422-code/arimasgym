@@ -107,4 +107,20 @@ describe('AttendanceAnalyticsService privacy suppression', () => {
     expect(report.report.totals.guestVisits).toBeNull();
     expect(report.report.totals.guestDeniedAttempts).toBeNull();
   });
+
+  it('never includes guest metrics in gender-filtered analytics, even when the member cohort is large', async () => {
+    const decisions = [
+      ...Array.from({ length: 5 }, (_, index) => decision(`male-${index}`, 'MALE', index)),
+      { ...decision('guest-allowed', null, 10), memberId: null, leadId: 'lead-1' },
+      { ...decision('guest-denied', null, 11), memberId: null, leadId: 'lead-2', result: 'DENIED', reason: 'NO_VALID_SUBSCRIPTION' },
+    ];
+    const report = await serviceWith(decisions).branchReport(staff, { ...baseQuery, gender: 'MALE' });
+
+    expect(report.privacySuppressed).toBe(false);
+    expect(report.totals.successfulVisits).toBe(5);
+    expect(report.totals.guestVisits).toBeNull();
+    expect(report.totals.guestDeniedAttempts).toBeNull();
+    expect(report.trends[0].guestVisits).toBeNull();
+    expect(report.trends[0].guestDeniedAttempts).toBeNull();
+  });
 });

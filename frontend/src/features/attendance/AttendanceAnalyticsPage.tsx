@@ -178,6 +178,7 @@ export default function AttendanceAnalyticsPage({ isArabic }: Props) {
         const workbook = `<!doctype html><html><head><meta charset="utf-8"></head><body><table>${table}</table></body></html>`;
         downloadBlob(`${response.filename}.xls`, workbook, 'application/vnd.ms-excel;charset=utf-8');
       } else {
+        if (!printWindow) throw new Error(labels.exportError);
         const table = exportRows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('');
         printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${escapeHtml(response.filename)}</title><style>body{font-family:Arial,sans-serif;padding:24px}table{border-collapse:collapse;width:100%}td{border:1px solid #ddd;padding:8px}tr:nth-child(even){background:#f7f7f7}@media print{body{padding:0}}</style></head><body><h1>${escapeHtml(response.report.branch.name)}</h1><p>${escapeHtml(response.report.period.from)} — ${escapeHtml(response.report.period.to)}</p><table>${table}</table></body></html>`);
         printWindow.document.close();

@@ -52,6 +52,15 @@ export class OutboxHandlerRegistry {
     return { handle: async (event) => { for (const handler of all) await handler.handle(event); } };
   }
 
+  additionalConsumersFor(eventType: string): Array<{ consumerName: string; handler: OutboxEventHandler }> {
+    return [...(this.additionalConsumers.get(eventType)?.entries() ?? [])]
+      .map(([consumerName, handler]) => ({ consumerName, handler }));
+  }
+
+  additionalEventTypes(): string[] {
+    return [...this.additionalConsumers.keys()].sort();
+  }
+
   eventTypes(includeAdditionalConsumers = false): string[] {
     return includeAdditionalConsumers
       ? [...new Set([...this.handlers.keys(), ...this.additionalConsumers.keys()])].sort()

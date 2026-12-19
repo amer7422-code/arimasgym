@@ -10,12 +10,12 @@ const outbox = new OutboxService(prisma as unknown as PrismaService, audit);
 let operatorUserId = '';
 const aggregateIds: string[] = [];
 
-async function createEvent(aggregateId = randomUUID(), aggregateVersion = 1) {
+async function createEvent(aggregateId = randomUUID(), aggregateVersion = 1, eventType = 'test.event.created') {
   aggregateIds.push(aggregateId);
   return prisma.outboxEvent.create({
     data: {
       id: randomUUID(),
-      eventType: 'test.event.created',
+      eventType,
       schemaVersion: 1,
       occurredAt: new Date(),
       aggregateType: 'test_aggregate',
@@ -116,6 +116,29 @@ describe('OutboxService PostgreSQL acceptance', () => {
     if (!newClaim) throw new Error('Expected expired event to be reclaimed');
     expect(newClaim.leaseToken).not.toBe(oldClaim.leaseToken);
     await expect(outbox.markDelivered(event.id, newClaim.leaseToken)).resolves.toBe(true);
+  });
+
+  it('does not claim another subscribed event type through the wrong handler registration', async () => {
+    const firstEvent = await createEvent(randomUUID(), 1, 'test.event.created');
+    const secondEvent = await createEvent(randomUUID(), 1, 'test.other.created');
+    const consumerName = 'integration-multi-event-consumer';
+
+    const firstClaims = await outbox.claimConsumerBatch(
+      'multi-event-worker-a', consumerName, ['test.event.created'], 10, 60,
+    );
+    expect(firstClaims.map((claim) => claim.id)).toContain(firstEvent.id);
+    expect(firstClaims.map((claim) => claim.id)).not.toContain(secondEvent.id);
+    await expect(outbox.markConsumerDelivered(
+      consumerName, firstEvent.id, firstClaims.find((claim) => claim.id === firstEvent.id)!.consumerLeaseToken,
+    )).resolves.toBe(true);
+
+    const secondClaims = await outbox.claimConsumerBatch(
+      'multi-event-worker-b', consumerName, ['test.other.created'], 10, 60,
+    );
+    expect(secondClaims.map((claim) => claim.id)).toContain(secondEvent.id);
+    await expect(outbox.markConsumerDelivered(
+      consumerName, secondEvent.id, secondClaims.find((claim) => claim.id === secondEvent.id)!.consumerLeaseToken,
+    )).resolves.toBe(true);
   });
 
   it('delivers to an additional consumer after the primary event is globally delivered', async () => {

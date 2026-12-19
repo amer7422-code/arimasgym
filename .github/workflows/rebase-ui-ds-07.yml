@@ -1,5 +1,6 @@
 name: rebase-ui-ds-07
 on:
+  workflow_dispatch:
   push:
     branches: [automation/rebase-ui-ds-07]
 permissions:

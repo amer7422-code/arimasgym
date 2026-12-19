@@ -143,8 +143,8 @@ describe('Outbox worker process lifecycle', () => {
 
     await expect(runOutboxWorker()).resolves.toBeUndefined();
     expect(dispatcher.dispatchOnce).toHaveBeenCalledTimes(2);
-    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(1, expect.any(String), 25, 60, 3);
-    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(2, expect.any(String), 25, 60, 3);
+    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(1, expect.any(String), 25, 60, 3, undefined, true);
+    expect(dispatcher.dispatchOnce).toHaveBeenNthCalledWith(2, expect.any(String), 25, 60, 3, undefined, true);
     expect(app.close).toHaveBeenCalledTimes(1);
   });
 

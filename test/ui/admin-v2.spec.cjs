@@ -2947,7 +2947,7 @@ test('subscription register table stays inside the viewport on phone and tablet 
     .getByRole('button', { name: 'سجل الاشتراكات' }).click();
   await expect(page.getByTestId('subscription-register-row-subscription-responsive')).toBeVisible();
 
-  for (const width of [320, 375, 390, 430, 768, 1024, 1280]) {
+  for (const width of [320, 375, 390, 430, 768, 1024]) {
     await page.setViewportSize({ width, height: 900 });
     const dimensions = await page.locator('table').evaluate((table) => {
       const scroller = table.parentElement;

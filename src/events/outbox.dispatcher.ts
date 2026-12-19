@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { OutboxService } from './outbox.service';
-import { OutboxHandlerRegistry } from './outbox-handler.registry';
+import { OutboxHandlerRegistry, OutboxPermanentError } from './outbox-handler.registry';
 
 export interface OutboxDispatchResult {
   claimed: number;
@@ -68,6 +68,13 @@ export class OutboxDispatcher {
         if (acknowledged) result.delivered += 1;
         else result.leaseLost += 1;
       } catch (error) {
+        if (error instanceof OutboxPermanentError) {
+          result.unsupported += 1;
+          const deadLettered = await this.outbox.markDeadLetter(event.id, event.leaseToken, error.code);
+          if (deadLettered) result.failed += 1;
+          else result.leaseLost += 1;
+          return;
+        }
         const failed = await this.outbox.markFailed(event.id, event.leaseToken, error);
         if (failed) result.failed += 1;
         else result.leaseLost += 1;

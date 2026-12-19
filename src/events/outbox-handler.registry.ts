@@ -32,3 +32,11 @@ export class OutboxHandlerRegistry {
     return [...this.handlers.keys()].sort();
   }
 }
+
+/** Marks a deterministic contract/recipient failure for immediate operator review. */
+export class OutboxPermanentError extends Error {
+  constructor(readonly code: string) {
+    super(code);
+    this.name = 'OutboxPermanentError';
+  }
+}

@@ -137,6 +137,11 @@ enum OutboxStatus {
   DEAD_LETTER
 }
 
+enum ConsumerInboxOutcome {
+  PROCESSED
+  SKIPPED
+}
+
 // ---------- Organisation ----------
 
 model Branch {
@@ -329,10 +334,32 @@ model Member {
   journalLines    JournalLine[]
   convertedLead   Lead?
   invoices        Invoice[]
+  notifications   MemberNotification[]
 
   @@index([homeBranchId])
   @@index([fullName])
   @@map("members")
+}
+
+// Durable, Member-owned in-app service notices. Source event identity is scalar,
+// deliberately not an FK, so outbox retention cannot own or cascade-delete this row.
+model MemberNotification {
+  id            String   @id @default(uuid()) @db.Uuid
+  memberId      String   @map("member_id") @db.Uuid
+  sourceEventId String   @map("source_event_id") @db.Uuid
+  category      String   @db.VarChar(32)
+  contentKey    String   @map("content_key") @db.VarChar(120)
+  // Nullable event-time branch context; scalar by design, not a lifecycle FK.
+  branchId      String?  @map("branch_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  readAt        DateTime? @map("read_at") @db.Timestamptz(6)
+
+  member Member @relation(fields: [memberId], references: [id], onDelete: Restrict)
+
+  @@unique([memberId, sourceEventId, category], map: "member_notifications_member_event_category_key")
+  @@index([memberId, createdAt, id], map: "member_notifications_member_created_idx")
+  @@index([memberId, readAt, createdAt], map: "member_notifications_member_read_idx")
+  @@map("member_notifications")
 }
 
 model Lead {
@@ -783,10 +810,18 @@ model OutboxEvent {
   @@map("outbox_events")
 }
 
+model FeatureActivation {
+  key         String   @id @db.VarChar(120)
+  activatedAt DateTime @default(now()) @map("activated_at") @db.Timestamptz(6)
+
+  @@map("feature_activations")
+}
+
 model ConsumerInbox {
   id           String      @id @default(uuid()) @db.Uuid
   consumerName String      @map("consumer_name") @db.VarChar(120)
   eventId      String      @map("event_id") @db.Uuid
+  outcome      ConsumerInboxOutcome @default(PROCESSED)
   processedAt  DateTime    @default(now()) @map("processed_at") @db.Timestamptz(6)
 
   event OutboxEvent @relation(fields: [eventId], references: [id], onDelete: Restrict, map: "consumer_inbox_event_fkey")

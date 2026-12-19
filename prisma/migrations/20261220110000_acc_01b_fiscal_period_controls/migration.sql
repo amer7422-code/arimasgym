@@ -20,7 +20,7 @@ CREATE TABLE "financial_periods" (
   CONSTRAINT "financial_periods_pkey" PRIMARY KEY ("id"),
   CONSTRAINT "financial_periods_date_order_chk" CHECK ("ends_on" >= "starts_on"),
   CONSTRAINT "financial_periods_closed_metadata_chk" CHECK (
-    ("status" <> 'CLOSED' OR ("closed_at" IS NOT NULL AND "closed_by_id" IS NOT NULL AND length(trim("close_reason")) >= 2))
+    ("status" <> 'CLOSED' OR ("closed_at" IS NOT NULL AND "closed_by_id" IS NOT NULL AND "close_reason" IS NOT NULL AND length(trim("close_reason")) >= 2))
   ),
   CONSTRAINT "financial_periods_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE
 );

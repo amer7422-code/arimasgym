@@ -306,7 +306,7 @@ describe('member notifications (e2e)', () => {
     });
 
     const dispatcher = app.get(OutboxDispatcher);
-    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1, undefined, true)).resolves.toMatchObject({
+    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1, ['membership.subscription.sold'], true)).resolves.toMatchObject({
       claimed: 1,
       delivered: 1,
       failed: 0,
@@ -323,7 +323,7 @@ describe('member notifications (e2e)', () => {
       where: { memberId: member.id, sourceEventId: event.id },
     })).resolves.toBe(0);
 
-    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1, undefined, true)).resolves.toMatchObject({
+    await expect(dispatcher.dispatchOnce('notifications-cutoff-e2e-worker', 1, 60, 1, ['membership.subscription.sold'], true)).resolves.toMatchObject({
       claimed: 0,
       delivered: 0,
       failed: 0,

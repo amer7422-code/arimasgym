@@ -1834,6 +1834,7 @@ model OutboxConsumerDelivery {
 
   @@id([consumerName, eventId], map: "outbox_consumer_deliveries_pkey")
   @@index([consumerName, status, availableAt], map: "outbox_consumer_deliveries_claim_idx")
+  @@index([eventId], map: "outbox_consumer_deliveries_event_idx")
   @@map("outbox_consumer_deliveries")
 }
 

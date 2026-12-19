@@ -101,7 +101,30 @@ CREATE TRIGGER ledger_accounts_hierarchy_guard
   BEFORE INSERT OR UPDATE OF "parent_code", "type", "is_posting", "is_active"
   ON "ledger_accounts" FOR EACH ROW EXECUTE FUNCTION validate_ledger_account_hierarchy();
 
+-- The database is the final guard: direct SQL cannot bypass the posting-account policy.
+-- FOR SHARE serializes a journal-line insert against a concurrent account deactivation/type change.
+CREATE OR REPLACE FUNCTION ensure_journal_line_postable_account() RETURNS trigger
+LANGUAGE plpgsql AS $
+DECLARE
+  account_posting BOOLEAN;
+  account_active BOOLEAN;
+BEGIN
+  SELECT "is_posting", "is_active" INTO account_posting, account_active
+    FROM "ledger_accounts" WHERE "code" = NEW."account_code" FOR SHARE;
+  IF NOT FOUND OR NOT account_active OR NOT account_posting THEN
+    RAISE EXCEPTION 'journal line account must be active and postable: %', NEW."account_code"
+      USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER journal_lines_postable_account_guard
+  BEFORE INSERT ON "journal_lines"
+  FOR EACH ROW EXECUTE FUNCTION ensure_journal_line_postable_account();
+
 -- Rollback (only if this ACC-01A schema is not yet used):
+-- DROP TRIGGER IF EXISTS journal_lines_postable_account_guard ON "journal_lines";
+-- DROP FUNCTION IF EXISTS ensure_journal_line_postable_account();
 -- DROP TRIGGER IF EXISTS ledger_accounts_hierarchy_guard ON "ledger_accounts";
 -- DROP FUNCTION IF EXISTS validate_ledger_account_hierarchy();
 -- UPDATE "ledger_accounts" SET "parent_code" = NULL WHERE "parent_code" IN ('1','2','3','4','5');

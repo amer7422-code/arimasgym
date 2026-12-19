@@ -160,10 +160,9 @@ export class AttendanceAnalyticsService {
         successfulVisits: trendSuppressed ? null : bucket.successfulVisits,
         uniqueMembers: trendSuppressed ? null : bucket.unique.size,
         deniedAttempts: trendSuppressed ? null : bucket.deniedAttempts,
-        // Guest counts are hidden with a suppressed gender cohort as well; otherwise
-        // the unfiltered guest series can act as a side channel for small-cohort queries.
-        guestVisits: trendSuppressed ? null : bucket.guestVisits,
-        guestDeniedAttempts: trendSuppressed ? null : bucket.guestDeniedAttempts,
+        // Guest records have no gender, so never include them in a gender-filtered result.
+        guestVisits: filters.gender || trendSuppressed ? null : bucket.guestVisits,
+        guestDeniedAttempts: filters.gender || trendSuppressed ? null : bucket.guestDeniedAttempts,
         privacySuppressed: trendSuppressed,
       };
     });
@@ -176,9 +175,9 @@ export class AttendanceAnalyticsService {
         uniqueMembers: privacySuppressed ? null : uniqueMembers.size,
         averageVisitsPerMember: privacySuppressed ? null : (uniqueMembers.size ? Number((successfulVisits / uniqueMembers.size).toFixed(2)) : 0),
         deniedAttempts: privacySuppressed ? null : deniedAttempts,
-        // Do not expose guest totals alongside a suppressed gender-filtered cohort.
-        guestVisits: privacySuppressed ? null : guestVisits,
-        guestDeniedAttempts: privacySuppressed ? null : guestDeniedAttempts,
+        // Guest records have no gender and are excluded from every gender-filtered total.
+        guestVisits: filters.gender || privacySuppressed ? null : guestVisits,
+        guestDeniedAttempts: filters.gender || privacySuppressed ? null : guestDeniedAttempts,
       },
       genderBasis: 'CURRENT_MEMBER_PROFILE' as const,
       groupBy,

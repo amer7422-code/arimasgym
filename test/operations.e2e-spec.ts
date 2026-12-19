@@ -657,6 +657,33 @@ describe('gym operations (e2e)', () => {
       await as(tok.kiosk1).get(`/check-ins?branchId=${ids.b1}&memberId=${ids.m1}`).expect(403);
     });
 
+    it('returns a branch-local read-only member calendar and excludes duplicate-allowed scans', async () => {
+      const calendar = await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -1)}&to=${today}`,
+      ).expect(200);
+      expect(calendar.body.summary.allowedEntries).toBe(1);
+      expect(calendar.body.summary.deniedAttempts).toBeGreaterThanOrEqual(1);
+      expect(calendar.body.days).toHaveLength(2);
+      expect(calendar.body.days[0]).toMatchObject({
+        date: addDays(today, -1), allowedEntries: 0, deniedAttempts: 0, status: 'NO_ACTIVITY',
+      });
+      expect(calendar.body.days[1]).toMatchObject({
+        date: today, allowedEntries: 1, hasAttendance: true, status: 'ATTENDED',
+      });
+      await as(tok.rec2).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.kiosk1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${today}&to=${today}`,
+      ).expect(403);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=2026-02-30&to=${today}`,
+      ).expect(400);
+      await as(tok.rec1).get(
+        `/members/${ids.m1}/attendance-calendar?branchId=${ids.b1}&from=${addDays(today, -93)}&to=${today}`,
+      ).expect(400);
+    });
+
     it('a home-branch plan denies cross-branch access without disclosing member details', async () => {
       const d = await as(tok.rec2).post('/check-ins', { branchId: ids.b2, memberId: ids.m1 }).expect(201);
       expect(d.body).toMatchObject({

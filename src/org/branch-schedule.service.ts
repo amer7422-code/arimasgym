@@ -126,7 +126,7 @@ export class BranchScheduleService {
       if (!closure) throw new NotFoundException();
       await tx.branchClosure.delete({ where: { id: closureId } });
       const branchTimezone = (await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone;
-      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn(branchTimezone), 1), staff.userId, 'BRANCH_CLOSURE_DELETED', 'Branch closure removed: ' + closure.reason);
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, todayIn(branchTimezone), staff.userId, 'BRANCH_CLOSURE_DELETED', 'Branch closure removed: ' + closure.reason);
       await this.audit.record({ action: 'BRANCH_CLOSURE_DELETED', entity: 'branch_closure', entityId: closureId, branchId, data: { ...toClosureResponse(closure) } }, tx);
       const view = toClosureResponse(closure);
       await this.outbox.append(tx, {

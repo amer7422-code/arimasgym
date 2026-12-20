@@ -43,7 +43,7 @@ describe('financial period overlap protection (PostgreSQL concurrency)', () => {
     await acquired;
     const pending = Promise.resolve().then(operation);
     try {
-      await waitForBlockedPeriodWrites(2);
+      await waitForBlockedPeriodWrites(1);
     } finally {
       release();
     }

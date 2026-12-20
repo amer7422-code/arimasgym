@@ -26,6 +26,8 @@ One settings record per branch:
 - AUTO_DAILY derives timezone and work hours from the Branch and BranchOpeningHours records.
 - Default for existing branches is MANUAL to preserve current behavior; changing to AUTO_DAILY is an explicit owner/authorized action.
 - DISABLED bypasses the period gate but does not delete or rewrite historic periods.
+- Manual period creation is available only in MANUAL mode. AUTO_DAILY is reserved for worker-managed daily periods; DISABLED does not create new periods.
+- Enabling AUTO_DAILY requires all current and future manual periods to be resolved first, so a closed future range cannot silently suppress daily automation.
 
 ## Posting date and immutable ledger
 - JournalEntry.postedAt remains the immutable actual posting timestamp.

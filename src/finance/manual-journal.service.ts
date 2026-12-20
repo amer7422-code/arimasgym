@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+type ManualJournalWithLines = Prisma.ManualJournalDraftGetPayload<{ include: { lines: true } }>;
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
@@ -111,7 +112,7 @@ export class ManualJournalService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
-  private async transition<T>(staff: StaffContext, id: string, action: (tx: Prisma.TransactionClient, draft: any) => Promise<T>): Promise<T> {
+  private async transition<T>(staff: StaffContext, id: string, action: (tx: Prisma.TransactionClient, draft: ManualJournalWithLines) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });

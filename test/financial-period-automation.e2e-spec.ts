@@ -124,7 +124,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       where: { branchId_startsOn: { branchId: missed.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
     });
     expect(period.status).toBe('CLOSED');
-    expect(period.closeReason).toContain('reconciled after the previous scheduled closing boundary');
+    expect(period.closeReason).toContain('reconciled after the scheduled closing boundary');
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(1);
     await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
   });

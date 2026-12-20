@@ -132,7 +132,7 @@ export class FinancialMonthEndFinalizationService {
       if (!branch) throw new NotFoundException('Branch not found');
       const reasons: string[] = [];
       if (settings?.mode !== 'AUTO_DAILY') reasons.push('AUTO_DAILY_NOT_ENABLED');
-      if (!settings?.autoDailyEffectiveFrom) reasons.push('AUTO_DAILY_EFFECTIVE_DATE_MISSING');
+      else if (!settings.autoDailyEffectiveFrom) reasons.push('AUTO_DAILY_EFFECTIVE_DATE_MISSING');
       else if (startsOn < settings.autoDailyEffectiveFrom) reasons.push('PARTIAL_ACTIVATION_MONTH');
       if (reasons.length) return {
         branchId, year, month, eligible: false, alreadyFinalized: Boolean(existing),

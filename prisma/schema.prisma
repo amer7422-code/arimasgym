@@ -1230,6 +1230,7 @@ model Member {
   payments        Payment[]
   accessDecisions AccessDecision[]
   journalLines    JournalLine[]
+  manualJournalDraftLines ManualJournalDraftLine[]
   convertedLead   Lead?                @relation("LeadConvertedMember")
   referredLeads   Lead[]               @relation("LeadReferredBy")
   invoices        Invoice[]
@@ -1598,6 +1599,7 @@ model LedgerAccount {
   parent      LedgerAccount?  @relation("LedgerAccountHierarchy", fields: [parentCode], references: [code], onDelete: Restrict)
   children    LedgerAccount[] @relation("LedgerAccountHierarchy")
   lines       JournalLine[]
+  manualDraftLines ManualJournalDraftLine[]
   invoiceLines InvoiceLine[]
 
   @@index([parentCode, sortOrder])

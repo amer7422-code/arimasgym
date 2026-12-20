@@ -69,7 +69,7 @@ export class FinancialMonthEndFinalizationService {
             where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
             select: { status: true },
           }),
-          tx.manualJournalDraft.count({ where: { branchId, createdAt: { lt: new Date(Date.UTC(candidate.year, candidate.month, 1)) }, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+          tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
         ]);
         if (intersecting.length === 0) continue;
         if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {

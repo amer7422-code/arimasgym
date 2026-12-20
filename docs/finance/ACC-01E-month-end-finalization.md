@@ -13,7 +13,8 @@ Add a separate, branch-scoped month-end finalization record for each calendar mo
 - A month becomes eligible only after its final local calendar day has ended.
 - The supervised financial-period worker reconciles month-end finalization idempotently; no timer is added to API processes.
 - Each branch/year/month has at most one finalization record, protected by a database unique constraint and the same branch advisory transaction lock used by ledger posting and period lifecycle operations.
-- Successful automatic finalization is final status CLOSED, with a system actor/source, actual execution timestamp, intended local month boundary, and audit event.
+- Successful automatic finalization is final status CLOSED, with an explicit SYSTEM audit actor and source, actual execution timestamp, intended local month boundary, and audit event.
+- Candidate months are reconciled continuously from the earliest recorded AUTO_DAILY financial period through the last completed local month. A month in that established operating range may be finalized even when it contains no daily period rows, provided all other preconditions pass. Months before the first recorded daily period are not inferred or backfilled.
 - Repeated worker execution and recovery after downtime must not create duplicate records or duplicate audit events.
 - A branch in MANUAL or DISABLED mode is not automatically finalized by this worker unless a later approved contract explicitly defines that behavior. ACC-01E targets AUTO_DAILY only.
 - Do not create overlapping monthly FinancialPeriod rows and do not change the daily period posting guard.

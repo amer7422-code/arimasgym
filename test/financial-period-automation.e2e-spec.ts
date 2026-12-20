@@ -161,10 +161,17 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
         createdById: null,
       },
     });
+    // Neither the scheduled end-of-day close nor a branch closure may close a manually created one-day period.
+    await automation.runOnce(new Date('2026-12-20T16:00:00.000Z')); // 18:00 branch-local scheduled close.
+    await prisma.branchClosure.create({
+      data: { branchId: manual.id, startsOn: new Date('2026-12-20T00:00:00.000Z'), endsOn: new Date('2026-12-20T00:00:00.000Z'), reason: 'Manual period preservation test' },
+    });
+    await automation.runOnce(new Date('2026-12-20T16:00:00.000Z'));
     await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));
     const unchanged = await prisma.financialPeriod.findUniqueOrThrow({ where: { id: period.id } });
     expect(unchanged.isAutomated).toBe(false);
     expect(unchanged.status).toBe('OPEN');
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: manual.id } })).toBe(0);
     await prisma.financialPeriodSettings.update({ where: { branchId: manual.id }, data: { mode: 'DISABLED' } });
   });
 

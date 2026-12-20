@@ -52,12 +52,36 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
         return Promise.resolve(currentSettings);
       }
       if (path === '/finance/periods/settings/branch-1') return Promise.resolve(currentSettings);
+      if (path.startsWith('/finance/periods/month-end/branch-1/completeness?')) return Promise.resolve({ branchId: 'branch-1', year: 2026, month: 12, eligible: false, alreadyFinalized: false, expectedOperatingDateCount: 22, missingExpectedDates: ['2026-12-02'], nonClosedPeriodIds: ['period-1'], pendingJournalDrafts: 1, reasons: ['OPERATING_CALENDAR_COVERAGE_GAP', 'NON_CLOSED_FINANCIAL_PERIOD'] });
       return Promise.reject(new Error(`unexpected request: ${path}`));
     });
   });
 
   afterEach(() => {
     act(() => root.unmount());
+  });
+
+
+  it('shows actionable month-end blockers from the completeness inspection API', async () => {
+    act(() => root.render(<FinancialPeriodsPage
+      isArabic
+      branchId="branch-1"
+      branchName="فرع القاهرة"
+      currency="EGP"
+      canManageSettings
+      canCreate
+      canReview
+      canClose
+      canReopen
+    />));
+    await flush();
+    const inspect = [...document.querySelectorAll('button')].find(button => button.textContent?.includes('فحص الشهر')) as HTMLButtonElement;
+    await act(async () => { inspect.click(); });
+    await flush();
+    expect(document.body.textContent).toContain('لا يمكن الإقفال بعد.');
+    expect(document.body.textContent).toContain('يوجد نقص في تغطية تاريخ تقويم التشغيل.');
+    expect(document.body.textContent).toContain('توجد فترات مالية مفتوحة أو قيد المراجعة.');
+    expect(document.body.textContent).toContain('02 ديسمبر 2026');
   });
 
   it('loads the branch policy and period register, then saves the automatic daily mode', async () => {

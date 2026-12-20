@@ -66,8 +66,12 @@ describe('manual journal posting and reversal (PostgreSQL concurrency)', () => {
       ],
     }).expect(201);
 
-    await post(creatorToken, `/finance/manual-journals/${created.body.id}/submit`).expect(201);
-    await post(reviewerToken, `/finance/manual-journals/${created.body.id}/approve`).expect(201);
+    await post(creatorToken, `/finance/manual-journals/${created.body.id}/submit`).expect((res) => {
+      if (res.status !== 201) throw new Error(`submit failed (${res.status}): ${JSON.stringify(res.body)}`);
+    });
+    await post(reviewerToken, `/finance/manual-journals/${created.body.id}/approve`).expect((res) => {
+      if (res.status !== 201) throw new Error(`approve failed (${res.status}): ${JSON.stringify(res.body)}`);
+    });
     return created.body.id as string;
   }
 

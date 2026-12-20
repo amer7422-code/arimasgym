@@ -43,7 +43,7 @@ export class FinancialPeriodService {
       const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'REVIEW' } });
       await this.audit.record({ action: 'FINANCIAL_PERIOD_SUBMITTED_FOR_REVIEW', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim() } }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
   async close(staff: StaffContext, id: string, dto: PeriodReasonDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -56,7 +56,7 @@ export class FinancialPeriodService {
       const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'CLOSED', closedAt: new Date(), closedById: staff.userId, closeReason: dto.reason.trim(), reopenedAt: null, reopenedById: null, reopenReason: null } });
       await this.audit.record({ action: 'FINANCIAL_PERIOD_CLOSED', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim(), startsOn: period.startsOn.toISOString(), endsOn: period.endsOn.toISOString() } }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
   async reopen(staff: StaffContext, id: string, dto: PeriodReasonDto) {
     return this.prisma.$transaction(async (tx) => {
@@ -71,7 +71,7 @@ export class FinancialPeriodService {
       const updated = await tx.financialPeriod.update({ where: { id }, data: { status: 'OPEN', reopenedAt: new Date(), reopenedById: staff.userId, reopenReason: dto.reason.trim() } });
       await this.audit.record({ action: 'FINANCIAL_PERIOD_REOPENED', entity: 'financial_period', entityId: id, branchId: period.branchId, data: { reason: dto.reason.trim() } }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
   async getSettings(staff: StaffContext, branchId: string) {
@@ -103,7 +103,7 @@ export class FinancialPeriodService {
         data: { beforeMode: before?.mode ?? 'MANUAL', afterMode: updated.mode },
       }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
   private date(value: string): Date {

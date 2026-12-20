@@ -34,13 +34,13 @@ One settings record per branch:
 - Do not add a user-editable backdated posting date in this phase. Backdated journal support requires a separate reviewed contract and explicit effective-date field.
 - In MANUAL and AUTO_DAILY modes, posting must be accepted only when exactly one matching period is OPEN.
 - REVIEW and CLOSED periods reject new postings.
-- DISABLED mode bypasses period membership checks.
+- DISABLED mode bypasses period membership checks in both `LedgerService` and the database journal trigger.
 - Reversals are new entries with the current posting timestamp and must pass the same current-period gate; the original entry remains immutable.
 - All ledger writers continue to call LedgerService; no alternate journal writer is introduced.
 
 ## Concurrency and transaction policy
 - Establish one advisory transaction lock key per branch for every ledger post/reversal and every period state transition.
-- Lock order is always branch lock first, then draft/period row lock. This prevents close-vs-post races and avoids inconsistent lock ordering.
+- Lock order is always branch lock first, then draft/period row lock. Branch opening-hours and closure mutations use the same lock so posting decisions cannot race schedule edits. This prevents close-vs-post races and avoids inconsistent lock ordering.
 - The period check and JournalEntry insert occur in the same database transaction.
 - Period creation must be serialized per branch and database constraints must continue to prevent overlapping date ranges.
 - Scheduler operations must be idempotent: use the database uniqueness boundary and check any covering period under the branch lock. A custom/manual range that already covers the date is preserved and is never silently closed as a daily period.

@@ -25,11 +25,36 @@ CREATE TABLE "manual_journal_drafts" (
   CONSTRAINT "manual_journal_drafts_posted_entry_fkey" FOREIGN KEY ("posted_entry_id") REFERENCES "journal_entries"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "manual_journal_drafts_reversed_entry_fkey" FOREIGN KEY ("reversed_entry_id") REFERENCES "journal_entries"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "manual_journal_drafts_state_metadata_chk" CHECK (
-    ("status" = 'DRAFT' AND "submitted_at" IS NULL AND "approved_at" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL)
-    OR ("status" = 'SUBMITTED' AND "submitted_at" IS NOT NULL AND "approved_at" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL)
-    OR ("status" = 'APPROVED' AND "submitted_at" IS NOT NULL AND "approved_at" IS NOT NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL)
-    OR ("status" = 'REJECTED' AND "rejected_at" IS NOT NULL AND "rejection_reason" IS NOT NULL)
-    OR ("status" = 'POSTED' AND "approved_at" IS NOT NULL AND "posted_at" IS NOT NULL AND "posted_entry_id" IS NOT NULL)
+    ("status" = 'DRAFT'
+      AND "submitted_by_id" IS NULL AND "submitted_at" IS NULL
+      AND "approved_by_id" IS NULL AND "approved_at" IS NULL
+      AND "rejected_by_id" IS NULL AND "rejected_at" IS NULL AND "rejection_reason" IS NULL
+      AND "posted_by_id" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL
+      AND "reversed_entry_id" IS NULL)
+    OR ("status" = 'SUBMITTED'
+      AND "submitted_by_id" IS NOT NULL AND "submitted_at" IS NOT NULL
+      AND "approved_by_id" IS NULL AND "approved_at" IS NULL
+      AND "rejected_by_id" IS NULL AND "rejected_at" IS NULL AND "rejection_reason" IS NULL
+      AND "posted_by_id" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL
+      AND "reversed_entry_id" IS NULL)
+    OR ("status" = 'APPROVED'
+      AND "submitted_by_id" IS NOT NULL AND "submitted_at" IS NOT NULL
+      AND "approved_by_id" IS NOT NULL AND "approved_at" IS NOT NULL
+      AND "rejected_by_id" IS NULL AND "rejected_at" IS NULL AND "rejection_reason" IS NULL
+      AND "posted_by_id" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL
+      AND "reversed_entry_id" IS NULL)
+    OR ("status" = 'REJECTED'
+      AND "submitted_by_id" IS NOT NULL AND "submitted_at" IS NOT NULL
+      AND "approved_by_id" IS NULL AND "approved_at" IS NULL
+      AND "rejected_by_id" IS NOT NULL AND "rejected_at" IS NOT NULL
+      AND NULLIF(BTRIM("rejection_reason"), '') IS NOT NULL
+      AND "posted_by_id" IS NULL AND "posted_at" IS NULL AND "posted_entry_id" IS NULL
+      AND "reversed_entry_id" IS NULL)
+    OR ("status" = 'POSTED'
+      AND "submitted_by_id" IS NOT NULL AND "submitted_at" IS NOT NULL
+      AND "approved_by_id" IS NOT NULL AND "approved_at" IS NOT NULL
+      AND "rejected_by_id" IS NULL AND "rejected_at" IS NULL AND "rejection_reason" IS NULL
+      AND "posted_by_id" IS NOT NULL AND "posted_at" IS NOT NULL AND "posted_entry_id" IS NOT NULL)
   )
 );
 CREATE UNIQUE INDEX "manual_journal_drafts_posted_entry_id_key" ON "manual_journal_drafts"("posted_entry_id");

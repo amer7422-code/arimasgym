@@ -63,6 +63,8 @@ describe('staff payroll (e2e)', () => {
     tok.owner = owner.token;
     ids.ownerUser = owner.userId;
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'PY1', name: 'Payroll 1' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Payroll test period', startsOn: localDate, endsOn: localDate }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249900007202', [{ role: 'BRANCH_MANAGER', branchId: ids.b1 }])).token;
     tok.accountant = (await staffWithToken(app, prisma, '+249900007203', [{ role: 'ACCOUNTANT', branchId: ids.b1 }])).token;
     const coach = await staffWithToken(app, prisma, '+249900007204', [{ role: 'TRAINER', branchId: ids.b1 }]);

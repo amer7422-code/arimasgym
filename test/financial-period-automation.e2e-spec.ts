@@ -191,6 +191,18 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: manual.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('rechecks branch activation after acquiring the worker lock', async () => {
+    const inactive = await prisma.branch.create({
+      data: { code: 'INACT', name: 'Inactive branch automation test', timezone: 'Africa/Khartoum', isActive: false },
+    });
+    await prisma.branchOpeningHours.create({ data: { branchId: inactive.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: inactive.id, mode: 'AUTO_DAILY' } });
+    const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
+    expect(result.opened).toBe(0);
+    expect(await prisma.financialPeriod.count({ where: { branchId: inactive.id } })).toBe(0);
+    await prisma.financialPeriodSettings.update({ where: { branchId: inactive.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('does not create a daily period on a branch-closure date', async () => {
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: closed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });

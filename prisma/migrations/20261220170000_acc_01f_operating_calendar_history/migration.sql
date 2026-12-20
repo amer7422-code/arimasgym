@@ -24,7 +24,7 @@ CREATE INDEX "operating_calendar_revisions_branch_effective_idx"
 -- Snapshot content is immutable. The only permitted update is the one-time
 -- transition of effective_to from NULL to a date when a successor is appended.
 CREATE OR REPLACE FUNCTION guard_operating_calendar_revision_update()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $calendar$
 BEGIN
   IF (to_jsonb(NEW) - 'effective_to') IS DISTINCT FROM (to_jsonb(OLD) - 'effective_to') THEN
     RAISE EXCEPTION 'operating calendar revision snapshots are immutable';
@@ -34,17 +34,17 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$calendar$;
 CREATE TRIGGER "operating_calendar_revisions_immutable_update"
   BEFORE UPDATE ON "operating_calendar_revisions"
   FOR EACH ROW EXECUTE FUNCTION guard_operating_calendar_revision_update();
 
 CREATE OR REPLACE FUNCTION guard_operating_calendar_revision_delete()
-RETURNS trigger LANGUAGE plpgsql AS $
+RETURNS trigger LANGUAGE plpgsql AS $calendar$
 BEGIN
   RAISE EXCEPTION 'operating calendar revisions cannot be deleted';
 END;
-$;
+$calendar$;
 CREATE TRIGGER "operating_calendar_revisions_immutable_delete"
   BEFORE DELETE ON "operating_calendar_revisions"
   FOR EACH ROW EXECUTE FUNCTION guard_operating_calendar_revision_delete();

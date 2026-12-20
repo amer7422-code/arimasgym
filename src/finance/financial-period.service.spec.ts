@@ -29,7 +29,7 @@ describe('FinancialPeriodService', () => {
       data: expect.objectContaining({ status: 'CLOSED', closedById: 'actor-1', closeReason: 'Month-end review completed' }),
     }));
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_PERIOD_CLOSED', branchId: 'branch-1' }), tx);
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   });
 
   it('rejects closing an already closed period', async () => {

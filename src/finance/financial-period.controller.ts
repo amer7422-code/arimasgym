@@ -22,6 +22,10 @@ export class FinancialPeriodsController {
   @RequirePermission('finance.period.settings.manage', { scope: 'branch' })
   confirmCalendarReconciliation(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Body() dto: ReconcileOperatingCalendarDto) { return this.calendarHistory.reconcileLegacy(staff, branchId, dto); }
 
+  @Get('month-end/:branchId/completeness')
+  @RequirePermission('finance.period.read', { scope: 'branch' })
+  inspectMonthEnd(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Query('year') year: string, @Query('month') month: string) { return this.monthEnd.inspectMonth(staff, branchId, Number(year), Number(month)); }
+
   @Get('month-end/:branchId')
   @RequirePermission('finance.period.read', { scope: 'branch' })
   listMonthEnd(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.monthEnd.list(staff, branchId); }

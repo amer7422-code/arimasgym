@@ -49,7 +49,7 @@ export class FinancialPeriodAutomationService {
         // Automated daily periods have no human creator. Catch up every stale daily period,
         // not just yesterday, after a worker outage spanning multiple days.
         tx.financialPeriod.findMany({
-          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, endsOn: { lt: date } },
+          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, reopenedAt: null, endsOn: { lt: date } },
           select: { id: true, startsOn: true, endsOn: true },
           orderBy: { startsOn: 'asc' },
         }),
@@ -118,7 +118,7 @@ export class FinancialPeriodAutomationService {
         return closedPreviousPeriod ? 'CLOSED_AND_OPENED' : 'OPENED';
       }
 
-      if (clock.minute >= finalClose && isDailyPeriod && existing?.isAutomated === true && existing.status === 'OPEN') {
+      if (clock.minute >= finalClose && isDailyPeriod && existing?.isAutomated === true && existing.status === 'OPEN' && existing.reopenedAt === null) {
         const closedAt = now;
         await tx.financialPeriod.update({
           where: { id: existing.id },

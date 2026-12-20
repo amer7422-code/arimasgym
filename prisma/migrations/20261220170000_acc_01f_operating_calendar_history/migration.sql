@@ -20,6 +20,35 @@ CREATE TABLE "operating_calendar_revisions" (
 );
 CREATE INDEX "operating_calendar_revisions_branch_effective_idx"
   ON "operating_calendar_revisions"("branch_id", "effective_from", "recorded_at");
+
+-- Snapshot content is immutable. The only permitted update is the one-time
+-- transition of effective_to from NULL to a date when a successor is appended.
+CREATE OR REPLACE FUNCTION guard_operating_calendar_revision_update()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  IF (to_jsonb(NEW) - 'effective_to') IS DISTINCT FROM (to_jsonb(OLD) - 'effective_to') THEN
+    RAISE EXCEPTION 'operating calendar revision snapshots are immutable';
+  END IF;
+  IF OLD.effective_to IS NOT NULL OR NEW.effective_to IS NULL THEN
+    RAISE EXCEPTION 'operating calendar revision may only be superseded once';
+  END IF;
+  RETURN NEW;
+END;
+$;
+CREATE TRIGGER "operating_calendar_revisions_immutable_update"
+  BEFORE UPDATE ON "operating_calendar_revisions"
+  FOR EACH ROW EXECUTE FUNCTION guard_operating_calendar_revision_update();
+
+CREATE OR REPLACE FUNCTION guard_operating_calendar_revision_delete()
+RETURNS trigger LANGUAGE plpgsql AS $
+BEGIN
+  RAISE EXCEPTION 'operating calendar revisions cannot be deleted';
+END;
+$;
+CREATE TRIGGER "operating_calendar_revisions_immutable_delete"
+  BEFORE DELETE ON "operating_calendar_revisions"
+  FOR EACH ROW EXECUTE FUNCTION guard_operating_calendar_revision_delete();
+
 CREATE EXTENSION IF NOT EXISTS btree_gist;
 ALTER TABLE "operating_calendar_revisions"
   ADD CONSTRAINT "operating_calendar_revisions_no_overlap"

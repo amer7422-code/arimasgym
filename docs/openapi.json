@@ -54932,11 +54932,11 @@
           },
           "startsOn": {
             "type": "string",
-            "format": "date"
+            "format": "date-time"
           },
           "endsOn": {
             "type": "string",
-            "format": "date"
+            "format": "date-time"
           },
           "status": {
             "type": "string",

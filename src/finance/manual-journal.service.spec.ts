@@ -68,6 +68,40 @@ describe('ManualJournalService approval controls', () => {
   });
 });
 
+describe('ManualJournalService draft creation concurrency', () => {
+  it('takes the branch lock before inserting a draft so month-end checks cannot race creation', async () => {
+    const calls: string[] = [];
+    const tx = {
+      $executeRaw: jest.fn(async (parts: TemplateStringsArray) => { calls.push(parts.join('')); return 1; }),
+      manualJournalDraft: {
+        create: jest.fn(async ({ data }: { data: unknown }) => {
+          calls.push('create');
+          return { id: 'draft-new', lines: [], ...(data as object) };
+        }),
+      },
+    };
+    const prisma = {
+      branch: { findUnique: jest.fn().mockResolvedValue({ isActive: true, currency: 'EGP' }) },
+      $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
+    };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    const service = new ManualJournalService(prisma as never, {} as never, audit as never);
+    await service.create(
+      { userId: 'creator-1', branchScope: { kind: 'all' } } as never,
+      {
+        branchId: 'branch-1', currency: 'EGP', memo: 'Opening adjustment',
+        lines: [
+          { accountCode: '1000', debit: '100.00', credit: '0' },
+          { accountCode: '4000', debit: '0', credit: '100.00' },
+        ],
+      } as never,
+    );
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('71031');
+    expect(calls[1]).toBe('create');
+  });
+});
+
 describe('ManualJournalLineDto amount precision', () => {
   const validate = (debit: unknown, credit: unknown) => validateSync(Object.assign(new ManualJournalLineDto(), {
     accountCode: '1000', debit, credit,

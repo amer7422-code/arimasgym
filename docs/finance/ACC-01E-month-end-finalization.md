@@ -26,6 +26,7 @@ Add a separate, branch-scoped month-end finalization record for each calendar mo
 - The worker must leave the month unfinalized when a precondition fails, emit an actionable structured log, and retry on a later cycle.
 - Finalization does not create, modify, or post journal entries, does not perform revenue/expense closing entries, and does not transfer balances to retained earnings. Fiscal-year close and accounting close entries remain separate future scope.
 - A finalized month cannot be silently undone. Any future reversal/reopen capability must be a separately permissioned, reasoned, audited workflow; do not add it in this phase.
+- Daily periods intersecting a finalized month cannot be reopened through the ordinary period-reopen endpoint; this preserves the month-end marker. Any month-end reversal must be a separately permissioned, reasoned, audited workflow.
 - The finalization record is an additional month-end control marker. Ledger posting remains governed by the daily FinancialPeriod records and existing LedgerService/database protections.
 
 ## Data and API

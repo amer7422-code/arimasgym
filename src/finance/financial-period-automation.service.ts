@@ -38,43 +38,52 @@ export class FinancialPeriodAutomationService {
 
       const now = requestedNow ?? new Date();
       const clock = localClock(branch.timezone, now);
-      const previousDate = addDays(clock.date, -1);
-      const previousWeekday = (clock.weekday + 6) % 7;
-      const [hours, closure, previousHours] = await Promise.all([
+      const date = toDbDate(clock.date);
+      const [hours, closure, stalePeriods] = await Promise.all([
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),
-        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: toDbDate(clock.date) }, endsOn: { gte: toDbDate(clock.date) } }, select: { id: true } }),
-        tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: previousWeekday }, select: { openMinute: true, closeMinute: true } }),
+        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: date }, endsOn: { gte: date } }, select: { id: true } }),
+        // Automated daily periods have no human creator. Catch up every stale daily period,
+        // not just yesterday, after a worker outage spanning multiple days.
+        tx.financialPeriod.findMany({
+          where: { branchId: branch.id, status: 'OPEN', createdById: null, endsOn: { lt: date } },
+          select: { id: true, startsOn: true, endsOn: true },
+          orderBy: { startsOn: 'asc' },
+        }),
       ]);
 
-      // Reconcile yesterday even if the worker missed its closing window while offline.
-      // A 24:00 boundary is the same instant as today's midnight; other boundaries may be
-      // discovered late, but the audit event records the scheduled minute and reconciliation time.
-      const previousFinalClose = previousHours.length ? Math.max(...previousHours.map((interval) => interval.closeMinute)) : null;
       let closedPreviousPeriod = false;
-      if (previousFinalClose !== null) {
-        const previousPeriod = await tx.financialPeriod.findUnique({
-          where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
+      for (const stalePeriod of stalePeriods) {
+        if (stalePeriod.startsOn.getTime() !== stalePeriod.endsOn.getTime()) continue;
+        const staleWeekday = stalePeriod.startsOn.getUTCDay();
+        const staleHours = await tx.branchOpeningHours.findMany({
+          where: { branchId: branch.id, weekday: staleWeekday },
+          select: { closeMinute: true },
         });
-        if (previousPeriod?.status === 'OPEN' && previousPeriod.endsOn.getTime() === toDbDate(previousDate).getTime()) {
-          await tx.financialPeriod.update({
-            where: { id: previousPeriod.id },
-            data: {
-              status: 'CLOSED',
-              closedAt: now,
-              closeReason: previousFinalClose === 1440
-                ? 'Automatic close at midnight after a 24:00 scheduled boundary.'
-                : 'Automatic close reconciled after the previous scheduled closing boundary.',
-            },
-          });
-          await this.audit.record({
-            action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: previousPeriod.id, branchId: branch.id,
-            data: { date: previousDate, timezone: branch.timezone, scheduledCloseMinute: previousFinalClose, source: 'AUTO_DAILY_WORKER', reconciled: previousFinalClose !== 1440 },
-          }, tx);
-          closedPreviousPeriod = true;
-        }
+        if (staleHours.length === 0) continue;
+        const scheduledCloseMinute = Math.max(...staleHours.map((interval) => interval.closeMinute));
+        await tx.financialPeriod.update({
+          where: { id: stalePeriod.id },
+          data: {
+            status: 'CLOSED',
+            closedAt: now,
+            closeReason: scheduledCloseMinute === 1440
+              ? 'Automatic close at midnight after a 24:00 scheduled boundary.'
+              : 'Automatic close reconciled after the scheduled closing boundary.',
+          },
+        });
+        await this.audit.record({
+          action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: stalePeriod.id, branchId: branch.id,
+          data: {
+            date: stalePeriod.startsOn.toISOString().slice(0, 10),
+            timezone: branch.timezone,
+            scheduledCloseMinute,
+            source: 'AUTO_DAILY_WORKER',
+            reconciled: true,
+          },
+        }, tx);
+        closedPreviousPeriod = true;
       }
 
-      const date = toDbDate(clock.date);
       const existing = await tx.financialPeriod.findFirst({
         where: { branchId: branch.id, startsOn: { lte: date }, endsOn: { gte: date } },
         orderBy: { startsOn: 'desc' },

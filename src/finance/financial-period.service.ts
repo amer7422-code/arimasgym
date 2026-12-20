@@ -127,6 +127,7 @@ export class FinancialPeriodService {
           if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
           const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
           if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
+          if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
           await this.calendarHistory.appendCurrentSnapshot(tx, branchId, dto.effectiveFrom, staff.userId, 'AUTO_DAILY_ACTIVATION', 'Initial verified operating calendar for AUTO_DAILY activation.');
         }
       }

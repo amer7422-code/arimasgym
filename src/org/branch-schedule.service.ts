@@ -78,7 +78,7 @@ export class BranchScheduleService {
       const before = await tx.branchOpeningHours.findMany({ where: { branchId }, select: { weekday: true, openMinute: true, closeMinute: true } });
       await tx.branchOpeningHours.deleteMany({ where: { branchId } });
       if (intervals.length) await tx.branchOpeningHours.createMany({ data: intervals.map((i) => ({ ...i, branchId })) });
-      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn((await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone), 1), staff.userId, 'BRANCH_HOURS_UPDATED', 'Weekly branch opening hours updated.');
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, todayIn((await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone), staff.userId, 'BRANCH_HOURS_UPDATED', 'Weekly branch opening hours updated.');
       await this.audit.record({ action: 'BRANCH_HOURS_UPDATED', entity: 'branch', entityId: branchId, branchId, data: { before: before.map((i) => ({ ...i })), after: intervals.map((i) => ({ ...i })) } }, tx);
       await this.outbox.append(tx, {
         eventType: 'organization.branch.hours_updated', aggregateType: 'branch', aggregateId: branchId,
@@ -107,7 +107,7 @@ export class BranchScheduleService {
         data: { branchId, startsOn: toDbDate(dto.startsOn), endsOn: toDbDate(dto.endsOn), reason, createdById: staff.userId },
       });
       const branchTimezone = (await tx.branch.findUniqueOrThrow({ where: { id: branchId }, select: { timezone: true } })).timezone;
-      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, addDays(todayIn(branchTimezone), 1), staff.userId, 'BRANCH_CLOSURE_CREATED', reason);
+      await this.calendarHistory.appendCurrentSnapshot(tx, branchId, todayIn(branchTimezone), staff.userId, 'BRANCH_CLOSURE_CREATED', reason);
       const view = toClosureResponse(closure);
       await this.audit.record({ action: 'BRANCH_CLOSURE_CREATED', entity: 'branch_closure', entityId: closure.id, branchId, data: { ...view } }, tx);
       await this.outbox.append(tx, {

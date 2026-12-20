@@ -22,6 +22,27 @@ CREATE TABLE "financial_period_settings" (
   CONSTRAINT "financial_period_settings_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
+
+-- DISABLED is a true bypass, including the database trigger inherited from ACC-01B.
+CREATE OR REPLACE FUNCTION "guard_journal_entry_financial_period"() RETURNS trigger
+LANGUAGE plpgsql AS $acc_journal_period$
+BEGIN
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW."branch_id"::text, 71031));
+  IF EXISTS (
+    SELECT 1 FROM "financial_periods" p
+    JOIN "branches" b ON b."id" = p."branch_id"
+    LEFT JOIN "financial_period_settings" s ON s."branch_id" = b."id"
+    WHERE p."branch_id" = NEW."branch_id"
+      AND (NEW."posted_at" AT TIME ZONE b."timezone")::date BETWEEN p."starts_on" AND p."ends_on"
+      AND p."status" = 'CLOSED'
+      AND COALESCE(s."mode"::text, 'MANUAL') <> 'DISABLED'
+  ) THEN
+    RAISE EXCEPTION 'cannot post a journal entry into a closed financial period' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END;
+$acc_journal_period$;
+
 INSERT INTO "permission_catalog" ("code", "level", "kiosk_allowed") VALUES
  ('finance.period.read', 'BRANCH', false),
  ('finance.period.settings.manage', 'BRANCH', false),

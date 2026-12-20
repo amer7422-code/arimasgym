@@ -43,7 +43,7 @@ export class FinancialMonthEndFinalizationService {
       const [year, month] = localDate.split('-').map(Number);
       const currentMonthStart = new Date(Date.UTC(year, month - 1, 1));
       const periods = await tx.financialPeriod.findMany({
-        where: { branchId, startsOn: { lt: currentMonthStart } },
+        where: { branchId, isAutomated: true, startsOn: { lt: currentMonthStart } },
         select: { startsOn: true, endsOn: true, status: true },
         orderBy: { startsOn: 'asc' },
       });

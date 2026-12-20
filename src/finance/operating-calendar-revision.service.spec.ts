@@ -29,6 +29,7 @@ describe('OperatingCalendarRevisionService', () => {
       },
     };
     const prisma = {
+      branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
       operatingCalendarRevision: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
     };
@@ -43,7 +44,8 @@ describe('OperatingCalendarRevisionService', () => {
       endsOn: '2025-02-15',
       effectiveToExclusive: '2025-02-16',
       affectedMonths: ['2025-01', '2025-02'],
-      overlappingRevisions: 0,
+      overlappingRevisionCount: 0,
+      overlappingRevisions: [],
       canConfirm: true,
     }));
   });

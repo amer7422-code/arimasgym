@@ -1,0 +1,52 @@
+import { FinancialMonthEndFinalizationService } from './financial-month-end-finalization.service';
+
+describe('FinancialMonthEndFinalizationService', () => {
+  const branch = { id: 'branch-1', timezone: 'Africa/Cairo', isActive: true };
+  function setup() {
+    const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      branch: { findUnique: jest.fn().mockResolvedValue(branch) },
+      financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'AUTO_DAILY' }) },
+      financialPeriod: { findMany: jest.fn().mockResolvedValue([
+        { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
+      ]) },
+      financialMonthEndFinalization: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'month-1', ...data })) },
+      manualJournalDraft: { count: jest.fn().mockResolvedValue(0) },
+    };
+    const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };
+    const audit = { record: jest.fn().mockResolvedValue(undefined) };
+    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never), tx, prisma, audit };
+  }
+
+  it('finalizes a completed local month once after daily periods are closed', async () => {
+    const { service, tx, audit } = setup();
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result.finalized).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith({ data: expect.objectContaining({ year: 2026, month: 1 }) });
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_CLOSED' }), tx);
+  });
+
+  it('does not finalize the current local month', async () => {
+    const { service, tx } = setup();
+    await service.runOnce(new Date('2026-01-20T12:00:00Z'));
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks finalization while a daily period is open', async () => {
+    const { service, tx } = setup();
+    tx.financialPeriod.findMany.mockResolvedValueOnce([
+      { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'OPEN' },
+    ]).mockResolvedValueOnce([{ status: 'OPEN' }]);
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+  });
+
+  it('blocks finalization while a submitted or approved manual journal exists', async () => {
+    const { service, tx } = setup();
+    tx.manualJournalDraft.count.mockResolvedValue(1);
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+  });
+});

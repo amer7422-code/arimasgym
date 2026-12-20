@@ -22,14 +22,14 @@ export class FinancialPeriodAutomationService {
     const result = { branches: settings.length, opened: 0, closed: 0, skipped: 0 };
     for (const setting of settings) {
       const outcome = await this.reconcileBranch(setting.branch, now);
-      result.opened += outcome === 'OPENED' ? 1 : 0;
-      result.closed += outcome === 'CLOSED' ? 1 : 0;
+      result.opened += outcome === 'OPENED' || outcome === 'CLOSED_AND_OPENED' ? 1 : 0;
+      result.closed += outcome === 'CLOSED' || outcome === 'CLOSED_AND_OPENED' ? 1 : 0;
       result.skipped += outcome === 'SKIPPED' ? 1 : 0;
     }
     return result;
   }
 
-  private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, requestedNow?: Date): Promise<'OPENED' | 'CLOSED' | 'SKIPPED'> {
+  private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, requestedNow?: Date): Promise<'OPENED' | 'CLOSED' | 'CLOSED_AND_OPENED' | 'SKIPPED'> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branch.id}, 71031))`;
       // Re-read mode after taking the same lock used by settings changes and ledger writers.
@@ -48,6 +48,7 @@ export class FinancialPeriodAutomationService {
 
       // A split overnight schedule may end yesterday at 24:00. Close yesterday's period at today's midnight.
       const previousFinalClose = previousHours.length ? Math.max(...previousHours.map((interval) => interval.closeMinute)) : null;
+      let closedPreviousPeriod = false;
       if (previousFinalClose === 1440) {
         const previousPeriod = await tx.financialPeriod.findUnique({
           where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
@@ -61,6 +62,7 @@ export class FinancialPeriodAutomationService {
             action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: previousPeriod.id, branchId: branch.id,
             data: { date: previousDate, timezone: branch.timezone, scheduledCloseMinute: 1440, source: 'AUTO_DAILY_WORKER' },
           }, tx);
+          closedPreviousPeriod = true;
         }
       }
 
@@ -98,7 +100,7 @@ export class FinancialPeriodAutomationService {
           action: 'FINANCIAL_PERIOD_AUTO_OPENED', entity: 'financial_period', entityId: period.id, branchId: branch.id,
           data: { date: clock.date, timezone: branch.timezone, scheduledOpenMinute: firstOpen, source: 'AUTO_DAILY_WORKER' },
         }, tx);
-        return 'OPENED';
+        return closedPreviousPeriod ? 'CLOSED_AND_OPENED' : 'OPENED';
       }
 
       if (clock.minute >= finalClose && isDailyPeriod && existing?.status === 'OPEN') {

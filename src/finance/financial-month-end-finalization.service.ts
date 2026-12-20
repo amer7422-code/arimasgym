@@ -87,17 +87,6 @@ export class FinancialMonthEndFinalizationService {
         );
         blocked = true;
         break;
-        const record = await tx.financialMonthEndFinalization.create({
-          data: { branchId, year: candidate.year, month: candidate.month, startsOn: candidate.startsOn, endsOn: candidate.endsOn },
-        });
-        await this.audit.record({
-          action: 'FINANCIAL_MONTH_END_AUTO_CLOSED', entity: 'financial_month_end_finalization',
-          entityId: record.id, branchId,
-          actorUserId: null,
-          actorRoles: ['SYSTEM'],
-          data: { year: candidate.year, month: candidate.month, timezone: branch.timezone, source: 'AUTO_MONTH_END_WORKER' },
-        }, tx);
-        finalized += 1;
       }
       if (blocked) return 'BLOCKED';
       return finalized > 0 ? 'CLOSED' : 'SKIPPED';

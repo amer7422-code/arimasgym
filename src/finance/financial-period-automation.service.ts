@@ -64,10 +64,6 @@ export class FinancialPeriodAutomationService {
         }
       }
 
-      // No schedule means "always open" for branch operations, but has no safe period boundary.
-      if (hours.length === 0 || closure) return 'SKIPPED';
-      const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
-      const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
       const date = toDbDate(clock.date);
       const existing = await tx.financialPeriod.findFirst({
         where: { branchId: branch.id, startsOn: { lte: date }, endsOn: { gte: date } },
@@ -75,6 +71,24 @@ export class FinancialPeriodAutomationService {
       });
       const isDailyPeriod = existing?.startsOn.getTime() === date.getTime() && existing?.endsOn.getTime() === date.getTime();
 
+      if (closure) {
+        if (isDailyPeriod && existing?.status === 'OPEN') {
+          await tx.financialPeriod.update({
+            where: { id: existing.id },
+            data: { status: 'CLOSED', closedAt: now, closeReason: 'Automatic close because the branch is closed for this date.' },
+          });
+          await this.audit.record({
+            action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: existing.id, branchId: branch.id,
+            data: { date: clock.date, timezone: branch.timezone, source: 'AUTO_DAILY_BRANCH_CLOSURE' },
+          }, tx);
+          return 'CLOSED';
+        }
+        return 'SKIPPED';
+      }
+      // No schedule means "always open" for branch operations, but has no safe period boundary.
+      if (hours.length === 0) return 'SKIPPED';
+      const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
+      const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
       if (clock.minute >= firstOpen && clock.minute < finalClose) {
         if (existing) return 'SKIPPED';
         const period = await tx.financialPeriod.create({

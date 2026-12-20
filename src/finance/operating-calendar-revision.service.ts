@@ -209,7 +209,7 @@ export class OperatingCalendarRevisionService {
     for (const revision of revisions) {
       const from = fromDbDate(revision.effectiveFrom);
       const to = revision.effectiveTo ? fromDbDate(revision.effectiveTo) : '9999-12-31';
-      if (to <= cursor) continue;
+      if (to <= from || to <= cursor) continue;
       if (from > cursor) return null;
       const segmentEnd = to < endExclusive ? to : endExclusive;
       const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as Array<{weekday:number;openMinute:number;closeMinute:number}> : null;

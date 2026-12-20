@@ -16,7 +16,7 @@ describe('ManualJournalService approval controls', () => {
         update: jest.fn().mockResolvedValue({ ...draft, status: 'APPROVED' }),
       },
     };
-    const prisma = { $transaction: jest.fn(async (fn: (tx: any) => unknown) => fn(tx)) };
+    const prisma = { $transaction: jest.fn(async (fn: (tx: Prisma.TransactionClient) => unknown) => fn(tx as unknown as Prisma.TransactionClient)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     const ledger = { post: jest.fn(), reverse: jest.fn() };
     return { service: new ManualJournalService(prisma as never, ledger as never, audit as never), tx, audit, ledger };

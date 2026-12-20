@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
@@ -8,6 +8,8 @@ import { PrismaService } from '../prisma/prisma.service';
 /** Separate month-end control record; it never creates or overlaps operational posting periods. */
 @Injectable()
 export class FinancialMonthEndFinalizationService {
+  private readonly logger = new Logger(FinancialMonthEndFinalizationService.name);
+
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
   async runOnce(now = new Date()): Promise<{ branches: number; finalized: number; blocked: number }> {
@@ -21,7 +23,10 @@ export class FinancialMonthEndFinalizationService {
       if (!setting.branch.isActive) continue;
       const outcome = await this.finalizeBranch(setting.branch.id, setting.branch.timezone, now);
       if (outcome === 'CLOSED') result.finalized += 1;
-      if (outcome === 'BLOCKED') result.blocked += 1;
+      if (outcome === 'BLOCKED') {
+        result.blocked += 1;
+        this.logger.warn(`Month-end finalization blocked by outstanding daily periods or manual journals (branchId=${setting.branch.id})`);
+      }
     }
     return result;
   }

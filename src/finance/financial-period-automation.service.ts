@@ -46,17 +46,25 @@ export class FinancialPeriodAutomationService {
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: previousWeekday }, select: { openMinute: true, closeMinute: true } }),
       ]);
 
-      // A split overnight schedule may end yesterday at 24:00. Close yesterday's period at today's midnight.
+      // Reconcile yesterday even if the worker missed its closing window while offline.
+      // A 24:00 boundary is the same instant as today's midnight; other boundaries may be
+      // discovered late, but the audit event records the scheduled minute and reconciliation time.
       const previousFinalClose = previousHours.length ? Math.max(...previousHours.map((interval) => interval.closeMinute)) : null;
       let closedPreviousPeriod = false;
-      if (previousFinalClose === 1440) {
+      if (previousFinalClose !== null) {
         const previousPeriod = await tx.financialPeriod.findUnique({
           where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
         });
         if (previousPeriod?.status === 'OPEN' && previousPeriod.endsOn.getTime() === toDbDate(previousDate).getTime()) {
           await tx.financialPeriod.update({
             where: { id: previousPeriod.id },
-            data: { status: 'CLOSED', closedAt: now, closeReason: 'Automatic close at midnight after a 24:00 scheduled boundary.' },
+            data: {
+              status: 'CLOSED',
+              closedAt: now,
+              closeReason: previousFinalClose === 1440
+                ? 'Automatic close at midnight after a 24:00 scheduled boundary.'
+                : 'Automatic close reconciled after the previous scheduled closing boundary.',
+            },
           });
           await this.audit.record({
             action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: previousPeriod.id, branchId: branch.id,
@@ -85,10 +93,10 @@ export class FinancialPeriodAutomationService {
           }, tx);
           return 'CLOSED';
         }
-        return 'SKIPPED';
+        return closedPreviousPeriod ? 'CLOSED' : 'SKIPPED';
       }
       // No schedule means "always open" for branch operations, but has no safe period boundary.
-      if (hours.length === 0) return 'SKIPPED';
+      if (hours.length === 0) return closedPreviousPeriod ? 'CLOSED' : 'SKIPPED';
       const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
       const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
       if (clock.minute >= firstOpen && clock.minute < finalClose) {
@@ -115,7 +123,7 @@ export class FinancialPeriodAutomationService {
         }, tx);
         return 'CLOSED';
       }
-      return 'SKIPPED';
+      return closedPreviousPeriod ? 'CLOSED' : 'SKIPPED';
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 }

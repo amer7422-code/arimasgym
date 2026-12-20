@@ -21,6 +21,9 @@ describe('FinancialMonthEndFinalizationService', () => {
   it('finalizes a completed local month once after daily periods are closed', async () => {
     const { service, tx, audit } = setup();
     const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(tx.financialPeriod.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { branchId: 'branch-1', isAutomated: true, startsOn: { lt: new Date('2026-02-01T00:00:00.000Z') } },
+    }));
     expect(result.finalized).toBe(1);
     expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith({ data: expect.objectContaining({ year: 2026, month: 1 }) });
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_CLOSED' }), tx);

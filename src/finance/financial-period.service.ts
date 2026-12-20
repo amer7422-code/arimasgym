@@ -88,11 +88,18 @@ export class FinancialPeriodService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
       if (!branch) throw new NotFoundException('Branch not found');
+      const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
+      const currentMode = before?.mode ?? 'MANUAL';
+      if (currentMode !== dto.mode && dto.mode !== 'DISABLED') {
+        const activePeriods = await tx.financialPeriod.count({ where: { branchId, status: { in: ['OPEN', 'REVIEW'] } } });
+        if (activePeriods > 0) {
+          throw new ConflictException('Close or resolve all open and review financial periods before changing between MANUAL and AUTO_DAILY modes');
+        }
+      }
       if (dto.mode === 'AUTO_DAILY') {
         const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
         if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
       }
-      const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },
         create: { branchId, mode: dto.mode, updatedById: staff.userId },

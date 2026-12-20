@@ -1,5 +1,7 @@
 import { ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { validateSync } from 'class-validator';
+import { ManualJournalLineDto } from './manual-journal.dto';
 import { ManualJournalService } from './manual-journal.service';
 
 describe('ManualJournalService approval controls', () => {
@@ -54,5 +56,23 @@ describe('ManualJournalService approval controls', () => {
     const { service, tx } = setup();
     await expect(service.approve({ userId: 'reviewer-1', branchScope: { kind: 'some', branchIds: ['branch-2'] } } as never, 'draft-1')).rejects.toThrow('Manual journal draft not found');
     expect(tx.manualJournalDraft.update).not.toHaveBeenCalled();
+  });
+});
+
+describe('ManualJournalLineDto amount precision', () => {
+  const validate = (debit: unknown, credit: unknown) => validateSync(Object.assign(new ManualJournalLineDto(), {
+    accountCode: '1000', debit, credit,
+  }));
+  it('accepts values that fit DECIMAL(14,2)', () => {
+    expect(validate('999999999999.99', '0')).toHaveLength(0);
+  });
+  it('rejects more than twelve integer digits', () => {
+    expect(validate('1000000000000', '0').some(error => error.property === 'debit')).toBe(true);
+  });
+  it('rejects more than two fractional digits', () => {
+    expect(validate('1.234', '0').some(error => error.property === 'debit')).toBe(true);
+  });
+  it('rejects numeric values instead of decimal strings', () => {
+    expect(validate(100, '0').some(error => error.property === 'debit')).toBe(true);
   });
 });

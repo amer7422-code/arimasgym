@@ -109,7 +109,7 @@ export class ManualJournalService {
       const updated = await tx.manualJournalDraft.update({ where: { id }, data: { reversedEntryId: reversalId } });
       await this.audit.record({ action: 'MANUAL_JOURNAL_REVERSED', entity: 'manual_journal_draft', entityId: id, branchId: draft.branchId, data: { reversalEntryId: reversalId } }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
   private async transition<T>(staff: StaffContext, id: string, action: (tx: Prisma.TransactionClient, draft: ManualJournalWithLines) => Promise<T>): Promise<T> {
@@ -118,7 +118,7 @@ export class ManualJournalService {
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       return action(tx, draft);
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
   private assertLines(lines: Array<{ debit: string; credit: string }>) {
     if (lines.length < 2 || lines.some(line => (Number(line.debit) > 0) === (Number(line.credit) > 0) || Number(line.debit) < 0 || Number(line.credit) < 0)) throw new BadRequestException('Each line must contain either a positive debit or a positive credit');

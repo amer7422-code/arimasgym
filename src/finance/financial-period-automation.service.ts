@@ -68,7 +68,7 @@ export class FinancialPeriodAutomationService {
           });
           await this.audit.record({
             action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: previousPeriod.id, branchId: branch.id,
-            data: { date: previousDate, timezone: branch.timezone, scheduledCloseMinute: 1440, source: 'AUTO_DAILY_WORKER' },
+            data: { date: previousDate, timezone: branch.timezone, scheduledCloseMinute: previousFinalClose, source: 'AUTO_DAILY_WORKER', reconciled: previousFinalClose !== 1440 },
           }, tx);
           closedPreviousPeriod = true;
         }

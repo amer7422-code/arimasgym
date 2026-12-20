@@ -25,6 +25,7 @@ describe('OperatingCalendarRevisionService', () => {
       branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
       operatingCalendarRevision: {
         count: jest.fn().mockResolvedValue(0),
+        findMany: jest.fn().mockResolvedValue([]),
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'revision-1', ...data })),
       },
     };

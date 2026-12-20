@@ -144,7 +144,7 @@ export class OrgService {
     }
   }
 
-  async updateBranch(id: string, dto: UpdateBranchDto): Promise<BranchResponse> {
+  async updateBranch(id: string, dto: UpdateBranchDto, actorId: string): Promise<BranchResponse> {
     return this.prisma.$transaction(async (tx) => {
       // Serialize branch activation/metadata changes with period automation and schedule edits.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71031))`;
@@ -152,7 +152,7 @@ export class OrgService {
       if (!before) throw new NotFoundException();
       const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
       if (before.timezone !== after.timezone) {
-        await this.calendarHistory.appendCurrentSnapshot(tx, id, addDays(todayIn(after.timezone), 1), null, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');
+        await this.calendarHistory.appendCurrentSnapshot(tx, id, addDays(todayIn(after.timezone), 1), actorId, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');
       }
       await this.audit.record({ action: 'BRANCH_UPDATED', entity: 'branch', entityId: id, branchId: id, data: { before, after } }, tx);
       const changedFieldNames = Object.keys(dto).filter((key) => before[key as keyof typeof before] !== after[key as keyof typeof after]);

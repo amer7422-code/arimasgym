@@ -15,7 +15,8 @@ describe('FinancialMonthEndFinalizationService', () => {
     };
     const prisma = { financialPeriodSettings: { findMany: jest.fn().mockResolvedValue([{ branch }]) }, $transaction: jest.fn((fn: (client: unknown) => unknown) => fn(tx)) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
-    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never), tx, prisma, audit };
+    const calendarHistory = { expectedOperatingDates: jest.fn().mockResolvedValue(null) };
+    return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never, calendarHistory as never), tx, prisma, audit, calendarHistory };
   }
 
   it('finalizes a completed local month once after daily periods are closed', async () => {

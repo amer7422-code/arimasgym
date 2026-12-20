@@ -49,7 +49,7 @@ export class FinancialPeriodAutomationService {
 
       // A split overnight schedule may end yesterday at 24:00. Close yesterday's period at today's midnight.
       const previousFinalClose = previousHours.length ? Math.max(...previousHours.map((interval) => interval.closeMinute)) : null;
-      if (previousFinalClose === 1440 && !previousClosure) {
+      if (previousFinalClose === 1440) {
         const previousPeriod = await tx.financialPeriod.findUnique({
           where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
         });

@@ -16,7 +16,7 @@ describe('LedgerService chart-of-accounts posting guards', () => {
   function setup(accounts: Array<{ code: string; isPosting: boolean; isActive: boolean }>, mode = 'DISABLED', openCount = 0) {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockResolvedValue([{ timezone: 'Africa/Cairo', mode, openCount }]),
+      $queryRaw: jest.fn().mockResolvedValue([{ timezone: 'Africa/Cairo', mode, openCount, firstOpen: 480, finalClose: 1320, isClosed: false, localMinute: 600, postingAt: new Date('2026-12-20T08:00:00.000Z') }]),
       ledgerAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
       journalEntry: { create: jest.fn().mockResolvedValue({ id: 'entry-1' }) },
     } as unknown as Prisma.TransactionClient;

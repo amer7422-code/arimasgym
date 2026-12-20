@@ -27,6 +27,9 @@ describe('plan prices per branch (e2e)', () => {
     tok.owner = (await staffWithToken(app, prisma, '+249940000001', [{ role: 'OWNER' }])).token;
     ids.sdg = (await as(tok.owner).post('/branches', { code: 'PRC1', name: 'فرع جنيه' }).expect(201)).body.id;
     ids.usd = (await as(tok.owner).post('/branches', { code: 'PRC2', name: 'فرع دولار', currency: 'USD' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.sdg, name: 'Plan price test period', startsOn: localDate, endsOn: localDate }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.usd, name: 'Plan price test period', startsOn: localDate, endsOn: localDate }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249940000002', [{ role: 'BRANCH_MANAGER', branchId: ids.sdg }])).token;
     tok.recUsd = (await staffWithToken(app, prisma, '+249940000003', [{ role: 'RECEPTIONIST', branchId: ids.usd }])).token;
     ids.plan = (await as(tok.owner).post('/plans', { name: 'شهري عام', durationDays: 30, price: '15000.00', access: 'HOME_BRANCH' }).expect(201)).body.id;

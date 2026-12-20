@@ -173,6 +173,14 @@ enum FinancialPeriodStatus {
   CLOSED
 }
 
+enum ManualJournalDraftStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+  POSTED
+}
+
 enum AccountType {
   ASSET
   LIABILITY
@@ -258,6 +266,47 @@ model FinancialPeriod {
   @@map("financial_periods")
 }
 
+model ManualJournalDraft {
+  id             String                    @id @default(uuid()) @db.Uuid
+  branchId       String                    @map("branch_id") @db.Uuid
+  currency       String                    @db.Char(3)
+  memo           String                    @db.VarChar(500)
+  status         ManualJournalDraftStatus  @default(DRAFT)
+  createdById    String                    @map("created_by_id") @db.Uuid
+  submittedById  String?                   @map("submitted_by_id") @db.Uuid
+  approvedById   String?                   @map("approved_by_id") @db.Uuid
+  rejectedById   String?                   @map("rejected_by_id") @db.Uuid
+  rejectionReason String?                  @map("rejection_reason") @db.VarChar(500)
+  postedById     String?                   @map("posted_by_id") @db.Uuid
+  postedEntryId  String?                   @unique @map("posted_entry_id") @db.Uuid
+  reversedEntryId String?                  @unique @map("reversed_entry_id") @db.Uuid
+  createdAt      DateTime                  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime                  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  submittedAt    DateTime?                 @map("submitted_at") @db.Timestamptz(6)
+  approvedAt     DateTime?                 @map("approved_at") @db.Timestamptz(6)
+  rejectedAt     DateTime?                 @map("rejected_at") @db.Timestamptz(6)
+  postedAt       DateTime?                 @map("posted_at") @db.Timestamptz(6)
+  branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  lines          ManualJournalDraftLine[]
+  @@index([branchId, status, createdAt])
+  @@map("manual_journal_drafts")
+}
+
+model ManualJournalDraftLine {
+  id          String   @id @default(uuid()) @db.Uuid
+  draftId     String   @map("draft_id") @db.Uuid
+  accountCode String   @map("account_code")
+  memberId    String?  @map("member_id") @db.Uuid
+  debit       Decimal  @default(0) @db.Decimal(14, 2)
+  credit      Decimal  @default(0) @db.Decimal(14, 2)
+  description String?  @db.VarChar(250)
+  draft       ManualJournalDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
+  account     LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
+  member      Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  @@index([draftId])
+  @@map("manual_journal_draft_lines")
+}
+
 model Branch {
   id        String   @id @default(uuid()) @db.Uuid
   code      String   @unique
@@ -283,6 +332,7 @@ model Branch {
   cashSessions                       CashSession[]
   journalEntries                     JournalEntry[]
   financialPeriods                   FinancialPeriod[]
+  manualJournalDrafts                ManualJournalDraft[]
   counters                           BranchCounter[]
   invoices                           Invoice[]
   planPrices                         PlanBranchPrice[]

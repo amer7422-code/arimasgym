@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
+import { addDays, toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -15,7 +16,7 @@ export class FinancialPeriodAutomationService {
   async runOnce(now = new Date()): Promise<{ branches: number; opened: number; closed: number; skipped: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
       where: { mode: 'AUTO_DAILY' },
-      include: { branch: { select: { id: true, timezone: true } } },
+      include: { branch: { select: { id: true, timezone: true, isActive: true } } },
       orderBy: { branchId: 'asc' },
     });
     const result = { branches: settings.length, opened: 0, closed: 0, skipped: 0 };
@@ -28,23 +29,46 @@ export class FinancialPeriodAutomationService {
     return result;
   }
 
-  private async reconcileBranch(branch: { id: string; timezone: string }, now: Date): Promise<'OPENED' | 'CLOSED' | 'SKIPPED'> {
+  private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, now: Date): Promise<'OPENED' | 'CLOSED' | 'SKIPPED'> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branch.id}, 71031))`;
       // Re-read mode after taking the same lock used by settings changes and ledger writers.
       const current = await tx.financialPeriodSettings.findUnique({ where: { branchId: branch.id } });
-      if (current?.mode !== 'AUTO_DAILY') return 'SKIPPED';
+      if (current?.mode !== 'AUTO_DAILY' || !branch.isActive) return 'SKIPPED';
 
       const clock = localClock(branch.timezone, now);
-      const [hours, closure] = await Promise.all([
+      const previousDate = addDays(clock.date, -1);
+      const previousWeekday = (clock.weekday + 6) % 7;
+      const [hours, closure, previousHours, previousClosure] = await Promise.all([
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),
-        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: new Date(`${clock.date}T00:00:00.000Z`) }, endsOn: { gte: new Date(`${clock.date}T00:00:00.000Z`) } }, select: { id: true } }),
+        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: toDbDate(clock.date) }, endsOn: { gte: toDbDate(clock.date) } }, select: { id: true } }),
+        tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: previousWeekday }, select: { openMinute: true, closeMinute: true } }),
+        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: toDbDate(previousDate) }, endsOn: { gte: toDbDate(previousDate) } }, select: { id: true } }),
       ]);
+
+      // A split overnight schedule may end yesterday at 24:00. Close yesterday's period at today's midnight.
+      const previousFinalClose = previousHours.length ? Math.max(...previousHours.map((interval) => interval.closeMinute)) : null;
+      if (previousFinalClose === 1440 && !previousClosure) {
+        const previousPeriod = await tx.financialPeriod.findUnique({
+          where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
+        });
+        if (previousPeriod?.status === 'OPEN') {
+          await tx.financialPeriod.update({
+            where: { id: previousPeriod.id },
+            data: { status: 'CLOSED', closedAt: now, closeReason: 'Automatic close at midnight after a 24:00 scheduled boundary.' },
+          });
+          await this.audit.record({
+            action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: previousPeriod.id, branchId: branch.id,
+            data: { date: previousDate, timezone: branch.timezone, scheduledCloseMinute: 1440, source: 'AUTO_DAILY_WORKER' },
+          }, tx);
+        }
+      }
+
       // No schedule means "always open" for branch operations, but has no safe period boundary.
       if (hours.length === 0 || closure) return 'SKIPPED';
       const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
       const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
-      const date = new Date(`${clock.date}T00:00:00.000Z`);
+      const date = toDbDate(clock.date);
       const existing = await tx.financialPeriod.findUnique({ where: { branchId_startsOn: { branchId: branch.id, startsOn: date } } });
 
       if (clock.minute >= firstOpen && clock.minute < finalClose) {

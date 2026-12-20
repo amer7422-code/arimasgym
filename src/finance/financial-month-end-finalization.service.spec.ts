@@ -47,6 +47,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     tx.manualJournalDraft.count.mockResolvedValue(1);
     const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
     expect(result.blocked).toBe(1);
+    expect(tx.manualJournalDraft.count).toHaveBeenCalledWith({ where: { branchId: 'branch-1', status: { in: ['SUBMITTED', 'APPROVED'] } } });
     expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
 });

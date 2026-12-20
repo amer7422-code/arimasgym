@@ -48,14 +48,17 @@ export class FinancialMonthEndFinalizationService {
         orderBy: { startsOn: 'asc' },
       });
       const candidates = new Map<string, { year: number; month: number; startsOn: Date; endsOn: Date }>();
-      for (const period of periods) {
-        const y = period.startsOn.getUTCFullYear();
-        const m = period.startsOn.getUTCMonth() + 1;
-        const key = `${y}-${String(m).padStart(2, '0')}`;
-        if (y > year || (y === year && m >= month)) continue;
-        const startsOn = new Date(Date.UTC(y, m - 1, 1));
-        const endsOn = new Date(Date.UTC(y, m, 0));
-        candidates.set(key, { year: y, month: m, startsOn, endsOn });
+      if (periods.length > 0) {
+        let candidateYear = periods[0].startsOn.getUTCFullYear();
+        let candidateMonth = periods[0].startsOn.getUTCMonth() + 1;
+        while (candidateYear < year || (candidateYear === year && candidateMonth < month)) {
+          const startsOn = new Date(Date.UTC(candidateYear, candidateMonth - 1, 1));
+          const endsOn = new Date(Date.UTC(candidateYear, candidateMonth, 0));
+          const key = `${candidateYear}-${String(candidateMonth).padStart(2, '0')}`;
+          candidates.set(key, { year: candidateYear, month: candidateMonth, startsOn, endsOn });
+          candidateMonth += 1;
+          if (candidateMonth > 12) { candidateMonth = 1; candidateYear += 1; }
+        }
       }
       let finalized = 0;
       let blocked = false;
@@ -71,7 +74,6 @@ export class FinancialMonthEndFinalizationService {
           }),
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
         ]);
-        if (intersecting.length === 0) continue;
         if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
           blocked = true;
           break;
@@ -82,6 +84,8 @@ export class FinancialMonthEndFinalizationService {
         await this.audit.record({
           action: 'FINANCIAL_MONTH_END_AUTO_CLOSED', entity: 'financial_month_end_finalization',
           entityId: record.id, branchId,
+          actorUserId: null,
+          actorRoles: ['SYSTEM'],
           data: { year: candidate.year, month: candidate.month, timezone: branch.timezone, source: 'AUTO_MONTH_END_WORKER' },
         }, tx);
         finalized += 1;

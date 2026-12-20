@@ -1,6 +1,7 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { addDays, fromDbDate, toDbDate } from '../common/dates';
+import { AuditService } from '../audit/audit.service';
 import { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
@@ -8,7 +9,7 @@ type CalendarSource = 'AUTO_DAILY_ACTIVATION' | 'BRANCH_HOURS_UPDATED' | 'BRANCH
 
 @Injectable()
 export class OperatingCalendarRevisionService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
   async appendCurrentSnapshot(
     tx: Tx,
@@ -45,7 +46,7 @@ export class OperatingCalendarRevisionService {
         where: { id: previous.id }, data: { effectiveTo: effectiveDate },
       });
     }
-    return tx.operatingCalendarRevision.create({
+    const revision = await tx.operatingCalendarRevision.create({
       data: {
         branchId, effectiveFrom: effectiveDate, timezone: branch.timezone,
         weeklyHours: weeklyHours as unknown as Prisma.InputJsonValue,
@@ -55,6 +56,18 @@ export class OperatingCalendarRevisionService {
         source, actorId, reason: reason.trim(),
       },
     });
+    await this.audit.record({
+      action: 'OPERATING_CALENDAR_REVISION_CREATED',
+      entity: 'operating_calendar_revision',
+      entityId: revision.id,
+      branchId,
+      data: {
+        effectiveFrom, timezone: branch.timezone, source, reason: reason.trim(),
+        weeklyIntervalCount: weeklyHours.length, closureCount: closures.length,
+        supersedesRevisionId: previous?.id ?? null,
+      },
+    }, tx);
+    return revision;
   }
 
   async hasCompleteCoverage(tx: Tx, branchId: string, startsOn: Date, endsOnInclusive: Date): Promise<boolean> {

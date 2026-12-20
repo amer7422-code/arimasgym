@@ -55,7 +55,7 @@ export class LedgerService {
   async post(tx: Tx, entry: PostEntry): Promise<string> {
     // Serialize every writer with period lifecycle transitions at branch scope.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entry.branchId}, 71031))`;
-    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isClosed: boolean; localMinute: number; postingAt: Date }[]>`
+    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isWithinHours: boolean; isClosed: boolean; localMinute: number; postingAt: Date }[]>`
       WITH posting_clock AS (SELECT clock_timestamp() AS instant)
       SELECT b.timezone, pc.instant AS "postingAt",
         COALESCE(s.mode::text, 'MANUAL') AS mode,

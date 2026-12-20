@@ -69,7 +69,11 @@ export class FinancialPeriodAutomationService {
       const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
       const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
       const date = toDbDate(clock.date);
-      const existing = await tx.financialPeriod.findUnique({ where: { branchId_startsOn: { branchId: branch.id, startsOn: date } } });
+      const existing = await tx.financialPeriod.findFirst({
+        where: { branchId: branch.id, startsOn: { lte: date }, endsOn: { gte: date } },
+        orderBy: { startsOn: 'desc' },
+      });
+      const isDailyPeriod = existing?.startsOn.getTime() === date.getTime() && existing?.endsOn.getTime() === date.getTime();
 
       if (clock.minute >= firstOpen && clock.minute < finalClose) {
         if (existing) return 'SKIPPED';
@@ -83,7 +87,7 @@ export class FinancialPeriodAutomationService {
         return 'OPENED';
       }
 
-      if (clock.minute >= finalClose && existing?.status === 'OPEN') {
+      if (clock.minute >= finalClose && isDailyPeriod && existing?.status === 'OPEN') {
         const closedAt = now;
         await tx.financialPeriod.update({
           where: { id: existing.id },

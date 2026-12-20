@@ -29,6 +29,8 @@ describe('permissions are held per branch (e2e)', () => {
     tok.owner = owner.token;
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'KRT1', name: 'Khartoum 1' }).expect(201)).body.id;
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'OMD1', name: 'Omdurman 1' }).expect(201)).body.id;
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Permission test period', startsOn: today, endsOn: today }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b2, name: 'Permission test period', startsOn: today, endsOn: today }).expect(201);
     const mixed = await staffWithToken(app, prisma, '+249900000102', [
       { role: 'BRANCH_MANAGER', branchId: ids.b1 },
       { role: 'RECEPTIONIST', branchId: ids.b2 },

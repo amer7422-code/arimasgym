@@ -28,6 +28,9 @@ describe('services and included services (e2e)', () => {
     tok.owner = (await staffWithToken(app, prisma, '+249950000001', [{ role: 'OWNER' }])).token;
     ids.a = (await as(tok.owner).post('/branches', { code: 'SRVA', name: 'فرع أ' }).expect(201)).body.id;
     ids.b = (await as(tok.owner).post('/branches', { code: 'SRVB', name: 'فرع ب' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.a, name: 'Services test period', startsOn: localDate, endsOn: localDate }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b, name: 'Services test period', startsOn: localDate, endsOn: localDate }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249950000002', [{ role: 'BRANCH_MANAGER', branchId: ids.a }])).token;
     tok.rec = (await staffWithToken(app, prisma, '+249950000003', [{ role: 'RECEPTIONIST', branchId: ids.a }])).token;
     tok.recB = (await staffWithToken(app, prisma, '+249950000004', [{ role: 'RECEPTIONIST', branchId: ids.b }])).token;

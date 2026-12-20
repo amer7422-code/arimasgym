@@ -85,6 +85,23 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_FINALIZED' }), tx);
   });
 
+
+  it('skips a partial activation month and finalizes a later fully covered month', async () => {
+    const { service, tx, calendarHistory } = setup();
+    tx.financialPeriodSettings.findUnique.mockResolvedValue({
+      mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-01-15T00:00:00.000Z'),
+    });
+    tx.financialPeriod.findMany.mockResolvedValue([
+      { startsOn: new Date('2026-02-05T00:00:00.000Z'), endsOn: new Date('2026-02-05T00:00:00.000Z'), status: 'CLOSED', isAutomated: true },
+    ]);
+    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-02-05']);
+    const result = await service.runOnce(new Date('2026-03-01T12:00:00Z'));
+    expect(result.finalized).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ year: 2026, month: 2 }),
+    }));
+  });
+
   it('does not finalize the current local month', async () => {
     const { service, tx } = setup();
     await service.runOnce(new Date('2026-01-20T12:00:00Z'));

@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { LedgerService, type PostEntry } from './ledger.service';
 
@@ -13,8 +13,10 @@ describe('LedgerService chart-of-accounts posting guards', () => {
     ],
   };
 
-  function setup(accounts: Array<{ code: string; isPosting: boolean; isActive: boolean }>) {
+  function setup(accounts: Array<{ code: string; isPosting: boolean; isActive: boolean }>, mode = 'DISABLED', openCount = 0) {
     const tx = {
+      $executeRaw: jest.fn().mockResolvedValue(1),
+      $queryRaw: jest.fn().mockResolvedValue([{ timezone: 'Africa/Cairo', mode, openCount }]),
       ledgerAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
       journalEntry: { create: jest.fn().mockResolvedValue({ id: 'entry-1' }) },
     } as unknown as Prisma.TransactionClient;
@@ -41,7 +43,24 @@ describe('LedgerService chart-of-accounts posting guards', () => {
     await expect(grouping.service.post(grouping.tx, entry)).rejects.toThrow('grouping account');
   });
 
-  it('posts through the existing journal writer when all accounts are active posting leaves', async () => {
+  it('rejects posting in MANUAL mode without exactly one open branch-local period', async () => {
+    const { service, tx } = setup([
+      { code: '1000', isPosting: true, isActive: true },
+      { code: '4000', isPosting: true, isActive: true },
+    ], 'MANUAL', 0);
+    await expect(service.post(tx, entry)).rejects.toThrow(ConflictException);
+    expect(tx.journalEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects ambiguous overlapping OPEN periods instead of choosing one', async () => {
+    const { service, tx } = setup([
+      { code: '1000', isPosting: true, isActive: true },
+      { code: '4000', isPosting: true, isActive: true },
+    ], 'AUTO_DAILY', 2);
+    await expect(service.post(tx, entry)).rejects.toThrow(ConflictException);
+  });
+
+  it('posts in DISABLED mode without a period while retaining the single ledger writer', async () => {
     const { service, tx } = setup([
       { code: '1000', isPosting: true, isActive: true },
       { code: '4000', isPosting: true, isActive: true },

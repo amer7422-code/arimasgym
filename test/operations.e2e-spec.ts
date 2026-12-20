@@ -1098,6 +1098,7 @@ describe('gym operations (e2e)', () => {
     });
     it('keeps member balances, statements and debtor reports separate by currency', async () => {
       const usdBranch = await as(tok.owner).post('/branches', { code: 'USD1', name: 'USD branch', currency: 'USD' }).expect(201);
+      await as(tok.owner).post('/finance/periods', { branchId: usdBranch.body.id, name: 'USD test period', startsOn: today, endsOn: today }).expect(201);
       const usdPlan = await as(tok.owner).post('/plans', {
         branchId: usdBranch.body.id, name: 'USD monthly', durationDays: 30, price: '100.00', currency: 'USD', access: 'HOME_BRANCH',
       }).expect(201);

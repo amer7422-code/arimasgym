@@ -288,6 +288,8 @@ model ManualJournalDraft {
   postedAt       DateTime?                 @map("posted_at") @db.Timestamptz(6)
   branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict)
   lines          ManualJournalDraftLine[]
+  postedEntry    JournalEntry? @relation("ManualJournalPostedEntry", fields: [postedEntryId], references: [id], onDelete: Restrict)
+  reversedEntry  JournalEntry? @relation("ManualJournalReversedEntry", fields: [reversedEntryId], references: [id], onDelete: Restrict)
   @@index([branchId, status, createdAt])
   @@map("manual_journal_drafts")
 }
@@ -1628,6 +1630,8 @@ model JournalEntry {
   reversedBy     JournalEntry?  @relation("Reversal")
   payrollAccrual PayrollPeriod? @relation("PayrollAccrual")
   payrollPayment PayrollSlip?   @relation("PayrollPayment")
+  manualDraftPosted ManualJournalDraft? @relation("ManualJournalPostedEntry")
+  manualDraftReversal ManualJournalDraft? @relation("ManualJournalReversedEntry")
 
   @@index([branchId, postedAt])
   @@index([sourceType, sourceId])

@@ -30,7 +30,7 @@ export class OperatingCalendarRevisionService {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) || !reason.trim()) {
       throw new BadRequestException('A valid effective date and reason are required for an operating calendar revision');
     }
-    const effectiveDate = toDbDate(effectiveFrom);
+    let effectiveDate = toDbDate(effectiveFrom);
     const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { timezone: true } });
     if (!branch) throw new ConflictException('Branch not found while recording operating calendar history');
     const [weeklyHours, closures] = await Promise.all([
@@ -47,9 +47,7 @@ export class OperatingCalendarRevisionService {
       where: { branchId, effectiveTo: null }, orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
     });
     if (previous) {
-      if (previous.effectiveFrom > effectiveDate) {
-        throw new ConflictException('Operating calendar effective dates cannot move backwards');
-      }
+      if (previous.effectiveFrom > effectiveDate) effectiveDate = previous.effectiveFrom;
       await tx.operatingCalendarRevision.update({
         where: { id: previous.id }, data: { effectiveTo: effectiveDate },
       });

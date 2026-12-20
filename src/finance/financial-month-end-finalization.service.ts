@@ -59,6 +59,8 @@ export class FinancialMonthEndFinalizationService {
       let finalized = 0;
       let blocked = false;
       for (const candidate of [...candidates.values()].sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())) {
+        // The activation month is intentionally partial; leave it unfinalized and allow later complete months.
+        if (candidate.startsOn < activationDate) continue;
         const existing = await tx.financialMonthEndFinalization.findUnique({
           where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
         });
@@ -71,7 +73,7 @@ export class FinancialMonthEndFinalizationService {
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
           this.calendarHistory.expectedOperatingDates(tx, branchId, candidate.startsOn, candidate.endsOn),
         ]);
-        if (candidate.startsOn < activationDate || expectedDates === null) {
+        if (expectedDates === null) {
           blocked = true;
           this.logger.warn(`Month-end finalization blocked by missing or partial operating calendar evidence (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
           break;

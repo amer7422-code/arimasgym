@@ -137,7 +137,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY' } });
     for (const day of ['2026-12-20', '2026-12-21', '2026-12-22'] as const) {
       await prisma.financialPeriod.create({
-        data: { branchId: missed.id, name: `Daily ${day}`, startsOn: new Date(`${day}T00:00:00.000Z`), endsOn: new Date(`${day}T00:00:00.000Z`) },
+        data: { branchId: missed.id, name: `Daily ${day}`, startsOn: new Date(`${day}T00:00:00.000Z`), endsOn: new Date(`${day}T00:00:00.000Z`), isAutomated: true },
       });
     }
     const recovered = await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));

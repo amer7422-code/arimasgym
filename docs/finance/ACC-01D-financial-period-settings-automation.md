@@ -29,7 +29,8 @@ One settings record per branch:
 
 ## Posting date and immutable ledger
 - JournalEntry.postedAt remains the immutable actual posting timestamp.
-- Financial-period membership is determined using the branch-local calendar date of postedAt.
+- Financial-period membership is determined using the branch-local calendar date of postedAt. The posting timestamp is captured with PostgreSQL `clock_timestamp()` after acquiring the branch lock and is persisted explicitly on `JournalEntry`.
+- In AUTO_DAILY, posting is additionally restricted to the interval from the first scheduled opening minute through (but excluding) the final scheduled closing minute, and is blocked on branch-closure dates. The worker closes the daily period at the final boundary; a `24:00` close is reconciled at the following local midnight.
 - Do not add a user-editable backdated posting date in this phase. Backdated journal support requires a separate reviewed contract and explicit effective-date field.
 - In MANUAL and AUTO_DAILY modes, posting must be accepted only when exactly one matching period is OPEN.
 - REVIEW and CLOSED periods reject new postings.
@@ -42,7 +43,7 @@ One settings record per branch:
 - Lock order is always branch lock first, then draft/period row lock. This prevents close-vs-post races and avoids inconsistent lock ordering.
 - The period check and JournalEntry insert occur in the same database transaction.
 - Period creation must be serialized per branch and database constraints must continue to prevent overlapping date ranges.
-- Scheduler operations must be idempotent: use a unique (branchId, startsOn) key, check existing state under the branch lock, and treat an already-open/closed target period as a successful no-op.
+- Scheduler operations must be idempotent: use the database uniqueness boundary and check any covering period under the branch lock. A custom/manual range that already covers the date is preserved and is never silently closed as a daily period.
 - Serialization failures/deadlocks may be retried only with bounded retries and only for idempotent scheduler operations.
 
 ## Automation execution

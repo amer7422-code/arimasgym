@@ -24,7 +24,7 @@ export class HistoricalCalendarIntervalDto {
 export class HistoricalCalendarClosureDto {
   @IsString() @Matches(DATE) startsOn!: string;
   @IsString() @Matches(DATE) endsOn!: string;
-  @IsString() @Length(2, 500) @Matches(/\\S/) reason!: string;
+  @IsString() @Length(2, 500) @Matches(/\S/) reason!: string;
 }
 
 export class ReconcileOperatingCalendarDto {
@@ -35,7 +35,7 @@ export class ReconcileOperatingCalendarDto {
   weeklyHours!: HistoricalCalendarIntervalDto[];
   @IsArray() @ValidateNested({ each: true }) @Type(() => HistoricalCalendarClosureDto)
   closures!: HistoricalCalendarClosureDto[];
-  @IsString() @Length(3, 300) @Matches(/\\S/) evidenceReference!: string;
-  @IsString() @Length(2, 500) @Matches(/\\S/) reason!: string;
+  @IsString() @Length(3, 300) @Matches(/\S/) evidenceReference!: string;
+  @IsString() @Length(2, 500) @Matches(/\S/) reason!: string;
   @IsBoolean() confirmed!: boolean;
 }

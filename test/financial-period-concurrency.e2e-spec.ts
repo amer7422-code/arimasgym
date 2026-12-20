@@ -21,7 +21,7 @@ describe('financial period overlap protection (PostgreSQL concurrency)', () => {
            FROM pg_stat_activity
           WHERE wait_event_type = 'Lock'
             AND state = 'active'
-            AND query ILIKE '%financial_periods%'`,
+            AND query ILIKE '%pg_advisory_xact_lock%'`,
       );
       if ((rows[0]?.n ?? 0) >= expected) return;
       await new Promise((resolve) => setTimeout(resolve, 50));

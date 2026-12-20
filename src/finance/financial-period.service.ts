@@ -19,6 +19,7 @@ export class FinancialPeriodService {
     if (endsOn < startsOn) throw new BadRequestException('endsOn must be on or after startsOn');
     try {
       return await this.prisma.$transaction(async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.branchId}, 71031))`;
         const branch = await tx.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, isActive: true } });
         if (!branch?.isActive) throw new NotFoundException('Branch not found');
         const created = await tx.financialPeriod.create({ data: { branchId: dto.branchId, name: dto.name.trim(), startsOn, endsOn, createdById: staff.userId } });

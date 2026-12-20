@@ -110,6 +110,25 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: overnight.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('reconciles a missed non-midnight close on the next worker run', async () => {
+    const missed = await prisma.branch.create({ data: { code: 'MISSED', name: 'Missed close recovery', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: missed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY' } });
+
+    const opened = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
+    expect(opened.opened).toBe(1);
+    // Simulate worker downtime through Sunday 18:00; Monday has no opening schedule.
+    const recovered = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+    expect(recovered.closed).toBe(1);
+    const period = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: missed.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
+    });
+    expect(period.status).toBe('CLOSED');
+    expect(period.closeReason).toContain('reconciled after the previous scheduled closing boundary');
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(1);
+    await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('does not create a daily period on a branch-closure date', async () => {
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: closed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });

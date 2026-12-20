@@ -16,7 +16,7 @@ This is an implementation-derived operational API contract. Typed response schem
 - **Authentication metadata:** public, staff JWT and member JWT audiences are distinguished.
 - **Permissions:** method/class `@RequirePermission` metadata is mirrored in OpenAPI and checked against controller decorators in CI.
 - **Branch scope:** documented per operation; enforcement remains in backend guard/services.
-- **Responses:** all JSON success responses across the 84-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs, imports and worker operations are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
+- **Responses:** all JSON success responses across the 86-operation route inventory now have explicit endpoint-specific schemas. Auth/health, member app (`MemberAppPackageCard`), branches/staff, members, leads, plans/subscriptions, attendance, finance/invoices, reports, audit logs, imports and worker operations are covered. No success response uses the generic `SuccessPayload` or `PageResult` placeholder; `204` operations intentionally have no body. Response interfaces are defined beside their owning domain services, and CI checks response refs plus pagination schemas. Error responses use the stable envelope below.
 - **No undocumented endpoint:** the drift checker fails if a controller route is missing or a documented route no longer exists.
 - Staff self-service is isolated at `PATCH /staff/me`; it accepts only `UpdateStaffDto` and requires `staff.self.update`. The administrative `PATCH /staff/{userId}` route requires `staff.manage` and refuses the caller's own account.
 
@@ -125,6 +125,13 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `POST` | `/pos/held-orders/{id}/claim` | staff | pos.sell in the body branch | ClaimHeldOrderDto `{ branchId, claimToken }` | 200 `PosHeldOrderClaimResponse`; 409 if another device owns an unexpired lease; same cashier/token renews or recovers the claim |
 | `POST` | `/pos/held-orders/{id}/confirm` | staff | pos.sell in the body branch | ConfirmHeldOrderDto `{ branchId, claimToken }` | 200 `{ confirmed: true }`; idempotent; confirmed carts remain branch-visible and claimable after the two-minute lease until sold/discarded; tombstone retained up to 30 days |
 | `DELETE` | `/pos/held-orders/{id}` | staff | pos.sell in the requested branch | `branchId` query; optional `claimToken` for a confirmed recovery cart | 200 `{ deleted: true }`; physically deletes an unclaimed held cart, or terminally marks a confirmed recovery as DISCARDED with its matching token |
+| `GET` | `/finance/periods` | staff | finance.period.read | optional branchId query | 200 |
+| `POST` | `/finance/periods` | staff | finance.period.create | CreateFinancialPeriodDto | 201 |
+| `GET` | `/finance/periods/settings/{branchId}` | staff | finance.period.read | branchId path | 200 |
+| `PUT` | `/finance/periods/settings/{branchId}` | staff | finance.period.settings.manage | UpdateFinancialPeriodSettingsDto | 200 |
+| `POST` | `/finance/periods/{id}/review` | staff | finance.period.review | PeriodReasonDto | 201 |
+| `POST` | `/finance/periods/{id}/close` | staff | finance.period.close | PeriodReasonDto | 201 |
+| `POST` | `/finance/periods/{id}/reopen` | staff | finance.period.reopen | PeriodReasonDto | 201 |
 | `GET` | `/subscriptions` | staff | member.read | SubscriptionRegisterQueryDto | 200 (phone omitted; price/currency require member.read + invoice.read in both home and sale branches) |
 | `POST` | `/subscriptions` | staff | subscription.sell | SellSubscriptionDto | 201 |
 | `GET` | `/subscriptions/{id}` | staff | member.finance.read | — | 200 |

@@ -8,7 +8,7 @@ CREATE TABLE "financial_period_settings" (
   "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updated_at" TIMESTAMPTZ(6) NOT NULL,
   CONSTRAINT "financial_period_settings_pkey" PRIMARY KEY ("branch_id"),
-  CONSTRAINT "financial_period_settings_branch_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE CASCADE ON UPDATE CASCADE
+  CONSTRAINT "financial_period_settings_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
 
 INSERT INTO "permission_catalog" ("code", "level", "kiosk_allowed") VALUES

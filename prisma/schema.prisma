@@ -286,11 +286,11 @@ model ManualJournalDraft {
   approvedAt     DateTime?                 @map("approved_at") @db.Timestamptz(6)
   rejectedAt     DateTime?                 @map("rejected_at") @db.Timestamptz(6)
   postedAt       DateTime?                 @map("posted_at") @db.Timestamptz(6)
-  branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict)
+  branch         Branch                    @relation(fields: [branchId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_branch_fkey")
   lines          ManualJournalDraftLine[]
-  postedEntry    JournalEntry? @relation("ManualJournalPostedEntry", fields: [postedEntryId], references: [id], onDelete: Restrict)
-  reversedEntry  JournalEntry? @relation("ManualJournalReversedEntry", fields: [reversedEntryId], references: [id], onDelete: Restrict)
-  @@index([branchId, status, createdAt])
+  postedEntry    JournalEntry? @relation("ManualJournalPostedEntry", fields: [postedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_posted_entry_fkey")
+  reversedEntry  JournalEntry? @relation("ManualJournalReversedEntry", fields: [reversedEntryId], references: [id], onDelete: Restrict, map: "manual_journal_drafts_reversed_entry_fkey")
+  @@index([branchId, status, createdAt], map: "manual_journal_drafts_branch_status_created_idx")
   @@map("manual_journal_drafts")
 }
 
@@ -302,10 +302,10 @@ model ManualJournalDraftLine {
   debit       Decimal  @default(0) @db.Decimal(14, 2)
   credit      Decimal  @default(0) @db.Decimal(14, 2)
   description String?  @db.VarChar(250)
-  draft       ManualJournalDraft @relation(fields: [draftId], references: [id], onDelete: Cascade)
-  account     LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict)
-  member      Member? @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  @@index([draftId])
+  draft       ManualJournalDraft @relation(fields: [draftId], references: [id], onDelete: Cascade, map: "manual_journal_draft_lines_draft_fkey")
+  account     LedgerAccount @relation(fields: [accountCode], references: [code], onDelete: Restrict, map: "manual_journal_draft_lines_account_fkey")
+  member      Member? @relation(fields: [memberId], references: [id], onDelete: Restrict, map: "manual_journal_draft_lines_member_fkey")
+  @@index([draftId], map: "manual_journal_draft_lines_draft_idx")
   @@map("manual_journal_draft_lines")
 }
 

@@ -37,4 +37,22 @@ describe('ManualJournalService approval controls', () => {
     tx.manualJournalDraft.findUnique.mockResolvedValue({ ...draft, status: 'DRAFT' });
     await expect(service.approve({ userId: 'reviewer-1', branchScope: { kind: 'all' } } as never, 'draft-1')).rejects.toThrow(ConflictException);
   });
+
+  it('returns the existing journal entry when a posted draft is retried', async () => {
+    const { service, tx, ledger } = setup();
+    tx.manualJournalDraft.findUnique.mockResolvedValue({ ...draft, status: 'POSTED', postedEntryId: 'entry-1' });
+    await expect(service.post({ userId: 'poster-1', branchScope: { kind: 'all' } } as never, 'draft-1')).resolves.toMatchObject({ journalEntryId: 'entry-1' });
+    expect(ledger.post).not.toHaveBeenCalled();
+  });
+  it('returns the existing reversal when reversal is retried', async () => {
+    const { service, tx, ledger } = setup();
+    tx.manualJournalDraft.findUnique.mockResolvedValue({ ...draft, status: 'POSTED', postedEntryId: 'entry-1', reversedEntryId: 'reversal-1' });
+    await expect(service.reverse({ userId: 'reviewer-1', branchScope: { kind: 'all' } } as never, 'draft-1', {} as never)).resolves.toMatchObject({ reversedEntryId: 'reversal-1' });
+    expect(ledger.reverse).not.toHaveBeenCalled();
+  });
+  it('hides drafts outside the caller branch scope', async () => {
+    const { service, tx } = setup();
+    await expect(service.approve({ userId: 'reviewer-1', branchScope: { kind: 'some', branchIds: ['branch-2'] } } as never, 'draft-1')).rejects.toThrow('Manual journal draft not found');
+    expect(tx.manualJournalDraft.update).not.toHaveBeenCalled();
+  });
 });

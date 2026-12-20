@@ -33,6 +33,8 @@ describe('service links (e2e)', () => {
     await resetDatabase(prisma);
     tok.owner = (await staffWithToken(app, prisma, '+249961000001', [{ role: 'OWNER' }])).token;
     ids.a = (await as(tok.owner).post('/branches', { code: 'LNK', name: 'فرع الربط' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.a, name: 'Service links test period', startsOn: localDate, endsOn: localDate }).expect(201);
     const manager = await staffWithToken(app, prisma, '+249961000002', [{ role: 'BRANCH_MANAGER', branchId: ids.a }]);
     tok.manager = manager.token;
     ids.manager = manager.userId;

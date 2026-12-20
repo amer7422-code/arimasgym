@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { CalendarDays, CheckCircle2, Clock3, LockKeyhole, Plus, RefreshCw, RotateCcw, Send, Settings2 } from 'lucide-react';
+import { CalendarDays, LockKeyhole, Plus, RefreshCw, RotateCcw, Send, Settings2 } from 'lucide-react';
 import { apiRequest, ApiError } from '../../api/client';
 import { useAutoRefresh } from '../../shared/liveSync/useAutoRefresh';
 import { EmptyState, InlineAlert, LoadingState, PageHeader, Panel } from '../../shared/ui/Primitives';

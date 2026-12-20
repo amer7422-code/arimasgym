@@ -3,17 +3,18 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
-  async list(staff: StaffContext, branchId?: string) {
+  async list(staff: StaffContext, branchId?: string): Promise<FinancialPeriodResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const where: Prisma.FinancialPeriodWhereInput = { ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }) };
     return this.prisma.financialPeriod.findMany({ where, orderBy: [{ branchId: 'asc' }, { startsOn: 'desc' }] });
   }
-  async create(staff: StaffContext, dto: CreateFinancialPeriodDto) {
+  async create(staff: StaffContext, dto: CreateFinancialPeriodDto): Promise<FinancialPeriodResponse> {
     assertBranch(staff, dto.branchId);
     const startsOn = this.date(dto.startsOn), endsOn = this.date(dto.endsOn);
     if (endsOn < startsOn) throw new BadRequestException('endsOn must be on or after startsOn');
@@ -32,7 +33,7 @@ export class FinancialPeriodService {
       throw error;
     }
   }
-  async review(staff: StaffContext, id: string, dto: PeriodReasonDto) {
+  async review(staff: StaffContext, id: string, dto: PeriodReasonDto): Promise<FinancialPeriodResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
       const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
@@ -45,7 +46,7 @@ export class FinancialPeriodService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
-  async close(staff: StaffContext, id: string, dto: PeriodReasonDto) {
+  async close(staff: StaffContext, id: string, dto: PeriodReasonDto): Promise<FinancialPeriodResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
       const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
@@ -58,7 +59,7 @@ export class FinancialPeriodService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
-  async reopen(staff: StaffContext, id: string, dto: PeriodReasonDto) {
+  async reopen(staff: StaffContext, id: string, dto: PeriodReasonDto): Promise<FinancialPeriodResponse> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended((SELECT branch_id::text FROM financial_periods WHERE id = ${id}::uuid), 71031))`;
       const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM financial_periods WHERE id = ${id}::uuid FOR UPDATE`;
@@ -74,7 +75,7 @@ export class FinancialPeriodService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
-  async getSettings(staff: StaffContext, branchId: string) {
+  async getSettings(staff: StaffContext, branchId: string): Promise<FinancialPeriodSettingsResponse> {
     assertBranch(staff, branchId);
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
     if (!branch) throw new NotFoundException('Branch not found');
@@ -82,7 +83,7 @@ export class FinancialPeriodService {
     return settings ?? { branchId, mode: 'MANUAL' as const, updatedById: null, createdAt: null, updatedAt: null };
   }
 
-  async updateSettings(staff: StaffContext, branchId: string, dto: UpdateFinancialPeriodSettingsDto) {
+  async updateSettings(staff: StaffContext, branchId: string, dto: UpdateFinancialPeriodSettingsDto): Promise<FinancialPeriodSettingsResponse> {
     assertBranch(staff, branchId);
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { ZERO } from '../common/money';
 import { PrismaService } from '../prisma/prisma.service';
@@ -53,6 +53,24 @@ export class LedgerService {
   constructor(private readonly prisma: PrismaService) {}
 
   async post(tx: Tx, entry: PostEntry): Promise<string> {
+    // Serialize every writer with period lifecycle transitions at branch scope.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entry.branchId}, 71031))`;
+    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number }[]>`
+      SELECT b.timezone,
+        COALESCE(s.mode::text, 'MANUAL') AS mode,
+        (SELECT COUNT(*)::int FROM financial_periods p
+          WHERE p.branch_id = b.id
+            AND p.status = 'OPEN'
+            AND p.starts_on <= (NOW() AT TIME ZONE b.timezone)::date
+            AND p.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "openCount"
+      FROM branches b
+      LEFT JOIN financial_period_settings s ON s.branch_id = b.id
+      WHERE b.id = ${entry.branchId}::uuid
+    `;
+    if (!periodState.length) throw new BadRequestException('Unknown branch for ledger posting');
+    if (periodState[0].mode !== 'DISABLED' && periodState[0].openCount !== 1) {
+      throw new ConflictException('Ledger posting requires exactly one OPEN financial period for the branch-local posting date');
+    }
     const accountCodes = [...new Set(entry.lines.map((line) => line.account))];
     const accounts = await tx.ledgerAccount.findMany({
       where: { code: { in: accountCodes } },

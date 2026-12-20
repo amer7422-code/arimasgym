@@ -36363,11 +36363,14 @@
         ],
         "responses": {
           "200": {
-            "description": "Financial period operation result",
+            "description": "Visible financial periods",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/FinancialPeriodResponse"
+                  }
                 }
               }
             }
@@ -36453,11 +36456,11 @@
         "parameters": [],
         "responses": {
           "201": {
-            "description": "Financial period operation result",
+            "description": "Created financial period",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodResponse"
                 }
               }
             }
@@ -36565,11 +36568,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Financial period operation result",
+            "description": "Updated financial period lifecycle state",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodResponse"
                 }
               }
             }
@@ -36677,11 +36680,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Financial period operation result",
+            "description": "Updated financial period lifecycle state",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodResponse"
                 }
               }
             }
@@ -36789,11 +36792,11 @@
         ],
         "responses": {
           "201": {
-            "description": "Financial period operation result",
+            "description": "Updated financial period lifecycle state",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodResponse"
                 }
               }
             }
@@ -37745,11 +37748,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Financial period settings operation result",
+            "description": "Branch financial period settings",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodSettingsResponse"
                 }
               }
             }
@@ -37835,11 +37838,11 @@
         ],
         "responses": {
           "200": {
-            "description": "Financial period settings operation result",
+            "description": "Updated branch financial period settings",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/SuccessPayload"
+                  "$ref": "#/components/schemas/FinancialPeriodSettingsResponse"
                 }
               }
             }
@@ -54891,6 +54894,141 @@
               "MANUAL",
               "DISABLED"
             ]
+          }
+        }
+      },
+      "FinancialPeriodResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "name",
+          "startsOn",
+          "endsOn",
+          "status",
+          "closedAt",
+          "closedById",
+          "closeReason",
+          "reopenedAt",
+          "reopenedById",
+          "reopenReason",
+          "createdById",
+          "isAutomated",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "REVIEW",
+              "CLOSED"
+            ]
+          },
+          "closedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "closedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "closeReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "reopenedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "reopenedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "reopenReason": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "isAutomated": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "FinancialPeriodSettingsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "mode",
+          "updatedById",
+          "createdAt",
+          "updatedAt"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "AUTO_DAILY",
+              "MANUAL",
+              "DISABLED"
+            ]
+          },
+          "updatedById": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
           }
         }
       }

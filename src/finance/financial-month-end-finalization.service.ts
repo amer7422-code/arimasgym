@@ -42,7 +42,6 @@ export class FinancialMonthEndFinalizationService {
       if (!branch?.isActive || settings?.mode !== 'AUTO_DAILY') return 'SKIPPED';
       const localDate = localClock(branch.timezone || timezone, now).date;
       const [year, month] = localDate.split('-').map(Number);
-      const currentMonthStart = new Date(Date.UTC(year, month - 1, 1));
       const candidates = new Map<string, { year: number; month: number; startsOn: Date; endsOn: Date }>();
       const activationDate = settings.autoDailyEffectiveFrom;
       if (!activationDate) return 'BLOCKED';

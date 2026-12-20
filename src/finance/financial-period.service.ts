@@ -3,6 +3,8 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
+import { toDbDate } from '../common/dates';
+import { localClock } from '../org/branch-schedule';
 import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
@@ -91,7 +93,7 @@ export class FinancialPeriodService {
     assertBranch(staff, branchId);
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
-      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
       if (!branch) throw new NotFoundException('Branch not found');
       const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
       const currentMode = before?.mode ?? 'MANUAL';
@@ -99,6 +101,13 @@ export class FinancialPeriodService {
         const activePeriods = await tx.financialPeriod.count({ where: { branchId, status: { in: ['OPEN', 'REVIEW'] } } });
         if (activePeriods > 0) {
           throw new ConflictException('Close or resolve all open and review financial periods before changing between MANUAL and AUTO_DAILY modes');
+        }
+      }
+      if (currentMode !== 'AUTO_DAILY' && dto.mode === 'AUTO_DAILY') {
+        const today = toDbDate(localClock(branch.timezone).date);
+        const currentOrFuturePeriods = await tx.financialPeriod.count({ where: { branchId, endsOn: { gte: today } } });
+        if (currentOrFuturePeriods > 0) {
+          throw new ConflictException('Resolve all current and future financial periods before enabling AUTO_DAILY');
         }
       }
       if (dto.mode === 'AUTO_DAILY') {

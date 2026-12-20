@@ -32,12 +32,16 @@ export class FinancialPeriodAutomationService {
   private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, requestedNow?: Date): Promise<'OPENED' | 'CLOSED' | 'CLOSED_AND_OPENED' | 'SKIPPED'> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branch.id}, 71031))`;
-      // Re-read mode after taking the same lock used by settings changes and ledger writers.
-      const current = await tx.financialPeriodSettings.findUnique({ where: { branchId: branch.id } });
-      if (current?.mode !== 'AUTO_DAILY' || !branch.isActive) return 'SKIPPED';
+      // Re-read both settings and branch state after taking the shared lock. The initial
+      // worker query is only a candidate list and may be stale after a branch is disabled.
+      const [current, currentBranch] = await Promise.all([
+        tx.financialPeriodSettings.findUnique({ where: { branchId: branch.id } }),
+        tx.branch.findUnique({ where: { id: branch.id }, select: { id: true, timezone: true, isActive: true } }),
+      ]);
+      if (current?.mode !== 'AUTO_DAILY' || !currentBranch?.isActive) return 'SKIPPED';
 
       const now = requestedNow ?? new Date();
-      const clock = localClock(branch.timezone, now);
+      const clock = localClock(currentBranch.timezone, now);
       const date = toDbDate(clock.date);
       const [hours, closure, stalePeriods] = await Promise.all([
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),
@@ -75,7 +79,7 @@ export class FinancialPeriodAutomationService {
           action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: stalePeriod.id, branchId: branch.id,
           data: {
             date: stalePeriod.startsOn.toISOString().slice(0, 10),
-            timezone: branch.timezone,
+            timezone: currentBranch.timezone,
             scheduledCloseMinute,
             source: 'AUTO_DAILY_WORKER',
             reconciled: true,
@@ -98,7 +102,7 @@ export class FinancialPeriodAutomationService {
           });
           await this.audit.record({
             action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: existing.id, branchId: branch.id,
-            data: { date: clock.date, timezone: branch.timezone, source: 'AUTO_DAILY_BRANCH_CLOSURE' },
+            data: { date: clock.date, timezone: currentBranch.timezone, source: 'AUTO_DAILY_BRANCH_CLOSURE' },
           }, tx);
           return 'CLOSED';
         }
@@ -115,7 +119,7 @@ export class FinancialPeriodAutomationService {
         });
         await this.audit.record({
           action: 'FINANCIAL_PERIOD_AUTO_OPENED', entity: 'financial_period', entityId: period.id, branchId: branch.id,
-          data: { date: clock.date, timezone: branch.timezone, scheduledOpenMinute: firstOpen, source: 'AUTO_DAILY_WORKER' },
+          data: { date: clock.date, timezone: currentBranch.timezone, scheduledOpenMinute: firstOpen, source: 'AUTO_DAILY_WORKER' },
         }, tx);
         return closedPreviousPeriod ? 'CLOSED_AND_OPENED' : 'OPENED';
       }
@@ -128,7 +132,7 @@ export class FinancialPeriodAutomationService {
         });
         await this.audit.record({
           action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entity: 'financial_period', entityId: existing.id, branchId: branch.id,
-          data: { date: clock.date, timezone: branch.timezone, scheduledCloseMinute: finalClose, source: 'AUTO_DAILY_WORKER' },
+          data: { date: clock.date, timezone: currentBranch.timezone, scheduledCloseMinute: finalClose, source: 'AUTO_DAILY_WORKER' },
         }, tx);
         return 'CLOSED';
       }

@@ -26,6 +26,19 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_CLOSED' }), tx);
   });
 
+  it('recovers eligible past months in chronological order after worker downtime', async () => {
+    const { service, tx } = setup();
+    tx.financialPeriod.findMany.mockResolvedValueOnce([
+      { startsOn: new Date('2025-12-03T00:00:00Z'), endsOn: new Date('2025-12-03T00:00:00Z'), status: 'CLOSED' },
+      { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
+      { startsOn: new Date('2026-02-05T00:00:00Z'), endsOn: new Date('2026-02-05T00:00:00Z'), status: 'CLOSED' },
+    ]);
+    const result = await service.runOnce(new Date('2026-03-01T12:00:00Z'));
+    expect(result.finalized).toBe(1);
+    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
+      .toEqual([[2025, 12], [2026, 1], [2026, 2]]);
+  });
+
   it('does not finalize the current local month', async () => {
     const { service, tx } = setup();
     await service.runOnce(new Date('2026-01-20T12:00:00Z'));

@@ -91,19 +91,25 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       }
       throw new Error(`Expected ${expected} transactions waiting for the branch advisory lock`);
     };
-    const closePromise = Promise.resolve(closeRequest);
-    await waitForLockers(1);
-    const postPromise = prisma.$transaction((tx) => ledger.post(tx, {
-      branchId: raceBranchId, currency: 'SDG', sourceType: 'ACC_01D_CLOSE_POST_RACE',
-      lines: [
-        { account: accounts[0].code, debit: new Prisma.Decimal(20) },
-        { account: accounts[1].code, credit: new Prisma.Decimal(20) },
-      ],
-    }));
-    await waitForLockers(2);
-    release();
-    await holder;
-    await closePromise.then((response) => expect(response.status).toBe(201));
+    let closePromise: Promise<request.Response> | undefined;
+    let postPromise: Promise<string> | undefined;
+    try {
+      closePromise = Promise.resolve(closeRequest);
+      await waitForLockers(1);
+      postPromise = prisma.$transaction((tx) => ledger.post(tx, {
+        branchId: raceBranchId, currency: 'SDG', sourceType: 'ACC_01D_CLOSE_POST_RACE',
+        lines: [
+          { account: accounts[0].code, debit: new Prisma.Decimal(20) },
+          { account: accounts[1].code, credit: new Prisma.Decimal(20) },
+        ],
+      }));
+      await waitForLockers(2);
+    } finally {
+      // Never leave the lock-holder transaction open if a waiter assertion fails.
+      release();
+      await holder;
+    }
+    await closePromise?.then((response) => expect(response.status).toBe(201));
     await expect(postPromise).rejects.toThrow('requires exactly one OPEN financial period');
     expect(await prisma.journalEntry.count({ where: { branchId: raceBranchId, sourceType: 'ACC_01D_CLOSE_POST_RACE' } })).toBe(0);
   });

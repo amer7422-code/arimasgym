@@ -11,4 +11,5 @@ export class ListFinancialPeriodsDto { @IsOptional() @IsUUID() branchId?: string
 
 export class UpdateFinancialPeriodSettingsDto {
   @IsString() @Matches(/^(AUTO_DAILY|MANUAL|DISABLED)$/) mode!: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED';
+  @IsOptional() @IsString() @Matches(DATE) effectiveFrom?: string;
 }

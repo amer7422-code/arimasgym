@@ -5,12 +5,13 @@ import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-
 import { PrismaService } from '../prisma/prisma.service';
 import { toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { FinancialPeriodResponse, FinancialPeriodSettingsResponse } from './financial-period.response';
 import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
   async list(staff: StaffContext, branchId?: string): Promise<FinancialPeriodResponse[]> {
     if (branchId) assertBranch(staff, branchId);
     const where: Prisma.FinancialPeriodWhereInput = { ...(branchId ? { branchId } : staff.branchScope.kind === 'all' ? {} : { branchId: { in: staff.branchScope.branchIds } }) };
@@ -122,11 +123,17 @@ export class FinancialPeriodService {
       if (dto.mode === 'AUTO_DAILY') {
         const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
         if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
+        if (currentMode !== 'AUTO_DAILY') {
+          if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
+          const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
+          if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
+          await this.calendarHistory.appendCurrentSnapshot(tx, branchId, dto.effectiveFrom, staff.userId, 'AUTO_DAILY_ACTIVATION', 'Initial verified operating calendar for AUTO_DAILY activation.');
+        }
       }
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },
-        create: { branchId, mode: dto.mode, updatedById: staff.userId },
-        update: { mode: dto.mode, updatedById: staff.userId },
+        create: { branchId, mode: dto.mode, updatedById: staff.userId, autoDailyEffectiveFrom: dto.mode === 'AUTO_DAILY' ? toDbDate(dto.effectiveFrom!) : null },
+        update: { mode: dto.mode, updatedById: staff.userId, ...(currentMode !== 'AUTO_DAILY' && dto.mode === 'AUTO_DAILY' ? { autoDailyEffectiveFrom: toDbDate(dto.effectiveFrom!) } : dto.mode !== 'AUTO_DAILY' ? { autoDailyEffectiveFrom: null } : {}) },
       });
       await this.audit.record({
         action: 'FINANCIAL_PERIOD_SETTINGS_UPDATED', entity: 'financial_period_settings', entityId: branchId, branchId,

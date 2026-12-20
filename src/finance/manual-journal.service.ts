@@ -37,6 +37,7 @@ export class ManualJournalService {
   async replaceLines(staff: StaffContext, id: string, dto: ReplaceManualJournalLinesDto) {
     this.assertLines(dto.lines);
     return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       if (draft.status !== 'DRAFT' || draft.createdById !== staff.userId) throw new ConflictException('Only the creator may edit a draft');
@@ -51,6 +52,7 @@ export class ManualJournalService {
     return this.transition(staff, id, async (tx, draft) => {
       if (draft.status !== 'DRAFT' || draft.createdById !== staff.userId) throw new ConflictException('Only the creator may submit a draft');
       this.assertBalanced(draft.lines);
+      await this.assertPostable(tx, draft.lines);
       const updated = await tx.manualJournalDraft.update({ where: { id }, data: { status: 'SUBMITTED', submittedById: staff.userId, submittedAt: new Date() }, include: { lines: true } });
       await this.audit.record({ action: 'MANUAL_JOURNAL_SUBMITTED', entity: 'manual_journal_draft', entityId: id, branchId: draft.branchId }, tx);
       return updated;
@@ -62,6 +64,7 @@ export class ManualJournalService {
       if (draft.status !== 'SUBMITTED') throw new ConflictException('Only submitted drafts can be approved');
       if (draft.createdById === staff.userId) throw new ConflictException('The creator cannot approve their own journal');
       this.assertBalanced(draft.lines);
+      await this.assertPostable(tx, draft.lines);
       const updated = await tx.manualJournalDraft.update({ where: { id }, data: { status: 'APPROVED', approvedById: staff.userId, approvedAt: new Date() }, include: { lines: true } });
       await this.audit.record({ action: 'MANUAL_JOURNAL_APPROVED', entity: 'manual_journal_draft', entityId: id, branchId: draft.branchId }, tx);
       return updated;
@@ -118,8 +121,19 @@ export class ManualJournalService {
   }
   private assertLines(lines: Array<{ debit: string; credit: string }>) {
     if (lines.length < 2 || lines.some(line => (Number(line.debit) > 0) === (Number(line.credit) > 0) || Number(line.debit) < 0 || Number(line.credit) < 0)) throw new BadRequestException('Each line must contain either a positive debit or a positive credit');
-    const debit = lines.reduce((sum, line) => sum + Number(line.debit), 0), credit = lines.reduce((sum, line) => sum + Number(line.credit), 0);
-    if (!Number.isFinite(debit) || !Number.isFinite(credit) || Math.abs(debit-credit) > 0.000001 || debit <= 0) throw new BadRequestException('Journal lines must balance and total more than zero');
+    const debit = lines.reduce((sum, line) => sum.plus(line.debit), new Prisma.Decimal(0)), credit = lines.reduce((sum, line) => sum.plus(line.credit), new Prisma.Decimal(0));
+    if (!debit.equals(credit) || debit.lte(0)) throw new BadRequestException('Journal lines must balance and total more than zero');
+  }
+  private async assertPostable(tx: Prisma.TransactionClient, lines: Array<{ accountCode: string }>) {
+    const codes = [...new Set(lines.map(line => line.accountCode))];
+    const accounts = await tx.ledgerAccount.findMany({ where: { code: { in: codes } }, select: { code: true, isActive: true, isPosting: true } });
+    const byCode = new Map(accounts.map(account => [account.code, account]));
+    for (const code of codes) {
+      const account = byCode.get(code);
+      if (!account) throw new BadRequestException(`Unknown ledger account: ${code}`);
+      if (!account.isActive) throw new BadRequestException(`Ledger account is inactive: ${code}`);
+      if (!account.isPosting) throw new BadRequestException(`Grouping ledger account cannot receive postings: ${code}`);
+    }
   }
   private assertBalanced(lines: Array<{ debit: Prisma.Decimal; credit: Prisma.Decimal }>) {
     const debit = lines.reduce((sum, line) => sum.plus(line.debit), new Prisma.Decimal(0));

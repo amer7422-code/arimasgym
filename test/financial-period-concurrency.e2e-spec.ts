@@ -77,8 +77,8 @@ describe('financial period overlap protection (PostgreSQL concurrency)', () => {
   });
 
   it('allows adjacent non-overlapping periods in the same branch', async () => {
-    await post({ branchId, name: 'February period', startsOn: '2026-02-01', endsOn: '2026-02-28' }).expect(201);
-    await post({ branchId, name: 'March period', startsOn: '2026-03-01', endsOn: '2026-03-31' }).expect(201);
+    await post({ branchId, name: 'February period', startsOn: '2027-01-01', endsOn: '2027-01-31' }).expect(201);
+    await post({ branchId, name: 'March period', startsOn: '2027-02-01', endsOn: '2027-02-28' }).expect(201);
     expect(await prisma.financialPeriod.count({ where: { branchId } })).toBe(2);
   });
 });

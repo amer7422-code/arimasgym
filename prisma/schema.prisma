@@ -167,6 +167,12 @@ enum LeadStatus {
   LOST
 }
 
+enum FinancialPeriodStatus {
+  OPEN
+  REVIEW
+  CLOSED
+}
+
 enum AccountType {
   ASSET
   LIABILITY
@@ -228,6 +234,30 @@ enum EmployeeContractVersionStatus {
 
 // ---------- Organisation ----------
 
+model FinancialPeriod {
+  id             String                @id @default(uuid()) @db.Uuid
+  branchId       String                @map("branch_id") @db.Uuid
+  name           String                @db.VarChar(120)
+  startsOn       DateTime              @map("starts_on") @db.Date
+  endsOn         DateTime              @map("ends_on") @db.Date
+  status         FinancialPeriodStatus @default(OPEN)
+  closedAt       DateTime?             @map("closed_at") @db.Timestamptz(6)
+  closedById     String?               @map("closed_by_id") @db.Uuid
+  closeReason    String?               @map("close_reason") @db.VarChar(500)
+  reopenedAt     DateTime?             @map("reopened_at") @db.Timestamptz(6)
+  reopenedById   String?               @map("reopened_by_id") @db.Uuid
+  reopenReason   String?               @map("reopen_reason") @db.VarChar(500)
+  createdById    String?               @map("created_by_id") @db.Uuid
+  createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, startsOn], map: "financial_periods_branch_start_key")
+  @@index([branchId, status, startsOn], map: "financial_periods_branch_status_starts_idx")
+  @@map("financial_periods")
+}
+
 model Branch {
   id        String   @id @default(uuid()) @db.Uuid
   code      String   @unique
@@ -252,6 +282,7 @@ model Branch {
   leads                              Lead[]
   cashSessions                       CashSession[]
   journalEntries                     JournalEntry[]
+  financialPeriods                   FinancialPeriod[]
   counters                           BranchCounter[]
   invoices                           Invoice[]
   planPrices                         PlanBranchPrice[]

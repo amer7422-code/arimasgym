@@ -55,25 +55,27 @@ export class LedgerService {
   async post(tx: Tx, entry: PostEntry): Promise<string> {
     // Serialize every writer with period lifecycle transitions at branch scope.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entry.branchId}, 71031))`;
-    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isClosed: boolean; localMinute: number }[]>`
-      SELECT b.timezone,
+    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isClosed: boolean; localMinute: number; postingAt: Date }[]>`
+      WITH posting_clock AS (SELECT clock_timestamp() AS instant)
+      SELECT b.timezone, pc.instant AS "postingAt",
         COALESCE(s.mode::text, 'MANUAL') AS mode,
         (SELECT COUNT(*)::int FROM financial_periods p
           WHERE p.branch_id = b.id
             AND p.status = 'OPEN'
-            AND p.starts_on <= (NOW() AT TIME ZONE b.timezone)::date
-            AND p.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "openCount",
+            AND p.starts_on <= (pc.instant AT TIME ZONE b.timezone)::date
+            AND p.ends_on >= (pc.instant AT TIME ZONE b.timezone)::date) AS "openCount",
         (SELECT MIN(h.open_minute)::int FROM branch_opening_hours h
-          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM NOW() AT TIME ZONE b.timezone)::int) AS "firstOpen",
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "firstOpen",
         (SELECT MAX(h.close_minute)::int FROM branch_opening_hours h
-          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM NOW() AT TIME ZONE b.timezone)::int) AS "finalClose",
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "finalClose",
         EXISTS (SELECT 1 FROM branch_closures c
           WHERE c.branch_id = b.id
-            AND c.starts_on <= (NOW() AT TIME ZONE b.timezone)::date
-            AND c.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "isClosed",
-        (EXTRACT(HOUR FROM NOW() AT TIME ZONE b.timezone)::int * 60
-          + EXTRACT(MINUTE FROM NOW() AT TIME ZONE b.timezone)::int) AS "localMinute"
+            AND c.starts_on <= (pc.instant AT TIME ZONE b.timezone)::date
+            AND c.ends_on >= (pc.instant AT TIME ZONE b.timezone)::date) AS "isClosed",
+        (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+          + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int) AS "localMinute"
       FROM branches b
+      CROSS JOIN posting_clock pc
       LEFT JOIN financial_period_settings s ON s.branch_id = b.id
       WHERE b.id = ${entry.branchId}::uuid
     `;
@@ -114,6 +116,7 @@ export class LedgerService {
         sourceId: entry.sourceId ?? null,
         memo: entry.memo ?? null,
         createdById: entry.createdById ?? null,
+        postedAt: periodState[0].postingAt,
         reversalOfId: entry.reversalOfId ?? null,
         lines: {
           create: entry.lines.map((l) => ({

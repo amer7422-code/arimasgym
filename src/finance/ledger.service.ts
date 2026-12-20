@@ -55,19 +55,36 @@ export class LedgerService {
   async post(tx: Tx, entry: PostEntry): Promise<string> {
     // Serialize every writer with period lifecycle transitions at branch scope.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${entry.branchId}, 71031))`;
-    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number }[]>`
+    const periodState = await tx.$queryRaw<{ timezone: string; mode: string; openCount: number; firstOpen: number | null; finalClose: number | null; isClosed: boolean; localMinute: number }[]>`
       SELECT b.timezone,
         COALESCE(s.mode::text, 'MANUAL') AS mode,
         (SELECT COUNT(*)::int FROM financial_periods p
           WHERE p.branch_id = b.id
             AND p.status = 'OPEN'
             AND p.starts_on <= (NOW() AT TIME ZONE b.timezone)::date
-            AND p.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "openCount"
+            AND p.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "openCount",
+        (SELECT MIN(h.open_minute)::int FROM branch_opening_hours h
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM NOW() AT TIME ZONE b.timezone)::int) AS "firstOpen",
+        (SELECT MAX(h.close_minute)::int FROM branch_opening_hours h
+          WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM NOW() AT TIME ZONE b.timezone)::int) AS "finalClose",
+        EXISTS (SELECT 1 FROM branch_closures c
+          WHERE c.branch_id = b.id
+            AND c.starts_on <= (NOW() AT TIME ZONE b.timezone)::date
+            AND c.ends_on >= (NOW() AT TIME ZONE b.timezone)::date) AS "isClosed",
+        (EXTRACT(HOUR FROM NOW() AT TIME ZONE b.timezone)::int * 60
+          + EXTRACT(MINUTE FROM NOW() AT TIME ZONE b.timezone)::int) AS "localMinute"
       FROM branches b
       LEFT JOIN financial_period_settings s ON s.branch_id = b.id
       WHERE b.id = ${entry.branchId}::uuid
     `;
     if (!periodState.length) throw new BadRequestException('Unknown branch for ledger posting');
+    if (periodState[0].mode === 'AUTO_DAILY' && (
+      periodState[0].firstOpen === null || periodState[0].finalClose === null ||
+      periodState[0].isClosed || periodState[0].localMinute < periodState[0].firstOpen ||
+      periodState[0].localMinute >= periodState[0].finalClose
+    )) {
+      throw new ConflictException('Ledger posting is outside the branch AUTO_DAILY financial period hours');
+    }
     if (periodState[0].mode !== 'DISABLED' && periodState[0].openCount !== 1) {
       throw new ConflictException('Ledger posting requires exactly one OPEN financial period for the branch-local posting date');
     }

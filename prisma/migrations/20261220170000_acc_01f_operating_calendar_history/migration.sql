@@ -16,7 +16,12 @@ CREATE TABLE "operating_calendar_revisions" (
   CONSTRAINT "operating_calendar_revisions_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "operating_calendar_revisions_date_check" CHECK ("effective_to" IS NULL OR "effective_to" >= "effective_from"),
   CONSTRAINT "operating_calendar_revisions_timezone_check" CHECK (length(trim("timezone")) > 0),
-  CONSTRAINT "operating_calendar_revisions_reason_check" CHECK (length(trim("reason")) > 0)
+  CONSTRAINT "operating_calendar_revisions_reason_check" CHECK (length(trim("reason")) > 0),
+  CONSTRAINT "operating_calendar_revisions_source_check" CHECK ("source" IN ('AUTO_DAILY_ACTIVATION', 'BRANCH_HOURS_UPDATED', 'BRANCH_CLOSURE_CREATED', 'BRANCH_CLOSURE_DELETED', 'BRANCH_TIMEZONE_UPDATED', 'LEGACY_RECONCILIATION')),
+  CONSTRAINT "operating_calendar_revisions_evidence_check" CHECK (
+    ("source" = 'LEGACY_RECONCILIATION' AND "actor_id" IS NOT NULL AND "evidence_reference" IS NOT NULL AND length(trim("evidence_reference")) > 0)
+    OR ("source" <> 'LEGACY_RECONCILIATION' AND "evidence_reference" IS NULL)
+  )
 );
 CREATE INDEX "operating_calendar_revisions_branch_effective_idx"
   ON "operating_calendar_revisions"("branch_id", "effective_from", "recorded_at");

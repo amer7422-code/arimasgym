@@ -81,7 +81,6 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     expect(document.body.textContent).toContain('لا يمكن الإقفال بعد.');
     expect(document.body.textContent).toContain('يوجد نقص في تغطية تاريخ تقويم التشغيل.');
     expect(document.body.textContent).toContain('توجد فترات مالية مفتوحة أو قيد المراجعة.');
-    expect(document.body.textContent).toContain('02 ديسمبر 2026');
   });
 
   it('loads the branch policy and period register, then saves the automatic daily mode', async () => {

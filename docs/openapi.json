@@ -36347,7 +36347,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "report.view"
+          "finance.period.read"
         ],
         "parameters": [
           {
@@ -36448,7 +36448,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "branch.manage"
+          "finance.period.create"
         ],
         "parameters": [],
         "responses": {
@@ -36550,7 +36550,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "branch.manage"
+          "finance.period.review"
         ],
         "parameters": [
           {
@@ -36662,7 +36662,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "branch.manage"
+          "finance.period.close"
         ],
         "parameters": [
           {
@@ -36774,7 +36774,7 @@
         ],
         "x-auth-mode": "staff",
         "x-required-permissions": [
-          "branch.manage"
+          "finance.period.reopen"
         ],
         "parameters": [
           {
@@ -37715,6 +37715,198 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/ReverseManualJournalDto"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/finance/periods/settings/{branchId}": {
+      "get": {
+        "operationId": "get_finance_periods_settings_branchId",
+        "summary": "Read financial period mode for a branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Financial period settings operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Settings conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Settings are isolated to the caller's accessible branch."
+      },
+      "put": {
+        "operationId": "put_finance_periods_settings_branchId",
+        "summary": "Update financial period mode for a branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Financial period settings operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SuccessPayload"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Request or authorization error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Settings conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Settings are isolated to the caller's accessible branch.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateFinancialPeriodSettingsDto"
               }
             }
           }
@@ -54682,6 +54874,23 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 500
+          }
+        }
+      },
+      "UpdateFinancialPeriodSettingsDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "mode"
+        ],
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "AUTO_DAILY",
+              "MANUAL",
+              "DISABLED"
+            ]
           }
         }
       }

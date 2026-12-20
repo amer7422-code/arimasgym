@@ -1,4 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
+import request from 'supertest';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
@@ -14,7 +15,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     ({ app, prisma } = await createTestApp());
     await resetDatabase(prisma);
     ownerToken = (await staffWithToken(app, prisma, '+249900000989', [{ role: 'OWNER' }])).token;
-    const branch = await (await import('supertest')).default(app.getHttpServer())
+    const branch = await request(app.getHttpServer())
       .post('/branches').set('Authorization', `Bearer ${ownerToken}`).send({ code: 'AUTOD', name: 'Automatic period test' }).expect(201);
     branchId = branch.body.id;
     await prisma.branchOpeningHours.create({ data: { branchId, weekday: 0, openMinute: 600, closeMinute: 1080 } });

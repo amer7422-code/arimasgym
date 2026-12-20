@@ -8,6 +8,7 @@ const period = { id: 'period-1', branchId: 'branch-1', status: 'OPEN', startsOn:
 
 function setup(status: string = 'OPEN') {
   const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
     $queryRaw: jest.fn().mockResolvedValue([{ id: 'period-1' }]),
     financialPeriod: {
       findUniqueOrThrow: jest.fn().mockResolvedValue({ ...period, status }),
@@ -21,7 +22,7 @@ function setup(status: string = 'OPEN') {
 }
 
 describe('FinancialPeriodService', () => {
-  it('closes a branch period with actor, reason, audit and serializable isolation', async () => {
+  it('closes a branch period with actor, reason, audit and branch-lock serialization', async () => {
     const { service, tx, audit, prisma } = setup();
     await service.close(staff, 'period-1', { reason: 'Month-end review completed' });
     expect(tx.financialPeriod.update).toHaveBeenCalledWith(expect.objectContaining({

@@ -85,7 +85,7 @@ export class OperatingCalendarRevisionService {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
     if (!branch) throw new NotFoundException('Branch not found');
     const endsOnExclusive = addDays(dto.endsOn, 1);
-    const overlaps = await this.prisma.operatingCalendarRevision.findMany({
+    const overlapCandidates = await this.prisma.operatingCalendarRevision.findMany({
       where: {
         branchId,
         effectiveFrom: { lt: toDbDate(endsOnExclusive) },
@@ -93,6 +93,7 @@ export class OperatingCalendarRevisionService {
       },
       select: { id: true, effectiveFrom: true, effectiveTo: true },
     });
+    const overlaps = overlapCandidates.filter(revision => !revision.effectiveTo || revision.effectiveTo > revision.effectiveFrom);
     const months: string[] = [];
     const start = dto.startsOn.slice(0, 7);
     const end = dto.endsOn.slice(0, 7);
@@ -124,14 +125,16 @@ export class OperatingCalendarRevisionService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
       if (!branch) throw new ConflictException('Branch not found');
-      const overlaps = await tx.operatingCalendarRevision.count({
+      const overlapCandidates = await tx.operatingCalendarRevision.findMany({
         where: {
           branchId,
           effectiveFrom: { lt: toDbDate(endsOnExclusive) },
           OR: [{ effectiveTo: null }, { effectiveTo: { gt: toDbDate(dto.startsOn) } }],
         },
+        select: { effectiveFrom: true, effectiveTo: true },
       });
-      if (overlaps > 0) throw new ConflictException('Historical evidence overlaps an existing calendar revision; reconcile only uncovered dates');
+      const overlaps = overlapCandidates.some(revision => !revision.effectiveTo || revision.effectiveTo > revision.effectiveFrom);
+      if (overlaps) throw new ConflictException('Historical evidence overlaps an existing calendar revision; reconcile only uncovered dates');
       const revision = await tx.operatingCalendarRevision.create({
         data: {
           branchId, effectiveFrom: toDbDate(dto.startsOn), effectiveTo: toDbDate(endsOnExclusive),
@@ -186,7 +189,7 @@ export class OperatingCalendarRevisionService {
     for (const revision of revisions) {
       const from = fromDbDate(revision.effectiveFrom);
       const to = revision.effectiveTo ? fromDbDate(revision.effectiveTo) : '9999-12-31';
-      if (to <= cursor) continue;
+      if (to <= from || to <= cursor) continue;
       if (from > cursor) return false;
       if (to > cursor) cursor = to;
       if (cursor >= endExclusive) return true;

@@ -12,7 +12,7 @@ CREATE TABLE "operating_calendar_revisions" (
   "actor_id" UUID,
   "recorded_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "operating_calendar_revisions_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "operating_calendar_revisions_branch_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "operating_calendar_revisions_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "operating_calendar_revisions_date_check" CHECK ("effective_to" IS NULL OR "effective_to" >= "effective_from"),
   CONSTRAINT "operating_calendar_revisions_timezone_check" CHECK (length(trim("timezone")) > 0),
   CONSTRAINT "operating_calendar_revisions_reason_check" CHECK (length(trim("reason")) > 0)

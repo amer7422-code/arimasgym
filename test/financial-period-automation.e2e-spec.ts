@@ -3,7 +3,6 @@ import request from 'supertest';
 import { Prisma } from '@prisma/client';
 import { LedgerService } from '../src/finance/ledger.service';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
-import { FinancialPeriodService } from '../src/finance/financial-period.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 

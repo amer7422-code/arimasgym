@@ -60,6 +60,22 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   });
 
 
+  it('does not open an automatic period in a gap between scheduled intervals', async () => {
+    const split = await prisma.branch.create({ data: { code: 'SPLIT', name: 'Split schedule test', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.createMany({ data: [
+      { branchId: split.id, weekday: 0, openMinute: 480, closeMinute: 720 },
+      { branchId: split.id, weekday: 0, openMinute: 840, closeMinute: 1080 },
+    ] });
+    await prisma.financialPeriodSettings.create({ data: { branchId: split.id, mode: 'AUTO_DAILY' } });
+    const gap = await automation.runOnce(new Date('2026-12-20T11:00:00.000Z')); // 13:00 local, between 12:00 and 14:00.
+    expect(gap.opened).toBe(0);
+    expect(await prisma.financialPeriod.count({ where: { branchId: split.id } })).toBe(0);
+    const afternoon = await automation.runOnce(new Date('2026-12-20T13:00:00.000Z')); // 15:00 local, inside the second interval.
+    expect(afternoon.opened).toBe(1);
+    expect(await prisma.financialPeriod.count({ where: { branchId: split.id, status: 'OPEN' } })).toBe(1);
+    await prisma.financialPeriodSettings.update({ where: { branchId: split.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('uses the branch-local calendar date across UTC midnight and DST changes', async () => {
     const tokyo = await prisma.branch.create({ data: { code: 'TZTOK', name: 'Tokyo timezone test', timezone: 'Asia/Tokyo' } });
     await prisma.branchOpeningHours.create({ data: { branchId: tokyo.id, weekday: 0, openMinute: 0, closeMinute: 60 } });

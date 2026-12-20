@@ -58,21 +58,15 @@ export class FinancialPeriodAutomationService {
       let closedPreviousPeriod = false;
       for (const stalePeriod of stalePeriods) {
         if (stalePeriod.startsOn.getTime() !== stalePeriod.endsOn.getTime()) continue;
-        const staleWeekday = stalePeriod.startsOn.getUTCDay();
-        const staleHours = await tx.branchOpeningHours.findMany({
-          where: { branchId: branch.id, weekday: staleWeekday },
-          select: { closeMinute: true },
-        });
-        if (staleHours.length === 0) continue;
-        const scheduledCloseMinute = Math.max(...staleHours.map((interval) => interval.closeMinute));
+        // A stale automated period is always from a prior branch-local date. Close it
+        // even if the weekly schedule was edited during worker downtime; current hours
+        // cannot reliably reconstruct the historical boundary.
         await tx.financialPeriod.update({
           where: { id: stalePeriod.id },
           data: {
             status: 'CLOSED',
             closedAt: now,
-            closeReason: scheduledCloseMinute === 1440
-              ? 'Automatic close at midnight after a 24:00 scheduled boundary.'
-              : 'Automatic close reconciled after the scheduled closing boundary.',
+            closeReason: 'Automatic close reconciled after the prior branch-local date.',
           },
         });
         await this.audit.record({
@@ -80,9 +74,9 @@ export class FinancialPeriodAutomationService {
           data: {
             date: stalePeriod.startsOn.toISOString().slice(0, 10),
             timezone: currentBranch.timezone,
-            scheduledCloseMinute,
             source: 'AUTO_DAILY_WORKER',
             reconciled: true,
+            historicalScheduleBoundaryAvailable: false,
           },
         }, tx);
         closedPreviousPeriod = true;

@@ -38010,6 +38010,305 @@
         ],
         "x-branch-scope": "The requested branch must be within the current staff member's branch scope."
       }
+    },
+    "/finance/periods/calendar-history/{branchId}": {
+      "get": {
+        "operationId": "get_finance_periods_calendar_history_branchId",
+        "summary": "List effective-dated operating calendar revisions for a branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Branch operating calendar history",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OperatingCalendarRevisionResponse"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evidence overlaps existing calendar history or confirmation conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Calendar history is isolated to the caller's accessible branch."
+      }
+    },
+    "/finance/periods/calendar-history/{branchId}/reconciliation/preview": {
+      "post": {
+        "operationId": "post_finance_periods_calendar_history_reconciliation_preview",
+        "summary": "Preview a legacy operating calendar reconciliation without writing data",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileOperatingCalendarDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Exact historical date and month impact preview",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CalendarReconciliationPreviewResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evidence overlaps existing calendar history or confirmation conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Preview is limited to the requested accessible branch."
+      }
+    },
+    "/finance/periods/calendar-history/{branchId}/reconciliation/confirm": {
+      "post": {
+        "operationId": "post_finance_periods_calendar_history_reconciliation_confirm",
+        "summary": "Record explicitly confirmed, evidence-backed legacy operating calendar history",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.settings.manage"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReconcileOperatingCalendarDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created immutable historical calendar revision",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperatingCalendarRevisionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request or evidence",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Evidence overlaps existing calendar history or confirmation conflicts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Reconciliation writes only to the requested accessible branch."
+      }
     }
   },
   "components": {
@@ -54989,6 +55288,11 @@
               "MANUAL",
               "DISABLED"
             ]
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date",
+            "description": "Required when transitioning into AUTO_DAILY; retroactive dates require audited reconciliation."
           }
         }
       },
@@ -55095,7 +55399,8 @@
           "mode",
           "updatedById",
           "createdAt",
-          "updatedAt"
+          "updatedAt",
+          "autoDailyEffectiveFrom"
         ],
         "properties": {
           "branchId": {
@@ -55123,6 +55428,11 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time",
+            "nullable": true
+          },
+          "autoDailyEffectiveFrom": {
+            "type": "string",
+            "format": "date",
             "nullable": true
           }
         }
@@ -55188,6 +55498,263 @@
           "createdAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "OperatingCalendarRevisionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "branchId",
+          "effectiveFrom",
+          "effectiveTo",
+          "timezone",
+          "weeklyHours",
+          "closures",
+          "source",
+          "reason",
+          "evidenceReference",
+          "actorId",
+          "recordedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "weeklyHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalCalendarIntervalDto"
+            }
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalCalendarClosureDto"
+            }
+          },
+          "source": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "evidenceReference": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "recordedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "HistoricalCalendarIntervalDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "weekday",
+          "openMinute",
+          "closeMinute"
+        ],
+        "properties": {
+          "weekday": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 6
+          },
+          "openMinute": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1439
+          },
+          "closeMinute": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1440
+          }
+        }
+      },
+      "HistoricalCalendarClosureDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsOn",
+          "endsOn",
+          "reason"
+        ],
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "pattern": "\\S"
+          }
+        }
+      },
+      "ReconcileOperatingCalendarDto": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "startsOn",
+          "endsOn",
+          "timezone",
+          "weeklyHours",
+          "closures",
+          "evidenceReference",
+          "reason",
+          "confirmed"
+        ],
+        "properties": {
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "timezone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "weeklyHours": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalCalendarIntervalDto"
+            }
+          },
+          "closures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HistoricalCalendarClosureDto"
+            }
+          },
+          "evidenceReference": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 300,
+            "pattern": "\\S"
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 500,
+            "pattern": "\\S"
+          },
+          "confirmed": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CalendarReconciliationOverlap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "effectiveFrom",
+          "effectiveTo"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "effectiveTo": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          }
+        }
+      },
+      "CalendarReconciliationPreviewResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "startsOn",
+          "endsOn",
+          "effectiveToExclusive",
+          "affectedMonths",
+          "overlappingRevisionCount",
+          "overlappingRevisions",
+          "canConfirm",
+          "evidenceReference"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "startsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "endsOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "effectiveToExclusive": {
+            "type": "string",
+            "format": "date"
+          },
+          "affectedMonths": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}$"
+            }
+          },
+          "overlappingRevisionCount": {
+            "type": "integer"
+          },
+          "overlappingRevisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CalendarReconciliationOverlap"
+            }
+          },
+          "canConfirm": {
+            "type": "boolean"
+          },
+          "evidenceReference": {
+            "type": "string"
           }
         }
       }

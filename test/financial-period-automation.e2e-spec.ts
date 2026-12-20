@@ -129,6 +129,24 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('reconciles every missed daily close after a multi-day worker outage', async () => {
+    const missed = await prisma.branch.create({ data: { code: 'MULTI', name: 'Multi-day recovery', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.createMany({ data: [0, 1, 2].map((weekday) => ({
+      branchId: missed.id, weekday, openMinute: 600, closeMinute: 1080,
+    })) });
+    await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY' } });
+    for (const [day, weekday] of [['2026-12-20', 0], ['2026-12-21', 1], ['2026-12-22', 2]] as const) {
+      await prisma.financialPeriod.create({
+        data: { branchId: missed.id, name: `Daily ${day}`, startsOn: new Date(`${day}T00:00:00.000Z`), endsOn: new Date(`${day}T00:00:00.000Z`) },
+      });
+    }
+    const recovered = await automation.runOnce(new Date('2026-12-23T10:00:00.000Z'));
+    expect(recovered.closed).toBe(1);
+    expect(await prisma.financialPeriod.count({ where: { branchId: missed.id, status: 'OPEN' } })).toBe(0);
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId: missed.id } })).toBe(3);
+    await prisma.financialPeriodSettings.update({ where: { branchId: missed.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('does not create a daily period on a branch-closure date', async () => {
     const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: closed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });

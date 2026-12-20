@@ -71,6 +71,8 @@ describe('cash session vs cash payments (PostgreSQL concurrency)', () => {
     token = owner.token;
     ownerId = (await prisma.user.findFirstOrThrow({ where: { phone: '+249900000971' } })).id;
     ids.branch = (await post('/branches', { code: 'CSHA', name: 'Cash A' }, null).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await post('/finance/periods', { branchId: ids.branch, name: 'Cash concurrency test period', startsOn: localDate, endsOn: localDate }, null).expect(201);
     const units = await http().get('/catalog/units').set('Authorization', `Bearer ${token}`).expect(200);
     const piece = units.body.find((unit: { code: string }) => unit.code === 'piece').id;
     ids.product = (await post('/catalog/products', { branchId: ids.branch, name: 'Towel', price: '1000', baseUnitId: piece }, null).expect(201)).body.id;

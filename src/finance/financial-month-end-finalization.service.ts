@@ -4,13 +4,14 @@ import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 
 /** Separate month-end control record; it never creates or overlaps operational posting periods. */
 @Injectable()
 export class FinancialMonthEndFinalizationService {
   private readonly logger = new Logger(FinancialMonthEndFinalizationService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
 
   async runOnce(now = new Date()): Promise<{ branches: number; finalized: number; blocked: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
@@ -36,7 +37,7 @@ export class FinancialMonthEndFinalizationService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
       const [branch, settings] = await Promise.all([
         tx.branch.findUnique({ where: { id: branchId }, select: { isActive: true, timezone: true } }),
-        tx.financialPeriodSettings.findUnique({ where: { branchId }, select: { mode: true } }),
+        tx.financialPeriodSettings.findUnique({ where: { branchId }, select: { mode: true, autoDailyEffectiveFrom: true } }),
       ]);
       if (!branch?.isActive || settings?.mode !== 'AUTO_DAILY') return 'SKIPPED';
       const localDate = localClock(branch.timezone || timezone, now).date;
@@ -60,33 +61,58 @@ export class FinancialMonthEndFinalizationService {
           if (candidateMonth > 12) { candidateMonth = 1; candidateYear += 1; }
         }
       }
-      const finalized = 0;
+      let finalized = 0;
       let blocked = false;
       for (const candidate of [...candidates.values()].sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())) {
         const existing = await tx.financialMonthEndFinalization.findUnique({
           where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
         });
         if (existing) continue;
-        const [intersecting, pendingDrafts] = await Promise.all([
+        const [intersecting, pendingDrafts, expectedDates] = await Promise.all([
           tx.financialPeriod.findMany({
             where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
-            select: { status: true },
+            select: { id: true, startsOn: true, endsOn: true, status: true, isAutomated: true },
           }),
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+          this.calendarHistory.expectedOperatingDates(tx, branchId, candidate.startsOn, candidate.endsOn),
         ]);
+        const activationDate = settings.autoDailyEffectiveFrom;
+        if (!activationDate || candidate.startsOn < activationDate || expectedDates === null) {
+          blocked = true;
+          this.logger.warn(`Month-end finalization blocked by missing or partial operating calendar evidence (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
+          break;
+        }
         if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
           blocked = true;
           break;
         }
-        // Fail closed until historical operating schedules and closures are versioned.
-        // BranchOpeningHours/BranchClosure are mutable current-state data, so they
-        // cannot prove which local dates were expected to have an AUTO_DAILY period
-        // in a past month. Existing CLOSED rows alone are not a completeness proof.
-        this.logger.warn(
-          `Month-end finalization requires historical schedule reconciliation; no effective-dated schedule history is available (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`,
-        );
-        blocked = true;
-        break;
+        const missingOrAmbiguous = expectedDates.some(date => {
+          const matches = intersecting.filter(p =>
+            p.startsOn.toISOString().slice(0, 10) === date &&
+            p.endsOn.toISOString().slice(0, 10) === date,
+          );
+          return matches.length !== 1 || !matches[0].isAutomated || matches[0].status !== 'CLOSED';
+        });
+        if (missingOrAmbiguous) {
+          blocked = true;
+          this.logger.warn(`Month-end finalization blocked by missing or ambiguous automated daily periods (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
+          break;
+        }
+        await tx.financialMonthEndFinalization.create({
+          data: {
+            branchId, year: candidate.year, month: candidate.month,
+            startsOn: candidate.startsOn, endsOn: candidate.endsOn,
+            status: 'CLOSED', source: 'AUTO_MONTH_END_WORKER',
+          },
+        });
+        await this.audit.record({
+          action: 'FINANCIAL_MONTH_END_AUTO_FINALIZED',
+          entity: 'financial_month_end_finalization',
+          entityId: `${branchId}:${candidate.year}-${String(candidate.month).padStart(2, '0')}`,
+          branchId,
+          data: { year: candidate.year, month: candidate.month, expectedOperatingDates: expectedDates.length, source: 'AUTO_MONTH_END_WORKER' },
+        }, tx);
+        finalized += 1;
       }
       if (blocked) return 'BLOCKED';
       return finalized > 0 ? 'CLOSED' : 'SKIPPED';

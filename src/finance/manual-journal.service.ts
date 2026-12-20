@@ -94,7 +94,7 @@ export class ManualJournalService {
       const updated = await tx.manualJournalDraft.update({ where: { id }, data: { status: 'POSTED', postedById: staff.userId, postedAt: new Date(), postedEntryId: entryId }, include: { lines: true } });
       await this.audit.record({ action: 'MANUAL_JOURNAL_POSTED', entity: 'manual_journal_draft', entityId: id, branchId: draft.branchId, data: { journalEntryId: entryId } }, tx);
       return updated;
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 
   async reverse(staff: StaffContext, id: string, dto: ReverseManualJournalDto) {

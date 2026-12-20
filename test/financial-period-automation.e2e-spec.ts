@@ -91,10 +91,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       }
       throw new Error(`Expected ${expected} transactions waiting for the branch advisory lock`);
     };
-    let closePromise: Promise<request.Response> | undefined;
+    let closePromise: Promise<{ status: number }> | undefined;
     let postPromise: Promise<string> | undefined;
     try {
-      closePromise = Promise.resolve(closeRequest);
+      closePromise = Promise.resolve(closeRequest) as Promise<{ status: number }>;
       await waitForLockers(1);
       postPromise = prisma.$transaction((tx) => ledger.post(tx, {
         branchId: raceBranchId, currency: 'SDG', sourceType: 'ACC_01D_CLOSE_POST_RACE',

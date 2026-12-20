@@ -78,6 +78,15 @@ export class FinancialMonthEndFinalizationService {
           blocked = true;
           break;
         }
+        // Fail closed until historical operating schedules and closures are versioned.
+        // BranchOpeningHours/BranchClosure are mutable current-state data, so they
+        // cannot prove which local dates were expected to have an AUTO_DAILY period
+        // in a past month. Existing CLOSED rows alone are not a completeness proof.
+        this.logger.warn(
+          `Month-end finalization requires historical schedule reconciliation; no effective-dated schedule history is available (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`,
+        );
+        blocked = true;
+        break;
         const record = await tx.financialMonthEndFinalization.create({
           data: { branchId, year: candidate.year, month: candidate.month, startsOn: candidate.startsOn, endsOn: candidate.endsOn },
         });

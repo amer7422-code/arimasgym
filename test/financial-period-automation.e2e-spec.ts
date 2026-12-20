@@ -95,7 +95,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     ] });
     await prisma.financialPeriodSettings.create({ data: { branchId: overnight.id, mode: 'AUTO_DAILY' } });
     const sunday = await automation.runOnce(new Date('2026-12-20T21:00:00.000Z')); // Sunday 23:00 local.
-    expect(sunday.opened).toBe(1);
+    expect(sunday.opened).toBe(1, `overnight reconciliation result: ${JSON.stringify(sunday)}; hours: ${JSON.stringify(await prisma.branchOpeningHours.findMany({ where: { branchId: overnight.id } }))}; settings: ${JSON.stringify(await prisma.financialPeriodSettings.findUnique({ where: { branchId: overnight.id } }))}`);
     const monday = await automation.runOnce(new Date('2026-12-20T22:00:00.000Z')); // Monday 00:00 local.
     expect(monday.closed).toBe(1);
     expect(monday.opened).toBe(1);

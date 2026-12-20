@@ -90,5 +90,6 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     });
     expect(document.body.textContent).toContain('تلقائي يومي');
     expect(document.body.textContent).toContain('تم حفظ إعدادات الفترات المالية.');
+    expect(document.body.textContent).not.toContain('إنشاء فترة يدوية');
   });
 });

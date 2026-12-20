@@ -90,6 +90,16 @@ describe('permissions are held per branch (e2e)', () => {
     expect(discounted.body.price).toBe('10000.00');
   });
 
+  it('financial period controls are owner-only by default and remain branch-scoped', async () => {
+    await as(tok.mixed).get(`/finance/periods?branchId=${ids.b1}`).expect(403);
+    await as(tok.mixed).get(`/finance/periods/settings/${ids.b2}`).expect(403);
+    await as(tok.mixed).post('/finance/periods', {
+      branchId: ids.b1, name: 'Unauthorized period', startsOn: '2030-01-01', endsOn: '2030-01-01',
+    }).expect(403);
+    const ownerPeriods = await as(tok.owner).get(`/finance/periods?branchId=${ids.b1}`).expect(200);
+    expect(ownerPeriods.body).toHaveLength(1);
+  });
+
   it('audit logs: only the branch where audit.read is held', async () => {
     await as(tok.mixed).get(`/audit-logs?branchId=${ids.b2}`).expect(403);
     const rows = await as(tok.mixed).get('/audit-logs').expect(200);

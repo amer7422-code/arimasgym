@@ -201,7 +201,7 @@ export default function FinancialPeriodsPage({
         <div className="mt-4 grid gap-4 sm:grid-cols-[minmax(12rem,16rem)_1fr] sm:items-end">
           <label className="space-y-1 text-sm font-semibold">
             <span>{t.mode}</span>
-            <select className="form-control" disabled={busy} value={modeDraft} onChange={(event) => setModeDraft(event.target.value as PeriodMode)}>
+            <select className="form-control" disabled={busy} value={modeDraft} onChange={(event) => { const next = event.target.value as PeriodMode; setModeDraft(next); if (next === 'AUTO_DAILY' && settings.mode !== 'AUTO_DAILY') setAutoDailyEffectiveFrom(today()); }}>
               <option value="MANUAL">{t.manual}</option>
               <option value="AUTO_DAILY">{t.automatic}</option>
               <option value="DISABLED">{t.disabled}</option>

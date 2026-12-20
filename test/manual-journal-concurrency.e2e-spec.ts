@@ -39,7 +39,7 @@ describe('manual journal posting and reversal (PostgreSQL concurrency)', () => {
     let locked!: () => void;
     const acquired = new Promise<void>((resolve) => { locked = resolve; });
     const lockTransaction = prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${draftId}, 71032))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${draftId}, 71032))`;
       locked();
       await gate;
     }, { timeout: 30_000 });

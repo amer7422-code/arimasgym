@@ -39,6 +39,21 @@ describe('FinancialMonthEndFinalizationService', () => {
       .toEqual([[2025, 12], [2026, 1], [2026, 2]]);
   });
 
+  it('uses the branch-local calendar boundary when UTC has already entered the next month', async () => {
+    const { service, tx } = setup();
+    tx.branch.findUnique.mockResolvedValue({ id: 'branch-1', timezone: 'America/New_York', isActive: true });
+    tx.financialPeriod.findMany.mockResolvedValue([
+      { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
+      { startsOn: new Date('2026-02-05T00:00:00Z'), endsOn: new Date('2026-02-05T00:00:00Z'), status: 'CLOSED' },
+    ]);
+
+    // 04:30Z on March 1 is still February 28 in New York (23:30 local).
+    await service.runOnce(new Date('2026-03-01T04:30:00Z'));
+
+    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
+      .toEqual([[2026, 1]]);
+  });
+
   it('does not finalize the current local month', async () => {
     const { service, tx } = setup();
     await service.runOnce(new Date('2026-01-20T12:00:00Z'));

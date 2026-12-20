@@ -13,7 +13,7 @@ import { PrismaService } from '../prisma/prisma.service';
 export class FinancialPeriodAutomationService {
   constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
-  async runOnce(now = new Date()): Promise<{ branches: number; opened: number; closed: number; skipped: number }> {
+  async runOnce(now?: Date): Promise<{ branches: number; opened: number; closed: number; skipped: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
       where: { mode: 'AUTO_DAILY' },
       include: { branch: { select: { id: true, timezone: true, isActive: true } } },
@@ -29,13 +29,14 @@ export class FinancialPeriodAutomationService {
     return result;
   }
 
-  private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, now: Date): Promise<'OPENED' | 'CLOSED' | 'SKIPPED'> {
+  private async reconcileBranch(branch: { id: string; timezone: string; isActive: boolean }, requestedNow?: Date): Promise<'OPENED' | 'CLOSED' | 'SKIPPED'> {
     return this.prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branch.id}, 71031))`;
       // Re-read mode after taking the same lock used by settings changes and ledger writers.
       const current = await tx.financialPeriodSettings.findUnique({ where: { branchId: branch.id } });
       if (current?.mode !== 'AUTO_DAILY' || !branch.isActive) return 'SKIPPED';
 
+      const now = requestedNow ?? new Date();
       const clock = localClock(branch.timezone, now);
       const previousDate = addDays(clock.date, -1);
       const previousWeekday = (clock.weekday + 6) % 7;

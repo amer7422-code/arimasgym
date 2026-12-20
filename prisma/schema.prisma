@@ -305,6 +305,7 @@ model OperatingCalendarRevision {
   closures    Json
   source      String   @db.VarChar(40)
   reason      String   @db.VarChar(500)
+  evidenceReference String? @map("evidence_reference") @db.VarChar(300)
   actorId     String?  @map("actor_id") @db.Uuid
   recordedAt  DateTime @default(now()) @map("recorded_at") @db.Timestamptz(6)
   branch      Branch   @relation(fields: [branchId], references: [id], onDelete: Restrict)

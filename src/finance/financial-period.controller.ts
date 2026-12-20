@@ -5,6 +5,7 @@ import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto, Upd
 import { FinancialPeriodService } from './financial-period.service';
 import { FinancialMonthEndFinalizationService } from './financial-month-end-finalization.service';
 import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
+import { ReconcileOperatingCalendarDto } from './financial-period.dto';
 @Controller('finance/periods')
 export class FinancialPeriodsController {
   constructor(private readonly periods: FinancialPeriodService, private readonly monthEnd: FinancialMonthEndFinalizationService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
@@ -12,6 +13,14 @@ export class FinancialPeriodsController {
   @Get('calendar-history/:branchId')
   @RequirePermission('finance.period.read', { scope: 'branch' })
   listCalendarHistory(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.calendarHistory.list(staff, branchId); }
+
+  @Post('calendar-history/:branchId/reconciliation/preview')
+  @RequirePermission('finance.period.settings.manage', { scope: 'branch' })
+  previewCalendarReconciliation(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Body() dto: ReconcileOperatingCalendarDto) { return this.calendarHistory.previewReconciliation(staff, branchId, dto); }
+
+  @Post('calendar-history/:branchId/reconciliation/confirm')
+  @RequirePermission('finance.period.settings.manage', { scope: 'branch' })
+  confirmCalendarReconciliation(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Body() dto: ReconcileOperatingCalendarDto) { return this.calendarHistory.reconcileLegacy(staff, branchId, dto); }
 
   @Get('month-end/:branchId')
   @RequirePermission('finance.period.read', { scope: 'branch' })

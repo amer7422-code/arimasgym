@@ -9,6 +9,7 @@ CREATE TABLE "operating_calendar_revisions" (
   "closures" JSONB NOT NULL,
   "source" VARCHAR(40) NOT NULL,
   "reason" VARCHAR(500) NOT NULL,
+  "evidence_reference" VARCHAR(300),
   "actor_id" UUID,
   "recorded_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "operating_calendar_revisions_pkey" PRIMARY KEY ("id"),

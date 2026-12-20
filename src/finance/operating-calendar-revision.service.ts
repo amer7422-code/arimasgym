@@ -1,12 +1,14 @@
 import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { addDays, fromDbDate, toDbDate } from '../common/dates';
+import { addDays, fromDbDate, isDateString, isValidTimeZone, toDbDate } from '../common/dates';
+import { validateWeek, type OpeningInterval } from '../org/branch-schedule';
+import type { ReconcileOperatingCalendarDto } from './financial-period.dto';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
-type CalendarSource = 'AUTO_DAILY_ACTIVATION' | 'BRANCH_HOURS_UPDATED' | 'BRANCH_CLOSURE_CREATED' | 'BRANCH_CLOSURE_DELETED' | 'BRANCH_TIMEZONE_UPDATED';
+type CalendarSource = 'AUTO_DAILY_ACTIVATION' | 'BRANCH_HOURS_UPDATED' | 'BRANCH_CLOSURE_CREATED' | 'BRANCH_CLOSURE_DELETED' | 'BRANCH_TIMEZONE_UPDATED' | 'LEGACY_RECONCILIATION';
 
 @Injectable()
 export class OperatingCalendarRevisionService {
@@ -74,6 +76,95 @@ export class OperatingCalendarRevisionService {
       },
     }, tx);
     return revision;
+  }
+
+
+  async previewReconciliation(staff: StaffContext, branchId: string, dto: ReconcileOperatingCalendarDto) {
+    assertBranch(staff, branchId);
+    this.validateReconciliation(dto);
+    const endsOnExclusive = addDays(dto.endsOn, 1);
+    const overlaps = await this.prisma.operatingCalendarRevision.findMany({
+      where: {
+        branchId,
+        effectiveFrom: { lt: toDbDate(endsOnExclusive) },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: toDbDate(dto.startsOn) } }],
+      },
+      select: { id: true, effectiveFrom: true, effectiveTo: true },
+    });
+    const months: string[] = [];
+    const start = dto.startsOn.slice(0, 7);
+    const end = dto.endsOn.slice(0, 7);
+    let [year, month] = start.split('-').map(Number);
+    const [endYear, endMonth] = end.split('-').map(Number);
+    while (year < endYear || (year === endYear && month <= endMonth)) {
+      months.push(`${year}-${String(month).padStart(2, '0')}`);
+      month += 1;
+      if (month > 12) { month = 1; year += 1; }
+    }
+    return {
+      branchId, startsOn: dto.startsOn, endsOn: dto.endsOn, effectiveToExclusive: endsOnExclusive,
+      affectedMonths: months, overlappingRevisions: overlaps.length,
+      canConfirm: overlaps.length === 0, evidenceReference: dto.evidenceReference,
+    };
+  }
+
+  async reconcileLegacy(staff: StaffContext, branchId: string, dto: ReconcileOperatingCalendarDto) {
+    assertBranch(staff, branchId);
+    if (dto.confirmed !== true) throw new BadRequestException('Explicit confirmation is required to record historical calendar evidence');
+    this.validateReconciliation(dto);
+    const endsOnExclusive = addDays(dto.endsOn, 1);
+    return this.prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
+      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+      if (!branch) throw new ConflictException('Branch not found');
+      const overlaps = await tx.operatingCalendarRevision.count({
+        where: {
+          branchId,
+          effectiveFrom: { lt: toDbDate(endsOnExclusive) },
+          OR: [{ effectiveTo: null }, { effectiveTo: { gt: toDbDate(dto.startsOn) } }],
+        },
+      });
+      if (overlaps > 0) throw new ConflictException('Historical evidence overlaps an existing calendar revision; reconcile only uncovered dates');
+      const revision = await tx.operatingCalendarRevision.create({
+        data: {
+          branchId, effectiveFrom: toDbDate(dto.startsOn), effectiveTo: toDbDate(endsOnExclusive),
+          timezone: dto.timezone,
+          weeklyHours: dto.weeklyHours as unknown as Prisma.InputJsonValue,
+          closures: dto.closures as unknown as Prisma.InputJsonValue,
+          source: 'LEGACY_RECONCILIATION', reason: dto.reason.trim(),
+          evidenceReference: dto.evidenceReference.trim(), actorId: staff.userId,
+        },
+      });
+      await this.audit.record({
+        action: 'OPERATING_CALENDAR_LEGACY_RECONCILED',
+        entity: 'operating_calendar_revision', entityId: revision.id, branchId,
+        data: {
+          startsOn: dto.startsOn, endsOn: dto.endsOn, timezone: dto.timezone,
+          evidenceReference: dto.evidenceReference.trim(), reason: dto.reason.trim(),
+          weeklyIntervalCount: dto.weeklyHours.length, closureCount: dto.closures.length,
+          confirmed: true,
+        },
+      }, tx);
+      return revision;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+
+  private validateReconciliation(dto: ReconcileOperatingCalendarDto) {
+    if (!isDateString(dto.startsOn) || !isDateString(dto.endsOn) || dto.endsOn < dto.startsOn) {
+      throw new BadRequestException('Historical evidence must use a valid inclusive date range');
+    }
+    if (!isValidTimeZone(dto.timezone)) throw new BadRequestException('timezone must be a valid IANA time zone');
+    const intervals: OpeningInterval[] = dto.weeklyHours.map(h => ({
+      weekday: h.weekday, openMinute: h.openMinute, closeMinute: h.closeMinute,
+    }));
+    const scheduleProblem = validateWeek(intervals);
+    if (scheduleProblem) throw new BadRequestException(scheduleProblem);
+    for (const closure of dto.closures) {
+      if (!isDateString(closure.startsOn) || !isDateString(closure.endsOn) || closure.endsOn < closure.startsOn || !closure.reason.trim()) {
+        throw new BadRequestException('Historical closure evidence contains an invalid date range or reason');
+      }
+    }
+    if (!dto.evidenceReference.trim() || !dto.reason.trim()) throw new BadRequestException('Evidence reference and reconciliation reason are required');
   }
 
   async hasCompleteCoverage(tx: Tx, branchId: string, startsOn: Date, endsOnInclusive: Date): Promise<boolean> {

@@ -5,11 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({ apiRequest: vi.fn(), useAutoRefresh: vi.fn() }));
 
-vi.mock('../../../api/client', () => ({
+vi.mock('../../api/client', () => ({
   ApiError: class ApiError extends Error {},
   apiRequest: mocks.apiRequest,
 }));
-vi.mock('../../../shared/liveSync/useAutoRefresh', () => ({ useAutoRefresh: mocks.useAutoRefresh }));
+vi.mock('../../shared/liveSync/useAutoRefresh', () => ({ useAutoRefresh: mocks.useAutoRefresh }));
 
 import FinancialPeriodsPage from './FinancialPeriodsPage';
 

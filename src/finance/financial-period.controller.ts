@@ -1,11 +1,19 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query } from '@nestjs/common';
 import { CurrentStaff, RequirePermission } from '../auth/decorators';
 import type { StaffContext } from '../auth/staff-scope';
-import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto } from './financial-period.dto';
+import { CreateFinancialPeriodDto, ListFinancialPeriodsDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 import { FinancialPeriodService } from './financial-period.service';
 @Controller('finance/periods')
 export class FinancialPeriodsController {
   constructor(private readonly periods: FinancialPeriodService) {}
+  @Get('settings/:branchId')
+  @RequirePermission('finance.period.read', { scope: 'branch' })
+  getSettings(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string) { return this.periods.getSettings(staff, branchId); }
+
+  @Put('settings/:branchId')
+  @RequirePermission('finance.period.settings.manage', { scope: 'branch' })
+  updateSettings(@CurrentStaff() staff: StaffContext, @Param('branchId', ParseUUIDPipe) branchId: string, @Body() dto: UpdateFinancialPeriodSettingsDto) { return this.periods.updateSettings(staff, branchId, dto); }
+
   @Get()
   @RequirePermission('finance.period.read', { scope: 'branch' })
   list(@CurrentStaff() staff: StaffContext, @Query() query: ListFinancialPeriodsDto) { return this.periods.list(staff, query.branchId); }

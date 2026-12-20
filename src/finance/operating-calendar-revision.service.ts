@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException, Injectable } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { addDays, fromDbDate, isDateString, isValidTimeZone, toDbDate } from '../common/dates';
 import { validateWeek, type OpeningInterval } from '../org/branch-schedule';
@@ -82,6 +82,8 @@ export class OperatingCalendarRevisionService {
   async previewReconciliation(staff: StaffContext, branchId: string, dto: ReconcileOperatingCalendarDto) {
     assertBranch(staff, branchId);
     this.validateReconciliation(dto);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
     const endsOnExclusive = addDays(dto.endsOn, 1);
     const overlaps = await this.prisma.operatingCalendarRevision.findMany({
       where: {
@@ -103,7 +105,12 @@ export class OperatingCalendarRevisionService {
     }
     return {
       branchId, startsOn: dto.startsOn, endsOn: dto.endsOn, effectiveToExclusive: endsOnExclusive,
-      affectedMonths: months, overlappingRevisions: overlaps.length,
+      affectedMonths: months, overlappingRevisionCount: overlaps.length,
+      overlappingRevisions: overlaps.map(revision => ({
+        id: revision.id,
+        effectiveFrom: fromDbDate(revision.effectiveFrom),
+        effectiveTo: revision.effectiveTo ? fromDbDate(revision.effectiveTo) : null,
+      })),
       canConfirm: overlaps.length === 0, evidenceReference: dto.evidenceReference,
     };
   }

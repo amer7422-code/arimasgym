@@ -1,3 +1,5 @@
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await post(tok.owner, '/finance/periods', { branchId: ids.a, name: 'POS attempts test period', startsOn: localDate, endsOn: localDate }).expect(201);
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PosService } from '../src/pos/pos.service';

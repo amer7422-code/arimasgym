@@ -1,0 +1,56 @@
+import { ConflictException } from '@nestjs/common';
+import { FinancialPeriodService } from './financial-period.service';
+import type { StaffContext } from '../auth/staff-scope';
+
+const staff: StaffContext = {
+  userId: 'owner-1',
+  roles: ['OWNER'],
+  permissions: new Set(),
+  branchScope: { kind: 'all' },
+  grants: [],
+};
+
+function setup(mode: 'AUTO_DAILY' | 'MANUAL' | 'DISABLED', activePeriods: number) {
+  const tx = {
+    $executeRaw: jest.fn().mockResolvedValue(1),
+    branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
+    branchOpeningHours: { count: jest.fn().mockResolvedValue(7) },
+    financialPeriodSettings: {
+      findUnique: jest.fn().mockResolvedValue({ branchId: 'branch-1', mode }),
+      upsert: jest.fn().mockImplementation(async ({ create, update }) => ({ ...create, ...update })),
+    },
+    financialPeriod: { count: jest.fn().mockResolvedValue(activePeriods) },
+  };
+  const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
+  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit };
+}
+
+describe('financial period mode transitions', () => {
+  it('rejects switching to AUTO_DAILY while an OPEN or REVIEW period exists', async () => {
+    const { service, tx } = setup('MANUAL', 1);
+    await expect(service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY' }))
+      .rejects.toThrow(ConflictException);
+    expect(tx.financialPeriodSettings.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects switching to MANUAL while an automated period is still active', async () => {
+    const { service, tx } = setup('AUTO_DAILY', 1);
+    await expect(service.updateSettings(staff, 'branch-1', { mode: 'MANUAL' }))
+      .rejects.toThrow(ConflictException);
+    expect(tx.financialPeriodSettings.upsert).not.toHaveBeenCalled();
+  });
+
+  it('allows DISABLED immediately even when periods are active', async () => {
+    const { service, tx } = setup('MANUAL', 2);
+    await service.updateSettings(staff, 'branch-1', { mode: 'DISABLED' });
+    expect(tx.financialPeriod.count).not.toHaveBeenCalled();
+    expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
+  });
+
+  it('allows a mode transition after all active periods are resolved', async () => {
+    const { service, tx } = setup('MANUAL', 0);
+    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY' });
+    expect(tx.financialPeriodSettings.upsert).toHaveBeenCalled();
+  });
+});

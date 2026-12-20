@@ -145,10 +145,11 @@ export default function FinancialPeriodsPage({
   }
 
   async function saveSettings() {
-    if (!canManageSettings || modeDraft === settings.mode) return;
+    const needsActivationDate = modeDraft === 'AUTO_DAILY' && !settings.autoDailyEffectiveFrom;
+    if (!canManageSettings || (modeDraft === settings.mode && !needsActivationDate)) return;
     await run(async () => {
       const saved = await apiRequest<PeriodSettings>(`/finance/periods/settings/${encodeURIComponent(branchId)}`, {
-        method: 'PUT', body: { mode: modeDraft, ...(modeDraft === 'AUTO_DAILY' && settings.mode !== 'AUTO_DAILY' ? { effectiveFrom: autoDailyEffectiveFrom } : {}) },
+        method: 'PUT', body: { mode: modeDraft, ...(modeDraft === 'AUTO_DAILY' && !settings.autoDailyEffectiveFrom ? { effectiveFrom: autoDailyEffectiveFrom } : {}) },
       });
       setSettings(saved);
       setModeDraft(saved.mode);
@@ -208,10 +209,10 @@ export default function FinancialPeriodsPage({
             </select>
           </label>
           <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{modeDescription}</div>
-          {modeDraft === 'AUTO_DAILY' && settings.mode !== 'AUTO_DAILY' && <label className="space-y-1 text-sm font-semibold sm:col-span-2"><span>{t.activationDate}</span><input className="form-control" data-testid="auto-daily-effective-from" min={today()} required type="date" value={autoDailyEffectiveFrom} onChange={(event) => setAutoDailyEffectiveFrom(event.target.value)} /><span className="block text-xs font-normal text-slate-500">{t.activationHelp}</span></label>}
+          {modeDraft === 'AUTO_DAILY' && !settings.autoDailyEffectiveFrom && <label className="space-y-1 text-sm font-semibold sm:col-span-2"><span>{t.activationDate}</span><input className="form-control" data-testid="auto-daily-effective-from" min={today()} required type="date" value={autoDailyEffectiveFrom} onChange={(event) => setAutoDailyEffectiveFrom(event.target.value)} /><span className="block text-xs font-normal text-slate-500">{t.activationHelp}</span></label>}
         </div>
         <div className="mt-4 flex justify-end">
-          <button className="primary-button" disabled={busy || modeDraft === settings.mode} onClick={() => void saveSettings()} type="button">{t.save}</button>
+          <button className="primary-button" disabled={busy || (modeDraft === settings.mode && !(modeDraft === 'AUTO_DAILY' && !settings.autoDailyEffectiveFrom))} onClick={() => void saveSettings()} type="button">{t.save}</button>
         </div>
       </Panel>}
 

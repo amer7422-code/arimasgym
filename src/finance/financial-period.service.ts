@@ -123,7 +123,7 @@ export class FinancialPeriodService {
       if (dto.mode === 'AUTO_DAILY') {
         const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
         if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
-        if (currentMode !== 'AUTO_DAILY') {
+        if (needsActivationDate) {
           if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
           const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
           if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
@@ -134,7 +134,7 @@ export class FinancialPeriodService {
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },
         create: { branchId, mode: dto.mode, updatedById: staff.userId, autoDailyEffectiveFrom: dto.mode === 'AUTO_DAILY' ? toDbDate(dto.effectiveFrom!) : null },
-        update: { mode: dto.mode, updatedById: staff.userId, ...(currentMode !== 'AUTO_DAILY' && dto.mode === 'AUTO_DAILY' ? { autoDailyEffectiveFrom: toDbDate(dto.effectiveFrom!) } : dto.mode !== 'AUTO_DAILY' ? { autoDailyEffectiveFrom: null } : {}) },
+        update: { mode: dto.mode, updatedById: staff.userId, ...(needsActivationDate ? { autoDailyEffectiveFrom: toDbDate(dto.effectiveFrom!) } : dto.mode !== 'AUTO_DAILY' ? { autoDailyEffectiveFrom: null } : {}) },
       });
       await this.audit.record({
         action: 'FINANCIAL_PERIOD_SETTINGS_UPDATED', entity: 'financial_period_settings', entityId: branchId, branchId,

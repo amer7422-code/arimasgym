@@ -23,6 +23,10 @@ export class FinancialPeriodService {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.branchId}, 71031))`;
         const branch = await tx.branch.findUnique({ where: { id: dto.branchId }, select: { id: true, isActive: true } });
         if (!branch?.isActive) throw new NotFoundException('Branch not found');
+        const settings = await tx.financialPeriodSettings.findUnique({ where: { branchId: dto.branchId }, select: { mode: true } });
+        if (settings && settings.mode !== 'MANUAL') {
+          throw new ConflictException('Manual financial periods can only be created when the branch is in MANUAL mode');
+        }
         const created = await tx.financialPeriod.create({ data: { branchId: dto.branchId, name: dto.name.trim(), startsOn, endsOn, createdById: staff.userId } });
         await this.audit.record({ action: 'FINANCIAL_PERIOD_CREATED', entity: 'financial_period', entityId: created.id, branchId: created.branchId, data: { name: created.name, startsOn: dto.startsOn, endsOn: dto.endsOn } }, tx);
         return created;

@@ -54,6 +54,17 @@ describe('FinancialMonthEndFinalizationService', () => {
       .toEqual([[2026, 1]]);
   });
 
+  it('finalizes an elapsed month with no daily periods after the branch has entered automatic operation', async () => {
+    const { service, tx } = setup();
+    tx.financialPeriod.findMany.mockResolvedValueOnce([
+      { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
+      { startsOn: new Date('2026-03-05T00:00:00Z'), endsOn: new Date('2026-03-05T00:00:00Z'), status: 'CLOSED' },
+    ]).mockResolvedValueOnce([{ status: 'CLOSED' }]).mockResolvedValueOnce([]);
+    await service.runOnce(new Date('2026-04-01T12:00:00Z'));
+    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
+      .toEqual([[2026, 1], [2026, 2], [2026, 3]]);
+  });
+
   it('does not finalize the current local month', async () => {
     const { service, tx } = setup();
     await service.runOnce(new Date('2026-01-20T12:00:00Z'));

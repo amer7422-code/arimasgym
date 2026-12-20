@@ -52,7 +52,7 @@ export class FinancialPeriodAutomationService {
         const previousPeriod = await tx.financialPeriod.findUnique({
           where: { branchId_startsOn: { branchId: branch.id, startsOn: toDbDate(previousDate) } },
         });
-        if (previousPeriod?.status === 'OPEN') {
+        if (previousPeriod?.status === 'OPEN' && previousPeriod.endsOn.getTime() === toDbDate(previousDate).getTime()) {
           await tx.financialPeriod.update({
             where: { id: previousPeriod.id },
             data: { status: 'CLOSED', closedAt: now, closeReason: 'Automatic close at midnight after a 24:00 scheduled boundary.' },

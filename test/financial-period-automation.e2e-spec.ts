@@ -59,6 +59,70 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     expect(await prisma.journalEntry.findUnique({ where: { id: entryId } })).toBeTruthy();
   });
 
+
+  it('uses the branch-local calendar date across UTC midnight and DST changes', async () => {
+    const tokyo = await prisma.branch.create({ data: { code: 'TZTOK', name: 'Tokyo timezone test', timezone: 'Asia/Tokyo' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: tokyo.id, weekday: 0, openMinute: 0, closeMinute: 60 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: tokyo.id, mode: 'AUTO_DAILY' } });
+    const tokyoOpen = await automation.runOnce(new Date('2026-12-19T15:30:00.000Z')); // Sunday 00:30 in Tokyo, still Saturday UTC.
+    expect(tokyoOpen.opened).toBe(1);
+    const tokyoPeriod = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: tokyo.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
+    });
+    expect(tokyoPeriod.status).toBe('OPEN');
+    await automation.runOnce(new Date('2026-12-19T16:00:00.000Z')); // 01:00 Tokyo close.
+    await prisma.financialPeriodSettings.update({ where: { branchId: tokyo.id }, data: { mode: 'DISABLED' } });
+
+    const dst = await prisma.branch.create({ data: { code: 'TZDST', name: 'DST timezone test', timezone: 'America/New_York' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: dst.id, weekday: 0, openMinute: 60, closeMinute: 240 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: dst.id, mode: 'AUTO_DAILY' } });
+    const dstOpen = await automation.runOnce(new Date('2026-03-08T07:30:00.000Z')); // 03:30 after the spring-forward jump.
+    expect(dstOpen.opened).toBe(1);
+    const dstClose = await automation.runOnce(new Date('2026-03-08T08:00:00.000Z')); // 04:00 local closing boundary.
+    expect(dstClose.closed).toBe(1);
+    const dstPeriod = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: dst.id, startsOn: new Date('2026-03-08T00:00:00.000Z') } },
+    });
+    expect(dstPeriod.status).toBe('CLOSED');
+    await prisma.financialPeriodSettings.update({ where: { branchId: dst.id }, data: { mode: 'DISABLED' } });
+  });
+
+  it('closes the prior 24:00 period at local midnight and opens the next day', async () => {
+    const overnight = await prisma.branch.create({ data: { code: 'OVERN', name: 'Overnight schedule test', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.createMany({ data: [
+      { branchId: overnight.id, weekday: 0, openMinute: 1320, closeMinute: 1440 },
+      { branchId: overnight.id, weekday: 1, openMinute: 0, closeMinute: 120 },
+    ] });
+    await prisma.financialPeriodSettings.create({ data: { branchId: overnight.id, mode: 'AUTO_DAILY' } });
+    const sunday = await automation.runOnce(new Date('2026-12-20T21:00:00.000Z')); // Sunday 23:00 local.
+    expect(sunday.opened).toBe(1);
+    const monday = await automation.runOnce(new Date('2026-12-20T22:00:00.000Z')); // Monday 00:00 local.
+    expect(monday.closed).toBe(1);
+    expect(monday.opened).toBe(1);
+    const sundayPeriod = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: overnight.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
+    });
+    const mondayPeriod = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: overnight.id, startsOn: new Date('2026-12-21T00:00:00.000Z') } },
+    });
+    expect(sundayPeriod.status).toBe('CLOSED');
+    expect(mondayPeriod.status).toBe('OPEN');
+    await prisma.financialPeriodSettings.update({ where: { branchId: overnight.id }, data: { mode: 'DISABLED' } });
+  });
+
+  it('does not create a daily period on a branch-closure date', async () => {
+    const closed = await prisma.branch.create({ data: { code: 'CLOSE', name: 'Closure date test', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: closed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: closed.id, mode: 'AUTO_DAILY' } });
+    await prisma.branchClosure.create({
+      data: { branchId: closed.id, startsOn: new Date('2026-12-20T00:00:00.000Z'), endsOn: new Date('2026-12-20T00:00:00.000Z'), reason: 'E2E closure' },
+    });
+    const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
+    expect(result.opened).toBe(0);
+    expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(0);
+    await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('serializes a close against a ledger post so the post cannot pass after close', async () => {
     const branch = await request(app.getHttpServer()).post('/branches')
       .set('Authorization', `Bearer ${ownerToken}`).send({ code: 'RACEP', name: 'Period race test' }).expect(201);

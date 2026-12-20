@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { Logger } from '@nestjs/common';
+import { Logger, type INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from '../app.module';
 import { FinancialPeriodAutomationService } from './financial-period-automation.service';
@@ -34,7 +34,7 @@ export async function runFinancialPeriodWorker(): Promise<void> {
   const onInt = () => stop('SIGINT');
   process.once('SIGTERM', onTerm);
   process.once('SIGINT', onInt);
-  let app: Awaited<ReturnType<typeof NestFactory.createApplicationContext>> | undefined;
+  let app: INestApplicationContext | undefined;
   try {
     app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn', 'log'] });
     const automation = app.get(FinancialPeriodAutomationService);

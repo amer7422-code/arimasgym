@@ -72,6 +72,6 @@ export class FinancialPeriodAutomationService {
         return 'CLOSED';
       }
       return 'SKIPPED';
-    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 }

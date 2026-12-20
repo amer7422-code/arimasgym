@@ -156,6 +156,14 @@ export const PERMISSIONS = [
   // organization-wide services are the owner's, a branch manager manages their own branch's services (PKG-02 D7).
   // Reception and managers record a use of an included service; managers reverse one (D9). The on/off switch and
   // the service form layout are the owner's.
+  // ACC-01C manual journal workflow; owner-only by default until role delegation is explicitly configured.
+  'finance.journal.read',
+  'finance.journal.create',
+  'finance.journal.submit',
+  'finance.journal.approve',
+  'finance.journal.reject',
+  'finance.journal.post',
+  'finance.journal.reverse',
   'service.read',
   'service.manage',
   'service.redeem',
@@ -290,6 +298,13 @@ export const PERMISSION_LEVELS: Record<Permission, PermissionLevel> = {
   'notify.payroll': 'BRANCH',
   'notify.contracts': 'ORG',
   'notify.bookings': 'BRANCH',
+  'finance.journal.read': 'BRANCH',
+  'finance.journal.create': 'BRANCH',
+  'finance.journal.submit': 'BRANCH',
+  'finance.journal.approve': 'BRANCH',
+  'finance.journal.reject': 'BRANCH',
+  'finance.journal.post': 'BRANCH',
+  'finance.journal.reverse': 'BRANCH',
   'service.read': 'BRANCH',
   'service.manage': 'MIXED',
   'service.redeem': 'BRANCH',

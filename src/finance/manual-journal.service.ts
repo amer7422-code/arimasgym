@@ -38,7 +38,7 @@ export class ManualJournalService {
   async replaceLines(staff: StaffContext, id: string, dto: ReplaceManualJournalLinesDto) {
     this.assertLines(dto.lines);
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       if (draft.status !== 'DRAFT' || draft.createdById !== staff.userId) throw new ConflictException('Only the creator may edit a draft');
@@ -84,7 +84,7 @@ export class ManualJournalService {
 
   async post(staff: StaffContext, id: string) {
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       if (draft.status === 'POSTED' && draft.postedEntryId) return { ...draft, journalEntryId: draft.postedEntryId };
@@ -100,7 +100,7 @@ export class ManualJournalService {
 
   async reverse(staff: StaffContext, id: string, dto: ReverseManualJournalDto) {
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       if (draft.status !== 'POSTED' || !draft.postedEntryId) throw new ConflictException('Only posted journals can be reversed');
@@ -114,7 +114,7 @@ export class ManualJournalService {
 
   private async transition<T>(staff: StaffContext, id: string, action: (tx: Prisma.TransactionClient, draft: ManualJournalWithLines) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async tx => {
-      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71032))`;
       const draft = await tx.manualJournalDraft.findUnique({ where: { id }, include: { lines: true } });
       if (!draft || !canAccessBranch(staff, draft.branchId)) throw new NotFoundException('Manual journal draft not found');
       return action(tx, draft);

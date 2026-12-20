@@ -60,7 +60,7 @@ export class FinancialMonthEndFinalizationService {
           if (candidateMonth > 12) { candidateMonth = 1; candidateYear += 1; }
         }
       }
-      let finalized = 0;
+      const finalized = 0;
       let blocked = false;
       for (const candidate of [...candidates.values()].sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())) {
         const existing = await tx.financialMonthEndFinalization.findUnique({

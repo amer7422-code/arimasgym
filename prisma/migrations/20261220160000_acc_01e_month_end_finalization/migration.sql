@@ -13,4 +13,4 @@ CREATE TABLE "financial_month_end_finalizations" (
 );
 CREATE UNIQUE INDEX "financial_month_end_branch_year_month_key" ON "financial_month_end_finalizations"("branch_id", "year", "month");
 CREATE INDEX "financial_month_end_branch_starts_idx" ON "financial_month_end_finalizations"("branch_id", "starts_on");
-ALTER TABLE "financial_month_end_finalizations" ADD CONSTRAINT "financial_month_end_finalizations_branch_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "financial_month_end_finalizations" ADD CONSTRAINT "financial_month_end_finalizations_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

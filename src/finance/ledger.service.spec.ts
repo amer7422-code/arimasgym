@@ -16,7 +16,7 @@ describe('LedgerService chart-of-accounts posting guards', () => {
   function setup(accounts: Array<{ code: string; isPosting: boolean; isActive: boolean }>, mode = 'DISABLED', openCount = 0) {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(1),
-      $queryRaw: jest.fn().mockResolvedValue([{ timezone: 'Africa/Cairo', mode, openCount, firstOpen: 480, finalClose: 1320, isClosed: false, localMinute: 600, postingAt: new Date('2026-12-20T08:00:00.000Z') }]),
+      $queryRaw: jest.fn().mockResolvedValue([{ timezone: 'Africa/Cairo', mode, openCount, firstOpen: 480, finalClose: 1320, isWithinHours: true, isClosed: false, localMinute: 600, postingAt: new Date('2026-12-20T08:00:00.000Z') }]),
       ledgerAccount: { findMany: jest.fn().mockResolvedValue(accounts) },
       journalEntry: { create: jest.fn().mockResolvedValue({ id: 'entry-1' }) },
     } as unknown as Prisma.TransactionClient;
@@ -48,6 +48,20 @@ describe('LedgerService chart-of-accounts posting guards', () => {
       { code: '1000', isPosting: true, isActive: true },
       { code: '4000', isPosting: true, isActive: true },
     ], 'MANUAL', 0);
+    await expect(service.post(tx, entry)).rejects.toThrow(ConflictException);
+    expect(tx.journalEntry.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects posting in a gap between two scheduled opening intervals', async () => {
+    const { service, tx } = setup([
+      { code: '1000', isPosting: true, isActive: true },
+      { code: '4000', isPosting: true, isActive: true },
+    ], 'AUTO_DAILY', 1);
+    (tx.$queryRaw as jest.Mock).mockResolvedValue([{
+      timezone: 'Africa/Cairo', mode: 'AUTO_DAILY', openCount: 1,
+      firstOpen: 480, finalClose: 1320, isWithinHours: false, isClosed: false,
+      localMinute: 900, postingAt: new Date('2026-12-20T13:00:00.000Z'),
+    }]);
     await expect(service.post(tx, entry)).rejects.toThrow(ConflictException);
     expect(tx.journalEntry.create).not.toHaveBeenCalled();
   });

@@ -43,23 +43,18 @@ export class FinancialMonthEndFinalizationService {
       const localDate = localClock(branch.timezone || timezone, now).date;
       const [year, month] = localDate.split('-').map(Number);
       const currentMonthStart = new Date(Date.UTC(year, month - 1, 1));
-      const periods = await tx.financialPeriod.findMany({
-        where: { branchId, isAutomated: true, startsOn: { lt: currentMonthStart } },
-        select: { startsOn: true, endsOn: true, status: true },
-        orderBy: { startsOn: 'asc' },
-      });
       const candidates = new Map<string, { year: number; month: number; startsOn: Date; endsOn: Date }>();
-      if (periods.length > 0) {
-        let candidateYear = periods[0].startsOn.getUTCFullYear();
-        let candidateMonth = periods[0].startsOn.getUTCMonth() + 1;
-        while (candidateYear < year || (candidateYear === year && candidateMonth < month)) {
-          const startsOn = new Date(Date.UTC(candidateYear, candidateMonth - 1, 1));
-          const endsOn = new Date(Date.UTC(candidateYear, candidateMonth, 0));
-          const key = `${candidateYear}-${String(candidateMonth).padStart(2, '0')}`;
-          candidates.set(key, { year: candidateYear, month: candidateMonth, startsOn, endsOn });
-          candidateMonth += 1;
-          if (candidateMonth > 12) { candidateMonth = 1; candidateYear += 1; }
-        }
+      const activationDate = settings.autoDailyEffectiveFrom;
+      if (!activationDate) return 'BLOCKED';
+      let candidateYear = activationDate.getUTCFullYear();
+      let candidateMonth = activationDate.getUTCMonth() + 1;
+      while (candidateYear < year || (candidateYear === year && candidateMonth < month)) {
+        const startsOn = new Date(Date.UTC(candidateYear, candidateMonth - 1, 1));
+        const endsOn = new Date(Date.UTC(candidateYear, candidateMonth, 0));
+        const key = `${candidateYear}-${String(candidateMonth).padStart(2, '0')}`;
+        candidates.set(key, { year: candidateYear, month: candidateMonth, startsOn, endsOn });
+        candidateMonth += 1;
+        if (candidateMonth > 12) { candidateMonth = 1; candidateYear += 1; }
       }
       let finalized = 0;
       let blocked = false;
@@ -76,8 +71,7 @@ export class FinancialMonthEndFinalizationService {
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
           this.calendarHistory.expectedOperatingDates(tx, branchId, candidate.startsOn, candidate.endsOn),
         ]);
-        const activationDate = settings.autoDailyEffectiveFrom;
-        if (!activationDate || candidate.startsOn < activationDate || expectedDates === null) {
+        if (candidate.startsOn < activationDate || expectedDates === null) {
           blocked = true;
           this.logger.warn(`Month-end finalization blocked by missing or partial operating calendar evidence (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
           break;

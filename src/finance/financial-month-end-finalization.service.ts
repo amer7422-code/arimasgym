@@ -1,0 +1,90 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { AuditService } from '../audit/audit.service';
+import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
+import { localClock } from '../org/branch-schedule';
+import { PrismaService } from '../prisma/prisma.service';
+
+/** Separate month-end control record; it never creates or overlaps operational posting periods. */
+@Injectable()
+export class FinancialMonthEndFinalizationService {
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  async runOnce(now = new Date()): Promise<{ branches: number; finalized: number; blocked: number }> {
+    const settings = await this.prisma.financialPeriodSettings.findMany({
+      where: { mode: 'AUTO_DAILY' },
+      include: { branch: { select: { id: true, timezone: true, isActive: true } } },
+      orderBy: { branchId: 'asc' },
+    });
+    const result = { branches: settings.length, finalized: 0, blocked: 0 };
+    for (const setting of settings) {
+      if (!setting.branch.isActive) continue;
+      const outcome = await this.finalizeBranch(setting.branch.id, setting.branch.timezone, now);
+      if (outcome === 'CLOSED') result.finalized += 1;
+      if (outcome === 'BLOCKED') result.blocked += 1;
+    }
+    return result;
+  }
+
+  private async finalizeBranch(branchId: string, timezone: string, now: Date): Promise<'CLOSED' | 'BLOCKED' | 'SKIPPED'> {
+    return this.prisma.$transaction(async tx => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
+      const [branch, settings] = await Promise.all([
+        tx.branch.findUnique({ where: { id: branchId }, select: { isActive: true, timezone: true } }),
+        tx.financialPeriodSettings.findUnique({ where: { branchId }, select: { mode: true } }),
+      ]);
+      if (!branch?.isActive || settings?.mode !== 'AUTO_DAILY') return 'SKIPPED';
+      const localDate = localClock(branch.timezone || timezone, now).date;
+      const [year, month] = localDate.split('-').map(Number);
+      const currentMonthStart = new Date(Date.UTC(year, month - 1, 1));
+      const periods = await tx.financialPeriod.findMany({
+        where: { branchId, startsOn: { lt: currentMonthStart } },
+        select: { startsOn: true, endsOn: true, status: true },
+        orderBy: { startsOn: 'asc' },
+      });
+      const candidates = new Map<string, { year: number; month: number; startsOn: Date; endsOn: Date }>();
+      for (const period of periods) {
+        const y = period.startsOn.getUTCFullYear();
+        const m = period.startsOn.getUTCMonth() + 1;
+        const key = `${y}-${String(m).padStart(2, '0')}`;
+        if (y > year || (y === year && m >= month)) continue;
+        const startsOn = new Date(Date.UTC(y, m - 1, 1));
+        const endsOn = new Date(Date.UTC(y, m, 0));
+        candidates.set(key, { year: y, month: m, startsOn, endsOn });
+      }
+      for (const candidate of [...candidates.values()].sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())) {
+        const existing = await tx.financialMonthEndFinalization.findUnique({
+          where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
+        });
+        if (existing) continue;
+        const [intersecting, pendingDrafts] = await Promise.all([
+          tx.financialPeriod.findMany({
+            where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
+            select: { status: true },
+          }),
+          tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+        ]);
+        if (intersecting.length === 0) continue;
+        if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) return 'BLOCKED';
+        const record = await tx.financialMonthEndFinalization.create({
+          data: { branchId, year: candidate.year, month: candidate.month, startsOn: candidate.startsOn, endsOn: candidate.endsOn },
+        });
+        await this.audit.record({
+          action: 'FINANCIAL_MONTH_END_AUTO_CLOSED', entity: 'financial_month_end_finalization',
+          entityId: record.id, branchId,
+          data: { year: candidate.year, month: candidate.month, timezone: branch.timezone, source: 'AUTO_MONTH_END_WORKER' },
+        }, tx);
+        return 'CLOSED';
+      }
+      return 'SKIPPED';
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
+  }
+
+  async list(staff: StaffContext, branchId: string) {
+    assertBranch(staff, branchId);
+    if (!canAccessBranch(staff, branchId)) return [];
+    return this.prisma.financialMonthEndFinalization.findMany({
+      where: { branchId }, orderBy: [{ year: 'desc' }, { month: 'desc' }],
+    });
+  }
+}

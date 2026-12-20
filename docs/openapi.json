@@ -55432,7 +55432,7 @@
           },
           "autoDailyEffectiveFrom": {
             "type": "string",
-            "format": "date",
+            "format": "date-time",
             "nullable": true
           }
         }
@@ -55529,11 +55529,11 @@
           },
           "effectiveFrom": {
             "type": "string",
-            "format": "date"
+            "format": "date-time"
           },
           "effectiveTo": {
             "type": "string",
-            "format": "date",
+            "format": "date-time",
             "nullable": true
           },
           "timezone": {

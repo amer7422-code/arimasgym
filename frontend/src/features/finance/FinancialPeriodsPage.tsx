@@ -19,7 +19,7 @@ type FinancialPeriod = {
   closedAt: string | null;
   reopenedAt: string | null;
 };
-type PeriodSettings = { branchId: string; mode: PeriodMode; updatedAt: string | null };
+type PeriodSettings = { branchId: string; mode: PeriodMode; autoDailyEffectiveFrom: string | null; updatedAt: string | null };
 type ActionKind = 'review' | 'close' | 'reopen';
 type Props = {
   isArabic: boolean;
@@ -46,6 +46,7 @@ export default function FinancialPeriodsPage({
   const [periods, setPeriods] = useState<FinancialPeriod[]>([]);
   const [settings, setSettings] = useState<PeriodSettings>({ branchId, mode: 'MANUAL', updatedAt: null });
   const [modeDraft, setModeDraft] = useState<PeriodMode>('MANUAL');
+  const [autoDailyEffectiveFrom, setAutoDailyEffectiveFrom] = useState(today);
   const [name, setName] = useState('');
   const [startsOn, setStartsOn] = useState(today);
   const [endsOn, setEndsOn] = useState(today);
@@ -64,6 +65,8 @@ export default function FinancialPeriodsPage({
     description: isArabic ? 'إدارة دورات الترحيل المالي ومراجعتها وإغلاقها حسب سياسة الفرع.' : 'Manage, review and close posting periods according to this branch policy.',
     settings: isArabic ? 'سياسة الفترات المالية' : 'Financial period policy',
     mode: isArabic ? 'نمط التشغيل' : 'Operating mode',
+    activationDate: isArabic ? 'تاريخ بدء التشغيل التلقائي' : 'Automatic operation starts on',
+    activationHelp: isArabic ? 'لن تُنشأ فترات تلقائية قبل هذا التاريخ. لا يمكن استخدامه لإثبات تاريخ سابق.' : 'Automated periods will not be created before this date. Past dates require audited reconciliation.',
     manual: isArabic ? 'يدوي' : 'Manual',
     automatic: isArabic ? 'تلقائي يومي' : 'Automatic daily',
     disabled: isArabic ? 'تعطيل شرط الفترة' : 'Disable period gate',
@@ -109,6 +112,7 @@ export default function FinancialPeriodsPage({
       setPeriods(nextPeriods);
       setSettings(nextSettings);
       setModeDraft(nextSettings.mode);
+      if (nextSettings.autoDailyEffectiveFrom) setAutoDailyEffectiveFrom(nextSettings.autoDailyEffectiveFrom.slice(0, 10));
     } catch (e) {
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setError(errorText(e, isArabic ? 'تعذر تحميل الفترات المالية.' : 'Could not load financial periods.'));
@@ -123,6 +127,7 @@ export default function FinancialPeriodsPage({
     setPeriods([]);
     setSettings({ branchId, mode: 'MANUAL', updatedAt: null });
     setModeDraft('MANUAL');
+    setAutoDailyEffectiveFrom(today());
     setActionTarget(null);
     setReason('');
     void load();
@@ -143,7 +148,7 @@ export default function FinancialPeriodsPage({
     if (!canManageSettings || modeDraft === settings.mode) return;
     await run(async () => {
       const saved = await apiRequest<PeriodSettings>(`/finance/periods/settings/${encodeURIComponent(branchId)}`, {
-        method: 'PUT', body: { mode: modeDraft },
+        method: 'PUT', body: { mode: modeDraft, ...(modeDraft === 'AUTO_DAILY' && settings.mode !== 'AUTO_DAILY' ? { effectiveFrom: autoDailyEffectiveFrom } : {}) },
       });
       setSettings(saved);
       setModeDraft(saved.mode);
@@ -203,6 +208,7 @@ export default function FinancialPeriodsPage({
             </select>
           </label>
           <div className="rounded-xl bg-slate-50 p-3 text-sm text-slate-600">{modeDescription}</div>
+          {modeDraft === 'AUTO_DAILY' && settings.mode !== 'AUTO_DAILY' && <label className="space-y-1 text-sm font-semibold sm:col-span-2"><span>{t.activationDate}</span><input className="form-control" data-testid="auto-daily-effective-from" min={today()} required type="date" value={autoDailyEffectiveFrom} onChange={(event) => setAutoDailyEffectiveFrom(event.target.value)} /><span className="block text-xs font-normal text-slate-500">{t.activationHelp}</span></label>}
         </div>
         <div className="mt-4 flex justify-end">
           <button className="primary-button" disabled={busy || modeDraft === settings.mode} onClick={() => void saveSettings()} type="button">{t.save}</button>

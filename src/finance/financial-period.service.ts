@@ -96,7 +96,7 @@ export class FinancialPeriodService {
     const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
     if (!branch) throw new NotFoundException('Branch not found');
     const settings = await this.prisma.financialPeriodSettings.findUnique({ where: { branchId } });
-    return settings ?? { branchId, mode: 'MANUAL' as const, updatedById: null, createdAt: null, updatedAt: null };
+    return settings ?? { branchId, mode: 'MANUAL' as const, autoDailyEffectiveFrom: null, updatedById: null, createdAt: null, updatedAt: null };
   }
 
   async updateSettings(staff: StaffContext, branchId: string, dto: UpdateFinancialPeriodSettingsDto): Promise<FinancialPeriodSettingsResponse> {

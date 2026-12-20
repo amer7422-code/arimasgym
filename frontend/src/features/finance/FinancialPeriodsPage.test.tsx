@@ -37,18 +37,18 @@ const flush = () => act(async () => { await new Promise((resolve) => setTimeout(
 
 describe('FinancialPeriodsPage (ACC-01D)', () => {
   let root: Root;
-  let currentSettings: { branchId: string; mode: 'MANUAL' | 'AUTO_DAILY' | 'DISABLED'; updatedAt: string | null };
+  let currentSettings: { branchId: string; mode: 'MANUAL' | 'AUTO_DAILY' | 'DISABLED'; autoDailyEffectiveFrom: string | null; updatedAt: string | null };
 
   beforeEach(() => {
     document.body.innerHTML = '<div id="root"></div>';
     root = createRoot(document.getElementById('root')!);
-    currentSettings = { branchId: 'branch-1', mode: 'MANUAL', updatedAt: null };
+    currentSettings = { branchId: 'branch-1', mode: 'MANUAL', autoDailyEffectiveFrom: null, updatedAt: null };
     mocks.apiRequest.mockReset();
     mocks.useAutoRefresh.mockReset();
     mocks.apiRequest.mockImplementation((path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
       if (path === '/finance/periods?branchId=branch-1') return Promise.resolve([period]);
       if (path === '/finance/periods/settings/branch-1' && options?.method === 'PUT') {
-        currentSettings = { ...currentSettings, mode: options.body?.mode as 'MANUAL' | 'AUTO_DAILY' | 'DISABLED' };
+        currentSettings = { ...currentSettings, mode: options.body?.mode as 'MANUAL' | 'AUTO_DAILY' | 'DISABLED', autoDailyEffectiveFrom: typeof options.body?.effectiveFrom === 'string' ? options.body.effectiveFrom : currentSettings.autoDailyEffectiveFrom };
         return Promise.resolve(currentSettings);
       }
       if (path === '/finance/periods/settings/branch-1') return Promise.resolve(currentSettings);
@@ -81,12 +81,15 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
 
     const select = document.querySelector('select') as HTMLSelectElement;
     act(() => setValue(select, 'AUTO_DAILY'));
+    const activationDate = document.querySelector('[data-testid="auto-daily-effective-from"]') as HTMLInputElement;
+    expect(activationDate).toBeTruthy();
+    const effectiveFrom = activationDate.value;
     const save = [...document.querySelectorAll('button')].find((button) => button.textContent?.includes('حفظ الإعدادات')) as HTMLButtonElement;
     await act(async () => { save.click(); });
     await flush();
 
     expect(mocks.apiRequest).toHaveBeenCalledWith('/finance/periods/settings/branch-1', {
-      method: 'PUT', body: { mode: 'AUTO_DAILY' },
+      method: 'PUT', body: { mode: 'AUTO_DAILY', effectiveFrom },
     });
     expect(document.body.textContent).toContain('تلقائي يومي');
     expect(document.body.textContent).toContain('تم حفظ إعدادات الفترات المالية.');

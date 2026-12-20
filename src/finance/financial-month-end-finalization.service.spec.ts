@@ -8,7 +8,7 @@ describe('FinancialMonthEndFinalizationService', () => {
       branch: { findUnique: jest.fn().mockResolvedValue(branch) },
       financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-01-01T00:00:00.000Z') }) },
       financialPeriod: { findMany: jest.fn().mockResolvedValue([
-        { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
+        { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED', isAutomated: true },
       ]) },
       financialMonthEndFinalization: { findUnique: jest.fn().mockResolvedValue(null), create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'month-1', ...data })) },
       manualJournalDraft: { count: jest.fn().mockResolvedValue(0) },
@@ -70,6 +70,19 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(result.finalized).toBe(0);
     expect(result.blocked).toBe(1);
     expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+  });
+
+
+  it('finalizes only when every expected operating date has one closed automated daily period', async () => {
+    const { service, tx, audit, calendarHistory } = setup();
+    calendarHistory.expectedOperatingDates.mockResolvedValue(['2026-01-05']);
+    const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
+    expect(result.finalized).toBe(1);
+    expect(result.blocked).toBe(0);
+    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ branchId: 'branch-1', year: 2026, month: 1, status: 'CLOSED' }),
+    }));
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_FINALIZED' }), tx);
   });
 
   it('does not finalize the current local month', async () => {

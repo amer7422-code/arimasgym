@@ -2,13 +2,22 @@ import { BadRequestException, ConflictException, Injectable } from '@nestjs/comm
 import { Prisma } from '@prisma/client';
 import { addDays, fromDbDate, toDbDate } from '../common/dates';
 import { AuditService } from '../audit/audit.service';
+import { assertBranch, type StaffContext } from '../auth/staff-scope';
+import { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
 type CalendarSource = 'AUTO_DAILY_ACTIVATION' | 'BRANCH_HOURS_UPDATED' | 'BRANCH_CLOSURE_CREATED' | 'BRANCH_CLOSURE_DELETED' | 'BRANCH_TIMEZONE_UPDATED';
 
 @Injectable()
 export class OperatingCalendarRevisionService {
-  constructor(private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+
+  async list(staff: StaffContext, branchId: string) {
+    assertBranch(staff, branchId);
+    return this.prisma.operatingCalendarRevision.findMany({
+      where: { branchId }, orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
+    });
+  }
 
   async appendCurrentSnapshot(
     tx: Tx,

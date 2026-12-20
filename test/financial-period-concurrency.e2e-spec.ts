@@ -15,16 +15,15 @@ describe('financial period overlap protection (PostgreSQL concurrency)', () => {
   jest.setTimeout(60_000);
 
   async function waitForBlockedPeriodWrites(expected: number) {
-    for (let attempt = 0; attempt < 100; attempt += 1) {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
       const rows = await prisma.$queryRawUnsafe<{ n: number }[]>(
         `SELECT count(*)::int AS n
-           FROM pg_stat_activity
-          WHERE wait_event_type = 'Lock'
-            AND state = 'active'
-            AND query ILIKE '%pg_advisory_xact_lock%'`,
+           FROM pg_locks
+          WHERE locktype = 'advisory'
+            AND NOT granted`,
       );
       if ((rows[0]?.n ?? 0) >= expected) return;
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, 25));
     }
     throw new Error(`expected ${expected} requests waiting on the financial-period branch lock`);
   }

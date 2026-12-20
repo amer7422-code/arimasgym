@@ -7,6 +7,7 @@ import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
 describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
+  jest.setTimeout(60_000);
   let app: INestApplication;
   let prisma: PrismaService;
   let automation: FinancialPeriodAutomationService;

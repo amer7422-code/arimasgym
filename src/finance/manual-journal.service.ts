@@ -26,6 +26,10 @@ export class ManualJournalService {
     if (!branch?.isActive) throw new NotFoundException('Branch not found');
     if (branch.currency !== dto.currency) throw new BadRequestException('Draft currency must match the branch currency');
     return this.prisma.$transaction(async tx => {
+      // Serialize draft creation with month-end's pending-journal check. Without the
+      // branch lock, a new DRAFT could be inserted immediately after the finalizer
+      // checks for pending SUBMITTED/APPROVED drafts and before it records CLOSED.
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${dto.branchId}, 71031))`;
       const draft = await tx.manualJournalDraft.create({ data: {
         branchId: dto.branchId, currency: dto.currency, memo: dto.memo.trim(), createdById: staff.userId,
         lines: { create: dto.lines.map(line => ({ accountCode: line.accountCode, memberId: line.memberId ?? null, debit: new Prisma.Decimal(line.debit), credit: new Prisma.Decimal(line.credit), description: line.description?.trim() ?? null })) },

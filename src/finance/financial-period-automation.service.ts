@@ -45,7 +45,7 @@ export class FinancialPeriodAutomationService {
         // Automated daily periods have no human creator. Catch up every stale daily period,
         // not just yesterday, after a worker outage spanning multiple days.
         tx.financialPeriod.findMany({
-          where: { branchId: branch.id, status: 'OPEN', createdById: null, endsOn: { lt: date } },
+          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, endsOn: { lt: date } },
           select: { id: true, startsOn: true, endsOn: true },
           orderBy: { startsOn: 'asc' },
         }),
@@ -111,7 +111,7 @@ export class FinancialPeriodAutomationService {
       if (clock.minute >= firstOpen && clock.minute < finalClose) {
         if (existing) return 'SKIPPED';
         const period = await tx.financialPeriod.create({
-          data: { branchId: branch.id, name: `Daily ${clock.date}`, startsOn: date, endsOn: date },
+          data: { branchId: branch.id, name: `Daily ${clock.date}`, startsOn: date, endsOn: date, isAutomated: true },
         });
         await this.audit.record({
           action: 'FINANCIAL_PERIOD_AUTO_OPENED', entity: 'financial_period', entityId: period.id, branchId: branch.id,

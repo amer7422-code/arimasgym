@@ -12,6 +12,7 @@ describe('ManualJournalService approval controls', () => {
   function setup() {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      $executeRaw: jest.fn().mockResolvedValue(1),
       ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: '1000', isActive: true, isPosting: true }, { code: '4000', isActive: true, isPosting: true }]) },
       manualJournalDraft: {
         findUnique: jest.fn().mockResolvedValue(draft),

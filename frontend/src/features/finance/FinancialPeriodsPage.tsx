@@ -251,7 +251,7 @@ export default function FinancialPeriodsPage({
       </Panel>}
 
 
-      {!loading && (canManageSettings || canReview || canClose || canReopen) && <Panel>
+      {!loading && <Panel>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2"><CalendarDays className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.completeness}</h2></div>
           <div className="flex flex-wrap items-center gap-2">

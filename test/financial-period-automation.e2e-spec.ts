@@ -28,6 +28,31 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
 
   afterAll(async () => { await app?.close(); });
 
+  it('allows manual period creation only in MANUAL mode', async () => {
+    await request(app.getHttpServer())
+      .post('/finance/periods')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ branchId, name: 'Manual period in auto mode', startsOn: '2026-12-20', endsOn: '2026-12-20' })
+      .expect(409);
+
+    const disabled = await prisma.branch.create({ data: { code: 'DISPM', name: 'Disabled periods test' } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: disabled.id, mode: 'DISABLED' } });
+    await request(app.getHttpServer())
+      .post('/finance/periods')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ branchId: disabled.id, name: 'Manual period while disabled', startsOn: '2026-12-20', endsOn: '2026-12-20' })
+      .expect(409);
+
+    const manual = await prisma.branch.create({ data: { code: 'MANPM', name: 'Manual periods test' } });
+    const created = await request(app.getHttpServer())
+      .post('/finance/periods')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ branchId: manual.id, name: 'Manual monthly period', startsOn: '2026-12-01', endsOn: '2026-12-31' })
+      .expect(201);
+    expect(created.body.branchId).toBe(manual.id);
+    expect(created.body.isAutomated).toBe(false);
+  });
+
   it('opens and closes exactly once when multiple workers race at the daily boundaries', async () => {
     const opening = new Date('2026-12-20T10:00:00.000Z'); // 12:00 branch-local; scheduled 10:00–18:00
     const opened = await Promise.all([automation.runOnce(opening), automation.runOnce(opening)]);

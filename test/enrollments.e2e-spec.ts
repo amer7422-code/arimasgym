@@ -35,6 +35,9 @@ describe('add member and subscription (e2e)', () => {
     ids.owner = owner.userId;
     ids.b1 = (await as(tok.owner).post('/branches', { code: 'ENR1', name: 'فرع التسجيل' }).expect(201)).body.id;
     ids.b2 = (await as(tok.owner).post('/branches', { code: 'ENR2', name: 'فرع آخر' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b1, name: 'Enrollment test period', startsOn: localDate, endsOn: localDate }).expect(201);
+    await as(tok.owner).post('/finance/periods', { branchId: ids.b2, name: 'Enrollment test period', startsOn: localDate, endsOn: localDate }).expect(201);
     const rec = await staffWithToken(app, prisma, '+249950000002', [{ role: 'RECEPTIONIST', branchId: ids.b1 }]);
     tok.rec = rec.token;
     ids.rec = rec.userId;

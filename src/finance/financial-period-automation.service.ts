@@ -40,11 +40,10 @@ export class FinancialPeriodAutomationService {
       const clock = localClock(branch.timezone, now);
       const previousDate = addDays(clock.date, -1);
       const previousWeekday = (clock.weekday + 6) % 7;
-      const [hours, closure, previousHours, previousClosure] = await Promise.all([
+      const [hours, closure, previousHours] = await Promise.all([
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),
         tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: toDbDate(clock.date) }, endsOn: { gte: toDbDate(clock.date) } }, select: { id: true } }),
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: previousWeekday }, select: { openMinute: true, closeMinute: true } }),
-        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: toDbDate(previousDate) }, endsOn: { gte: toDbDate(previousDate) } }, select: { id: true } }),
       ]);
 
       // A split overnight schedule may end yesterday at 24:00. Close yesterday's period at today's midnight.

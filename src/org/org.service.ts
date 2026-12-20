@@ -7,7 +7,7 @@ import { hashPassword } from '../auth/password';
 import { loadStaffContext, settingsFor } from '../auth/staff-loader';
 import { hasPermission, narrowScopeToPermissions, resolveStaffContext, type StaffContext } from '../auth/staff-scope';
 import { TokensService } from '../auth/tokens.service';
-import { addDays, isValidTimeZone, todayIn } from '../common/dates';
+import { isValidTimeZone, todayIn } from '../common/dates';
 import type { Permission } from '../common/permissions';
 import { PrismaService } from '../prisma/prisma.service';
 import type { NotificationPreferenceDto, NotificationPreferencesResponse } from '../notifications/notifications.dto';

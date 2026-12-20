@@ -53,8 +53,11 @@ One settings record per branch:
 - Missed scheduler windows must be reconciled on the next successful run without generating duplicate periods or silently closing a period before the branch's final daily close.
 
 ## Permissions and audit
-- Period settings read: finance period read permission, branch-scoped.
-- Period settings update and manual create/review/close/reopen: dedicated finance period permissions, branch-scoped, with OWNER override according to existing permission policy.
+- Add dedicated RBAC codes: finance.period.read, finance.period.settings.manage, finance.period.create, finance.period.review, finance.period.close, and finance.period.reopen. All are BRANCH-level permissions; OWNER retains the existing owner override.
+- Period settings read: finance.period.read, branch-scoped.
+- Settings update: finance.period.settings.manage, branch-scoped.
+- Manual create/review/close/reopen: their corresponding dedicated permissions, branch-scoped.
+- Add every code to PERMISSIONS, PERMISSION_LEVELS, ROLE_PERMISSIONS, PERMISSION_INFO, permission_catalog migration, and authorization/OpenAPI tests. Defaults are OWNER-only until explicitly delegated.
 - Never rely on branch.manage for accounting period operations.
 - Audit every settings change, manual lifecycle transition, automatic open, and automatic close.
 

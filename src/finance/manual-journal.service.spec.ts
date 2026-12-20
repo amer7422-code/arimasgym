@@ -35,6 +35,14 @@ describe('ManualJournalService approval controls', () => {
     expect(tx.manualJournalDraft.update).toHaveBeenCalledTimes(1);
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'MANUAL_JOURNAL_APPROVED' }), tx);
   });
+  it('takes the branch lock before the draft lock for month-end serialization', async () => {
+    const { service, tx } = setup();
+    await service.approve({ userId: 'reviewer-1', branchScope: { kind: 'all' } } as never, 'draft-1');
+    const lockSql = tx.$executeRaw.mock.calls.map(([parts]) => parts.join(''));
+    expect(lockSql).toHaveLength(2);
+    expect(lockSql[0]).toContain('71031');
+    expect(lockSql[1]).toContain('71032');
+  });
   it('does not allow a draft to be approved before submission', async () => {
     const { service, tx } = setup();
     tx.manualJournalDraft.findUnique.mockResolvedValue({ ...draft, status: 'DRAFT' });

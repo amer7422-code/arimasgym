@@ -25,7 +25,7 @@ export class FinancialMonthEndFinalizationService {
       if (outcome === 'CLOSED') result.finalized += 1;
       if (outcome === 'BLOCKED') {
         result.blocked += 1;
-        this.logger.warn(`Month-end finalization blocked by outstanding daily periods or manual journals (branchId=${setting.branch.id})`);
+        this.logger.warn(`Month-end finalization blocked by daily periods, manual journals, or unproven historical operating dates (branchId=${setting.branch.id})`);
       }
     }
     return result;

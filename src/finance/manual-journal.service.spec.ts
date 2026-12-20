@@ -1,14 +1,16 @@
 import { ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { ManualJournalService } from './manual-journal.service';
 
 describe('ManualJournalService approval controls', () => {
   const draft = {
     id: 'draft-1', branchId: 'branch-1', createdById: 'creator-1', status: 'SUBMITTED',
-    lines: [{ debit: { toString: () => '100.00' }, credit: { toString: () => '0.00' } }, { debit: { toString: () => '0.00' }, credit: { toString: () => '100.00' } }],
+    lines: [{ accountCode: '1000', debit: new Prisma.Decimal(100), credit: new Prisma.Decimal(0) }, { accountCode: '4000', debit: new Prisma.Decimal(0), credit: new Prisma.Decimal(100) }],
   };
   function setup() {
     const tx = {
       $queryRaw: jest.fn().mockResolvedValue([]),
+      ledgerAccount: { findMany: jest.fn().mockResolvedValue([{ code: '1000', isActive: true, isPosting: true }, { code: '4000', isActive: true, isPosting: true }]) },
       manualJournalDraft: {
         findUnique: jest.fn().mockResolvedValue(draft),
         update: jest.fn().mockResolvedValue({ ...draft, status: 'APPROVED' }),

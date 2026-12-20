@@ -44,7 +44,7 @@ export default function FinancialPeriodsPage({
   isArabic, branchId, branchName, currency, canManageSettings, canCreate, canReview, canClose, canReopen,
 }: Props) {
   const [periods, setPeriods] = useState<FinancialPeriod[]>([]);
-  const [settings, setSettings] = useState<PeriodSettings>({ branchId, mode: 'MANUAL', updatedAt: null });
+  const [settings, setSettings] = useState<PeriodSettings>({ branchId, mode: 'MANUAL', autoDailyEffectiveFrom: null, updatedAt: null });
   const [modeDraft, setModeDraft] = useState<PeriodMode>('MANUAL');
   const [autoDailyEffectiveFrom, setAutoDailyEffectiveFrom] = useState(today);
   const [name, setName] = useState('');

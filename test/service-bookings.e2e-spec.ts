@@ -43,6 +43,8 @@ describe('service bookings (e2e)', () => {
     await resetDatabase(prisma);
     tok.owner = (await staffWithToken(app, prisma, '+249960000001', [{ role: 'OWNER' }])).token;
     ids.a = (await as(tok.owner).post('/branches', { code: 'BKA', name: 'فرع الحجز' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await as(tok.owner).post('/finance/periods', { branchId: ids.a, name: 'Service booking test period', startsOn: localDate, endsOn: localDate }).expect(201);
     tok.manager = (await staffWithToken(app, prisma, '+249960000002', [{ role: 'BRANCH_MANAGER', branchId: ids.a }])).token;
     const rec = await staffWithToken(app, prisma, '+249960000003', [{ role: 'RECEPTIONIST', branchId: ids.a }]);
     tok.rec = rec.token;

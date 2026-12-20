@@ -125,7 +125,7 @@ export default function FinancialPeriodsPage({
     activeBranch.current = branchId;
     requestVersion.current += 1;
     setPeriods([]);
-    setSettings({ branchId, mode: 'MANUAL', updatedAt: null });
+    setSettings({ branchId, mode: 'MANUAL', autoDailyEffectiveFrom: null, updatedAt: null });
     setModeDraft('MANUAL');
     setAutoDailyEffectiveFrom(today());
     setActionTarget(null);

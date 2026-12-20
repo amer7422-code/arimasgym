@@ -1,4 +1,8 @@
+import { BadRequestException } from '@nestjs/common';
 import { FinancialMonthEndFinalizationService } from './financial-month-end-finalization.service';
+import type { StaffContext } from '../auth/staff-scope';
+
+const staff: StaffContext = { userId: 'owner-1', roles: ['OWNER'], permissions: new Set(), branchScope: { kind: 'all' }, grants: [] };
 
 describe('FinancialMonthEndFinalizationService', () => {
   const branch = { id: 'branch-1', timezone: 'Africa/Cairo', isActive: true };
@@ -18,6 +22,20 @@ describe('FinancialMonthEndFinalizationService', () => {
     const calendarHistory = { expectedOperatingDates: jest.fn().mockResolvedValue(null) };
     return { service: new FinancialMonthEndFinalizationService(prisma as never, audit as never, calendarHistory as never), tx, prisma, audit, calendarHistory };
   }
+
+
+  it('exposes actionable month-end blockers to an authorized branch reader', async () => {
+    const { service, calendarHistory } = setup();
+    const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
+    expect(result.eligible).toBe(false);
+    expect(result.reasons).toContain('OPERATING_CALENDAR_COVERAGE_GAP');
+    expect(calendarHistory.expectedOperatingDates).toHaveBeenCalled();
+  });
+
+  it('rejects invalid month inspection input', async () => {
+    const { service } = setup();
+    await expect(service.inspectMonth(staff, 'branch-1', 2026, 13)).rejects.toThrow(BadRequestException);
+  });
 
   it('finalizes a completed local month once after daily periods are closed', async () => {
     const { service, tx, audit } = setup();

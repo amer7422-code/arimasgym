@@ -29,7 +29,7 @@ export class OperatingCalendarRevisionService {
     source: CalendarSource,
     reason: string,
   ) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) || !reason.trim()) {
+    if (!isDateString(effectiveFrom) || !reason.trim()) {
       throw new BadRequestException('A valid effective date and reason are required for an operating calendar revision');
     }
     let effectiveDate = toDbDate(effectiveFrom);

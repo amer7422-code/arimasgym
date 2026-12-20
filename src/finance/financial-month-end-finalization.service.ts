@@ -57,6 +57,8 @@ export class FinancialMonthEndFinalizationService {
         const endsOn = new Date(Date.UTC(y, m, 0));
         candidates.set(key, { year: y, month: m, startsOn, endsOn });
       }
+      let finalized = 0;
+      let blocked = false;
       for (const candidate of [...candidates.values()].sort((a, b) => a.startsOn.getTime() - b.startsOn.getTime())) {
         const existing = await tx.financialMonthEndFinalization.findUnique({
           where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
@@ -67,10 +69,13 @@ export class FinancialMonthEndFinalizationService {
             where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
             select: { status: true },
           }),
-          tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+          tx.manualJournalDraft.count({ where: { branchId, createdAt: { lt: new Date(Date.UTC(candidate.year, candidate.month, 1)) }, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
         ]);
         if (intersecting.length === 0) continue;
-        if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) return 'BLOCKED';
+        if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
+          blocked = true;
+          break;
+        }
         const record = await tx.financialMonthEndFinalization.create({
           data: { branchId, year: candidate.year, month: candidate.month, startsOn: candidate.startsOn, endsOn: candidate.endsOn },
         });
@@ -79,9 +84,10 @@ export class FinancialMonthEndFinalizationService {
           entityId: record.id, branchId,
           data: { year: candidate.year, month: candidate.month, timezone: branch.timezone, source: 'AUTO_MONTH_END_WORKER' },
         }, tx);
-        return 'CLOSED';
+        finalized += 1;
       }
-      return 'SKIPPED';
+      if (blocked) return 'BLOCKED';
+      return finalized > 0 ? 'CLOSED' : 'SKIPPED';
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 

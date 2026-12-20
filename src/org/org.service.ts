@@ -144,7 +144,7 @@ export class OrgService {
 
   async updateBranch(id: string, dto: UpdateBranchDto): Promise<BranchResponse> {
     return this.prisma.$transaction(async (tx) => {
-      // Keep timezone/currency changes ordered with ledger posting, period automation, and schedule edits.
+      // Serialize branch activation/metadata changes with period automation and schedule edits.
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71031))`;
       const before = await tx.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
       if (!before) throw new NotFoundException();

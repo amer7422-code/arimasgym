@@ -38309,6 +38309,108 @@
         ],
         "x-branch-scope": "Reconciliation writes only to the requested accessible branch."
       }
+    },
+    "/finance/periods/month-end/{branchId}/completeness": {
+      "get": {
+        "operationId": "get_finance_periods_month_end_branchId_completeness",
+        "summary": "Inspect month-end completeness and actionable blockers for a branch",
+        "tags": [
+          "Finance"
+        ],
+        "x-auth-mode": "staff",
+        "x-required-permissions": [
+          "finance.period.read"
+        ],
+        "parameters": [
+          {
+            "name": "branchId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "year",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 2000,
+              "maximum": 9999
+            }
+          },
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Month-end completeness proof and blockers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthEndCompletenessResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid year or month",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication required",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Permission or branch-scope denial",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Branch not found or not visible",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "StaffBearer": []
+          }
+        ],
+        "x-branch-scope": "Month completeness is isolated to the requested accessible branch."
+      }
     }
   },
   "components": {
@@ -55755,6 +55857,76 @@
           },
           "evidenceReference": {
             "type": "string"
+          }
+        }
+      },
+      "MonthEndCompletenessResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "branchId",
+          "year",
+          "month",
+          "eligible",
+          "alreadyFinalized",
+          "expectedOperatingDateCount",
+          "missingExpectedDates",
+          "nonClosedPeriodIds",
+          "pendingJournalDrafts",
+          "reasons"
+        ],
+        "properties": {
+          "branchId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "year": {
+            "type": "integer"
+          },
+          "month": {
+            "type": "integer"
+          },
+          "eligible": {
+            "type": "boolean"
+          },
+          "alreadyFinalized": {
+            "type": "boolean"
+          },
+          "expectedOperatingDateCount": {
+            "type": "integer",
+            "nullable": true
+          },
+          "missingExpectedDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "nonClosedPeriodIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "pendingJournalDrafts": {
+            "type": "integer"
+          },
+          "reasons": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "AUTO_DAILY_NOT_ENABLED",
+                "AUTO_DAILY_EFFECTIVE_DATE_MISSING",
+                "PARTIAL_ACTIVATION_MONTH",
+                "OPERATING_CALENDAR_COVERAGE_GAP",
+                "MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD",
+                "NON_CLOSED_FINANCIAL_PERIOD",
+                "PENDING_MANUAL_JOURNAL_DRAFTS"
+              ]
+            }
           }
         }
       }

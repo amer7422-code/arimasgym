@@ -191,6 +191,25 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: manual.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('closes stale automated periods after the weekly schedule changes', async () => {
+    const changed = await prisma.branch.create({ data: { code: 'SCHCH', name: 'Changed schedule recovery', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: changed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: changed.id, mode: 'AUTO_DAILY' } });
+    await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
+    const sunday = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: changed.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
+    });
+
+    await prisma.branchOpeningHours.deleteMany({ where: { branchId: changed.id } });
+    await prisma.branchOpeningHours.create({ data: { branchId: changed.id, weekday: 1, openMinute: 600, closeMinute: 1080 } });
+    const monday = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+    expect(monday.closed).toBe(1);
+    expect(monday.opened).toBe(1);
+    expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: sunday.id } })).status).toBe('CLOSED');
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: sunday.id } })).toBe(1);
+    await prisma.financialPeriodSettings.update({ where: { branchId: changed.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('rechecks branch activation after acquiring the worker lock', async () => {
     const inactive = await prisma.branch.create({
       data: { code: 'INACT', name: 'Inactive branch automation test', timezone: 'Africa/Khartoum', isActive: false },

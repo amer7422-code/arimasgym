@@ -68,6 +68,14 @@ export class LedgerService {
           WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "firstOpen",
         (SELECT MAX(h.close_minute)::int FROM branch_opening_hours h
           WHERE h.branch_id = b.id AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int) AS "finalClose",
+        EXISTS (SELECT 1 FROM branch_opening_hours h
+          WHERE h.branch_id = b.id
+            AND h.weekday = EXTRACT(DOW FROM pc.instant AT TIME ZONE b.timezone)::int
+            AND h.open_minute <= (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+              + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int)
+            AND (EXTRACT(HOUR FROM pc.instant AT TIME ZONE b.timezone)::int * 60
+              + EXTRACT(MINUTE FROM pc.instant AT TIME ZONE b.timezone)::int) < h.close_minute
+        ) AS "isWithinHours",
         EXISTS (SELECT 1 FROM branch_closures c
           WHERE c.branch_id = b.id
             AND c.starts_on <= (pc.instant AT TIME ZONE b.timezone)::date
@@ -82,8 +90,7 @@ export class LedgerService {
     if (!periodState.length) throw new BadRequestException('Unknown branch for ledger posting');
     if (periodState[0].mode === 'AUTO_DAILY' && (
       periodState[0].firstOpen === null || periodState[0].finalClose === null ||
-      periodState[0].isClosed || periodState[0].localMinute < periodState[0].firstOpen ||
-      periodState[0].localMinute >= periodState[0].finalClose
+      periodState[0].isClosed || !periodState[0].isWithinHours
     )) {
       throw new ConflictException('Ledger posting is outside the branch AUTO_DAILY financial period hours');
     }

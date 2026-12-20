@@ -1,0 +1,30 @@
+-- ACC-01F: effective-dated operating calendar evidence.
+CREATE TABLE "operating_calendar_revisions" (
+  "id" UUID NOT NULL,
+  "branch_id" UUID NOT NULL,
+  "effective_from" DATE NOT NULL,
+  "effective_to" DATE,
+  "timezone" VARCHAR(100) NOT NULL,
+  "weekly_hours" JSONB NOT NULL,
+  "closures" JSONB NOT NULL,
+  "source" VARCHAR(40) NOT NULL,
+  "reason" VARCHAR(500) NOT NULL,
+  "actor_id" UUID,
+  "recorded_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT "operating_calendar_revisions_pkey" PRIMARY KEY ("id"),
+  CONSTRAINT "operating_calendar_revisions_branch_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "operating_calendar_revisions_date_check" CHECK ("effective_to" IS NULL OR "effective_to" >= "effective_from"),
+  CONSTRAINT "operating_calendar_revisions_timezone_check" CHECK (length(trim("timezone")) > 0),
+  CONSTRAINT "operating_calendar_revisions_reason_check" CHECK (length(trim("reason")) > 0)
+);
+CREATE INDEX "operating_calendar_revisions_branch_effective_idx"
+  ON "operating_calendar_revisions"("branch_id", "effective_from", "recorded_at");
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+ALTER TABLE "operating_calendar_revisions"
+  ADD CONSTRAINT "operating_calendar_revisions_no_overlap"
+  EXCLUDE USING gist (
+    "branch_id" WITH =,
+    daterange("effective_from", COALESCE("effective_to", 'infinity'::date), '[)') WITH &&
+  );
+ALTER TABLE "financial_period_settings"
+  ADD COLUMN "auto_daily_effective_from" DATE;

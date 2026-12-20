@@ -1,5 +1,7 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import { Prisma } from '@prisma/client';
+import { LedgerService } from '../src/finance/ledger.service';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
@@ -40,5 +42,19 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     });
     expect(period.status).toBe('CLOSED');
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId } })).toBe(1);
+
+    // DISABLED must bypass both the service gate and the database trigger, even when a CLOSED period covers today.
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
+    const accounts = await prisma.ledgerAccount.findMany({ where: { isActive: true, isPosting: true }, orderBy: { code: 'asc' }, take: 2, select: { code: true } });
+    expect(accounts).toHaveLength(2);
+    const ledger = app.get(LedgerService);
+    const entryId = await prisma.$transaction((tx) => ledger.post(tx, {
+      branchId, currency: 'SDG', sourceType: 'ACC_01D_DISABLED_MODE_TEST',
+      lines: [
+        { account: accounts[0].code, debit: new Prisma.Decimal(10) },
+        { account: accounts[1].code, credit: new Prisma.Decimal(10) },
+      ],
+    }));
+    expect(await prisma.journalEntry.findUnique({ where: { id: entryId } })).toBeTruthy();
   });
 });

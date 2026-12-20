@@ -209,7 +209,7 @@ export default function FinancialPeriodsPage({
         </div>
       </Panel>}
 
-      {!loading && canCreate && <Panel>
+      {!loading && canCreate && settings.mode === 'MANUAL' && <Panel>
         <div className="mb-4 flex items-center gap-2"><Plus className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.create}</h2></div>
         <form className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => void createPeriod(event)}>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2 lg:col-span-1"><span>{t.name}</span><input className="form-control" maxLength={120} minLength={2} required value={name} onChange={(event) => setName(event.target.value)} /></label>

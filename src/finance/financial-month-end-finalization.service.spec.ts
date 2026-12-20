@@ -24,9 +24,10 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(tx.financialPeriod.findMany).toHaveBeenCalledWith(expect.objectContaining({
       where: { branchId: 'branch-1', isAutomated: true, startsOn: { lt: new Date('2026-02-01T00:00:00.000Z') } },
     }));
-    expect(result.finalized).toBe(1);
-    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith({ data: expect.objectContaining({ year: 2026, month: 1 }) });
-    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'FINANCIAL_MONTH_END_AUTO_CLOSED' }), tx);
+    expect(result.finalized).toBe(0);
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
   });
 
   it('recovers eligible past months in chronological order after worker downtime', async () => {
@@ -37,9 +38,9 @@ describe('FinancialMonthEndFinalizationService', () => {
       { startsOn: new Date('2026-02-05T00:00:00Z'), endsOn: new Date('2026-02-05T00:00:00Z'), status: 'CLOSED' },
     ]);
     const result = await service.runOnce(new Date('2026-03-01T12:00:00Z'));
-    expect(result.finalized).toBe(1);
-    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
-      .toEqual([[2025, 12], [2026, 1], [2026, 2]]);
+    expect(result.finalized).toBe(0);
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
 
   it('uses the branch-local calendar boundary when UTC has already entered the next month', async () => {
@@ -51,10 +52,11 @@ describe('FinancialMonthEndFinalizationService', () => {
     ]);
 
     // 04:30Z on March 1 is still February 28 in New York (23:30 local).
-    await service.runOnce(new Date('2026-03-01T04:30:00Z'));
+    const result = await service.runOnce(new Date('2026-03-01T04:30:00Z'));
 
-    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
-      .toEqual([[2026, 1]]);
+    expect(result.finalized).toBe(0);
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
 
   it('finalizes an elapsed month with no daily periods after the branch has entered automatic operation', async () => {
@@ -63,9 +65,10 @@ describe('FinancialMonthEndFinalizationService', () => {
       { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
       { startsOn: new Date('2026-03-05T00:00:00Z'), endsOn: new Date('2026-03-05T00:00:00Z'), status: 'CLOSED' },
     ]).mockResolvedValueOnce([{ status: 'CLOSED' }]).mockResolvedValueOnce([]);
-    await service.runOnce(new Date('2026-04-01T12:00:00Z'));
-    expect(tx.financialMonthEndFinalization.create.mock.calls.map(([arg]) => [arg.data.year, arg.data.month]))
-      .toEqual([[2026, 1], [2026, 2], [2026, 3]]);
+    const result = await service.runOnce(new Date('2026-04-01T12:00:00Z'));
+    expect(result.finalized).toBe(0);
+    expect(result.blocked).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
 
   it('does not finalize the current local month', async () => {

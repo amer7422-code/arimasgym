@@ -89,7 +89,7 @@ export class FinancialPeriodAutomationService {
       const isDailyPeriod = existing?.startsOn.getTime() === date.getTime() && existing?.endsOn.getTime() === date.getTime();
 
       if (closure) {
-        if (isDailyPeriod && existing?.isAutomated === true && existing.status === 'OPEN') {
+        if (isDailyPeriod && existing?.isAutomated === true && existing.status === 'OPEN' && existing.reopenedAt === null) {
           await tx.financialPeriod.update({
             where: { id: existing.id },
             data: { status: 'CLOSED', closedAt: now, closeReason: 'Automatic close because the branch is closed for this date.' },

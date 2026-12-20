@@ -3,6 +3,7 @@ import request from 'supertest';
 import { Prisma } from '@prisma/client';
 import { LedgerService } from '../src/finance/ledger.service';
 import { FinancialPeriodAutomationService } from '../src/finance/financial-period-automation.service';
+import { FinancialPeriodService } from '../src/finance/financial-period.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { createTestApp, resetDatabase, staffWithToken } from './helpers';
 
@@ -56,5 +57,54 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       ],
     }));
     expect(await prisma.journalEntry.findUnique({ where: { id: entryId } })).toBeTruthy();
+  });
+
+  it('serializes a close against a ledger post so the post cannot pass after close', async () => {
+    const branch = await request(app.getHttpServer()).post('/branches')
+      .set('Authorization', `Bearer ${ownerToken}`).send({ code: 'RACEP', name: 'Period race test' }).expect(201);
+    const raceBranchId = branch.body.id as string;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const created = await request(app.getHttpServer()).post('/finance/periods')
+      .set('Authorization', `Bearer ${ownerToken}`)
+      .send({ branchId: raceBranchId, name: 'Race test period', startsOn: localDate, endsOn: localDate }).expect(201);
+    const periodId = created.body.id as string;
+    const accounts = await prisma.ledgerAccount.findMany({ where: { isActive: true, isPosting: true }, orderBy: { code: 'asc' }, take: 2, select: { code: true } });
+    const ledger = app.get(LedgerService);
+    let release!: () => void;
+    let locked!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const acquired = new Promise<void>((resolve) => { locked = resolve; });
+    const holder = prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${raceBranchId}, 71031))`;
+      locked();
+      await gate;
+    }, { timeout: 30_000 });
+    await acquired;
+
+    const closeRequest = request(app.getHttpServer()).post(`/finance/periods/${periodId}/close`)
+      .set('Authorization', `Bearer ${ownerToken}`).send({ reason: 'Race test close' });
+    const waitForLockers = async (expected: number) => {
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        const rows = await prisma.$queryRawUnsafe<{ n: number }[]>(`SELECT count(*)::int AS n FROM pg_stat_activity WHERE wait_event_type = 'Lock' AND state = 'active' AND query ILIKE '%pg_advisory_xact_lock%'`);
+        if ((rows[0]?.n ?? 0) >= expected) return;
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+      throw new Error(`Expected ${expected} transactions waiting for the branch advisory lock`);
+    };
+    const closePromise = Promise.resolve(closeRequest);
+    await waitForLockers(1);
+    const postPromise = prisma.$transaction((tx) => ledger.post(tx, {
+      branchId: raceBranchId, currency: 'SDG', sourceType: 'ACC_01D_CLOSE_POST_RACE',
+      lines: [
+        { account: accounts[0].code, debit: new Prisma.Decimal(20) },
+        { account: accounts[1].code, credit: new Prisma.Decimal(20) },
+      ],
+    }));
+    await waitForLockers(2);
+    release();
+    await holder;
+    await closePromise.then((response) => expect(response.status).toBe(201));
+    await expect(postPromise).rejects.toThrow('requires exactly one OPEN financial period');
+    expect(await prisma.journalEntry.count({ where: { branchId: raceBranchId, sourceType: 'ACC_01D_CLOSE_POST_RACE' } })).toBe(0);
   });
 });

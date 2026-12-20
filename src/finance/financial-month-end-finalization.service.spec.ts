@@ -6,7 +6,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(1),
       branch: { findUnique: jest.fn().mockResolvedValue(branch) },
-      financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'AUTO_DAILY' }) },
+      financialPeriodSettings: { findUnique: jest.fn().mockResolvedValue({ mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-01-01T00:00:00.000Z') }) },
       financialPeriod: { findMany: jest.fn().mockResolvedValue([
         { startsOn: new Date('2026-01-05T00:00:00Z'), endsOn: new Date('2026-01-05T00:00:00Z'), status: 'CLOSED' },
       ]) },
@@ -23,7 +23,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     const { service, tx, audit } = setup();
     const result = await service.runOnce(new Date('2026-02-01T12:00:00Z'));
     expect(tx.financialPeriod.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { branchId: 'branch-1', isAutomated: true, startsOn: { lt: new Date('2026-02-01T00:00:00.000Z') } },
+      where: { branchId: 'branch-1', startsOn: { lte: new Date('2026-01-31T00:00:00.000Z') }, endsOn: { gte: new Date('2026-01-01T00:00:00.000Z') } },
     }));
     expect(result.finalized).toBe(0);
     expect(result.blocked).toBe(1);

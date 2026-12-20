@@ -191,6 +191,27 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: manual.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('does not auto-close a daily period after an owner manually reopens it', async () => {
+    const reopened = await prisma.branch.create({ data: { code: 'REOPEN', name: 'Reopened daily period', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: reopened.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({ data: { branchId: reopened.id, mode: 'AUTO_DAILY' } });
+    await automation.runOnce(new Date('2026-12-20T10:00:00.000Z')); // Sunday 12:00 local.
+    const period = await prisma.financialPeriod.findUniqueOrThrow({
+      where: { branchId_startsOn: { branchId: reopened.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
+    });
+    await automation.runOnce(new Date('2026-12-20T16:00:00.000Z')); // Sunday 18:00 local.
+    await request(app.getHttpServer()).post(`/finance/periods/${period.id}/reopen`)
+      .set('Authorization', `Bearer ${ownerToken}`).send({ reason: 'Owner correction after daily close' }).expect(201);
+
+    await automation.runOnce(new Date('2026-12-20T17:00:00.000Z')); // Later on Sunday.
+    await automation.runOnce(new Date('2026-12-21T10:00:00.000Z')); // Monday reconciliation.
+    const unchanged = await prisma.financialPeriod.findUniqueOrThrow({ where: { id: period.id } });
+    expect(unchanged.status).toBe('OPEN');
+    expect(unchanged.reopenedAt).not.toBeNull();
+    expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', entityId: period.id } })).toBe(1);
+    await prisma.financialPeriodSettings.update({ where: { branchId: reopened.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('closes stale automated periods after the weekly schedule changes', async () => {
     const changed = await prisma.branch.create({ data: { code: 'SCHCH', name: 'Changed schedule recovery', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: changed.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });

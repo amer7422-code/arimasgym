@@ -107,6 +107,7 @@ export class FinancialPeriodService {
       if (!branch) throw new NotFoundException('Branch not found');
       const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
       const currentMode = before?.mode ?? 'MANUAL';
+      const needsActivationDate = dto.mode === 'AUTO_DAILY' && (!before || currentMode !== 'AUTO_DAILY' || !before.autoDailyEffectiveFrom);
       if (currentMode !== dto.mode && dto.mode !== 'DISABLED') {
         const activePeriods = await tx.financialPeriod.count({ where: { branchId, status: { in: ['OPEN', 'REVIEW'] } } });
         if (activePeriods > 0) {

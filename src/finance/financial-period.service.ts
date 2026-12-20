@@ -3,7 +3,7 @@ import { Prisma } from '@prisma/client';
 import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { PrismaService } from '../prisma/prisma.service';
-import type { CreateFinancialPeriodDto, PeriodReasonDto } from './financial-period.dto';
+import type { CreateFinancialPeriodDto, PeriodReasonDto, UpdateFinancialPeriodSettingsDto } from './financial-period.dto';
 
 @Injectable()
 export class FinancialPeriodService {
@@ -72,6 +72,39 @@ export class FinancialPeriodService {
       return updated;
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
+
+  async getSettings(staff: StaffContext, branchId: string) {
+    assertBranch(staff, branchId);
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+    if (!branch) throw new NotFoundException('Branch not found');
+    const settings = await this.prisma.financialPeriodSettings.findUnique({ where: { branchId } });
+    return settings ?? { branchId, mode: 'MANUAL' as const, updatedById: null, createdAt: null, updatedAt: null };
+  }
+
+  async updateSettings(staff: StaffContext, branchId: string, dto: UpdateFinancialPeriodSettingsDto) {
+    assertBranch(staff, branchId);
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
+      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+      if (!branch) throw new NotFoundException('Branch not found');
+      if (dto.mode === 'AUTO_DAILY') {
+        const scheduledIntervals = await tx.branchOpeningHours.count({ where: { branchId } });
+        if (scheduledIntervals === 0) throw new BadRequestException('AUTO_DAILY requires explicit branch opening hours; an always-open schedule has no safe closing boundary');
+      }
+      const before = await tx.financialPeriodSettings.findUnique({ where: { branchId } });
+      const updated = await tx.financialPeriodSettings.upsert({
+        where: { branchId },
+        create: { branchId, mode: dto.mode, updatedById: staff.userId },
+        update: { mode: dto.mode, updatedById: staff.userId },
+      });
+      await this.audit.record({
+        action: 'FINANCIAL_PERIOD_SETTINGS_UPDATED', entity: 'financial_period_settings', entityId: branchId, branchId,
+        data: { beforeMode: before?.mode ?? 'MANUAL', afterMode: updated.mode },
+      }, tx);
+      return updated;
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   private date(value: string): Date {
     const date = new Date(`${value}T00:00:00.000Z`);
     if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException('Invalid calendar date');

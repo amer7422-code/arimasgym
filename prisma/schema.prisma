@@ -262,6 +262,7 @@ model FinancialPeriod {
   reopenedById   String?               @map("reopened_by_id") @db.Uuid
   reopenReason   String?               @map("reopen_reason") @db.VarChar(500)
   createdById    String?               @map("created_by_id") @db.Uuid
+  isAutomated    Boolean               @default(false) @map("is_automated")
   createdAt      DateTime              @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime              @updatedAt @map("updated_at") @db.Timestamptz(6)
 

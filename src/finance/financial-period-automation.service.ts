@@ -108,7 +108,7 @@ export class FinancialPeriodAutomationService {
       if (hours.length === 0) return closedPreviousPeriod ? 'CLOSED' : 'SKIPPED';
       const firstOpen = Math.min(...hours.map((interval) => interval.openMinute));
       const finalClose = Math.max(...hours.map((interval) => interval.closeMinute));
-      if (clock.minute >= firstOpen && clock.minute < finalClose) {
+      if (hours.some((interval) => clock.minute >= interval.openMinute && clock.minute < interval.closeMinute)) {
         if (existing) return 'SKIPPED';
         const period = await tx.financialPeriod.create({
           data: { branchId: branch.id, name: `Daily ${clock.date}`, startsOn: date, endsOn: date, isAutomated: true },

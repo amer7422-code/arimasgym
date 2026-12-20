@@ -85,6 +85,8 @@ describe('manual journal posting and reversal (PostgreSQL concurrency)', () => {
     creatorId = creator.userId;
 
     branchId = (await post(creatorToken, '/branches', { code: 'MJCA', name: 'Manual Journal Concurrency A' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await post(creatorToken, '/finance/periods', { branchId, name: 'Concurrency test period', startsOn: localDate, endsOn: localDate }).expect(201);
     const accounts = await prisma.ledgerAccount.findMany({
       where: { isActive: true, isPosting: true },
       orderBy: { code: 'asc' },

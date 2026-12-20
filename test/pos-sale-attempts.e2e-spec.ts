@@ -1,5 +1,3 @@
-    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
-    await post(tok.owner, '/finance/periods', { branchId: ids.a, name: 'POS attempts test period', startsOn: localDate, endsOn: localDate }).expect(201);
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PosService } from '../src/pos/pos.service';
@@ -44,6 +42,8 @@ describe('point-of-sale sale attempts (PostgreSQL)', () => {
     tok.owner = owner.token;
     ids.a = (await post(tok.owner, '/branches', { code: 'ATTA', name: 'Attempts A' }).expect(201)).body.id;
     ids.b = (await post(tok.owner, '/branches', { code: 'ATTB', name: 'Attempts B' }).expect(201)).body.id;
+    const localDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Khartoum', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    await post(tok.owner, '/finance/periods', { branchId: ids.a, name: 'POS attempts test period', startsOn: localDate, endsOn: localDate }).expect(201);
     const manager = await staffWithToken(app, prisma, '+249900000982', [{ role: 'BRANCH_MANAGER', branchId: ids.a }]);
     const cashier = await staffWithToken(app, prisma, '+249900000983', [{ role: 'RECEPTIONIST', branchId: ids.a }]);
     const other = await staffWithToken(app, prisma, '+249900000984', [{ role: 'RECEPTIONIST', branchId: ids.a }]);

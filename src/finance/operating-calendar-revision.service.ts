@@ -68,7 +68,7 @@ export class OperatingCalendarRevisionService {
       entityId: revision.id,
       branchId,
       data: {
-        effectiveFrom, timezone: branch.timezone, source, reason: reason.trim(),
+        effectiveFrom: fromDbDate(revision.effectiveFrom), timezone: branch.timezone, source, reason: reason.trim(),
         weeklyIntervalCount: weeklyHours.length, closureCount: closures.length,
         supersedesRevisionId: previous?.id ?? null,
       },

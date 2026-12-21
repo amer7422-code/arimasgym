@@ -42,7 +42,9 @@ export class FinancialPeriodAutomationService {
 
       const now = requestedNow ?? new Date();
       const clock = localClock(currentBranch.timezone, now);
-      if (current.autoDailyEffectiveFrom && clock.date < current.autoDailyEffectiveFrom.toISOString().slice(0, 10)) return 'SKIPPED';
+      // Legacy AUTO_DAILY settings without a verified activation date must remain inert.
+      // They are repaired explicitly through finance settings before the worker may run.
+      if (!current.autoDailyEffectiveFrom || clock.date < current.autoDailyEffectiveFrom.toISOString().slice(0, 10)) return 'SKIPPED';
       const date = toDbDate(clock.date);
       const [hours, closure, stalePeriods] = await Promise.all([
         tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),

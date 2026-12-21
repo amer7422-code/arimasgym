@@ -34,7 +34,7 @@ describe('OperatingCalendarRevisionService', () => {
       },
     };
     const prisma = {
-      branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
+      branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', timezone: 'UTC' }) },
       operatingCalendarRevision: { findMany: jest.fn().mockResolvedValue([]) },
       $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)),
     };

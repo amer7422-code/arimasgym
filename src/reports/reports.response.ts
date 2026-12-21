@@ -82,18 +82,32 @@ export interface MonthlyCurrencySummary {
   revenue: string;
   expenses: string;
   net: string;
-  sales: string;
-  salesCount: number;
+  /** Omitted unless report.sales.own or report.sales.all is held in this branch. */
+  sales?: string;
+  /** Omitted unless subscription sales are visible in this branch. */
+  salesCount?: number;
   payments: string;
   refunds: string;
   collectionsNet: string;
 }
+export interface MonthlySalesSeller {
+  sellerId: string | null;
+  sellerName: string | null;
+  currency: string;
+  sales: string;
+  salesCount: number;
+}
 export interface MonthlyReportBranch {
   branch: { id: string; code: string; name: string; currency: string };
   byCurrency: Record<string, MonthlyCurrencySummary>;
+  /** The effective, permission-checked view for this branch. */
+  salesView?: 'own' | 'all';
+  salesBySeller?: MonthlySalesSeller[];
 }
 export interface MonthlyReportResponse {
   month: string;
   branches: MonthlyReportBranch[];
   totalByCurrency: Record<string, MonthlyCurrencySummary>;
+  /** Present only when both modes are granted across every returned branch. */
+  salesViewOptions?: Array<'own' | 'all'>;
 }

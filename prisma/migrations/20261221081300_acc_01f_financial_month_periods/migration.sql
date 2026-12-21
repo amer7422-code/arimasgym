@@ -13,7 +13,7 @@ CREATE TABLE "financial_month_periods" (
   "created_at" TIMESTAMPTZ(6) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updated_at" TIMESTAMPTZ(6) NOT NULL,
   CONSTRAINT "financial_month_periods_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "financial_month_periods_branch_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
+  CONSTRAINT "financial_month_periods_branch_id_fkey" FOREIGN KEY ("branch_id") REFERENCES "branches"("id") ON DELETE RESTRICT ON UPDATE CASCADE,
   CONSTRAINT "financial_month_periods_month_check" CHECK ("month" BETWEEN 1 AND 12),
   CONSTRAINT "financial_month_periods_dates_check" CHECK ("ends_on" >= "starts_on"),
   CONSTRAINT "financial_month_periods_status_check" CHECK ("status" IN ('OPEN', 'CLOSED')),

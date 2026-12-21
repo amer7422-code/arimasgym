@@ -1082,11 +1082,13 @@ describe('gym operations (e2e)', () => {
           },
         },
       });
-      const manualSaleEntry = await prisma.journalEntry.create({
+      const subscription = await prisma.subscription.findFirstOrThrow({ where: { memberId: ids.m1 } });
+      await prisma.subscription.update({ where: { id: subscription.id }, data: { sellerId: ids.owner } });
+      const subscriptionSaleEntry = await prisma.journalEntry.create({
         data: {
           branchId: ids.b1,
           currency: 'USD',
-          sourceType: 'MONTHLY_MANUAL_INVOICE_TEST',
+          sourceType: 'MONTHLY_SUBSCRIPTION_INVOICE_TEST',
           postedAt: new Date('2025-02-15T12:00:00.000Z'),
           lines: {
             create: [
@@ -1098,22 +1100,23 @@ describe('gym operations (e2e)', () => {
       });
       await prisma.invoice.create({
         data: {
-          invoiceNo: 'MONTHLY-MANUAL-2025-02',
+          invoiceNo: 'MONTHLY-SUBSCRIPTION-2025-02',
           branchId: ids.b1,
           memberId: ids.m1,
-          source: 'MANUAL',
+          source: 'SUBSCRIPTION_SALE',
           status: 'ISSUED',
           issueDate: new Date('2025-02-15T00:00:00.000Z'),
           dueDate: new Date('2025-02-15T00:00:00.000Z'),
           currency: 'USD',
           subtotal: new Prisma.Decimal('35.00'),
           total: new Prisma.Decimal('35.00'),
-          journalEntryId: manualSaleEntry.id,
+          journalEntryId: subscriptionSaleEntry.id,
           lines: {
             create: [{
               lineNo: 1,
               kind: 'FEE',
-              description: 'Manual monthly report test sale',
+              description: 'Subscription monthly report test sale',
+              subscriptionId: subscription.id,
               quantity: new Prisma.Decimal('1.000'),
               unitPrice: new Prisma.Decimal('35.00'),
               netAmount: new Prisma.Decimal('35.00'),

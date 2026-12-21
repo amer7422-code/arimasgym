@@ -52,7 +52,7 @@ export class FinancialPeriodAutomationService {
         // Automated daily periods have no human creator. Catch up every stale daily period,
         // not just yesterday, after a worker outage spanning multiple days.
         tx.financialPeriod.findMany({
-          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, reopenedAt: null, endsOn: { lt: date } },
+          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, reopenedAt: null, startsOn: { gte: current.autoDailyEffectiveFrom }, endsOn: { lt: date } },
           select: { id: true, startsOn: true, endsOn: true },
           orderBy: { startsOn: 'asc' },
         }),

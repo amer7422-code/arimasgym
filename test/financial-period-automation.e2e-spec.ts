@@ -39,6 +39,26 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
   });
 
+
+  it('does not reconcile automated periods dated before the verified activation date', async () => {
+    const legacy = await prisma.branch.create({ data: { code: 'LEGACYPR', name: 'Pre-activation period preservation', timezone: 'Africa/Khartoum' } });
+    await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 1, openMinute: 600, closeMinute: 1080 } });
+    await prisma.financialPeriodSettings.create({
+      data: { branchId: legacy.id, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-12-21T00:00:00.000Z') },
+    });
+    const historical = await prisma.financialPeriod.create({
+      data: {
+        branchId: legacy.id, name: 'Legacy automated period',
+        startsOn: new Date('2026-12-20T00:00:00.000Z'),
+        endsOn: new Date('2026-12-20T00:00:00.000Z'),
+        isAutomated: true,
+      },
+    });
+    await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+    expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: historical.id } })).status).toBe('OPEN');
+    await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('allows manual period creation only in MANUAL mode', async () => {
     await request(app.getHttpServer())
       .post('/finance/periods')

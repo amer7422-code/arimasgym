@@ -1,4 +1,4 @@
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import { BadRequestException } from '@nestjs/common';
 import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { StaffContext } from '../auth/staff-scope';
 import type { ReconcileOperatingCalendarDto } from './financial-period.dto';
@@ -59,23 +59,31 @@ describe('OperatingCalendarRevisionService', () => {
     )).resolves.toEqual(['2025-01-01', '2025-01-03']);
   });
 
-  it('rejects current calendar edits when a future-dated revision is already scheduled', async () => {
+  it('keeps edits before a future activation date effective at that scheduled date', async () => {
     const { service, tx } = setup();
     tx.operatingCalendarRevision.findFirst.mockResolvedValue({
       id: 'future-revision',
       effectiveFrom: new Date('2026-12-25T00:00:00.000Z'),
       effectiveTo: null,
     });
-    await expect(service.appendCurrentSnapshot(
+    await service.appendCurrentSnapshot(
       tx as never,
       'branch-1',
       '2026-12-21',
       staff.userId,
       'BRANCH_HOURS_UPDATED',
       'Weekly branch opening hours updated.',
-    )).rejects.toThrow(ConflictException);
-    expect(tx.operatingCalendarRevision.update).not.toHaveBeenCalled();
-    expect(tx.operatingCalendarRevision.create).not.toHaveBeenCalled();
+    );
+    expect(tx.operatingCalendarRevision.update).toHaveBeenCalledWith({
+      where: { id: 'future-revision' },
+      data: { effectiveTo: new Date('2026-12-25T00:00:00.000Z') },
+    });
+    expect(tx.operatingCalendarRevision.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({
+        effectiveFrom: new Date('2026-12-25T00:00:00.000Z'),
+        source: 'BRANCH_HOURS_UPDATED',
+      }),
+    }));
   });
 
 

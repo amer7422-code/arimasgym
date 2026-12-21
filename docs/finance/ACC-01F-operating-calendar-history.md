@@ -76,5 +76,5 @@ For each candidate completed branch-local month, derive the expected operating d
 
 ### Effective-date safety rules added during implementation review
 - A live schedule, closure, or timezone edit is recorded from the next branch-local calendar date. It must not rewrite the operating-day evidence for the day already in progress.
-- If an open-ended future-dated revision already exists, a current configuration edit is rejected and the transaction rolls back. The caller must resolve the future revision rather than silently replacing its effective range.
+- If an open-ended future-dated revision already exists (for example, a scheduled AUTO_DAILY activation), configuration edits are recorded as a successor at that same future effective date. Earlier historical coverage is unchanged, and superseded zero-length snapshots remain auditable.
 - An empty weekly-hours snapshot means the documented legacy "always open" schedule; a missing revision or malformed snapshot is unknown coverage and blocks month-end proof. AUTO_DAILY activation still rejects an always-open schedule because it has no safe daily closing boundary.

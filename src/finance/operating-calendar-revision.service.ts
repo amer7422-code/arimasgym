@@ -49,12 +49,10 @@ export class OperatingCalendarRevisionService {
       where: { branchId, effectiveTo: null }, orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
     });
     if (previous) {
-      // The mutable branch configuration cannot be changed "today" while a future
-      // snapshot is already scheduled: doing so would make live operations disagree
-      // with the effective-dated history. Reject and roll back the caller's transaction.
-      if (previous.effectiveFrom > effectiveDate) {
-        throw new ConflictException('A future-dated operating calendar revision exists; resolve it before changing the current branch calendar');
-      }
+      // Before a future AUTO_DAILY activation date, configuration edits replace
+      // the pending snapshot at that same effective date. Earlier historical
+      // coverage remains unchanged; zero-length superseded snapshots remain auditable.
+      if (previous.effectiveFrom > effectiveDate) effectiveDate = previous.effectiveFrom;
       await tx.operatingCalendarRevision.update({
         where: { id: previous.id }, data: { effectiveTo: effectiveDate },
       });

@@ -49,7 +49,12 @@ export class OperatingCalendarRevisionService {
       where: { branchId, effectiveTo: null }, orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
     });
     if (previous) {
-      if (previous.effectiveFrom > effectiveDate) effectiveDate = previous.effectiveFrom;
+      // The mutable branch configuration cannot be changed "today" while a future
+      // snapshot is already scheduled: doing so would make live operations disagree
+      // with the effective-dated history. Reject and roll back the caller's transaction.
+      if (previous.effectiveFrom > effectiveDate) {
+        throw new ConflictException('A future-dated operating calendar revision exists; resolve it before changing the current branch calendar');
+      }
       await tx.operatingCalendarRevision.update({
         where: { id: previous.id }, data: { effectiveTo: effectiveDate },
       });
@@ -218,7 +223,10 @@ export class OperatingCalendarRevisionService {
       for (let date = cursor; date < segmentEnd; date = addDays(date, 1)) {
         const weekday = new Date(date + 'T00:00:00.000Z').getUTCDay();
         const closed = closures.some(c => c.startsOn <= date && c.endsOn >= date);
-        if (!closed && hours.some(h => h.weekday === weekday)) expected.push(date);
+        // The legacy/current branch schedule defines an empty interval list as
+        // "always open". A missing revision is represented by a coverage gap, not [].
+        const open = hours.length === 0 || hours.some(h => h.weekday === weekday);
+        if (!closed && open) expected.push(date);
       }
       cursor = segmentEnd;
       if (cursor >= endExclusive) return expected;

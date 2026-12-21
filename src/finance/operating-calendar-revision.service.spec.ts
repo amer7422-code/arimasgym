@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { StaffContext } from '../auth/staff-scope';
 import type { ReconcileOperatingCalendarDto } from './financial-period.dto';
@@ -22,10 +22,14 @@ describe('OperatingCalendarRevisionService', () => {
   function setup() {
     const tx = {
       $executeRaw: jest.fn().mockResolvedValue(1),
-      branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1' }) },
+      branch: { findUnique: jest.fn().mockResolvedValue({ id: 'branch-1', timezone: 'Africa/Cairo' }) },
+      branchOpeningHours: { findMany: jest.fn().mockResolvedValue([]) },
+      branchClosure: { findMany: jest.fn().mockResolvedValue([]) },
       operatingCalendarRevision: {
         count: jest.fn().mockResolvedValue(0),
         findMany: jest.fn().mockResolvedValue([]),
+        findFirst: jest.fn().mockResolvedValue(null),
+        update: jest.fn().mockResolvedValue(undefined),
         create: jest.fn().mockImplementation(({ data }) => Promise.resolve({ id: 'revision-1', ...data })),
       },
     };
@@ -37,6 +41,42 @@ describe('OperatingCalendarRevisionService', () => {
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
     return { service: new OperatingCalendarRevisionService(prisma as never, audit as never), prisma, tx, audit };
   }
+
+
+  it('treats an empty weekly schedule as always open when deriving historical operating dates', async () => {
+    const { service, tx } = setup();
+    tx.operatingCalendarRevision.findMany.mockResolvedValue([{
+      effectiveFrom: new Date('2025-01-01T00:00:00.000Z'),
+      effectiveTo: null,
+      weeklyHours: [],
+      closures: [{ startsOn: '2025-01-02', endsOn: '2025-01-02' }],
+    }]);
+    await expect(service.expectedOperatingDates(
+      tx as never,
+      'branch-1',
+      new Date('2025-01-01T00:00:00.000Z'),
+      new Date('2025-01-03T00:00:00.000Z'),
+    )).resolves.toEqual(['2025-01-01', '2025-01-03']);
+  });
+
+  it('rejects current calendar edits when a future-dated revision is already scheduled', async () => {
+    const { service, tx } = setup();
+    tx.operatingCalendarRevision.findFirst.mockResolvedValue({
+      id: 'future-revision',
+      effectiveFrom: new Date('2026-12-25T00:00:00.000Z'),
+      effectiveTo: null,
+    });
+    await expect(service.appendCurrentSnapshot(
+      tx as never,
+      'branch-1',
+      '2026-12-21',
+      staff.userId,
+      'BRANCH_HOURS_UPDATED',
+      'Weekly branch opening hours updated.',
+    )).rejects.toThrow(ConflictException);
+    expect(tx.operatingCalendarRevision.update).not.toHaveBeenCalled();
+    expect(tx.operatingCalendarRevision.create).not.toHaveBeenCalled();
+  });
 
   it('previews exact affected months and reports that uncovered evidence can be confirmed', async () => {
     const { service } = setup();

@@ -163,7 +163,7 @@ The checked-in OpenAPI inventory currently contains **77 operations and zero JSO
 | `GET` | `/attendance/analytics/branches` | staff | attendance.analytics.all_branches (ORG) | required from/to; organization-level comparison | 200 |
 | `GET` | `/attendance/analytics/export` | staff | attendance.analytics.read + attendance.report.export | required branchId/from/to/format (CSV/EXCEL/PDF); branch scope | 200 |
 | `GET` | `/reports/summary` | staff | report.view | — | 200 |
-| `GET` | `/reports/monthly` | staff | report.view | required month (YYYY-MM), optional branchId; branch-scoped, currency-separated live ledger/payment statistics; does not close periods | 200 |
+| `GET` | `/reports/monthly` | staff | report.view | required month (YYYY-MM), optional branchId; branch-scoped, currency-separated live ledger, invoice-sales and payment statistics; does not close periods | 200 |
 | `GET` | `/reports/expiring` | staff | report.view | — | 200 |
 | `GET` | `/reports/debtors` | staff | report.view | — | 200 |
 | `GET` | `/reports/trial-balance` | staff | report.view | — | 200 |

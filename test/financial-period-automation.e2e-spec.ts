@@ -29,6 +29,34 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   afterAll(async () => { await app?.close(); });
 
 
+
+  it('serializes concurrent legacy calendar reconciliation and records only one overlapping revision', async () => {
+    const branch = await prisma.branch.create({
+      data: { code: 'CALRCN', name: 'Calendar reconciliation concurrency', timezone: 'Africa/Khartoum' },
+    });
+    const payload = {
+      startsOn: '2026-11-01',
+      endsOn: '2026-11-07',
+      timezone: 'Africa/Khartoum',
+      weeklyHours: [{ weekday: 0, openMinute: 600, closeMinute: 1080 }],
+      closures: [],
+      evidenceReference: 'archive:CALRCN:2026-11',
+      reason: 'Reconciled from signed historical operating records',
+      confirmed: true,
+    };
+    const results = await Promise.all([
+      request(app.getHttpServer())
+        .post(`/finance/periods/calendar-history/${branch.id}/reconciliation/confirm`)
+        .set('Authorization', `Bearer ${ownerToken}`).send(payload),
+      request(app.getHttpServer())
+        .post(`/finance/periods/calendar-history/${branch.id}/reconciliation/confirm`)
+        .set('Authorization', `Bearer ${ownerToken}`).send(payload),
+    ]);
+    expect(results.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(await prisma.operatingCalendarRevision.count({ where: { branchId: branch.id } })).toBe(1);
+    expect(await prisma.auditLog.count({ where: { action: 'OPERATING_CALENDAR_LEGACY_RECONCILED', branchId: branch.id } })).toBe(1);
+  });
+
   it('keeps legacy AUTO_DAILY settings inert until a verified activation date is recorded', async () => {
     const legacy = await prisma.branch.create({ data: { code: 'LEGACY', name: 'Legacy activation evidence test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });

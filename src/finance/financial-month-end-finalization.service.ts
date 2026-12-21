@@ -4,14 +4,14 @@ import { AuditService } from '../audit/audit.service';
 import { assertBranch, canAccessBranch, type StaffContext } from '../auth/staff-scope';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
-import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
+import { addDays, fromDbDate, toDbDate } from '../common/dates';
 
 /** Separate month-end control record; it never creates or overlaps operational posting periods. */
 @Injectable()
 export class FinancialMonthEndFinalizationService {
   private readonly logger = new Logger(FinancialMonthEndFinalizationService.name);
 
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
 
   async runOnce(now = new Date()): Promise<{ branches: number; finalized: number; blocked: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
@@ -26,7 +26,7 @@ export class FinancialMonthEndFinalizationService {
       if (outcome === 'CLOSED') result.finalized += 1;
       if (outcome === 'BLOCKED') {
         result.blocked += 1;
-        this.logger.warn(`Month-end finalization blocked by daily periods, manual journals, or unproven historical operating dates (branchId=${setting.branch.id})`);
+        this.logger.warn(`Month-end finalization blocked by daily periods, manual journals, or missing or ambiguous financial daily periods (branchId=${setting.branch.id})`);
       }
     }
     return result;
@@ -64,19 +64,15 @@ export class FinancialMonthEndFinalizationService {
           where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
         });
         if (existing) continue;
-        const [intersecting, pendingDrafts, expectedDates] = await Promise.all([
+        const [intersecting, pendingDrafts] = await Promise.all([
           tx.financialPeriod.findMany({
             where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
             select: { id: true, startsOn: true, endsOn: true, status: true, isAutomated: true },
           }),
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
-          this.calendarHistory.expectedOperatingDates(tx, branchId, candidate.startsOn, candidate.endsOn),
         ]);
-        if (expectedDates === null) {
-          blocked = true;
-          this.logger.warn(`Month-end finalization blocked by missing or partial operating calendar evidence (branchId=${branchId}, year=${candidate.year}, month=${candidate.month})`);
-          break;
-        }
+        const expectedDates: string[] = [];
+        for (let date = fromDbDate(candidate.startsOn); date <= fromDbDate(candidate.endsOn); date = addDays(date, 1)) expectedDates.push(date);
         if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
           blocked = true;
           break;
@@ -105,7 +101,7 @@ export class FinancialMonthEndFinalizationService {
           entity: 'financial_month_end_finalization',
           entityId: `${branchId}:${candidate.year}-${String(candidate.month).padStart(2, '0')}`,
           branchId,
-          data: { year: candidate.year, month: candidate.month, expectedOperatingDates: expectedDates.length, source: 'AUTO_MONTH_END_WORKER' },
+          data: { year: candidate.year, month: candidate.month, expectedFinancialDates: expectedDates.length, source: 'AUTO_MONTH_END_WORKER' },
         }, tx);
         finalized += 1;
       }
@@ -139,16 +135,16 @@ export class FinancialMonthEndFinalizationService {
         expectedOperatingDateCount: null, missingExpectedDates: [], nonClosedPeriodIds: [],
         pendingJournalDrafts: 0, reasons,
       };
-      const [expectedDates, periods, pendingJournalDrafts] = await Promise.all([
-        this.calendarHistory.expectedOperatingDates(tx, branchId, startsOn, endsOn),
+      const [periods, pendingJournalDrafts] = await Promise.all([
         tx.financialPeriod.findMany({
           where: { branchId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } },
           select: { id: true, startsOn: true, endsOn: true, status: true, isAutomated: true },
         }),
         tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
       ]);
-      if (expectedDates === null) reasons.push('OPERATING_CALENDAR_COVERAGE_GAP');
-      const missingExpectedDates = (expectedDates ?? []).filter(date => {
+      const expectedDates: string[] = [];
+      for (let date = fromDbDate(startsOn); date <= fromDbDate(endsOn); date = addDays(date, 1)) expectedDates.push(date);
+      const missingExpectedDates = expectedDates.filter(date => {
         const matches = periods.filter(period =>
           period.startsOn.toISOString().slice(0, 10) === date &&
           period.endsOn.toISOString().slice(0, 10) === date,
@@ -161,7 +157,7 @@ export class FinancialMonthEndFinalizationService {
       if (pendingJournalDrafts > 0) reasons.push('PENDING_MANUAL_JOURNAL_DRAFTS');
       return {
         branchId, year, month, eligible: reasons.length === 0, alreadyFinalized: Boolean(existing),
-        expectedOperatingDateCount: expectedDates?.length ?? null, missingExpectedDates,
+        expectedOperatingDateCount: expectedDates.length, missingExpectedDates,
         nonClosedPeriodIds, pendingJournalDrafts, reasons,
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

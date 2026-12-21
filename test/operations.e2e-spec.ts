@@ -1114,7 +1114,7 @@ describe('gym operations (e2e)', () => {
           lines: {
             create: [{
               lineNo: 1,
-              kind: 'FEE',
+              kind: 'SUBSCRIPTION',
               description: 'Subscription monthly report test sale',
               subscriptionId: subscription.id,
               quantity: new Prisma.Decimal('1.000'),

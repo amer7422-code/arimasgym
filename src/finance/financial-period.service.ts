@@ -30,6 +30,13 @@ export class FinancialPeriodService {
         if (settings && settings.mode !== 'MANUAL') {
           throw new ConflictException('Manual financial periods can only be created when the branch is in MANUAL mode');
         }
+        const finalizedMonth = await tx.financialMonthEndFinalization.findFirst({
+          where: { branchId: dto.branchId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } },
+          select: { id: true, year: true, month: true },
+        });
+        if (finalizedMonth) {
+          throw new ConflictException('A financial period intersecting a finalized month cannot be created');
+        }
         const created = await tx.financialPeriod.create({ data: { branchId: dto.branchId, name: dto.name.trim(), startsOn, endsOn, createdById: staff.userId } });
         await this.audit.record({ action: 'FINANCIAL_PERIOD_CREATED', entity: 'financial_period', entityId: created.id, branchId: created.branchId, data: { name: created.name, startsOn: dto.startsOn, endsOn: dto.endsOn } }, tx);
         return created;

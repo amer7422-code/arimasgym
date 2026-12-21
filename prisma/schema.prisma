@@ -420,6 +420,7 @@ model Branch {
   financialPeriodSettings             FinancialPeriodSettings?
   operatingCalendarRevisions           OperatingCalendarRevision[]
   monthEndFinalizations                FinancialMonthEndFinalization[]
+  financialMonthPeriods               FinancialMonthPeriod[];
   manualJournalDrafts                ManualJournalDraft[]
   counters                           BranchCounter[]
   invoices                           Invoice[]

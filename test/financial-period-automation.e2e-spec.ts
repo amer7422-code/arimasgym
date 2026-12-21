@@ -58,17 +58,24 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   });
 
   it('keeps legacy AUTO_DAILY settings inert until a verified activation date is recorded', async () => {
+    // runOnce reconciles every AUTO_DAILY branch, so isolate the shared fixture branch.
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
     const legacy = await prisma.branch.create({ data: { code: 'LEGACY', name: 'Legacy activation evidence test', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
     await prisma.financialPeriodSettings.create({ data: { branchId: legacy.id, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: null } });
-    const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
-    expect(result.opened).toBe(0);
-    expect(await prisma.financialPeriod.count({ where: { branchId: legacy.id } })).toBe(0);
-    await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+    try {
+      const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
+      expect(result.opened).toBe(0);
+      expect(await prisma.financialPeriod.count({ where: { branchId: legacy.id } })).toBe(0);
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
   });
 
 
   it('does not reconcile automated periods dated before the verified activation date', async () => {
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
     const legacy = await prisma.branch.create({ data: { code: 'LEGACYPR', name: 'Pre-activation period preservation', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: legacy.id, weekday: 1, openMinute: 600, closeMinute: 1080 } });
     await prisma.financialPeriodSettings.create({
@@ -82,9 +89,13 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
         isAutomated: true,
       },
     });
-    await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
-    expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: historical.id } })).status).toBe('OPEN');
-    await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+    try {
+      await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+      expect((await prisma.financialPeriod.findUniqueOrThrow({ where: { id: historical.id } })).status).toBe('OPEN');
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: legacy.id }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
   });
 
   it('allows manual period creation only in MANUAL mode', async () => {

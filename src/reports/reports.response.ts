@@ -82,6 +82,8 @@ export interface MonthlyCurrencySummary {
   revenue: string;
   expenses: string;
   net: string;
+  sales: string;
+  salesCount: number;
   payments: string;
   refunds: string;
   collectionsNet: string;

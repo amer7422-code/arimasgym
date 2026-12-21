@@ -33,7 +33,7 @@ type OperatingCalendarRevision = {
   weeklyHours: Array<unknown>;
   closures: Array<unknown>;
 };
-type MonthEndCompleteness = { branchId: string; year: number; month: number; eligible: boolean; alreadyFinalized: boolean; expectedOperatingDateCount: number | null; missingExpectedDates: string[]; nonClosedPeriodIds: string[]; pendingJournalDrafts: number; reasons: string[] };
+type MonthEndCompleteness = { branchId: string; year: number; month: number; eligible: boolean; alreadyFinalized: boolean; expectedFinancialDateCount: number | null; missingExpectedDates: string[]; nonClosedPeriodIds: string[]; pendingJournalDrafts: number; reasons: string[] };
 type ActionKind = 'review' | 'close' | 'reopen';
 type Props = {
   isArabic: boolean;
@@ -163,7 +163,7 @@ export default function FinancialPeriodsPage({
     inspect: isArabic ? 'فحص الشهر' : 'Inspect month',
     eligible: isArabic ? 'الأدلة مكتملة لهذا الشهر.' : 'Evidence is complete for this month.',
     blocked: isArabic ? 'لا يمكن الإقفال بعد.' : 'Month-end finalization is blocked.',
-    expectedDays: isArabic ? 'أيام التشغيل المتوقعة' : 'Expected operating days',
+    expectedDays: isArabic ? 'الأيام المالية المتوقعة' : 'Expected financial days',
     missingDays: isArabic ? 'أيام تفتقد فترة يومية مغلقة' : 'Dates missing a closed daily period',
     nonClosed: isArabic ? 'فترات غير مغلقة' : 'Non-closed periods',
     pendingJournals: isArabic ? 'مسودات قيود بانتظار الإجراء' : 'Pending journal drafts',
@@ -172,7 +172,7 @@ export default function FinancialPeriodsPage({
       AUTO_DAILY_EFFECTIVE_DATE_MISSING: isArabic ? 'تاريخ بداية التشغيل التلقائي غير موثق.' : 'Automatic activation date is not recorded.',
       PARTIAL_ACTIVATION_MONTH: isArabic ? 'شهر التفعيل جزئي ولا يمكن إقفاله تلقائياً.' : 'The activation month is partial and cannot be finalized automatically.',
       OPERATING_CALENDAR_COVERAGE_GAP: isArabic ? 'يوجد نقص في تغطية تاريخ تقويم التشغيل.' : 'Operating calendar history has a coverage gap.',
-      MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD: isArabic ? 'توجد أيام تشغيل دون فترة يومية آلية مغلقة واحدة بالضبط.' : 'An operating date lacks exactly one closed automated daily period.',
+      MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD: isArabic ? 'يوجد يوم مالي دون فترة يومية آلية مغلقة واحدة بالضبط.' : 'A financial date lacks exactly one closed automated daily period.',
       NON_CLOSED_FINANCIAL_PERIOD: isArabic ? 'توجد فترات مالية مفتوحة أو قيد المراجعة.' : 'One or more financial periods are not closed.',
       PENDING_MANUAL_JOURNAL_DRAFTS: isArabic ? 'توجد قيود يدوية مرسلة أو معتمدة لم تُحسم.' : 'Submitted or approved manual journal drafts remain pending.',
     } as Record<string, string>,
@@ -386,7 +386,7 @@ export default function FinancialPeriodsPage({
         {completeness && <div className="mt-4 space-y-3" aria-live="polite">
           <p className={completeness.eligible ? 'text-sm font-semibold text-emerald-700' : 'text-sm font-semibold text-amber-700'}>{completeness.alreadyFinalized ? (isArabic ? 'تم إقفال الشهر بالفعل.' : 'This month is already finalized.') : completeness.eligible ? t.eligible : t.blocked}</p>
           <div className="grid gap-2 sm:grid-cols-3">
-            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.expectedDays}</p><p className="mt-1 text-lg font-extrabold">{completeness.expectedOperatingDateCount ?? '—'}</p></div>
+            <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.expectedDays}</p><p className="mt-1 text-lg font-extrabold">{completeness.expectedFinancialDateCount ?? '—'}</p></div>
             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.nonClosed}</p><p className="mt-1 text-lg font-extrabold">{completeness.nonClosedPeriodIds.length}</p></div>
             <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.pendingJournals}</p><p className="mt-1 text-lg font-extrabold">{completeness.pendingJournalDrafts}</p></div>
           </div>

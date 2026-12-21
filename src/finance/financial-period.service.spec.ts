@@ -80,4 +80,17 @@ describe('FinancialPeriodService', () => {
     });
     expect(tx.financialPeriod.update).not.toHaveBeenCalled();
   });
+  it('enables AUTO_DAILY without requiring branch operating hours', async () => {
+    const { service, tx, audit } = setup();
+    const effectiveFrom = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    await service.updateSettings(staff, 'branch-1', { mode: 'AUTO_DAILY', effectiveFrom });
+    expect(tx.branchOpeningHours.count).not.toHaveBeenCalled();
+    expect(tx.financialPeriodSettings.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ mode: 'AUTO_DAILY' }),
+    }));
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({
+      action: 'FINANCIAL_PERIOD_SETTINGS_UPDATED',
+    }), tx);
+  });
+
 });

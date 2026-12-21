@@ -128,10 +128,10 @@ export class FinancialPeriodService {
         }
       }
       if (dto.mode === 'AUTO_DAILY' && needsActivationDate) {
-          if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
-          const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
-          if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
-          if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
+        if (!dto.effectiveFrom) throw new BadRequestException('effectiveFrom (YYYY-MM-DD) is required when enabling AUTO_DAILY');
+        const effectiveDate = new Date(`${dto.effectiveFrom}T00:00:00.000Z`);
+        if (Number.isNaN(effectiveDate.getTime()) || effectiveDate.toISOString().slice(0, 10) !== dto.effectiveFrom) throw new BadRequestException('effectiveFrom must be a valid calendar date');
+        if (dto.effectiveFrom < localClock(branch.timezone).date) throw new BadRequestException('AUTO_DAILY cannot be activated retroactively; use audited historical reconciliation for past dates');
       }
       const updated = await tx.financialPeriodSettings.upsert({
         where: { branchId },

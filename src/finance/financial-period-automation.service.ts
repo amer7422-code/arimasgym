@@ -134,6 +134,70 @@ export class FinancialPeriodAutomationService {
         date = addDays(date, 1);
       }
 
+      // Monthly financial periods are a separate calendar layer. The current
+      // local month is OPEN from its first day; elapsed months are closed at
+      // the next local month boundary. No operating-calendar data is consulted.
+      const activationMonth = `${activation.slice(0, 7)}-01`;
+      const currentMonth = `${today.slice(0, 7)}-01`;
+      for (let monthStart = activationMonth; monthStart <= currentMonth;) {
+        const [monthYear, monthNumber] = monthStart.split('-').map(Number);
+        const nextMonthStart = new Date(Date.UTC(monthYear, monthNumber, 1)).toISOString().slice(0, 10);
+        const monthEnd = addDays(nextMonthStart, -1);
+        const isPastMonth = monthStart < currentMonth;
+        const monthBoundary = isPastMonth ? localMidnightUtc(nextMonthStart, currentBranch.timezone) : null;
+        const existingMonth = await tx.financialMonthPeriod.findUnique({
+          where: { branchId_year_month: { branchId: branch.id, year: monthYear, month: monthNumber } },
+        });
+        if (!existingMonth) {
+          const monthPeriod = await tx.financialMonthPeriod.create({
+            data: {
+              branchId: branch.id,
+              year: monthYear,
+              month: monthNumber,
+              startsOn: toDbDate(monthStart),
+              endsOn: toDbDate(monthEnd),
+              status: isPastMonth ? 'CLOSED' : 'OPEN',
+              ...(monthBoundary ? { closedAt: monthBoundary } : {}),
+              source: 'AUTO_MONTH_BOUNDARY',
+            },
+          });
+          await this.audit.record({
+            action: isPastMonth ? 'FINANCIAL_MONTH_PERIOD_AUTO_CLOSED' : 'FINANCIAL_MONTH_PERIOD_AUTO_OPENED',
+            entity: 'financial_month_period',
+            entityId: monthPeriod.id,
+            branchId: branch.id,
+            data: {
+              year: monthYear,
+              month: monthNumber,
+              timezone: currentBranch.timezone,
+              source: 'AUTO_MONTH_BOUNDARY',
+              reconciled: isPastMonth,
+              ...(monthBoundary ? { boundaryAt: monthBoundary.toISOString() } : {}),
+            },
+          }, tx);
+        } else if (isPastMonth && existingMonth.status === 'OPEN') {
+          await tx.financialMonthPeriod.update({
+            where: { id: existingMonth.id },
+            data: { status: 'CLOSED', closedAt: monthBoundary },
+          });
+          await this.audit.record({
+            action: 'FINANCIAL_MONTH_PERIOD_AUTO_CLOSED',
+            entity: 'financial_month_period',
+            entityId: existingMonth.id,
+            branchId: branch.id,
+            data: {
+              year: monthYear,
+              month: monthNumber,
+              timezone: currentBranch.timezone,
+              source: 'AUTO_MONTH_BOUNDARY',
+              reconciled: monthBoundary!.getTime() < now.getTime(),
+              boundaryAt: monthBoundary!.toISOString(),
+            },
+          }, tx);
+        }
+        monthStart = nextMonthStart;
+      }
+
       return { opened, closed, skipped: false };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }

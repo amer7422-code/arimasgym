@@ -103,10 +103,14 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     await flush();
     const evidence = document.querySelector('[data-testid="reconciliation-evidence"]') as HTMLInputElement;
     const reason = document.querySelector('[data-testid="reconciliation-reason"]') as HTMLTextAreaElement;
+    const hours = document.querySelector('[data-testid="reconciliation-weekly-hours"]') as HTMLTextAreaElement;
+    const closures = document.querySelector('[data-testid="reconciliation-closures"]') as HTMLTextAreaElement;
     act(() => {
       setValue(evidence, 'archive:2026-11:signed');
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(reason, 'Signed historical operating schedule');
-      reason.dispatchEvent(new Event('input', { bubbles: true }));
+      for (const [element, value] of [[reason, 'Signed historical operating schedule'], [hours, '[]'], [closures, '[]']] as const) {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, value);
+        element.dispatchEvent(new Event('input', { bubbles: true }));
+      }
     });
     const preview = [...document.querySelectorAll('button')].find(button => button.textContent?.includes('Preview impact')) as HTMLButtonElement;
     await act(async () => { preview.click(); });

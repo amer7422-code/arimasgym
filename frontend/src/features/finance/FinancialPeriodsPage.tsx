@@ -76,8 +76,8 @@ export default function FinancialPeriodsPage({
   const [reconciliationStartsOn, setReconciliationStartsOn] = useState(previousMonthRange().startsOn);
   const [reconciliationEndsOn, setReconciliationEndsOn] = useState(previousMonthRange().endsOn);
   const [reconciliationTimezone, setReconciliationTimezone] = useState('');
-  const [weeklyHoursJson, setWeeklyHoursJson] = useState('[]');
-  const [closuresJson, setClosuresJson] = useState('[]');
+  const [weeklyHoursJson, setWeeklyHoursJson] = useState('');
+  const [closuresJson, setClosuresJson] = useState('');
   const [evidenceReference, setEvidenceReference] = useState('');
   const [reconciliationReason, setReconciliationReason] = useState('');
   const [reconciliationPreview, setReconciliationPreview] = useState<ReconciliationPreview | null>(null);
@@ -219,8 +219,8 @@ export default function FinancialPeriodsPage({
     setReconciliationStartsOn(defaultRange.startsOn);
     setReconciliationEndsOn(defaultRange.endsOn);
     setReconciliationTimezone('');
-    setWeeklyHoursJson('[]');
-    setClosuresJson('[]');
+    setWeeklyHoursJson('');
+    setClosuresJson('');
     setEvidenceReference('');
     setReconciliationReason('');
     setReconciliationPreview(null);
@@ -430,13 +430,13 @@ export default function FinancialPeriodsPage({
           <label className="space-y-1 text-sm font-semibold"><span>{t.starts}</span><input className="form-control" data-testid="reconciliation-starts-on" max={yesterday()} type="date" value={reconciliationStartsOn} onChange={(event) => { setReconciliationStartsOn(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
           <label className="space-y-1 text-sm font-semibold"><span>{t.ends}</span><input className="form-control" data-testid="reconciliation-ends-on" max={yesterday()} min={reconciliationStartsOn} type="date" value={reconciliationEndsOn} onChange={(event) => { setReconciliationEndsOn(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2"><span>{t.timezone}</span><input className="form-control" data-testid="reconciliation-timezone" required value={reconciliationTimezone} onChange={(event) => { setReconciliationTimezone(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
-          <label className="space-y-1 text-sm font-semibold"><span>{t.weeklyHours}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-weekly-hours" placeholder='[{"weekday":0,"openMinute":600,"closeMinute":1080}]' value={weeklyHoursJson} onChange={(event) => { setWeeklyHoursJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /><span className="text-xs font-normal text-slate-500">{t.weeklyHoursHelp}</span></label>
-          <label className="space-y-1 text-sm font-semibold"><span>{t.closuresJson}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-closures" placeholder='[{"startsOn":"2026-11-05","endsOn":"2026-11-05","reason":"Documented closure"}]' value={closuresJson} onChange={(event) => { setClosuresJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /><span className="text-xs font-normal text-slate-500">{t.closuresHelp}</span></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.weeklyHours}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-weekly-hours" placeholder='[]  or  [{"weekday":0,"openMinute":600,"closeMinute":1080}]' value={weeklyHoursJson} onChange={(event) => { setWeeklyHoursJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /><span className="text-xs font-normal text-slate-500">{t.weeklyHoursHelp}</span></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.closuresJson}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-closures" placeholder='[]  or  [{"startsOn":"2026-11-05","endsOn":"2026-11-05","reason":"Documented closure"}]' value={closuresJson} onChange={(event) => { setClosuresJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /><span className="text-xs font-normal text-slate-500">{t.closuresHelp}</span></label>
           <label className="space-y-1 text-sm font-semibold"><span>{t.evidenceReference}</span><input className="form-control" data-testid="reconciliation-evidence" maxLength={300} minLength={3} required value={evidenceReference} onChange={(event) => { setEvidenceReference(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
           <label className="space-y-1 text-sm font-semibold"><span>{t.reconciliationReason}</span><textarea className="form-control min-h-20" data-testid="reconciliation-reason" maxLength={500} minLength={2} required value={reconciliationReason} onChange={(event) => { setReconciliationReason(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
         </div>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
-          <button className="secondary-button" disabled={busy || !reconciliationStartsOn || !reconciliationEndsOn || reconciliationEndsOn < reconciliationStartsOn || !reconciliationTimezone.trim() || evidenceReference.trim().length < 3 || reconciliationReason.trim().length < 2} onClick={() => void previewCalendarReconciliation()} type="button">{t.previewReconciliation}</button>
+          <button className="secondary-button" disabled={busy || !reconciliationStartsOn || !reconciliationEndsOn || reconciliationEndsOn < reconciliationStartsOn || !reconciliationTimezone.trim() || !weeklyHoursJson.trim() || !closuresJson.trim() || evidenceReference.trim().length < 3 || reconciliationReason.trim().length < 2} onClick={() => void previewCalendarReconciliation()} type="button">{t.previewReconciliation}</button>
         </div>
         {reconciliationPreview && <div className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4" aria-live="polite">
           <p className={reconciliationPreview.canConfirm ? 'text-sm font-semibold text-emerald-700' : 'text-sm font-semibold text-amber-700'}>{reconciliationPreview.canConfirm ? t.reconciliationReady : t.reconciliationBlocked}</p>

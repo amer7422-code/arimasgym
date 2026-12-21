@@ -273,6 +273,28 @@ model FinancialPeriod {
   @@map("financial_periods")
 }
 
+
+model FinancialMonthPeriod {
+  id        String   @id @default(uuid()) @db.Uuid
+  branchId  String   @map("branch_id") @db.Uuid
+  year      Int      @db.SmallInt
+  month     Int      @db.SmallInt
+  startsOn  DateTime @map("starts_on") @db.Date
+  endsOn    DateTime @map("ends_on") @db.Date
+  status    String   @default("OPEN") @db.VarChar(20)
+  openedAt  DateTime @default(now()) @map("opened_at") @db.Timestamptz(6)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(6)
+  source    String   @default("AUTO_MONTH_BOUNDARY") @db.VarChar(40)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  branch Branch @relation(fields: [branchId], references: [id], onDelete: Restrict)
+
+  @@unique([branchId, year, month], map: "financial_month_periods_branch_year_month_key")
+  @@index([branchId, startsOn], map: "financial_month_periods_branch_starts_idx")
+  @@map("financial_month_periods")
+}
+
 model FinancialMonthEndFinalization {
   id        String   @id @default(uuid()) @db.Uuid
   branchId  String   @map("branch_id") @db.Uuid

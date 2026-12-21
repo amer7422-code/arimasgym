@@ -223,7 +223,7 @@ export class OperatingCalendarRevisionService {
 
   private parseSnapshot(revision: { timezone: string; weeklyHours: Prisma.JsonValue; closures: Prisma.JsonValue }): OperatingCalendarSnapshot | null {
     const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as unknown as OpeningInterval[] : null;
-    const closures = Array.isArray(revision.closures) ? revision.closures as OperatingCalendarClosure[] : null;
+    const closures = Array.isArray(revision.closures) ? revision.closures as unknown as OperatingCalendarClosure[] : null;
     if (!hours || !closures || typeof revision.timezone !== 'string' || !isValidTimeZone(revision.timezone)) return null;
     const validHours = hours.every(h =>
       h && Number.isInteger(h.weekday) && h.weekday >= 0 && h.weekday <= 6 &&

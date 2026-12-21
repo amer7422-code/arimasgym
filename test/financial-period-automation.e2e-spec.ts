@@ -439,6 +439,25 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.financialPeriodSettings.update({ where: { branchId: closed.id }, data: { mode: 'DISABLED' } });
   });
 
+  it('closes the previous monthly record and opens the new month at branch-local midnight', async () => {
+    const monthly = await prisma.branch.create({ data: { code: 'MONTH', name: 'Monthly boundary test', timezone: 'Africa/Khartoum' } });
+    await seedVerifiedAutoDaily(prisma, monthly.id, '2026-12-01');
+    const result = await automation.runOnce(new Date('2026-12-31T22:00:00.000Z')); // 2027-01-01 00:00 local.
+    expect(result.closed).toBe(31);
+    expect(result.opened).toBe(1);
+    const december = await prisma.financialMonthPeriod.findUniqueOrThrow({
+      where: { branchId_year_month: { branchId: monthly.id, year: 2026, month: 12 } },
+    });
+    const january = await prisma.financialMonthPeriod.findUniqueOrThrow({
+      where: { branchId_year_month: { branchId: monthly.id, year: 2027, month: 1 } },
+    });
+    expect(december.status).toBe('CLOSED');
+    expect(december.closedAt?.toISOString()).toBe('2026-12-31T22:00:00.000Z');
+    expect(january.status).toBe('OPEN');
+    expect(january.openedAt.toISOString()).toBe('2026-12-31T22:00:00.000Z');
+    await prisma.financialPeriodSettings.update({ where: { branchId: monthly.id }, data: { mode: 'DISABLED' } });
+  });
+
   it('serializes a close against a ledger post so the post cannot pass after close', async () => {
     const branch = await request(app.getHttpServer()).post('/branches')
       .set('Authorization', `Bearer ${ownerToken}`).send({ code: 'RACEP', name: 'Period race test' }).expect(201);

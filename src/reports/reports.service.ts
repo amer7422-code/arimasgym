@@ -140,7 +140,7 @@ export class ReportsService {
     for (const b of branches) {
       const start = localMidnightUtc(from, b.timezone);
       const end = localMidnightUtc(to, b.timezone);
-      const [ledgerRows, paymentRows] = await Promise.all([
+      const [ledgerRows, paymentRows, invoiceRows] = await Promise.all([
         this.prisma.$queryRaw<Array<{ currency: string; type: string; amount: Prisma.Decimal }>>`
           SELECT je."currency" AS "currency", la."type"::text AS "type",
                  COALESCE(SUM(CASE WHEN la."type" = 'REVENUE' THEN jl."credit" - jl."debit"
@@ -160,13 +160,23 @@ export class ReportsService {
           where: { branchId: b.id, paidAt: { gte: start, lt: end } },
           _sum: { amount: true },
         }),
+        this.prisma.invoice.groupBy({
+          by: ['currency'],
+          where: {
+            branchId: b.id,
+            issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lt: new Date(`${to}T00:00:00.000Z`) },
+            source: { in: ['SUBSCRIPTION_SALE', 'POS_SALE', 'SERVICE_BOOKING', 'SERVICE_SALE'] },
+          },
+          _sum: { total: true },
+          _count: { _all: true },
+        }),
       ]);
-      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency)]);
+      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency), ...invoiceRows.map((r) => r.currency)]);
       const byCurrency: Record<string, MonthlyCurrencySummary> = {};
       for (const currency of currencies) {
         const revenue = ledgerRows.filter((r) => r.currency === currency && r.type === 'REVENUE').reduce((s, r) => s.plus(r.amount), ZERO);
         const expenses = ledgerRows.filter((r) => r.currency === currency && r.type === 'EXPENSE').reduce((s, r) => s.plus(r.amount), ZERO);
-        const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
+        const sales = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r._sum.total ?? ZERO), ZERO);\n        const salesCount = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s + r._count._all, 0);\n        const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         const refunds = paymentRows.filter((r) => r.currency === currency && r.kind === 'REFUND').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         byCurrency[currency] = {
           revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
@@ -177,11 +187,11 @@ export class ReportsService {
     }
     const totalByCurrency: Record<string, MonthlyCurrencySummary> = {};
     for (const row of result) for (const [currency, value] of Object.entries(row.byCurrency)) {
-      const current = totalByCurrency[currency] ??= { revenue: '0.00', expenses: '0.00', net: '0.00', payments: '0.00', refunds: '0.00', collectionsNet: '0.00' };
+      const current = totalByCurrency[currency] ??= { revenue: '0.00', expenses: '0.00', net: '0.00', sales: '0.00', salesCount: 0, payments: '0.00', refunds: '0.00', collectionsNet: '0.00' };
       const add = (a: string, b: string) => new Prisma.Decimal(a).plus(b);
       const revenue = add(current.revenue, value.revenue);
       const expenses = add(current.expenses, value.expenses);
-      const payments = add(current.payments, value.payments);
+      const sales = add(current.sales, value.sales);\n      const salesCount = current.salesCount + value.salesCount;\n      const payments = add(current.payments, value.payments);
       const refunds = add(current.refunds, value.refunds);
       totalByCurrency[currency] = {
         revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),

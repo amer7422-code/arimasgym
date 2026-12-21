@@ -1082,12 +1082,53 @@ describe('gym operations (e2e)', () => {
           },
         },
       });
+      const manualSaleEntry = await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_MANUAL_INVOICE_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('35.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('35.00') },
+            ],
+          },
+        },
+      });
+      await prisma.invoice.create({
+        data: {
+          invoiceNo: 'MONTHLY-MANUAL-2025-02',
+          branchId: ids.b1,
+          memberId: ids.m1,
+          source: 'MANUAL',
+          status: 'ISSUED',
+          issueDate: new Date('2025-02-15T00:00:00.000Z'),
+          dueDate: new Date('2025-02-15T00:00:00.000Z'),
+          currency: 'USD',
+          subtotal: new Prisma.Decimal('35.00'),
+          total: new Prisma.Decimal('35.00'),
+          journalEntryId: manualSaleEntry.id,
+          lines: {
+            create: [{
+              lineNo: 1,
+              kind: 'FEE',
+              description: 'Manual monthly report test sale',
+              quantity: new Prisma.Decimal('1.000'),
+              unitPrice: new Prisma.Decimal('35.00'),
+              netAmount: new Prisma.Decimal('35.00'),
+              lineTotal: new Prisma.Decimal('35.00'),
+              revenueAccount: '4000',
+            }],
+          },
+        },
+      });
       // Use an isolated historical month so earlier tests' posted entries cannot affect the expected totals.
       const month = '2025-02';
       const report = await as(tok.owner).get(`/reports/monthly?month=${month}`).expect(200);
       const branch = report.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
       expect(branch.byCurrency.USD).toMatchObject({
-        revenue: '70.00', expenses: '20.00', net: '50.00',
+        revenue: '105.00', expenses: '20.00', net: '85.00', sales: '35.00', salesCount: 1,
       });
       expect(report.body.totalByCurrency.USD).toBeDefined();
       await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);

@@ -22,8 +22,7 @@ function setup(status: string = 'OPEN') {
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
   const prisma = { $transaction: jest.fn(async (fn: (client: unknown) => unknown) => fn(tx)) };
-  const calendarHistory = { appendCurrentSnapshot: jest.fn().mockResolvedValue({ id: 'revision-1' }) };
-  return { service: new FinancialPeriodService(prisma as never, audit as never, calendarHistory as never), tx, audit, prisma };
+  return { service: new FinancialPeriodService(prisma as never, audit as never), tx, audit, prisma };
 }
 
 describe('FinancialPeriodService', () => {

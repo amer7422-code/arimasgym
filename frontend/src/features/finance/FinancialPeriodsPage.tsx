@@ -48,6 +48,11 @@ type Props = {
 
 const today = () => new Date().toLocaleDateString('en-CA');
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
+const inclusiveEndDate = (exclusiveEnd: string) => {
+  const date = new Date(`${exclusiveEnd.slice(0, 10)}T00:00:00.000Z`);
+  date.setUTCDate(date.getUTCDate() - 1);
+  return date.toISOString().slice(0, 10);
+};
 const dateText = (value: string, isArabic: boolean) => {
   const date = value.length === 10 ? new Date(`${value}T12:00:00`) : new Date(value);
   return date.toLocaleDateString(isArabic ? 'ar-EG' : 'en-GB', { year: 'numeric', month: 'short', day: 'numeric' });
@@ -305,7 +310,7 @@ export default function FinancialPeriodsPage({
             <li className="rounded-xl border border-slate-200 p-4" key={revision.id}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-bold text-slate-900">{t.effective}: {dateText(revision.effectiveFrom, isArabic)} — {revision.effectiveTo ? dateText(revision.effectiveTo, isArabic) : t.ongoing}</p>
+                  <p className="font-bold text-slate-900">{t.effective}: {dateText(revision.effectiveFrom, isArabic)} — {revision.effectiveTo ? dateText(inclusiveEndDate(revision.effectiveTo), isArabic) : t.ongoing}</p>
                   <p className="mt-1 text-xs text-slate-500">{t.source}: {revision.source} · {t.timezone}: {revision.timezone}</p>
                   <p className="mt-2 text-sm text-slate-700">{revision.reason}</p>
                   {revision.evidenceReference && <p className="mt-2 break-all text-xs text-slate-500">{t.evidence}: {revision.evidenceReference}</p>}

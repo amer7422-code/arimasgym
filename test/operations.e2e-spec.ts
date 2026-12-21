@@ -1053,6 +1053,44 @@ describe('gym operations (e2e)', () => {
       await as(tok.manager).get(`/reports/summary?from=${today}&to=${today}&branchId=${ids.b2}`).expect(403);
     });
 
+    it('monthly statistics read revenue and expenses from posted ledger lines per currency', async () => {
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          lines: {
+            create: [
+              { accountCode: '1000', debit: new Prisma.Decimal('70.00') },
+              { accountCode: '4000', credit: new Prisma.Decimal('70.00') },
+            ],
+          },
+        },
+      });
+      await prisma.journalEntry.create({
+        data: {
+          branchId: ids.b1,
+          currency: 'USD',
+          sourceType: 'MONTHLY_REPORT_TEST',
+          lines: {
+            create: [
+              { accountCode: '5100', debit: new Prisma.Decimal('20.00') },
+              { accountCode: '1000', credit: new Prisma.Decimal('20.00') },
+            ],
+          },
+        },
+      });
+      const month = today.slice(0, 7);
+      const report = await as(tok.owner).get(`/reports/monthly?month=${month}`).expect(200);
+      const branch = report.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(branch.byCurrency.USD).toMatchObject({
+        revenue: '70.00', expenses: '20.00', net: '50.00',
+      });
+      expect(report.body.totalByCurrency.USD).toBeDefined();
+      await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);
+      await as(tok.owner).get('/reports/monthly?month=2026-13').expect(400);
+    });
+
     it('import checks every row first and writes nothing on errors', async () => {
       const bad = 'full_name,phone,plan_name,start_date,end_date,opening_balance\nعلي,+249914000001,شهري,2026-12-01,2026-12-30,\nX,12345,,,,\n';
       const res = await as(tok.manager).post('/imports/members', { branchId: ids.b1, dryRun: false, csv: bad }).expect(200);

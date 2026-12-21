@@ -53,7 +53,8 @@ export default function ReportsPage({ isArabic }: Props) {
     summary: isArabic ? 'ملخص الأداء حسب الفرع' : 'Branch performance summary',
     monthly: isArabic ? 'الإحصائيات المالية الشهرية' : 'Monthly financial statistics',
     month: isArabic ? 'الشهر' : 'Month',
-    expenses: isArabic ? 'المصروفات' : 'Expenses',\n    sales: isArabic ? 'المبيعات' : 'Sales',
+    expenses: isArabic ? 'المصروفات' : 'Expenses',
+    sales: isArabic ? 'المبيعات' : 'Sales',
     net: isArabic ? 'صافي النتيجة' : 'Net result',
     payments: isArabic ? 'المدفوعات' : 'Payments',
     refunds: isArabic ? 'المرتجعات' : 'Refunds',
@@ -139,7 +140,8 @@ export default function ReportsPage({ isArabic }: Props) {
           {Object.entries(data.monthly.totalByCurrency).map(([currency, value]) => <article className="rounded-xl border border-slate-100 p-4" key={currency}>
             <h3 className="font-bold">{currency}</h3>
             <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount})</strong></p>\n              <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong></p>
+              <p>{t.sales}<strong className="mt-1 block" dir="ltr">{value.sales} ({value.salesCount})</strong></p>
+              <p>{t.revenue}<strong className="mt-1 block" dir="ltr">{value.revenue}</strong></p>
               <p>{t.expenses}<strong className="mt-1 block" dir="ltr">{value.expenses}</strong></p>
               <p>{t.net}<strong className="mt-1 block" dir="ltr">{value.net}</strong></p>
               <p>{t.payments}<strong className="mt-1 block" dir="ltr">{value.payments}</strong></p>

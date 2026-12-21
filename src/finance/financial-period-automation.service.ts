@@ -156,6 +156,7 @@ export class FinancialPeriodAutomationService {
               month: monthNumber,
               startsOn: toDbDate(monthStart),
               endsOn: toDbDate(monthEnd),
+              openedAt: localMidnightUtc(monthStart, currentBranch.timezone),
               status: isPastMonth ? 'CLOSED' : 'OPEN',
               ...(monthBoundary ? { closedAt: monthBoundary } : {}),
               source: 'AUTO_MONTH_BOUNDARY',

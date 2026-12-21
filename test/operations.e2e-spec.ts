@@ -1073,6 +1073,7 @@ describe('gym operations (e2e)', () => {
           branchId: ids.b1,
           currency: 'USD',
           sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
           lines: {
             create: [
               { accountCode: '5100', debit: new Prisma.Decimal('20.00') },

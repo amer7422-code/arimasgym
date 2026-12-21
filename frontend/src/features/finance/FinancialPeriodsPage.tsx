@@ -134,7 +134,7 @@ export default function FinancialPeriodsPage({
     completeness: isArabic ? 'فحص اكتمال الإقفال الشهري' : 'Month-end completeness check',
     calendarHistory: isArabic ? 'سجل تقويم التشغيل التاريخي' : 'Operating calendar history',
     reconcile: isArabic ? 'إضافة إثبات تاريخي للتقويم' : 'Reconcile historical calendar evidence',
-    reconcileWarning: isArabic ? 'أدخل بيانات مثبتة من سجلات تاريخية موثوقة فقط. الإعدادات الحالية لا تثبت جدول التشغيل السابق.' : 'Enter only data supported by reliable historical records. Current settings do not prove the past operating schedule.',
+    reconcileWarning: isArabic ? 'هذه المصالحة تخص تاريخ التشغيل فقط، ولا تمنع إنشاء الفترات أو احتساب الأيام المالية. أدخل بيانات مثبتة من سجلات تاريخية موثوقة.' : 'This reconciliation is for operating history only; it does not block financial periods or financial-day counts. Enter only data supported by reliable historical records.',
     weeklyHours: isArabic ? 'فترات الدوام الأسبوعية بصيغة JSON' : 'Weekly intervals (JSON)',
     weeklyHoursHelp: isArabic ? 'اليوم من 0 للأحد إلى 6 للسبت، والدقائق من بداية اليوم. [] تعني أن الفرع مفتوح طوال الوقت.' : 'Weekday 0 is Sunday through 6 Saturday; minutes are from midnight. [] means always open.',
     closuresJson: isArabic ? 'الإغلاقات التاريخية بصيغة JSON' : 'Historical closures (JSON)',

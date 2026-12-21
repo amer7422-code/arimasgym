@@ -40,6 +40,13 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(result.missingExpectedDates).toContain('2028-02-29');
   });
 
+  it('blocks month-end proof until the independent monthly period is closed', async () => {
+    const { service, tx } = setup();
+    tx.financialMonthPeriod.findUnique.mockResolvedValue({ status: 'OPEN' });
+    const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
+    expect(result.reasons).toContain('MONTH_FINANCIAL_PERIOD_NOT_CLOSED');
+  });
+
   it('rejects invalid month inspection input', async () => {
     const { service } = setup();
     await expect(service.inspectMonth(staff, 'branch-1', 2026, 13)).rejects.toThrow(BadRequestException);

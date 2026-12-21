@@ -69,12 +69,15 @@ describe('FinancialMonthEndFinalizationService', () => {
     }));
   });
 
-  it('uses the branch-local month boundary and does not finalize the current local month', async () => {
+  it('uses the branch-local month boundary and finalizes only elapsed local months', async () => {
     const { service, tx } = setup();
     tx.branch.findUnique.mockResolvedValue({ id: 'branch-1', timezone: 'America/New_York', isActive: true });
     const result = await service.runOnce(new Date('2026-03-01T04:30:00Z')); // still February locally
-    expect(result.finalized).toBe(0);
-    expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
+    expect(result.finalized).toBe(1);
+    expect(tx.financialMonthEndFinalization.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ year: 2026, month: 1 }),
+    }));
+    // February is still the current local month and is not finalized.
   });
 
   it('blocks finalization while a daily period is open or a journal is pending', async () => {

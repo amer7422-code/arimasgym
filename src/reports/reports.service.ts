@@ -127,6 +127,70 @@ export class ReportsService {
     return { from, to, branches: rows, total };
   }
 
+  // Monthly figures are a live read model over posted journal lines and payments.
+  // They do not close, lock, or snapshot a financial period.
+  async monthly(staff: StaffContext, month: string, branchId?: string): Promise<MonthlyReportResponse> {
+    if (!/^\\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must use YYYY-MM');
+    const [year, monthNumber] = month.split('-').map(Number);
+    const from = `${month}-01`;
+    const toDate = new Date(Date.UTC(year!, monthNumber!, 1));
+    const to = `${toDate.getUTCFullYear()}-${String(toDate.getUTCMonth() + 1).padStart(2, '0')}-01`;
+    const branches = await this.branches(staff, branchId);
+    const result: MonthlyReportBranch[] = [];
+    for (const b of branches) {
+      const start = localMidnightUtc(from, b.timezone);
+      const end = localMidnightUtc(to, b.timezone);
+      const [ledgerRows, paymentRows] = await Promise.all([
+        this.prisma.$queryRaw<Array<{ currency: string; type: string; amount: Prisma.Decimal }>>`
+          SELECT je."currency" AS "currency", la."type"::text AS "type",
+                 COALESCE(SUM(CASE WHEN la."type" = 'REVENUE' THEN jl."credit" - jl."debit"
+                                   WHEN la."type" = 'EXPENSE' THEN jl."debit" - jl."credit"
+                                   ELSE 0 END), 0)::numeric AS "amount"
+          FROM "journal_lines" jl
+          INNER JOIN "journal_entries" je ON je."id" = jl."entry_id"
+          INNER JOIN "ledger_accounts" la ON la."code" = jl."account_code"
+          WHERE je."branch_id" = ${b.id}::uuid
+            AND je."posted_at" >= ${start} AND je."posted_at" < ${end}
+            AND la."type" IN ('REVENUE', 'EXPENSE')
+          GROUP BY je."currency", la."type"
+          ORDER BY je."currency", la."type"
+        `,
+        this.prisma.payment.groupBy({
+          by: ['kind', 'currency'],
+          where: { branchId: b.id, paidAt: { gte: start, lt: end } },
+          _sum: { amount: true },
+        }),
+      ]);
+      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency)]);
+      const byCurrency: Record<string, MonthlyCurrencySummary> = {};
+      for (const currency of currencies) {
+        const revenue = ledgerRows.filter((r) => r.currency === currency && r.type === 'REVENUE').reduce((s, r) => s.plus(r.amount), ZERO);
+        const expenses = ledgerRows.filter((r) => r.currency === currency && r.type === 'EXPENSE').reduce((s, r) => s.plus(r.amount), ZERO);
+        const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
+        const refunds = paymentRows.filter((r) => r.currency === currency && r.kind === 'REFUND').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
+        byCurrency[currency] = {
+          revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+          payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
+        };
+      }
+      result.push({ branch: { id: b.id, code: b.code, name: b.name, currency: b.currency }, byCurrency });
+    }
+    const totalByCurrency: Record<string, MonthlyCurrencySummary> = {};
+    for (const row of result) for (const [currency, value] of Object.entries(row.byCurrency)) {
+      const current = totalByCurrency[currency] ??= { revenue: '0.00', expenses: '0.00', net: '0.00', payments: '0.00', refunds: '0.00', collectionsNet: '0.00' };
+      const add = (a: string, b: string) => new Prisma.Decimal(a).plus(b);
+      const revenue = add(current.revenue, value.revenue);
+      const expenses = add(current.expenses, value.expenses);
+      const payments = add(current.payments, value.payments);
+      const refunds = add(current.refunds, value.refunds);
+      totalByCurrency[currency] = {
+        revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+        payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
+      };
+    }
+    return { month, branches: result, totalByCurrency };
+  }
+
   async expiring(staff: StaffContext, days: number, branchId?: string): Promise<ExpiringSubscriptionReportRow[]> {
     const branches = await this.branches(staff, branchId);
     const result: ExpiringSubscriptionReportRow[] = [];

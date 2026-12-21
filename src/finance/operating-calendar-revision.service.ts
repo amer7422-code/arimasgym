@@ -221,8 +221,19 @@ export class OperatingCalendarRevisionService {
       if (from > cursor) return null;
       const segmentEnd = to < endExclusive ? to : endExclusive;
       const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as Array<{weekday:number;openMinute:number;closeMinute:number}> : null;
-      const closures = Array.isArray(revision.closures) ? revision.closures as Array<{startsOn:string;endsOn:string}> : null;
-      if (!hours || !closures) return null;
+      const closures = Array.isArray(revision.closures) ? revision.closures as Array<{startsOn:string;endsOn:string;reason:string}> : null;
+      if (!hours || !closures || !isValidTimeZone(revision.timezone)) return null;
+      const validHours = hours.every(h =>
+        h && Number.isInteger(h.weekday) && h.weekday >= 0 && h.weekday <= 6 &&
+        Number.isInteger(h.openMinute) && h.openMinute >= 0 && h.openMinute <= 1439 &&
+        Number.isInteger(h.closeMinute) && h.closeMinute >= 1 && h.closeMinute <= 1440 &&
+        h.closeMinute > h.openMinute,
+      );
+      const validClosures = closures.every(closure =>
+        closure && isDateString(closure.startsOn) && isDateString(closure.endsOn) &&
+        closure.endsOn >= closure.startsOn && typeof closure.reason === 'string' && Boolean(closure.reason.trim()),
+      );
+      if (!validHours || validateWeek(hours as OpeningInterval[]) || !validClosures) return null;
       for (let date = cursor; date < segmentEnd; date = addDays(date, 1)) {
         const weekday = new Date(date + 'T00:00:00.000Z').getUTCDay();
         const closed = closures.some(c => c.startsOn <= date && c.endsOn >= date);

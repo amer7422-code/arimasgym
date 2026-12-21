@@ -85,6 +85,27 @@ describe('OperatingCalendarRevisionService', () => {
     )).resolves.toEqual(['2026-11-01']);
   });
 
+
+  it('fails closed when stored calendar snapshots contain malformed schedule, closure, or timezone data', async () => {
+    const { service, tx } = setup();
+    const base = {
+      effectiveFrom: new Date('2025-01-01T00:00:00.000Z'),
+      effectiveTo: null,
+      timezone: 'Africa/Cairo',
+      weeklyHours: [{ weekday: 0, openMinute: 480, closeMinute: 1320 }],
+      closures: [],
+    };
+    tx.operatingCalendarRevision.findMany
+      .mockResolvedValueOnce([{ ...base, weeklyHours: [{ weekday: 9, openMinute: 480, closeMinute: 1320 }] }])
+      .mockResolvedValueOnce([{ ...base, timezone: 'Mars/Olympus' }])
+      .mockResolvedValueOnce([{ ...base, closures: [{ startsOn: 'not-a-date', endsOn: '2025-01-25', reason: 'Invalid closure' }] }]);
+    const start = new Date('2025-01-01T00:00:00.000Z');
+    const end = new Date('2025-01-03T00:00:00.000Z');
+    await expect(service.expectedOperatingDates(tx as never, 'branch-1', start, end)).resolves.toBeNull();
+    await expect(service.expectedOperatingDates(tx as never, 'branch-1', start, end)).resolves.toBeNull();
+    await expect(service.expectedOperatingDates(tx as never, 'branch-1', start, end)).resolves.toBeNull();
+  });
+
   it('treats an empty weekly schedule as always open when deriving historical operating dates', async () => {
     const { service, tx } = setup();
     tx.operatingCalendarRevision.findMany.mockResolvedValue([{

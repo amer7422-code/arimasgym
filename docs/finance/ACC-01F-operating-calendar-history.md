@@ -1,7 +1,7 @@
 # ACC-01F — Effective-Dated Operating Calendar Evidence
 
 ## Status
-Implementation contract, stacked on ACC-01E. This phase supplies the missing historical evidence required before ACC-01E can safely finalize any month. It does not merge, deploy, activate the worker, or run production migrations.
+Implementation contract, stacked on ACC-01E. This phase preserves effective-dated operating-calendar evidence for operational auditing. Financial daily/monthly periods and month completeness use the independent financial calendar described below.
 
 ## Problem being solved
 ACC-01F preserves immutable, effective-dated operating-calendar history for operational auditing and schedule reconstruction. Financial calendar creation and monthly completeness are independent: every local calendar date is financially represented regardless of branch hours, closures, or holidays.
@@ -14,7 +14,7 @@ ACC-01F preserves immutable, effective-dated operating-calendar history for oper
    - the complete set of branch closure ranges effective in the revision;
    - `effectiveFrom` local date, optional `effectiveTo` local date, recorded timestamp, actor, source, and a reason/reference for changes.
 3. Revisions are immutable after creation. A change closes the previous effective range and appends a new revision in one transaction under the same branch advisory lock (71031). No destructive rewrite of history.
-4. Effective ranges for a branch must not overlap. Gaps in calendar coverage are unknown, not closed days, and must block finalization.
+4. Effective ranges for a branch must not overlap. Gaps in operating-calendar coverage remain unknown; they must never be inferred as open or closed, but do not block financial period creation or month-end completeness.
 5. Capture a revision whenever branch hours, timezone, or closure configuration changes. All write paths (API, admin workflows, imports, future integrations) must use one service; direct writes that bypass history are not acceptable.
 6. A revision's closure snapshot is authoritative for the dates in its effective range. A closure added/removed later creates a new revision from its effective date; it must not rewrite the past snapshot.
 7. A transition to AUTO_DAILY requires an explicit, non-retroactive effective-from date only. It does not require opening hours, closure evidence, or an operating-calendar revision.
@@ -53,16 +53,16 @@ For each candidate completed branch-local month, derive the expected financial d
 - Schedule revisions, branch configuration changes, daily-period creation, and month-end completeness checks must serialize on the branch lock.
 - Worker remains opt-in and supervised. ACC-01F does not enable it or change Render.
 - Retry and downtime recovery must be idempotent. A failed proof leaves no month-end marker and no close audit event.
-- Handle timezone changes explicitly: revisions preserve the timezone applicable to each local-date range. Do not reinterpret historical dates using the branch's current timezone.
+- Financial boundaries use the branch's IANA timezone and must handle DST transitions. Operating-calendar snapshots are not used as a prerequisite or source of financial day completeness.
 - Cover DST transitions, leap years, overnight intervals, closures crossing month boundaries, schedule edits effective mid-month, gaps, and concurrent schedule changes.
 
 ## Acceptance criteria
-1. Every date in an eligible month is covered by exactly one immutable calendar revision.
-2. Effective calendar ranges cannot overlap; gaps are detectable and fail closed.
+1. Every date in an eligible month is covered by exactly one automated daily financial period and one monthly financial period record.
+2. Operating-calendar revision ranges cannot overlap; gaps are detectable and remain explicitly unknown for operational history.
 3. Historical schedule/closure snapshots are not changed by later edits.
 4. All current schedule/timezone/closure write paths create revisions atomically.
 5. AUTO_DAILY activation requires an explicit effective-from date and no operating-calendar prerequisites.
-6. Legacy branches remain blocked until audited evidence is explicitly reconciled; no guessed backfill.
+6. Legacy operating-calendar gaps remain explicitly unknown until audited evidence is reconciled; finance automation does not depend on that reconciliation and no historical operating schedule is guessed.
 7. Every calendar date from activation has exactly one daily financial period; elapsed dates are CLOSED and the current date is OPEN unless explicitly reopened.
 8. Non-operating dates, holidays, and fully closed branches still receive daily and monthly financial periods.
 9. Month-end finalization checks every date in the month, the completed monthly financial period, OPEN/REVIEW daily periods, and SUBMITTED/APPROVED journals.

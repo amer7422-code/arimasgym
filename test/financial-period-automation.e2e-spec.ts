@@ -74,6 +74,35 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   });
 
 
+
+  it('uses the effective calendar snapshot when mutable schedule settings are changed for tomorrow', async () => {
+    await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
+    const branch = await request(app.getHttpServer())
+      .post('/branches').set('Authorization', `Bearer ${ownerToken}`)
+      .send({ code: 'EFFCAL', name: 'Effective calendar automation test', timezone: 'Africa/Khartoum' }).expect(201);
+    const effectiveBranchId = branch.body.id;
+    try {
+      await request(app.getHttpServer())
+        .put(`/branches/${effectiveBranchId}/hours`).set('Authorization', `Bearer ${ownerToken}`)
+        .send({ intervals: [{ weekday: 1, openMinute: 600, closeMinute: 1080 }] }).expect(200);
+      await request(app.getHttpServer())
+        .put(`/finance/periods/settings/${effectiveBranchId}`).set('Authorization', `Bearer ${ownerToken}`)
+        .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-21' }).expect(200);
+      // The mutable current schedule now says Sunday, but this change is effective tomorrow.
+      await request(app.getHttpServer())
+        .put(`/branches/${effectiveBranchId}/hours`).set('Authorization', `Bearer ${ownerToken}`)
+        .send({ intervals: [{ weekday: 0, openMinute: 600, closeMinute: 1080 }] }).expect(200);
+      const result = await automation.runOnce(new Date('2026-12-21T10:00:00.000Z'));
+      expect(result.opened).toBe(1);
+      const period = await prisma.financialPeriod.findFirstOrThrow({ where: { branchId: effectiveBranchId } });
+      expect(period.startsOn.toISOString().slice(0, 10)).toBe('2026-12-21');
+      expect(period.isAutomated).toBe(true);
+    } finally {
+      await prisma.financialPeriodSettings.update({ where: { branchId: effectiveBranchId }, data: { mode: 'DISABLED' } });
+      await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'AUTO_DAILY' } });
+    }
+  });
+
   it('does not reconcile automated periods dated before the verified activation date', async () => {
     await prisma.financialPeriodSettings.update({ where: { branchId }, data: { mode: 'DISABLED' } });
     const legacy = await prisma.branch.create({ data: { code: 'LEGACYPR', name: 'Pre-activation period preservation', timezone: 'Africa/Khartoum' } });

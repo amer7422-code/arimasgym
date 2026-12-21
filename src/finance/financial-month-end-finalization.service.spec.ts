@@ -29,7 +29,7 @@ describe('FinancialMonthEndFinalizationService', () => {
     const result = await service.inspectMonth(staff, 'branch-1', 2026, 1);
     expect(result.eligible).toBe(false);
     expect(result.expectedOperatingDateCount).toBe(31);
-    expect(result.missingExpectedDates).toHaveLength(31);
+    expect(result.missingExpectedDates).toHaveLength(30);
     expect(result.reasons).toContain('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
   });
 

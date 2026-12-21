@@ -179,12 +179,6 @@ enum FinancialPeriodMode {
   DISABLED
 }
 
-enum FinancialPeriodMode {
-  AUTO_DAILY
-  MANUAL
-  DISABLED
-}
-
 enum ManualJournalDraftStatus {
   DRAFT
   SUBMITTED

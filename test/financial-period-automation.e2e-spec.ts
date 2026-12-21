@@ -358,4 +358,39 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await expect(postPromise).rejects.toThrow('requires exactly one OPEN financial period');
     expect(await prisma.journalEntry.count({ where: { branchId: raceBranchId, sourceType: 'ACC_01D_CLOSE_POST_RACE' } })).toBe(0);
   });
+
+  it('database trigger rejects direct journal inserts into a REVIEW period', async () => {
+    const reviewBranch = await prisma.branch.create({ data: { code: 'REVDB', name: 'Review period database guard' } });
+    const postingDate = new Date('2026-12-20T12:00:00.000Z');
+    await prisma.financialPeriod.create({
+      data: {
+        branchId: reviewBranch.id,
+        name: 'Awaiting review',
+        startsOn: new Date('2026-12-20T00:00:00.000Z'),
+        endsOn: new Date('2026-12-20T00:00:00.000Z'),
+        status: 'REVIEW',
+      },
+    });
+    const accounts = await prisma.ledgerAccount.findMany({
+      where: { isActive: true, isPosting: true },
+      orderBy: { code: 'asc' },
+      take: 2,
+      select: { code: true },
+    });
+    await expect(prisma.journalEntry.create({
+      data: {
+        branchId: reviewBranch.id,
+        currency: 'SDG',
+        sourceType: 'ACC_01D_REVIEW_PERIOD_DIRECT_INSERT',
+        postedAt: postingDate,
+        lines: {
+          create: [
+            { accountCode: accounts[0].code, debit: new Prisma.Decimal(10) },
+            { accountCode: accounts[1].code, credit: new Prisma.Decimal(10) },
+          ],
+        },
+      },
+    })).rejects.toThrow(/review or closed financial period/i);
+  });
+
 });

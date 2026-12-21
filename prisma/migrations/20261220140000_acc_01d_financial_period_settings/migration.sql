@@ -34,10 +34,10 @@ BEGIN
     LEFT JOIN "financial_period_settings" s ON s."branch_id" = b."id"
     WHERE p."branch_id" = NEW."branch_id"
       AND (NEW."posted_at" AT TIME ZONE b."timezone")::date BETWEEN p."starts_on" AND p."ends_on"
-      AND p."status" = 'CLOSED'
+      AND p."status" IN ('REVIEW', 'CLOSED')
       AND COALESCE(s."mode"::text, 'MANUAL') <> 'DISABLED'
   ) THEN
-    RAISE EXCEPTION 'cannot post a journal entry into a closed financial period' USING ERRCODE = 'check_violation';
+    RAISE EXCEPTION 'cannot post a journal entry into a review or closed financial period' USING ERRCODE = 'check_violation';
   END IF;
   RETURN NEW;
 END;

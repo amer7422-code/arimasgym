@@ -33,6 +33,13 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(result.reasons).toContain('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
   });
 
+  it('includes February 29 in the financial calendar for leap years', async () => {
+    const { service } = setup();
+    const result = await service.inspectMonth(staff, 'branch-1', 2028, 2);
+    expect(result.expectedOperatingDateCount).toBe(29);
+    expect(result.missingExpectedDates).toContain('2028-02-29');
+  });
+
   it('rejects invalid month inspection input', async () => {
     const { service } = setup();
     await expect(service.inspectMonth(staff, 'branch-1', 2026, 13)).rejects.toThrow(BadRequestException);

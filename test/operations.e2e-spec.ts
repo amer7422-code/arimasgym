@@ -1141,9 +1141,6 @@ describe('gym operations (e2e)', () => {
       expect(hiddenBranch.byCurrency.USD).not.toHaveProperty('sales');
       expect(hiddenBranch).not.toHaveProperty('salesBySeller');
 
-      const managerAssignment = await prisma.staffAssignment.findFirstOrThrow({
-        where: { role: 'BRANCH_MANAGER', branchId: ids.b1 },
-      });
       await prisma.rolePermissionSetting.create({
         data: {
           role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.own',

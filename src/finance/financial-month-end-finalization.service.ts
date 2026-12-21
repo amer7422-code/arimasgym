@@ -64,16 +64,17 @@ export class FinancialMonthEndFinalizationService {
           where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } },
         });
         if (existing) continue;
-        const [intersecting, pendingDrafts] = await Promise.all([
+        const [intersecting, pendingDrafts, monthPeriod] = await Promise.all([
           tx.financialPeriod.findMany({
             where: { branchId, startsOn: { lte: candidate.endsOn }, endsOn: { gte: candidate.startsOn } },
             select: { id: true, startsOn: true, endsOn: true, status: true, isAutomated: true },
           }),
           tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+          tx.financialMonthPeriod.findUnique({ where: { branchId_year_month: { branchId, year: candidate.year, month: candidate.month } } }),
         ]);
         const expectedDates: string[] = [];
         for (let date = fromDbDate(candidate.startsOn); date <= fromDbDate(candidate.endsOn); date = addDays(date, 1)) expectedDates.push(date);
-        if (intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
+        if (!monthPeriod || monthPeriod.status !== 'CLOSED' || intersecting.some(p => p.status !== 'CLOSED') || pendingDrafts > 0) {
           blocked = true;
           break;
         }
@@ -135,12 +136,13 @@ export class FinancialMonthEndFinalizationService {
         expectedOperatingDateCount: null, missingExpectedDates: [], nonClosedPeriodIds: [],
         pendingJournalDrafts: 0, reasons,
       };
-      const [periods, pendingJournalDrafts] = await Promise.all([
+      const [periods, pendingJournalDrafts, monthPeriod] = await Promise.all([
         tx.financialPeriod.findMany({
           where: { branchId, startsOn: { lte: endsOn }, endsOn: { gte: startsOn } },
           select: { id: true, startsOn: true, endsOn: true, status: true, isAutomated: true },
         }),
         tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
+        tx.financialMonthPeriod.findUnique({ where: { branchId_year_month: { branchId, year, month } } }),
       ]);
       const expectedDates: string[] = [];
       for (let date = fromDbDate(startsOn); date <= fromDbDate(endsOn); date = addDays(date, 1)) expectedDates.push(date);
@@ -155,6 +157,7 @@ export class FinancialMonthEndFinalizationService {
       const nonClosedPeriodIds = periods.filter(period => period.status !== 'CLOSED').map(period => period.id);
       if (nonClosedPeriodIds.length) reasons.push('NON_CLOSED_FINANCIAL_PERIOD');
       if (pendingJournalDrafts > 0) reasons.push('PENDING_MANUAL_JOURNAL_DRAFTS');
+      if (!monthPeriod || monthPeriod.status !== 'CLOSED') reasons.push('MONTH_FINANCIAL_PERIOD_NOT_CLOSED');
       return {
         branchId, year, month, eligible: reasons.length === 0, alreadyFinalized: Boolean(existing),
         expectedOperatingDateCount: expectedDates.length, missingExpectedDates,

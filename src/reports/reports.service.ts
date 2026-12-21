@@ -127,7 +127,7 @@ export class ReportsService {
     return { from, to, branches: rows, total };
   }
 
-  // Monthly figures are a live read model over posted journal lines and payments.
+  // Monthly figures are a live read model over posted journal lines, issued sales invoices, and payments.
   // They do not close, lock, or snapshot a financial period.
   async monthly(staff: StaffContext, month: string, branchId?: string): Promise<MonthlyReportResponse> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must use YYYY-MM');

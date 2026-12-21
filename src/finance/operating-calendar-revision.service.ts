@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { addDays, fromDbDate, isDateString, isValidTimeZone, toDbDate } from '../common/dates';
+import { addDays, fromDbDate, isDateString, isValidTimeZone, todayIn, toDbDate } from '../common/dates';
 import { validateWeek, type OpeningInterval } from '../org/branch-schedule';
 import type { ReconcileOperatingCalendarDto } from './financial-period.dto';
 import { AuditService } from '../audit/audit.service';
@@ -87,8 +87,9 @@ export class OperatingCalendarRevisionService {
   async previewReconciliation(staff: StaffContext, branchId: string, dto: ReconcileOperatingCalendarDto) {
     assertBranch(staff, branchId);
     this.validateReconciliation(dto);
-    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+    const branch = await this.prisma.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
     if (!branch) throw new NotFoundException('Branch not found');
+    if (dto.endsOn >= todayIn(branch.timezone)) throw new BadRequestException('Legacy calendar reconciliation is limited to completed past dates');
     const endsOnExclusive = addDays(dto.endsOn, 1);
     const overlapCandidates = await this.prisma.operatingCalendarRevision.findMany({
       where: {
@@ -128,8 +129,9 @@ export class OperatingCalendarRevisionService {
     const endsOnExclusive = addDays(dto.endsOn, 1);
     return this.prisma.$transaction(async tx => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${branchId}, 71031))`;
-      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true } });
+      const branch = await tx.branch.findUnique({ where: { id: branchId }, select: { id: true, timezone: true } });
       if (!branch) throw new ConflictException('Branch not found');
+      if (dto.endsOn >= todayIn(branch.timezone)) throw new BadRequestException('Legacy calendar reconciliation is limited to completed past dates');
       const overlapCandidates = await tx.operatingCalendarRevision.findMany({
         where: {
           branchId,

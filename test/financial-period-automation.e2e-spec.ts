@@ -195,6 +195,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       where: { branchId_startsOn: { branchId, startsOn: new Date('2026-12-20T00:00:00.000Z') } },
     });
     expect(period.status).toBe('CLOSED');
+    expect(period.closedAt?.toISOString()).toBe('2026-12-20T22:00:00.000Z');
     expect(await prisma.auditLog.count({ where: { action: 'FINANCIAL_PERIOD_AUTO_CLOSED', branchId } })).toBe(1);
 
     // DISABLED must bypass both the service gate and the database trigger, even when a CLOSED period covers today.
@@ -253,6 +254,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       where: { branchId_startsOn: { branchId: dst.id, startsOn: new Date('2026-03-08T00:00:00.000Z') } },
     });
     expect(dstPeriod.status).toBe('CLOSED');
+    expect(dstPeriod.closedAt?.toISOString()).toBe('2026-03-09T04:00:00.000Z');
     await prisma.financialPeriodSettings.update({ where: { branchId: dst.id }, data: { mode: 'DISABLED' } });
   });
 

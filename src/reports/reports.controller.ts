@@ -15,7 +15,12 @@ class SummaryQuery {
   @IsOptional() @IsUUID() branchId?: string;
 }
 
-class MonthlyQuery {\n  @Matches(/^\\d{4}-(0[1-9]|1[0-2])$/) month!: string;\n  @IsOptional() @IsUUID() branchId?: string;\n}\n\nclass ExpiringQuery {
+class MonthlyQuery {
+  @Matches(/^\d{4}-(0[1-9]|1[0-2])$/) month!: string;
+  @IsOptional() @IsUUID() branchId?: string;
+}
+
+class ExpiringQuery {
   @IsOptional() @Type(() => Number) @IsInt() @Min(0) @Max(90) days?: number;
   @IsOptional() @IsUUID() branchId?: string;
 }
@@ -40,7 +45,12 @@ export class ReportsController {
     return this.reports.summary(staff, q.from, q.to, q.branchId);
   }
 
-  @Get('monthly')\n  monthly(@CurrentStaff() staff: StaffContext, @Query() q: MonthlyQuery): Promise<MonthlyReportResponse> {\n    return this.reports.monthly(staff, q.month, q.branchId);\n  }\n\n  @Get('expiring')
+  @Get('monthly')
+  monthly(@CurrentStaff() staff: StaffContext, @Query() q: MonthlyQuery): Promise<MonthlyReportResponse> {
+    return this.reports.monthly(staff, q.month, q.branchId);
+  }
+
+  @Get('expiring')
   expiring(@CurrentStaff() staff: StaffContext, @Query() q: ExpiringQuery): Promise<ExpiringSubscriptionReportRow[]> {
     return this.reports.expiring(staff, q.days ?? 7, q.branchId);
   }

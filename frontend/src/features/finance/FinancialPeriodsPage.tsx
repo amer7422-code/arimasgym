@@ -20,6 +20,8 @@ type FinancialPeriod = {
   reopenedAt: string | null;
 };
 type PeriodSettings = { branchId: string; mode: PeriodMode; autoDailyEffectiveFrom: string | null; updatedAt: string | null };
+type BranchSchedule = { timezone: string; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { startsOn: string; endsOn: string; reason: string }[] };
+type ReconciliationPreview = { startsOn: string; endsOn: string; effectiveToExclusive: string; affectedMonths: string[]; overlappingRevisionCount: number; canConfirm: boolean; overlappingRevisions: { id: string; effectiveFrom: string; effectiveTo: string | null }[] };
 type OperatingCalendarRevision = {
   id: string;
   effectiveFrom: string;
@@ -46,7 +48,10 @@ type Props = {
   canReopen: boolean;
 };
 
-const today = () => new Date().toLocaleDateString('en-CA');
+const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+const today = () => localDate(new Date());
+const yesterday = () => { const date = new Date(); date.setDate(date.getDate() - 1); return localDate(date); };
+const previousMonthRange = () => { const now = new Date(); const firstOfCurrent = new Date(now.getFullYear(), now.getMonth(), 1); const lastOfPrevious = new Date(now.getFullYear(), now.getMonth(), 0); const firstOfPrevious = new Date(lastOfPrevious.getFullYear(), lastOfPrevious.getMonth(), 1); return { startsOn: localDate(firstOfPrevious), endsOn: localDate(lastOfPrevious) }; };
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 const inclusiveEndDate = (exclusiveEnd: string) => {
   const date = new Date(`${exclusiveEnd.slice(0, 10)}T00:00:00.000Z`);
@@ -68,6 +73,15 @@ export default function FinancialPeriodsPage({
   const [inspectionMonth, setInspectionMonth] = useState(today().slice(0, 7));
   const [completeness, setCompleteness] = useState<MonthEndCompleteness | null>(null);
   const [calendarHistory, setCalendarHistory] = useState<OperatingCalendarRevision[]>([]);
+  const [reconciliationStartsOn, setReconciliationStartsOn] = useState(previousMonthRange().startsOn);
+  const [reconciliationEndsOn, setReconciliationEndsOn] = useState(previousMonthRange().endsOn);
+  const [reconciliationTimezone, setReconciliationTimezone] = useState('');
+  const [weeklyHoursJson, setWeeklyHoursJson] = useState('[]');
+  const [closuresJson, setClosuresJson] = useState('[]');
+  const [evidenceReference, setEvidenceReference] = useState('');
+  const [reconciliationReason, setReconciliationReason] = useState('');
+  const [reconciliationPreview, setReconciliationPreview] = useState<ReconciliationPreview | null>(null);
+  const [reconciliationConfirmed, setReconciliationConfirmed] = useState(false);
   const [name, setName] = useState('');
   const [startsOn, setStartsOn] = useState(today);
   const [endsOn, setEndsOn] = useState(today);
@@ -120,6 +134,21 @@ export default function FinancialPeriodsPage({
     updated: isArabic ? 'تم تحديث حالة الفترة المالية.' : 'Financial period status updated.',
     completeness: isArabic ? 'فحص اكتمال الإقفال الشهري' : 'Month-end completeness check',
     calendarHistory: isArabic ? 'سجل تقويم التشغيل التاريخي' : 'Operating calendar history',
+    reconcile: isArabic ? 'إضافة إثبات تاريخي للتقويم' : 'Reconcile historical calendar evidence',
+    reconcileWarning: isArabic ? 'أدخل بيانات مثبتة من سجلات تاريخية موثوقة فقط. الإعدادات الحالية لا تثبت جدول التشغيل السابق.' : 'Enter only data supported by reliable historical records. Current settings do not prove the past operating schedule.',
+    weeklyHours: isArabic ? 'فترات الدوام الأسبوعية بصيغة JSON' : 'Weekly intervals (JSON)',
+    closuresJson: isArabic ? 'الإغلاقات التاريخية بصيغة JSON' : 'Historical closures (JSON)',
+    evidenceReference: isArabic ? 'مرجع المستند أو الدليل' : 'Document or evidence reference',
+    reconciliationReason: isArabic ? 'سبب المصالحة' : 'Reconciliation reason',
+    previewReconciliation: isArabic ? 'معاينة التأثير' : 'Preview impact',
+    confirmReconciliation: isArabic ? 'تأكيد تسجيل الإثبات' : 'Confirm evidence record',
+    reconciliationConfirmation: isArabic ? 'أؤكد أن البيانات أعلاه مدعومة بمستندات تاريخية وأنها تخص الفترة المحددة.' : 'I confirm these values are supported by historical evidence for the selected date range.',
+    reconciliationReady: isArabic ? 'لا توجد نسخ متداخلة؛ يمكن تسجيل الإثبات بعد التأكيد.' : 'No overlapping revisions; the evidence can be recorded after confirmation.',
+    reconciliationBlocked: isArabic ? 'تتداخل هذه الفترة مع نسخ تقويم موجودة. لا يمكن تسجيلها.' : 'This range overlaps existing calendar revisions and cannot be recorded.',
+    affectedMonths: isArabic ? 'الأشهر المتأثرة' : 'Affected months',
+    overlaps: isArabic ? 'النسخ المتداخلة' : 'Overlapping revisions',
+    reconciled: isArabic ? 'تم تسجيل الإثبات التاريخي ومراجعته.' : 'Historical calendar evidence was recorded.',
+    invalidJson: isArabic ? 'يجب أن تكون بيانات الدوام والإغلاقات مصفوفتَي JSON صحيحتين.' : 'Weekly intervals and closures must be valid JSON arrays.',
     noCalendarHistory: isArabic ? 'لا توجد نسخ تاريخية موثقة لتقويم التشغيل.' : 'No recorded operating calendar revisions yet.',
     effective: isArabic ? 'فترة السريان' : 'Effective range',
     ongoing: isArabic ? 'مستمر' : 'Ongoing',
@@ -152,15 +181,17 @@ export default function FinancialPeriodsPage({
     const version = quiet ? requestVersion.current : ++requestVersion.current;
     if (!quiet) { setLoading(true); setError(null); }
     try {
-      const [nextPeriods, nextSettings, nextCalendarHistory] = await Promise.all([
+      const [nextPeriods, nextSettings, nextCalendarHistory, branchSchedule] = await Promise.all([
         apiRequest<FinancialPeriod[]>(`/finance/periods?branchId=${encodeURIComponent(branchId)}`),
         apiRequest<PeriodSettings>(`/finance/periods/settings/${encodeURIComponent(branchId)}`),
         apiRequest<OperatingCalendarRevision[]>(`/finance/periods/calendar-history/${encodeURIComponent(branchId)}`),
+        apiRequest<BranchSchedule>(`/branches/${encodeURIComponent(branchId)}/schedule`),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPeriods(nextPeriods);
       setSettings(nextSettings);
       setCalendarHistory(nextCalendarHistory);
+      setReconciliationTimezone(branchSchedule.timezone);
       setModeDraft(nextSettings.mode);
       if (nextSettings.autoDailyEffectiveFrom) setAutoDailyEffectiveFrom(nextSettings.autoDailyEffectiveFrom.slice(0, 10));
     } catch (e) {
@@ -181,6 +212,16 @@ export default function FinancialPeriodsPage({
     setInspectionMonth(today().slice(0, 7));
     setCompleteness(null);
     setCalendarHistory([]);
+    const defaultRange = previousMonthRange();
+    setReconciliationStartsOn(defaultRange.startsOn);
+    setReconciliationEndsOn(defaultRange.endsOn);
+    setReconciliationTimezone('');
+    setWeeklyHoursJson('[]');
+    setClosuresJson('[]');
+    setEvidenceReference('');
+    setReconciliationReason('');
+    setReconciliationPreview(null);
+    setReconciliationConfirmed(false);
     setActionTarget(null);
     setReason('');
     void load();
@@ -220,6 +261,58 @@ export default function FinancialPeriodsPage({
         `/finance/periods/month-end/${encodeURIComponent(branchId)}/completeness?year=${year}&month=${month}`,
       );
       setCompleteness(result);
+    });
+  }
+
+
+  function buildReconciliationPayload(confirmed: boolean) {
+    let weeklyHours: unknown;
+    let closures: unknown;
+    try {
+      weeklyHours = JSON.parse(weeklyHoursJson);
+      closures = JSON.parse(closuresJson);
+    } catch {
+      throw new Error(t.invalidJson);
+    }
+    if (!Array.isArray(weeklyHours) || !Array.isArray(closures)) throw new Error(t.invalidJson);
+    return {
+      startsOn: reconciliationStartsOn,
+      endsOn: reconciliationEndsOn,
+      timezone: reconciliationTimezone,
+      weeklyHours,
+      closures,
+      evidenceReference: evidenceReference.trim(),
+      reason: reconciliationReason.trim(),
+      confirmed,
+    };
+  }
+
+  async function previewCalendarReconciliation() {
+    await run(async () => {
+      const payload = buildReconciliationPayload(false);
+      const result = await apiRequest<ReconciliationPreview>(
+        `/finance/periods/calendar-history/${encodeURIComponent(branchId)}/reconciliation/preview`,
+        { method: 'POST', body: payload },
+      );
+      setReconciliationPreview(result);
+      setReconciliationConfirmed(false);
+    });
+  }
+
+  async function confirmCalendarReconciliation() {
+    if (!reconciliationPreview?.canConfirm || !reconciliationConfirmed) return;
+    await run(async () => {
+      const payload = buildReconciliationPayload(true);
+      await apiRequest<OperatingCalendarRevision>(
+        `/finance/periods/calendar-history/${encodeURIComponent(branchId)}/reconciliation/confirm`,
+        { method: 'POST', body: payload },
+      );
+      setReconciliationPreview(null);
+      setReconciliationConfirmed(false);
+      setEvidenceReference('');
+      setReconciliationReason('');
+      setNotice(t.reconciled);
+      await load(true);
     });
   }
 
@@ -324,6 +417,35 @@ export default function FinancialPeriodsPage({
             </li>
           ))}
         </ol>}
+      </Panel>}
+
+
+      {!loading && canManageSettings && <Panel>
+        <div className="mb-3 flex items-center gap-2"><Settings2 className="h-5 w-5 text-slate-500" /><h2 className="font-extrabold">{t.reconcile}</h2></div>
+        <p className="mb-4 text-sm text-amber-700">{t.reconcileWarning}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm font-semibold"><span>{t.starts}</span><input className="form-control" data-testid="reconciliation-starts-on" max={yesterday()} type="date" value={reconciliationStartsOn} onChange={(event) => { setReconciliationStartsOn(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.ends}</span><input className="form-control" data-testid="reconciliation-ends-on" max={yesterday()} min={reconciliationStartsOn} type="date" value={reconciliationEndsOn} onChange={(event) => { setReconciliationEndsOn(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold sm:col-span-2"><span>{t.timezone}</span><input className="form-control" data-testid="reconciliation-timezone" required value={reconciliationTimezone} onChange={(event) => { setReconciliationTimezone(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.weeklyHours}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-weekly-hours" value={weeklyHoursJson} onChange={(event) => { setWeeklyHoursJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.closuresJson}</span><textarea className="form-control min-h-28 font-mono text-xs" data-testid="reconciliation-closures" value={closuresJson} onChange={(event) => { setClosuresJson(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.evidenceReference}</span><input className="form-control" data-testid="reconciliation-evidence" maxLength={300} minLength={3} required value={evidenceReference} onChange={(event) => { setEvidenceReference(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+          <label className="space-y-1 text-sm font-semibold"><span>{t.reconciliationReason}</span><textarea className="form-control min-h-20" data-testid="reconciliation-reason" maxLength={500} minLength={2} required value={reconciliationReason} onChange={(event) => { setReconciliationReason(event.target.value); setReconciliationPreview(null); setReconciliationConfirmed(false); }} /></label>
+        </div>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button className="secondary-button" disabled={busy || !reconciliationStartsOn || !reconciliationEndsOn || reconciliationEndsOn < reconciliationStartsOn || !reconciliationTimezone.trim() || evidenceReference.trim().length < 3 || reconciliationReason.trim().length < 2} onClick={() => void previewCalendarReconciliation()} type="button">{t.previewReconciliation}</button>
+        </div>
+        {reconciliationPreview && <div className="mt-4 space-y-3 rounded-xl border border-slate-200 p-4" aria-live="polite">
+          <p className={reconciliationPreview.canConfirm ? 'text-sm font-semibold text-emerald-700' : 'text-sm font-semibold text-amber-700'}>{reconciliationPreview.canConfirm ? t.reconciliationReady : t.reconciliationBlocked}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.affectedMonths}</p><p className="mt-1 text-sm font-bold">{reconciliationPreview.affectedMonths.join('، ')}</p></div>
+            <div className="rounded-lg bg-slate-50 p-3"><p className="text-xs text-slate-500">{t.overlaps}</p><p className="mt-1 text-sm font-bold">{reconciliationPreview.overlappingRevisionCount}</p></div>
+          </div>
+          {reconciliationPreview.canConfirm && <label className="flex items-start gap-2 text-sm"><input className="mt-1" checked={reconciliationConfirmed} onChange={(event) => setReconciliationConfirmed(event.target.checked)} type="checkbox" /><span>{t.reconciliationConfirmation}</span></label>}
+          <div className="flex justify-end">
+            <button className="primary-button" disabled={busy || !reconciliationPreview.canConfirm || !reconciliationConfirmed} onClick={() => void confirmCalendarReconciliation()} type="button">{t.confirmReconciliation}</button>
+          </div>
+        </div>}
       </Panel>}
 
       {!loading && canCreate && settings.mode === 'MANUAL' && <Panel>

@@ -1134,6 +1134,46 @@ describe('gym operations (e2e)', () => {
         revenue: '105.00', expenses: '20.00', net: '85.00', sales: '35.00', salesCount: 1,
       });
       expect(report.body.totalByCurrency.USD).toBeDefined();
+
+      // General report access never implies subscription-sales access.
+      const hidden = await as(tok.manager).get(`/reports/monthly?month=${month}`).expect(200);
+      const hiddenBranch = hidden.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(hiddenBranch.byCurrency.USD).not.toHaveProperty('sales');
+      expect(hiddenBranch).not.toHaveProperty('salesBySeller');
+
+      const managerAssignment = await prisma.staffAssignment.findFirstOrThrow({
+        where: { role: 'BRANCH_MANAGER', branchId: ids.b1 },
+      });
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.own',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const ownOnly = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const ownBranch = ownOnly.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownBranch.salesView).toBe('own');
+      expect(ownBranch.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(ownBranch.salesBySeller).toEqual([]);
+
+      await prisma.rolePermissionSetting.create({
+        data: {
+          role: 'BRANCH_MANAGER', branchId: ids.b1, permission: 'report.sales.all',
+          granted: true, updatedById: ids.owner,
+        },
+      });
+      const allSales = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=all`).expect(200);
+      const allBranch = allSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(allBranch.salesView).toBe('all');
+      expect(allBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(allBranch.salesBySeller).toEqual([
+        expect.objectContaining({ sellerId: ids.owner, sellerName: expect.any(String), currency: 'USD', sales: '35.00', salesCount: 1 }),
+      ]);
+      const switchedToOwn = await as(tok.manager).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownAfterGrant = switchedToOwn.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownAfterGrant.byCurrency.USD).toMatchObject({ sales: '0.00', salesCount: 0 });
+      expect(allSales.salesViewOptions).toEqual(['all', 'own']);
+
       await as(tok.manager).get(`/reports/monthly?month=${month}&branchId=${ids.b2}`).expect(403);
       await as(tok.owner).get('/reports/monthly?month=2026-13').expect(400);
     });

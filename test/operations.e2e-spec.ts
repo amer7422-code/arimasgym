@@ -1059,6 +1059,7 @@ describe('gym operations (e2e)', () => {
           branchId: ids.b1,
           currency: 'USD',
           sourceType: 'MONTHLY_REPORT_TEST',
+          postedAt: new Date('2025-02-15T12:00:00.000Z'),
           lines: {
             create: [
               { accountCode: '1000', debit: new Prisma.Decimal('70.00') },
@@ -1080,7 +1081,8 @@ describe('gym operations (e2e)', () => {
           },
         },
       });
-      const month = today.slice(0, 7);
+      // Use an isolated historical month so earlier tests' posted entries cannot affect the expected totals.
+      const month = '2025-02';
       const report = await as(tok.owner).get(`/reports/monthly?month=${month}`).expect(200);
       const branch = report.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
       expect(branch.byCurrency.USD).toMatchObject({

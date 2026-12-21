@@ -243,6 +243,7 @@ const EXPECTED_ROUTE_POLICY: Record<string, { kind: 'public' | 'member' | 'staff
   'AttendanceController.checkIn': { kind: 'permission', permissions: ['checkin.record'] },
   'AttendanceController.list': { kind: 'permission', permissions: ['checkin.history.read'] },
   'ReportsController.summary': { kind: 'permission', permissions: ['report.view'] },
+  'ReportsController.monthly': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.expiring': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.debtors': { kind: 'permission', permissions: ['report.view'] },
   'ReportsController.trialBalance': { kind: 'permission', permissions: ['report.view'] },

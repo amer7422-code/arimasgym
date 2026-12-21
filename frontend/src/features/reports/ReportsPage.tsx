@@ -39,7 +39,8 @@ export default function ReportsPage({ isArabic }: Props) {
   const requestVersion = useRef(0);
   const branch = auth.branches.find((item) => item.id === branchId);
   const [from, setFrom] = useState(initialDate);
-  const [to, setTo] = useState(initialDate);\n  const [month, setMonth] = useState(initialDate.slice(0, 7));
+  const [to, setTo] = useState(initialDate);
+  const [month, setMonth] = useState(initialDate.slice(0, 7));
   const [data, setData] = useState<ReportData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -91,7 +92,8 @@ export default function ReportsPage({ isArabic }: Props) {
     try {
       const scope = `branchId=${encodeURIComponent(branchId)}`;
       const [summary, monthly, expiring, debtors, trialBalance] = await Promise.all([
-        apiRequest<Summary>(`/reports/summary?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&${scope}`),\n        apiRequest<Monthly>(`/reports/monthly?month=${encodeURIComponent(month)}&${scope}`),
+        apiRequest<Summary>(`/reports/summary?from=${encodeURIComponent(startDate)}&to=${encodeURIComponent(endDate)}&${scope}`),
+        apiRequest<Monthly>(`/reports/monthly?month=${encodeURIComponent(month)}&${scope}`),
         apiRequest<Expiring[]>(`/reports/expiring?days=7&${scope}`),
         apiRequest<Debtor[]>(`/reports/debtors?${scope}`),
         apiRequest<TrialBalance[]>(`/reports/trial-balance?${scope}`),
@@ -129,7 +131,8 @@ export default function ReportsPage({ isArabic }: Props) {
       {loading && <LoadingState label={isArabic ? 'جارٍ تحميل التقارير…' : 'Loading reports…'} />}
       {!loading && !error && !hasRows && <EmptyState>{t.noData}</EmptyState>}
 
-      {data && <>\n      {data && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      {data && <>
+      {data && <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-extrabold">{t.monthly}</h2><span className="text-xs text-slate-500">{month}</span></div>
         <p className="text-xs text-slate-500">{t.monthlyNote}</p>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

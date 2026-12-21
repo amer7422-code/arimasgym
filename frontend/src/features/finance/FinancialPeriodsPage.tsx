@@ -51,7 +51,7 @@ type Props = {
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 const today = () => localDate(new Date());
 const yesterday = () => { const date = new Date(); date.setDate(date.getDate() - 1); return localDate(date); };
-const previousMonthRange = () => { const now = new Date(); const firstOfCurrent = new Date(now.getFullYear(), now.getMonth(), 1); const lastOfPrevious = new Date(now.getFullYear(), now.getMonth(), 0); const firstOfPrevious = new Date(lastOfPrevious.getFullYear(), lastOfPrevious.getMonth(), 1); return { startsOn: localDate(firstOfPrevious), endsOn: localDate(lastOfPrevious) }; };
+const previousMonthRange = () => { const now = new Date(); const lastOfPrevious = new Date(now.getFullYear(), now.getMonth(), 0); const firstOfPrevious = new Date(lastOfPrevious.getFullYear(), lastOfPrevious.getMonth(), 1); return { startsOn: localDate(firstOfPrevious), endsOn: localDate(lastOfPrevious) }; };
 const errorText = (error: unknown, fallback: string) => error instanceof ApiError || error instanceof Error ? error.message : fallback;
 const inclusiveEndDate = (exclusiveEnd: string) => {
   const date = new Date(`${exclusiveEnd.slice(0, 10)}T00:00:00.000Z`);

@@ -1,6 +1,6 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { scopedBranchIds, type StaffContext } from '../auth/staff-scope';
+import { hasPermission, scopedBranchIds, type StaffContext } from '../auth/staff-scope';
 import { addDays, fromDbDate, isDateString, localMidnightUtc, todayIn, toDbDate } from '../common/dates';
 import { fmt, ZERO } from '../common/money';
 import { ACCOUNTS } from '../finance/ledger.service';
@@ -129,7 +129,7 @@ export class ReportsService {
 
   // Monthly figures are a live read model over posted journal lines, issued sales invoices, and payments.
   // They do not close, lock, or snapshot a financial period.
-  async monthly(staff: StaffContext, month: string, branchId?: string): Promise<MonthlyReportResponse> {
+  async monthly(staff: StaffContext, month: string, branchId?: string, requestedSalesView?: 'own' | 'all'): Promise<MonthlyReportResponse> {
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new BadRequestException('month must use YYYY-MM');
     const [year, monthNumber] = month.split('-').map(Number);
     const from = `${month}-01`;
@@ -140,7 +140,12 @@ export class ReportsService {
     for (const b of branches) {
       const start = localMidnightUtc(from, b.timezone);
       const end = localMidnightUtc(to, b.timezone);
-      const [ledgerRows, paymentRows, invoiceRows] = await Promise.all([
+      const canOwnSales = hasPermission(staff, 'report.sales.own', b.id);
+      const canSeeAllSales = hasPermission(staff, 'report.sales.all', b.id);
+      const salesView: 'own' | 'all' | null = canOwnSales && canSeeAllSales
+        ? (requestedSalesView ?? 'all')
+        : canSeeAllSales ? 'all' : canOwnSales ? 'own' : null;
+      const [ledgerRows, paymentRows, sellerRows] = await Promise.all([
         this.prisma.$queryRaw<Array<{ currency: string; type: string; amount: Prisma.Decimal }>>`
           SELECT je."currency" AS "currency", la."type"::text AS "type",
                  COALESCE(SUM(CASE WHEN la."type" = 'REVENUE' THEN jl."credit" - jl."debit"
@@ -160,49 +165,82 @@ export class ReportsService {
           where: { branchId: b.id, paidAt: { gte: start, lt: end } },
           _sum: { amount: true },
         }),
-        this.prisma.invoice.groupBy({
-          by: ['currency'],
-          where: {
-            branchId: b.id,
-            issueDate: { gte: new Date(`${from}T00:00:00.000Z`), lt: new Date(`${to}T00:00:00.000Z`) },
-            source: 'SUBSCRIPTION_SALE',
-          },
-          _sum: { total: true },
-          _count: { _all: true },
-        }),
+        salesView
+          ? this.prisma.$queryRaw<Array<{ currency: string; sellerId: string | null; sellerName: string | null; amount: Prisma.Decimal; salesCount: number }>>`
+              SELECT i."currency" AS "currency",
+                     s."seller_id" AS "sellerId",
+                     u."full_name" AS "sellerName",
+                     COALESCE(SUM(il."line_total"), 0)::numeric AS "amount",
+                     COUNT(DISTINCT i."id")::int AS "salesCount"
+              FROM "invoices" i
+              INNER JOIN "invoice_lines" il ON il."invoice_id" = i."id"
+              INNER JOIN "subscriptions" s ON s."id" = il."subscription_id"
+              LEFT JOIN "users" u ON u."id" = s."seller_id"
+              WHERE i."branch_id" = ${b.id}::uuid
+                AND i."issue_date" >= ${new Date(`${from}T00:00:00.000Z`)}
+                AND i."issue_date" < ${new Date(`${to}T00:00:00.000Z`)}
+                AND i."source" = 'SUBSCRIPTION_SALE'
+                ${salesView === 'own' ? Prisma.sql`AND s."seller_id" = ${staff.userId}::uuid` : Prisma.empty}
+              GROUP BY i."currency", s."seller_id", u."full_name"
+              ORDER BY i."currency", u."full_name"
+            `
+          : Promise.resolve([]),
       ]);
-      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency), ...invoiceRows.map((r) => r.currency)]);
+      const currencies = new Set<string>([b.currency, ...ledgerRows.map((r) => r.currency), ...paymentRows.map((r) => r.currency), ...sellerRows.map((r) => r.currency)]);
       const byCurrency: Record<string, MonthlyCurrencySummary> = {};
       for (const currency of currencies) {
         const revenue = ledgerRows.filter((r) => r.currency === currency && r.type === 'REVENUE').reduce((s, r) => s.plus(r.amount), ZERO);
         const expenses = ledgerRows.filter((r) => r.currency === currency && r.type === 'EXPENSE').reduce((s, r) => s.plus(r.amount), ZERO);
-        const sales = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r._sum.total ?? ZERO), ZERO);
-        const salesCount = invoiceRows.filter((r) => r.currency === currency).reduce((s, r) => s + r._count._all, 0);
+        const sales = sellerRows.filter((r) => r.currency === currency).reduce((s, r) => s.plus(r.amount), ZERO);
+        const salesCount = sellerRows.filter((r) => r.currency === currency).reduce((s, r) => s + r.salesCount, 0);
         const payments = paymentRows.filter((r) => r.currency === currency && r.kind === 'PAYMENT').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         const refunds = paymentRows.filter((r) => r.currency === currency && r.kind === 'REFUND').reduce((s, r) => s.plus(r._sum.amount ?? ZERO), ZERO);
         byCurrency[currency] = {
-          revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)), sales: fmt(sales), salesCount,
+          revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+          ...(salesView ? { sales: fmt(sales), salesCount } : {}),
           payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
         };
       }
-      result.push({ branch: { id: b.id, code: b.code, name: b.name, currency: b.currency }, byCurrency });
+      result.push({
+        branch: { id: b.id, code: b.code, name: b.name, currency: b.currency },
+        byCurrency,
+        ...(salesView ? {
+          salesView,
+          salesBySeller: sellerRows.map((row) => ({
+            sellerId: row.sellerId, sellerName: row.sellerName, currency: row.currency,
+            sales: fmt(row.amount), salesCount: row.salesCount,
+          })),
+        } : {}),
+      });
     }
     const totalByCurrency: Record<string, MonthlyCurrencySummary> = {};
+    const commonSalesView = result.length > 0 && result.every((row) => row.salesView === result[0]?.salesView)
+      ? result[0]?.salesView
+      : undefined;
     for (const row of result) for (const [currency, value] of Object.entries(row.byCurrency)) {
-      const current = totalByCurrency[currency] ??= { revenue: '0.00', expenses: '0.00', net: '0.00', sales: '0.00', salesCount: 0, payments: '0.00', refunds: '0.00', collectionsNet: '0.00' };
+      const current = totalByCurrency[currency] ??= {
+        revenue: '0.00', expenses: '0.00', net: '0.00',
+        ...(commonSalesView ? { sales: '0.00', salesCount: 0 } : {}),
+        payments: '0.00', refunds: '0.00', collectionsNet: '0.00',
+      };
       const add = (a: string, b: string) => new Prisma.Decimal(a).plus(b);
       const revenue = add(current.revenue, value.revenue);
       const expenses = add(current.expenses, value.expenses);
-      const sales = add(current.sales, value.sales);
-      const salesCount = current.salesCount + value.salesCount;
       const payments = add(current.payments, value.payments);
       const refunds = add(current.refunds, value.refunds);
       totalByCurrency[currency] = {
-        revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)), sales: fmt(sales), salesCount,
+        revenue: fmt(revenue), expenses: fmt(expenses), net: fmt(revenue.minus(expenses)),
+        ...(commonSalesView && current.sales !== undefined && value.sales !== undefined
+          ? { sales: fmt(add(current.sales, value.sales)), salesCount: (current.salesCount ?? 0) + (value.salesCount ?? 0) }
+          : {}),
         payments: fmt(payments), refunds: fmt(refunds), collectionsNet: fmt(payments.minus(refunds)),
       };
     }
-    return { month, branches: result, totalByCurrency };
+    const salesViewOptions = result.length > 0 && result.every((row) => {
+      const branch = branches.find((candidate) => candidate.id === row.branch.id);
+      return branch && hasPermission(staff, 'report.sales.own', branch.id) && hasPermission(staff, 'report.sales.all', branch.id);
+    }) ? (['all', 'own'] as Array<'own' | 'all'>) : undefined;
+    return { month, branches: result, totalByCurrency, ...(salesViewOptions ? { salesViewOptions } : {}) };
   }
 
   async expiring(staff: StaffContext, days: number, branchId?: string): Promise<ExpiringSubscriptionReportRow[]> {

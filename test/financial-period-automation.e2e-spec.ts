@@ -112,7 +112,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
       .send({ code: 'EFFCAL', name: 'Effective calendar automation test', timezone: 'Africa/Khartoum' }).expect(201);
     const effectiveBranchId = branch.body.id;
     try {
-      // Seed the verified opening hours before AUTO_DAILY activation; activation snapshots this state.
+      // Seed an operating schedule; financial automation must not depend on or snapshot it.
       await prisma.branchOpeningHours.create({
         data: { branchId: effectiveBranchId, weekday: 1, openMinute: 600, closeMinute: 1080 },
       });

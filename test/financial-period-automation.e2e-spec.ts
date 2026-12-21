@@ -303,7 +303,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.branchOpeningHours.createMany({ data: [0, 1, 2].map((weekday) => ({
       branchId: missed.id, weekday, openMinute: 600, closeMinute: 1080,
     })) });
-    await prisma.financialPeriodSettings.create({ data: { branchId: missed.id, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-12-01T00:00:00.000Z') } });
+    await seedVerifiedAutoDaily(prisma, missed.id, '2026-12-01');
     for (const day of ['2026-12-20', '2026-12-21', '2026-12-22'] as const) {
       await prisma.financialPeriod.create({
         data: { branchId: missed.id, name: `Daily ${day}`, startsOn: new Date(`${day}T00:00:00.000Z`), endsOn: new Date(`${day}T00:00:00.000Z`), isAutomated: true },
@@ -368,7 +368,7 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
   it('does not auto-close a manually reopened period on a branch-closure date', async () => {
     const reopened = await prisma.branch.create({ data: { code: 'REOPCL', name: 'Reopened during branch closure', timezone: 'Africa/Khartoum' } });
     await prisma.branchOpeningHours.create({ data: { branchId: reopened.id, weekday: 0, openMinute: 600, closeMinute: 1080 } });
-    await prisma.financialPeriodSettings.create({ data: { branchId: reopened.id, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: new Date('2026-12-01T00:00:00.000Z') } });
+    await seedVerifiedAutoDaily(prisma, reopened.id, '2026-12-01');
     await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
     const period = await prisma.financialPeriod.findUniqueOrThrow({
       where: { branchId_startsOn: { branchId: reopened.id, startsOn: new Date('2026-12-20T00:00:00.000Z') } },

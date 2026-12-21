@@ -133,7 +133,7 @@ export class FinancialMonthEndFinalizationService {
       else if (startsOn < settings.autoDailyEffectiveFrom) reasons.push('PARTIAL_ACTIVATION_MONTH');
       if (reasons.length) return {
         branchId, year, month, eligible: false, alreadyFinalized: Boolean(existing),
-        expectedOperatingDateCount: null, missingExpectedDates: [], nonClosedPeriodIds: [],
+        expectedFinancialDateCount: null, missingExpectedDates: [], nonClosedPeriodIds: [],
         pendingJournalDrafts: 0, reasons,
       };
       const [periods, pendingJournalDrafts, monthPeriod] = await Promise.all([
@@ -160,7 +160,7 @@ export class FinancialMonthEndFinalizationService {
       if (!monthPeriod || monthPeriod.status !== 'CLOSED') reasons.push('MONTH_FINANCIAL_PERIOD_NOT_CLOSED');
       return {
         branchId, year, month, eligible: reasons.length === 0, alreadyFinalized: Boolean(existing),
-        expectedOperatingDateCount: expectedDates.length, missingExpectedDates,
+        expectedFinancialDateCount: expectedDates.length, missingExpectedDates,
         nonClosedPeriodIds, pendingJournalDrafts, reasons,
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

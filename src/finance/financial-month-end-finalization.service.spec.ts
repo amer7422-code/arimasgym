@@ -144,7 +144,6 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(tx.manualJournalDraft.count).toHaveBeenCalledWith({ where: { branchId: 'branch-1', status: { in: ['SUBMITTED', 'APPROVED'] } } });
     expect(tx.financialMonthEndFinalization.create).not.toHaveBeenCalled();
   });
-});
 
   it('stops chronological recovery at the first incomplete month after skipping an existing finalization marker', async () => {
     const { service, tx, audit, calendarHistory } = setup();
@@ -190,4 +189,4 @@ describe('FinancialMonthEndFinalizationService', () => {
     expect(calendarHistory.expectedOperatingDates).toHaveBeenCalledTimes(1);
     expect(audit.record).not.toHaveBeenCalled();
   });
-
+});

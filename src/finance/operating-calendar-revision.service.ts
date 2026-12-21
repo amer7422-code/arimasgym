@@ -222,7 +222,7 @@ export class OperatingCalendarRevisionService {
       const segmentEnd = to < endExclusive ? to : endExclusive;
       const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as Array<{weekday:number;openMinute:number;closeMinute:number}> : null;
       const closures = Array.isArray(revision.closures) ? revision.closures as Array<{startsOn:string;endsOn:string;reason:string}> : null;
-      if (!hours || !closures || !isValidTimeZone(revision.timezone)) return null;
+      if (!hours || !closures || typeof revision.timezone !== 'string' || !isValidTimeZone(revision.timezone)) return null;
       const validHours = hours.every(h =>
         h && Number.isInteger(h.weekday) && h.weekday >= 0 && h.weekday <= 6 &&
         Number.isInteger(h.openMinute) && h.openMinute >= 0 && h.openMinute <= 1439 &&

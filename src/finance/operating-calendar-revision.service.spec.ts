@@ -111,6 +111,7 @@ describe('OperatingCalendarRevisionService', () => {
     tx.operatingCalendarRevision.findMany.mockResolvedValue([{
       effectiveFrom: new Date('2025-01-01T00:00:00.000Z'),
       effectiveTo: null,
+      timezone: 'Africa/Cairo',
       weeklyHours: [],
       closures: [{ startsOn: '2025-01-02', endsOn: '2025-01-02' }],
     }]);

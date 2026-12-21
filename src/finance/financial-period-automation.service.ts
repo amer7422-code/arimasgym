@@ -52,6 +52,7 @@ export class FinancialPeriodAutomationService {
 
       let opened = 0;
       let closed = 0;
+      let blockedByExistingManualPeriod = false;
       let date = activation;
       // Bounded only by the verified activation date and local current date. This
       // deliberately creates every intervening financial day after worker downtime.
@@ -67,11 +68,15 @@ export class FinancialPeriodAutomationService {
         if (existing && !isExactDaily) {
           // A manually-defined multi-day period or any overlapping record is not
           // silently rewritten by the worker.
-          return { opened, closed, skipped: true };
+          blockedByExistingManualPeriod = true;
+          date = addDays(date, 1);
+          continue;
         }
         if (isExactDaily) {
           if (existing?.isAutomated !== true) {
-            return { opened, closed, skipped: true };
+            blockedByExistingManualPeriod = true;
+            date = addDays(date, 1);
+            continue;
           }
           if (existing.status === 'OPEN' && existing.reopenedAt === null && date < today) {
             const boundary = localMidnightUtc(addDays(date, 1), currentBranch.timezone);
@@ -199,7 +204,7 @@ export class FinancialPeriodAutomationService {
         monthStart = nextMonthStart;
       }
 
-      return { opened, closed, skipped: false };
+      return { opened, closed, skipped: blockedByExistingManualPeriod };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });
   }
 }

@@ -1134,6 +1134,10 @@ describe('gym operations (e2e)', () => {
         revenue: '105.00', expenses: '20.00', net: '85.00', sales: '35.00', salesCount: 1,
       });
       expect(report.body.totalByCurrency.USD).toBeDefined();
+      const ownerOwnSales = await as(tok.owner).get(`/reports/monthly?month=${month}&salesView=own`).expect(200);
+      const ownerOwnBranch = ownerOwnSales.body.branches.find((row: { branch: { id: string } }) => row.branch.id === ids.b1);
+      expect(ownerOwnBranch.byCurrency.USD).toMatchObject({ sales: '35.00', salesCount: 1 });
+      expect(ownerOwnBranch.salesView).toBe('own');
 
       // General report access never implies subscription-sales access.
       const hidden = await as(tok.manager).get(`/reports/monthly?month=${month}`).expect(200);

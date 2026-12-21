@@ -64,7 +64,7 @@ export default function ReportsPage({ isArabic }: Props) {
     net: isArabic ? 'صافي النتيجة' : 'Net result',
     payments: isArabic ? 'المدفوعات' : 'Payments',
     refunds: isArabic ? 'المرتجعات' : 'Refunds',
-    monthlyNote: isArabic ? 'تُحتسب مباشرة من القيود المرحلة والمدفوعات؛ التقرير لا يقفل الفترة ولا يجمّد الأرقام.' : 'Calculated from posted journal entries and payments. This report does not close the period or freeze figures.',
+    monthlyNote: isArabic ? 'تُحتسب من القيود المرحلة وفواتير الاشتراكات الصادرة والمدفوعات؛ لا يقفل التقرير الفترة ولا يجمّد الأرقام.' : 'Calculated from posted journal entries, issued subscription invoices and payments. This report does not close the period or freeze figures.',
     revenue: isArabic ? 'الإيراد حسب العملة' : 'Revenue by currency',
     collections: isArabic ? 'صافي التحصيل حسب العملة' : 'Net collections by currency',
     allowed: isArabic ? 'دخول مسموح' : 'Allowed check-ins',

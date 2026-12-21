@@ -150,12 +150,6 @@ export class OrgService {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${id}, 71031))`;
       const before = await tx.branch.findUnique({ where: { id }, select: BRANCH_SELECT });
       if (!before) throw new NotFoundException();
-      if (dto.timezone && before.timezone !== dto.timezone) {
-        const periodSettings = await tx.financialPeriodSettings.findUnique({ where: { branchId: id }, select: { mode: true } });
-        if (periodSettings?.mode === 'AUTO_DAILY') {
-          throw new ConflictException('Disable AUTO_DAILY before changing the branch timezone, then re-enable it with a verified effective date.');
-        }
-      }
       const after = await tx.branch.update({ where: { id }, data: dto, select: BRANCH_SELECT });
       if (before.timezone !== after.timezone) {
         await this.calendarHistory.appendCurrentSnapshot(tx, id, addDays(todayIn(after.timezone), 1), actorId, 'BRANCH_TIMEZONE_UPDATED', 'Branch timezone updated through branch settings.');

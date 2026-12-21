@@ -129,20 +129,6 @@ describe('branch hours and closures (e2e)', () => {
   });
 
 
-  it('requires AUTO_DAILY to be disabled before changing the branch timezone', async () => {
-    await prisma.financialPeriodSettings.upsert({
-      where: { branchId: ids.b2 },
-      update: { mode: 'AUTO_DAILY', autoDailyEffectiveFrom: null },
-      create: { branchId: ids.b2, mode: 'AUTO_DAILY', autoDailyEffectiveFrom: null },
-    });
-    try {
-      await http().patch(`/branches/${ids.b2}`).set('Authorization', `Bearer ${tok.owner}`).send({ timezone: 'America/New_York' }).expect(409);
-      expect((await prisma.branch.findUniqueOrThrow({ where: { id: ids.b2 } })).timezone).toBe('Africa/Khartoum');
-    } finally {
-      await prisma.financialPeriodSettings.update({ where: { branchId: ids.b2 }, data: { mode: 'DISABLED' } });
-    }
-  });
-
   it('an empty week restores always-open', async () => {
     const res = await as(tok.owner).put(`/branches/${ids.b1}/hours`, { intervals: [] }).expect(200);
     expect(res.body).toMatchObject({ openNow: true, weeklyHours: [] });

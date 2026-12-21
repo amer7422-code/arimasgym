@@ -48,7 +48,6 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     mocks.apiRequest.mockImplementation((path: string, options?: { method?: string; body?: Record<string, unknown> }) => {
       if (path === '/finance/periods?branchId=branch-1') return Promise.resolve([period]);
       if (path === '/finance/periods/calendar-history/branch-1') return Promise.resolve([{ id: 'calendar-1', effectiveFrom: '2026-12-01', effectiveTo: null, timezone: 'Africa/Cairo', source: 'AUTO_DAILY_ACTIVATION', reason: 'Initial verified calendar', evidenceReference: null, recordedAt: '2026-12-01T10:00:00.000Z', weeklyHours: [{ weekday: 0 }], closures: [] }]);
-      if (path === '/branches/branch-1/schedule') return Promise.resolve({ timezone: 'Africa/Cairo', weeklyHours: [], closures: [], openNow: true });
       if (path === '/finance/periods/calendar-history/branch-1/reconciliation/preview') return Promise.resolve({ startsOn: '2026-11-01', endsOn: '2026-11-30', effectiveToExclusive: '2026-12-01', affectedMonths: ['2026-11'], overlappingRevisionCount: 0, canConfirm: true, overlappingRevisions: [] });
       if (path === '/finance/periods/calendar-history/branch-1/reconciliation/confirm') return Promise.resolve({ id: 'calendar-2' });
       if (path === '/finance/periods/settings/branch-1' && options?.method === 'PUT') {
@@ -102,11 +101,13 @@ describe('FinancialPeriodsPage (ACC-01D)', () => {
     />));
     await flush();
     const evidence = document.querySelector('[data-testid="reconciliation-evidence"]') as HTMLInputElement;
+    const timezone = document.querySelector('[data-testid="reconciliation-timezone"]') as HTMLInputElement;
     const reason = document.querySelector('[data-testid="reconciliation-reason"]') as HTMLTextAreaElement;
     const hours = document.querySelector('[data-testid="reconciliation-weekly-hours"]') as HTMLTextAreaElement;
     const closures = document.querySelector('[data-testid="reconciliation-closures"]') as HTMLTextAreaElement;
     act(() => {
       setValue(evidence, 'archive:2026-11:signed');
+      setValue(timezone, 'Africa/Cairo');
       for (const [element, value] of [[reason, 'Signed historical operating schedule'], [hours, '[]'], [closures, '[]']] as const) {
         Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(element, value);
         element.dispatchEvent(new Event('input', { bubbles: true }));

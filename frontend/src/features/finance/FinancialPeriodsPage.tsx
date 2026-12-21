@@ -20,7 +20,6 @@ type FinancialPeriod = {
   reopenedAt: string | null;
 };
 type PeriodSettings = { branchId: string; mode: PeriodMode; autoDailyEffectiveFrom: string | null; updatedAt: string | null };
-type BranchSchedule = { timezone: string; weeklyHours: { weekday: number; opens: string; closes: string }[]; closures: { startsOn: string; endsOn: string; reason: string }[] };
 type ReconciliationPreview = { startsOn: string; endsOn: string; effectiveToExclusive: string; affectedMonths: string[]; overlappingRevisionCount: number; canConfirm: boolean; overlappingRevisions: { id: string; effectiveFrom: string; effectiveTo: string | null }[] };
 type OperatingCalendarRevision = {
   id: string;
@@ -184,17 +183,15 @@ export default function FinancialPeriodsPage({
     const version = quiet ? requestVersion.current : ++requestVersion.current;
     if (!quiet) { setLoading(true); setError(null); }
     try {
-      const [nextPeriods, nextSettings, nextCalendarHistory, branchSchedule] = await Promise.all([
+      const [nextPeriods, nextSettings, nextCalendarHistory] = await Promise.all([
         apiRequest<FinancialPeriod[]>(`/finance/periods?branchId=${encodeURIComponent(branchId)}`),
         apiRequest<PeriodSettings>(`/finance/periods/settings/${encodeURIComponent(branchId)}`),
         apiRequest<OperatingCalendarRevision[]>(`/finance/periods/calendar-history/${encodeURIComponent(branchId)}`),
-        apiRequest<BranchSchedule>(`/branches/${encodeURIComponent(branchId)}/schedule`),
       ]);
       if (version !== requestVersion.current || activeBranch.current !== branchId) return;
       setPeriods(nextPeriods);
       setSettings(nextSettings);
       setCalendarHistory(nextCalendarHistory);
-      setReconciliationTimezone(branchSchedule.timezone);
       setModeDraft(nextSettings.mode);
       if (nextSettings.autoDailyEffectiveFrom) setAutoDailyEffectiveFrom(nextSettings.autoDailyEffectiveFrom.slice(0, 10));
     } catch (e) {

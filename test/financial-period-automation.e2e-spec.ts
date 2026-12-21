@@ -429,7 +429,10 @@ describe('financial period AUTO_DAILY worker (PostgreSQL concurrency)', () => {
     await prisma.branchClosure.create({
       data: { branchId: closed.id, startsOn: new Date('2026-12-01T00:00:00.000Z'), endsOn: new Date('2026-12-31T00:00:00.000Z'), reason: 'Closed all month' },
     });
-    await seedVerifiedAutoDaily(prisma, closed.id, '2026-12-01');
+    await request(app.getHttpServer())
+      .put(`/finance/periods/settings/${closed.id}`).set('Authorization', `Bearer ${ownerToken}`)
+      .send({ mode: 'AUTO_DAILY', effectiveFrom: '2026-12-01' }).expect(200);
+    expect(await prisma.operatingCalendarRevision.count({ where: { branchId: closed.id } })).toBe(0);
     const result = await automation.runOnce(new Date('2026-12-20T10:00:00.000Z'));
     expect(result.opened).toBe(1);
     expect(await prisma.financialPeriod.count({ where: { branchId: closed.id } })).toBe(20);

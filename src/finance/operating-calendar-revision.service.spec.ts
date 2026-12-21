@@ -1,4 +1,4 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 import type { StaffContext } from '../auth/staff-scope';
 import type { ReconcileOperatingCalendarDto } from './financial-period.dto';
@@ -57,6 +57,26 @@ describe('OperatingCalendarRevisionService', () => {
       new Date('2025-01-01T00:00:00.000Z'),
       new Date('2025-01-03T00:00:00.000Z'),
     )).resolves.toEqual(['2025-01-01', '2025-01-03']);
+  });
+
+
+  it('does not allow AUTO_DAILY activation before a scheduled future calendar snapshot', async () => {
+    const { service, tx } = setup();
+    tx.operatingCalendarRevision.findFirst.mockResolvedValue({
+      id: 'future-revision',
+      effectiveFrom: new Date('2026-12-25T00:00:00.000Z'),
+      effectiveTo: null,
+    });
+    await expect(service.appendCurrentSnapshot(
+      tx as never,
+      'branch-1',
+      '2026-12-21',
+      staff.userId,
+      'AUTO_DAILY_ACTIVATION',
+      'Initial verified operating calendar for AUTO_DAILY activation.',
+    )).rejects.toThrow(ConflictException);
+    expect(tx.operatingCalendarRevision.update).not.toHaveBeenCalled();
+    expect(tx.operatingCalendarRevision.create).not.toHaveBeenCalled();
   });
 
   it('keeps edits before a future activation date effective at that scheduled date', async () => {

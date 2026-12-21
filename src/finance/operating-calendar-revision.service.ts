@@ -49,9 +49,12 @@ export class OperatingCalendarRevisionService {
       where: { branchId, effectiveTo: null }, orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
     });
     if (previous) {
-      // Before a future AUTO_DAILY activation date, configuration edits replace
-      // the pending snapshot at that same effective date. Earlier historical
-      // coverage remains unchanged; zero-length superseded snapshots remain auditable.
+      // Before a future AUTO_DAILY activation date, ordinary configuration edits
+      // replace the pending snapshot at that same effective date. An activation itself
+      // cannot start earlier than the calendar evidence that will govern it.
+      if (previous.effectiveFrom > effectiveDate && source === 'AUTO_DAILY_ACTIVATION') {
+        throw new ConflictException('AUTO_DAILY activation cannot precede the scheduled operating calendar revision');
+      }
       if (previous.effectiveFrom > effectiveDate) effectiveDate = previous.effectiveFrom;
       await tx.operatingCalendarRevision.update({
         where: { id: previous.id }, data: { effectiveTo: effectiveDate },

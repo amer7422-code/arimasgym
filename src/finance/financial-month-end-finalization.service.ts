@@ -134,7 +134,7 @@ export class FinancialMonthEndFinalizationService {
       else if (startsOn < settings.autoDailyEffectiveFrom) reasons.push('PARTIAL_ACTIVATION_MONTH');
       if (reasons.length) return {
         branchId, year, month, eligible: false, alreadyFinalized: Boolean(existing),
-        expectedCalendarDayCount: null, missingCalendarDates: [], nonClosedPeriodIds: [],
+        expectedOperatingDateCount: null, missingExpectedDates: [], nonClosedPeriodIds: [],
         pendingJournalDrafts: 0, reasons,
       };
 
@@ -146,7 +146,7 @@ export class FinancialMonthEndFinalizationService {
         tx.manualJournalDraft.count({ where: { branchId, status: { in: ['SUBMITTED', 'APPROVED'] } } }),
       ]);
       const daysInMonth = endsOn.getUTCDate();
-      const missingCalendarDates: string[] = [];
+      const missingExpectedDates: string[] = [];
       for (let day = 1; day <= daysInMonth; day += 1) {
         const date = new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
         const matches = periods.filter(period =>
@@ -154,16 +154,16 @@ export class FinancialMonthEndFinalizationService {
           period.endsOn.toISOString().slice(0, 10) === date,
         );
         if (matches.length !== 1 || !matches[0].isAutomated || matches[0].status !== 'CLOSED') {
-          missingCalendarDates.push(date);
+          missingExpectedDates.push(date);
         }
       }
-      if (missingCalendarDates.length) reasons.push('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
+      if (missingExpectedDates.length) reasons.push('MISSING_OR_AMBIGUOUS_AUTOMATED_DAILY_PERIOD');
       const nonClosedPeriodIds = periods.filter(period => period.status !== 'CLOSED').map(period => period.id);
       if (nonClosedPeriodIds.length) reasons.push('NON_CLOSED_FINANCIAL_PERIOD');
       if (pendingJournalDrafts > 0) reasons.push('PENDING_MANUAL_JOURNAL_DRAFTS');
       return {
         branchId, year, month, eligible: reasons.length === 0, alreadyFinalized: Boolean(existing),
-        expectedCalendarDayCount: daysInMonth, missingCalendarDates,
+        expectedOperatingDateCount: daysInMonth, missingExpectedDates,
         nonClosedPeriodIds, pendingJournalDrafts, reasons,
       };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted });

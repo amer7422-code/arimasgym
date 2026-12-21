@@ -36369,6 +36369,19 @@
               "type": "string",
               "format": "uuid"
             }
+          },
+          {
+            "name": "salesView",
+            "in": "query",
+            "required": false,
+            "description": "When both report.sales.own and report.sales.all are granted in every returned branch, select own or all subscription sales. Otherwise the server enforces the single granted mode or omits subscription-sales data.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            }
           }
         ],
         "responses": {
@@ -53250,8 +53263,6 @@
           "revenue",
           "expenses",
           "net",
-          "sales",
-          "salesCount",
           "payments",
           "refunds",
           "collectionsNet"
@@ -53271,11 +53282,12 @@
           },
           "sales": {
             "type": "string",
-            "description": "Issued sales invoice total in this currency"
+            "description": "Issued subscription invoice-line sales total; omitted unless report.sales.own or report.sales.all is granted in this branch."
           },
           "salesCount": {
             "type": "integer",
-            "minimum": 0
+            "minimum": 0,
+            "description": "Issued subscription sales count; omitted unless subscription sales are visible in this branch."
           },
           "payments": {
             "type": "string",
@@ -53307,6 +53319,21 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/MonthlyCurrencySummary"
             }
+          },
+          "salesView": {
+            "type": "string",
+            "enum": [
+              "own",
+              "all"
+            ],
+            "description": "Effective permission-checked subscription sales view for this branch."
+          },
+          "salesBySeller": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MonthlySalesSeller"
+            },
+            "description": "Subscription sales grouped by seller; omitted when neither sales visibility permission is held."
           }
         }
       },
@@ -53334,6 +53361,57 @@
             "additionalProperties": {
               "$ref": "#/components/schemas/MonthlyCurrencySummary"
             }
+          },
+          "salesViewOptions": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "own",
+                "all"
+              ]
+            },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "Present only when both modes are granted in every returned branch."
+          }
+        }
+      },
+      "MonthlySalesSeller": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sellerId",
+          "sellerName",
+          "currency",
+          "sales",
+          "salesCount"
+        ],
+        "properties": {
+          "sellerId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "sellerName": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "currency": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 3
+          },
+          "sales": {
+            "type": "string"
+          },
+          "salesCount": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

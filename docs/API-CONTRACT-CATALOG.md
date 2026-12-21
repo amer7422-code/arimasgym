@@ -37,7 +37,7 @@ This is an implementation-derived operational API contract. Typed response schem
 
 `MemberDetailResponse.subscriptions[]` includes the subscription's own `currency` captured at sale time. Consumers must not infer subscription currency from the member's current home branch.
 
-The checked-in OpenAPI inventory currently contains **77 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
+The checked-in OpenAPI inventory currently contains **78 operations and zero JSON success responses using generic `SuccessPayload` or `PageResult` placeholders**. This count is an inventory snapshot, not a promise that every operation has a JSON body: logout/password endpoints use HTTP 204.
 
 ## 2. Route inventory
 

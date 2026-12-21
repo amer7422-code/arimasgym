@@ -77,3 +77,21 @@ export interface TrialBalanceReportRow {
   balanced: boolean;
 }
 
+
+export interface MonthlyCurrencySummary {
+  revenue: string;
+  expenses: string;
+  net: string;
+  payments: string;
+  refunds: string;
+  collectionsNet: string;
+}
+export interface MonthlyReportBranch {
+  branch: { id: string; code: string; name: string; currency: string };
+  byCurrency: Record<string, MonthlyCurrencySummary>;
+}
+export interface MonthlyReportResponse {
+  month: string;
+  branches: MonthlyReportBranch[];
+  totalByCurrency: Record<string, MonthlyCurrencySummary>;
+}

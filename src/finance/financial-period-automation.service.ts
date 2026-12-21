@@ -4,6 +4,7 @@ import { AuditService } from '../audit/audit.service';
 import { toDbDate } from '../common/dates';
 import { localClock } from '../org/branch-schedule';
 import { PrismaService } from '../prisma/prisma.service';
+import { OperatingCalendarRevisionService } from './operating-calendar-revision.service';
 
 /**
  * Idempotent branch-local daily period reconciler.
@@ -11,7 +12,7 @@ import { PrismaService } from '../prisma/prisma.service';
  */
 @Injectable()
 export class FinancialPeriodAutomationService {
-  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService) {}
+  constructor(private readonly prisma: PrismaService, private readonly audit: AuditService, private readonly calendarHistory: OperatingCalendarRevisionService) {}
 
   async runOnce(now?: Date): Promise<{ branches: number; opened: number; closed: number; skipped: number }> {
     const settings = await this.prisma.financialPeriodSettings.findMany({
@@ -46,17 +47,21 @@ export class FinancialPeriodAutomationService {
       // They are repaired explicitly through finance settings before the worker may run.
       if (!current.autoDailyEffectiveFrom || clock.date < current.autoDailyEffectiveFrom.toISOString().slice(0, 10)) return 'SKIPPED';
       const date = toDbDate(clock.date);
-      const [hours, closure, stalePeriods] = await Promise.all([
-        tx.branchOpeningHours.findMany({ where: { branchId: branch.id, weekday: clock.weekday }, select: { openMinute: true, closeMinute: true } }),
-        tx.branchClosure.findFirst({ where: { branchId: branch.id, startsOn: { lte: date }, endsOn: { gte: date } }, select: { id: true } }),
-        // Automated daily periods have no human creator. Catch up every stale daily period,
-        // not just yesterday, after a worker outage spanning multiple days.
-        tx.financialPeriod.findMany({
-          where: { branchId: branch.id, status: 'OPEN', isAutomated: true, reopenedAt: null, startsOn: { gte: current.autoDailyEffectiveFrom }, endsOn: { lt: date } },
-          select: { id: true, startsOn: true, endsOn: true },
-          orderBy: { startsOn: 'asc' },
-        }),
-      ]);
+      // Automation must use the same effective-dated snapshot that month-end uses.
+      // Mutable current settings may already contain tomorrow's schedule or closure edits.
+      const snapshot = await this.calendarHistory.snapshotForDate(tx, branch.id, clock.date);
+      if (!snapshot || snapshot.timezone !== currentBranch.timezone) return 'SKIPPED';
+      const hours = snapshot.weeklyHours
+        .filter(interval => interval.weekday === clock.weekday)
+        .map(interval => ({ openMinute: interval.openMinute, closeMinute: interval.closeMinute }));
+      const closure = snapshot.closures.some(item => item.startsOn <= clock.date && item.endsOn >= clock.date);
+      // Automated daily periods have no human creator. Catch up every stale daily period,
+      // not just yesterday, after a worker outage spanning multiple days.
+      const stalePeriods = await tx.financialPeriod.findMany({
+        where: { branchId: branch.id, status: 'OPEN', isAutomated: true, reopenedAt: null, startsOn: { gte: current.autoDailyEffectiveFrom }, endsOn: { lt: date } },
+        select: { id: true, startsOn: true, endsOn: true },
+        orderBy: { startsOn: 'asc' },
+      });
 
       let closedPreviousPeriod = false;
       for (const stalePeriod of stalePeriods) {

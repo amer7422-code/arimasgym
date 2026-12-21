@@ -9,6 +9,8 @@ import { PrismaService } from '../prisma/prisma.service';
 
 type Tx = Prisma.TransactionClient;
 type CalendarSource = 'AUTO_DAILY_ACTIVATION' | 'BRANCH_HOURS_UPDATED' | 'BRANCH_CLOSURE_CREATED' | 'BRANCH_CLOSURE_DELETED' | 'BRANCH_TIMEZONE_UPDATED' | 'LEGACY_RECONCILIATION';
+type OperatingCalendarClosure = { startsOn: string; endsOn: string; reason: string };
+export type OperatingCalendarSnapshot = { timezone: string; weeklyHours: OpeningInterval[]; closures: OperatingCalendarClosure[] };
 
 @Injectable()
 export class OperatingCalendarRevisionService {
@@ -205,6 +207,38 @@ export class OperatingCalendarRevisionService {
     return false;
   }
 
+
+  async snapshotForDate(tx: Tx, branchId: string, date: string): Promise<OperatingCalendarSnapshot | null> {
+    if (!isDateString(date)) return null;
+    const revision = await tx.operatingCalendarRevision.findFirst({
+      where: {
+        branchId,
+        effectiveFrom: { lte: toDbDate(date) },
+        OR: [{ effectiveTo: null }, { effectiveTo: { gt: toDbDate(date) } }],
+      },
+      orderBy: [{ effectiveFrom: 'desc' }, { recordedAt: 'desc' }],
+    });
+    return revision ? this.parseSnapshot(revision) : null;
+  }
+
+  private parseSnapshot(revision: { timezone: string; weeklyHours: Prisma.JsonValue; closures: Prisma.JsonValue }): OperatingCalendarSnapshot | null {
+    const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as OpeningInterval[] : null;
+    const closures = Array.isArray(revision.closures) ? revision.closures as OperatingCalendarClosure[] : null;
+    if (!hours || !closures || typeof revision.timezone !== 'string' || !isValidTimeZone(revision.timezone)) return null;
+    const validHours = hours.every(h =>
+      h && Number.isInteger(h.weekday) && h.weekday >= 0 && h.weekday <= 6 &&
+      Number.isInteger(h.openMinute) && h.openMinute >= 0 && h.openMinute <= 1439 &&
+      Number.isInteger(h.closeMinute) && h.closeMinute >= 1 && h.closeMinute <= 1440 &&
+      h.closeMinute > h.openMinute,
+    );
+    const validClosures = closures.every(closure =>
+      closure && isDateString(closure.startsOn) && isDateString(closure.endsOn) &&
+      closure.endsOn >= closure.startsOn && typeof closure.reason === 'string' && Boolean(closure.reason.trim()),
+    );
+    if (!validHours || validateWeek(hours) || !validClosures) return null;
+    return { timezone: revision.timezone, weeklyHours: hours, closures };
+  }
+
   async expectedOperatingDates(tx: Tx, branchId: string, startsOn: Date, endsOnInclusive: Date): Promise<string[] | null> {
     const start = startsOn.toISOString().slice(0, 10);
     const endExclusive = addDays(endsOnInclusive.toISOString().slice(0, 10), 1);
@@ -220,20 +254,10 @@ export class OperatingCalendarRevisionService {
       if (to <= from || to <= cursor) continue;
       if (from > cursor) return null;
       const segmentEnd = to < endExclusive ? to : endExclusive;
-      const hours = Array.isArray(revision.weeklyHours) ? revision.weeklyHours as Array<{weekday:number;openMinute:number;closeMinute:number}> : null;
-      const closures = Array.isArray(revision.closures) ? revision.closures as Array<{startsOn:string;endsOn:string;reason:string}> : null;
-      if (!hours || !closures || typeof revision.timezone !== 'string' || !isValidTimeZone(revision.timezone)) return null;
-      const validHours = hours.every(h =>
-        h && Number.isInteger(h.weekday) && h.weekday >= 0 && h.weekday <= 6 &&
-        Number.isInteger(h.openMinute) && h.openMinute >= 0 && h.openMinute <= 1439 &&
-        Number.isInteger(h.closeMinute) && h.closeMinute >= 1 && h.closeMinute <= 1440 &&
-        h.closeMinute > h.openMinute,
-      );
-      const validClosures = closures.every(closure =>
-        closure && isDateString(closure.startsOn) && isDateString(closure.endsOn) &&
-        closure.endsOn >= closure.startsOn && typeof closure.reason === 'string' && Boolean(closure.reason.trim()),
-      );
-      if (!validHours || validateWeek(hours as OpeningInterval[]) || !validClosures) return null;
+      const snapshot = this.parseSnapshot(revision);
+      if (!snapshot) return null;
+      const hours = snapshot.weeklyHours;
+      const closures = snapshot.closures;
       for (let date = cursor; date < segmentEnd; date = addDays(date, 1)) {
         const weekday = new Date(date + 'T00:00:00.000Z').getUTCDay();
         const closed = closures.some(c => c.startsOn <= date && c.endsOn >= date);

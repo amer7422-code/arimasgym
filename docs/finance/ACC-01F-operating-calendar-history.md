@@ -4,7 +4,7 @@
 Implementation contract, stacked on ACC-01E. This phase supplies the missing historical evidence required before ACC-01E can safely finalize any month. It does not merge, deploy, activate the worker, or run production migrations.
 
 ## Problem being solved
-ACC-01E correctly fails closed because current `BranchOpeningHours` and `BranchClosure` rows are mutable current-state data. They cannot prove which local dates a branch was expected to operate in a past month. ACC-01F must create an immutable, effective-dated operating-calendar history and a controlled way to reconcile legacy periods. Do not weaken ACC-01E's guard.
+ACC-01F preserves immutable, effective-dated operating-calendar history for operational auditing and schedule reconstruction. Financial calendar creation and monthly completeness are independent: every local calendar date is financially represented regardless of branch hours, closures, or holidays.
 
 ## Decisions
 1. Preserve the existing `BranchOpeningHours` and `BranchClosure` models as the current operational configuration used by existing features.
@@ -17,14 +17,14 @@ ACC-01E correctly fails closed because current `BranchOpeningHours` and `BranchC
 4. Effective ranges for a branch must not overlap. Gaps in calendar coverage are unknown, not closed days, and must block finalization.
 5. Capture a revision whenever branch hours, timezone, or closure configuration changes. All write paths (API, admin workflows, imports, future integrations) must use one service; direct writes that bypass history are not acceptable.
 6. A revision's closure snapshot is authoritative for the dates in its effective range. A closure added/removed later creates a new revision from its effective date; it must not rewrite the past snapshot.
-7. A transition to AUTO_DAILY must establish an explicit effective-from date and a complete calendar revision before automatic period creation is enabled. Existing branches without trustworthy history remain blocked.
+7. A transition to AUTO_DAILY requires an explicit, non-retroactive effective-from date only. It does not require opening hours, closure evidence, or an operating-calendar revision.
 8. No fabricated backfill. Legacy history can be introduced only through a separately authorized, audited reconciliation record with actor, reason, evidence reference, affected date range, and explicit confirmation. It must never infer historical hours/closures from today's configuration.
 
 ## Month completeness proof
-For each candidate completed branch-local month, derive the expected operating dates from the calendar revisions covering every local date in that month:
-- An expected operating date must have exactly one worker-created automated daily FinancialPeriod (`isAutomated=true`) and it must be CLOSED.
-- A date proven closed by the weekly schedule or a recorded closure must not require an automated daily period. If one exists, it must be CLOSED and is still subject to overlap checks.
-- Missing calendar coverage, a missing expected period, duplicate/ambiguous evidence, a non-automated substitute for an expected automated period, or an OPEN/REVIEW period blocks finalization.
+For each candidate completed branch-local month, derive the expected financial dates from the full Gregorian calendar month in the branch's current local timezone. Operating-calendar revisions are not consulted:
+- Every calendar date must have exactly one worker-created automated daily FinancialPeriod (`isAutomated=true`) and it must be CLOSED.
+- Weekly schedule gaps, branch closures, public holidays, and branches with no opening-hours rows do not remove financial dates.
+- A missing daily period, duplicate/ambiguous evidence, a non-automated substitute, an OPEN/REVIEW period, or a missing/not-closed monthly financial period blocks finalization.
 - Dates before the branch's proven AUTO_DAILY effective-from date do not qualify for automatic finalization. Do not finalize a partial month unless an explicit audited reconciliation workflow proves the entire month.
 - Continue to block on SUBMITTED/APPROVED manual journal drafts.
 - Evaluate all proof and blockers under the shared branch lock, then create the month-end marker and audit event atomically. Re-read settings and branch timezone after acquiring the lock.
@@ -40,7 +40,7 @@ For each candidate completed branch-local month, derive the expected operating d
 - Provide branch-scoped read APIs for calendar revision history and coverage gaps, protected by finance/branch schedule read permissions already present in the codebase.
 - Route all existing schedule/timezone/closure mutation paths through a single history-aware service; preserve existing API behavior and response compatibility.
 - Provide a privileged, reason-required reconciliation workflow for legacy evidence. It must preview exact dates/months affected and require explicit confirmation; no automatic backfill.
-- Expose actionable blocked reasons to authorized finance users (unknown calendar coverage, missing expected period, non-closed period, pending journal, or legacy reconciliation required), without exposing another branch's data.
+- Expose actionable blocked reasons to authorized finance users (missing daily date, missing monthly period, non-closed period, pending journal), without exposing another branch's data.
 - Do not add a manual month-finalize/reopen endpoint in this phase.
 
 ## Concurrency and operational behavior
@@ -56,11 +56,11 @@ For each candidate completed branch-local month, derive the expected operating d
 2. Effective calendar ranges cannot overlap; gaps are detectable and fail closed.
 3. Historical schedule/closure snapshots are not changed by later edits.
 4. All current schedule/timezone/closure write paths create revisions atomically.
-5. AUTO_DAILY activation requires a complete revision and explicit effective-from date.
+5. AUTO_DAILY activation requires an explicit effective-from date and no operating-calendar prerequisites.
 6. Legacy branches remain blocked until audited evidence is explicitly reconciled; no guessed backfill.
-7. Every expected operating date has exactly one CLOSED automated daily period.
-8. Proven non-operating dates do not require a daily period.
-9. Any missing/ambiguous evidence, missing expected period, OPEN/REVIEW period, or SUBMITTED/APPROVED journal blocks month-end finalization.
+7. Every calendar date from activation has exactly one daily financial period; elapsed dates are CLOSED and the current date is OPEN unless explicitly reopened.
+8. Non-operating dates, holidays, and fully closed branches still receive daily and monthly financial periods.
+9. Month-end finalization checks every date in the month, the completed monthly financial period, OPEN/REVIEW daily periods, and SUBMITTED/APPROVED journals.
 10. Proof and month-end record/audit are serialized and atomic under the shared branch lock.
 11. Branch-local timezone, DST, leap-year, overnight, closure, and mid-month revision behavior is tested.
 12. Branch-scoped permissions, API compatibility, migration parity, lint, typecheck, unit, PostgreSQL integration/concurrency, E2E, and browser tests pass.
@@ -76,5 +76,5 @@ For each candidate completed branch-local month, derive the expected operating d
 
 ### Effective-date safety rules added during implementation review
 - A live schedule, closure, or timezone edit is recorded from the next branch-local calendar date. It must not rewrite the operating-day evidence for the day already in progress.
-- If an open-ended future-dated revision already exists (for example, a scheduled AUTO_DAILY activation), configuration edits are recorded as a successor at that same future effective date. Earlier historical coverage is unchanged, and superseded zero-length snapshots remain auditable.
-- An empty weekly-hours snapshot means the documented legacy "always open" schedule; a missing revision or malformed snapshot is unknown coverage and blocks month-end proof. AUTO_DAILY activation still rejects an always-open schedule because it has no safe daily closing boundary.
+- Operating-calendar revisions remain append-only for operational history. AUTO_DAILY activation does not create or depend on an operating-calendar revision.
+- An empty weekly-hours snapshot retains its operational meaning. Whether the branch has no hours, is closed, or is operating does not affect daily/monthly financial calendar creation or month-end completeness.
